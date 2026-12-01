@@ -38,7 +38,10 @@ public final class Natro233FastStartupOverlayContractTest {
         assertTrue(route.contains("ENROLLED_SCAN_TIMEOUT_MS = 8_000L"));
         assertTrue(route.contains("base.consecutiveFailures % 2 == 0"));
         assertTrue(transport.contains("recoverRegisteredSilentGatt"));
-        assertTrue(transport.contains("getDeclaredField(\"mClientIf\")"));
+        String probe = read("app/src/main/java/dezz/status/widget/phone/transport/v2/"
+                + "GattRegistrationProbeV2.java");
+        assertTrue(transport.contains("GattRegistrationProbeV2.read(gatt)"));
+        assertTrue(probe.contains("getDeclaredField(\"mClientIf\")"));
         assertTrue(transport.contains("exact.registrationProven = true"));
         assertTrue(transport.contains("registeredSilentConnection(current, token)"));
         assertTrue(transport.contains("action=retain_reassert_same_wrapper"));
