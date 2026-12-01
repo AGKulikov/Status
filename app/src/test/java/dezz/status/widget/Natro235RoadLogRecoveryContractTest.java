@@ -74,7 +74,7 @@ public final class Natro235RoadLogRecoveryContractTest {
         String incoming = between(phone, "private void handleAncsNotificationFields",
                 "private void handleAncsTransportAppName");
 
-        assertTrue(incoming.contains("decoded item ready; category="));
+        assertTrue(incoming.contains("decoded item ready; uid="));
         assertTrue(incoming.contains("appName=\" + (hasDisplayName ? \"resolved\" : \"fallback\")"));
         assertTrue(incoming.contains("presentAncsNotification(token, record, true)"));
         assertTrue(phone.contains("PhoneAppCatalog.displayNameFallback(appIdentifier)"));

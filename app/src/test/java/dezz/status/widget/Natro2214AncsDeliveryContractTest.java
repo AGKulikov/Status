@@ -33,8 +33,8 @@ public final class Natro2214AncsDeliveryContractTest {
         String controller = source(
                 "app/src/main/java/dezz/status/widget/phone/PhoneConnectorController.java");
         assertTrue(central.contains("ancsTrace.decodedNotification()"));
-        assertTrue(controller.contains("decoded item ready; category="));
-        assertTrue(controller.contains("notification presented; category="));
+        assertTrue(controller.contains("decoded item ready; uid="));
+        assertTrue(controller.contains("notification accepted_by_controller; delivery_id="));
     }
 
     @Test public void releaseIdentityAdvancesInPlaceInstallCode() throws Exception {

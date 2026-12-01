@@ -2164,7 +2164,7 @@ public final class PhoneConnectorController {
         PhoneConnectionJournal.append("ancs-delivery",
                 "decoded item ready; uid=" + uid + ", delivery_id=" + uid + "+" + record.receivedAt
                         + ", observed_elapsed_ms=" + observedAtElapsedMs
-                        + ", decode_to_controller_ms=" + Math.max(0L, SystemClock.elapsedRealtime() - observedAtElapsedMs)
+                        + ", source_to_controller_ms=" + Math.max(0L, SystemClock.elapsedRealtime() - observedAtElapsedMs)
                         + ", category=" + categoryId
                         + ", appName=" + (hasDisplayName ? "resolved" : "fallback"));
         presentAncsNotification(token, record, true);

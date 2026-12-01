@@ -132,7 +132,7 @@ public final class PhoneConnectorControllerContractTest {
         assertTrue(incoming.contains("new NotificationRecord(\n"
                 + "                notification, categoryId, System.currentTimeMillis(), false,\n"
                 + "                observedAtElapsedMs, iconObservation.iconWasCached)"));
-        assertTrue(incoming.contains("decoded item ready; category="));
+        assertTrue(incoming.contains("decoded item ready; uid="));
         assertTrue(incoming.contains("appName=\" + (hasDisplayName ? \"resolved\" : \"fallback\")"));
         assertTrue(incoming.contains("presentAncsNotification(token, record, true)"));
         assertTrue(source.contains("cacheAppDisplayName(appIdentifier, displayName)"));

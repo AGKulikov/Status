@@ -145,7 +145,7 @@ public final class IphoneDualRuntimeControllerIntegrationContractTest {
         assertTrue(listener.contains("PhoneConnectionJournal.append(\"v2-error\""));
         assertTrue(listener.contains("kind=\" + error.kind"));
         assertTrue(listener.contains("retryable=\""));
-        assertTrue(listener.contains("redactedDiagnostic(error.detail)"));
+        assertTrue(listener.contains("diagnosticDetail(error.detail)"));
         assertTrue(listener.contains("lastTypedV2Error = typedError"));
         assertTrue(listener.contains("lastTypedV2ErrorTransportSession = transportSession"));
 
@@ -158,7 +158,7 @@ public final class IphoneDualRuntimeControllerIntegrationContractTest {
         assertTrue(failed.contains("lastTypedV2Error + \"; \" + generic"));
     }
 
-    @Test public void platformEvidenceIsSessionFencedBoundedAndRedacted() throws Exception {
+    @Test public void platformEvidenceIdentifiesSessionsAndRetainsBoundedRedactedDetails() throws Exception {
         String source = controller();
         String listener = between(source,
                 "private final class V2TransportListener",
@@ -166,7 +166,13 @@ public final class IphoneDualRuntimeControllerIntegrationContractTest {
         assertTrue(listener.contains("onPlatformDiagnostic("));
         assertTrue(listener.contains("dispatchAncsTransport(token, transportSession"));
         assertTrue(listener.contains("PhoneConnectionJournal.append(\"v2-platform\""));
-        assertTrue(listener.contains("bounded(redactedDiagnostic(detail), 256)"));
+        assertTrue(listener.contains("diagnosticDetail(detail)"));
+        assertTrue(listener.contains("listener_session="));
+        assertTrue(listener.contains("active_session="));
+        String formatter = between(source, "private String diagnosticDetail", "private String redactedDiagnostic");
+        assertTrue(formatter.contains("int limit = 1_700"));
+        assertTrue(formatter.contains("detail_truncated_chars="));
+        assertTrue(formatter.contains("maskedAddress(exact)"));
     }
 
     private static String controller() throws Exception {
