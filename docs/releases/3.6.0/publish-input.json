@@ -7,5 +7,6 @@
   "artifactHashes": {
     "Natro-3.6.0-offline-signing-2": "sha256:b7b328ddbfb6d2122a1b8edb256bc44a4e7ac5aa02f14cf4ca1f0a098da16553",
     "Natro-3.6.0-signing-tools-2": "sha256:14e803e0e235329e7c912d0ea6d59c88a0a115bc1f8041137d09f79a9079cbd4"
-  }
+  },
+  "publicVerificationRevision": 2
 }
