@@ -1,0 +1,11 @@
+{
+  "selectedNavigatorRelease": "natro-v3.5.8",
+  "versionName": "30.3.0 Natro 3.5.8",
+  "versionCode": 739564639,
+  "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778",
+  "navigatorSourcesUnchanged": true,
+  "manifestMatchesVerified358": true,
+  "physicalKx11Verification": "pending",
+  "basis": "Navigator/Helper source trees unchanged from3.6.0; published3.5.8 manifest matches its previously verified artifact; no new binary field claim",
+  "natroSource": "9bf7781fd012dbd233ee9e7e559d9a6534b19ede"
+}

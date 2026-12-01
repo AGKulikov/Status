@@ -1,4 +1,4 @@
-# Natro 3.6.1 / 208021394 — кандидат
+# Natro 3.6.1 / 208021394 — опубликованный выпуск
 
 Расширена диагностика ANCS: получение GATT callback и обработка на worker имеют
 разные монотонные отметки времени; записываются очередь, epoch/owner/operation,
@@ -14,7 +14,48 @@
 Действия транспорта, retry/deadline, владельцы GATT, сопряжение и права прежние.
 Helper71 и Navigator30.3.0 Natro3.5.8 в этой версии не меняются.
 
-SOURCE/TEST в подготовке; APK/PUBLISH ещё не выполнены. FIELD KX11 OPEN.
+SOURCE/TEST/APK/PUBLISH подтверждены. FIELD KX11 OPEN.
 Журнал не доказывает внутреннюю причину системных22/133, приостановки iOS или
 физический показ пикселей. Не гарантирует запись последних событий при потере
 питания/отказе диска. [Приёмка](../../tasks/2026-12-01-ancs-diagnostics.md).
+
+## Проверка исходников и сборки
+
+Runtime source `9bf7781fd012dbd233ee9e7e559d9a6534b19ede`, tree `3ef500cf960933738bd852b3497f8367053028f0`.
+[CI 46619047335](https://github.com/AGKulikov/Status/actions/runs/46619047335) SUCCESS:
+2432 Android-теста, включая 6 проверок incident integration, и 323 Python-теста;
+ошибок и пропусков нет. Локально выполнены 157 JUnit и 4 Python replay проверки.
+[Машинный отчёт разработки](development-verification.json).
+
+Промежуточный CI 46617221154 прошёл Android-тесты и assemble, но остановился
+на неподготовленном диагностическом collaborator в Python replay. Стенд исправлен
+в финальном runtime commit, повторный CI прошёл. Запуски 46616013250/46616610834
+отменены при актуализации source gates и не использованы для выпуска.
+
+[Совместимость Navigator](navigator-compatibility.json): исходники Helper 71
+и Navigator 30.3.0 Natro 3.5.8 неизменны; опубликованный Navigator
+739564639 сохраняет проверенный SHA-256.
+[Справка журнала, экспорт и пределы диагностики](../../diagnostics/ANCS_DIAGNOSTICS_3_6_1_RU.md).
+
+## APK и публикация
+
+[Скачать Natro 3.6.1](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.1).
+APK: 30 477 042 байта, SHA-256 `e1fd3574400a534fcc55b768dfa0791dd5783fd2c7f1f65af27404a37c39b987`.
+Прежний сертификат `6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75`, один подписант,
+v2/v3 и Android 9/API28, zipalign и неизменность 1519 payload entries проверены.
+Метаданные обновления поверх 3.6.0 проходят проверку; установка на KX11 не выполнялась.
+
+[Публикация CI 46620555945](https://github.com/AGKulikov/Status/actions/runs/46620555945)
+SUCCESS, orchestrator `815f5f1c379dec9758fcd2375d6d104ca224ad98`. Релиз
+`464559377`, tag `natro-v3.6.1`, APK asset `816764845`; опубликованный tag
+указывает на runtime source `9bf7781fd012dbd233ee9e7e559d9a6534b19ede`.
+Readback проверил public/latest, выбор code208021394 среди 35 manifests,
+скачанные байты/SHA-256 и подписи API28/v2/v3.
+
+- [Отчёт выпуска](release-report.json), [манифест обновления](natro-update.json).
+- [Сводка проверки APK](verification-summary.json), [проверка подписи](signature-verification.txt).
+- [Проверка публичного канала](public-channel-verification.json).
+
+Инвентарь хранения: 100 owners; 58 migration tests PASS. Полное восстановление
+на автомобиле этим не подтверждено. FIELD GATE-061/096, реальные задержки и
+нагрузка, системные GATT 22/133 и точная причина fsync остаются открытыми.

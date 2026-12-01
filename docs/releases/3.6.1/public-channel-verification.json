@@ -1,0 +1,33 @@
+{
+  "checkedAt": "2026-12-01T09:52:15.643907+00:00",
+  "latestUrl": "https://api.github.com/repos/AGKulikov/Status/releases/latest",
+  "latestPageUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.1",
+  "updaterUrl": "https://api.github.com/repos/AGKulikov/Status/releases?per_page=100",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.1",
+  "tag": "natro-v3.6.1",
+  "sourceCommit": "9bf7781fd012dbd233ee9e7e559d9a6534b19ede",
+  "publishedAt": "2026-12-01T09:51:24Z",
+  "releaseId": 464559377,
+  "draft": false,
+  "prerelease": false,
+  "targets": {
+    "natro": {
+      "eligibleManifests": 35,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.1/natro-update.json",
+      "manifestSha256": "f8d3c9a05e6e2f8164fe3b10f39e306ee925693aba1828c1eb75280818d72470",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.1/release-report.json",
+      "reportSha256": "aad500d41a6188b7b2124e59c907a1c677acc1b501409dbc81b8b9d4661dc522",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.1/Natro-3.6.1-signed.apk",
+      "bytes": 30477042,
+      "sha256": "e1fd3574400a534fcc55b768dfa0791dd5783fd2c7f1f65af27404a37c39b987",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021394,
+      "versionName": "3.6.1",
+      "minSdk": 28,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    }
+  }
+}

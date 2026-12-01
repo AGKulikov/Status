@@ -1,0 +1,67 @@
+{
+  "localJUnitTests": 157,
+  "localPythonStopReplayTests": 4,
+  "previousAndroidBuildRun": 46617221154,
+  "previousAndroidTests": {
+    "tests": 2432,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "previousIncidentIntegrationTests": 6,
+  "previousRunConclusion": "failed in Python replay fixture, fixed in9bf7781f",
+  "supersededCancelledRuns": [
+    46616013250,
+    46616610834
+  ],
+  "finalBuildRun": 46619047335,
+  "finalResult": "success",
+  "field": "OPEN",
+  "sourceCommit": "9bf7781fd012dbd233ee9e7e559d9a6534b19ede",
+  "sourceTree": "3ef500cf960933738bd852b3497f8367053028f0",
+  "versionName": "3.6.1",
+  "versionCode": 208021394,
+  "finalAndroidTests": {
+    "tests": 2432,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "finalPythonTests": {
+    "tests": 323,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "finalIncidentIntegrationTests": 6,
+  "apk": {
+    "status": "PASS",
+    "sha256": "e1fd3574400a534fcc55b768dfa0791dd5783fd2c7f1f65af27404a37c39b987",
+    "bytes": 30477042,
+    "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+    "signatureSchemes": [
+      "v2",
+      "v3"
+    ],
+    "android9Verification": "PASS",
+    "payloadEntriesUnchanged": 1519,
+    "upgradeMetadataFrom": "3.6.0",
+    "verificationReport": "verification-summary.json",
+    "signatureReport": "signature-verification.txt"
+  },
+  "publication": {
+    "status": "PASS",
+    "run": 46620555945,
+    "orchestratorCommit": "815f5f1c379dec9758fcd2375d6d104ca224ad98",
+    "releaseId": 464559377,
+    "apkAssetId": 816764845,
+    "releaseTag": "natro-v3.6.1",
+    "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.1",
+    "verificationReport": "public-channel-verification.json"
+  },
+  "backup": {
+    "sourceInventoryOwners": 100,
+    "migrationTests": 58,
+    "runtimeRestore": "FIELD OPEN"
+  }
+}

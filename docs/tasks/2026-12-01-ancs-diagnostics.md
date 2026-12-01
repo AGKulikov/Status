@@ -4,7 +4,7 @@
 
 Пользователь поручил: «делай максимально подробный журнал, чтобы больше не было проблем с диагностикой». Задача — устранить выявленные пробелы наблюдаемости ANCS, отделить задержку системного callback от ожидания очередей Natro и сохранить объяснения решений восстановления. Полнота журнала не означает возможность установить любую внешнюю причину или отсутствие потерь при убийстве процесса/отказе диска.
 
-База — опубликованная `release/natro-3.6.0`, commit `bbf0b0319327ee3e2231b320d546ab09e3d985f4`, runtime `2ad638138db8b77869b1a84b793f244db9896f35`; удалённая ветка сверена перед работой, локальных изменений не было. Кандидат — Natro 3.6.1. Helper 71, wire protocol, роли, выбранная пара и действия восстановления в эту диагностическую правку не входят.
+База — опубликованная `release/natro-3.6.0`, commit `bbf0b0319327ee3e2231b320d546ab09e3d985f4`, runtime `2ad638138db8b77869b1a84b793f244db9896f35`; удалённая ветка сверена перед работой, локальных изменений не было. Результат — опубликованная Natro 3.6.1. Helper 71, wire protocol, роли, выбранная пара и действия восстановления в эту диагностическую правку не входят.
 
 ## Чтение требований до реализации
 
@@ -37,7 +37,7 @@
 
 Следующий шаг: реализовать и проверить перечисленные наблюдения, затем заполнить SOURCE/TEST/APK/PUBLISH доказательства. На момент создания этого checkpoint новая диагностика не выпущена.
 
-## Реализация и предварительная проверка
+## Исторический checkpoint: реализация и предварительная проверка
 
 Реализованы callback receipt/handling и причины игнорирования, queue accounting
 контроллера, passive readiness explanation, регистрационная причина, bounded
@@ -53,3 +53,51 @@ source contracts,5 incident buffer — всего124 теста. Полная An
 Не все внутренние runtime callbacks доступны после отбрасывания retired-slot
 выше listener; новый непосредственный GATT callback trace покрывает вход и
 обработку adapter. Это не гарантированная полная история платформы.
+
+## Исторический checkpoint: проверка перед выпуском
+
+Runtime source9bf7781fd012dbd233ee9e7e559d9a6534b19ede,
+tree3ef500cf960933738bd852b3497f8367053028f0.
+После первых локальных124 проверок прошли ещё28 существующих source contracts,
+5 проверок прежнего registration fence и4 Python replay теста остановки.
+Промежуточный CI46617221154 успешно выполнил2432 Android-теста (включая6 incident
+integration) и assemble, но не staged APK из-за неподготовленного диагностического
+collaborator в Python replay. Стенд исправлен; финальный CI46619047335 завершён успешно: 2432 Android-теста
+(включая 6 incident integration), 323 Python-теста; ошибок и пропусков нет.
+Предыдущие46616013250/46616610834 отменены при актуализации source gates; не выпущены.
+
+Ограничения подробно описаны в[справке диагностики](../diagnostics/ANCS_DIAGNOSTICS_3_6_1_RU.md).
+
+## Итог SOURCE / TEST / APK / PUBLISH
+
+На commit `9bf7781fd012dbd233ee9e7e559d9a6534b19ede`, tree `3ef500cf960933738bd852b3497f8367053028f0` подтверждены
+SOURCE и TEST. [CI 46619047335](https://github.com/AGKulikov/Status/actions/runs/46619047335)
+SUCCESS; [машинный протокол](../releases/3.6.1/development-verification.json).
+Перечисленные выше промежуточные OPEN относятся к состоянию до выполнения проверок.
+
+| Требования / gate | Доказательство и остаток |
+|---|---|
+| ANCS-006, DIAG-001…004/008/009 | SOURCE/TEST: callback receipt/handling, причины игнорирования и восстановления, queue accounting, связанный delivery_id, сохранение 3×128 предшествующих строк и качество журнала; 2432 Android и 323 Python PASS. APK/PUBLISH PASS |
+| ANCS-001/002/012/013/014/015, GATE-061/096 | SOURCE/TEST: прежние действия транспорта, регистрационный fence, retry/teardown, wire protocol и роли сохранены; прежние и новые regression suites PASS. FIELD KX11 OPEN |
+| ANCS-005, NOTIF-001…009 | SOURCE/TEST: числовые uid/delivery_id и время проходят к контроллеру и UI; видны фильтры, ожидания/удержания, overflow/cancel/drop и submitted. Фактические пиксели/нагрузка/доставка на KX11 OPEN |
+| DIAG-313-WAL, журнал 14.09/04.10 | SOURCE/TEST: диагностические записи ограничены и асинхронны; существующие WAL/commit-before-effect сохранены; incident integration и предыдущие source contracts PASS. Точная причина неизвестного fsync OPEN |
+| ANCS-007, DIAG-002/009 | SOURCE/TEST: TXT и ZIP содержат аварийный канал и счётчики качества; clear, ротация, восстановление предыдущего процесса и сбои writer проверены в integration suite. Использование экспорта на KX11 после обновления OPEN |
+| REL-001…011/013…017 | SOURCE/TEST: 3.6.1/208021394, runtime provenance и полный CI подтверждены; Helper/Navigator неизменны. APK подпись/совместимость и PUBLISH readback PASS; FIELD OPEN |
+
+
+APK/PUBLISH подтверждены: 3.6.1 / 208021394, 30 477 042 байта, SHA-256
+`e1fd3574400a534fcc55b768dfa0791dd5783fd2c7f1f65af27404a37c39b987`. Прежняя подпись
+`6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75`, v2/v3/API28,
+один подписант, zipalign, 1519 неизменных payload entries и метаданные обновления
+поверх 3.6.0 PASS. [Протокол APK](../releases/3.6.1/verification-summary.json).
+
+Публикация [CI 46620555945](https://github.com/AGKulikov/Status/actions/runs/46620555945)
+SUCCESS; [релиз](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.1)
+`464559377`, asset `816764845`, tag указывает на указанный runtime source.
+[Readback канала](../releases/3.6.1/public-channel-verification.json) проверил
+выбор code394 среди 35 manifests, скачанные байты/SHA и подпись.
+
+Инвентарь хранения 100 owners и 58 migration tests PASS; полный runtime restore
+не подтверждён. Следующий шаг — FIELD на KX11: холодный старт, возврат телефона,
+радио выкл/вкл, burst уведомлений и удержание парковочным окном с экспортом
+нового журнала. GATE-061/096, реальная нагрузка и внешние причины остаются OPEN.

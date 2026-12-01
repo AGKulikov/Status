@@ -1,0 +1,100 @@
+{
+  "sourceCommit": "9bf7781fd012dbd233ee9e7e559d9a6534b19ede",
+  "sourceTree": "3ef500cf960933738bd852b3497f8367053028f0",
+  "orchestratorCommit": "8af9119371623a22931e39eda300c3d375785045",
+  "buildRunId": 46619047335,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/46619047335",
+  "androidTests": {
+    "tests": 2432,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 323,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "regressionSuites": [
+    {
+      "name": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "tests": "58",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.AncsControllerDiagnosticsTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.AncsReadinessGateV2Test",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneConnectionJournalIncidentTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneDeliveryDiagnosticsTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneIncidentBufferTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2Test",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AncsDiagnosticRateLimitV2Test",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2Test",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "sourceInventoryOwners": 100,
+  "requirementsModules": 24,
+  "canonicalRequirements": 449,
+  "signedSha256": "e1fd3574400a534fcc55b768dfa0791dd5783fd2c7f1f65af27404a37c39b987",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "installOverVersion": "3.6.0",
+  "physicalKx11Verification": "pending",
+  "unresolved": [
+    "system-internal GATT status 22/133 cause",
+    "iOS background suspension cause",
+    "exact SharedPreferences file causing fsync stall",
+    "physical pixel visibility after Android submission"
+  ],
+  "navigatorCompatibleVersion": "30.3.0 Natro 3.5.8",
+  "helperChanged": false,
+  "standalone": true
+}
