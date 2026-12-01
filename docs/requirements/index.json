@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "770d386ee30e875be3955674e9e7030c5140e6abd58cbfb095ebb94597512df7",
+  "ledger_sha256": "c50c444d7ac3d1f3110808ab06b16574110b5c507c1a5eab0fe699959cf84626",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4838,7 +4838,7 @@
     {
       "key": "S299",
       "start": 6538,
-      "end": 6548,
+      "end": 6552,
       "level": 2,
       "title": "01.12.2026 — восстановление ANCS после исторического сравнения",
       "parents": [

@@ -17,3 +17,13 @@
 ## Промежуточная проверка
 
 SOURCE опубликован первым коммитом `17989f72847813351c0629043551ab9bf8c5409f`, tree `abc4299548dd4901436db063a5c39326ae7406dc`, сверено локальное и удалённое дерево. Дополнительная ревизия ограничила сетевой wake событием onAvailable, исключив повторные callbacks возможностей одной сети. Локально реальным JUnit4 выполнены 69 тестов readiness, бюджета presence, reducer, wiring и Sprut retry — PASS. Это JVM-проверки авторских классов, не полный Android CI. Инвентарь хранения100 owners и settings audit PASS; версия3.6.0 допустима. Полный CI, APK и FIELD остаются отдельными этапами.
+
+## Итог SOURCE / TEST / APK
+
+Runtime source `2ad638138db8b77869b1a84b793f244db9896f35`, tree `b1bce6f43ada79980da3b4a3cc39059cd12ca38a`, удалённое дерево сверено. CI46587488725 завершён успешно — 2396 Android, 323 Python, 0 ошибок/пропусков. Локально 85 JUnit cases PASS. APK подписан прежним сертификатом, v2/v3 и один подписант, zipalign, неизменный CI payload, пакет и code393 вместо392 проверены. [Машинный отчёт](../releases/3.6.0/verification-summary.json).
+
+ANCS-001/002/003/004/012/013/014/015 — SOURCE/TEST/APK выполнены в указанном ограниченном составе, GATE-061/096 FIELD OPEN. ANCS-005/006 — историческая хронология и диагностические различия сохранены, точная причина main fsync/системных GATT OPEN. NATRO-031 — SOURCE/TEST/APK выполнены, FIELD OPEN. NOTIF/C5 и права/идентичность не расширялись; Helper/Navigator исходные деревья побайтно прежние. REL — сборка/подпись/совместимость проверены. Полный runtime backup/restore не объявляется подтверждённым; source inventory100 owners проверен.
+
+Первый publish46588936659 проверил и опубликовал APK, но финальный readback отверг новый номер версии в своём argparse. В публичном CI исходнике расширена только таблица VERSION_CODES; APK и доказательства сборки не менялись. Повторная проверка канала выполняется отдельно.
+
+PUBLISH завершён. CI [46589135909](https://github.com/AGKulikov/Status/actions/runs/46589135909) успешно проверил неизменный APK, публичный latest, выбор максимального versionCode, скачивание и подпись для API28/v2. Протокол сохранён в `docs/releases/3.6.0/public-channel-verification.json`. FIELD остаётся открыт.
