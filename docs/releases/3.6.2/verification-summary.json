@@ -1,0 +1,160 @@
+{
+  "sourceCommit": "b26dbba9389c360398fd954923caea524b5e3d4d",
+  "sourceTree": "a3620a1dcc0b3798d00cbbbe25133d7194b6c244",
+  "orchestratorCommit": "5c88d632973dfd93ee12bab34e870ec8e370f895",
+  "buildRunId": 46686098366,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/46686098366",
+  "androidTests": {
+    "tests": 2482,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 326,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "regressionSuites": [
+    {
+      "name": "dezz.status.widget.Ha1238DualLiveActivityControlsJournalContractTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "tests": 59,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.backup.BackupPreferencesDiagnosticsTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.backup.BackupPreferencesTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.CompleteJournalFileTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.DiagnosticBundleFramingTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.PreferenceWriteDiagnosticsTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.ThreadDumpFormatterTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneConnectionJournalIncidentTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneConnectorSettingsContractTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneJournalBackgroundContractTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneJournalRecordsTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneJournalUiGateTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.settings.SettingsApplyJournalTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "sourceInventoryOwners": 101,
+  "requirementsModules": 24,
+  "canonicalRequirements": 449,
+  "settingsInventory": {
+    "editors": 48,
+    "forms": 253,
+    "labels": 3017
+  },
+  "signedSha256": "3a5cf1511f3885be5f4741c73207f27230a0d833e85c5642769ffed9655b74ae",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "installOverVersion": "3.6.1",
+  "physicalKx11Verification": "pending",
+  "navigatorCompatibleVersion": "30.3.0 Natro 3.5.8",
+  "helperVersion": 71,
+  "helperChanged": false,
+  "navigatorChanged": false,
+  "standalone": true,
+  "artifacts": [
+    {
+      "id": 15509791521,
+      "name": "Natro-3.6.2-offline-signing-1",
+      "digest": "sha256:01163481537aae6247584e1c191db637f99fd1b32935602021879fbb32418671"
+    },
+    {
+      "id": 15511136306,
+      "name": "Natro-3.6.2-signing-tools-1",
+      "digest": "sha256:fa90ad2173c6950a4f50f7e4df3f806578b7ac0a3dad1120b481f6f111002658"
+    },
+    {
+      "id": 15510271452,
+      "name": "Natro-3.6.2-test-reports-1",
+      "digest": "sha256:02a3c2264abb3ab17e4cda7a8e0641bbe65091e76b0ea3a5d0cc97307bc23fce"
+    }
+  ],
+  "pythonEvidenceSha256": "0f6003aa0ee347b2a2bb7c81cc0104e06d85e1360268daad15064590b9485d40",
+  "unresolved": [
+    "exact fsync owner and cause",
+    "external GATT status 22/133",
+    "Navigator cold-start cause",
+    "physical KX11 performance and full backup/restore"
+  ]
+}
