@@ -4,6 +4,7 @@ package dezz.status.widget.sprut;
 import android.app.Application;
 import dezz.status.widget.Preferences;
 import dezz.status.widget.automation.AutomationStateStore;
+import dezz.status.widget.backup.TestAndroidKeyStore;
 import dezz.status.widget.integration.ConnectorValueRegistry;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
@@ -55,11 +56,15 @@ public class SprutAuthenticationSocketTest {
     private String unsafeChallenge;
     private SprutHubController controller;
     private Preferences prefs;
+    private TestAndroidKeyStore keys;
     private SprutHubRpcClient client;
     private ScheduledExecutorService worker;
     private CountDownLatch unblockWorker;
 
     @Before public void connect() throws Exception {
+        // Robolectric has no AndroidKeyStore provider; use the shared volatile test provider.
+        // Preferences still encrypts/decrypts credentials through the real AES-GCM path.
+        keys = new TestAndroidKeyStore();
         // Tiny, deterministic KDF fixtures; search changes only the public challenge, not encoding.
         try (SprutCloudChallenge finder = new SprutCloudChallenge(PASSWORD)) {
             for (int n = 0; n < 256 && (safeChallenge == null || unsafeChallenge == null); n++) {
@@ -135,12 +140,16 @@ public class SprutAuthenticationSocketTest {
     }
 
     @After public void close() throws Exception {
-        allowChallenge.countDown();
-        if (unblockWorker != null) unblockWorker.countDown();
-        if (controller != null) controller.stop();
-        if (client != null) client.close();
-        server.shutdown();
-        if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        try {
+            allowChallenge.countDown();
+            if (unblockWorker != null) unblockWorker.countDown();
+            if (controller != null) controller.stop();
+            if (client != null) client.close();
+            server.shutdown();
+            if (serverFailure.get() != null) throw new AssertionError(serverFailure.get());
+        } finally {
+            if (keys != null) keys.close();
+        }
     }
 
     @Test public void sevenUnsafeProofsThenSuccessUseOneSocketAndOneKdfKey() throws Exception {
