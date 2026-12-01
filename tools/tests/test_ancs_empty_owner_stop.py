@@ -33,7 +33,11 @@ class AncsEmptyOwnerStopTest(unittest.TestCase):
  }
  static class GattOwner {boolean waitingForProcessGate,closing,registrationProven,quarantinedBeforeRegistration;}
  static class Listener {void onLocalTerminal(Object mode,BleRouteEpoch epoch){throw new AssertionError();}}
+ static class CallbackDiagnostics {String snapshot(){return "callbacks_received=0";}}
  static class Transport {
+  // Passive diagnostic collaborators do not influence this stop/drain replay.
+  final CallbackDiagnostics callbackDiagnostics=new CallbackDiagnostics();
+  void diagnosticDecision(String event,String reason,String detail){}
   AndroidCentralRoute.State state=new AndroidCentralRoute.State();GattOwner owner;
   boolean processGateDrainRetained,scanRunning;Object processGateDrainWaiter=new Object();
   BleRouteEpoch radioOffTerminalEpoch,deferredStopTerminalEpoch;Listener listener=new Listener();
