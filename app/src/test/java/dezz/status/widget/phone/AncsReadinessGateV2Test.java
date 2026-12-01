@@ -12,6 +12,20 @@ import dezz.status.widget.phone.transport.v2.BleRouteEpoch;
 public final class AncsReadinessGateV2Test {
     private static final BleRouteEpoch FIRST = new BleRouteEpoch(7L, 1L);
     private static final BleRouteEpoch NEXT = new BleRouteEpoch(7L, 2L);
+    @Test public void diagnosticExplainsRadioRetirementAndMismatchedEpochWithoutMutation() {
+        AncsReadinessGateV2 gate = readyGate();
+        assertTrue(gate.diagnosticState(FIRST).contains("reason=accepted"));
+        gate.onRadioChanged(false);
+        assertTrue(gate.diagnosticState(FIRST).contains("reason=radio_off"));
+        gate.onRadioChanged(true);
+        assertTrue(gate.diagnosticState(FIRST).contains("reason=retired_epoch"));
+        gate.onRouteLifecycle(NEXT, IphoneTransportLifecycle.READY);
+        assertTrue(gate.diagnosticState(NEXT).contains("coordinator_active=false"));
+        assertFalse(gate.isReady());
+        assertTrue(gate.onCoordinatorActive(true, NEXT));
+        assertTrue(gate.diagnosticState(NEXT).contains("delivery_ready=true"));
+        assertTrue(gate.isReady());
+    }
     @Test public void normalReadyThenActiveOrderOpensDelivery() {
         AncsReadinessGateV2 gate = new AncsReadinessGateV2();
 

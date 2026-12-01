@@ -52,6 +52,20 @@ final class AncsReadinessGateV2 {
                 && routeLifecycle == IphoneTransportLifecycle.READY;
     }
 
+    /** Passive explanation: never retire an epoch or query the runtime/coordinator. */
+    String diagnosticState(BleRouteEpoch incoming) {
+        String reason = incoming == null ? "missing_epoch"
+                : !radioEnabled ? "radio_off"
+                : atOrBefore(incoming, retiredEpoch) ? "retired_epoch"
+                : routeEpoch != null && !incoming.equals(routeEpoch)
+                    && atOrBefore(incoming, routeEpoch) ? "older_route_epoch" : "accepted";
+        return "reason=" + reason + ", incoming_epoch=" + incoming
+                + ", route_epoch=" + routeEpoch + ", coordinator_epoch=" + coordinatorEpoch
+                + ", retired_epoch=" + retiredEpoch + ", radio_enabled=" + radioEnabled
+                + ", coordinator_active=" + coordinatorActive + ", route_lifecycle="
+                + routeLifecycle + ", delivery_ready=" + isReady();
+    }
+
     void onRadioChanged(boolean enabled) {
         if (!enabled) reset();
         radioEnabled = enabled;

@@ -14,4 +14,11 @@ public final class RecoveryPresenceBudgetV2 {
         lastWake = now;
         return true;
     }
+
+    /** Passive diagnostic only; reading this never consumes or extends the recovery budget. */
+    public long remainingMillis(BleRouteToken token, long now) {
+        if (token == null || owner == null || !owner.sameOwner(token)) return 0L;
+        if (now < lastWake) return 180_000L;
+        return Math.max(0L, 180_000L - (now - lastWake));
+    }
 }

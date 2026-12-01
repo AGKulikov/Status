@@ -27,4 +27,18 @@ public final class RecoveryPresenceBudgetV2Test {
         assertTrue(budget.acquire(token(1, 2, 1), 1001));
         assertTrue(budget.acquire(token(2, 1, 1), 1002));
     }
+
+    @Test public void diagnosticReadsCannotSpendOrExtendRecoveryBudget() {
+        RecoveryPresenceBudgetV2 budget = new RecoveryPresenceBudgetV2();
+        BleRouteToken owner = token(1, 1, 1);
+        assertEquals(0L, budget.remainingMillis(owner, 1000));
+        assertTrue(budget.acquire(owner, 1000));
+        for (long now = 1000; now < 181000; now += 1000) {
+            assertEquals(181000 - now, budget.remainingMillis(owner, now));
+        }
+        assertEquals(0L, budget.remainingMillis(token(1, 2, 1), 2000));
+        assertEquals(180000L, budget.remainingMillis(owner, 999));
+        assertEquals(0L, budget.remainingMillis(owner, 181000));
+        assertTrue(budget.acquire(owner, 181000));
+    }
 }

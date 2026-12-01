@@ -300,7 +300,14 @@ public final class PhoneStatusBarPolicy {
                 combined,
                 appIdentifier,
                 categoryId,
-                iconCached);
+                iconCached,
+                diagnosticObservedElapsed(raw));
+    }
+
+    /** Optional diagnostic clock never changes presentation eligibility or identity. */
+    private static long diagnosticObservedElapsed(Map<?, ?> raw) {
+        Long value = exactLong(raw.get("observed_elapsed_ms"), 1L, Long.MAX_VALUE);
+        return value == null ? -1L : value;
     }
 
     /** Stable identity used to suppress replay when removing a newer item reveals an older one. */
@@ -390,6 +397,7 @@ public final class PhoneStatusBarPolicy {
         public final String key;
         public final long uid;
         public final long receivedAt;
+        public final long observedElapsedMs;
         public final String application;
         public final String topic;
         public final String body;
@@ -404,10 +412,11 @@ public final class PhoneStatusBarPolicy {
         private NotificationPresentation(String key, long uid, long receivedAt,
                                          String application, String topic, String body,
                                          String text, String appIdentifier,
-                                         int categoryId, boolean iconCached) {
+                                         int categoryId, boolean iconCached, long observedElapsedMs) {
             this.key = key;
             this.uid = uid;
             this.receivedAt = receivedAt;
+            this.observedElapsedMs = observedElapsedMs;
             this.application = application;
             this.topic = topic;
             this.body = body;
@@ -432,7 +441,7 @@ public final class PhoneStatusBarPolicy {
                 + " уведомлений. Откройте телефон для полного текста.";
         return new NotificationPresentation("overflow+" + receivedAt + "+" + safeCount,
                 0L, Math.max(1L, receivedAt), application, topic, body,
-                combine(topic, body), "", 0, false);
+                combine(topic, body), "", 0, false, -1L);
     }
 
     private enum Kind {

@@ -150,6 +150,8 @@ import dezz.status.widget.phone.PhoneNotificationDeferralQueue;
 import dezz.status.widget.phone.PhoneNetworkTypePolicy;
 import dezz.status.widget.phone.PhoneNotificationLockPolicy;
 import dezz.status.widget.phone.PhoneStatusBarPolicy;
+import dezz.status.widget.phone.PhoneDeliveryDiagnostics;
+import dezz.status.widget.phone.PhoneConnectionJournal;
 import dezz.status.widget.phone.PhoneIndicatorVisualPolicy;
 import dezz.status.widget.phone.PhoneSprutPresenceExporter;
 import dezz.status.widget.popup.PopupOverlayController;
@@ -503,6 +505,8 @@ public class WidgetService extends Service {
     private long deferredPhoneNotificationOverflowStartedElapsed;
     private int queuedPhoneNotificationOverflowCount;
     private boolean phoneNotificationBurstActive;
+    private final PhoneDeliveryDiagnostics phoneDeliveryDiagnostics = new PhoneDeliveryDiagnostics(
+            detail -> PhoneConnectionJournal.append("ancs-ui-delivery", detail));
     private long activePhoneNotificationExpiresAt;
     private long activePhonePopupNotificationExpiresAt;
     @Nullable
@@ -616,7 +620,45 @@ public class WidgetService extends Service {
     }
 
     private void postPhoneValuesChanged(@NonNull List<ConnectorValue> immutableCopy) {
-        mainHandler.post(() -> onPhoneValuesChanged(immutableCopy));
+        long postedAt = SystemClock.elapsedRealtime();
+        mainHandler.post(() -> {
+            tracePhoneSnapshot(immutableCopy, postedAt);
+            onPhoneValuesChanged(immutableCopy);
+        });
+    }
+
+    /** Observe the existing handoff without adding a read, poll, or dispatch to the UI queue. */
+    private void tracePhoneSnapshot(List<ConnectorValue> changedValues, long postedAt) {
+        for (ConnectorValue value : changedValues) {
+            if (value == null || value.connectorType != ConnectorType.PHONE
+                    || !"notifications.latest".equals(value.resourceId)) continue;
+            long observed = -1L;
+            if (value.rawValue instanceof Map<?, ?>) {
+                Object raw = ((Map<?, ?>) value.rawValue).get("observed_elapsed_ms");
+                if (raw instanceof Number) observed = ((Number) raw).longValue();
+            }
+            phoneDeliveryDiagnostics.record(destroyed || prefs == null
+                            ? PhoneDeliveryDiagnostics.Event.SNAPSHOT_REJECTED
+                            : PhoneDeliveryDiagnostics.Event.SNAPSHOT_HANDLED,
+                    PhoneStatusBarPolicy.notificationKey(value.rawValue), observed, postedAt,
+                    SystemClock.elapsedRealtime(), queuedPhoneNotifications.size(),
+                    deferredPhoneNotifications.size(), phoneNotificationOverlayPaused,
+                    phoneVehicleOverlayActive, phoneParkingWindowActive, false, false);
+        }
+    }
+
+    private void tracePhoneDelivery(PhoneDeliveryDiagnostics.Event event,
+                                   @Nullable QueuedPhoneNotification delivery,
+                                   boolean statusSubmitted, boolean popupSubmitted) {
+        PhoneStatusBarPolicy.NotificationPresentation presentation =
+                delivery == null ? null : delivery.presentation;
+        phoneDeliveryDiagnostics.record(event, presentation == null ? null : presentation.key,
+                presentation == null ? -1L : presentation.observedElapsedMs,
+                delivery == null ? -1L : delivery.createdElapsedMs,
+                SystemClock.elapsedRealtime(), queuedPhoneNotifications.size(),
+                deferredPhoneNotifications.size(), phoneNotificationOverlayPaused,
+                phoneVehicleOverlayActive, phoneParkingWindowActive,
+                statusSubmitted, popupSubmitted);
     }
 
     private WindowManager windowManager;
@@ -3298,7 +3340,7 @@ public class WidgetService extends Service {
         }
         if (!prefs.phoneStatusBarNotificationsEnabled.get()
                 && !prefs.phonePopupNotificationsEnabled.get()) {
-            cancelPhoneNotificationQueue();
+            cancelPhoneNotificationQueue(PhoneDeliveryDiagnostics.Event.CANCELLED_SETTINGS);
         }
         if (!prefs.phonePopupNotificationsEnabled.get()) {
             clearPhonePopupNotification();
@@ -4134,7 +4176,7 @@ public class WidgetService extends Service {
         if (sessionEnded) {
             phoneAncsReady = false;
             observedPhoneNotificationKeys.clear();
-            cancelPhoneNotificationQueue();
+            cancelPhoneNotificationQueue(PhoneDeliveryDiagnostics.Event.CANCELLED_SESSION);
             clearPhonePopupNotification();
             if (activePhoneBatteryAlertText != null) {
                 clearPhoneStatusNotification(true);
@@ -4168,8 +4210,22 @@ public class WidgetService extends Service {
                             PhoneStatusBarPolicy.notification(latestNotification, selected);
                     if (presentation != null) {
                         enqueuePhoneNotification(presentation, selected);
+                    } else {
+                        tracePhoneArrivalRejection(PhoneDeliveryDiagnostics.Event.INVALID_PRESENTATION,
+                                latestNotification);
                     }
+                } else {
+                    tracePhoneArrivalRejection(PhoneDeliveryDiagnostics.Event.DESTINATIONS_DISABLED,
+                            latestNotification);
                 }
+            } else if (latestIsNew) {
+                tracePhoneArrivalRejection(PhoneDeliveryDiagnostics.Event.LOCK_REJECTED,
+                        latestNotification);
+            } else {
+                tracePhoneArrivalRejection(latestKey == null
+                                ? PhoneDeliveryDiagnostics.Event.INVALID_PRESENTATION
+                                : PhoneDeliveryDiagnostics.Event.REPLAY_SUPPRESSED,
+                        latestNotification);
             }
         }
         if (!sessionEnded && batteryLevel != null) {
@@ -4228,7 +4284,17 @@ public class WidgetService extends Service {
         if (!phoneNotificationAllowedByLockState()) return;
         QueuedPhoneNotification delivery = new QueuedPhoneNotification(
                 presentation, selectedFields);
+        tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.ARRIVED, delivery, false, false);
         enqueuePhoneDelivery(delivery);
+    }
+
+    private void tracePhoneArrivalRejection(PhoneDeliveryDiagnostics.Event event,
+                                           ConnectorValue latestNotification) {
+        phoneDeliveryDiagnostics.record(event,
+                PhoneStatusBarPolicy.notificationKey(latestNotification.rawValue),
+                -1L, -1L, SystemClock.elapsedRealtime(), queuedPhoneNotifications.size(),
+                deferredPhoneNotifications.size(), phoneNotificationOverlayPaused,
+                phoneVehicleOverlayActive, phoneParkingWindowActive, false, false);
     }
 
     /** Low-battery events use exactly the same lock, overlay-delay and destination queue. */
@@ -4249,6 +4315,8 @@ public class WidgetService extends Service {
                 }
                 deferredPhoneNotificationOverflowCount = saturatingIncrement(
                         deferredPhoneNotificationOverflowCount);
+                tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.DEFERRED_OVERFLOW,
+                        delivery, false, false);
                 return false;
             }
             DiagnosticJournal.info("phone-notification",
@@ -4256,6 +4324,10 @@ public class WidgetService extends Service {
                             + (phoneExternalOverlayActive
                             ? "vehicle-overlay" : "foreground-app")
                             + " key=" + phoneNotificationDeliveryKey(delivery));
+            tracePhoneDelivery(phoneExternalOverlayActive
+                            ? PhoneDeliveryDiagnostics.Event.DEFERRED_VEHICLE
+                            : PhoneDeliveryDiagnostics.Event.DEFERRED_FOREGROUND,
+                    delivery, false, false);
             schedulePhoneNotificationDeferralDeadline();
             return true;
         }
@@ -4298,9 +4370,12 @@ public class WidgetService extends Service {
         if (queuedPhoneNotifications.size() >= PhoneNotificationDeferralQueue.MAX_ITEMS) {
             queuedPhoneNotificationOverflowCount = saturatingIncrement(
                     queuedPhoneNotificationOverflowCount);
+            tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.QUEUE_OVERFLOW,
+                    delivery, false, false);
             return false;
         }
         queuedPhoneNotifications.addLast(delivery);
+        tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.QUEUED, delivery, false, false);
         return true;
     }
 
@@ -4355,6 +4430,7 @@ public class WidgetService extends Service {
 
     private void pausePhoneNotificationForExternalOverlay() {
         phoneNotificationOverlayPaused = true;
+        tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.PAUSED, null, false, false);
         long now = SystemClock.elapsedRealtime();
         pausedPhoneNotificationRemainingMs = hasActivePhoneStatusAlert()
                 && activePhoneNotificationExpiresAt > 0L
@@ -4385,6 +4461,7 @@ public class WidgetService extends Service {
 
     private void resumePhoneNotificationAfterExternalOverlay() {
         phoneNotificationOverlayPaused = false;
+        tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.RESUMED, null, false, false);
         long now = SystemClock.elapsedRealtime();
         long statusRemaining = pausedPhoneNotificationRemainingMs;
         long popupRemaining = pausedPhonePopupRemainingMs;
@@ -4470,7 +4547,7 @@ public class WidgetService extends Service {
         if (!phoneNotificationAllowedByLockState()
                 || (!prefs.phoneStatusBarNotificationsEnabled.get()
                 && !prefs.phonePopupNotificationsEnabled.get())) {
-            cancelPhoneNotificationQueue();
+            cancelPhoneNotificationQueue(PhoneDeliveryDiagnostics.Event.CANCELLED_POLICY);
             return;
         }
         // Camera/360 and PAS are safety-owned vehicle surfaces. Their hold is released only by
@@ -4492,9 +4569,13 @@ public class WidgetService extends Service {
                 DiagnosticJournal.info("phone-notification",
                         "deferred delivery dropped stale key="
                                 + phoneNotificationDeliveryKey(delivery));
+                tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.STALE_DROPPED,
+                        delivery, false, false);
                 onPhoneNotificationDeliveryDropped(delivery);
                 continue;
             }
+            tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.DEFERRED_RELEASED,
+                    delivery, false, false);
             if (!enqueuePhoneNotificationNow(delivery)) {
                 onPhoneNotificationDeliveryDropped(delivery);
             }
@@ -4516,12 +4597,16 @@ public class WidgetService extends Service {
                 DiagnosticJournal.info("phone-notification",
                         "deferred delivery dropped stale key="
                                 + phoneNotificationDeliveryKey(delivery));
+                tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.STALE_DROPPED,
+                        delivery, false, false);
                 onPhoneNotificationDeliveryDropped(delivery);
                 continue;
             }
             DiagnosticJournal.info("phone-notification",
                     "deferred delivery released key="
                             + phoneNotificationDeliveryKey(delivery));
+            tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.DEFERRED_RELEASED,
+                    delivery, false, false);
             if (!enqueuePhoneNotificationNow(delivery)) {
                 onPhoneNotificationDeliveryDropped(delivery);
             }
@@ -4555,7 +4640,11 @@ public class WidgetService extends Service {
     }
 
     private boolean presentPhoneNotification(@NonNull QueuedPhoneNotification delivery) {
-        if (prefs == null || !phoneNotificationAllowedByLockState()) return false;
+        if (prefs == null || !phoneNotificationAllowedByLockState()) {
+            tracePhoneDelivery(PhoneDeliveryDiagnostics.Event.PRESENTATION_REJECTED,
+                    delivery, false, false);
+            return false;
+        }
         if (delivery.lowBatteryLevel != null) {
             if (!isPhoneLowBatteryAlertPending(delivery.lowBatteryStage)) return false;
             Integer currentLevel = exactPhoneBatteryPercentage(phoneStatusValues.get("battery.level"));
@@ -4597,6 +4686,9 @@ public class WidgetService extends Service {
         }
         schedulePopupRefresh();
         boolean presented = presentedInStatusRow || presentedInPopup;
+        tracePhoneDelivery(presented ? PhoneDeliveryDiagnostics.Event.SUBMITTED
+                        : PhoneDeliveryDiagnostics.Event.NO_DESTINATION,
+                delivery, presentedInStatusRow, presentedInPopup);
         if (presented) {
             DiagnosticJournal.info("phone-notification",
                     "delivery submitted key=" + phoneNotificationDeliveryKey(delivery)
@@ -4718,12 +4810,17 @@ public class WidgetService extends Service {
 
     private void suppressPhoneNotificationsUnlessLockAllows() {
         if (prefs == null || phoneNotificationAllowedByLockState()) return;
-        cancelPhoneNotificationQueue();
+        cancelPhoneNotificationQueue(PhoneDeliveryDiagnostics.Event.CANCELLED_LOCK);
         if (hasActivePhoneStatusAlert()) clearPhoneStatusNotification(true);
         if (activePhonePopupNotificationExpiresAt > 0L) clearPhonePopupNotification();
     }
 
-    private void cancelPhoneNotificationQueue() {
+    private void cancelPhoneNotificationQueue(PhoneDeliveryDiagnostics.Event reason) {
+        if (!queuedPhoneNotifications.isEmpty() || !deferredPhoneNotifications.isEmpty()
+                || queuedPhoneNotificationOverflowCount > 0
+                || deferredPhoneNotificationOverflowCount > 0) {
+            tracePhoneDelivery(reason, null, false, false);
+        }
         mainHandler.removeCallbacks(phoneNotificationQueueAdvance);
         mainHandler.removeCallbacks(phoneNotificationDeferralDeadline);
         queuedPhoneNotifications.clear();
@@ -4760,6 +4857,8 @@ public class WidgetService extends Service {
         @Nullable final Integer lowBatteryLevel;
         @NonNull final String lowBatteryColor;
         final int lowBatteryStage;
+        // Diagnostic only: the entire consumer wait, including foreground/vehicle deferral.
+        final long createdElapsedMs = SystemClock.elapsedRealtime();
 
         QueuedPhoneNotification(
                 @NonNull PhoneStatusBarPolicy.NotificationPresentation presentation,

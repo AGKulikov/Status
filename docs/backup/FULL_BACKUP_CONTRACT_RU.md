@@ -1209,3 +1209,40 @@ NATRO-031 добавляет четыре группы событий в сущ�
 ### 01.12.2026 — review 3.6.0
 
 AndroidCentralTransportV2 diff изменяет только RAM recovery state, проверку регистрации и lifecycle неполного Helper. SecretStore, enrollment snapshot и WAL не меняются. Новые gate/ticket поля SprutHub/ANCS не сохраняются и не импортируются из backup. Схемы и defaults прежние. Для 3.6.0 верхняя граница BackupDefaultsMigration расширена до 208021393 после сравнения текущих defaults; прежняя 3.5.9 эту границу не обновляла. Тест сохраняет effective defaults, явные и неизвестные значения для335…392→393; будущие/неподдержанные версии отвергаются, прежние version-specific тесты сохранены. Пересмотрены fingerprints двух файлов по diff. FIELD полного восстановления остаётся OPEN.
+
+## 01.12.2026 — ANCS pre-failure incident archive (3.6.1 candidate)
+
+Reviewed PhoneConnectionJournal, DiagnosticBundle and PhoneConnectorSettingsActivity:
+new `files/diagnostics/phone-connection-incidents.log` and its atomic replacement
+`.next` contain only previously filtered diagnostic records, not settings, pairing,
+credentials or notification contents. The owner retains three snapshots, each at
+most 128 preceding lines with 1000 characters per line and an explicit truncation
+marker. Capture is rate-limited to once per 30 seconds; suppressed captures,
+writer/read failures and ordinary journal evictions/compactions are visible.
+The bounded single-drain writer coalesces snapshots, merges saved sessions by ID,
+and processes clear before subsequent state. Queued writes are not guaranteed
+against power loss. Memory is merged with persisted state when exporting.
+
+These files stay inside the existing recursively archived diagnostics group.
+Restore treats them as historical evidence, never as commands, live state or
+an invitation to resume Bluetooth operations. No keys, preferences, defaults,
+secret handling, backup adapters or storage roots change. The existing ZIP
+allowlist gains `phone-incidents.txt` from the explicit redacted export API;
+connection-journal export appends the same archive and writer quality counters.
+The ordinary 500-line UI tail remains unchanged. Snapshot replacement never
+rewrites the ordinary rolling log. File lookup/directory creation by the writer
+runs outside the producer memory lock.
+
+Source owners need refreshed fingerprints only after review of the final combined
+diff. Static inventory is a tripwire, not proof of physical backup/restore; FIELD
+backup, power-loss durability and ECARX I/O timing remain OPEN.
+
+### 01.12.2026 — 3.6.1 version/storage review
+
+BackupDefaultsMigration permits335…393→394; existing defaults, explicit/unknown
+keys and XML format remain unchanged. Added a3.6.0→3.6.1 migration regression
+while retaining the3.6.0 test;334/395 remain rejected for target394.
+AndroidCentralTransportV2 changes callback observation, RAM counters and passive
+probe explanation only. Existing SecretStore/enrollment/WAL storage calls are
+unchanged. The other reviewed owners are the incident archive and its existing
+TXT/ZIP exports listed above. No new settings or backup adapters. FIELD OPEN.

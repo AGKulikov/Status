@@ -64,12 +64,14 @@ public final class DiagnosticBundle {
                     + "journal*.log: wall_ms, elapsed_ms, level, component, message separated by TAB; escaped \\n inside messages.\n"
                     + "Correlate process session + trace/root/parent; do not compare uptime across reboots.\n"
                     + "incidents*.log retain state/thread snapshots separately from routine rotation.\n"
+                    + "phone-incidents.txt retains the last three ANCS failure snapshots with up to 128 preceding redacted lines, even without full debug.\n"
                     + "operations*.log retain bounded startup, HUD/LCA, TSR, Navigator and ANCS lifecycle evidence; debug must be enabled.\n"
                     + "manifest.json lists permissions, writer losses, limits, missing channels and SHA-256.\n"
                     + "Snapshots are not atomic between processes; absent events are not proof of no event.\n"
                     + "Shell/API acknowledgement does not prove physical effect; old/missing samples are unknown.\n");
             add(zip, channels, "observations.txt", DiagnosticJournal.isEnabled() ? CausalDiagnostics.snapshot() : "debug_disabled\n");
             add(zip, channels, "phone.txt", PhoneConnectionJournal.tailText(1600));
+            add(zip, channels, "phone-incidents.txt", PhoneConnectionJournal.incidentText());
             add(zip, channels, "actions-tail.txt", "Limit: last 64000 characters; latest RECORDED action session, possibly historical; not necessarily current process. Check timestamps.\n" + ActionRecorder.latestTimeline(64000));
             manifest.put("channels", channels);
             put(zip, "manifest.json", manifest.toString(2).getBytes(StandardCharsets.UTF_8));

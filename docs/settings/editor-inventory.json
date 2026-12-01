@@ -3530,37 +3530,37 @@
         },
         {
           "dialogs": 2,
-          "line": 1584,
+          "line": 1586,
           "method": "chooseSprutAccessory",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1624,
+          "line": 1626,
           "method": "chooseSprutService",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1649,
+          "line": 1651,
           "method": "chooseSprutCharacteristic",
           "numeric_controls": 0
         },
         {
           "dialogs": 3,
-          "line": 1753,
+          "line": 1755,
           "method": "testAncsConnection",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1849,
+          "line": 1851,
           "method": "showEnrollmentSasDialog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1882,
+          "line": 1884,
           "method": "confirmForgetLeEnrollment",
           "numeric_controls": 0
         }
@@ -3944,7 +3944,7 @@
       ],
       "numeric_controls": 0,
       "path": "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java",
-      "sha256": "128bdfb39ecd101b7035c674556c0f0be5a2dbad9d6dd5cca987b168af1d24b1"
+      "sha256": "92fe5394bb4a0036342485b8c2ed693bce9f6ee270eaae8264513953b650f00c"
     },
     {
       "class": "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",

@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.phone;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.ContextWrapper;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipFile;
+import dezz.status.widget.diagnostics.DiagnosticBundle;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class PhoneConnectionJournalIncidentTest {
+    private Context context;
+    @Before public void prepare() throws Exception {
+        context = RuntimeEnvironment.getApplication();
+        PhoneConnectionJournal.initialize(context);
+        PhoneConnectionJournal.clear();
+        flush();
+    }
+
+    @Test public void independentSnapshotSurvivesRoutineRotationAndFiltersSensitiveContent() throws Exception {
+        PhoneConnectionJournal.append("ancs-state", "unique-before-failure peer=12:34:56:78:90:AB token=private-token");
+        PhoneConnectionJournal.append("ancs-state", "title=private-notification");
+        PhoneConnectionJournal.captureIncident("gatt_error=133");
+        for (int i = 0; i < 1700; i++) PhoneConnectionJournal.append("routine", "after-" + i);
+        flush();
+        assertFalse(PhoneConnectionJournal.tailText(1600).contains("unique-before-failure"));
+        String incidents = PhoneConnectionJournal.incidentText();
+        assertTrue(incidents.contains("unique-before-failure"));
+        assertFalse(incidents.contains("12:34:56:78:90:AB"));
+        assertFalse(incidents.contains("private-token"));
+        assertFalse(incidents.contains("private-notification"));
+        assertTrue(PhoneConnectionJournal.writerState().contains("memory_evicted="));
+        File bundle = DiagnosticBundle.create(context);
+        assertNotNull(bundle);
+        try (ZipFile zip = new ZipFile(bundle)) { assertNotNull(zip.getEntry("phone-incidents.txt")); }
+    }
+
+    @Test public void blockedDiskWriterCannotBlockCaptureAndQueuedClearWins() throws Exception {
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+        executor("INCIDENT_WRITER").execute(() -> {
+            started.countDown();
+            try { release.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        });
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+        ExecutorService producer = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            producer.submit(() -> {
+                PhoneConnectionJournal.append("ancs", "old-incident-data");
+                PhoneConnectionJournal.captureIncident("old-failure");
+                PhoneConnectionJournal.clear();
+                PhoneConnectionJournal.append("ancs", "new-incident-data");
+                PhoneConnectionJournal.captureIncident("new-failure");
+            }).get(2, TimeUnit.SECONDS);
+            String exported = PhoneConnectionJournal.incidentText();
+            assertTrue(exported.contains("new-incident-data"));
+            assertFalse(exported.contains("old-incident-data"));
+        } finally { release.countDown(); producer.shutdownNow(); }
+        flush();
+        String persisted = new String(Files.readAllBytes(incidentFile().toPath()), StandardCharsets.UTF_8);
+        assertTrue(persisted.contains("new-incident-data"));
+        assertFalse(persisted.contains("old-incident-data"));
+    }
+
+    @Test public void newProcessSnapshotMergesSavedFailureAndReadErrorIsExplicit() throws Exception {
+        PhoneConnectionJournal.append("ancs", "previous-process-evidence");
+        PhoneConnectionJournal.captureIncident("previous-process-failure");
+        flush();
+        // Simulate only the in-memory reset of a new process; preserve its archive on disk.
+        Field incidentsField = PhoneConnectionJournal.class.getDeclaredField("INCIDENTS");
+        incidentsField.setAccessible(true);
+        ((PhoneIncidentBuffer) incidentsField.get(null)).clear();
+        Field cleared = PhoneConnectionJournal.class.getDeclaredField("historyClearedInProcess");
+        cleared.setAccessible(true); cleared.setBoolean(null, false);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(31));
+        PhoneConnectionJournal.append("ancs", "new-process-evidence");
+        PhoneConnectionJournal.captureIncident("new-process-failure");
+        flush();
+        String persisted = new String(Files.readAllBytes(incidentFile().toPath()), StandardCharsets.UTF_8);
+        assertTrue(persisted.contains("previous-process-failure"));
+        assertTrue(persisted.contains("new-process-failure"));
+        Files.write(incidentFile().toPath(), (persisted + "broken trailing record\n").getBytes(StandardCharsets.UTF_8));
+        String exported = PhoneConnectionJournal.incidentText();
+        assertTrue(exported.contains("previous-process-evidence"));
+        assertTrue(exported.contains("incident_read_failures=1"));
+    }
+
+    @Test public void numericDeliveryCorrelationSurvivesPrivacyFilter() throws Exception {
+        PhoneConnectionJournal.append("ancs-delivery", "delivery_id=42+1600000000000 stage=queued token=private-token password=private-password");
+        PhoneConnectionJournal.append("ancs-delivery", "title=private-title");
+        flush();
+        String text = PhoneConnectionJournal.tailText(100);
+        assertTrue(text.contains("delivery_id=42+1600000000000"));
+        assertFalse(text.contains("private-token"));
+        assertFalse(text.contains("private-password"));
+        assertFalse(text.contains("private-title"));
+    }
+
+    @Test public void boundedJournalRecordsExplicitTruncation() throws Exception {
+        PhoneConnectionJournal.append("ancs", "detail=" + new String(new char[2400]).replace('\0', 'x'));
+        flush();
+        assertTrue(PhoneConnectionJournal.tailText(100).contains("[journal_truncated_chars="));
+    }
+
+    @Test public void storageRuntimeFailureReleasesWriterAndCaptureRemainsFailOpen() throws Exception {
+        Context unavailable = new ContextWrapper(context) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public File getFilesDir() { throw new IllegalStateException("fixture-storage"); }
+        };
+        PhoneConnectionJournal.initialize(unavailable);
+        try {
+            PhoneConnectionJournal.captureIncident("storage-unavailable");
+            flush();
+            assertTrue(PhoneConnectionJournal.writerState().contains("incident_writer_scheduled=false"));
+            assertTrue(PhoneConnectionJournal.writerState().contains("incident_write_failures=1"));
+            PhoneConnectionJournal.captureIncident(null);
+            assertTrue(PhoneConnectionJournal.writerState().contains("incident_capture_failures=1"));
+        } finally { PhoneConnectionJournal.initialize(context); }
+        PhoneConnectionJournal.clear();
+        PhoneConnectionJournal.append("ancs", "writer-recovered");
+        PhoneConnectionJournal.captureIncident("storage-recovered");
+        flush();
+        String persisted = new String(Files.readAllBytes(incidentFile().toPath()), StandardCharsets.UTF_8);
+        assertTrue(persisted.contains("writer-recovered"));
+        assertTrue(PhoneConnectionJournal.writerState().contains("incident_pending=false"));
+    }
+
+    private File incidentFile() { return new File(context.getFilesDir(), "diagnostics/phone-connection-incidents.log"); }
+    private static ExecutorService executor(String name) throws Exception {
+        Field field = PhoneConnectionJournal.class.getDeclaredField(name); field.setAccessible(true);
+        return (ExecutorService) field.get(null);
+    }
+    private static void flush() throws Exception {
+        executor("WRITER").submit(() -> {}).get(5, TimeUnit.SECONDS);
+        executor("INCIDENT_WRITER").submit(() -> {}).get(5, TimeUnit.SECONDS);
+    }
+}

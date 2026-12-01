@@ -221,6 +221,7 @@ public final class PhoneConnectorController {
     @NonNull private String nonRetryableEnrollmentAddress = "";
     private long nextAncsTransportSession;
     private volatile long activeAncsTransportSession;
+    private final AncsControllerDiagnostics controllerDiagnostics = new AncsControllerDiagnostics();
     private volatile boolean ancsTransportStartPending;
     @Nullable private PhoneOemConnectionBridge.Observation oemPowerObservation;
 
@@ -1530,7 +1531,7 @@ public final class PhoneConnectorController {
         try {
             created = AndroidIphoneDualRuntimeV2.create(context, prefs);
         } catch (RuntimeException error) {
-            dispatchAncsTransport(token, transportSession, () -> {
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.INIT_FAILURE, () -> {
                 synchronized (lifecycleLock) {
                     if (isCurrentLocked(token)) ancsTransportStartPending = false;
                 }
@@ -1602,6 +1603,8 @@ public final class PhoneConnectorController {
         private final long token;
         private final long transportSession;
         private String lastRouteJournalState = "";
+        private int lastJournalFailures;
+        private IphoneTransportLifecycle lastJournalLifecycle;
 
         V2TransportListener(long token, long transportSession) {
             this.token = token;
@@ -1609,20 +1612,27 @@ public final class PhoneConnectorController {
         }
 
         @Override public void onDualTransportStatus(IphoneDualTransportStatusV2 status) {
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.DUAL_STATUS,
                     () -> applyV2DualStatus(token, transportSession, status));
         }
 
         @Override public void onPlatformDiagnostic(
                 IphoneBleMode mode, BleRouteEpoch epoch, String detail) {
-            dispatchAncsTransport(token, transportSession, () ->
-                    PhoneConnectionJournal.append("v2-platform",
-                            "mode=" + mode + ", epoch=" + epoch + ", detail="
-                                    + bounded(redactedDiagnostic(detail), 256)));
+            // This callback only records evidence. Do not queue it behind the controller work
+            // whose stall it is meant to explain, and identify the listener session for diagnostics that reach this boundary.
+            try {
+                PhoneConnectionJournal.append("v2-platform",
+                        "mode=" + mode + ", epoch=" + epoch
+                                + ", listener_session=" + transportSession
+                                + ", active_session=" + activeAncsTransportSession
+                                + ", detail=" + diagnosticDetail(detail));
+            } catch (RuntimeException diagnosticFailure) {
+                AncsControllerDiagnostics.sinkFailure();
+            }
         }
 
         @Override public void onStatus(IphoneTransportStatusV2 status) {
-            dispatchAncsTransport(token, transportSession, () -> {
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.ROUTE_STATUS, () -> {
                 journalV2RouteStatus(status);
                 if (status == null
                         || status.lifecycle != IphoneTransportLifecycle.READY) {
@@ -1649,36 +1659,46 @@ public final class PhoneConnectorController {
             PhoneConnectionJournal.append("v2-route",
                     "этап=" + v2LifecycleStage(status.lifecycle)
                             + ", mode=" + status.mode
+                            + ", epoch=" + status.epoch
+                            + ", listener_session=" + transportSession
                             + ", recovery=" + status.recoveryState
                             + ", failures=" + status.consecutiveFailures
-                            + ", detail=" + bounded(
-                                    redactedDiagnostic(status.detail), 384));
+                            + ", detail=" + diagnosticDetail(status.detail));
+            if (status.consecutiveFailures > lastJournalFailures
+                    || (status.lifecycle != lastJournalLifecycle
+                    && (status.lifecycle == IphoneTransportLifecycle.RETRY_WAIT
+                    || status.lifecycle == IphoneTransportLifecycle.FAILED))) {
+                PhoneConnectionJournal.captureIncident("route_failure lifecycle=" + status.lifecycle
+                        + ", epoch=" + status.epoch + ", failures=" + status.consecutiveFailures);
+            }
+            lastJournalFailures = status.consecutiveFailures;
+            lastJournalLifecycle = status.lifecycle;
         }
 
         @Override public void onTelemetry(IphoneTelemetryV2 telemetry) {
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.TELEMETRY,
                     () -> applyHelperTelemetryV2(token, telemetry));
         }
 
         @Override public void onStandardBatteryPercentage(int percentage, String source) {
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.BATTERY,
                     () -> applyStandardBatteryPercentage(token, percentage, source));
         }
 
         @Override public void onNotificationEvent(IphoneNotificationEventV2 event) {
             if (event == null || event.eventId != IphoneNotificationEventV2.REMOVED) return;
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.REMOVED,
                     () -> removeAncsNotification(token, event.uid));
         }
 
         @Override public void onNotification(IphoneNotificationV2 notification) {
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.NOTIFICATION,
                     () -> handleAncsTransportNotificationV2(token, notification));
         }
 
         @Override public void onAppName(IphoneAppNameV2 appName) {
             if (appName == null) return;
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.APP_NAME,
                     () -> handleAncsTransportAppName(
                             token, appName.appIdentifier, appName.appName));
         }
@@ -1701,7 +1721,7 @@ public final class PhoneConnectorController {
 
         @Override public void onCarRemoteFrame(byte[] frame) {
             byte[] exact = frame == null ? null : frame.clone();
-            dispatchAncsTransport(token, transportSession, () -> {
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.REMOTE_FRAME, () -> {
                 if (exact == null) return;
                 if (LiveActivityPushProtocolV1.decode(exact) != null) {
                     liveActivityPush.acceptFrame(exact);
@@ -1713,18 +1733,20 @@ public final class PhoneConnectorController {
         }
 
         @Override public void onLocalTerminal(IphoneBleMode mode, BleRouteEpoch epoch) {
-            dispatchAncsTransport(token, transportSession,
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.TERMINAL,
                     () -> applyV2LocalTerminal(token, mode, epoch));
         }
 
         @Override public void onError(IphoneTransportErrorV2 error) {
-            dispatchAncsTransport(token, transportSession, () -> {
+            dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.ERROR, () -> {
                 if (error == null) return;
                 PhoneConnectionJournal.append("v2-error",
                         "mode=" + error.mode + ", epoch=" + error.epoch
                                 + ", kind=" + error.kind + ", retryable="
                                 + error.retryable + ", detail="
-                                + redactedDiagnostic(error.detail));
+                                + diagnosticDetail(error.detail));
+                PhoneConnectionJournal.captureIncident("transport_error kind=" + error.kind
+                        + ", epoch=" + error.epoch + ", retryable=" + error.retryable);
                 String typedError = bounded(error.kind + ": " + error.detail, 512);
                 lastTypedV2Error = typedError;
                 lastTypedV2ErrorTransportSession = transportSession;
@@ -1838,13 +1860,17 @@ public final class PhoneConnectorController {
         if (status == null) return;
         if (!v2ReadinessGate.acceptsRoute(status.epoch)) {
             PhoneConnectionJournal.append("ancs-delivery",
-                    "ignored retired/radio-off route status; lifecycle=" + status.lifecycle);
+                    "route_status_rejected lifecycle=" + status.lifecycle + ", "
+                            + v2ReadinessGate.diagnosticState(status.epoch));
             return;
         }
         latestV2RouteStatus = status;
         IphoneTransportLifecycle lifecycle = status.lifecycle;
         ancsRecoveryRoute = status.recoveryState;
         boolean ready = v2ReadinessGate.onRouteLifecycle(status.epoch, lifecycle);
+        if (lifecycle == IphoneTransportLifecycle.READY || ready != ancsReady) {
+            appendAncsDiagnostic("ancs-readiness", v2ReadinessGate.diagnosticState(status.epoch));
+        }
         boolean linkActive = ready
                 || lifecycle == IphoneTransportLifecycle.AUTHENTICATING
                 || lifecycle == IphoneTransportLifecycle.SUBSCRIBING;
@@ -1888,14 +1914,63 @@ public final class PhoneConnectorController {
     }
 
     private void dispatchAncsTransport(long token, long transportSession,
+                                       @NonNull AncsControllerDiagnostics.Kind kind,
                                        @NonNull Runnable action) {
+        AncsControllerDiagnostics.Event event = controllerDiagnostics.received(
+                kind, SystemClock.elapsedRealtime());
+        journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.RECEIVED, transportSession);
         Handler handler = worker;
-        if (handler == null) return;
-        handler.post(() -> {
-            if (!isCurrent(token)
-                    || transportSession != activeAncsTransportSession) return;
-            action.run();
+        if (handler == null) {
+            journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.WORKER_UNAVAILABLE, transportSession);
+            return;
+        }
+        boolean posted = handler.post(() -> {
+            if (!isCurrent(token)) {
+                journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.TOKEN_RETIRED, transportSession);
+                return;
+            }
+            if (transportSession != activeAncsTransportSession) {
+                journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.SESSION_RETIRED, transportSession);
+                return;
+            }
+            journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.HANDLING, transportSession);
+            boolean completed = false;
+            try {
+                action.run();
+                completed = true;
+            } finally {
+                journalControllerDispatch(event, completed ? AncsControllerDiagnostics.Outcome.COMPLETED
+                        : AncsControllerDiagnostics.Outcome.ACTION_FAILED, transportSession);
+            }
         });
+        if (!posted) journalControllerDispatch(event,
+                AncsControllerDiagnostics.Outcome.POST_REJECTED, transportSession);
+    }
+
+    private void appendAncsDiagnostic(String component, String detail) {
+        try { PhoneConnectionJournal.append(component, detail); }
+        catch (RuntimeException diagnosticFailure) { AncsControllerDiagnostics.sinkFailure(); }
+    }
+
+    private void journalControllerDispatch(AncsControllerDiagnostics.Event event,
+                                           AncsControllerDiagnostics.Outcome outcome,
+                                           long transportSession) {
+        try {
+            long now = SystemClock.elapsedRealtime();
+            String detail = controllerDiagnostics.observe(event, outcome, now);
+            if (!detail.isEmpty()) {
+                PhoneConnectionJournal.append("ancs-controller-queue", detail
+                        + ", listener_session=" + transportSession
+                        + ", active_session=" + activeAncsTransportSession);
+            }
+            if (outcome == AncsControllerDiagnostics.Outcome.HANDLING
+                    && now - event.receivedAt >= 2_000L) {
+                PhoneConnectionJournal.captureIncident("controller_queue_delayed event=" + event.kind
+                        + ", delay_ms=" + (now - event.receivedAt));
+            }
+        } catch (RuntimeException diagnosticFailure) {
+            AncsControllerDiagnostics.sinkFailure();
+        }
     }
 
     /** Applies the fixed eight-byte v2 telemetry frame from either rewritten topology. */
@@ -2039,7 +2114,9 @@ public final class PhoneConnectorController {
             long observedAt) {
         if (!ancsReady || config == null || !config.ancsNeeded()) {
             PhoneConnectionJournal.append("ancs-delivery",
-                    "decoded item rejected: controller_ready=" + ancsReady);
+                    "decoded item rejected: uid=" + uid + ", controller_ready=" + ancsReady
+                            + ", config_present=" + (config != null)
+                            + ", ancs_needed=" + (config != null && config.ancsNeeded()));
             return;
         }
         if (eventId == dezz.status.widget.phone.transport.AncsProtocol.EVENT_REMOVED) {
@@ -2056,7 +2133,8 @@ public final class PhoneConnectorController {
                 || config.messagesEnabled && appleMessage;
         if (!allowed || !config.allowsNotification(appIdentifier, categoryId)) {
             PhoneConnectionJournal.append("ancs-delivery",
-                    "decoded item filtered; category=" + categoryId);
+                    "decoded item filtered; uid=" + uid + ", category=" + categoryId
+                            + ", channel_allowed=" + allowed);
             return;
         }
         long observedAtElapsedMs = observedAt > 0L
@@ -2084,7 +2162,10 @@ public final class PhoneConnectorController {
         // notification attributes. Present immediately with the deterministic bundle-id fallback;
         // handleAncsTransportAppName() updates the same item when iOS supplies the friendly name.
         PhoneConnectionJournal.append("ancs-delivery",
-                "decoded item ready; category=" + categoryId
+                "decoded item ready; uid=" + uid + ", delivery_id=" + uid + "+" + record.receivedAt
+                        + ", observed_elapsed_ms=" + observedAtElapsedMs
+                        + ", decode_to_controller_ms=" + Math.max(0L, SystemClock.elapsedRealtime() - observedAtElapsedMs)
+                        + ", category=" + categoryId
                         + ", appName=" + (hasDisplayName ? "resolved" : "fallback"));
         presentAncsNotification(token, record, true);
     }
@@ -2121,7 +2202,10 @@ public final class PhoneConnectorController {
         if (record.presented) return;
         record.presented = true;
         PhoneConnectionJournal.append("ancs-delivery",
-                "notification presented; category=" + record.categoryId);
+                "notification accepted_by_controller; delivery_id="
+                        + record.notification.uid + "+" + record.receivedAt
+                        + ", age_ms=" + Math.max(0L, SystemClock.elapsedRealtime() - record.observedAtElapsedMs)
+                        + ", category=" + record.categoryId);
         lastAppIdentifier = bounded(record.notification.appIdentifier, 512);
         lastAppName = displayNameFor(record.notification.appIdentifier);
         lastAppCategoryId = record.categoryId;
@@ -2972,7 +3056,10 @@ public final class PhoneConnectorController {
             builder.setContentTitle(appName)
                     .setContentText(AncsProtocol.categoryLabel(record.categoryId));
         }
-        if (notifySafely(notificationId, builder.build())) {
+        boolean submitted = notifySafely(notificationId, builder.build());
+        appendAncsDiagnostic("ancs-delivery", "android_mirror_submitted=" + submitted
+                + ", delivery_id=" + record.notification.uid + "+" + record.receivedAt);
+        if (submitted) {
             mirroredAncsIds.put(record.notification.uid, notificationId);
             mirroredNotificationIds.add(notificationId);
             postMirrorSummary();
@@ -3370,6 +3457,7 @@ public final class PhoneConnectorController {
             value.put("category", AncsProtocol.categoryLabel(item.categoryId));
             value.put("date", item.notification.date);
             value.put("received_at", item.receivedAt);
+            value.put("observed_elapsed_ms", item.observedAtElapsedMs);
             if (includeText) {
                 value.put("title", item.notification.title);
                 value.put("subtitle", item.notification.subtitle);
@@ -3632,6 +3720,18 @@ public final class PhoneConnectorController {
                     + groups[5].toUpperCase(Locale.ROOT);
         }
         return address.isEmpty() ? "" : "••:••:••:••:••:••";
+    }
+
+    @NonNull
+    private String diagnosticDetail(@Nullable String raw) {
+        if (raw == null) return "";
+        int limit = 1_700; // Leave room for journal/session/epoch metadata in its 2k line bound.
+        String safe = raw.length() <= limit ? raw : raw.substring(0, limit);
+        String exact = selectedAddress;
+        if (!exact.isEmpty()) safe = safe.replace(exact, maskedAddress(exact))
+                .replace(exact.toUpperCase(Locale.ROOT), maskedAddress(exact))
+                .replace(exact.toLowerCase(Locale.ROOT), maskedAddress(exact));
+        return safe + (raw.length() > limit ? ", detail_truncated_chars=" + (raw.length() - limit) : "");
     }
 
     @NonNull

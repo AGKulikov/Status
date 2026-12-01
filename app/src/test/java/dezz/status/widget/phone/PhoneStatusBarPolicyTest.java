@@ -212,6 +212,28 @@ public final class PhoneStatusBarPolicyTest {
         assertNull(PhoneStatusBarPolicy.notificationKey(Collections.emptyMap()));
     }
 
+    @Test public void optionalDiagnosticClockNeverChangesPresentationOrReplayIdentity() {
+        Map<String, Object> raw = notificationMap(42L, 99L, "Маркет", "Тема", "Текст");
+        PhoneStatusBarPolicy.NotificationPresentation original =
+                PhoneStatusBarPolicy.notification(latest(raw), Collections.singleton("application"));
+        assertNotNull(original);
+        assertEquals(-1L, original.observedElapsedMs);
+        raw.put("observed_elapsed_ms", 12_345L);
+        PhoneStatusBarPolicy.NotificationPresentation traced =
+                PhoneStatusBarPolicy.notification(latest(raw), Collections.singleton("application"));
+        assertEquals(12_345L, traced.observedElapsedMs);
+        assertEquals(original.key, traced.key);
+        assertEquals(original.text, traced.text);
+        for (Object invalid : Arrays.asList("not a timestamp", -3L, 1.5D)) {
+            raw.put("observed_elapsed_ms", invalid);
+            PhoneStatusBarPolicy.NotificationPresentation fallback =
+                    PhoneStatusBarPolicy.notification(latest(raw), Collections.singleton("application"));
+            assertNotNull(fallback);
+            assertEquals(-1L, fallback.observedElapsedMs);
+            assertEquals(original.key, fallback.key);
+        }
+    }
+
     @Test public void notificationSelectionControlsApplicationTopicAndBody() {
         ConnectorValue latest = latest(notificationMap(
                 42L, 99L, "Маркет", "Встречают по обувке", "Пенки и щётки"));

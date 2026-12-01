@@ -32,6 +32,9 @@ import dezz.status.widget.phone.PhoneConnectionJournal;
 import dezz.status.widget.phone.transport.AncsProtocol;
 import dezz.status.widget.phone.PhoneConnectorPolicy;
 import dezz.status.widget.phone.transport.v2.AncsDeliveryTraceV2;
+import dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2;
+import dezz.status.widget.phone.transport.v2.AncsDiagnosticRateLimitV2;
+import dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2;
 import dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2;
 import dezz.status.widget.phone.transport.v2.AncsConsumerEffectV2;
 import dezz.status.widget.phone.transport.v2.AncsRequestTokenV2;
@@ -132,7 +135,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private static final int CAR_REMOTE_REJECT_LIMIT = 5;
     private static final long CAR_REMOTE_BACKOFF_MIN_MS = 2_000L;
     private static final long CAR_REMOTE_BACKOFF_MAX_MS = 30_000L;
-    private static final int PLATFORM_DIAGNOSTIC_LIMIT = 256;
+    private static final int PLATFORM_DIAGNOSTIC_LIMIT = 2_048;
     private static final int RETRY_JITTER_PERCENT = 20;
     private static final int CACHE_REFRESH_FAILURE_THRESHOLD = 2;
     private static final UUID GENERIC_ATTRIBUTE_SERVICE =
@@ -327,6 +330,21 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private final SelectedBondAttributionV2 bondAttribution;
     private final AncsConsumerCoreV2 ancs = new AncsConsumerCoreV2();
     private final AncsDeliveryTraceV2 ancsTrace = new AncsDeliveryTraceV2();
+    private final AncsCallbackDiagnosticsV2 callbackDiagnostics = new AncsCallbackDiagnosticsV2();
+    private final AncsDiagnosticRateLimitV2 diagnosticRate = new AncsDiagnosticRateLimitV2();
+    private final java.util.concurrent.atomic.AtomicLong diagnosticSinkFailures =
+            new java.util.concurrent.atomic.AtomicLong();
+    // Weak, diagnostic-only attribution: no retained wrapper, registration lease or trust grant.
+    private static final class CallbackOwnerRecord {
+        final java.lang.ref.WeakReference<BluetoothGatt> wrapper;
+        final BleRouteToken token;
+        CallbackOwnerRecord(BluetoothGatt gatt, BleRouteToken token) {
+            this.wrapper = new java.lang.ref.WeakReference<>(gatt); this.token = token;
+        }
+    }
+    private final java.util.ArrayDeque<CallbackOwnerRecord> callbackOwners =
+            new java.util.ArrayDeque<>();
+    private long diagnosticCallbackId;
     private final SecureRandom enrollmentRandom = new SecureRandom();
     private final Map<BleRouteToken, Runnable> routeTimers = new HashMap<>();
     private final Map<AncsRequestTokenV2, Runnable> requestTimers = new HashMap<>();
@@ -467,8 +485,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     @Override public void selectedPhonePresent() {
         main.post(() -> {
-            if (closed || ingressFrozen || state == null) return;
-            if (state.isReady()) return;
+            if (closed || ingressFrozen || state == null) {
+                diagnosticDecision("presence_ignored", closed ? "closed"
+                        : ingressFrozen ? "frozen" : "no_state", "");
+                return;
+            }
+            if (state.isReady()) {
+                diagnosticDecision("presence_ignored", "already_ready", "");
+                return;
+            }
             selectedPhonePresencePending = true;
             applySelectedPhonePresenceIfPossible();
         });
@@ -648,6 +673,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void stopOnMain(BleRouteEpoch epoch, IphoneTransportStopReason reason) {
+        diagnosticDecision("route_stop", reason.name(), callbackDiagnostics.snapshot());
         if (state == null || !state.epoch.equals(epoch)) return;
         BleRouteTransition<AndroidCentralRoute.State> transition =
                 AndroidCentralRoute.stop(state, epoch, reason.name());
@@ -771,7 +797,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void apply(BleRouteTransition<AndroidCentralRoute.State> transition) {
         assertMain();
-        if (transition == null || !transition.accepted) return;
+        if (transition == null || !transition.accepted) {
+            diagnosticDecision("transition_ignored", transition == null ? "null_transition"
+                    : "stale_duplicate_or_invalid_phase", "result_phase="
+                    + (transition == null ? "none" : transition.state.phase));
+            return;
+        }
         AndroidCentralRoute.Phase previous = state == null ? null : state.phase;
         state = transition.state;
         journalTransition(previous, transition);
@@ -804,7 +835,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     /** Retains a pre-start Classic hint until the sole public wrapper can consume it. */
     private void applySelectedPhonePresenceIfPossible() {
-        if (!selectedPhonePresencePending || state == null || closed || ingressFrozen) return;
+        if (!selectedPhonePresencePending) return;
+        if (state == null || closed || ingressFrozen) {
+            diagnosticDecision("presence_deferred", closed ? "closed"
+                    : ingressFrozen ? "frozen" : "no_state", "pending=true");
+            return;
+        }
         switch (state.phase) {
             case CONNECTING:
             case WAIT_REASSERT:
@@ -814,14 +850,21 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     BleRouteTransition<AndroidCentralRoute.State> prompt =
                             AndroidCentralRoute.selectedPhonePresent(state);
                     if (!prompt.accepted
-                            && state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
-                            && recoveryPresenceBudget.acquire(state.expected,
-                                SystemClock.elapsedRealtime())) {
-                        prompt = AndroidCentralRoute.systemConnectionRecoveryElapsed(
-                                state, state.expected);
-                        reportPlatformDiagnostic(state.expected,
-                                "presence_wake after_fast_budget=true; sole wrapper retained");
+                            && state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION) {
+                        long now = SystemClock.elapsedRealtime();
+                        if (recoveryPresenceBudget.acquire(state.expected, now)) {
+                            prompt = AndroidCentralRoute.systemConnectionRecoveryElapsed(
+                                    state, state.expected);
+                            reportPlatformDiagnostic(state.expected,
+                                    "presence_wake after_fast_budget=true; sole wrapper retained");
+                        } else {
+                            diagnosticDecision("presence_suppressed", "recovery_budget",
+                                    "remaining_ms=" + recoveryPresenceBudget.remainingMillis(
+                                            state.expected, now));
+                        }
                     }
+                    diagnosticDecision("presence_decision", prompt.accepted ? "accepted"
+                            : "phase_or_fast_budget", "next_phase=" + prompt.state.phase);
                     apply(prompt);
                 }
                 break;
@@ -830,9 +873,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case STOPPING:
             case STOPPED:
             case FAILED:
+                diagnosticDecision("presence_ignored", "terminal_radio_or_ready", "");
                 selectedPhonePresencePending = false;
                 break;
             default:
+                diagnosticDecision("presence_deferred", "acquisition_or_drain", "pending=true");
                 // STARTUP_QUIET and the bounded drain/retry phases retain the liveness hint.
                 break;
         }
@@ -1186,6 +1231,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         try {
             candidate.gatt = candidate.device.connectGatt(
                     context, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE);
+            rememberCallbackOwner(candidate);
         } catch (RuntimeException error) {
             reportPlatformDiagnostic(candidate.ownerToken,
                     "connect_gatt returned=exception, type="
@@ -1689,11 +1735,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (exact.registrationProven && current.phase != AndroidCentralRoute.Phase.CONNECTING) {
             return false;
         }
-        Integer clientIf = registeredClientIf(exact.gatt);
+        GattRegistrationProbeV2.Result probe = registeredClientIf(exact.gatt);
+        Integer clientIf = probe.clientIf;
         if (clientIf == null || clientIf <= 0) {
             reportPlatformDiagnostic(token,
                     "silent_registration_probe result="
-                            + (clientIf == null ? "unavailable" : "not_registered"));
+                            + (clientIf == null ? "unavailable" : "not_registered")
+                            + ", reason=" + probe.reason + ", exception=" + probe.exceptionClass
+                            + ", owner=" + token.ownerId + ", phase=" + current.phase);
             return false;
         }
         exact.registrationProven = true;
@@ -1707,21 +1756,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         return true;
     }
 
-    private static Integer registeredClientIf(BluetoothGatt gatt) {
-        Class<?> type = gatt.getClass();
-        while (type != null) {
-            try {
-                java.lang.reflect.Field field = type.getDeclaredField("mClientIf");
-                field.setAccessible(true);
-                Object value = field.get(gatt);
-                return value instanceof Number ? ((Number) value).intValue() : null;
-            } catch (NoSuchFieldException missing) {
-                type = type.getSuperclass();
-            } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                return null;
-            }
-        }
-        return null;
+    private static GattRegistrationProbeV2.Result registeredClientIf(BluetoothGatt gatt) {
+        return GattRegistrationProbeV2.read(gatt);
     }
 
     private void postRouteDeadline(BleRouteToken token) {
@@ -2985,6 +3021,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void reportError(IphoneTransportErrorV2.Kind kind, String detail,
                              boolean retryable) {
+        diagnosticDecision("route_error", kind.name(), callbackDiagnostics.snapshot());
         if (listener == null || state == null) return;
         listener.onError(new IphoneTransportErrorV2(
                 mode(), state.epoch, kind, detail, retryable));
@@ -3020,9 +3057,131 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (listener == null || state == null || !currentEpoch(token)) return;
         String bounded = detail == null ? "" : detail.trim();
         if (bounded.length() > PLATFORM_DIAGNOSTIC_LIMIT) {
-            bounded = bounded.substring(0, PLATFORM_DIAGNOSTIC_LIMIT);
+            int omitted = bounded.length() - PLATFORM_DIAGNOSTIC_LIMIT;
+            bounded = bounded.substring(0, PLATFORM_DIAGNOSTIC_LIMIT)
+                    + "; truncated_chars=" + omitted;
         }
         listener.onPlatformDiagnostic(mode(), state.epoch, bounded);
+    }
+
+    /** New observations fail open: diagnostic failures cannot alter transport control flow. */
+    private void appendDiagnostic(String component, String detail) {
+        try {
+            PhoneConnectionJournal.append(component, detail
+                    + ", diagnostic_sink_failures=" + diagnosticSinkFailures.get());
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
+    }
+
+    private void diagnosticDecision(String event, String reason, String detail) {
+        try {
+            long suppressed = diagnosticRate.acquire(event + ":" + reason,
+                    SystemClock.elapsedRealtime(), 5_000L);
+            if (suppressed < 0L) return;
+            AndroidCentralRoute.State current = state;
+            GattOwner exact = owner;
+            appendDiagnostic("ancs-decision", "event=" + event + ", reason=" + reason
+                    + ", callback_id=" + diagnosticCallbackId + ", epoch=" + (current == null ? "none" : current.epoch)
+                    + ", phase=" + (current == null ? "none" : current.phase)
+                    + ", expected=" + (current == null ? "none" : current.expected)
+                    + ", owner=" + (exact == null ? 0L : exact.ownerToken.ownerId)
+                    + ", frozen=" + ingressFrozen + ", closed=" + closed
+                    + ", suppressed=" + suppressed + ", evicted_suppressed="
+                    + diagnosticRate.evictedSuppressed() + ", " + detail);
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
+    }
+
+    private void rememberCallbackOwner(GattOwner exact) {
+        try {
+            if (exact.gatt == null) return;
+            while (callbackOwners.size() >= 8) callbackOwners.removeFirst();
+            callbackOwners.addLast(new CallbackOwnerRecord(exact.gatt, exact.ownerToken));
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
+    }
+
+    private BleRouteToken callbackOwner(BluetoothGatt gatt) {
+        for (CallbackOwnerRecord record : callbackOwners) {
+            if (gatt != null && record.wrapper.get() == gatt) return record.token;
+        }
+        return null;
+    }
+
+    private static String diagnosticObject(Object object) {
+        return object == null ? "none" : Integer.toHexString(System.identityHashCode(object));
+    }
+
+    private void dispatchCallback(AncsCallbackDiagnosticsV2.Event event, BluetoothGatt gatt,
+                                  Object attribute, int status, int length, int argument,
+                                  long receivedAt, Runnable body) {
+        AncsCallbackDiagnosticsV2.Ticket observed = null;
+        try {
+            observed = callbackDiagnostics.received(event, receivedAt, status, length);
+            if (observed.logReceipt) appendDiagnostic("ancs-callback-in", observed.receipt()
+                    + ", wrapper=" + diagnosticObject(gatt)
+                    + ", attribute=" + diagnosticObject(attribute) + ", argument=" + argument);
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
+        final AncsCallbackDiagnosticsV2.Ticket ticket = observed;
+        // Preserve the original conditional dispatch and exact FIFO/inline behavior.
+        dispatchMain(() -> {
+            long handledAt = SystemClock.elapsedRealtime();
+            recordCallbackHandling(ticket, gatt, attribute, handledAt);
+            long previousCallbackId = diagnosticCallbackId;
+            diagnosticCallbackId = ticket == null ? 0L : ticket.id;
+            try {
+                body.run();
+            } finally {
+                long duration = Math.max(0L, SystemClock.elapsedRealtime() - handledAt);
+                if (duration >= AncsCallbackDiagnosticsV2.SLOW_QUEUE_MS) {
+                    diagnosticDecision("callback_work_slow", event.name(),
+                            "callback_id=" + (ticket == null ? 0L : ticket.id)
+                                    + ", work_ms=" + duration);
+                }
+                diagnosticCallbackId = previousCallbackId;
+            }
+        });
+    }
+
+    private void recordCallbackHandling(AncsCallbackDiagnosticsV2.Ticket ticket,
+                                        BluetoothGatt gatt, Object attribute, long handledAt) {
+        if (ticket == null) return;
+        try {
+            GattOwner exact = owner;
+            boolean exactWrapper = exact != null && exact.gatt == gatt;
+            AncsCallbackDiagnosticsV2.Handled timing =
+                    callbackDiagnostics.handled(ticket, handledAt, exactWrapper);
+            if (!timing.log) return;
+            BleRouteToken original = callbackOwner(gatt);
+            AndroidCentralRoute.State current = state;
+            PendingGattOperation pending = pendingGatt;
+            String disposition = !exactWrapper ? "stale_wrapper"
+                    : ingressFrozen ? "frozen_check_required" : "handler_check_required";
+            appendDiagnostic("ancs-callback-run", timing.detail
+                    + ", wrapper=" + diagnosticObject(gatt)
+                    + ", callback_owner=" + (original == null ? "unknown" : original)
+                    + ", current_epoch=" + (current == null ? "none" : current.epoch)
+                    + ", current_owner=" + (exact == null ? 0L : exact.ownerToken.ownerId)
+                    + ", phase=" + (current == null ? "none" : current.phase)
+                    + ", pending=" + (pending == null ? "none" : pending.type)
+                    + ", operation=" + (pending == null ? "none" : pending.routeToken)
+                    + ", pending_age_ms=" + (pending == null ? -1L
+                            : Math.max(0L, handledAt - pending.startedElapsedMs))
+                    + ", exact_attribute=" + (pending != null && attribute != null
+                            && (pending.characteristic == attribute || pending.descriptor == attribute))
+                    + ", disposition=" + disposition);
+            if (timing.queueDelay >= 2_000L) {
+                PhoneConnectionJournal.captureIncident("ancs_callback_queue_" + ticket.event
+                        + " callback_id=" + ticket.id + " delay_ms=" + timing.queueDelay);
+            }
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
     }
 
     private void assertMain() {
@@ -3159,58 +3318,80 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private final BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
         @Override public void onConnectionStateChange(BluetoothGatt gatt, int status,
                                                        int newState) {
-            dispatchMain(() -> handleConnectionState(gatt, status, newState));
+            long receivedAt = SystemClock.elapsedRealtime();
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.CONNECTION, gatt, null,
+                    status, -1, newState, receivedAt,
+                    () -> handleConnectionState(gatt, status, newState));
         }
 
         @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-            dispatchMain(() -> handleServicesDiscovered(gatt, status));
+            long receivedAt = SystemClock.elapsedRealtime();
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.SERVICES, gatt, null,
+                    status, -1, 0, receivedAt, () -> handleServicesDiscovered(gatt, status));
         }
 
         @Override public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
-            dispatchMain(() -> handleMtuChanged(gatt, mtu, status));
+            long receivedAt = SystemClock.elapsedRealtime();
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.MTU, gatt, null,
+                    status, -1, mtu, receivedAt, () -> handleMtuChanged(gatt, mtu, status));
         }
 
         @Override public void onCharacteristicRead(BluetoothGatt gatt,
                                                     BluetoothGattCharacteristic characteristic,
                                                     int status) {
+            long receivedAt = SystemClock.elapsedRealtime();
             byte[] value = characteristic == null || characteristic.getValue() == null
                     ? null : characteristic.getValue().clone();
-            dispatchMain(() -> handleCharacteristicRead(gatt, characteristic, value, status));
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ, gatt, characteristic,
+                    status, value == null ? -1 : value.length, 0, receivedAt,
+                    () -> handleCharacteristicRead(gatt, characteristic, value, status));
         }
 
         @Override public void onCharacteristicRead(BluetoothGatt gatt,
                                                     BluetoothGattCharacteristic characteristic,
                                                     byte[] value, int status) {
+            long receivedAt = SystemClock.elapsedRealtime();
             byte[] exactValue = value == null ? null : value.clone();
-            dispatchMain(() -> handleCharacteristicRead(
-                    gatt, characteristic, exactValue, status));
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ, gatt, characteristic,
+                    status, exactValue == null ? -1 : exactValue.length, 0, receivedAt,
+                    () -> handleCharacteristicRead(gatt, characteristic, exactValue, status));
         }
 
         @Override public void onDescriptorWrite(BluetoothGatt gatt,
                                                  BluetoothGattDescriptor descriptor,
                                                  int status) {
-            dispatchMain(() -> handleDescriptorWrite(gatt, descriptor, status));
+            long receivedAt = SystemClock.elapsedRealtime();
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.DESCRIPTOR, gatt, descriptor,
+                    status, -1, 0, receivedAt, () -> handleDescriptorWrite(gatt, descriptor, status));
         }
 
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,
                                                      BluetoothGattCharacteristic characteristic,
                                                      int status) {
-            dispatchMain(() -> handleCharacteristicWrite(gatt, characteristic, status));
+            long receivedAt = SystemClock.elapsedRealtime();
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.WRITE, gatt, characteristic,
+                    status, -1, 0, receivedAt,
+                    () -> handleCharacteristicWrite(gatt, characteristic, status));
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt,
                                                        BluetoothGattCharacteristic characteristic) {
+            long receivedAt = SystemClock.elapsedRealtime();
             byte[] value = characteristic == null || characteristic.getValue() == null
                     ? null : characteristic.getValue().clone();
-            dispatchMain(() -> handleCharacteristicChanged(gatt, characteristic, value));
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.CHANGED, gatt, characteristic,
+                    0, value == null ? -1 : value.length, 0, receivedAt,
+                    () -> handleCharacteristicChanged(gatt, characteristic, value));
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt,
                                                        BluetoothGattCharacteristic characteristic,
                                                        byte[] value) {
+            long receivedAt = SystemClock.elapsedRealtime();
             byte[] exactValue = value == null ? null : value.clone();
-            dispatchMain(() -> handleCharacteristicChanged(
-                    gatt, characteristic, exactValue));
+            dispatchCallback(AncsCallbackDiagnosticsV2.Event.CHANGED, gatt, characteristic,
+                    0, exactValue == null ? -1 : exactValue.length, 0, receivedAt,
+                    () -> handleCharacteristicChanged(gatt, characteristic, exactValue));
         }
     };
 
@@ -3283,10 +3464,19 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void handleServicesDiscovered(BluetoothGatt callbackGatt, int status) {
         traceLifecycle("discovery_callback", "status="+status+", exact_wrapper="+(owner!=null&&owner.gatt==callbackGatt));
-        if (ingressFrozen) return;
+        if (ingressFrozen) {
+            diagnosticDecision("callback_ignored", "services_frozen", "");
+            return;
+        }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
-                || pending.type != RawOperation.DISCOVER) return;
+                || pending.type != RawOperation.DISCOVER) {
+            diagnosticDecision("callback_ignored", "services_" + (owner == null ? "no_owner"
+                    : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
+                        ? "no_pending" : "operation_or_attribute_mismatch"),
+                    "status=" + status + ", pending=" + (pending == null ? "none" : pending.type));
+            return;
+        }
         pendingGatt = null;
         noteCacheSensitiveFailure(owner, status, "service_discovery");
         IphoneGattInventoryV2 discovered = status == BluetoothGatt.GATT_SUCCESS
@@ -3301,7 +3491,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void handleMtuChanged(BluetoothGatt callbackGatt, int mtu, int status) {
         BleRouteToken token = pendingMtuDiscoveryToken;
-        if (owner == null || owner.gatt != callbackGatt || token == null) return;
+        if (owner == null || owner.gatt != callbackGatt || token == null) {
+            diagnosticDecision("callback_ignored", "mtu_" + (owner == null ? "no_owner"
+                    : owner.gatt != callbackGatt ? "stale_wrapper" : "no_pending"), "status=" + status);
+            return;
+        }
         pendingMtuDiscoveryToken = null;
         if (status != BluetoothGatt.GATT_SUCCESS) {
             failRoutineTransport("routine C4 MTU negotiation failed: status=" + status);
@@ -3462,7 +3656,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void handleCharacteristicRead(BluetoothGatt callbackGatt,
                                           BluetoothGattCharacteristic characteristic,
                                           byte[] value, int status) {
-        if (ingressFrozen) return;
+        if (ingressFrozen) {
+            diagnosticDecision("callback_ignored", "read_frozen", "");
+            return;
+        }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.PROOF_READ) {
             handleRoutineProofRead(callbackGatt, characteristic, value, status);
             return;
@@ -3473,7 +3670,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
-                || pending.characteristic != characteristic) return;
+                || pending.characteristic != characteristic) {
+            diagnosticDecision("callback_ignored", "read_" + (owner == null ? "no_owner"
+                    : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
+                        ? "no_pending" : "operation_or_attribute_mismatch"),
+                    "status=" + status + ", pending=" + (pending == null ? "none" : pending.type));
+            return;
+        }
         noteCacheSensitiveFailure(owner, status, "characteristic_read");
         if (pending.type == RawOperation.READ_BATTERY_STATUS
                 || pending.type == RawOperation.READ_BATTERY_LEVEL) {
@@ -3487,7 +3690,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             scheduleStandardBatteryMonitoring(0L);
             return;
         }
-        if (pending.type != RawOperation.READ_PEER_PROOF) return;
+        if (pending.type != RawOperation.READ_PEER_PROOF) {
+            diagnosticDecision("callback_ignored", "read_operation_mismatch", "pending=" + pending.type);
+            return;
+        }
         pendingGatt = null;
         GattResultV2 result = GattResultV2.fromAndroidStatus(status);
         IphoneBlePeerProof proof = result == GattResultV2.SUCCESS
@@ -3529,10 +3735,19 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void handleDescriptorWrite(BluetoothGatt callbackGatt,
                                        BluetoothGattDescriptor descriptor, int status) {
-        if (ingressFrozen) return;
+        if (ingressFrozen) {
+            diagnosticDecision("callback_ignored", "descriptor_frozen", "");
+            return;
+        }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
-                || pending.descriptor != descriptor) return;
+                || pending.descriptor != descriptor) {
+            diagnosticDecision("callback_ignored", "descriptor_" + (owner == null ? "no_owner"
+                    : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
+                        ? "no_pending" : "operation_or_attribute_mismatch"),
+                    "status=" + status + ", pending=" + (pending == null ? "none" : pending.type));
+            return;
+        }
         reportPlatformDiagnostic(pending.routeToken == null ? owner.ownerToken : pending.routeToken,
                 "cccd_result operation=" + pending.type + ", androidStatus=" + status
                         + ", result=" + GattResultV2.fromAndroidStatus(status)
@@ -3596,9 +3811,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
-                || pending.characteristic != characteristic) return;
+                || pending.characteristic != characteristic) {
+            diagnosticDecision("callback_ignored", "write_" + (owner == null ? "no_owner"
+                    : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
+                        ? "no_pending" : "operation_or_attribute_mismatch"),
+                    "status=" + status + ", pending=" + (pending == null ? "none" : pending.type));
+            return;
+        }
         noteCacheSensitiveFailure(owner, status, "characteristic_write");
         if (ingressFrozen && pending.type != RawOperation.WRITE_ROUTE_CONTROL) {
+            diagnosticDecision("callback_ignored", "write_frozen", "pending=" + pending.type);
             if (pending.type == RawOperation.WRITE_CONTROL_POINT
                     || pending.type == RawOperation.REQUEST_TELEMETRY
                     || pending.type == RawOperation.WRITE_CAR_REMOTE) {

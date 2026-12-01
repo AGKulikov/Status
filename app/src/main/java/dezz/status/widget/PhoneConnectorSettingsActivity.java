@@ -1356,7 +1356,9 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     }
 
     private void exportConnectionJournal() {
-        String text = PhoneConnectionJournal.tailText(1_600);
+        String text = PhoneConnectionJournal.tailText(1_600) + "\n\n"
+                + PhoneConnectionJournal.writerState() + "\n\n"
+                + PhoneConnectionJournal.incidentText();
         if (text.isEmpty()) {
             Toast.makeText(this, "Журнал подключения пуст", Toast.LENGTH_SHORT).show();
             return;

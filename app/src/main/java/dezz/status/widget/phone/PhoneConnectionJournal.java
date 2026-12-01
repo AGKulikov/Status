@@ -25,6 +25,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +34,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Always-on, privacy-filtered, bounded phone-connection journal.
@@ -66,6 +72,22 @@ public final class PhoneConnectionJournal {
     });
     private static final JournalWriteQueue WRITE_QUEUE = new JournalWriteQueue(
             MAX_LINES, WRITER::execute, PhoneConnectionJournal::writeOperations);
+    private static final PhoneIncidentBuffer INCIDENTS = new PhoneIncidentBuffer();
+    private static final ExecutorService INCIDENT_WRITER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "NatroPhoneIncident");
+        thread.setDaemon(true);
+        return thread;
+    });
+    // One coalesced drain, independent from ordinary journal traffic. Never enqueue one task
+    // per Bluetooth event; snapshots are immutable and bounded by PhoneIncidentBuffer.
+    private static boolean incidentWriteScheduled;
+    private static long incidentRevision, incidentWrittenRevision;
+    private static final AtomicLong incidentWriteFailures = new AtomicLong();
+    private static final AtomicLong incidentReadFailures = new AtomicLong();
+    private static final AtomicLong incidentCaptureFailures = new AtomicLong();
+    private static final AtomicLong memoryEvictions = new AtomicLong();
+    private static final AtomicLong compactions = new AtomicLong();
+    private static final AtomicLong compactedLines = new AtomicLong();
 
     private static Context appContext;
     private static boolean loaded;
@@ -73,6 +95,10 @@ public final class PhoneConnectionJournal {
     private static long revision;
     private static final AtomicLong diskFailures = new AtomicLong();
     public static String writerState() { return WRITE_QUEUE.state() + ", disk_failures=" + diskFailures.get()
+            + ", memory_evicted=" + memoryEvictions.get() + ", compactions=" + compactions.get()
+            + ", compacted_lines=" + compactedLines.get() + ", " + incidentWriterState()
+            + ", controller={" + AncsControllerDiagnostics.processState() + "}"
+            + ", delivery={" + PhoneDeliveryDiagnostics.qualityState() + "}"
             + ", export_source=merged_memory_and_disk, limit_lines=" + MAX_LINES; }
 
     private PhoneConnectionJournal() {}
@@ -110,14 +136,13 @@ public final class PhoneConnectionJournal {
     @NonNull
     public static String tailText(int maximumLines) {
         int keep = Math.max(1, maximumLines);
-        File file;
         boolean ignoreDisk;
         List<String> live;
         synchronized (LOCK) {
-            file = fileLocked();
             ignoreDisk = historyClearedInProcess;
             live = new ArrayList<>(LINES);
         }
+        File file = journalFile();
         LinkedHashSet<String> merged = new LinkedHashSet<>();
         if (!ignoreDisk && file != null) merged.addAll(readLines(file));
         merged.addAll(live);
@@ -141,9 +166,174 @@ public final class PhoneConnectionJournal {
             LINES.clear();
             addLocked(line);
             historyClearedInProcess = true;
+            INCIDENTS.clear();
+            incidentRevision++;
             revision++;
         }
         WRITE_QUEUE.resetAndAppend(line);
+        scheduleIncidentWrite();
+    }
+
+    /** Freeze the already-redacted pre-failure history. No disk, Binder or Bluetooth read. */
+    public static void captureIncident(@NonNull String reason) {
+        try {
+            boolean captured;
+            synchronized (LOCK) {
+                long now = SystemClock.elapsedRealtime();
+                captured = INCIDENTS.capture(SESSION + "/phone-" + SEQUENCE.incrementAndGet(),
+                        sanitize(reason), now, () -> {
+                            List<String> recent = new ArrayList<>(PhoneIncidentBuffer.PRECEDING_LINES);
+                            Iterator<String> iterator = LINES.descendingIterator();
+                            while (iterator.hasNext() && recent.size() < PhoneIncidentBuffer.PRECEDING_LINES)
+                                recent.add(iterator.next());
+                            Collections.reverse(recent);
+                            return recent;
+                        });
+                if (captured) incidentRevision++;
+            }
+            if (captured) scheduleIncidentWrite();
+        } catch (RuntimeException unavailable) {
+            // Diagnostics must never abort a route status callback or attempt recovery itself.
+            incidentCaptureFailures.incrementAndGet();
+        }
+    }
+
+    /** Explicit export channel, separate from the ordinary rolling tail and its UI limit. */
+    @NonNull public static String incidentText() {
+        boolean ignoreDisk;
+        List<PhoneIncidentBuffer.Snapshot> live;
+        synchronized (LOCK) {
+            ignoreDisk = historyClearedInProcess;
+            live = INCIDENTS.snapshots();
+        }
+        File file = null;
+        try { file = incidentFile(); }
+        catch (RuntimeException unavailable) { incidentReadFailures.incrementAndGet(); }
+        List<PhoneIncidentBuffer.Snapshot> saved = ignoreDisk || file == null
+                ? new ArrayList<>() : readIncidents(file);
+        List<PhoneIncidentBuffer.Snapshot> merged = PhoneIncidentBuffer.merge(saved, live);
+        StringBuilder text = new StringBuilder("ANCS pre-failure snapshots; frozen context, not live state.\n")
+                .append("Follow-up events are in phone.txt / the ordinary connection journal.\n")
+                .append("Clock correlation requires matching process/session and reboot; absent events are unknown.\n")
+                .append(incidentWriterState()).append('\n');
+        if (merged.isEmpty()) text.append("No retained incident; not captured, cleared, rotated or unavailable.\n");
+        for (PhoneIncidentBuffer.Snapshot snapshot : merged) {
+            text.append("\nBEGIN incident=").append(snapshot.id).append(" elapsed_ms=")
+                    .append(snapshot.elapsedMs).append(" reason=").append(sanitize(snapshot.reason)).append('\n');
+            for (String line : snapshot.lines) text.append(sanitize(line)).append('\n');
+            text.append("END incident=").append(snapshot.id).append('\n');
+        }
+        return text.toString();
+    }
+
+    private static String incidentWriterState() {
+        synchronized (LOCK) {
+            return INCIDENTS.state() + ", incident_pending=" + (incidentRevision != incidentWrittenRevision)
+                    + ", incident_writer_scheduled=" + incidentWriteScheduled
+                    + ", incident_write_failures=" + incidentWriteFailures.get()
+                    + ", incident_read_failures=" + incidentReadFailures.get()
+                    + ", incident_capture_failures=" + incidentCaptureFailures.get()
+                    + ", incident_export_source=merged_memory_and_disk";
+        }
+    }
+
+    private static void scheduleIncidentWrite() {
+        synchronized (LOCK) {
+            if (incidentWriteScheduled) return;
+            incidentWriteScheduled = true;
+        }
+        try { INCIDENT_WRITER.execute(PhoneConnectionJournal::drainIncidents); }
+        catch (RuntimeException unavailable) {
+            incidentWriteFailures.incrementAndGet();
+            synchronized (LOCK) { incidentWriteScheduled = false; }
+        }
+    }
+
+    private static void drainIncidents() {
+        while (true) {
+            long writingRevision;
+            boolean ignoreDisk;
+            List<PhoneIncidentBuffer.Snapshot> live;
+            synchronized (LOCK) {
+                writingRevision = incidentRevision;
+                ignoreDisk = historyClearedInProcess;
+                live = INCIDENTS.snapshots();
+            }
+            boolean saved = false;
+            try {
+                File file = incidentFile();
+                if (file == null) incidentWriteFailures.incrementAndGet();
+                else {
+                    List<PhoneIncidentBuffer.Snapshot> old = ignoreDisk ? new ArrayList<>() : readIncidents(file);
+                    saved = writeIncidents(file, PhoneIncidentBuffer.merge(old, live));
+                }
+            } catch (RuntimeException unavailable) { incidentWriteFailures.incrementAndGet(); }
+            synchronized (LOCK) {
+                if (saved) incidentWrittenRevision = writingRevision;
+                if (writingRevision == incidentRevision) {
+                    incidentWriteScheduled = false;
+                    return;
+                }
+            }
+        }
+    }
+
+    private static List<PhoneIncidentBuffer.Snapshot> readIncidents(File file) {
+        List<PhoneIncidentBuffer.Snapshot> snapshots = new ArrayList<>();
+        try {
+            if (!file.isFile()) return snapshots;
+            // Includes worst-case JSON escaping of three bounded pre-failure snapshots.
+            if (file.length() > 3_000_000L) { incidentReadFailures.incrementAndGet(); return snapshots; }
+        } catch (RuntimeException unavailable) { incidentReadFailures.incrementAndGet(); return snapshots; }
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                try {
+                    JSONObject json = new JSONObject(line);
+                    if (json.getInt("schema") != 1) throw new JSONException("unsupported_schema");
+                    JSONArray input = json.getJSONArray("lines");
+                    List<String> lines = new ArrayList<>();
+                    for (int i = Math.max(0, input.length() - PhoneIncidentBuffer.PRECEDING_LINES);
+                         i < input.length(); i++) lines.add(sanitize(input.getString(i)));
+                    PhoneIncidentBuffer.Snapshot snapshot = new PhoneIncidentBuffer.Snapshot(
+                            sanitize(json.getString("id")), sanitize(json.getString("reason")),
+                            json.getLong("elapsed_ms"), lines);
+                    snapshots.add(snapshot);
+                    if (snapshots.size() > PhoneIncidentBuffer.MAX_INCIDENTS) snapshots.remove(0);
+                } catch (JSONException invalid) { incidentReadFailures.incrementAndGet(); }
+            }
+        } catch (IOException | RuntimeException unavailable) { incidentReadFailures.incrementAndGet(); }
+        return snapshots;
+    }
+
+    private static boolean writeIncidents(File file, List<PhoneIncidentBuffer.Snapshot> snapshots) {
+        File temporary = new File(file.getParentFile(), "phone-connection-incidents.next");
+        try {
+            File directory = file.getParentFile();
+            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("incident_directory_failed");
+            try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+                for (PhoneIncidentBuffer.Snapshot snapshot : snapshots) {
+                    JSONObject json = new JSONObject().put("schema", 1).put("id", snapshot.id)
+                            .put("reason", snapshot.reason).put("elapsed_ms", snapshot.elapsedMs)
+                            .put("lines", new JSONArray(snapshot.lines));
+                    output.write((json + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+                output.flush();
+            }
+            if (!temporary.renameTo(file)) throw new IOException("incident_replace_failed");
+            return true;
+        } catch (IOException | JSONException | RuntimeException unavailable) {
+            incidentWriteFailures.incrementAndGet();
+            //noinspection ResultOfMethodCallIgnored
+            temporary.delete();
+            return false;
+        }
+    }
+
+    private static File incidentFile() {
+        File file = journalFile();
+        return file == null ? null : new File(file.getParentFile(), "phone-connection-incidents.log");
     }
 
     public static long revision() {
@@ -169,17 +359,18 @@ public final class PhoneConnectionJournal {
     }
 
     private static void addLocked(@NonNull String line) {
-        while (LINES.size() >= MAX_LINES) LINES.removeFirst();
+        while (LINES.size() >= MAX_LINES) { LINES.removeFirst(); memoryEvictions.incrementAndGet(); }
         LINES.addLast(line);
     }
 
     private static void rewriteFileFromDisk(@NonNull File file) {
         ArrayDeque<String> retained = new ArrayDeque<>(MAX_LINES);
+        long discarded = 0;
         try (BufferedReader input = new BufferedReader(new InputStreamReader(
                 new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = input.readLine()) != null) {
-                while (retained.size() >= MAX_LINES) retained.removeFirst();
+                while (retained.size() >= MAX_LINES) { retained.removeFirst(); discarded++; }
                 retained.addLast(line);
             }
         } catch (IOException ignored) {
@@ -201,6 +392,8 @@ public final class PhoneConnectionJournal {
                 //noinspection ResultOfMethodCallIgnored
                 temporary.delete();
             }
+            compactions.incrementAndGet();
+            compactedLines.addAndGet(discarded);
         } catch (IOException ignored) {
             diskFailures.incrementAndGet();
             //noinspection ResultOfMethodCallIgnored
@@ -210,14 +403,13 @@ public final class PhoneConnectionJournal {
 
     private static void writeOperations(@NonNull List<JournalWriteQueue.Operation> operations) {
         if (operations.isEmpty()) return;
-        File file;
-        synchronized (LOCK) {
-            file = fileLocked();
-        }
-        if (file == null) return;
+        File file = journalFile();
+        if (file == null) { diskFailures.incrementAndGet(); return; }
 
         FileOutputStream output = null;
         try {
+            File directory = file.getParentFile();
+            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("journal_directory_failed");
             for (JournalWriteQueue.Operation operation : operations) {
                 if (operation.resetBefore) {
                     if (output != null) {
@@ -248,10 +440,11 @@ public final class PhoneConnectionJournal {
         if (file.length() >= COMPACT_AT_BYTES) rewriteFileFromDisk(file);
     }
 
-    private static File fileLocked() {
-        if (appContext == null) return null;
-        File directory = new File(appContext.getFilesDir(), "diagnostics");
-        if (!directory.isDirectory() && !directory.mkdirs()) return null;
+    private static File journalFile() {
+        Context context;
+        synchronized (LOCK) { context = appContext; }
+        if (context == null) return null;
+        File directory = new File(context.getFilesDir(), "diagnostics");
         return new File(directory, "phone-connection.log");
     }
 
@@ -267,6 +460,10 @@ public final class PhoneConnectionJournal {
         } else {
             clean = RAW_PROTOCOL_FIELD.matcher(clean).replaceFirst(" $1=<redacted>");
         }
-        return clean.length() <= 2_000 ? clean : clean.substring(0, 2_000) + "…";
+        if (clean.length() <= 2_000) return clean;
+        // Keep the entire result below the existing bound and make diagnostic loss explicit.
+        int retained = 1_960;
+        return clean.substring(0, retained) + " [journal_truncated_chars="
+                + (clean.length() - retained) + "]";
     }
 }

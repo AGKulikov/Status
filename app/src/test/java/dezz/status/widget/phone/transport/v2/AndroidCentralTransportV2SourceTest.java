@@ -38,12 +38,18 @@ public final class AndroidCentralTransportV2SourceTest {
         String callbacks = between(source,
                 "private final BluetoothGattCallback gattCallback",
                 "private void handleConnectionState");
-        assertTrue(callbacks.contains("dispatchMain(() -> handleConnectionState("));
-        assertTrue(callbacks.contains("dispatchMain(() -> handleServicesDiscovered("));
-        assertTrue(callbacks.contains("dispatchMain(() -> handleDescriptorWrite("));
-        assertTrue(callbacks.contains("dispatchMain(() -> handleCharacteristicWrite("));
-        assertTrue(callbacks.contains("dispatchMain(() -> handleCharacteristicChanged("));
-        assertTrue(callbacks.contains("dispatchMain(() -> handleCharacteristicRead("));
+        assertTrue(callbacks.contains("dispatchCallback(AncsCallbackDiagnosticsV2.Event.CONNECTION"));
+        assertTrue(callbacks.contains("() -> handleConnectionState("));
+        assertTrue(callbacks.contains("dispatchCallback(AncsCallbackDiagnosticsV2.Event.SERVICES"));
+        assertTrue(callbacks.contains("() -> handleServicesDiscovered("));
+        assertTrue(callbacks.contains("dispatchCallback(AncsCallbackDiagnosticsV2.Event.DESCRIPTOR"));
+        assertTrue(callbacks.contains("() -> handleDescriptorWrite("));
+        assertTrue(callbacks.contains("dispatchCallback(AncsCallbackDiagnosticsV2.Event.WRITE"));
+        assertTrue(callbacks.contains("() -> handleCharacteristicWrite("));
+        assertTrue(callbacks.contains("dispatchCallback(AncsCallbackDiagnosticsV2.Event.CHANGED"));
+        assertTrue(callbacks.contains("() -> handleCharacteristicChanged("));
+        assertTrue(callbacks.contains("dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ"));
+        assertTrue(callbacks.contains("() -> handleCharacteristicRead("));
         assertTrue(callbacks.contains(".clone()"));
         assertFalse(callbacks.contains("main.post("));
 
@@ -53,6 +59,36 @@ public final class AndroidCentralTransportV2SourceTest {
         assertTrue(dispatcher.contains("Looper.myLooper() == main.getLooper()"));
         assertTrue(dispatcher.contains("callbackBody.run();"));
         assertTrue(dispatcher.contains("main.post(callbackBody);"));
+    }
+
+    @Test public void callbackObservationPreservesDispatchAndFailsOpenWithoutPlatformReads()
+            throws Exception {
+        String source = source();
+        String observed = between(source, "private void dispatchCallback(",
+                "private void recordCallbackHandling(");
+        assertTrue(observed.contains("dispatchMain(() ->"));
+        assertEquals(1, count(observed, "body.run();"));
+        assertTrue(observed.indexOf("callbackDiagnostics.received(")
+                < observed.indexOf("dispatchMain(() ->"));
+        assertTrue(observed.contains("catch (RuntimeException ignored)"));
+        String handling = between(source, "private void recordCallbackHandling(",
+                "private void assertMain()");
+        assertTrue(handling.contains("exact.gatt == gatt"));
+        assertTrue(handling.contains("callback_owner="));
+        assertTrue(handling.contains("current_epoch="));
+        assertTrue(handling.contains("pending.characteristic == attribute"));
+        assertFalse(handling.contains("getConnectionState("));
+        assertFalse(handling.contains("getBondState("));
+        assertFalse(handling.contains("getConnectedDevices("));
+        assertFalse(handling.contains("connectGatt("));
+        String remember = between(source, "private void rememberCallbackOwner(",
+                "private BleRouteToken callbackOwner(");
+        assertTrue(remember.contains("callbackOwners.size() >= 8"));
+        assertTrue(source.contains("new java.lang.ref.WeakReference<>(gatt)"));
+        String sink = between(source, "private void appendDiagnostic(",
+                "private void diagnosticDecision(");
+        assertTrue(sink.contains("catch (RuntimeException ignored)"));
+        assertFalse(sink.contains(".getMessage()"));
     }
 
     @Test public void retiredBootstrapScanCallbackCannotRelabelFreshAttempt()
@@ -216,7 +252,7 @@ public final class AndroidCentralTransportV2SourceTest {
 
         String silent = between(source,
                 "private boolean recoverRegisteredSilentGatt",
-                "private static Integer registeredClientIf");
+                "private static GattRegistrationProbeV2.Result registeredClientIf");
         assertTrue(silent.contains("registeredSilentConnection(current, token)"));
         assertTrue(silent.contains("action=retain_reassert_same_wrapper"));
         assertFalse(silent.contains("exact.callbackObserved"));
@@ -226,9 +262,10 @@ public final class AndroidCentralTransportV2SourceTest {
         String reporter = between(source,
                 "private void reportPlatformDiagnostic",
                 "private void assertMain");
-        assertTrue(source.contains("PLATFORM_DIAGNOSTIC_LIMIT = 256"));
+        assertTrue(source.contains("PLATFORM_DIAGNOSTIC_LIMIT = 2_048"));
         assertTrue(reporter.contains("bounded.substring(0, PLATFORM_DIAGNOSTIC_LIMIT)"));
         assertTrue(reporter.contains("listener.onPlatformDiagnostic("));
+        assertTrue(reporter.contains("truncated_chars="));
     }
 
     @Test public void selectedClassicPresenceCanOnlyPromptTheRetainedGattWrapper()
