@@ -105,6 +105,14 @@ public final class IphoneDualRuntimeControllerIntegrationContractTest {
                 "if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(action))",
                 "if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(action))");
         assertTrue(radio.contains("runtime.radioChanged(enabled)"));
+        assertTrue(radio.indexOf("v2ReadinessGate.onRadioChanged(enabled)")
+                < radio.indexOf("runtime.radioChanged(enabled)"));
+        assertTrue(radio.contains("latestV2RouteStatus = null"));
+        assertTrue(radio.contains("resetAncsSession(token, \"bluetooth_off\")"));
+        String route = between(source, "private void applyV2RouteStatus",
+                "private void applyV2LocalTerminal");
+        assertTrue(route.indexOf("!v2ReadinessGate.acceptsRoute(status.epoch)")
+                < route.indexOf("latestV2RouteStatus = status"));
         assertTrue(radio.contains("invalidateSelectedPhone(token, \"bluetooth_off\", "
                 + "runtime != null)"));
 
