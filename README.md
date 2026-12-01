@@ -14,7 +14,9 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android 9: ос
 
 ## Текущая разработка
 
-Ветка [release/natro-3.6.2](https://github.com/AGKulikov/Status/tree/release/natro-3.6.2), runtime source `b26dbba9389c360398fd954923caea524b5e3d4d`. [CI 46686098366](https://github.com/AGKulikov/Status/actions/runs/46686098366) и [публикация 46688545474](https://github.com/AGKulikov/Status/actions/runs/46688545474) успешны. [Checkpoint](docs/tasks/2026-12-01-diagnostics-integrity-362.md) · [Исторический разбор ANCS](docs/ANCS_HISTORY_2026_12_01_RU.md).
+Ветка разработки — [release/natro-3.6.3](https://github.com/AGKulikov/Status/tree/release/natro-3.6.3). Готовится пара Natro 3.6.3 и Navigator 30.3.0 Natro 3.6.3: исправления раннего восстановления ANCS, отдельный короткий путь после известного 133, повторы авторизации SprutHub и более точные журналы запуска. [Checkpoint](docs/tasks/2026-12-01-ancs-nav-sprut-363.md). Новый APK ещё не готов; опубликованная версия — 3.6.2.
+
+Опубликованная база: ветка [release/natro-3.6.2](https://github.com/AGKulikov/Status/tree/release/natro-3.6.2), runtime source `b26dbba9389c360398fd954923caea524b5e3d4d`. [CI 46686098366](https://github.com/AGKulikov/Status/actions/runs/46686098366) и [публикация 46688545474](https://github.com/AGKulikov/Status/actions/runs/46688545474) успешны. [Checkpoint](docs/tasks/2026-12-01-diagnostics-integrity-362.md) · [Исторический разбор ANCS](docs/ANCS_HISTORY_2026_12_01_RU.md).
 
 ## Состав проекта
 

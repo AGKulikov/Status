@@ -132,4 +132,16 @@ public final class SprutHubRpcClientTest {
                 SprutHubRpcClient.officialCloudOrigin(
                         "wss://web.spruthub.ru:443/spruthub"));
     }
+    @Test public void authenticationErrorsCannotEchoAProofIntoTheJournal() {
+        String echoed = "failed to parse: secret-proof-or-token";
+        for (String command : java.util.List.of("account.auth", "account.answer", "account.login")) {
+            String diagnostic = SprutHubRpcClient.rpcFailureDiagnostic(command, -32602, echoed);
+            assertTrue(diagnostic.contains("-32602"));
+            assertTrue(diagnostic.contains("server_text_omitted=true"));
+            assertFalse(diagnostic.contains("secret-proof"));
+        }
+        assertTrue(SprutHubRpcClient.rpcFailureDiagnostic("room.list", -666004,
+                "Hub not connected to server").contains("Hub not connected"));
+    }
+
 }

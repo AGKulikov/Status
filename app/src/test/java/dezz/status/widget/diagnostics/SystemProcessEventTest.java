@@ -3,6 +3,14 @@ package dezz.status.widget.diagnostics;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class SystemProcessEventTest {
+    @Test public void providerTimeoutAndRemovalAreCategorizedWithoutRawReason() {
+        String timeout=SystemProcessEvent.parse("Killing 78:ru.yandex.yandexnavi:passport/u0a1 (adj 0): timeout publishing content providers token=private");
+        assertTrue(timeout.contains("reason=provider_publish_timeout"));assertFalse(timeout.contains("private"));
+        assertTrue(SystemProcessEvent.parse("Killing 77:ru.yandex.yandexnavi/u0a1 (adj 0): remove task").contains("reason=remove_task"));
+        assertTrue(SystemProcessEvent.parse("Killing 77:ru.yandex.yandexnavi/u0a1 (adj 0): unexpected private").contains("reason=unknown"));
+        String start=SystemProcessEvent.parse("Start proc 78:ru.yandex.yandexnavi:passport/u0a1 for content provider ru.yandex.yandexnavi/com.yandex.PassportProvider secret=private");
+        assertTrue(start.contains("hosting_type=content_provider"));assertTrue(start.contains("hosting_component=ru.yandex.yandexnavi/com.yandex.PassportProvider"));assertFalse(start.contains("private"));
+    }
     @Test public void navigationAndMusicStartWithoutPrivateArguments() {
         assertEquals("event=process_start, package=ru.yandex.yandexnavi, pid=71",
                 SystemProcessEvent.parse("Start proc 71:ru.yandex.yandexnavi/u0a1 for activity secret=secret"));

@@ -1,0 +1,185 @@
+import hashlib
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import zipfile
+import zlib
+
+from tools import navigation_startup_candidate as pack
+from tools import navigation_startup_manifest as manifest
+
+
+def binary_manifest(factory=manifest.OLD_FACTORY, duplicate=False):
+    strings = [manifest.ANDROID_NS, "manifest", "application", "versionCode", "versionName",
+               pack.OLD_NAME, "appComponentFactory", factory, "provider", "name"]
+    offsets, blob = [], b""
+    for string in strings:
+        encoded = string.encode()
+        offsets.append(len(blob))
+        blob += bytes([len(string), len(encoded)]) + encoded + b"\0"
+    blob += b"\0" * (-len(blob) % 4)
+    pool = (struct.pack("<HHI5I", 1, 28, 28 + len(strings) * 4 + len(blob), len(strings), 0,
+                        256, 28 + len(strings) * 4, 0)
+            + struct.pack("<" + "I" * len(strings), *offsets) + blob)
+
+    def attr(name, kind, value):
+        return struct.pack("<IIIHBBI", 0, strings.index(name), value if kind == 3 else 0xffffffff,
+                           8, 0, kind, value)
+
+    def node(name, attributes):
+        return (struct.pack("<HHIII", 0x102, 16, 36 + 20 * len(attributes), 1, 0xffffffff)
+                + struct.pack("<IIHHHHHH", 0xffffffff, strings.index(name), 20, 20,
+                              len(attributes), 0, 0, 0) + b"".join(attributes))
+
+    factory_attr = attr("appComponentFactory", 3, 7)
+    payload = (pool + node("manifest", [attr("versionCode", 0x10, pack.OLD_CODE), attr("versionName", 3, 5)])
+               + node("application", [factory_attr] * (2 if duplicate else 1))
+               + node("provider", [attr("name", 3, 7)]))
+    return struct.pack("<HHI", 3, 8, len(payload) + 8) + payload
+
+
+def dex_fixture(definitions, extra_strings=()):
+    descriptors = list(dict.fromkeys([item for pair in definitions for item in pair if item]))
+    strings = descriptors + list(extra_strings)
+    string_offset = 112
+    type_offset = string_offset + 4 * len(strings)
+    class_offset = type_offset + 4 * len(descriptors)
+    data_offset = class_offset + 32 * len(definitions)
+    blob, offsets = b"", []
+    for string in strings:
+        offsets.append(data_offset + len(blob))
+        encoded = string.encode()
+        assert len(encoded) < 128
+        blob += bytes([len(string)]) + encoded + b"\0"
+    data = bytearray(data_offset + len(blob))
+    data[:8] = b"dex\n039\0"
+    struct.pack_into("<III", data, 32, len(data), 112, 0x12345678)
+    struct.pack_into("<II", data, 56, len(strings), string_offset)
+    struct.pack_into("<II", data, 64, len(descriptors), type_offset)
+    struct.pack_into("<II", data, 96, len(definitions), class_offset)
+    for i, offset in enumerate(offsets):
+        struct.pack_into("<I", data, string_offset + i * 4, offset)
+    for i in range(len(descriptors)):
+        struct.pack_into("<I", data, type_offset + i * 4, i)
+    for i, (name, parent) in enumerate(definitions):
+        struct.pack_into("<III", data, class_offset + i * 32, descriptors.index(name), 1,
+                         0xffffffff if parent is None else descriptors.index(parent))
+    data[data_offset:] = blob
+    data[12:32] = hashlib.sha1(data[32:]).digest()
+    struct.pack_into("<I", data, 8, zlib.adler32(data[12:]) & 0xffffffff)
+    return bytes(data)
+
+
+class NavigatorStartupManifestTest(unittest.TestCase):
+    def trees(self):
+        before = f'''N: android=http://schemas.android.com/apk/res/android
+  E: manifest (line=2)
+    A: android:versionCode(0x0101021b)=(type 0x10)0x{pack.OLD_CODE:x}
+    A: android:versionName(0x0101021c)="{pack.OLD_NAME}" (Raw: "{pack.OLD_NAME}")
+    E: uses-permission (line=9)
+      A: android:name(0x01010003)="android.permission.INTERNET" (Raw: "android.permission.INTERNET")
+    E: application (line=10)
+      A: android:appComponentFactory(0x0101057a)="{manifest.OLD_FACTORY}" (Raw: "{manifest.OLD_FACTORY}")
+      E: provider (line=11)
+        A: android:name(0x01010003)="original.Provider" (Raw: "original.Provider")
+        A: android:initOrder(0x0101001a)=(type 0x10)0x7fffffff
+        A: android:process(0x01010011)=":passport" (Raw: ":passport")
+      E: activity (line=12)
+        A: android:exported(0x01010010)=(type 0x12)0xffffffff
+'''
+        after = (before.replace(f"0x{pack.OLD_CODE:x}", f"0x{pack.NEW_CODE:x}")
+                 .replace(pack.OLD_NAME, pack.NEW_NAME).replace(manifest.OLD_FACTORY, manifest.NEW_FACTORY))
+        return before, after
+
+    def test_only_exact_three_attributes_are_allowed(self):
+        before, after = self.trees()
+        manifest.check_manifest_tree(before, after, **pack.VERSIONS)
+        alterations = [
+            after.replace("0x7fffffff", "0x7ffffffe"),
+            after.replace(":passport", ":main"),
+            after.replace("original.Provider", "different.Provider"),
+            after.replace("android.permission.INTERNET", "android.permission.CAMERA"),
+            after.replace("0xffffffff", "0x0"),
+            after.replace("      E: activity (line=12)\n", ""),
+            after + "      E: provider (line=13)\n",
+            after.replace(manifest.NEW_FACTORY, "android.app.AppComponentFactory"),
+            after.replace(pack.NEW_NAME, pack.OLD_NAME),
+        ]
+        for mutated in alterations:
+            with self.subTest(mutated=mutated[-120:]), self.assertRaises(ValueError):
+                manifest.check_manifest_tree(before, mutated, **pack.VERSIONS)
+
+    def test_duplicate_or_wrong_owner_allowlisted_attribute_is_rejected(self):
+        before, after = self.trees()
+        for old, new in ((before + before.splitlines()[2] + "\n", after),
+                         (before.replace("E: application", "E: service"),
+                          after.replace("E: application", "E: service")),
+                         (before.replace("0x0101057a", "0x0101057b"), after)):
+            with self.assertRaises(ValueError):
+                manifest.check_manifest_tree(old, new, **pack.VERSIONS)
+
+    def test_binary_patch_changes_only_version_and_factory_values(self):
+        before = binary_manifest()
+        after = manifest.patch_manifest(before, **pack.VERSIONS)
+        old_parts, new_parts = list(manifest.chunks(before)), list(manifest.chunks(after))
+        old_strings, _, _ = manifest._pool_strings(old_parts[0][1])
+        new_strings, _, _ = manifest._pool_strings(new_parts[0][1])
+        self.assertEqual(old_strings + [pack.NEW_NAME, manifest.NEW_FACTORY], new_strings)
+        self.assertEqual(old_parts[3], new_parts[3], "Provider entry must remain byte-identical")
+        self.assertNotEqual(old_parts[1], new_parts[1])
+        self.assertNotEqual(old_parts[2], new_parts[2])
+        with self.assertRaises(ValueError):
+            manifest.patch_manifest(after, **pack.VERSIONS)
+        for bad in (binary_manifest("unexpected.Factory"), binary_manifest(duplicate=True)):
+            with self.assertRaises(ValueError):
+                manifest.patch_manifest(bad, **pack.VERSIONS)
+
+
+class NavigatorStartupDexTest(unittest.TestCase):
+    own = "L" + manifest.NEW_FACTORY.replace(".", "/") + ";"
+    parent = "L" + manifest.OLD_FACTORY.replace(".", "/") + ";"
+
+    def test_original_superclass_and_no_packaged_androidx_stub(self):
+        valid = dex_fixture([(self.own, self.parent)])
+        self.assertTrue(manifest.verify_bridge(valid)["bridgeHasNoAndroidXDefinitions"])
+        bad = [
+            dex_fixture([("Lru/natro/navigation/Other;", self.parent)], [self.own]),
+            dex_fixture([(self.own, "Landroid/app/AppComponentFactory;")]),
+            dex_fixture([(self.own, self.parent), (self.parent, "Ljava/lang/Object;")]),
+            dex_fixture([(self.own, self.parent), ("Landroidx/Other;", "Ljava/lang/Object;")]),
+            dex_fixture([(self.own, self.parent), (self.own, self.parent)]),
+            b"dex\n040\0" + valid[8:],
+            valid[:-1],
+        ]
+        for data in bad:
+            with self.subTest(size=len(data)), self.assertRaises(ValueError):
+                manifest.verify_bridge(data)
+
+
+class NavigatorStartupPayloadTest(unittest.TestCase):
+    def test_every_payload_entry_is_checked_and_only_two_changes_are_expected(self):
+        expected_bytes = {"AndroidManifest.xml": b"exact manifest", "classes19.dex": b"tested bridge",
+                          "classes.dex": b"vendor", "resources.arsc": b"resources", "assets/item": b"asset"}
+        hashes = {name: hashlib.sha256(data).hexdigest() for name, data in expected_bytes.items()}
+        with tempfile.TemporaryDirectory() as temporary:
+            apk = Path(temporary) / "fixture.apk"
+
+            def check(entries):
+                with zipfile.ZipFile(apk, "w") as archive:
+                    for name, data in entries.items():
+                        archive.writestr(name, data)
+                pack.check_payload(apk, hashes)
+
+            check(expected_bytes)
+            for name in expected_bytes:
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    check(dict(expected_bytes, **{name: b"changed"}))
+            with self.assertRaises(ValueError):
+                check(dict(expected_bytes, **{"classes20.dex": b"unexpected"}))
+            with self.assertRaises(ValueError):
+                check({name: data for name, data in expected_bytes.items() if name != "assets/item"})
+
+
+if __name__ == "__main__":
+    unittest.main()

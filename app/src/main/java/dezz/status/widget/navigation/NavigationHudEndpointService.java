@@ -407,6 +407,8 @@ public final class NavigationHudEndpointService extends Service {
             return null;
         }
         DiagnosticJournal.info("navigation-bridge", "Navigator requested endpoint bind");
+        try { dezz.status.widget.diagnostics.SystemProcessDiagnostics.navigatorEndpoint("endpoint_bind"); }
+        catch (Throwable diagnosticUnavailable) { }
         return endpoint.getBinder();
     }
 
@@ -510,6 +512,8 @@ public final class NavigationHudEndpointService extends Service {
                 return true;
             }
             acceptHello(message, sendingUid);
+            try { dezz.status.widget.diagnostics.SystemProcessDiagnostics.navigatorEndpoint("endpoint_trusted_hello_return"); }
+            catch (Throwable diagnosticUnavailable) { }
             return true;
         }
 

@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.phone.transport.v2;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public final class AncsConnectionAttemptV2Test {
+    private static BleRouteToken token(long operation) {
+        return new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL,
+                new BleRouteEpoch(11, 12), 3, operation);
+    }
+
+    @Test public void queuedUndispatchedOwnerIsNeverAnExpiredAttempt() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        assertFalse(attempt.hasStarted());
+        assertFalse(attempt.expired(token(1), 600_000, 8_000));
+        assertEquals(-1, attempt.remainingMillis(token(1), 600_000, 8_000));
+    }
+
+    @Test public void positiveRegistrationDoesNotAlterFreshAttemptDeadline() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 22_602, false);
+        assertTrue(attempt.hasStarted());
+        attempt.returned(true);
+        assertFalse(attempt.expired(token(1), 22_622, 8_000));
+        assertEquals(7_980, attempt.remainingMillis(token(1), 22_622, 8_000));
+        attempt.callback(0, 23_357, 23_368);
+        assertFalse(attempt.expired(token(1), 23_368, 8_000));
+        assertTrue(attempt.snapshot(23_368).contains("initial_failure_status=-1"));
+    }
+
+    @Test public void eachRealReassertGetsItsOwnClockAndExactOperation() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 10_000, false);
+        assertTrue(attempt.expired(token(1), 18_000, 8_000));
+        attempt.started(token(3), 20_000, true);
+        assertFalse(attempt.expired(token(1), 80_000, 8_000));
+        assertFalse(attempt.expired(token(3), 20_020, 8_000));
+        assertFalse(attempt.expired(token(3), 27_999, 8_000));
+        assertTrue(attempt.expired(token(3), 28_000, 8_000));
+        assertTrue(attempt.snapshot(20_020).contains("reassert_calls=1"));
+    }
+
+    @Test public void olderReceiptCannotBeAttributedToNewAttemptByHandlingTime() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 10_000, false);
+        attempt.started(token(3), 20_000, true);
+        attempt.callback(133, 19_999, 20_010);
+        assertTrue(attempt.callbackPredatesAttempt(19_999));
+        assertFalse(attempt.callbackPredatesAttempt(20_000));
+        String snapshot = attempt.snapshot(20_010);
+        assertTrue(snapshot.contains("initial_failure_status=133"));
+        assertTrue(snapshot.contains("callback_predates_attempt=true"));
+        assertTrue(snapshot.contains("callback_attempt_attribution=wrapper_only"));
+    }
+
+    @Test public void firstFailureSurvivesLaterSuccessForDiagnosticsOnly() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 0, false);
+        attempt.callback(133, 1_247, 1_252);
+        attempt.started(token(3), 2_268, true);
+        attempt.callback(0, 3_000, 3_005);
+        String snapshot = attempt.snapshot(3_006);
+        assertTrue(snapshot.contains("initial_failure_status=133"));
+        assertTrue(snapshot.contains("last_status=0"));
+        assertTrue(snapshot.contains("connection_callbacks=2"));
+        assertTrue(snapshot.contains("attempt_age_ms=738"));
+    }
+
+    @Test public void failedCallsRetainBoundedOutcomeAndNoPeerPayload() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 100, false);
+        attempt.returned(false);
+        assertTrue(attempt.snapshot(100).contains("call_result=rejected"));
+        attempt.started(token(3), 200, true);
+        attempt.threw();
+        String snapshot = attempt.snapshot(200);
+        assertTrue(snapshot.contains("call_result=exception"));
+        assertTrue(snapshot.length() < 700);
+        assertFalse(snapshot.contains("password"));
+    }
+
+    @Test public void backwardsTimeAndForeignTokenFailClosed() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 100, false);
+        assertFalse(attempt.expired(token(1), 99, 0));
+        assertFalse(attempt.expired(token(2), 10_000, 8_000));
+        assertEquals(-1, attempt.remainingMillis(token(2), 10_000, 8_000));
+    }
+}

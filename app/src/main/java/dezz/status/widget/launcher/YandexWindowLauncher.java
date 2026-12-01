@@ -177,6 +177,12 @@ public final class YandexWindowLauncher {
                 +", forced_full="+intent.getBooleanExtra("ddnavforcewinfull",false);
         dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("navigator-launch", "stage=dispatch, "+detail);
         try {
+            if ((component != null && NAVIGATOR_PACKAGE.equals(component.getPackageName()))
+                    || NAVIGATOR_PACKAGE.equals(intent.getPackage())) {
+                dezz.status.widget.diagnostics.SystemProcessDiagnostics.navigatorDispatch(context, attempt, started);
+            }
+        } catch (Throwable diagnosticUnavailable) { }
+        try {
             context.startActivity(intent);
             dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("navigator-launch",
                     "stage=handoff, "+detail+", elapsed_ms="+(android.os.SystemClock.elapsedRealtime()-started)

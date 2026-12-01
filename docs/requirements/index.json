@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "64a29c97a547888225db8c9d9ac97838b15a2e920a6d93c20e2a845993643f50",
+  "ledger_sha256": "a0be44cee0899014a975f74e0c5c8785c4c83afab534f70f715c861b2656715e",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4878,9 +4878,19 @@
     {
       "key": "S303",
       "start": 6598,
-      "end": 6608,
+      "end": 6610,
       "level": 2,
       "title": "01.12.2026 — ANCS: первый полевой разбор 3.6.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S304",
+      "start": 6611,
+      "end": 6630,
+      "level": 2,
+      "title": "01.12.2026 — разрешённые исправления и диагностика ANCS / Navigator / SprutHub, 3.6.3",
       "parents": [
         "S000"
       ]

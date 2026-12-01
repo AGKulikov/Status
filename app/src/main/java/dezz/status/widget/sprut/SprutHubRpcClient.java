@@ -339,7 +339,7 @@ public final class SprutHubRpcClient implements Closeable {
                     diagnosticCommand + ": " + serverMessage,
                     error.optJSONObject("data"));
             DiagnosticJournal.warn("spruthub.rpc",
-                    failure.getMessage() + elapsedSuffix(entry));
+                    rpcFailureDiagnostic(entry.command, code, serverMessage) + elapsedSuffix(entry));
             entry.future.completeExceptionally(failure);
         } else if (!message.has("result")) {
             IOException failure = new IOException(
@@ -352,6 +352,16 @@ public final class SprutHubRpcClient implements Closeable {
                     "reply " + entry.command + elapsedSuffix(entry));
             entry.future.complete(message);
         }
+    }
+
+    static String rpcFailureDiagnostic(String command, int code, String serverMessage) {
+        // A relay parser error can echo the submitted proof. Keep it for protocol classification
+        // in the future's exception, but never copy authentication replies into diagnostic files.
+        if ("account.auth".equals(command) || "account.answer".equals(command)
+                || "account.login".equals(command)) {
+            return command + " [" + code + "]: authentication RPC rejected; server_text_omitted=true";
+        }
+        return command + (code == -1 ? "" : " [" + code + "]") + ": " + serverMessage;
     }
 
     private void failPending(@NonNull IOException error) {

@@ -1269,3 +1269,44 @@ AndroidCentralTransportV2 changes callback observation, RAM counters and passive
 probe explanation only. Existing SecretStore/enrollment/WAL storage calls are
 unchanged. The other reviewed owners are the incident archive and its existing
 TXT/ZIP exports listed above. No new settings or backup adapters. FIELD OPEN.
+
+### 01.12.2026 — 3.6.3 recovery/startup diagnostics storage review
+
+Пересмотрены полные изменения двух затронутых владельцев хранения:
+`BackupDefaultsMigration` и `AndroidCentralTransportV2`. Верхняя граница
+миграции расширена до 208021396 без изменения defaults, XML и алгоритма
+materialize. Добавленная регрессия охватывает335…395→396, сохранение прежнего
+эффективного default, явного пользовательского выбора и неизвестного ключа;
+396→396 не создаёт отсутствующий XML,334/397 отвергаются для target396.
+Выполнение Android/Robolectric регрессии относится к общему CI3.6.3 и до
+получения результата не считается подтверждённым статическим review.
+
+Новый `AncsConnectionAttemptV2` хранит только RAM token, времена фактического
+dispatch/callback, статусы и счётчики. Изменения transport ограничены проверками
+текущей попытки, таймерами, bounded recovery и существующим диагностическим
+выходом. SecretStore, enrollment snapshot, pairing, WAL и их правила
+восстановления не меняются. Попытки, ожидание gate, native owner и reassert
+budget не сохраняются и не возобновляются из копии.
+
+`SprutAuthAttempt`, снимок credentials и существующий кэш результата KDF живут
+только в текущем auth dialogue. Новый лимит24 fresh-challenge restarts /45с,
+тайминги и correlation IDs не создают preferences, файлов или новых секретов
+в архиве. Derived key/proof/password/token/salt не передаются в журнал;
+диагностика проходит через прежний `DiagnosticJournal` и архивируется только
+в составе существующей группы diagnostics. Restore не повторяет auth proof,
+reconnect или команды устройствам.
+
+Navigator factory/trace/watchdog и Natro-side startup timeline/capture budget
+также RAM-only. Ранние метки и ограниченные main stacks пишутся только в
+эфемерный Android Log; producer не читает preferences и не добавляет файлов,
+IPC или запуска процессов ради диагностики. Сохранение в Natro использует
+прежний `DiagnosticJournal` при debug+READ_LOGS. Архивный журнал остаётся
+историей и не активирует прежние launch attempts или рабочее состояние карты.
+Новых storage roots, namespaces, adapters, settings/defaults и форматов backup
+нет. Compile-only AndroidX ABI stub не является данными приложения и не должен
+попасть в APK.
+
+После freeze обновлены fingerprints только двух названных source owners;
+`tools/check_backup_inventory.py` подтвердил101 владельца без новых или удалённых.
+Статический inventory не доказывает полноту реальной CE/DE копии и безопасное
+восстановление на KX11: полный backup/restore FIELD остаётся OPEN.

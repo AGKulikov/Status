@@ -58,7 +58,6 @@ import dezz.status.widget.scenario.ScenarioPresets;
 public final class SprutHubController {
     private static final String TAG = "SprutHubController";
     private static final int MAX_BUFFERED_EVENTS = 4_096;
-    private static final int MAX_CLOUD_CHALLENGE_RESTARTS = 6;
     private static final long[] RECONNECT_DELAYS_MS = {1_000L, 2_000L, 5_000L, 10_000L, 30_000L};
     private static volatile SprutHubController activeInstance;
     private static volatile String lastDetail = "not started";
@@ -125,6 +124,9 @@ public final class SprutHubController {
     @NonNull private String cachedCatalogLoadSignature = "";
     private int reconnectAttempt;
     @Nullable private SprutCloudChallenge authDialogue;
+    @Nullable private SprutAuthAttempt authAttempt;
+    private long connectionSequence;
+    private volatile long activeConnectionId;
 
     public SprutHubController(@NonNull Context context, @NonNull Preferences prefs,
                               @NonNull AutomationStateStore states,
@@ -407,7 +409,10 @@ public final class SprutHubController {
         sessionSynced = false;
         lastSynced = false;
         final long attemptStarted = SystemClock.elapsedRealtime();
-        DiagnosticJournal.info("spruthub.recovery", "connect attempt=" + (reconnectAttempt + 1));
+        final long connectionId = ++connectionSequence;
+        activeConnectionId = connectionId;
+        DiagnosticJournal.info("spruthub.recovery", "connect attempt=" + (reconnectAttempt + 1)
+                + ", connection_id=" + connectionId + ", generation=" + expectedGeneration);
         updateState(State.CONNECTING, "connecting");
         final SprutHubRpcClient[] owner = new SprutHubRpcClient[1];
         final SprutHubRpcClient next;
@@ -417,7 +422,7 @@ public final class SprutHubController {
                         @Override public void onOpen() {
                             SprutHubRpcClient source = owner[0];
                             if (!isCurrent(source, expectedGeneration)) return;
-                            authenticateAndSync(source, expectedGeneration, attemptStarted);
+                            authenticateAndSync(source, expectedGeneration, attemptStarted, connectionId);
                         }
 
                         @Override public void onEvent(@NonNull JSONObject event) {
@@ -458,15 +463,15 @@ public final class SprutHubController {
     }
 
     private void authenticateAndSync(@NonNull SprutHubRpcClient current, long expectedGeneration,
-                                     long attemptStarted) {
+                                     long attemptStarted, long connectionId) {
         updateState(State.AUTHENTICATING, "authorizing");
-        current.clearSession();
         authenticate(current)
                 .thenCompose(token -> {
                     if (!isCurrent(current, expectedGeneration)) {
                         throw new CompletionException(new IOException("Superseded connection"));
                     }
-                    DiagnosticJournal.info("spruthub.recovery", "authenticated; since_connect_ms="
+                    DiagnosticJournal.info("spruthub.recovery", "authenticated; connection_id=" + connectionId
+                            + ", generation=" + expectedGeneration + ", since_connect_ms="
                             + (SystemClock.elapsedRealtime() - attemptStarted));
                     current.setSession(token, null);
                     return selectHub(current, token)
@@ -478,7 +483,8 @@ public final class SprutHubController {
                     if (failure != null) {
                         failCurrentSession(current, expectedGeneration, failure);
                     } else if (isCurrent(current, expectedGeneration)) {
-                        DiagnosticJournal.info("spruthub.recovery", "online; since_connect_ms="
+                        DiagnosticJournal.info("spruthub.recovery", "online; connection_id=" + connectionId
+                                + ", generation=" + expectedGeneration + ", since_connect_ms="
                                 + (SystemClock.elapsedRealtime() - attemptStarted));
                     }
                 });
@@ -486,100 +492,142 @@ public final class SprutHubController {
 
     @NonNull
     private CompletableFuture<String> authenticate(@NonNull SprutHubRpcClient current) {
-        // Legacy login is a compatibility alternative only when account.auth itself is unavailable.
-        // Retrying it after a rejected email/password answer hides the useful authentication error
-        // and starts a second, invalid dialogue on the same socket.
-        return current.call(SprutProtocolAdapter.buildAuthParams())
+        final SprutCloudChallenge dialogue;
+        final SprutAuthAttempt attempt;
+        final String email;
+        final String password;
+        synchronized (lock) {
+            if (!isCurrent(current, generation) || !current.isOpen()) {
+                return failedFuture(new IOException("Superseded Sprut.hub authentication"));
+            }
+            if (authAttempt != null && !authAttempt.isFinished()) return authAttempt.result;
+            // One dialogue must not mix account values if preferences change before reconfigure.
+            email = prefs.sprutEmail.get().trim();
+            password = prefs.sprutPassword.get();
+            dialogue = new SprutCloudChallenge(password);
+            attempt = new SprutAuthAttempt(activeConnectionId, generation,
+                    SystemClock::elapsedRealtime,
+                    message -> DiagnosticJournal.info("spruthub.session", message), dialogue::close);
+            authDialogue = dialogue;
+            authAttempt = attempt;
+        }
+        attempt.record("begin", "max_fresh_challenge_restarts="
+                + SprutAuthAttempt.MAX_CHALLENGE_RESTARTS + ", max_proof_attempts="
+                + (SprutAuthAttempt.MAX_CHALLENGE_RESTARTS + 1));
+        try {
+            attempt.attachDeadline(recoveryScheduler.schedule(() -> {
+                synchronized (lock) {
+                    attempt.fail(new java.net.SocketTimeoutException("Authentication deadline"), "deadline");
+                }
+            }, attempt.remainingMillis(), TimeUnit.MILLISECONDS));
+        } catch (RejectedExecutionException closed) {
+            synchronized (lock) { attempt.fail(closed, "scheduler_closed"); }
+            return attempt.result;
+        }
+        // Legacy login remains an alternative only to the initial account.auth probe.
+        authCall(current, attempt, SprutProtocolAdapter.buildAuthParams(), "auth_probe", true)
                 .<CompletableFuture<String>>handle((first, failure) -> {
-                    if (failure == null) return authenticateModern(current, first);
+                    if (failure == null) return authenticateModern(current, first, attempt, dialogue,
+                            email, password);
+                    if (!authenticationCurrent(current, attempt)) return failedFuture(unwrap(failure));
                     if (current.isOfficialCloud()) {
-                        // The cloud relay no longer accepts the pre-challenge account.login call:
-                        // it answers -666001 "Token not provided". Preserve the original
-                        // account.auth error and let the normal reconnect retry that flow.
-                        DiagnosticJournal.warn("spruthub.session",
-                                "account.auth cloud probe failed; legacy login is not valid: "
-                                        + safeMessage(unwrap(failure)));
+                        // Legacy login is not valid on the official relay. Never hide a failed
+                        // modern password answer by trying a second authentication protocol.
+                        attempt.record("auth_probe_failed", "legacy_login=not_valid");
                         return failedFuture(unwrap(failure));
                     }
-                    DiagnosticJournal.warn("spruthub.session",
-                            "account.auth probe was unavailable; using legacy login: "
-                                    + safeMessage(unwrap(failure)));
-                    current.clearSession();
-                    return authenticateLegacy(current);
+                    attempt.record("legacy_fallback", "reason=initial_auth_probe_unavailable");
+                    return authenticateLegacy(current, attempt, email, password);
                 })
-                .thenCompose(stage -> stage);
+                .thenCompose(stage -> stage)
+                .whenComplete((token, failure) -> {
+                    synchronized (lock) {
+                        if (failure != null) {
+                            attempt.fail(unwrap(failure), authFailureCategory(unwrap(failure), attempt));
+                        } else {
+                            if (attempt.remainingMillis() == 0L) {
+                                attempt.fail(new java.net.SocketTimeoutException("Authentication deadline"), "deadline");
+                            } else if (!authenticationCurrent(current, attempt)) attempt.cancel();
+                            else attempt.succeed(token);
+                        }
+                        if (authAttempt == attempt) {
+                            authAttempt = null;
+                            authDialogue = null; // succeed/fail has already wiped the dialogue.
+                        }
+                    }
+                });
+        return attempt.result;
     }
 
     @NonNull
     private CompletableFuture<String> authenticateModern(@NonNull SprutHubRpcClient current,
-                                                         @NonNull JSONObject first) {
+            @NonNull JSONObject first, SprutAuthAttempt attempt, SprutCloudChallenge dialogue,
+            String email, String password) {
         requireQuestion(first, "auth", "QUESTION_TYPE_EMAIL");
-        final SprutCloudChallenge dialogue;
-        synchronized (lock) {
-            if (current != client || !current.isOpen()) {
-                return failedFuture(new IOException("Superseded Sprut.hub authentication"));
-            }
-            dialogue = new SprutCloudChallenge(prefs.sprutPassword.get());
-            authDialogue = dialogue;
-        }
-        return current.call(SprutProtocolAdapter.buildAuthAnswerParams(
-                        prefs.sprutEmail.get().trim()))
-                .thenCompose(email -> answerPasswordQuestion(current, email, dialogue, 0))
-                .thenApply(this::extractToken)
-                .whenComplete((value, failure) -> dialogue.close());
+        return authCall(current, attempt, SprutProtocolAdapter.buildAuthAnswerParams(
+                        email), "email_answer", false)
+                .thenCompose(reply -> answerPasswordQuestion(current, reply, dialogue, attempt,
+                        email, password))
+                .thenApply(this::extractToken);
     }
 
     @NonNull
     private CompletableFuture<JSONObject> answerPasswordQuestion(
             @NonNull SprutHubRpcClient current, @NonNull JSONObject response,
-            SprutCloudChallenge dialogue, int challengeRestart) {
+            SprutCloudChallenge dialogue, SprutAuthAttempt attempt, String email, String password) {
         String type = questionType(response, "answer");
         if ("QUESTION_TYPE_PASSWORD".equals(type)) {
-            // Older hubs explicitly request the plaintext answer.
-            return current.call(SprutProtocolAdapter.buildAuthAnswerParams(
-                    prefs.sprutPassword.get()));
+            return authCall(current, attempt, SprutProtocolAdapter.buildAuthAnswerParams(
+                    password), "password_answer", false);
         }
         if (!"QUESTION_TYPE_CHALLENGE".equals(type)) {
-            return failedFuture(new IOException(
-                    "Expected password or challenge question, got " + type));
+            return failedFuture(new IOException("Expected a password or challenge question"));
+        }
+        if (!authenticationCurrent(current, attempt)) {
+            return failedFuture(new IOException("Superseded Sprut.hub authentication"));
         }
         JSONObject body = commandBody(response, "account", "answer");
         JSONObject question = body == null ? null : body.optJSONObject("question");
         String challengeData = question == null ? "" : question.optString("data", "");
-        DiagnosticJournal.info("spruthub.session",
-                "answering current cloud password-proof challenge");
+        final long queuedAt = SystemClock.elapsedRealtime();
+        attempt.record("proof_queued", "");
         return CompletableFuture.supplyAsync(() -> {
+                    final long started = SystemClock.elapsedRealtime();
                     try {
-                        return dialogue.sign(challengeData);
+                        requireAuthenticationCurrent(current, attempt);
+                        attempt.beginProof();
+                        attempt.record("proof_started", "queue_wait_ms=" + (started - queuedAt));
+                        String proof = dialogue.sign(challengeData, System::nanoTime,
+                                (phase, duration, hit) -> attempt.record("proof_" + phase,
+                                        "duration_ms=" + duration + ", key_cache_hit=" + hit));
+                        // In-flight Argon2 cannot be interrupted safely; its result is discarded
+                        // after a closed socket, changed settings or the independent deadline.
+                        requireAuthenticationCurrent(current, attempt);
+                        attempt.record("proof_ready", "compute_ms="
+                                + (SystemClock.elapsedRealtime() - started));
+                        return proof;
                     } catch (IOException failure) {
                         throw new CompletionException(failure);
                     }
                 }, scheduler)
                 .thenCompose(answer -> {
-                    /*
-                     * beta.spruthub.ru currently routes account.answer through a result-token
-                     * parser before the account handler. A perfectly valid standard-Base64
-                     * Ed25519 signature can contain '/'. The road journal proves that the relay
-                     * rejects that character even in the middle of an otherwise valid proof as
-                     * syntax (-32602), before Sprut gets a chance to verify it. The official web
-                     * client creates a fresh random challenge on every restarted auth dialogue,
-                     * so restart that dialogue instead of changing or quoting the signature.
-                     */
-                    if (hasParserUnsafeProofCharacters(answer)) {
-                        return restartCloudChallenge(current, dialogue, challengeRestart,
-                                "generated proof has relay-unsafe Base64 characters");
+                    if (!authenticationCurrent(current, attempt)) {
+                        return failedFuture(new IOException("Superseded Sprut.hub authentication"));
                     }
-                    return current.call(SprutProtocolAdapter.buildAuthAnswerParams(answer))
+                    // Keep the relay parser guard and the exact standard-Base64 signature.
+                    // Fresh random challenges reuse only this dialogue's matching KDF key.
+                    if (hasParserUnsafeProofCharacters(answer)) {
+                        return restartCloudChallenge(current, dialogue, attempt, email, password,
+                                "local_parser_guard");
+                    }
+                    return authCall(current, attempt,
+                            SprutProtocolAdapter.buildAuthAnswerParams(answer), "proof_answer", false)
                         .<CompletableFuture<JSONObject>>handle((value, failure) -> {
-                            if (failure == null) {
-                                return CompletableFuture.completedFuture(value);
-                            }
+                            if (failure == null) return CompletableFuture.completedFuture(value);
                             Throwable cause = unwrap(failure);
-                            if (!isChallengeResultParserFailure(cause)) {
-                                return failedFuture(cause);
-                            }
-                            return restartCloudChallenge(current, dialogue, challengeRestart,
-                                    "relay rejected the proof before verification");
+                            if (!isChallengeResultParserFailure(cause)) return failedFuture(cause);
+                            return restartCloudChallenge(current, dialogue, attempt, email, password,
+                                    "relay_parser_rejected");
                         })
                         .thenCompose(stage -> stage);
                 });
@@ -587,25 +635,86 @@ public final class SprutHubController {
 
     @NonNull
     private CompletableFuture<JSONObject> restartCloudChallenge(
-            @NonNull SprutHubRpcClient current, SprutCloudChallenge dialogue, int completedRestarts,
-            @NonNull String reason) {
-        if (completedRestarts >= MAX_CLOUD_CHALLENGE_RESTARTS) {
-            return failedFuture(new IOException(
-                    "Sprut.hub password-proof compatibility retry limit reached"));
+            @NonNull SprutHubRpcClient current, SprutCloudChallenge dialogue,
+            SprutAuthAttempt attempt, String email, String password, @NonNull String reason) {
+        try {
+            requireAuthenticationCurrent(current, attempt);
+            attempt.reserveRestart();
+        } catch (IOException expired) {
+            return failedFuture(expired);
         }
-        int nextRestart = completedRestarts + 1;
-        DiagnosticJournal.warn("spruthub.session",
-                reason + "; requesting fresh challenge " + nextRestart + "/"
-                        + MAX_CLOUD_CHALLENGE_RESTARTS);
-        current.clearSession();
-        return current.call(SprutProtocolAdapter.buildAuthParams())
+        attempt.record("fresh_challenge", "reason=" + reason + ", same_socket=true");
+        return authCall(current, attempt, SprutProtocolAdapter.buildAuthParams(), "restart_auth", true)
                 .thenCompose(first -> {
                     requireQuestion(first, "auth", "QUESTION_TYPE_EMAIL");
-                    return current.call(SprutProtocolAdapter.buildAuthAnswerParams(
-                            prefs.sprutEmail.get().trim()));
+                    return authCall(current, attempt, SprutProtocolAdapter.buildAuthAnswerParams(
+                            email), "restart_email", false);
                 })
-                .thenCompose(email -> answerPasswordQuestion(
-                        current, email, dialogue, nextRestart));
+                .thenCompose(reply -> answerPasswordQuestion(current, reply, dialogue, attempt,
+                        email, password));
+    }
+
+    private boolean authenticationCurrent(SprutHubRpcClient current, SprutAuthAttempt attempt) {
+        synchronized (lock) {
+            return isCurrent(current, attempt.generation) && authAttempt == attempt
+                    && current.isOpen() && !attempt.isFinished() && attempt.remainingMillis() > 0L;
+        }
+    }
+
+    private void requireAuthenticationCurrent(SprutHubRpcClient current, SprutAuthAttempt attempt)
+            throws IOException {
+        synchronized (lock) {
+            attempt.requireActive();
+            if (!isCurrent(current, attempt.generation) || authAttempt != attempt || !current.isOpen()) {
+                throw new IOException("Superseded Sprut.hub authentication");
+            }
+        }
+    }
+
+    private CompletableFuture<JSONObject> authCall(SprutHubRpcClient current,
+            SprutAuthAttempt attempt, JSONObject params, String stage, boolean clearSession) {
+        synchronized (lock) {
+            try { requireAuthenticationCurrent(current, attempt); }
+            catch (IOException obsolete) { return failedFuture(obsolete); }
+            long started = SystemClock.elapsedRealtime();
+            attempt.record(stage + "_send", "");
+            // Recheck elapsed time after diagnostics too. Mutation/send and every terminal
+            // transition share the controller lock with stop, reconfigure and the deadline.
+            try { requireAuthenticationCurrent(current, attempt); }
+            catch (IOException obsolete) { return failedFuture(obsolete); }
+            if (clearSession) current.clearSession();
+            return current.call(params, Math.min(20_000L, attempt.remainingMillis()))
+                    .whenComplete((reply, failure) -> attempt.record(stage + "_result",
+                            "duration_ms=" + (SystemClock.elapsedRealtime() - started)
+                                    + ", " + authReplyMetadata(reply, failure)));
+        }
+    }
+
+    private static String authReplyMetadata(JSONObject reply, Throwable failure) {
+        if (failure != null) {
+            Throwable cause = unwrap(failure);
+            return "outcome=error, exception=" + cause.getClass().getSimpleName()
+                    + (cause instanceof SprutHubRpcClient.RpcException
+                    ? ", rpc_code=" + ((SprutHubRpcClient.RpcException) cause).code : "");
+        }
+        JSONObject body = reply == null ? null : commandBody(reply, "account", "answer");
+        if (body == null && reply != null) body = commandBody(reply, "account", "auth");
+        JSONObject question = body == null ? null : body.optJSONObject("question");
+        String raw = question == null ? "" : question.optString("type", "");
+        String type = "QUESTION_TYPE_EMAIL".equals(raw) ? "email"
+                : "QUESTION_TYPE_CHALLENGE".equals(raw) ? "challenge"
+                : "QUESTION_TYPE_PASSWORD".equals(raw) ? "password"
+                : raw.isEmpty() ? "none" : "other";
+        boolean success = body != null && "ACCOUNT_RESPONSE_SUCCESS".equals(body.optString("status"));
+        return "outcome=reply, question=" + type + ", authenticated=" + success;
+    }
+
+    private static String authFailureCategory(Throwable failure, SprutAuthAttempt attempt) {
+        if (attempt.remainingMillis() == 0L) return "deadline";
+        if (failure instanceof SprutAuthAttempt.RetryLimitException) return "compatibility_retry_limit";
+        if (failure instanceof SprutHubRpcClient.RpcException) return "rpc_rejected";
+        if (failure instanceof java.net.SocketTimeoutException) return "rpc_timeout";
+        return "auth_failed";
     }
 
     static boolean hasParserUnsafeProofCharacters(@NonNull String answer) {
@@ -630,13 +739,14 @@ public final class SprutHubController {
     }
 
     @NonNull
-    private CompletableFuture<String> authenticateLegacy(@NonNull SprutHubRpcClient current) {
-        return current.call(SprutProtocolAdapter.buildLegacyLoginParams(
-                        prefs.sprutEmail.get().trim()))
+    private CompletableFuture<String> authenticateLegacy(@NonNull SprutHubRpcClient current,
+            SprutAuthAttempt attempt, String email, String password) {
+        return authCall(current, attempt, SprutProtocolAdapter.buildLegacyLoginParams(
+                        email), "legacy_login", true)
                 .thenCompose(login -> {
                     requireQuestion(login, "login", "QUESTION_TYPE_PASSWORD");
-                    return current.call(SprutProtocolAdapter.buildAuthAnswerParams(
-                            prefs.sprutPassword.get()));
+                    return authCall(current, attempt, SprutProtocolAdapter.buildAuthAnswerParams(
+                            password), "legacy_password", false);
                 })
                 .thenApply(this::extractToken);
     }
@@ -1063,7 +1173,9 @@ public final class SprutHubController {
             long jitter = (long) (base * (Math.random() * 0.4d - 0.2d));
             long delayMs = Math.max(500L, base + jitter);
             long scheduledAt = SystemClock.elapsedRealtime();
-            DiagnosticJournal.info("spruthub.recovery", "reconnect scheduled; delay_ms=" + delayMs);
+            DiagnosticJournal.info("spruthub.recovery", "reconnect scheduled; delay_ms=" + delayMs
+                    + ", previous_connection_id=" + activeConnectionId + ", generation="
+                    + expectedGeneration + ", reconnect_ticket=" + ticket);
             try {
                 reconnectFuture = recoveryScheduler.schedule(() -> {
                     synchronized (lock) {
@@ -1071,7 +1183,9 @@ public final class SprutHubController {
                         reconnectFuture = null;
                         if (stopped || expectedGeneration != generation || !isConfigured() || client != null) return;
                         DiagnosticJournal.info("spruthub.recovery", "reconnect timer; actual_ms="
-                                + (SystemClock.elapsedRealtime() - scheduledAt));
+                                + (SystemClock.elapsedRealtime() - scheduledAt)
+                                + ", previous_connection_id=" + activeConnectionId + ", generation="
+                                + expectedGeneration + ", reconnect_ticket=" + ticket);
                         connectLocked(expectedGeneration);
                     }
                 }, delayMs, TimeUnit.MILLISECONDS);
@@ -1099,7 +1213,9 @@ public final class SprutHubController {
                             || client != null || !reconnectGate.take(ticket)) return;
                     if (reconnectFuture != null) reconnectFuture.cancel(false);
                     reconnectFuture = null;
-                    DiagnosticJournal.info("spruthub.recovery", "pending reconnect advanced by network");
+                    DiagnosticJournal.info("spruthub.recovery", "pending reconnect advanced by network"
+                            + "; previous_connection_id=" + activeConnectionId + ", generation="
+                            + expectedGeneration + ", reconnect_ticket=" + ticket);
                     connectLocked(expectedGeneration);
                 }
             });
@@ -1127,6 +1243,10 @@ public final class SprutHubController {
         reconnectFuture = null;
         SprutHubRpcClient old = client;
         client = null;
+        if (authAttempt != null) {
+            authAttempt.cancel();
+            authAttempt = null;
+        }
         if (authDialogue != null) {
             authDialogue.close();
             authDialogue = null;
@@ -1198,7 +1318,7 @@ public final class SprutHubController {
         String actual = questionType(response, operation);
         if (!expected.equals(actual)) {
             throw new CompletionException(new IOException(
-                    "Expected " + expected + ", got " + actual));
+                    "Unexpected Sprut.hub authentication question"));
         }
     }
 

@@ -45,6 +45,8 @@ public final class AndroidCentralRoute {
     private static final long[] ANCS_SUBSCRIPTION_RETRY_MS = {1_000L, 3_000L, 10_000L, 30_000L, 60_000L};
     /** Two fast reassertions plus one stack-recovery window, then retire the proven wrapper. */
     private static final int REGISTERED_ERROR_RETIRE_AFTER_REASSERTIONS = 3;
+    /** A concrete 133 allows one real reassert before proven-owner retirement. */
+    public static final int REGISTERED_133_REASSERT_LIMIT = 1;
 
     public enum Phase {
         WAIT_RADIO,
@@ -97,6 +99,9 @@ public final class AndroidCentralRoute {
         public final long nextOwnerId;
         public final int consecutiveFailures;
         public final int sameOwnerReassertions;
+        public final boolean connectionError133;
+        /** Reassert effects actually issued after the first 133, not scheduled timers. */
+        public final int post133Reassertions;
         public final boolean ancsAvailable;
         public final boolean serviceChangedArmed;
         public final long ownerOperationCursor;
@@ -115,7 +120,7 @@ public final class AndroidCentralRoute {
             this(epoch, selectedSystemBondAddress, helperInstallationId, acquisitionMode,
                     phase, expected, activeOwnerId, nextOwnerId, consecutiveFailures,
                     sameOwnerReassertions, ancsAvailable, false, ownerOperationCursor,
-                    AuthorizationStep.NONE, 0, 0, 0, detail);
+                    AuthorizationStep.NONE, 0, 0, 0, false, 0, detail);
         }
 
         private State(BleRouteEpoch epoch, String selectedSystemBondAddress,
@@ -125,7 +130,8 @@ public final class AndroidCentralRoute {
                       boolean ancsAvailable, boolean serviceChangedArmed,
                       long ownerOperationCursor,
                       AuthorizationStep authorizationStep, int authorizationRetries,
-                      int invalidHandleRediscoveries, int serviceChangedRetries, String detail) {
+                      int invalidHandleRediscoveries, int serviceChangedRetries,
+                      boolean connectionError133, int post133Reassertions, String detail) {
             this.epoch = epoch;
             this.selectedSystemBondAddress = selectedSystemBondAddress;
             this.helperInstallationId = helperInstallationId;
@@ -136,6 +142,8 @@ public final class AndroidCentralRoute {
             this.nextOwnerId = nextOwnerId;
             this.consecutiveFailures = consecutiveFailures;
             this.sameOwnerReassertions = sameOwnerReassertions;
+            this.connectionError133 = connectionError133;
+            this.post133Reassertions = post133Reassertions;
             this.ancsAvailable = ancsAvailable;
             this.serviceChangedArmed = serviceChangedArmed;
             this.ownerOperationCursor = ownerOperationCursor;
@@ -164,7 +172,8 @@ public final class AndroidCentralRoute {
                 state.activeOwnerId, nextOwnerId, state.consecutiveFailures,
                 state.sameOwnerReassertions, state.ancsAvailable, state.serviceChangedArmed,
                 expectedOperationId, state.authorizationStep, state.authorizationRetries,
-                state.invalidHandleRediscoveries, state.serviceChangedRetries, state.detail);
+                state.invalidHandleRediscoveries, state.serviceChangedRetries,
+                state.connectionError133, state.post133Reassertions, state.detail);
     }
 
     public static BleRouteTransition<State> start(IphoneTransportStartRequest request) {
@@ -239,34 +248,56 @@ public final class AndroidCentralRoute {
     /** Android 9 status 133 proves that this exact wrapper owns a registered clientIf. */
     public static BleRouteTransition<State> registeredConnectionError133(
             State state, BleRouteToken ownerCallback) {
-        return registeredConnectionFailure(state, ownerCallback,
+        if (!matchesRegisteredConnection(state, ownerCallback)) {
+            return BleRouteTransition.ignored(state);
+        }
+        State observed = state.connectionError133 ? state
+                : withConnectionRecovery(state, true, 0);
+        // A repeated callback while the retry is merely scheduled must not consume another
+        // attempt or fall through in the adapter to a generic link-loss/retirement path.
+        if (state.phase != Phase.CONNECTING) return BleRouteTransition.accepted(observed);
+        return registeredConnectionFailure(observed, ownerCallback,
                 "Android GATT status 133");
     }
 
     /**
      * Android 9 can also register {@code mClientIf} while withholding every public callback.
-     * Treat that positive registration proof exactly like status 133: retain and reassert the
-     * sole wrapper instead of refreshing the cache, closing it, and allocating another client.
+     * Positive registration alone retains the existing bounded silent-owner ladder. A prior
+     * explicit 133 uses its separate shorter budget; both retire only through proven teardown.
      */
     public static BleRouteTransition<State> registeredSilentConnection(
             State state, BleRouteToken ownerCallback) {
         return registeredConnectionFailure(state, ownerCallback,
-                "Android registered GATT privately but withheld its callback");
+                state != null && state.connectionError133
+                        ? "No connection progress after Android GATT status 133"
+                        : "Android registered GATT privately but withheld its callback");
     }
 
     private static BleRouteTransition<State> registeredConnectionFailure(
             State state, BleRouteToken ownerCallback, String failureDetail) {
-        if (state == null || ownerCallback == null || state.expected == null
-                || ownerCallback.mode != IphoneBleMode.ANDROID_CENTRAL
-                || !state.epoch.equals(ownerCallback.epoch)
-                || state.activeOwnerId != ownerCallback.ownerId
-                || !state.expected.sameOwner(ownerCallback)
-                || (state.phase != Phase.CONNECTING
-                    && state.phase != Phase.WAIT_REASSERT
-                    && state.phase != Phase.WAIT_SYSTEM_CONNECTION)) {
+        if (!matchesRegisteredConnection(state, ownerCallback)) {
             return BleRouteTransition.ignored(state);
         }
         BleRouteToken completed = state.expected;
+        if (state.connectionError133) {
+            if (state.phase != Phase.CONNECTING) return BleRouteTransition.accepted(state);
+            if (state.post133Reassertions >= REGISTERED_133_REASSERT_LIMIT) {
+                return retry(state, completed,
+                        failureDetail + "; known-133 reassert budget exhausted; proven wrapper retirement");
+            }
+            BleRouteToken timer = nextOperation(completed);
+            if (timer == null) return counterExhausted(state, completed, "operation");
+            State waiting = copyWithReassertions(state, Phase.WAIT_REASSERT, timer,
+                    state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
+                    incrementReassertions(state.sameOwnerReassertions),
+                    failureDetail + "; one same-wrapper retry scheduled");
+            return BleRouteTransition.accepted(waiting,
+                    op(BleRouteEffect.Type.CANCEL_DEADLINE, completed, "known-133 recovery"),
+                    op(BleRouteEffect.Type.REPORT_ERROR, completed,
+                            failureDetail + "; retaining the registered wrapper for one retry"),
+                    BleRouteEffect.retry(timer, REGISTERED_ERROR_REASSERT_MS[0],
+                            "known-133 sole-wrapper retry; retirement requires no progress"));
+        }
         if (state.sameOwnerReassertions >= REGISTERED_ERROR_RETIRE_AFTER_REASSERTIONS) {
             // mClientIf>0 or status=133 proves that close() can unregister this exact public
             // wrapper. Keeping it forever after an in-place APK update creates a permanent
@@ -317,6 +348,18 @@ public final class AndroidCentralRoute {
         effects.add(BleRouteEffect.retry(recovery, REGISTERED_ERROR_RECOVERY_MS,
                 "periodic same-wrapper recovery; radio reset remains the final fallback"));
         return new BleRouteTransition<>(waiting, effects, true);
+    }
+
+    /** Adapter proved the exact gate waiter never called connectGatt and has cancelled it. */
+    public static BleRouteTransition<State> connectionAttemptNotStarted(
+            State state, BleRouteToken token) {
+        if (!expects(state, Phase.CONNECTING, token)) return BleRouteTransition.ignored(state);
+        String detail = "process gate wait expired before connectGatt; other owner remains fenced";
+        State failed = copyPolicy(state, Phase.FAILED, null, 0L, state.nextOwnerId,
+                state.consecutiveFailures, AuthorizationStep.NONE, 0, 0, detail);
+        return BleRouteTransition.accepted(failed,
+                op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "undispatched acquisition expired"),
+                op(BleRouteEffect.Type.REPORT_ERROR, token, detail));
     }
 
     /** Selected Classic facade cannot be used as an LE identity; fail without retry churn. */
@@ -719,6 +762,9 @@ public final class AndroidCentralRoute {
                     "Data Source", "Data Source CCCD callback timeout");
         }
         if (state.phase == Phase.CONNECTING) {
+            // The explicit callback already proved registration. Reflection becoming unavailable
+            // later must not send a known-133 owner back into the unproven long-retry ladder.
+            if (state.connectionError133) return registeredSilentConnection(state, token);
             // A saved enrolled locator can be stale after iOS rotates its RPA.  Do not spend
             // the 30/60/120 second public-owner ladder against that silent address: retain the
             // sole GATT wrapper and let the already-implemented unfiltered exact-identity scan
@@ -798,6 +844,7 @@ public final class AndroidCentralRoute {
         State connecting = copy(state, Phase.CONNECTING, reconnect, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures,
                 "same public BluetoothGatt.connect() reassertion");
+        connecting = withReassertIssued(connecting);
         return BleRouteTransition.accepted(connecting,
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "reassert timer"),
                 op(BleRouteEffect.Type.REASSERT_SAME_GATT, reconnect,
@@ -819,6 +866,7 @@ public final class AndroidCentralRoute {
         State connecting = copyWithReassertions(state, Phase.CONNECTING, reconnect,
                 token.ownerId, state.nextOwnerId, state.consecutiveFailures, reassertions,
                 "autonomous retained-owner recovery; exact enrolled identity");
+        connecting = withReassertIssued(connecting);
         List<BleRouteEffect> effects = new ArrayList<>();
         effects.add(op(BleRouteEffect.Type.CANCEL_DEADLINE, token,
                 "retained-owner recovery timer"));
@@ -857,6 +905,7 @@ public final class AndroidCentralRoute {
                 state.nextOwnerId, state.consecutiveFailures,
                 incrementReassertions(state.sameOwnerReassertions),
                 "stack-resolved enrolled advertisement; reassert sole wrapper");
+        connecting = withReassertIssued(connecting);
         return BleRouteTransition.accepted(connecting,
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token,
                         "enrolled device observed"),
@@ -871,11 +920,20 @@ public final class AndroidCentralRoute {
      * Uses an exact selected-phone Classic edge only as a liveness prompt for the sole GATT owner.
      *
      * <p>The Classic profile is not LE identity proof.  It therefore cannot select a device,
-     * allocate a wrapper, or advance authentication.  It may only bring forward the already
-     * scheduled same-wrapper reassertion, including the first CONNECTING attempt and after the
-     * ordinary silent-owner budget has entered {@link Phase#WAIT_SYSTEM_CONNECTION}.</p>
+     * allocate a wrapper, or advance authentication. It may bring forward an already scheduled
+     * same-wrapper reassertion in a waiting phase. CONNECTING additionally requires expiry of
+     * the current operation's own deadline.</p>
      */
     public static BleRouteTransition<State> selectedPhonePresent(State state) {
+        return selectedPhonePresent(state, false);
+    }
+
+    /** CONNECTING needs explicit current-attempt expiry; registration alone is not a timeout. */
+    public static BleRouteTransition<State> selectedPhonePresent(State state,
+                                                               boolean connectDeadlineElapsed) {
+        if (state != null && state.phase == Phase.CONNECTING && !connectDeadlineElapsed) {
+            return BleRouteTransition.ignored(state);
+        }
         if (state == null || state.expected == null
                 || state.sameOwnerReassertions >= MAX_FAST_UNPROVEN_REASSERTIONS
                 || (state.phase != Phase.CONNECTING
@@ -890,6 +948,7 @@ public final class AndroidCentralRoute {
                 state.nextOwnerId, state.consecutiveFailures,
                 incrementReassertions(state.sameOwnerReassertions),
                 "exact Classic presence; same public BluetoothGatt.connect() prompt");
+        connecting = withReassertIssued(connecting);
         List<BleRouteEffect> effects = new ArrayList<>();
         effects.add(op(BleRouteEffect.Type.CANCEL_DEADLINE, previous,
                 "selected phone is present"));
@@ -1318,6 +1377,37 @@ public final class AndroidCentralRoute {
                 state.epoch, owner, operation);
     }
 
+    private static boolean matchesRegisteredConnection(State state, BleRouteToken callback) {
+        return state != null && callback != null && state.expected != null
+                && callback.mode == IphoneBleMode.ANDROID_CENTRAL
+                && state.epoch.equals(callback.epoch)
+                && state.activeOwnerId == callback.ownerId
+                && state.expected.sameOwner(callback)
+                && (state.phase == Phase.CONNECTING || state.phase == Phase.WAIT_REASSERT
+                    || state.phase == Phase.WAIT_SYSTEM_CONNECTION);
+    }
+
+    private static boolean keepsConnectionRecovery(State state, Phase phase, long owner) {
+        return owner == state.activeOwnerId
+                && (phase == Phase.CONNECTING || phase == Phase.WAIT_REASSERT
+                    || phase == Phase.WAIT_SYSTEM_CONNECTION);
+    }
+
+    private static State withConnectionRecovery(State state, boolean known133, int reassertions) {
+        return new State(state.epoch, state.selectedSystemBondAddress,
+                state.helperInstallationId, state.acquisitionMode, state.phase, state.expected,
+                state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
+                state.sameOwnerReassertions, state.ancsAvailable, state.serviceChangedArmed,
+                state.ownerOperationCursor, state.authorizationStep, state.authorizationRetries,
+                state.invalidHandleRediscoveries, state.serviceChangedRetries,
+                known133, reassertions, state.detail);
+    }
+
+    private static State withReassertIssued(State state) {
+        return state.connectionError133 ? withConnectionRecovery(state, true,
+                incrementReassertions(state.post133Reassertions)) : state;
+    }
+
     private static State copy(State state, Phase phase, BleRouteToken expected,
                               long activeOwnerId, long nextOwnerId, int failures,
                               String detail) {
@@ -1332,7 +1422,9 @@ public final class AndroidCentralRoute {
                 state.ancsAvailable, state.serviceChangedArmed, cursor,
                 state.authorizationStep,
                 state.authorizationRetries, state.invalidHandleRediscoveries,
-                activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0, detail);
+                activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0,
+                keepsConnectionRecovery(state, phase, activeOwnerId) && state.connectionError133,
+                keepsConnectionRecovery(state, phase, activeOwnerId) ? state.post133Reassertions : 0, detail);
     }
 
     private static State copyPolicy(State state, Phase phase, BleRouteToken expected,
@@ -1351,7 +1443,9 @@ public final class AndroidCentralRoute {
                 state.ancsAvailable, state.serviceChangedArmed, cursor,
                 authorizationStep, authorizationRetries,
                 invalidHandleRediscoveries,
-                activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0, detail);
+                activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0,
+                keepsConnectionRecovery(state, phase, activeOwnerId) && state.connectionError133,
+                keepsConnectionRecovery(state, phase, activeOwnerId) ? state.post133Reassertions : 0, detail);
     }
 
     private static State copyWithReassertions(State state, Phase phase,
@@ -1369,7 +1463,9 @@ public final class AndroidCentralRoute {
                             ? state.ownerOperationCursor : 0L,
                 state.authorizationStep, state.authorizationRetries,
                 state.invalidHandleRediscoveries,
-                activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0, detail);
+                activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0,
+                keepsConnectionRecovery(state, phase, activeOwnerId) && state.connectionError133,
+                keepsConnectionRecovery(state, phase, activeOwnerId) ? state.post133Reassertions : 0, detail);
     }
 
     private static State withHelperInstallationId(State state, String helperInstallationId) {
@@ -1379,7 +1475,8 @@ public final class AndroidCentralRoute {
                 state.nextOwnerId, state.consecutiveFailures, state.sameOwnerReassertions,
                 state.ancsAvailable, state.serviceChangedArmed,
                 state.ownerOperationCursor, state.authorizationStep,
-                state.authorizationRetries, state.invalidHandleRediscoveries, state.serviceChangedRetries, state.detail);
+                state.authorizationRetries, state.invalidHandleRediscoveries, state.serviceChangedRetries,
+                state.connectionError133, state.post133Reassertions, state.detail);
     }
 
     private static State withGattInventory(State state, boolean ancsAvailable,
@@ -1390,7 +1487,8 @@ public final class AndroidCentralRoute {
                 state.sameOwnerReassertions, ancsAvailable, serviceChangedArmed,
                 state.ownerOperationCursor,
                 state.authorizationStep, state.authorizationRetries,
-                state.invalidHandleRediscoveries, state.serviceChangedRetries, state.detail);
+                state.invalidHandleRediscoveries, state.serviceChangedRetries,
+                state.connectionError133, state.post133Reassertions, state.detail);
     }
 
     private static State withServiceChangedArmed(State state, boolean armed) {
@@ -1403,7 +1501,8 @@ public final class AndroidCentralRoute {
                 state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
                 state.sameOwnerReassertions, state.ancsAvailable, state.serviceChangedArmed,
                 state.ownerOperationCursor, state.authorizationStep, state.authorizationRetries,
-                state.invalidHandleRediscoveries, retries, state.detail);
+                state.invalidHandleRediscoveries, retries,
+                state.connectionError133, state.post133Reassertions, state.detail);
     }
 
     private static boolean ownsGatt(Phase phase) {

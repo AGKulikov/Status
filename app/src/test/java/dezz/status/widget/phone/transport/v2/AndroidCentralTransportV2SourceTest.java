@@ -192,7 +192,7 @@ public final class AndroidCentralTransportV2SourceTest {
         String reassert = between(source,
                 "private void reassertSameGatt",
                 "private void closeGattOwner");
-        assertTrue(reassert.contains("owner.gatt.connect()"));
+        assertTrue(reassert.contains("exact.gatt.connect()"));
         assertFalse(reassert.contains("connectGatt("));
         assertFalse(reassert.contains("new GattOwner("));
 
@@ -238,7 +238,7 @@ public final class AndroidCentralTransportV2SourceTest {
                 "private void reassertSameGatt",
                 "private void closeGattOwner");
         assertTrue(reassert.contains("same_wrapper_reassert result="));
-        assertEquals(1, count(reassert, "owner.gatt.connect()"));
+        assertEquals(1, count(reassert, "exact.gatt.connect()"));
         assertFalse(reassert.contains("connectGatt("));
 
         String callback = between(source,
@@ -254,7 +254,10 @@ public final class AndroidCentralTransportV2SourceTest {
                 "private boolean recoverRegisteredSilentGatt",
                 "private static GattRegistrationProbeV2.Result registeredClientIf");
         assertTrue(silent.contains("registeredSilentConnection(current, token)"));
-        assertTrue(silent.contains("action=retain_reassert_same_wrapper"));
+        assertTrue(silent.contains("connectionTransitionDecision(retained)"));
+        assertTrue(silent.indexOf("registeredSilentConnection(current, token)")
+                < silent.indexOf("connectionTransitionDecision(retained)"));
+        assertFalse(silent.contains("action=retain_reassert_same_wrapper"));
         assertFalse(silent.contains("exact.callbackObserved"));
         assertFalse(silent.contains("cacheRefreshRequested = true"));
         assertFalse(silent.contains("retirementSettleRequested = true"));
@@ -294,8 +297,46 @@ public final class AndroidCentralTransportV2SourceTest {
         String reassert = between(source,
                 "private void reassertSameGatt",
                 "private void closeGattOwner");
-        assertEquals(1, count(reassert, "owner.gatt.connect()"));
+        assertEquals(1, count(reassert, "exact.gatt.connect()"));
         assertFalse(reassert.contains("connectGatt("));
+    }
+
+    @Test public void freshPresenceIsGatedBeforeBothRecoveryPathsAndEveryCallHasNewClock()
+            throws Exception {
+        String source = source();
+        String presence = between(source, "private void applySelectedPhonePresenceIfPossible",
+                "private void execute");
+        int guard = presence.indexOf("!currentConnectionAttemptExpired(state, state.expected)");
+        assertTrue(guard >= 0);
+        assertTrue(guard < presence.indexOf("recoverRegisteredSilentGatt(state, state.expected)"));
+        assertTrue(guard < presence.indexOf("AndroidCentralRoute.selectedPhonePresent(state, true)"));
+        assertTrue(presence.indexOf("return;", guard) < presence.indexOf("selectedPhonePresencePending = false"));
+        assertTrue(presence.contains("case DISCOVERING:"));
+        String initial = between(source, "private void acquireProcessGateAndConnect",
+                "private void cancelWaitingGattOwner");
+        assertTrue(initial.indexOf("candidate.connectionAttempt.started(") < initial.indexOf(".connectGatt("));
+        String reassert = between(source, "private void reassertSameGatt", "private void closeGattOwner");
+        assertTrue(reassert.indexOf("exact.connectionAttempt.started(") < reassert.indexOf(".gatt.connect()"));
+        String silent = between(source, "private boolean recoverRegisteredSilentGatt",
+                "private static GattRegistrationProbeV2.Result registeredClientIf");
+        assertTrue(silent.indexOf("!currentConnectionAttemptExpired(current, token)")
+                < silent.indexOf("registeredClientIf(exact.gatt)"));
+        assertTrue(silent.contains("callbackProof ? null : registeredClientIf"));
+    }
+
+    @Test public void callbackReceiptAgeAndActualDecisionArePreserved() throws Exception {
+        String source = source();
+        String callback = between(source, "private void handleConnectionState", "private void handleServicesDiscovered");
+        assertTrue(callback.contains("connectionAttempt.callback(status, receivedAt"));
+        assertTrue(callback.contains("callbackPredatesAttempt(receivedAt)"));
+        assertTrue(callback.contains("connectionTransitionDecision(retained)"));
+        assertTrue(callback.indexOf("if (retained.accepted)") < callback.indexOf("AndroidCentralRoute.linkLost("));
+        String decision = between(source, "private static String connectionTransitionDecision",
+                "private boolean recoverRegisteredSilentGatt");
+        assertTrue(decision.contains("transition.accepted"));
+        assertTrue(decision.contains("BleRouteEffect.Type.CLOSE_GATT"));
+        assertTrue(decision.contains("action = \"retire\""));
+        assertFalse(decision.contains("getAddress()"));
     }
 
     @Test public void selectedBondAttributionNeverGuessesRotatedFacade() throws Exception {

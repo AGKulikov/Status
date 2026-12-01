@@ -25,10 +25,16 @@ public final class NatroEntryPoint {
 
     private NatroEntryPoint() {}
 
+    private static void startupMark(String phase, Activity activity) {
+        try { NavigatorStartupDiagnostics.mark(phase, activity.getClass().getName()); }
+        catch (Throwable ignored) { }
+    }
+
     /** Called at the beginning of MapActivity.onStart, before Navigator resumes its UI. */
     public static void onActivityStarting(Activity activity) {
         if (activity == null || activity.isFinishing()) return;
         try {
+            startupMark("map_activity_start", activity);
             NavigationBridgeClient.onActivityStarting();
         } catch (Throwable failure) {
             reportFailure("onActivityStarting", failure);
@@ -38,8 +44,11 @@ public final class NatroEntryPoint {
     public static void onActivityResumed(Activity activity) {
         if (activity == null || activity.isFinishing()) return;
         try {
+            startupMark("map_activity_resume", activity);
             FloatingWindowController controller = controllerFor(activity);
+            startupMark("configuration_read_enter", activity);
             applyHostedConfiguration(activity, controller);
+            startupMark("configuration_read_return", activity);
             controller.install();
             controller.consumeIntent(activity.getIntent());
             NavigationBridgeClient.attachActivity(activity);

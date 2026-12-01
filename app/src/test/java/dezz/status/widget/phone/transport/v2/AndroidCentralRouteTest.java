@@ -225,9 +225,9 @@ public final class AndroidCentralRouteTest {
 
         BleRouteTransition<AndroidCentralRoute.State> repeatedPresence =
                 AndroidCentralRoute.selectedPhonePresent(prompt.state);
-        assertTrue(repeatedPresence.accepted);
+        assertFalse(repeatedPresence.accepted);
         assertEquals(soleOwner, repeatedPresence.state.activeOwnerId);
-        assertTrue(hasEffect(repeatedPresence, BleRouteEffect.Type.REASSERT_SAME_GATT));
+        assertFalse(hasEffect(repeatedPresence, BleRouteEffect.Type.REASSERT_SAME_GATT));
         assertFalse(hasEffect(repeatedPresence, BleRouteEffect.Type.CONNECT_SELECTED_BOND));
     }
 
@@ -286,37 +286,9 @@ public final class AndroidCentralRouteTest {
         assertEquals(AndroidCentralRoute.Phase.CONNECTING, state.phase);
         assertTrue(state.expected.sameOwner(ownerCallback));
 
-        BleRouteTransition<AndroidCentralRoute.State> second =
-                AndroidCentralRoute.registeredConnectionError133(state, ownerCallback);
-        assertEquals(AndroidCentralRoute.Phase.WAIT_REASSERT, second.state.phase);
-        assertEquals(3_000L,
-                firstEffect(second, BleRouteEffect.Type.ARM_RETRY).delayMillis);
-        assertFalse(hasEffect(second, BleRouteEffect.Type.CLOSE_GATT));
-
-        state = AndroidCentralRoute.sameOwnerReassertElapsed(
-                second.state, second.state.expected).state;
-        BleRouteTransition<AndroidCentralRoute.State> retained =
-                AndroidCentralRoute.registeredConnectionError133(state, ownerCallback);
-        assertEquals(AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION,
-                retained.state.phase);
-        assertEquals(owner, retained.state.activeOwnerId);
-        assertTrue(hasEffect(retained, BleRouteEffect.Type.START_SCAN));
-        assertEquals(AndroidCentralRoute.REGISTERED_ERROR_RECOVERY_MS,
-                firstEffect(retained, BleRouteEffect.Type.ARM_RETRY).delayMillis);
-        assertFalse(hasEffect(retained, BleRouteEffect.Type.CLOSE_GATT));
-        assertFalse(hasEffect(retained, BleRouteEffect.Type.CONNECT_SELECTED_BOND));
-
-        BleRouteTransition<AndroidCentralRoute.State> recovery =
-                AndroidCentralRoute.systemConnectionRecoveryElapsed(
-                        retained.state, retained.state.expected);
-        assertEquals(AndroidCentralRoute.Phase.CONNECTING, recovery.state.phase);
-        assertEquals(owner, recovery.state.activeOwnerId);
-        assertTrue(hasEffect(recovery, BleRouteEffect.Type.REASSERT_SAME_GATT));
-        assertFalse(hasEffect(recovery, BleRouteEffect.Type.CONNECT_GATT));
-
+        assertEquals(1, state.post133Reassertions);
         BleRouteTransition<AndroidCentralRoute.State> retired =
-                AndroidCentralRoute.registeredConnectionError133(
-                        recovery.state, ownerCallback);
+                AndroidCentralRoute.registeredConnectionError133(state, ownerCallback);
         assertEquals(AndroidCentralRoute.Phase.RETRY_DRAINING, retired.state.phase);
         assertTrue(hasEffect(retired, BleRouteEffect.Type.CLOSE_GATT));
         assertFalse(hasEffect(retired, BleRouteEffect.Type.CONNECT_GATT));

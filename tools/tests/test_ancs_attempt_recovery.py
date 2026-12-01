@@ -1,0 +1,271 @@
+"""Replay actual Route-A adapter decisions with the production reducer and attempt clock.
+
+Only Android calls, timer delivery and passive diagnostics are fixtures. The methods under
+test are extracted unchanged; neither the connection decisions nor their reducer are copied.
+"""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from test_map_visibility_recovery import method, ROOT
+from test_311_recovery import HANDLER
+
+
+class AncsAttemptRecoveryReplay(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(prefix="natro-ancs-attempt-")
+        cls.path = Path(cls.temp.name)
+        source = (ROOT / "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java").read_text()
+        signatures = [
+            "private void apply(BleRouteTransition", "private void applySelectedPhonePresenceIfPossible()",
+            "private boolean currentConnectionAttemptExpired(", "private String connectionRecoverySnapshot(",
+            "private static String connectionTransitionDecision(", "private boolean recoverRegisteredSilentGatt(",
+            "private void reassertSameGatt(", "private void handleConnectionState(",
+            "private boolean owns(BleRouteToken", "private boolean currentEpoch(BleRouteToken",
+            "private void armRouteTimer(", "private void cancelRouteTimer(",
+            "private void acquireProcessGateAndConnect(", "private void cancelWaitingGattOwner(",
+            "private void cancelWaitingGattOwner(GattOwner candidate,",
+            "private void maybeCompleteTeardown()", "private void retainOrReleaseProcessDrain()",
+        ]
+        methods = "\n".join(method(source, signature) for signature in signatures)
+        harness = r'''package dezz.status.widget.phone.transport.v2.android;
+import android.os.SystemClock;
+import android.os.Handler;
+import dezz.status.widget.phone.transport.v2.*;
+import java.util.*;
+public class AncsAttemptReplay {
+ static class BluetoothProfile {static final int STATE_CONNECTED=2,STATE_DISCONNECTED=0;}
+ static class BluetoothGatt {
+  static final int GATT_SUCCESS=0;int mClientIf=1,connects,closes;boolean accepted=true,throwsConnect;
+  boolean connect(){connects++;if(throwsConnect)throw new IllegalStateException();return accepted;}
+  void close(){closes++;}
+ }
+ static class BluetoothDevice {
+  static final int TRANSPORT_LE=2;int nativeCalls;BluetoothGatt result=new BluetoothGatt();
+  BluetoothGatt connectGatt(Object c,boolean auto,Object callback,int transport){nativeCalls++;return result;}
+ }
+ static class Adapter {boolean isEnabled(){return true;}}
+ static class GattOwner {
+  BleRouteToken ownerToken;BluetoothGatt gatt=new BluetoothGatt();
+  BluetoothDevice device=new BluetoothDevice();
+  final AncsConnectionAttemptV2 connectionAttempt=new AncsConnectionAttemptV2();
+  boolean closing,registrationProven,callbackObserved,connected,quarantinedBeforeRegistration,waitingForProcessGate;
+  long connectGattStartedAtMillis;
+  GattOwner(BleRouteToken token){ownerToken=token;}
+ }
+ interface Listener {void onLocalTerminal(IphoneBleMode mode,BleRouteEpoch epoch);}
+ enum RawOperation {SUBSCRIBE_NOTIFICATION_SOURCE,SUBSCRIBE_DATA_SOURCE}
+ static class PendingGattOperation {RawOperation type;BleRouteToken routeToken;long startedElapsedMs;}
+ static class Transport {
+  AndroidCentralRoute.State state;GattOwner owner;boolean selectedPhonePresencePending,closed,ingressFrozen;
+  RecoveryPresenceBudgetV2 recoveryPresenceBudget=new RecoveryPresenceBudgetV2();
+  Handler main=new Handler();Map<BleRouteToken,Runnable> routeTimers=new HashMap<>();
+  PendingGattOperation pendingGatt;Adapter adapter=new Adapter();Object context=new Object(),gattCallback=new Object();
+  Object processGateDrainWaiter=new Object();boolean processGateDrainRetained,scanRunning;
+  BleRouteEpoch radioOffTerminalEpoch,deferredStopTerminalEpoch;
+  Listener listener=(mode,epoch)->this.terminals++;
+  int probes,closeRequests,terminals;List<String> decisions=new ArrayList<>();
+  List<BleRouteEffect> effects=new ArrayList<>();
+  void assertMain(){}void publishStatus(){}
+  static void journalTransition(AndroidCentralRoute.Phase p,BleRouteTransition<AndroidCentralRoute.State> t){}
+  IphoneBleMode mode(){return IphoneBleMode.ANDROID_CENTRAL;}
+  void execute(BleRouteEffect effect){
+   effects.add(effect);
+   if(effect.type==BleRouteEffect.Type.REASSERT_SAME_GATT)reassertSameGatt(effect.token);
+   if(effect.type==BleRouteEffect.Type.CLOSE_GATT)closeRequests++;
+   if(effect.type==BleRouteEffect.Type.ARM_DEADLINE||effect.type==BleRouteEffect.Type.ARM_RETRY)armRouteTimer(effect.token,effect.delayMillis);
+   if(effect.type==BleRouteEffect.Type.CANCEL_DEADLINE)cancelRouteTimer(effect.token);
+  }
+  void diagnosticDecision(String event,String reason,String detail){decisions.add(event+":"+reason+":"+detail);}
+  void traceLifecycle(String event,String detail){}
+  void reportPlatformDiagnostic(BleRouteToken t,String detail){}
+  void reportError(IphoneTransportErrorV2.Kind k,String detail,boolean retryable){}
+  void noteCacheSensitiveFailure(GattOwner o,int status,String reason){}
+  void dispatchMain(Runnable r){main.post(r);}
+  void postConnected(BleRouteToken token,boolean success){dispatchMain(()->apply(AndroidCentralRoute.connected(state,token,success)));}
+  void rememberCallbackOwner(GattOwner o){}
+  boolean radioEnabled(){return adapter.isEnabled();}
+  void finishGattClose(){throw new AssertionError("unexpected close callback");}
+  void retireRegisteredGattOwner(GattOwner o){throw new AssertionError("unexpected closing owner");}
+  GattRegistrationProbeV2.Result registeredClientIf(BluetoothGatt g){probes++;return GattRegistrationProbeV2.read(g);}
+  METHODS
+ }
+ static Transport previous;
+ static void check(boolean yes,String reason){if(!yes)throw new AssertionError(reason+" at "+SystemClock.now);}
+ static Transport fresh(int clientIf,boolean started){
+  Handler.reset();SystemClock.now=22_602;
+  if(previous!=null)ProcessGattRegistrationGateV2.cancelWaiter(previous.processGateDrainWaiter);
+  ProcessGattRegistrationGateV2.radioReset();
+  Transport t=new Transport();
+  AndroidCentralRoute.State s=AndroidCentralRoute.start(new IphoneTransportStartRequest(
+    new BleRouteEpoch(11,13),"AA:BB:CC:DD:EE:FF","11111111-1111-1111-1111-111111111111",
+    true,0,IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY)).state;
+  t.state=AndroidCentralRoute.startupQuietElapsed(s,s.expected,true).state;
+  t.owner=new GattOwner(t.state.expected);t.owner.gatt.mClientIf=clientIf;
+  t.owner.connectGattStartedAtMillis=SystemClock.now;
+  check(ProcessGattRegistrationGateV2.tryAcquire(t.owner),"test begins with exact native lease");
+  if(started){t.owner.connectionAttempt.started(t.state.expected,SystemClock.now,false);t.owner.connectionAttempt.returned(true);}
+  previous=t;return t;
+ }
+ static void timerUsesActualStartAndCannotRenewQueuedAcquisition(){
+  Transport t=fresh(1,false);GattOwner owner=t.owner;owner.gatt=null;
+  Object blocking=new Object();ProcessGattRegistrationGateV2.release(owner);
+  check(ProcessGattRegistrationGateV2.tryAcquire(blocking),"block initial acquisition");
+  t.acquireProcessGateAndConnect(owner,false);
+  t.armRouteTimer(t.state.expected,8_000);
+  SystemClock.now=29_602;ProcessGattRegistrationGateV2.release(blocking);Handler.advance(29_602);
+  check(owner.device.nativeCalls==1,"actual connect dispatched after gate delay");
+  Handler.advance(30_602);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.probes==0,"route age cannot expire fresh actual attempt");
+  Handler.advance(37_601);check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"fixed deadline is actual start+8s");
+  Handler.advance(37_602);check(t.state.phase==AndroidCentralRoute.Phase.WAIT_REASSERT&&t.probes==1,"actual deadline still fires");
+  t=fresh(0,false);owner=t.owner;owner.gatt=null;owner.waitingForProcessGate=true;t.selectedPhonePresencePending=true;
+  Object otherOwner=new Object();ProcessGattRegistrationGateV2.release(owner);
+  check(ProcessGattRegistrationGateV2.tryAcquire(otherOwner),"other native owner acquired");
+  Object legitimate=new Object();int[] acquired={0};
+  ProcessGattRegistrationGateV2.whenFree(legitimate,()->{if(ProcessGattRegistrationGateV2.tryAcquire(legitimate))acquired[0]++;});
+  t.acquireProcessGateAndConnect(owner,false);t.armRouteTimer(t.state.expected,8_000);
+  Handler.advance(30_602);
+  check(t.state.phase==AndroidCentralRoute.Phase.FAILED&&t.owner==null&&!t.selectedPhonePresencePending,"undispatched gate wait has bounded failure");
+  check(ProcessGattRegistrationGateV2.owns(otherOwner)&&owner.device.nativeCalls==0&&t.closeRequests==0,"other native owner untouched");
+  check(!ProcessGattRegistrationGateV2.ownsDrainReservation(t.processGateDrainWaiter),"acquisition failure adds no drain reservation");
+  ProcessGattRegistrationGateV2.release(otherOwner);Handler.advance(30_602);
+  check(acquired[0]==1&&ProcessGattRegistrationGateV2.owns(legitimate),"normal waiter survives timeout; no hidden drain priority");
+  Handler.advance(600_000);check(owner.device.nativeCalls==0&&t.routeTimers.isEmpty(),"no unbounded queued timer/retry");
+ }
+ static void cancelledGateWaitRejectsAlreadyPostedAcquire(){
+  Transport t=fresh(0,false);GattOwner owner=t.owner;owner.gatt=null;owner.waitingForProcessGate=true;
+  Object blocker=new Object();ProcessGattRegistrationGateV2.release(owner);
+  check(ProcessGattRegistrationGateV2.tryAcquire(blocker),"block initial gate");t.acquireProcessGateAndConnect(owner,false);
+  t.armRouteTimer(t.state.expected,8_000);
+  SystemClock.now=30_602;ProcessGattRegistrationGateV2.release(blocker);
+  Handler.advance(30_602);
+  check(t.state.phase==AndroidCentralRoute.Phase.FAILED&&t.owner==null&&owner.device.nativeCalls==0,"posted stale acquire cannot revive cancelled candidate");
+  check(!ProcessGattRegistrationGateV2.acquisitionBlocked(),"cancelled candidate adds neither lease nor drain");
+ }
+ static void freshPresenceBothRegistrationPaths(){
+  for(int clientIf:new int[]{1,0}){
+   Transport t=fresh(clientIf,true);BleRouteToken initial=t.state.expected;
+   t.selectedPhonePresencePending=true;SystemClock.now=22_622;t.applySelectedPhonePresenceIfPossible();
+   check(t.state.expected.equals(initial)&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"fresh phase/deadline");
+   check(t.owner.gatt.connects==0&&t.probes==0&&t.closeRequests==0,"presence may not probe/reassert/retire fresh call");
+   check(t.selectedPhonePresencePending,"fresh hint retained until progress");
+   SystemClock.now=23_368;t.handleConnectionState(t.owner.gatt,0,2,23_357);
+   check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&!t.selectedPhonePresencePending,"progress clears old hint");
+   check(t.owner.gatt.connects==0&&t.closeRequests==0,"no duplicate connect on progress");
+  }
+ }
+ static void queuedAndSilentExpiredAttemptsAreDistinct(){
+  Transport queued=fresh(1,false);queued.selectedPhonePresencePending=true;SystemClock.now=200_000;
+  queued.applySelectedPhonePresenceIfPossible();
+  check(queued.probes==0&&queued.owner.gatt.connects==0&&queued.selectedPhonePresencePending,"undispatched clock never expires");
+  for(int clientIf:new int[]{1,0}){
+   Transport t=fresh(clientIf,true);SystemClock.now=30_602;t.selectedPhonePresencePending=true;
+   t.applySelectedPhonePresenceIfPossible();
+   check(t.probes==1&&!t.selectedPhonePresencePending,"expired probe consumes hint once");
+   if(clientIf>0)check(t.state.phase==AndroidCentralRoute.Phase.WAIT_REASSERT&&t.owner.gatt.connects==0,"registered failure schedules genuine retry");
+   else check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.owner.gatt.connects==1,"unregistered fallback prompts same wrapper");
+   check(t.closeRequests==0&&!t.state.connectionError133,"mere registration is not known 133");
+  }
+ }
+ static void pendingHintSchedulesOnlyOneRealRetry(){
+  Transport t=fresh(1,true);t.selectedPhonePresencePending=true;
+  SystemClock.now=30_602;check(t.recoverRegisteredSilentGatt(t.state,t.state.expected),"expired probe handled");
+  check(t.owner.gatt.connects==1&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"pending hint advances only one retry");
+  check(!t.selectedPhonePresencePending&&t.owner.connectionAttempt.snapshot(SystemClock.now).contains("reassert_calls=1"),"hint cleared and actual call count consistent");
+  t.selectedPhonePresencePending=true;SystemClock.now=30_622;t.applySelectedPhonePresenceIfPossible();
+  check(t.owner.gatt.connects==1&&t.probes==1&&t.selectedPhonePresencePending,"new reassert clock blocks both paths");
+ }
+ static void duplicate133AndOldReceiptDoNotSpendFreshRetry(){
+  Transport t=fresh(1,true);SystemClock.now=23_854;
+  t.handleConnectionState(t.owner.gatt,133,0,23_849);
+  check(t.state.phase==AndroidCentralRoute.Phase.WAIT_REASSERT&&t.state.connectionError133,"first 133 schedules");
+  BleRouteToken waiting=t.state.expected;
+  for(int i=0;i<8;i++)t.handleConnectionState(t.owner.gatt,133,0,23_850+i);
+  check(t.state.expected.equals(waiting)&&t.state.post133Reassertions==0&&t.closeRequests==0,"duplicates consumed without generic linkLost");
+  SystemClock.now=24_854;t.apply(AndroidCentralRoute.sameOwnerReassertElapsed(t.state,waiting));
+  check(t.owner.gatt.connects==1&&t.state.post133Reassertions==1,"one genuine retry issued");
+  BleRouteToken retry=t.state.expected;
+  SystemClock.now=24_864;t.handleConnectionState(t.owner.gatt,133,0,24_853);
+  check(t.state.expected.equals(retry)&&t.closeRequests==0,"receipt before retry cannot retire new attempt");
+  SystemClock.now=32_854;check(t.recoverRegisteredSilentGatt(t.state,retry),"silent known 133 handled");
+  check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1,"retire after one no-progress retry");
+  check(t.probes==0&&t.owner.gatt.connects==1,"callback proof works without reflection or extra connects");
+  check(t.decisions.stream().anyMatch(v->v.contains("action=retire")),"diagnostic reports actual retirement");
+  check(t.owner.connectionAttempt.snapshot(SystemClock.now).contains("initial_failure_status=133"),"original status survives retirement");
+ }
+ static void successStaleOwnerAndRadioResetAreFenced(){
+  Transport t=fresh(1,true);SystemClock.now=23_854;t.handleConnectionState(t.owner.gatt,133,0,23_849);
+  SystemClock.now=24_854;t.apply(AndroidCentralRoute.sameOwnerReassertElapsed(t.state,t.state.expected));
+  BleRouteToken stale=t.state.expected;SystemClock.now=25_000;t.handleConnectionState(t.owner.gatt,0,2,24_995);
+  check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&!t.state.connectionError133,"progress clears recovery");
+  t.apply(AndroidCentralRoute.deadline(t.state,stale));check(t.closeRequests==0,"old deadline cannot retire progressed link");
+  BluetoothGatt other=new BluetoothGatt();t.handleConnectionState(other,133,0,25_000);
+  check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&t.closeRequests==0,"foreign wrapper ignored");
+  t=fresh(1,true);GattOwner old=t.owner;ProcessGattRegistrationGateV2.radioReset();
+  t.handleConnectionState(old.gatt,133,0,22_603);
+  Handler.advance(SystemClock.now);
+  check(t.owner==null&&old.gatt.closes==1&&t.closeRequests==0&&!ProcessGattRegistrationGateV2.acquisitionBlocked(),"radio reset exact owner proof releases late callback");
+ }
+ static void reassertFailureKeepsOwnerAndRecordsOutcome(){
+  for(boolean throwing:new boolean[]{false,true}){
+   Transport t=fresh(1,true);GattOwner owner=t.owner;owner.gatt.accepted=false;owner.gatt.throwsConnect=throwing;
+   SystemClock.now=23_854;t.handleConnectionState(owner.gatt,133,0,23_849);
+   SystemClock.now=24_854;t.apply(AndroidCentralRoute.sameOwnerReassertElapsed(t.state,t.state.expected));
+   check(t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&owner.gatt.connects==1,"call failure cannot create/release owner");
+   check(owner.connectionAttempt.snapshot(SystemClock.now).contains("call_result="+(throwing?"exception":"rejected")),"fixed call outcome");
+  }
+ }
+ public static void main(String[] args)throws Exception{AncsAttemptReplay.class.getDeclaredMethod(args[0]).invoke(null);}
+}'''.replace("METHODS", methods)
+        clock = cls.path / "android/os/SystemClock.java"
+        clock.parent.mkdir(parents=True)
+        clock.write_text("package android.os; public class SystemClock {public static long now;public static long elapsedRealtime(){return now;}}")
+        handler = clock.parent / "Handler.java"
+        handler.write_text(HANDLER)
+        looper = clock.parent / "Looper.java"
+        looper.write_text("package android.os; public class Looper {}")
+        file = cls.path / "AncsAttemptReplay.java"
+        file.write_text(harness)
+        result = subprocess.run(["java", "com.sun.tools.javac.Main", "-d", str(cls.path),
+            "-sourcepath", str(ROOT / "app/src/main/java"), str(clock), str(handler), str(looper), str(file)], capture_output=True, text=True)
+        if result.returncode:
+            raise AssertionError(result.stderr)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def replay(self, name):
+        result = subprocess.run(["java", "-cp", str(self.path),
+            "dezz.status.widget.phone.transport.v2.android.AncsAttemptReplay", name], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_fresh_presence_positive_registration_and_fallback(self):
+        self.replay("freshPresenceBothRegistrationPaths")
+
+    def test_queued_and_expired_attempts(self):
+        self.replay("queuedAndSilentExpiredAttemptsAreDistinct")
+
+    def test_pending_hint_and_actual_retry_clock(self):
+        self.replay("pendingHintSchedulesOnlyOneRealRetry")
+
+    def test_duplicate_133_old_receipt_and_single_retry_retirement(self):
+        self.replay("duplicate133AndOldReceiptDoNotSpendFreshRetry")
+
+    def test_success_stale_wrapper_and_radio_reset(self):
+        self.replay("successStaleOwnerAndRadioResetAreFenced")
+
+    def test_reassert_call_rejection_and_exception(self):
+        self.replay("reassertFailureKeepsOwnerAndRecordsOutcome")
+
+    def test_actual_deadline_and_bounded_undispatched_acquisition(self):
+        self.replay("timerUsesActualStartAndCannotRenewQueuedAcquisition")
+
+    def test_cancelled_waiter_rejects_already_posted_acquire(self):
+        self.replay("cancelledGateWaitRejectsAlreadyPostedAcquire")
+
+
+if __name__ == "__main__":
+    unittest.main()

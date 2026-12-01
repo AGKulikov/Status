@@ -27,7 +27,7 @@ fi
 
 BUILD_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/natro-navigation-dex.XXXXXX")"
 trap 'rm -rf "$BUILD_ROOT"' EXIT HUP INT TERM
-mkdir -p "$BUILD_ROOT/classes" "$BUILD_ROOT/dex" "$OUTPUT_DIR"
+mkdir -p "$BUILD_ROOT/classes" "$BUILD_ROOT/stubs" "$BUILD_ROOT/dex" "$OUTPUT_DIR"
 
 mapfile -d '' SOURCES < <(find "$SOURCE_DIR" -name '*.java' -type f -print0 | sort -z)
 if [ "${#SOURCES[@]}" -eq 0 ]; then
@@ -35,11 +35,16 @@ if [ "${#SOURCES[@]}" -eq 0 ]; then
   exit 1
 fi
 
+mapfile -d '' STUBS < <(find "$PROJECT_DIR/navigator-mod/compile-stubs" -name '*.java' -type f -print0 | sort -z)
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR" -d "$BUILD_ROOT/classes" "${SOURCES[@]}"
+  -classpath "$ANDROID_JAR" -d "$BUILD_ROOT/stubs" "${STUBS[@]}"
+jar cf "$BUILD_ROOT/compile-only-abi.jar" -C "$BUILD_ROOT/stubs" .
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
+  -classpath "$BUILD_ROOT/compile-only-abi.jar:$ANDROID_JAR" -d "$BUILD_ROOT/classes" "${SOURCES[@]}"
 
 mapfile -d '' CLASSES < <(find "$BUILD_ROOT/classes" -name '*.class' -type f -print0 | sort -z)
-"$D8" --min-api 28 --lib "$ANDROID_JAR" --output "$BUILD_ROOT/dex" "${CLASSES[@]}"
+# A classpath is resolution-only. Never pass the ABI stub as a program input to D8.
+"$D8" --min-api 28 --lib "$ANDROID_JAR" --classpath "$BUILD_ROOT/compile-only-abi.jar" --output "$BUILD_ROOT/dex" "${CLASSES[@]}"
 install -m 0644 "$BUILD_ROOT/dex/classes.dex" "$OUTPUT_DIR/classes19.dex"
 
 if command -v sha256sum >/dev/null 2>&1; then

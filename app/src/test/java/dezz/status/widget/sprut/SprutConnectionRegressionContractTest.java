@@ -41,12 +41,12 @@ public final class SprutConnectionRegressionContractTest {
                 "private CompletableFuture<String> authenticateLegacy(");
 
         assertTrue(orchestration.contains("authenticate(current)"));
-        assertFalse(orchestration.contains("authenticateLegacy(current)"));
+        assertFalse(orchestration.contains("authenticateLegacy(current, attempt,"));
         assertTrue(fallback.contains("SprutProtocolAdapter.buildAuthParams()"));
         assertTrue(fallback.contains("if (current.isOfficialCloud())"));
-        assertTrue(fallback.contains("legacy login is not valid"));
-        assertTrue(fallback.contains("authenticateLegacy(current)"));
-        assertFalse(modernAnswers.contains("authenticateLegacy(current)"));
+        assertTrue(fallback.contains("legacy_login=not_valid"));
+        assertTrue(fallback.contains("authenticateLegacy(current, attempt,"));
+        assertFalse(modernAnswers.contains("authenticateLegacy(current, attempt,"));
     }
 
     @Test public void modernLoginAcceptsPasswordProofChallengeWithoutLoggingItsData()
@@ -58,7 +58,7 @@ public final class SprutConnectionRegressionContractTest {
 
         assertTrue(modernAnswers.contains("\"QUESTION_TYPE_PASSWORD\""));
         assertTrue(modernAnswers.contains("\"QUESTION_TYPE_CHALLENGE\""));
-        assertTrue(modernAnswers.contains("dialogue.sign(challengeData)"));
+        assertTrue(modernAnswers.contains("dialogue.sign(challengeData,"));
         assertTrue(modernAnswers.contains("CompletableFuture.supplyAsync("));
         assertTrue(modernAnswers.contains("restartCloudChallenge("));
         assertTrue(modernAnswers.contains("hasParserUnsafeProofCharacters(answer)"));

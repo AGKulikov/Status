@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.LongSupplier;
 
 /**
  * Answers the proof-of-password challenge used by Sprut's current cloud client.
@@ -44,7 +45,14 @@ final class SprutCloudChallenge implements AutoCloseable {
         }
     }
 
+    interface TimingObserver { void onTiming(String stage, long durationMs, boolean cacheHit); }
+
     String sign(String questionData) throws IOException {
+        return sign(questionData, System::nanoTime, null);
+    }
+
+    String sign(String questionData, LongSupplier nanos, TimingObserver observer) throws IOException {
+        long parseStarted = nanos.getAsLong();
         if (questionData == null || questionData.isEmpty()
                 || questionData.length() > MAX_QUESTION_DATA_CHARS) {
             throw invalid("question data is missing or too large");
@@ -67,11 +75,15 @@ final class SprutCloudChallenge implements AutoCloseable {
             throw invalid("challenge length is outside the supported range");
         }
 
-        byte[] argonResult = keyFor(rootSalt, settings);
+        timing(observer, "parse", nanos.getAsLong() - parseStarted, false);
+        byte[] argonResult = keyFor(rootSalt, settings, nanos, observer);
         byte[] signature = new byte[Ed25519.SIGNATURE_SIZE];
+        long signStarted = nanos.getAsLong();
         try {
             Ed25519.sign(argonResult, 0, challenge, 0, challenge.length, signature, 0);
-            return Base64.getEncoder().encodeToString(signature);
+            String proof = Base64.getEncoder().encodeToString(signature);
+            timing(observer, "sign", nanos.getAsLong() - signStarted, false);
+            return proof;
         } catch (RuntimeException failure) {
             throw invalid("cryptographic proof failed", failure);
         } finally {
@@ -80,15 +92,24 @@ final class SprutCloudChallenge implements AutoCloseable {
         }
     }
 
-    private byte[] keyFor(byte[] salt, KdfSettings settings) throws IOException {
+    private byte[] keyFor(byte[] salt, KdfSettings settings, LongSupplier nanos,
+                          TimingObserver observer) throws IOException {
+        long keyStarted = nanos.getAsLong();
         byte[] passwordBytes;
+        byte[] reused = null;
         synchronized (this) {
             if (password == null) throw invalid("authentication dialogue closed");
             if (password.isEmpty()) throw invalid("password is empty");
             if (settings.sameAs(cachedSettings) && Arrays.equals(cachedSalt, salt)) {
-                return cachedKey.clone();
+                reused = cachedKey.clone();
+                passwordBytes = null;
+            } else {
+                passwordBytes = password.getBytes(StandardCharsets.UTF_8);
             }
-            passwordBytes = password.getBytes(StandardCharsets.UTF_8);
+        }
+        if (reused != null) {
+            timing(observer, "key", nanos.getAsLong() - keyStarted, true);
+            return reused;
         }
         // Derivation can be slow. Closing a socket on the UI thread must never wait for it.
         byte[] key = new byte[DERIVED_KEY_BYTES];
@@ -100,17 +121,20 @@ final class SprutCloudChallenge implements AutoCloseable {
                     .withParallelism(settings.parallelism)
                     .withSalt(salt)
                     .build();
+            long deriveStarted = nanos.getAsLong();
             Argon2BytesGenerator argon2 = new Argon2BytesGenerator();
             argon2.init(parameters);
             argon2.generateBytes(passwordBytes, key);
+            timing(observer, "derive", nanos.getAsLong() - deriveStarted, false);
             synchronized (this) {
                 if (password == null) throw invalid("authentication dialogue closed");
                 if (cachedKey != null) Arrays.fill(cachedKey, (byte) 0);
                 cachedKey = key.clone();
                 cachedSalt = salt;
                 cachedSettings = settings;
-                return key;
             }
+            timing(observer, "key", nanos.getAsLong() - keyStarted, false);
+            return key;
         } catch (IOException | RuntimeException failure) {
             Arrays.fill(key, (byte) 0);
             if (failure instanceof IOException) throw (IOException) failure;
@@ -118,6 +142,12 @@ final class SprutCloudChallenge implements AutoCloseable {
         } finally {
             Arrays.fill(passwordBytes, (byte) 0);
         }
+    }
+
+    private static void timing(TimingObserver observer, String stage, long nanos, boolean hit) {
+        if (observer == null) return;
+        try { observer.onTiming(stage, Math.max(0L, nanos / 1_000_000L), hit); }
+        catch (RuntimeException ignored) { /* Diagnostics cannot change a cryptographic result. */ }
     }
 
     @Override public synchronized void close() {

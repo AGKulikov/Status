@@ -103,6 +103,10 @@ final class NavigationBridgeClient {
     private static final int MAX_CONFIGURATION_CHARS = 384 * 1024;
     private static NavigationBridgeClient instance;
 
+    private static void startupMark(String phase) {
+        try { NavigatorStartupDiagnostics.mark(phase, null); } catch (Throwable ignored) { }
+    }
+
     private final Context context;
     private final Handler main;
     private final Messenger callbacks;
@@ -121,12 +125,14 @@ final class NavigationBridgeClient {
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder service) {
+            startupMark("bridge_service_connected");
             binding = false;
             bound = true;
             remote = new Messenger(service);
             retryMs = MIN_RETRY_MS;
             sendHello();
             sendDiagnostic("Navigator hook connected to Natro endpoint");
+            try { NavigatorStartupDiagnostics.connected(); } catch (Throwable ignored) { }
         }
 
         @Override public void onServiceDisconnected(ComponentName name) {
@@ -187,6 +193,7 @@ final class NavigationBridgeClient {
     }
 
     private NavigationBridgeClient(Context context) {
+        startupMark("bridge_constructor_enter");
         this.context = context.getApplicationContext();
         NavigatorBackupBridge.start(this.context);
         main = new Handler(Looper.getMainLooper());
@@ -266,6 +273,7 @@ final class NavigationBridgeClient {
                 sendManeuverArtwork(sequence, maneuverIdentity, artwork);
             }
         });
+        startupMark("bridge_constructor_return");
     }
 
     private void start() {
@@ -274,11 +282,16 @@ final class NavigationBridgeClient {
         Intent intent = new Intent(BIND_ACTION)
                 .setComponent(new ComponentName(NATRO_PACKAGE, NATRO_SERVICE));
         try {
+            startupMark("bridge_bind_enter");
             if (!context.bindService(intent, connection, Context.BIND_AUTO_CREATE)) {
+                startupMark("bridge_bind_rejected");
                 binding = false;
                 scheduleRetry();
+            } else {
+                startupMark("bridge_bind_return");
             }
         } catch (RuntimeException failure) {
+            startupMark("bridge_bind_failed");
             binding = false;
             scheduleRetry();
         }

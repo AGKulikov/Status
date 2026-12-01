@@ -103,4 +103,51 @@ public final class SprutCloudChallengeTest {
         assertArrayEquals(new byte[32], lastKey);
         assertThrows(IOException.class, () -> dialogue.sign(data.toString()));
     }
+    @Test public void timingsSeparateDerivationCacheAndSigningWithoutPayload() throws Exception {
+        JSONObject data = new JSONObject().put("rootSalt", "AAECAwQFBgcICQoLDA0ODw==")
+                .put("challenge", "AQIDBAUGBwg=").put("kdfParams", "m=32,t=2,p=1");
+        java.util.List<String> observed = new java.util.ArrayList<>();
+        SprutCloudChallenge.TimingObserver observer = (stage, ms, hit) ->
+                observed.add(stage + ":" + hit);
+        try (SprutCloudChallenge dialogue = new SprutCloudChallenge("timing-secret")) {
+            String first = dialogue.sign(data.toString(), System::nanoTime, observer);
+            assertEquals(java.util.List.of("parse:false", "derive:false", "key:false", "sign:false"), observed);
+            observed.clear();
+            assertEquals(first, dialogue.sign(data.toString(), System::nanoTime, observer));
+            assertEquals(java.util.List.of("parse:false", "key:true", "sign:false"), observed);
+            assertEquals(first, dialogue.sign(data.toString(), System::nanoTime,
+                    (stage, ms, hit) -> { throw new IllegalStateException("broken diagnostics"); }));
+            assertTrue(!observed.toString().contains("timing-secret"));
+            assertTrue(!observed.toString().contains(data.getString("rootSalt")));
+        }
+    }
+
+    @Test public void closingDoesNotWaitForTheTimingObserver() throws Exception {
+        JSONObject data = new JSONObject().put("rootSalt", "AAECAwQFBgcICQoLDA0ODw==")
+                .put("challenge", "AQIDBAUGBwg=").put("kdfParams", "m=32,t=2,p=1");
+        SprutCloudChallenge dialogue = new SprutCloudChallenge("secret");
+        java.util.concurrent.CountDownLatch inObserver = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<?> signed = executor.submit(() -> {
+                try { dialogue.sign(data.toString(), System::nanoTime, (stage, ms, hit) -> {
+                    if (!"key".equals(stage)) return;
+                    inObserver.countDown();
+                    try { release.await(3, java.util.concurrent.TimeUnit.SECONDS); }
+                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                }); } catch (IOException ignored) { }
+            });
+            assertTrue(inObserver.await(3, java.util.concurrent.TimeUnit.SECONDS));
+            dialogue.close();
+            assertThrows(IOException.class, () -> dialogue.sign(data.toString()));
+            release.countDown();
+            signed.get(3, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            dialogue.close();
+            executor.shutdownNow();
+        }
+    }
+
 }

@@ -32,6 +32,7 @@ import dezz.status.widget.phone.PhoneConnectionJournal;
 import dezz.status.widget.phone.transport.AncsProtocol;
 import dezz.status.widget.phone.PhoneConnectorPolicy;
 import dezz.status.widget.phone.transport.v2.AncsDeliveryTraceV2;
+import dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2;
 import dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2;
 import dezz.status.widget.phone.transport.v2.AncsDiagnosticRateLimitV2;
 import dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2;
@@ -237,6 +238,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         SelectedBondIdentityResolverV2.Candidate bondAttribution;
         BluetoothGatt gatt;
         long connectGattStartedAtMillis;
+        final AncsConnectionAttemptV2 connectionAttempt = new AncsConnectionAttemptV2();
         long disconnectRequestedAtMillis;
         boolean callbackObserved;
         /** A positive Android clientIf proves that close() can unregister this exact owner. */
@@ -843,12 +845,22 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         switch (state.phase) {
             case CONNECTING:
+                // A Classic edge may predate connectGatt. Positive registration is normal
+                // progress; neither the failure probe nor the fallback may reassert a fresh call.
+                if (!currentConnectionAttemptExpired(state, state.expected)) {
+                    diagnosticDecision("presence_deferred", "current_connect_in_flight",
+                            connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+                    return;
+                }
+                // An expired attempt can use the same bounded recovery as its deadline.
             case WAIT_REASSERT:
             case WAIT_SYSTEM_CONNECTION:
                 selectedPhonePresencePending = false;
                 if (!recoverRegisteredSilentGatt(state, state.expected)) {
                     BleRouteTransition<AndroidCentralRoute.State> prompt =
-                            AndroidCentralRoute.selectedPhonePresent(state);
+                            state.phase == AndroidCentralRoute.Phase.CONNECTING
+                                    ? AndroidCentralRoute.selectedPhonePresent(state, true)
+                                    : AndroidCentralRoute.selectedPhonePresent(state);
                     if (!prompt.accepted
                             && state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION) {
                         long now = SystemClock.elapsedRealtime();
@@ -868,12 +880,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     apply(prompt);
                 }
                 break;
+            case DISCOVERING:
             case READY:
             case WAIT_RADIO:
             case STOPPING:
             case STOPPED:
             case FAILED:
-                diagnosticDecision("presence_ignored", "terminal_radio_or_ready", "");
+                diagnosticDecision("presence_ignored", "progress_terminal_radio_or_ready", "");
                 selectedPhonePresencePending = false;
                 break;
             default:
@@ -1228,11 +1241,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         reportPlatformDiagnostic(candidate.ownerToken,
                 "process_gate result=acquired");
         candidate.connectGattStartedAtMillis = android.os.SystemClock.elapsedRealtime();
+        candidate.connectionAttempt.started(candidate.ownerToken,
+                candidate.connectGattStartedAtMillis, false);
+        traceLifecycle("connect_call_started", "kind=initial, auto_connect=" + autoConnect);
         try {
             candidate.gatt = candidate.device.connectGatt(
                     context, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE);
+            candidate.connectionAttempt.returned(candidate.gatt != null);
             rememberCallbackOwner(candidate);
         } catch (RuntimeException error) {
+            candidate.connectionAttempt.threw();
             reportPlatformDiagnostic(candidate.ownerToken,
                     "connect_gatt returned=exception, type="
                             + error.getClass().getSimpleName());
@@ -1256,17 +1274,28 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void cancelWaitingGattOwner(GattOwner candidate) {
+        cancelWaitingGattOwner(candidate, true);
+    }
+
+    private void cancelWaitingGattOwner(GattOwner candidate, boolean notifyTeardown) {
         if (candidate == null || owner != candidate || !candidate.waitingForProcessGate) return;
         ProcessGattRegistrationGateV2.cancelWaiter(candidate);
         candidate.waitingForProcessGate = false;
         owner = null;
-        maybeCompleteTeardown();
+        if (notifyTeardown) maybeCompleteTeardown();
     }
 
     private void reassertSameGatt(BleRouteToken token) {
-        if (!owns(token) || owner.gatt == null || owner.closing) return;
+        if (!owns(token) || owner.gatt == null || owner.closing) {
+            diagnosticDecision("reassert_skipped", "owner_unavailable_or_closing", "requested=" + token);
+            return;
+        }
+        GattOwner exact = owner;
+        exact.connectionAttempt.started(token, SystemClock.elapsedRealtime(), true);
+        traceLifecycle("connect_call_started", "kind=reassert");
         try {
-            boolean accepted = owner.gatt.connect();
+            boolean accepted = exact.gatt.connect();
+            exact.connectionAttempt.returned(accepted);
             reportPlatformDiagnostic(token,
                     "same_wrapper_reassert result=" + accepted);
             if (!accepted) {
@@ -1274,6 +1303,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         "same BluetoothGatt.connect() reassert returned false", true);
             }
         } catch (RuntimeException error) {
+            exact.connectionAttempt.threw();
             reportPlatformDiagnostic(token,
                     "same_wrapper_reassert result=exception, type="
                             + error.getClass().getSimpleName());
@@ -1667,6 +1697,39 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     apply(AndroidCentralRoute.startupQuietElapsed(
                             current, token, radioEnabled()));
                     break;
+                case CONNECTING:
+                    GattOwner exact = owner;
+                    long remaining = exact == null || exact.gatt == null || exact.closing
+                            || !exact.ownerToken.sameOwner(token) ? -1L
+                            : exact.connectionAttempt.remainingMillis(token, firedAt,
+                                    AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+                    if (remaining > 0L) {
+                        diagnosticDecision("connect_deadline_deferred", "current_connect_in_flight",
+                                "remaining_ms=" + remaining + ", " + connectionRecoverySnapshot(firedAt));
+                        // Preserve one absolute deadline at actual start+8s, never a new window.
+                        armRouteTimer(token, remaining);
+                        break;
+                    }
+                    if (exact != null && exact.ownerToken.sameOwner(token)
+                            && exact.waitingForProcessGate && exact.gatt == null
+                            && !exact.connectionAttempt.hasStarted()
+                            && !ProcessGattRegistrationGateV2.owns(exact)) {
+                        diagnosticDecision("connect_acquisition_failed", "process_gate_wait_timeout",
+                                connectionRecoverySnapshot(firedAt));
+                        // Only this never-dispatched waiter is ours to cancel. A different native
+                        // registration/drain reservation remains untouched, even if still stuck.
+                        cancelWaitingGattOwner(exact, false);
+                        apply(AndroidCentralRoute.connectionAttemptNotStarted(current, token));
+                        break;
+                    }
+                    if (remaining < 0L) {
+                        diagnosticDecision("connect_deadline", "attempt_not_started_or_unmatched",
+                                connectionRecoverySnapshot(firedAt));
+                    }
+                    if (!recoverRegisteredSilentGatt(current, token)) {
+                        apply(AndroidCentralRoute.deadline(current, token));
+                    }
+                    break;
                 case WAIT_REASSERT:
                     if (!recoverRegisteredSilentGatt(current, token)) {
                         apply(AndroidCentralRoute.sameOwnerReassertElapsed(current, token));
@@ -1692,10 +1755,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     apply(AndroidCentralRoute.deadline(current, token));
                     break;
                 default:
-                    if (current.phase != AndroidCentralRoute.Phase.CONNECTING
-                            || !recoverRegisteredSilentGatt(current, token)) {
-                        apply(AndroidCentralRoute.deadline(current, token));
-                    }
+                    apply(AndroidCentralRoute.deadline(current, token));
                     break;
             }
         };
@@ -1724,20 +1784,68 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
      * here left them in an endless CONNECTING/WAIT_SYSTEM_CONNECTION loop. The reducer keeps the
      * same owner for its bounded ladder, then retires it before one replacement is allocated.
      */
+    private boolean currentConnectionAttemptExpired(AndroidCentralRoute.State current,
+                                                     BleRouteToken token) {
+        GattOwner exact = owner;
+        return current != null && current.phase == AndroidCentralRoute.Phase.CONNECTING
+                && exact != null && exact.gatt != null && !exact.closing
+                && exact.ownerToken.sameOwner(token)
+                && exact.connectionAttempt.expired(token, SystemClock.elapsedRealtime(),
+                        AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+    }
+
+    private String connectionRecoverySnapshot(long now) {
+        AndroidCentralRoute.State current = state;
+        GattOwner exact = owner;
+        return "known_133_recovery_active=" + (current != null && current.connectionError133)
+                + ", post133_reasserts_issued=" + (current == null ? 0 : current.post133Reassertions)
+                + ", known133_budget_remaining=" + (current == null || !current.connectionError133 ? -1
+                    : Math.max(0, AndroidCentralRoute.REGISTERED_133_REASSERT_LIMIT - current.post133Reassertions))
+                + ", scheduled_reasserts=" + (current == null ? 0 : current.sameOwnerReassertions)
+                + ", connect_deadline_remaining_ms=" + (exact == null || current == null
+                    || current.phase != AndroidCentralRoute.Phase.CONNECTING ? -1
+                    : exact.connectionAttempt.remainingMillis(current.expected, now,
+                        AndroidCentralRoute.CONNECT_TIMEOUT_MS))
+                + ", " + (exact == null ? "attempt=none" : exact.connectionAttempt.snapshot(now));
+    }
+
+    private static String connectionTransitionDecision(
+            BleRouteTransition<AndroidCentralRoute.State> transition) {
+        String action = "ignored";
+        if (transition.accepted) {
+            action = "retain_no_action";
+            for (BleRouteEffect effect : transition.effects) {
+                if (effect.type == BleRouteEffect.Type.CLOSE_GATT) { action = "retire"; break; }
+                if (effect.type == BleRouteEffect.Type.REASSERT_SAME_GATT) action = "reassert";
+                else if (effect.type == BleRouteEffect.Type.ARM_RETRY
+                        && !"reassert".equals(action)) action = "schedule_reassert";
+            }
+        }
+        return "accepted=" + transition.accepted + ", action=" + action
+                + ", next_phase=" + transition.state.phase;
+    }
+
     private boolean recoverRegisteredSilentGatt(AndroidCentralRoute.State current,
                                                  BleRouteToken token) {
         GattOwner exact = owner;
         if (exact == null || exact.gatt == null
                 || !exact.ownerToken.sameOwner(token)
                 || !ProcessGattRegistrationGateV2.owns(exact)) return false;
+        if (current.phase == AndroidCentralRoute.Phase.CONNECTING
+                && !currentConnectionAttemptExpired(current, token)) {
+            diagnosticDecision("silent_probe_skipped", "current_connect_in_flight",
+                    connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+            return false;
+        }
         // A scheduled retry for an already-proven registration must actually call connect();
         // re-running its failure reducer here would consume the budget without an attempt.
         if (exact.registrationProven && current.phase != AndroidCentralRoute.Phase.CONNECTING) {
             return false;
         }
-        GattRegistrationProbeV2.Result probe = registeredClientIf(exact.gatt);
-        Integer clientIf = probe.clientIf;
-        if (clientIf == null || clientIf <= 0) {
+        boolean callbackProof = current.connectionError133 && exact.registrationProven;
+        GattRegistrationProbeV2.Result probe = callbackProof ? null : registeredClientIf(exact.gatt);
+        Integer clientIf = probe == null ? null : probe.clientIf;
+        if (!callbackProof && (clientIf == null || clientIf <= 0)) {
             reportPlatformDiagnostic(token,
                     "silent_registration_probe result="
                             + (clientIf == null ? "unavailable" : "not_registered")
@@ -1746,11 +1854,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return false;
         }
         exact.registrationProven = true;
-        reportPlatformDiagnostic(token,
-                "silent_registration_probe result=registered, clientIfPositive=true, "
-                        + "action=retain_reassert_same_wrapper");
         BleRouteTransition<AndroidCentralRoute.State> retained =
                 AndroidCentralRoute.registeredSilentConnection(current, token);
+        diagnosticDecision("silent_registration_probe", "registered",
+                "registration_proof=" + (callbackProof ? "connection_133_callback" : "positive_client_if")
+                        + ", " + connectionTransitionDecision(retained)
+                        + ", " + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
         if (!retained.accepted) return false;
         apply(retained);
         return true;
@@ -3050,7 +3159,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 +", pending_age_ms="+(pending==null?-1:Math.max(0,now-pending.startedElapsedMs))
                 +", scan="+scanRunning+", frozen="+ingressFrozen
                 +", drain_retained="+processGateDrainRetained
-                +", deferred_stop="+(deferredStopTerminalEpoch!=null)+", "+detail);
+                +", deferred_stop="+(deferredStopTerminalEpoch!=null)
+                +", "+connectionRecoverySnapshot(now)+", "+detail);
     }
 
     private void reportPlatformDiagnostic(BleRouteToken token, String detail) {
@@ -3321,7 +3431,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             long receivedAt = SystemClock.elapsedRealtime();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.CONNECTION, gatt, null,
                     status, -1, newState, receivedAt,
-                    () -> handleConnectionState(gatt, status, newState));
+                    () -> handleConnectionState(gatt, status, newState, receivedAt));
         }
 
         @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
@@ -3395,10 +3505,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
     };
 
-    private void handleConnectionState(BluetoothGatt callbackGatt, int status, int newState) {
-        traceLifecycle("connection_callback", "status="+status+", new_state="+newState+", exact_wrapper="+(owner!=null&&owner.gatt==callbackGatt));
-        if (owner == null || owner.gatt != callbackGatt) return;
+    private void handleConnectionState(BluetoothGatt callbackGatt, int status, int newState,
+                                       long receivedAt) {
+        if (owner == null || owner.gatt != callbackGatt) {
+            traceLifecycle("connection_callback", "status="+status+", new_state="+newState+", exact_wrapper=false");
+            return;
+        }
         GattOwner exact = owner;
+        exact.connectionAttempt.callback(status, receivedAt, SystemClock.elapsedRealtime());
+        traceLifecycle("connection_callback", "status="+status+", new_state="+newState+", exact_wrapper=true");
         long elapsed = exact.connectGattStartedAtMillis <= 0L ? 0L
                 : Math.max(0L, android.os.SystemClock.elapsedRealtime()
                         - exact.connectGattStartedAtMillis);
@@ -3433,9 +3548,20 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         AndroidCentralRoute.State current = state;
         if (current == null) return;
         if (status == 133) {
+            // A binder receipt already queued before this new connect cannot fail that fresh
+            // attempt. Retain its diagnostic cause, but do not spend its recovery budget.
+            if (current.phase == AndroidCentralRoute.Phase.CONNECTING
+                    && exact.connectionAttempt.callbackPredatesAttempt(receivedAt)) {
+                diagnosticDecision("connection_133_ignored", "received_before_current_attempt",
+                        connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+                return;
+            }
             BleRouteTransition<AndroidCentralRoute.State> retained =
                     AndroidCentralRoute.registeredConnectionError133(
                             current, owner.ownerToken);
+            diagnosticDecision("connection_133_decision", retained.accepted ? "accepted" : "ignored",
+                    connectionTransitionDecision(retained) + ", "
+                            + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
             if (retained.accepted) {
                 apply(retained);
                 return;
