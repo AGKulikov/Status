@@ -1,0 +1,44 @@
+{
+  "sourceCommit": "72d8a7d6c77d09aceeddc8c42b55479c297c1891",
+  "sourceTree": "0c5f6af2a8ff1d136289af7a2b6b9ab8bdbde6a1",
+  "ciRunId": "46701443089",
+  "package": "ru.yandex.yandexnavi",
+  "versionName": "30.3.0 Natro 3.6.3",
+  "versionCode": 739564640,
+  "previousVersionName": "30.3.0 Natro 3.5.8",
+  "previousVersionCode": 739564639,
+  "previousSha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778",
+  "pairVersion": "3.6.3",
+  "startupDiagnosticsRequireNavigatorVersion": "30.3.0 Natro 3.6.3",
+  "changedPayload": [
+    "AndroidManifest.xml",
+    "classes19.dex"
+  ],
+  "changedEntryHashes": {
+    "AndroidManifest.xml": "aaec3ff12a7b1925d8e7aa1884a19b41682e8c3d9fe27bb2f9d37919526152f7",
+    "classes19.dex": "2ffb6f7758aa791f5a26eb69af607239992f13bf2bc00043aaf489485f056f53"
+  },
+  "unchangedPayloadEntries": 17225,
+  "ciBridgeSha256": "2ffb6f7758aa791f5a26eb69af607239992f13bf2bc00043aaf489485f056f53",
+  "manifestSemanticsOnlyVersionAndFactoryChanged": true,
+  "manifestSemanticChanges": [
+    "manifest.android:versionCode",
+    "manifest.android:versionName",
+    "application.android:appComponentFactory"
+  ],
+  "providersComponentsPermissionsUnchanged": true,
+  "startupFactory": "ru.natro.navigation.NavigatorDiagnosticComponentFactory",
+  "startupFactorySuperclass": "androidx.core.app.CoreComponentFactory",
+  "bridgeHasNoAndroidXDefinitions": true,
+  "unsignedFile": "Navigator-30.3.0-Natro-3.6.3-unsigned.apk",
+  "unsignedSha256": "185ce6cbdc67d36fb03103a98f21412658f01b75e7d9bc268a47cd04434cef89",
+  "apk": "Navigator-30.3.0-Natro-3.6.3-signed.apk",
+  "sha256": "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe7d36",
+  "size": 156513898,
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "signatureV2": true,
+  "signatureV3": true,
+  "exactApi28": true,
+  "zipalign16KiB": true,
+  "physicalKx11Verification": "pending"
+}

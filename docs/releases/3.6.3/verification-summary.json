@@ -1,0 +1,155 @@
+{
+  "sourceCommit": "72d8a7d6c77d09aceeddc8c42b55479c297c1891",
+  "sourceTree": "0c5f6af2a8ff1d136289af7a2b6b9ab8bdbde6a1",
+  "orchestratorCommit": "500c34c140b1874b78fa7e7f9693582ed971182d",
+  "buildRunId": 46701443089,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/46701443089",
+  "androidTests": {
+    "tests": 2533,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 339,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "regressionSuites": [
+    {
+      "name": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "tests": 60,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupCaptureBudgetTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupEventTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupTimelineTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AncsRegisteredRecoveryV2Test",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AndroidCentralRouteTest",
+      "tests": 44,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutAuthAttemptTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutAuthenticationSocketTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutCloudChallengeTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutHubRpcClientTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "ru.natro.navigation.NavigatorDiagnosticComponentFactoryTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "ru.natro.navigation.NavigatorStartupTraceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "releaseApks": [
+    "Natro-3.6.3-signed.apk",
+    "Navigator-30.3.0-Natro-3.6.3-signed.apk"
+  ],
+  "natroSignedSha256": "a56dae9bf1b16291c9c1ac170d68e0500695a855690528518eeb8df87137512e",
+  "navigatorSignedSha256": "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe7d36",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "helperVersion": 71,
+  "helperChanged": false,
+  "navigatorChanged": true,
+  "natroBuildStagedIndependently": true,
+  "releaseComposition": "Natro and Navigator",
+  "navigatorCoreProtocol": 2,
+  "previousNavigatorBridgeCompatible": "30.3.0 Natro 3.5.8",
+  "startupDiagnosticsRequireNavigatorVersion": "30.3.0 Natro 3.6.3",
+  "installOverNatroVersion": "3.6.2",
+  "installOverNavigatorVersion": "30.3.0 Natro 3.5.8",
+  "physicalKx11Verification": "pending",
+  "pythonEvidenceSha256": "40e2841c9a63c88b45026aa79b2d50a5845aa614a2cc056e01f5c6c4ace1b428",
+  "artifacts": [
+    {
+      "id": 15515928196,
+      "name": "Natro-3.6.3-offline-signing-2",
+      "digest": "sha256:b24e1153fbabc3ab51bbef259b483790097611d15e6d2c88610b377f55fb0e08"
+    },
+    {
+      "id": 15514934714,
+      "name": "Natro-3.6.3-test-reports-2",
+      "digest": "sha256:e646c78fe3314d143ba1f56a3c6639b8053d061a90fba6f9339b8fac07e72620"
+    },
+    {
+      "id": 15514909693,
+      "name": "Natro-3.6.3-signing-tools-2",
+      "digest": "sha256:bed69e4ace0c60cdc9f91705c2be3778f3bf17b0bb9373da7b566340d46957ef"
+    }
+  ]
+}
