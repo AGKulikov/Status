@@ -52,6 +52,7 @@ public final class AndroidCentralRoute {
         SCANNING,
         CONNECTING,
         DISCOVERING,
+        WAIT_HELPER_REDISCOVERY,
         SUBSCRIBING_SERVICE_CHANGED,
         WAIT_SERVICE_CHANGED_RETRY,
         VERIFYING_PEER,
@@ -380,18 +381,16 @@ public final class AndroidCentralRoute {
             if (state.invalidHandleRediscoveries == 0) {
                 BleRouteToken rediscover = nextOperation(token);
                 if (rediscover == null) return counterExhausted(state, token, "operation");
-                State rediscovering = copyPolicy(state, Phase.DISCOVERING, rediscover,
+                State rediscovering = copyPolicy(state, Phase.WAIT_HELPER_REDISCOVERY, rediscover,
                         token.ownerId, state.nextOwnerId, state.consecutiveFailures,
                         AuthorizationStep.NONE, 0, 1,
-                        "incomplete Helper-v2 graph; one same-owner rediscovery");
+                        "incomplete Helper-v2 graph; wait 2s before one same-owner rediscovery");
                 return BleRouteTransition.accepted(rediscovering,
                         op(BleRouteEffect.Type.CANCEL_DEADLINE, token,
                                 "incomplete service graph"),
                         op(BleRouteEffect.Type.RESET_SESSION_STATE, token,
                                 "discard partial discovered objects"),
-                        op(BleRouteEffect.Type.DISCOVER_SERVICES, rediscover,
-                                "single same-owner incomplete-graph recovery"),
-                        BleRouteEffect.deadline(rediscover, DISCOVERY_TIMEOUT_MS));
+                        BleRouteEffect.deadline(rediscover, 2_000L));
             }
             return retry(state, token, "incomplete Helper-v2 service graph");
         }
@@ -669,6 +668,15 @@ public final class AndroidCentralRoute {
     public static BleRouteTransition<State> deadline(State state, BleRouteToken token) {
         if (state.expected == null || !state.expected.equals(token)) {
             return BleRouteTransition.ignored(state);
+        }
+        if (state.phase == Phase.WAIT_HELPER_REDISCOVERY) {
+            BleRouteToken operation = nextOperation(token);
+            if (operation == null) return counterExhausted(state, token, "operation");
+            State rediscovering = copy(state, Phase.DISCOVERING, operation, token.ownerId,
+                    state.nextOwnerId, state.consecutiveFailures,
+                    "bounded Helper publication wait elapsed; rediscover sole owner");
+            return step(rediscovering, token, operation, BleRouteEffect.Type.DISCOVER_SERVICES,
+                    DISCOVERY_TIMEOUT_MS, "single same-owner incomplete-graph recovery");
         }
         if (state.phase == Phase.WAIT_SERVICE_CHANGED_RETRY) {
             BleRouteToken operation = nextOperation(token);
@@ -1400,6 +1408,7 @@ public final class AndroidCentralRoute {
 
     private static boolean ownsGatt(Phase phase) {
         return phase == Phase.CONNECTING || phase == Phase.DISCOVERING
+                || phase == Phase.WAIT_HELPER_REDISCOVERY
                 || phase == Phase.SUBSCRIBING_SERVICE_CHANGED
                 || phase == Phase.WAIT_SERVICE_CHANGED_RETRY
                 || phase == Phase.VERIFYING_PEER

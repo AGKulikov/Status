@@ -17,14 +17,14 @@ public final class Natro2214AncsDeliveryContractTest {
         String controller = source(
                 "app/src/main/java/dezz/status/widget/phone/PhoneConnectorController.java");
         assertTrue(controller.contains(
-                "boolean routeDeliveryReady = v2ReadinessGate.onCoordinatorActive(activePhase)"));
+                "boolean routeDeliveryReady = v2ReadinessGate.onCoordinatorActive(activePhase,"));
         assertTrue(controller.contains("if (generationBoundary) {"));
         assertTrue(controller.contains("latestV2RouteStatus = null"));
         assertTrue(controller.contains(
                 "routeDeliveryReady && !ancsReady && latestV2RouteStatus != null"));
         assertTrue(controller.contains("applyV2RouteStatus(token, latestV2RouteStatus)"));
         assertTrue(controller.contains(
-                "boolean ready = v2ReadinessGate.onRouteLifecycle(lifecycle)"));
+                "boolean ready = v2ReadinessGate.onRouteLifecycle(status.epoch, lifecycle)"));
     }
 
     @Test public void completedAncsPayloadsReachThePrivacySafeJournal() throws Exception {

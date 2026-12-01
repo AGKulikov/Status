@@ -883,9 +883,15 @@ public final class AndroidCentralRouteTest {
         BleRouteTransition<AndroidCentralRoute.State> rediscover =
                 AndroidCentralRoute.servicesDiscovered(
                         state, state.expected, incomplete);
-        assertEquals(AndroidCentralRoute.Phase.DISCOVERING, rediscover.state.phase);
+        assertEquals(AndroidCentralRoute.Phase.WAIT_HELPER_REDISCOVERY, rediscover.state.phase);
         assertEquals(owner, rediscover.state.activeOwnerId);
         assertTrue(hasEffect(rediscover, BleRouteEffect.Type.RESET_SESSION_STATE));
+        assertFalse(hasEffect(rediscover, BleRouteEffect.Type.DISCOVER_SERVICES));
+        assertEquals(2_000L, firstEffect(rediscover, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        BleRouteToken oldDiscovery = state.expected;
+        assertFalse(AndroidCentralRoute.servicesDiscovered(rediscover.state, oldDiscovery, incomplete).accepted);
+        rediscover = AndroidCentralRoute.deadline(rediscover.state, rediscover.state.expected);
+        assertEquals(AndroidCentralRoute.Phase.DISCOVERING, rediscover.state.phase);
         assertTrue(hasEffect(rediscover, BleRouteEffect.Type.DISCOVER_SERVICES));
         assertFalse(hasEffect(rediscover, BleRouteEffect.Type.CLOSE_GATT));
 

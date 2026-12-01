@@ -28,6 +28,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import dezz.status.widget.Preferences;
@@ -93,6 +94,14 @@ public final class SprutHubController {
                 return thread;
             });
     private final Object lock = new Object();
+    private final ScheduledExecutorService recoveryScheduler =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "spruthub-recovery");
+                thread.setDaemon(true);
+                return thread;
+            });
+    private final SprutReconnectGate reconnectGate = new SprutReconnectGate();
+    @Nullable private ScheduledFuture<?> reconnectFuture;
     private final Object catalogLock = new Object();
     private final List<JSONObject> bufferedEvents = new ArrayList<>();
 
@@ -236,6 +245,7 @@ public final class SprutHubController {
             if (activeInstance == this) activeInstance = null;
         }
         scheduler.shutdownNow();
+        recoveryScheduler.shutdownNow();
         updateState(State.DISABLED, "stopped");
     }
 
@@ -1044,24 +1054,56 @@ public final class SprutHubController {
     }
 
     private void scheduleReconnect(long expectedGeneration) {
-        int index = Math.min(reconnectAttempt++, RECONNECT_DELAYS_MS.length - 1);
-        long base = RECONNECT_DELAYS_MS[index];
-        long jitter = (long) (base * (Math.random() * 0.4d - 0.2d));
-        long delayMs = Math.max(500L, base + jitter);
-        long scheduledAt = SystemClock.elapsedRealtime();
-        DiagnosticJournal.info("spruthub.recovery", "reconnect scheduled; delay_ms=" + delayMs);
+        synchronized (lock) {
+            if (stopped || expectedGeneration != generation || !isConfigured() || client != null) return;
+            long ticket = reconnectGate.arm();
+            if (ticket == 0L) return;
+            int index = Math.min(reconnectAttempt++, RECONNECT_DELAYS_MS.length - 1);
+            long base = RECONNECT_DELAYS_MS[index];
+            long jitter = (long) (base * (Math.random() * 0.4d - 0.2d));
+            long delayMs = Math.max(500L, base + jitter);
+            long scheduledAt = SystemClock.elapsedRealtime();
+            DiagnosticJournal.info("spruthub.recovery", "reconnect scheduled; delay_ms=" + delayMs);
+            try {
+                reconnectFuture = recoveryScheduler.schedule(() -> {
+                    synchronized (lock) {
+                        if (!reconnectGate.take(ticket)) return;
+                        reconnectFuture = null;
+                        if (stopped || expectedGeneration != generation || !isConfigured() || client != null) return;
+                        DiagnosticJournal.info("spruthub.recovery", "reconnect timer; actual_ms="
+                                + (SystemClock.elapsedRealtime() - scheduledAt));
+                        connectLocked(expectedGeneration);
+                    }
+                }, delayMs, TimeUnit.MILLISECONDS);
+            } catch (RejectedExecutionException ignored) {
+                reconnectGate.take(ticket);
+                // Normal when a late disconnect callback races with service shutdown.
+            }
+        }
+    }
+
+
+    /** A fresh network only advances an already-authorized pending reconnect. */
+    public void onNetworkAvailable() {
+        final long expectedGeneration;
+        final long ticket;
+        synchronized (lock) {
+            expectedGeneration = generation;
+            ticket = reconnectGate.pending();
+            if (stopped || ticket == 0L || client != null) return;
+        }
         try {
-            scheduler.schedule(() -> {
+            recoveryScheduler.execute(() -> {
                 synchronized (lock) {
-                    if (stopped || expectedGeneration != generation || !isConfigured() || client != null) return;
-                    DiagnosticJournal.info("spruthub.recovery", "reconnect timer; actual_ms="
-                            + (SystemClock.elapsedRealtime() - scheduledAt));
+                    if (stopped || expectedGeneration != generation || !isConfigured()
+                            || client != null || !reconnectGate.take(ticket)) return;
+                    if (reconnectFuture != null) reconnectFuture.cancel(false);
+                    reconnectFuture = null;
+                    DiagnosticJournal.info("spruthub.recovery", "pending reconnect advanced by network");
                     connectLocked(expectedGeneration);
                 }
-            }, delayMs, TimeUnit.MILLISECONDS);
-        } catch (RejectedExecutionException ignored) {
-            // Normal when a late disconnect callback races with service shutdown.
-        }
+            });
+        } catch (RejectedExecutionException ignored) { }
     }
 
     private void failCurrentSession(@NonNull SprutHubRpcClient current,
@@ -1080,6 +1122,9 @@ public final class SprutHubController {
     }
 
     private void closeClientLocked() {
+        reconnectGate.cancel();
+        if (reconnectFuture != null) reconnectFuture.cancel(false);
+        reconnectFuture = null;
         SprutHubRpcClient old = client;
         client = null;
         if (authDialogue != null) {

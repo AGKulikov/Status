@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "07ec54fbe5614951c8ad532aed3de1f89d5af7983a0459216d3e3ad035ce0031",
+  "ledger_sha256": "770d386ee30e875be3955674e9e7030c5140e6abd58cbfb095ebb94597512df7",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4828,9 +4828,19 @@
     {
       "key": "S298",
       "start": 6530,
-      "end": 6536,
+      "end": 6537,
       "level": 2,
       "title": "27.11.2026 — выпуск Natro 3.5.9 после исправления ADB и QNX",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S299",
+      "start": 6538,
+      "end": 6548,
+      "level": 2,
+      "title": "01.12.2026 — восстановление ANCS после исторического сравнения",
       "parents": [
         "S000"
       ]

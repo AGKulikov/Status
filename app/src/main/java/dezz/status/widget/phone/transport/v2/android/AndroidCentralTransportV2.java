@@ -37,6 +37,7 @@ import dezz.status.widget.phone.transport.v2.AncsConsumerEffectV2;
 import dezz.status.widget.phone.transport.v2.AncsRequestTokenV2;
 import dezz.status.widget.phone.transport.v2.AncsSessionTokenV2;
 import dezz.status.widget.phone.transport.v2.AndroidCentralRoute;
+import dezz.status.widget.phone.transport.v2.RecoveryPresenceBudgetV2;
 import dezz.status.widget.phone.transport.v2.BlePeerRole;
 import dezz.status.widget.phone.transport.v2.BleRouteEffect;
 import dezz.status.widget.phone.transport.v2.BleRouteEpoch;
@@ -397,6 +398,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private boolean processGateDrainRetained;
     private PendingHelperIdentity pendingHelperIdentity;
     private boolean selectedPhonePresencePending;
+    private final RecoveryPresenceBudgetV2 recoveryPresenceBudget = new RecoveryPresenceBudgetV2();
     private long enrollmentLoadGeneration;
     private boolean closed;
 
@@ -808,7 +810,20 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case WAIT_REASSERT:
             case WAIT_SYSTEM_CONNECTION:
                 selectedPhonePresencePending = false;
-                apply(AndroidCentralRoute.selectedPhonePresent(state));
+                if (!recoverRegisteredSilentGatt(state, state.expected)) {
+                    BleRouteTransition<AndroidCentralRoute.State> prompt =
+                            AndroidCentralRoute.selectedPhonePresent(state);
+                    if (!prompt.accepted
+                            && state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
+                            && recoveryPresenceBudget.acquire(state.expected,
+                                SystemClock.elapsedRealtime())) {
+                        prompt = AndroidCentralRoute.systemConnectionRecoveryElapsed(
+                                state, state.expected);
+                        reportPlatformDiagnostic(state.expected,
+                                "presence_wake after_fast_budget=true; sole wrapper retained");
+                    }
+                    apply(prompt);
+                }
                 break;
             case READY:
             case WAIT_RADIO:
@@ -1607,10 +1622,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                             current, token, radioEnabled()));
                     break;
                 case WAIT_REASSERT:
-                    apply(AndroidCentralRoute.sameOwnerReassertElapsed(current, token));
+                    if (!recoverRegisteredSilentGatt(current, token)) {
+                        apply(AndroidCentralRoute.sameOwnerReassertElapsed(current, token));
+                    }
                     break;
                 case WAIT_SYSTEM_CONNECTION:
-                    apply(AndroidCentralRoute.systemConnectionRecoveryElapsed(current, token));
+                    if (!recoverRegisteredSilentGatt(current, token)) {
+                        apply(AndroidCentralRoute.systemConnectionRecoveryElapsed(current, token));
+                    }
                     break;
                 case RETRY_WAIT:
                     apply(AndroidCentralRoute.retryElapsed(current, token, radioEnabled()));
@@ -1665,6 +1684,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (exact == null || exact.gatt == null
                 || !exact.ownerToken.sameOwner(token)
                 || !ProcessGattRegistrationGateV2.owns(exact)) return false;
+        // A scheduled retry for an already-proven registration must actually call connect();
+        // re-running its failure reducer here would consume the budget without an attempt.
+        if (exact.registrationProven && current.phase != AndroidCentralRoute.Phase.CONNECTING) {
+            return false;
+        }
         Integer clientIf = registeredClientIf(exact.gatt);
         if (clientIf == null || clientIf <= 0) {
             reportPlatformDiagnostic(token,
@@ -2937,6 +2961,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case WAIT_REASSERT:
             case WAIT_SYSTEM_CONNECTION: return IphoneTransportLifecycle.CONNECTING;
             case DISCOVERING:
+            case WAIT_HELPER_REDISCOVERY:
             case SUBSCRIBING_SERVICE_CHANGED:
             case WAIT_SERVICE_CHANGED_RETRY:
             case VERIFYING_PEER:

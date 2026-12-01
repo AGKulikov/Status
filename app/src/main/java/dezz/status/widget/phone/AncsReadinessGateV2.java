@@ -4,6 +4,7 @@ package dezz.status.widget.phone;
 import java.util.Objects;
 
 import dezz.status.widget.phone.transport.v2.IphoneTransportLifecycle;
+import dezz.status.widget.phone.transport.v2.BleRouteEpoch;
 
 /**
  * Joins the independently serialized route lifecycle and dual-role coordinator lifecycle.
@@ -15,23 +16,62 @@ import dezz.status.widget.phone.transport.v2.IphoneTransportLifecycle;
 final class AncsReadinessGateV2 {
     private IphoneTransportLifecycle routeLifecycle = IphoneTransportLifecycle.STOPPED;
     private boolean coordinatorActive;
+    private boolean radioEnabled = true;
+    private BleRouteEpoch routeEpoch;
+    private BleRouteEpoch coordinatorEpoch;
+    private BleRouteEpoch retiredEpoch;
 
-    boolean onRouteLifecycle(IphoneTransportLifecycle lifecycle) {
+    boolean acceptsRoute(BleRouteEpoch epoch) {
+        Objects.requireNonNull(epoch, "epoch");
+        if (!radioEnabled) {
+            retire(epoch);
+            return false;
+        }
+        return !atOrBefore(epoch, retiredEpoch)
+                && (routeEpoch == null || epoch.equals(routeEpoch)
+                    || !atOrBefore(epoch, routeEpoch));
+    }
+
+    boolean onRouteLifecycle(BleRouteEpoch epoch, IphoneTransportLifecycle lifecycle) {
+        if (!acceptsRoute(epoch)) return isReady();
+        routeEpoch = epoch;
         routeLifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         return isReady();
     }
 
-    boolean onCoordinatorActive(boolean active) {
+    boolean onCoordinatorActive(boolean active, BleRouteEpoch epoch) {
+        if (active && (epoch == null || !acceptsRoute(epoch))) return isReady();
         coordinatorActive = active;
+        coordinatorEpoch = active ? epoch : null;
         return isReady();
     }
 
     boolean isReady() {
-        return coordinatorActive && routeLifecycle == IphoneTransportLifecycle.READY;
+        return radioEnabled && coordinatorActive && routeEpoch != null
+                && routeEpoch.equals(coordinatorEpoch)
+                && routeLifecycle == IphoneTransportLifecycle.READY;
+    }
+
+    void onRadioChanged(boolean enabled) {
+        if (!enabled) reset();
+        radioEnabled = enabled;
     }
 
     void reset() {
+        retire(routeEpoch);
+        retire(coordinatorEpoch);
         routeLifecycle = IphoneTransportLifecycle.STOPPED;
         coordinatorActive = false;
+        routeEpoch = null;
+        coordinatorEpoch = null;
+    }
+
+    private void retire(BleRouteEpoch epoch) {
+        if (epoch != null && !atOrBefore(epoch, retiredEpoch)) retiredEpoch = epoch;
+    }
+
+    private static boolean atOrBefore(BleRouteEpoch epoch, BleRouteEpoch boundary) {
+        return boundary != null && epoch.processNonce == boundary.processNonce
+                && epoch.sequence.compareTo(boundary.sequence) <= 0;
     }
 }

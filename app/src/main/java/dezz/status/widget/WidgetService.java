@@ -1079,6 +1079,8 @@ public class WidgetService extends Service {
     private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
         @Override
         public void onAvailable(@NonNull Network network) {
+            SprutHubController sprut = sprutController;
+            if (sprut != null) sprut.onNetworkAvailable();
             Log.d(TAG, "Wi-Fi is connected");
             if (wifiState == WiFiState.OFF) {
                 setWifiStatus(WiFiState.NO_INTERNET);
@@ -1099,6 +1101,8 @@ public class WidgetService extends Service {
                 boolean hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
                 Log.d(TAG, "Wi-Fi capabilities changed, has internet = " + hasInternet);
                 if (hasInternet) {
+                    SprutHubController sprut = sprutController;
+                    if (sprut != null) sprut.onNetworkAvailable();
                     // Network claims Internet capability — do our own probe to differentiate
                     // FULL vs WHITELIST vs NONE.
                     mainHandler.post(() -> probeReachability());

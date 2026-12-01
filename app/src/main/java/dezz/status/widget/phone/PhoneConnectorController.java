@@ -834,6 +834,13 @@ public final class PhoneConnectorController {
             int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE,
                     BluetoothAdapter.STATE_OFF);
             boolean enabled = state == BluetoothAdapter.STATE_ON;
+            v2ReadinessGate.onRadioChanged(enabled);
+            if (!enabled) {
+                latestV2RouteStatus = null;
+                carRemote.routeUnavailable();
+                resetAncsSession(token, "bluetooth_off");
+                updateAncsPresenceLocked(false);
+            }
             IphoneDualTransportRuntimeV2 runtime = ancsRuntimeV2;
             if (runtime != null) runtime.radioChanged(enabled);
             if (enabled) {
@@ -1014,6 +1021,7 @@ public final class PhoneConnectorController {
             return;
         }
         String configuredAddress = config == null ? "" : config.deviceAddress;
+        v2ReadinessGate.onRadioChanged(true);
         if (configuredAddress.isEmpty()) {
             ancsStatus = "no_configured_phone";
             stockConnectionStatus = "no_configured_phone";
@@ -1758,7 +1766,8 @@ public final class PhoneConnectorController {
             latestV2RouteStatus = null;
         }
         v2SwitchInProgress = !activePhase;
-        boolean routeDeliveryReady = v2ReadinessGate.onCoordinatorActive(activePhase);
+        boolean routeDeliveryReady = v2ReadinessGate.onCoordinatorActive(activePhase,
+                status.routeStatus == null ? null : status.routeStatus.epoch);
         if (!activePhase) {
             ancsRecoveryRoute = status.switchPhase ==
                     dezz.status.widget.phone.transport.switching.BleRoleSwitchReducer.Phase.FAILED
@@ -1827,10 +1836,15 @@ public final class PhoneConnectorController {
 
     private void applyV2RouteStatus(long token, @Nullable IphoneTransportStatusV2 status) {
         if (status == null) return;
+        if (!v2ReadinessGate.acceptsRoute(status.epoch)) {
+            PhoneConnectionJournal.append("ancs-delivery",
+                    "ignored retired/radio-off route status; lifecycle=" + status.lifecycle);
+            return;
+        }
         latestV2RouteStatus = status;
         IphoneTransportLifecycle lifecycle = status.lifecycle;
         ancsRecoveryRoute = status.recoveryState;
-        boolean ready = v2ReadinessGate.onRouteLifecycle(lifecycle);
+        boolean ready = v2ReadinessGate.onRouteLifecycle(status.epoch, lifecycle);
         boolean linkActive = ready
                 || lifecycle == IphoneTransportLifecycle.AUTHENTICATING
                 || lifecycle == IphoneTransportLifecycle.SUBSCRIBING;
