@@ -1,55 +1,119 @@
 # Natro 3.6.2 — целостность журнала и диагностика записи на диск
 
-Поручение пользователя после первого полевого разбора 3.6.1: «Исправляй».
-База release/natro-3.6.1: af37aad69759b6afea4d0b606da192e93fe7929f, remote совпал,
-рабочее дерево чистое. Источник: [первый полевой архив](../diagnostics/ANCS_FIRST_FIELD_3_6_1_2026_12_01_RU.md).
+## Поручение и исходная база
 
-До реализации прочитаны AGENTS, COMMON, CURRENT, README/UPDATING/TASK_READING_TEMPLATE,
-ANCS module, backup contract и полевой отчёт. Requirements check PASS:24modules/449rows,
-revision f3fe14af42a6a621. Поиск DIAG-313/телеметри/fsync/queued-work: просмотрены23 результата;
-относящиеся уточнения13.09 queued-work/экспорт,04.10 DIAG001…004,09.10 DIAG008/009,
-10.10 DIAG313-WAL,01.12 ANCS006/007 прочитаны. Остальные совпадения старых релизов,
-данных поездки/карты не расширяют разрешение на изменение транспортных решений.
+После первого полевого разбора 3.6.1 пользователь поручил: «Исправляй».
+База — `release/natro-3.6.1`, commit `af37aad69759b6afea4d0b606da192e93fe7929f`;
+удалённая ветка совпала, рабочее дерево перед изменениями было чистым.
+Основание — [первый полевой архив](../diagnostics/ANCS_FIRST_FIELD_3_6_1_2026_12_01_RU.md).
 
-| Требования | Состав и приёмка | Перед реализацией |
-|---|---|---|
-| ANCS-006/007,DIAG-001/002/004/008/009 | Восстановление границы частичной записи на фоне; чтение полных строк; безопасное объединение по session/sequence; явные потери/ремонт; тесты torn-tail,restart,duplicate,concurrent read,clear | OPEN |
-| DIAG-001…004, уточнение13.09 | Сохранить main и framework writer queued-work-looper/стек QueuedWork/SharedPreferences первыми, ограниченный dump и явное усечение; regression насыщенного списка потоков | OPEN |
-| DIAG-313-WAL,ANCS-001/002/012…015 | Не менять commit-before-effect,retry,сопряжение,владение GATT; диагностика не создаёт IO/main,радиозапросы или reentrant coordinator reads | OPEN |
-| Backup/defaults | Рассмотреть реальные изменённые storage owners, прежние schemas/defaults, разрешитьcode395 и проверитьmigration; inventory fingerprint только послеreview | OPEN |
-| REL-001…011/013…017 | Version3.6.2/code208021395, прежнийpackage/key, полныйCI, подпись и readback канала, исходникипубличны; Helper71/Navigator3.5.8 совместимы | OPEN |
+До реализации прочитаны AGENTS, COMMON, CURRENT, README/UPDATING/
+TASK_READING_TEMPLATE требований, модуль ANCS, контракт backup и полевой отчёт.
+`requirements.py check` подтвердил 24 модуля и 449 канонических строк,
+редакция `f3fe14af42a6a621`. Просмотрены все 23 результата поиска
+DIAG-313 / телеметрия / fsync / queued-work; прочитаны относящиеся уточнения
+13.09 (queued-work и экспорт), 04.10 (DIAG-001…004), 09.10 (DIAG-008/009),
+10.10 (DIAG-313-WAL) и 01.12 (ANCS-006/007). Совпадения по прежним релизам,
+данным поездки и картам не расширяют состав транспортных изменений.
 
-Отдельно исследуется возможность точнее связать pending checkpoint с безопасным owner и
-временем без изменения семантики хранения. Точный виновник fsync в архиве неизвестен;
-массовая замена apply/commit или отключение сохранения не обоснованы. Навигаторский
-cold-start анализируется отдельно:43сек до раскрытия surface не доказывают конкретную
-исправимую причину или появление полезной карты. Изменения его политики требуют отдельного
-доказательства и проверки соответствующих требований. Никаких новых пользовательских настроек.
+## Требования и критерии
 
-SOURCE/TEST/APK/PUBLISH ожидаются. FIELD GATE-061/096, точная причина системных22/133,
-дисковых задержек, реальная производительность и полный backup/restore остаются OPEN.
+| Требования | Состав и приёмка |
+|---|---|
+| ANCS-006/007, DIAG-001/002/004/008/009 | Восстановление границы незавершённой записи на фоне; чтение полных строк; объединение по session/sequence; явные потери и ремонт. Проверки обрыва хвоста, перезапуска, повторов, конкурентного чтения и clear |
+| DIAG-001…004, уточнение 13.09 | Main и framework writer (queued-work-looper либо стек QueuedWork/SharedPreferences) получают место первыми. Размер дампа ограничен, усечение явно обозначается; проверка насыщенного списка потоков |
+| DIAG-313-WAL, ANCS-001/002/012…015 | Сохранить commit-before-effect, retry, сопряжение и владение GATT; диагностика не добавляет IO на main, радиозапросы или reentrant чтение координатора |
+| Backup/defaults | Рассмотреть изменённые владельцы хранения и прежние схемы/defaults; добавить границу code 395 и проверить migration; обновить inventory после содержательного review |
+| REL-001…011/013…017 | Версия 3.6.2 / 208021395, прежние package и ключ, полный CI, подпись и readback канала, опубликованные исходники; Helper 71 и Navigator 3.5.8 совместимы |
 
 ## Уточнение состава до соответствующих правок
 
-Повторное чтение выявило ту же склейку в journal.log:3595. Исправление границ распространяется на DiagnosticJournal и его общий bounded reader/export; phone и общий writer используют общий pure IO helper. DIAG001/002/004/009 и существующие archive gates сохраняются. Проверки: partialtail→restart, doubletimestamp TSV, неполный concurrent read, корректность counters и прежняя ротация.
+Такая же склейка обнаружена в `journal.log:3595`. Исправление границ поэтому
+распространяется на DiagnosticJournal и его ограниченный reader/export;
+телефонный и общий writer используют общий helper файлового ввода-вывода.
+Проверяются незавершённый хвост при перезапуске, двойной timestamp в TSV,
+незавершённая запись при конкурентном чтении, счётчики и прежняя ротация.
 
-Пассивный PreferenceWriteDiagnostics подключается через existing BackupPreferences wrapper: bounded RAM pending/recent, allowlisted namespace+CE/DE, phase/wait/delegate/commit result. Apply-returned явно не означает disk-complete. Snapshot подключается к CausalDiagnostics без новыхIO/потоков, values/keys не записываются; ошибкиtracker не меняют реальный результат/исключение storage. Не изменяются apply/commit/locks/semantics. Regression proxy semantics и тесты bounded counters обязательны.
+Пассивный `PreferenceWriteDiagnostics` подключён через существующий
+`BackupPreferences`. В ограниченной памяти хранятся pending/recent операции,
+классифицированный namespace и CE/DE, фаза, ожидание, время API и результат commit.
+Ключи и значения не записываются; произвольные имена хранилищ не раскрываются.
+Включение следует существующему debug-gate. Возврат apply не доказывает
+завершения записи на диск. Снимок подключён к CausalDiagnostics без новых IO
+или потоков; сбой tracker не меняет результат или исключение storage.
+Семантика apply/commit, блокировки, WAL и сохранение данных прежние.
 
-Навигатор: анализ обнаружил основное ожидание доendpointbind, не доказал безопасную смену policy. Таймеры и map gating не меняются. Этот пункт остаётся OPEN с существующей диагностикой.
+Независимая проверка выявила связанную нагрузку: экран подключения каждые
+500 мс вызывал disk tailText на main, а подготовка TXT-экспорта также делала IO
+на main. Чтение и подготовка экспорта перенесены на один ограниченный worker
+с объединением повторных запросов и проверками lifecycle/generation.
+UI, настройки и share Intent остаются на main; кнопки, формат, содержимое и
+clear сохранены. Проверяются destroy, устаревший callback, частые обновления
+и поколение очистки. Это выполнение DIAG-001/002 и уточнения 13.09,
+а не изменение подключения.
 
-Независимый review выявил связанную нагрузку: PhoneConnectorSettingsActivity обновляет телефонный журнал каждые500мс и вызывает disk tailText наmain; TXT export также делаетIOнаmain. В составе3.6.2 чтение/подготовкаэкспорта переносятся наограниченный singleworker сcoalescing иlifecycle/generation guards. UI/настройки/намерениеподелитьсяостаютсяmain; кнопки/формат/содержимое/clear прежние. Это применение существующего DIAG001/002 и уточнения13.09 об асинхронном просмотре, не изменениеподключения. Проверитьdestroy/stale callback/rapidrefresh и generationclear; settingsinventory сверитьприизмененииactivity.
+Анализ запуска Навигатора обнаружил основное ожидание до endpoint bind,
+но не доказал безопасную смену политики. Таймеры и готовность карты не меняются.
+43 секунды до раскрытия surface не доказывают причину задержки или наличие
+полезной карты. Этот вопрос остаётся открытым с прежней диагностикой.
 
 ## Реализация и локальные проверки
 
-Реализованы phone/general framing и complete-only reader, validatedsession/sequence merge,
-контрольclear/readgeneration, резервframeworkwriter сявнымусечением, passiveprefs tracker,
-асинхронныйэкран/TXTэкспорт иqualitysnapshotпослечтенияканалов. Независимыйreview выявил
-иустранил staleexportcounters,debugoffadmissionrace,manualforceво времяread иqueueadmission.
-Replay исходногоархива:1600→1599строк,1malformedсклейкаучтена,последняя#370вместо#1.
-НовыйpureJUnit:13phone/IO,10threaddump,4TSV,7prefs,6UIgate PASS; sourcegate2новыхи
-прежниеэкспорт/scrollcontractsPASS. PythonIO9,passivemedia8,actionrecorder2PASS.
-НовыеRobolectricphone3,bundle2,storageproxy2 иmigration395 ожидаютполныйCI.
-Локальныеотказытолькоиз-заотсутствующихисторическихworkflowfixturesбудутпровереныCIс
-неизменнымfixturetree16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219. Никакиеassertionsнеотключены.
-Storage review7owners выполнен,101owners total; новыеprefs/defaults/roots не добавлены.
-SOURCEготовкCI,TESTfull/APK/PUBLISHOPEN,FIELDOPEN.
+Runtime source — `b26dbba9389c360398fd954923caea524b5e3d4d`,
+tree — `a3620a1dcc0b3798d00cbbbe25133d7194b6c244`.
+Реализованы восстановление границ телефонного и общего журнала, чтение полных
+строк, проверенное объединение session/sequence, защита clear/read generation,
+приоритет framework writer с явным усечением, пассивная история prefs,
+асинхронные экран/TXT-экспорт и снимок качества после чтения каналов.
+Независимый review помог устранить устаревшие export counters, гонку допуска
+при отключении debug, ручное обновление во время чтения и допуск очереди.
+
+Replay исходного архива: 1600 → 1599 строк, одна склейка учтена как malformed;
+последняя запись теперь #370 вместо повторного #1.
+
+| Локальная проверка | Результат |
+|---|---|
+| Новые pure JUnit: phone/IO 13, thread dump 10, TSV 4, prefs 7, UI gate 6 | PASS |
+| Два новых source gate и прежние export/scroll contracts | PASS |
+| Python: IO 9, passive media 8, action recorder 2 | PASS |
+| Новые Robolectric: phone 3, bundle 2, storage proxy 2; migration code 395 | PASS в полном CI; всего 59 migration tests |
+
+Локальные отказы, вызванные отсутствием исторических workflow fixtures,
+проверены в полном CI с неизменным fixture tree
+`16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219`; assertions не отключались.
+Проверены семь затронутых владельцев хранения, всего в inventory 101 owner.
+Новые prefs, defaults и корни хранения не добавлены. Инвентарь настроек:
+48 редакторов, 253 формы, 3017 labels.
+
+## Выпускные доказательства и открытые пункты
+
+[CI 46686098366](https://github.com/AGKulikov/Status/actions/runs/46686098366)
+успешно завершён для указанного runtime: 2482 Android-теста и 326 Python-тестов,
+без ошибок и пропусков. Orchestration commit
+`5c88d632973dfd93ee12bab34e870ec8e370f895`.
+
+| Этап | Текущее состояние |
+|---|---|
+| SOURCE | PASS — указанный runtime опубликован и проверен в CI |
+| TEST | PASS — полный CI: 2482 Android и 326 Python, без ошибок/пропусков |
+| APK | PASS — стабильная подпись v2/v3/API28, один подписант, zipalign, 1519 неизменных payload entries и метаданные обновления поверх 3.6.1 |
+| PUBLISH | PASS — CI 46688545474, опубликованная 3.6.2 и public readback |
+| FIELD | OPEN — GATE-061/096, нагрузка, производительность и полный backup/restore |
+
+Точный виновник fsync неизвестен; массовая замена apply/commit или отключение
+сохранения не обоснованы. Внешние GATT 22/133 и первопричина медленного старта
+Навигатора не исправлены этой работой. Транспорт ANCS, Navigator и Helper
+не менялись. [Справка 3.6.2](../diagnostics/DIAGNOSTICS_INTEGRITY_3_6_2_RU.md).
+
+
+Подписанный APK: 30 497 522 байта, SHA-256
+`3a5cf1511f3885be5f4741c73207f27230a0d833e85c5642769ffed9655b74ae`.
+[Отчёт выпуска](../releases/3.6.2/release-report.json),
+[сводка проверок](../releases/3.6.2/verification-summary.json),
+[подпись](../releases/3.6.2/signature-verification.txt),
+[совместимость Navigator](../releases/3.6.2/navigator-compatibility.json).
+Проверки APK не означают физическую установку на KX11. Публикация CI 46688545474
+успешна, orchestration commit `e0e7f73ecc039c62658f1e1066b58909bd8b09eb`.
+Релиз 465038937, tag natro-v3.6.2, APK asset 818188960;
+[public readback](../releases/3.6.2/public-channel-verification.json) проверил
+выбор версии, байты и подпись. FIELD остаётся OPEN.

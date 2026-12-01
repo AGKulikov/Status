@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "4b8883805f7e723df3f7e1a44bca2249033c4598e9e46680460a02a9ccb93cf3",
+  "ledger_sha256": "cac8eb29ac8e25c246fe8c0ef0dcce8075b472e629e3f1fc29873a64321e978d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4868,7 +4868,7 @@
     {
       "key": "S302",
       "start": 6578,
-      "end": 6584,
+      "end": 6595,
       "level": 2,
       "title": "01.12.2026 — ANCS-006/007, DIAG: исправление целостности диагностики 3.6.2",
       "parents": [

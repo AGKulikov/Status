@@ -1,0 +1,53 @@
+{
+  "versionName": "3.6.2",
+  "versionCode": 208021395,
+  "sourceCommit": "b26dbba9389c360398fd954923caea524b5e3d4d",
+  "sourceTree": "a3620a1dcc0b3798d00cbbbe25133d7194b6c244",
+  "buildRun": 46686098366,
+  "orchestratorCommit": "5c88d632973dfd93ee12bab34e870ec8e370f895",
+  "source": "pass",
+  "fullCi": "success",
+  "apk": {
+    "status": "pass",
+    "sha256": "3a5cf1511f3885be5f4741c73207f27230a0d833e85c5642769ffed9655b74ae",
+    "bytes": 30497522,
+    "verificationReport": "release-report.json",
+    "signatureReport": "signature-verification.txt",
+    "payloadEntriesUnchanged": 1519,
+    "installOverVersion": "3.6.1",
+    "physicalInstallation": "pending"
+  },
+  "publication": {
+    "status": "pass",
+    "run": 46688545474,
+    "verificationReport": "public-channel-verification.json",
+    "orchestratorCommit": "e0e7f73ecc039c62658f1e1066b58909bd8b09eb",
+    "releaseId": 465038937,
+    "apkAssetId": 818188960,
+    "eligibleManifests": 36
+  },
+  "field": "open",
+  "sourceInventoryOwners": 101,
+  "settingsInventory": {
+    "editors": 48,
+    "forms": 253,
+    "labels": 3017
+  },
+  "unresolved": [
+    "exact fsync owner and cause",
+    "external GATT 22/133",
+    "Navigator cold-start cause"
+  ],
+  "androidTests": {
+    "tests": 2482,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 326,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}
