@@ -1,0 +1,85 @@
+{
+  "sourceCommit": "2ad638138db8b77869b1a84b793f244db9896f35",
+  "sourceTree": "b1bce6f43ada79980da3b4a3cc39059cd12ca38a",
+  "buildRunId": 46587488725,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/46587488725",
+  "androidTests": {
+    "tests": 2396,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 323,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "regressionSuites": [
+    {
+      "name": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "tests": "57",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.AncsReadinessGateV2Test",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AndroidCentralRouteTest",
+      "tests": "44",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest",
+      "tests": "16",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.IphoneDualRuntimeControllerIntegrationContractTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.RecoveryPresenceBudgetV2Test",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutReconnectGateTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "sourceInventoryOwners": 100,
+  "requirementsModules": 24,
+  "canonicalRequirements": 449,
+  "signedSha256": "bc11871f9d3f003557c52dcec009fe9a250aa5a476aee509f32f66ccf4ba919a",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "installOverVersion": "3.5.9",
+  "physicalKx11Verification": "pending",
+  "unresolved": [
+    "system GATT status 22/133",
+    "unproven clientIf registration",
+    "exact SharedPreferences file causing fsync stall"
+  ],
+  "navigatorCompatibleVersion": "30.3.0 Natro 3.5.8",
+  "helperChanged": false,
+  "supersededBuildRun": 46586967527,
+  "supersededBuildReason": "Cancelled after final network-arrival review; no APK issued."
+}
