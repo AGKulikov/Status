@@ -10,6 +10,8 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android 9: ос
 
 FIELD KX11 открыт. Системные status 22/133, незавершённая регистрация clientIf и причина задержек fsync остаются открытыми. Успешная сборка и более подробный журнал не доказывают устранение всех обрывов на машине.
 
+[Первые полевые логи 3.6.1](docs/diagnostics/ANCS_FIRST_FIELD_3_6_1_2026_12_01_RU.md): два успешных подключения ANCS, но подтверждены пауза main на дисковой синхронизации и два пробела диагностики — границы строк телефонной истории и обрезанный стек framework writer. Исправления этих пробелов ещё не выпущены.
+
 ## Текущая разработка
 
 Ветка [release/natro-3.6.1](https://github.com/AGKulikov/Status/tree/release/natro-3.6.1), runtime source `9bf7781fd012dbd233ee9e7e559d9a6534b19ede`. [CI 46619047335](https://github.com/AGKulikov/Status/actions/runs/46619047335) и [публикация 46620555945](https://github.com/AGKulikov/Status/actions/runs/46620555945) успешны. [Задача и критерии](docs/tasks/2026-12-01-ancs-diagnostics.md) · [Исторический разбор ANCS](docs/ANCS_HISTORY_2026_12_01_RU.md).
