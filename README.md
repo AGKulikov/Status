@@ -14,6 +14,8 @@ FIELD KX11 открыт. Системные status 22/133, незавершён�
 
 ## Текущая разработка
 
+Готовится 3.6.2: целостность строк журнала, приоритет системного writer и пассивная диагностика сохранений. [Checkpoint](docs/tasks/2026-12-01-diagnostics-integrity-362.md). Последний опубликованный APK — 3.6.1.
+
 Ветка [release/natro-3.6.1](https://github.com/AGKulikov/Status/tree/release/natro-3.6.1), runtime source `9bf7781fd012dbd233ee9e7e559d9a6534b19ede`. [CI 46619047335](https://github.com/AGKulikov/Status/actions/runs/46619047335) и [публикация 46620555945](https://github.com/AGKulikov/Status/actions/runs/46620555945) успешны. [Задача и критерии](docs/tasks/2026-12-01-ancs-diagnostics.md) · [Исторический разбор ANCS](docs/ANCS_HISTORY_2026_12_01_RU.md).
 
 ## Состав проекта

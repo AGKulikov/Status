@@ -218,6 +218,8 @@ public final class CausalDiagnostics {
         long now = SystemClock.uptimeMillis();
         StringBuilder text = new StringBuilder("source=last_observed; missing_or_old_state_is_unknown; "
                 + "shell_ack_is_not_physical_effect\n");
+        try { text.append(PreferenceWriteDiagnostics.snapshot(now)); }
+        catch (Throwable ignored) { text.append("pref_write_diagnostics=unavailable\n"); }
         synchronized (LOCK) {
             text.append("pending=").append(PENDING.size()).append(", tracking_evicted=").append(evictedOperations)
                     .append(", capture_queued=").append(CAPTURE.getQueue().size()).append(", capture_active=").append(CAPTURE.getActiveCount())
@@ -250,6 +252,7 @@ public final class CausalDiagnostics {
     }
 
     static void debugChanged(boolean enabled) {
+        try { PreferenceWriteDiagnostics.setEnabled(enabled); } catch (Throwable ignored) { }
         if (enabled) return;
         synchronized (LOCK) { epoch++; PENDING.clear(); STATES.clear(); RECENT.clear(); }
         CAPTURE.getQueue().clear();

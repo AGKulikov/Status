@@ -107,6 +107,10 @@ public final class DiagnosticJournal {
     private static boolean initialPreferencesRead;
     private static volatile long asyncGeneration;
     private static final java.util.concurrent.atomic.AtomicLong diskFailures = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong repairedTails = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong repairedTailBytes = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong repairFailures = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong malformedReadObservations = new java.util.concurrent.atomic.AtomicLong();
     private static volatile String lastDiskFailure = "none";
     private static volatile long lastPersistedElapsed;
     private static long reportedDrops;
@@ -287,7 +291,10 @@ public final class DiagnosticJournal {
 
     public static String queueState() {
         return WRITES.state() + ", invalidated_writes=" + invalidatedWrites.get() + ", disk_failures=" + diskFailures.get()
-                + ", last_disk_failure=" + lastDiskFailure + ", last_persisted_elapsed_ms=" + lastPersistedElapsed;
+                + ", last_disk_failure=" + lastDiskFailure + ", last_persisted_elapsed_ms=" + lastPersistedElapsed
+                + ", repaired_tails=" + repairedTails.get() + ", partial_tail_bytes_discarded=" + repairedTailBytes.get()
+                + ", tail_repair_failures=" + repairFailures.get()
+                + ", malformed_read_observations=" + malformedReadObservations.get();
     }
 
     /** LOCK protects only admission/epochs; the disk worker never takes it. */
@@ -468,14 +475,24 @@ public final class DiagnosticJournal {
     private static void writeLine(File file, Level level, String component, String rawMessage, long timestamp, long uptimeMs, boolean append) {
         String message = "session=" + CausalDiagnostics.session() + ", " + sanitize(rawMessage);
         String line = timestamp + "\t" + uptimeMs
-                + "\t" + level.name() + "\t" + sanitize(component)
+                + "\t" + level.name() + "\t" + sanitize(component).replace('\t', ' ').replace('\r', ' ').replace('\n', ' ').replace('\0', ' ')
                 + "\t" + message.replace("\r", "")
-                .replace("\n", "\\n").replace("\t", " ") + "\n";
-        try (FileOutputStream output = new FileOutputStream(file, append)) {
-            output.write(line.getBytes(StandardCharsets.UTF_8));
-            output.flush();
-            if (level == Level.ERROR || component.startsWith("incident")) output.getFD().sync();
-            lastPersistedElapsed = SystemClock.elapsedRealtime();
+                .replace("\n", "\\n").replace("\t", " ").replace('\0', ' ') + "\n";
+        try {
+            if (append) {
+                // Normal calls already run on the serial writer under DISK_LOCK. Repair a
+                // previous interrupted write before it can absorb the next process header.
+                try {
+                    long discarded = CompleteJournalFile.repairTail(file);
+                    if (discarded > 0) { repairedTails.incrementAndGet(); repairedTailBytes.addAndGet(discarded); }
+                } catch (IOException repairFailed) { repairFailures.incrementAndGet(); throw repairFailed; }
+            }
+            try (FileOutputStream output = new FileOutputStream(file, append)) {
+                output.write(line.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+                if (level == Level.ERROR || component.startsWith("incident")) output.getFD().sync();
+                lastPersistedElapsed = SystemClock.elapsedRealtime();
+            }
         } catch (IOException failure) {
             diskFailures.incrementAndGet(); lastDiskFailure = failure.getClass().getSimpleName();
         }
@@ -502,6 +519,7 @@ public final class DiagnosticJournal {
             for (String line : snapshot.text.split("\n")) {
                 Entry entry = parse(line);
                 if (entry != null) result.add(entry);
+                else if (!line.isEmpty()) malformedReadObservations.incrementAndGet();
             }
         } catch (IOException unavailable) { diskFailures.incrementAndGet(); lastDiskFailure = unavailable.getClass().getSimpleName(); }
         return result;
@@ -538,8 +556,8 @@ public final class DiagnosticJournal {
 
     @Nullable
     private static Entry parse(@NonNull String line) {
-        String[] values = line.split("\\t", 5);
-        if (values.length != 5) return null;
+        String[] values = DiagnosticRecordFormat.fields(line);
+        if (values == null) return null;
         try {
             return new Entry(Long.parseLong(values[0]), Long.parseLong(values[1]),
                     Level.parse(values[2]), values[3], values[4]);

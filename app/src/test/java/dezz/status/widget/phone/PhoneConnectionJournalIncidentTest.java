@@ -140,6 +140,62 @@ public class PhoneConnectionJournalIncidentTest {
         assertTrue(PhoneConnectionJournal.writerState().contains("incident_pending=false"));
     }
 
+    @Test public void ordinaryWriterRepairsTornPreviousProcessTailBeforeAppend() throws Exception {
+        File file = phoneFile();
+        String previous = "2026-12-01 18:00:00.000  [s=aa-bb #1 elapsed_ms=1]  [session]  saved-process\n";
+        Files.write(file.toPath(), (previous + "2026-12-01 18:33:11.471  [s=").getBytes(StandardCharsets.UTF_8));
+        PhoneConnectionJournal.append("ancs", "after-restart-evidence");
+        flush();
+        String saved = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        assertTrue(saved.startsWith(previous)); assertTrue(saved.endsWith("\n"));
+        assertTrue(saved.contains("after-restart-evidence")); assertFalse(saved.contains("18:33:11.471"));
+        assertFalse(PhoneConnectionJournal.writerState().contains("repaired_tail_bytes=0,"));
+    }
+
+    @Test public void exportingWhileOrdinaryWriterIsBlockedOmitsPartialDiskAndKeepsLiveRecord() throws Exception {
+        File file = phoneFile();
+        Files.write(file.toPath(), ("2026-12-01 18:00:00.000  [s=aa-bb #1 elapsed_ms=1]  [session]  saved-process\n"
+                + "unfinished-private-tail").getBytes(StandardCharsets.UTF_8));
+        Field cleared = PhoneConnectionJournal.class.getDeclaredField("historyClearedInProcess");
+        cleared.setAccessible(true); cleared.setBoolean(null, false);
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+        executor("WRITER").execute(() -> {
+            started.countDown();
+            try { release.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        });
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+        try {
+            PhoneConnectionJournal.append("ancs", "pending-live-evidence");
+            String exported = PhoneConnectionJournal.tailText(100);
+            assertTrue(exported.contains("saved-process")); assertTrue(exported.contains("pending-live-evidence"));
+            assertFalse(exported.contains("unfinished-private-tail"));
+            assertFalse(PhoneConnectionJournal.writerState().contains("read_partial_tail_bytes_observed=0,"));
+        } finally { release.countDown(); }
+        flush();
+    }
+
+    @Test public void queuedOrdinaryClearCannotResurrectPreClearRecords() throws Exception {
+        CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+        executor("WRITER").execute(() -> {
+            started.countDown();
+            try { release.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        });
+        assertTrue(started.await(2, TimeUnit.SECONDS));
+        try {
+            PhoneConnectionJournal.append("ancs", "before-ordinary-clear");
+            PhoneConnectionJournal.clear();
+            PhoneConnectionJournal.append("ancs", "after-ordinary-clear");
+            String exported = PhoneConnectionJournal.tailText(100);
+            assertFalse(exported.contains("before-ordinary-clear")); assertTrue(exported.contains("after-ordinary-clear"));
+        } finally { release.countDown(); }
+        flush();
+        String saved = new String(Files.readAllBytes(phoneFile().toPath()), StandardCharsets.UTF_8);
+        assertFalse(saved.contains("before-ordinary-clear")); assertTrue(saved.contains("after-ordinary-clear"));
+    }
+
+    private File phoneFile() { return new File(context.getFilesDir(), "diagnostics/phone-connection.log"); }
     private File incidentFile() { return new File(context.getFilesDir(), "diagnostics/phone-connection-incidents.log"); }
     private static ExecutorService executor(String name) throws Exception {
         Field field = PhoneConnectionJournal.class.getDeclaredField(name); field.setAccessible(true);

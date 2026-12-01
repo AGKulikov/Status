@@ -70,7 +70,8 @@ public final class Natro238RoadLogFixContractTest {
                 "public static void append(");
         assertFalse(initialize.contains("FileInputStream"));
         assertFalse(initialize.contains("readLines("));
-        assertTrue(journal.contains("merged.addAll(readLines(file))"));
+        assertTrue(journal.contains("? readLines(file) : new ArrayList<>()"));
+        assertTrue(journal.contains("PhoneJournalRecords.merge(disk, live, keep)"));
     }
 
     @Test public void parkingWindowAndCameraVisibilityOwnThePauseEdgeWithoutDeadlineBypass() throws Exception {

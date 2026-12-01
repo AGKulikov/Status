@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import androidx.annotation.NonNull;
 
 import dezz.status.widget.BuildConfig;
+import dezz.status.widget.diagnostics.CompleteJournalFile;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -27,7 +28,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -93,10 +93,34 @@ public final class PhoneConnectionJournal {
     private static boolean loaded;
     private static boolean historyClearedInProcess;
     private static long revision;
+    private static long clearGeneration;
+    private static final AtomicLong repairedTailBytes = new AtomicLong();
+    private static final AtomicLong tailRepairFailures = new AtomicLong();
+    // Read counters are observations, not unique losses: exporting a still-partial tail twice
+    // may observe it twice. Persistent repair counts are separate from these reader counters.
+    private static final AtomicLong readPartialTailBytes = new AtomicLong();
+    private static final AtomicLong readWindowSkippedBytes = new AtomicLong();
+    private static final AtomicLong readMalformedRecords = new AtomicLong();
+    private static final AtomicLong readOverlongRecords = new AtomicLong();
+    private static final AtomicLong readEvictedLines = new AtomicLong();
+    private static final AtomicLong mergeMalformedRecords = new AtomicLong();
+    private static final AtomicLong mergeDuplicateRecords = new AtomicLong();
+    private static final AtomicLong mergeConflictingRecords = new AtomicLong();
     private static final AtomicLong diskFailures = new AtomicLong();
     public static String writerState() { return WRITE_QUEUE.state() + ", disk_failures=" + diskFailures.get()
             + ", memory_evicted=" + memoryEvictions.get() + ", compactions=" + compactions.get()
-            + ", compacted_lines=" + compactedLines.get() + ", " + incidentWriterState()
+            + ", compacted_lines=" + compactedLines.get()
+            + ", repaired_tail_bytes=" + repairedTailBytes.get()
+            + ", tail_repair_failures=" + tailRepairFailures.get()
+            + ", read_partial_tail_bytes_observed=" + readPartialTailBytes.get()
+            + ", read_window_skipped_bytes_observed=" + readWindowSkippedBytes.get()
+            + ", read_malformed_records_observed=" + readMalformedRecords.get()
+            + ", read_overlong_records_observed=" + readOverlongRecords.get()
+            + ", read_evicted_lines_observed=" + readEvictedLines.get()
+            + ", merge_malformed_records_observed=" + mergeMalformedRecords.get()
+            + ", merge_duplicate_records_observed=" + mergeDuplicateRecords.get()
+            + ", merge_conflicting_records_observed=" + mergeConflictingRecords.get()
+            + ", " + incidentWriterState()
             + ", controller={" + AncsControllerDiagnostics.processState() + "}"
             + ", delivery={" + PhoneDeliveryDiagnostics.qualityState() + "}"
             + ", export_source=merged_memory_and_disk, limit_lines=" + MAX_LINES; }
@@ -127,34 +151,48 @@ public final class PhoneConnectionJournal {
         synchronized (LOCK) {
             addLocked(line);
             revision++;
+            // Enqueue atomically with the memory update and clear marker; no file IO here.
+            WRITE_QUEUE.append(line);
         }
-        WRITE_QUEUE.append(line);
         // Share only already-filtered connection states, never raw notification/protocol content.
         dezz.status.widget.diagnostics.CausalDiagnostics.observe("phone-state", "component=" + sanitize(component) + ", " + sanitize(message));
     }
 
     @NonNull
     public static String tailText(int maximumLines) {
-        int keep = Math.max(1, maximumLines);
+        int keep = Math.max(1, Math.min(MAX_LINES, maximumLines));
         boolean ignoreDisk;
+        long readingGeneration;
         List<String> live;
         synchronized (LOCK) {
             ignoreDisk = historyClearedInProcess;
+            readingGeneration = clearGeneration;
             live = new ArrayList<>(LINES);
         }
         File file = journalFile();
-        LinkedHashSet<String> merged = new LinkedHashSet<>();
-        if (!ignoreDisk && file != null) merged.addAll(readLines(file));
-        merged.addAll(live);
-        int skip = Math.max(0, merged.size() - keep);
+        List<String> disk = !ignoreDisk && file != null ? readLines(file) : new ArrayList<>();
+        synchronized (LOCK) {
+            // A clear while disk was read must not resurrect the old persisted history.
+            if (readingGeneration != clearGeneration) {
+                disk.clear();
+                live = new ArrayList<>(LINES);
+            }
+        }
+        PhoneJournalRecords.MergeResult merged = mergeRecords(disk, live, keep);
         StringBuilder result = new StringBuilder();
-        int index = 0;
-        for (String line : merged) {
-            if (index++ < skip) continue;
+        for (String line : merged.lines) {
             if (result.length() > 0) result.append('\n');
             result.append(line);
         }
         return result.toString();
+    }
+
+    private static PhoneJournalRecords.MergeResult mergeRecords(List<String> disk, List<String> live, int keep) {
+        PhoneJournalRecords.MergeResult result = PhoneJournalRecords.merge(disk, live, keep);
+        mergeMalformedRecords.addAndGet(result.malformedRecords);
+        mergeDuplicateRecords.addAndGet(result.duplicateRecords);
+        mergeConflictingRecords.addAndGet(result.conflictingRecords);
+        return result;
     }
 
     public static void clear() {
@@ -166,11 +204,12 @@ public final class PhoneConnectionJournal {
             LINES.clear();
             addLocked(line);
             historyClearedInProcess = true;
+            clearGeneration++;
             INCIDENTS.clear();
             incidentRevision++;
             revision++;
+            WRITE_QUEUE.resetAndAppend(line);
         }
-        WRITE_QUEUE.resetAndAppend(line);
         scheduleIncidentWrite();
     }
 
@@ -344,18 +383,22 @@ public final class PhoneConnectionJournal {
 
     @NonNull
     private static List<String> readLines(@NonNull File file) {
-        List<String> read = new ArrayList<>();
-        if (!file.isFile()) return read;
-        try (BufferedReader input = new BufferedReader(new InputStreamReader(
-                new FileInputStream(file), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = input.readLine()) != null) read.add(sanitize(line));
-        } catch (IOException ignored) {
+        try { return readCompleteLines(file).lines; }
+        catch (IOException | RuntimeException unavailable) {
             diskFailures.incrementAndGet();
-            return read;
+            return new ArrayList<>();
         }
-        int start = Math.max(0, read.size() - MAX_LINES);
-        return start == 0 ? read : new ArrayList<>(read.subList(start, read.size()));
+    }
+
+    private static CompleteJournalFile.ReadResult readCompleteLines(File file) throws IOException {
+        CompleteJournalFile.ReadResult result = CompleteJournalFile.readComplete(file, MAX_LINES);
+        readPartialTailBytes.addAndGet(result.partialTailBytes);
+        readWindowSkippedBytes.addAndGet(result.windowSkippedBytes);
+        readMalformedRecords.addAndGet(result.malformedRecords);
+        readOverlongRecords.addAndGet(result.overlongRecords);
+        readEvictedLines.addAndGet(result.evictedLines);
+        for (int i = 0; i < result.lines.size(); i++) result.lines.set(i, sanitize(result.lines.get(i)));
+        return result;
     }
 
     private static void addLocked(@NonNull String line) {
@@ -364,19 +407,11 @@ public final class PhoneConnectionJournal {
     }
 
     private static void rewriteFileFromDisk(@NonNull File file) {
-        ArrayDeque<String> retained = new ArrayDeque<>(MAX_LINES);
-        long discarded = 0;
-        try (BufferedReader input = new BufferedReader(new InputStreamReader(
-                new FileInputStream(file), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = input.readLine()) != null) {
-                while (retained.size() >= MAX_LINES) { retained.removeFirst(); discarded++; }
-                retained.addLast(line);
-            }
-        } catch (IOException ignored) {
-            diskFailures.incrementAndGet();
-            return;
-        }
+        CompleteJournalFile.ReadResult read;
+        try { read = readCompleteLines(file); }
+        catch (IOException | RuntimeException unavailable) { diskFailures.incrementAndGet(); return; }
+        List<String> retained = mergeRecords(read.lines, Collections.emptyList(), MAX_LINES).lines;
+        long discarded = read.evictedLines + Math.max(0, read.lines.size() - retained.size());
         File temporary = new File(file.getParentFile(), "phone-connection.next");
         try (FileOutputStream output = new FileOutputStream(temporary, false)) {
             for (String line : retained) {
@@ -417,12 +452,13 @@ public final class PhoneConnectionJournal {
                         output.close();
                         output = null;
                     }
-                    if (file.exists()) {
-                        //noinspection ResultOfMethodCallIgnored
-                        file.delete();
-                    }
+                    if (file.exists() && !file.delete()) throw new IOException("journal_clear_failed");
                 }
-                if (output == null) output = new FileOutputStream(file, true);
+                if (output == null) {
+                    try { repairedTailBytes.addAndGet(CompleteJournalFile.repairTail(file)); }
+                    catch (IOException failedRepair) { tailRepairFailures.incrementAndGet(); throw failedRepair; }
+                    output = new FileOutputStream(file, true);
+                }
                 output.write((operation.line + "\n").getBytes(StandardCharsets.UTF_8));
             }
             if (output != null) output.flush();

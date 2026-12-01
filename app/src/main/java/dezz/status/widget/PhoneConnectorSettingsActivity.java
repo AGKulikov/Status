@@ -66,6 +66,7 @@ import dezz.status.widget.phone.PhoneAppCatalog;
 import dezz.status.widget.phone.PhoneAppIconStore;
 import dezz.status.widget.phone.PhoneBleRole;
 import dezz.status.widget.phone.PhoneConnectionJournal;
+import dezz.status.widget.phone.PhoneJournalUiGate;
 import dezz.status.widget.phone.PhoneLowBatteryAlertPolicy;
 import dezz.status.widget.phone.PhoneNotificationFilter;
 import dezz.status.widget.phone.PhoneStatusBarPolicy;
@@ -128,6 +129,14 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     private NestedScrollView connectionJournalScroll;
     private float connectionJournalLastTouchY;
     private final Handler diagnosticsHandler = new Handler(Looper.getMainLooper());
+    private final PhoneJournalUiGate journalUi = new PhoneJournalUiGate();
+    private final java.util.concurrent.ThreadPoolExecutor journalWorker =
+            new java.util.concurrent.ThreadPoolExecutor(1, 1, 30L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<>(1), task -> {
+                        Thread thread = new Thread(task, "phone-settings-journal");
+                        thread.setDaemon(true); return thread;
+                    });
     private boolean diagnosticsPolling;
     private final Runnable diagnosticsPoll = new Runnable() {
         @Override public void run() {
@@ -206,6 +215,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     protected void onResume() {
         super.onResume();
         if (preferences == null) return;
+        journalUi.resume();
         reloadSprutCatalog();
         refreshDeviceSummary();
         refreshSprutSummary();
@@ -217,6 +227,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
 
     @Override
     protected void onPause() {
+        journalUi.pause();
         diagnosticsPolling = false;
         diagnosticsHandler.removeCallbacks(diagnosticsPoll);
         super.onPause();
@@ -224,6 +235,8 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
 
     @Override
     protected void onDestroy() {
+        journalUi.close();
+        journalWorker.shutdownNow();
         if (isFinishing()) {
             WidgetService service = WidgetService.getInstance();
             if (service != null) service.cancelPhoneLeEnrollment();
@@ -1278,17 +1291,46 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                     getString(R.string.phone_diag_last_error), lastError));
         }
         diagnostics.setText(result);
-        refreshConnectionJournal();
+        requestConnectionJournalRefresh();
     }
 
     private void refreshConnectionJournal() {
+        journalUi.forceRead();
+        requestConnectionJournalRefresh();
+    }
+
+    private void requestConnectionJournalRefresh() {
         if (connectionJournal == null) return;
+        PhoneJournalUiGate.Ticket ticket = journalUi.beginRead(PhoneConnectionJournal.revision());
+        if (ticket == null) return;
+        try {
+            journalWorker.execute(() -> {
+                String text = null;
+                try { text = PhoneConnectionJournal.tailText(500); }
+                catch (RuntimeException error) {
+                    PhoneConnectionJournal.append("journal-read", "read failed: " + error.getClass().getSimpleName());
+                }
+                final String loaded = text;
+                diagnosticsHandler.post(() -> {
+                    boolean accepted = journalUi.finishRead(ticket, loaded != null);
+                    if (accepted && !isFinishing() && !isDestroyed()) renderConnectionJournal(loaded, ticket);
+                    // A clear/resume during IO invalidates the old result; admit one fresh read.
+                    if (!accepted && loaded != null && journalUi.isActive() && !isFinishing() && !isDestroyed()) {
+                        requestConnectionJournalRefresh();
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+            journalUi.finishRead(ticket, false);
+        }
+    }
+
+    private void renderConnectionJournal(@NonNull String text, PhoneJournalUiGate.Ticket ticket) {
         boolean followLatest = connectionJournalScroll == null
                 || connectionJournalScroll.getChildCount() == 0
                 || connectionJournalScroll.getScrollY()
                 + connectionJournalScroll.getHeight()
                 >= connectionJournalScroll.getChildAt(0).getHeight() - dp(24);
-        String text = PhoneConnectionJournal.tailText(500);
         String rendered = text.isEmpty()
                 ? "Журнал пока пуст — события появятся при следующем подключении."
                 : text;
@@ -1298,7 +1340,11 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
             // fullScroll(FOCUS_DOWN) requests focus for a descendant. On the ECARX Android 9
             // build that focus request also makes the outer settings NestedScrollView reveal the
             // journal every 500 ms. Move only this viewport instead; the page keeps its position.
-            connectionJournalScroll.post(this::scrollConnectionJournalToBottomWithoutFocus);
+            connectionJournalScroll.post(() -> {
+                if (journalUi.isCurrent(ticket) && !isFinishing() && !isDestroyed()) {
+                    scrollConnectionJournalToBottomWithoutFocus();
+                }
+            });
         }
     }
 
@@ -1350,23 +1396,68 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     }
 
     private void clearConnectionJournal() {
+        journalUi.invalidate();
         PhoneConnectionJournal.clear();
+        if (connectionJournal != null) connectionJournal.setText("Журнал подключения очищен");
         refreshConnectionJournal();
         Toast.makeText(this, "Журнал подключения очищен", Toast.LENGTH_SHORT).show();
     }
 
     private void exportConnectionJournal() {
-        String text = PhoneConnectionJournal.tailText(1_600) + "\n\n"
-                + PhoneConnectionJournal.writerState() + "\n\n"
-                + PhoneConnectionJournal.incidentText();
+        PhoneJournalUiGate.Ticket ticket = journalUi.beginExport();
+        if (ticket == null) return;
+        try {
+            journalWorker.execute(() -> {
+                JournalExport result;
+                try { result = prepareConnectionJournalExport(); }
+                catch (RuntimeException error) {
+                    PhoneConnectionJournal.append("journal-export", "prepare failed: " + error.getClass().getSimpleName());
+                    result = new JournalExport(null, "", "Не удалось подготовить журнал");
+                }
+                final JournalExport prepared = result;
+                diagnosticsHandler.post(() -> {
+                    if (!journalUi.finishExport(ticket) || isFinishing() || isDestroyed()) return;
+                    if (prepared.share == null) {
+                        Toast.makeText(this, prepared.error, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Intent share = prepared.share;
+                    try {
+                        startActivity(Intent.createChooser(share, "Экспортировать журнал через…"));
+                        PhoneConnectionJournal.append("journal-export", "system chooser opened file=" + prepared.fileName);
+                    } catch (RuntimeException error) {
+                        PhoneConnectionJournal.append("journal-export", "chooser failed: " + error.getClass().getSimpleName());
+                        Toast.makeText(this, "Нет приложения для экспорта журнала", Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException unavailable) {
+            journalUi.finishExport(ticket);
+            Toast.makeText(this, "Не удалось подготовить журнал", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static final class JournalExport {
+        final Intent share;
+        final String fileName, error;
+        JournalExport(Intent share, String fileName, String error) {
+            this.share = share; this.fileName = fileName; this.error = error;
+        }
+    }
+
+    /** Tail, incident disk reads, file creation and provider/ClipData queries stay off MAIN. */
+    private JournalExport prepareConnectionJournalExport() {
+        String tail = PhoneConnectionJournal.tailText(1_600);
+        String incidents = PhoneConnectionJournal.incidentText();
+        // Read counters only after both sources, so this export includes its own read failures.
+        String state = PhoneConnectionJournal.writerState();
+        String text = tail + "\n\n" + state + "\n\n" + incidents;
         if (text.isEmpty()) {
-            Toast.makeText(this, "Журнал подключения пуст", Toast.LENGTH_SHORT).show();
-            return;
+            return new JournalExport(null, "", "Журнал подключения пуст");
         }
         File exported = createConnectionJournalShareFile(text);
         if (exported == null) {
-            Toast.makeText(this, "Не удалось подготовить журнал", Toast.LENGTH_LONG).show();
-            return;
+            return new JournalExport(null, "", "Не удалось подготовить журнал");
         }
         Uri contentUri;
         try {
@@ -1375,8 +1466,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         } catch (RuntimeException error) {
             PhoneConnectionJournal.append("journal-export",
                     "FileProvider failed: " + error.getClass().getSimpleName());
-            Toast.makeText(this, "Не удалось подготовить журнал", Toast.LENGTH_LONG).show();
-            return;
+            return new JournalExport(null, "", "Не удалось подготовить журнал");
         }
         Intent share = new Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
@@ -1386,16 +1476,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         share.setClipData(ClipData.newUri(
                 getContentResolver(), exported.getName(), contentUri));
         share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(Intent.createChooser(share, "Экспортировать журнал через…"));
-            PhoneConnectionJournal.append("journal-export",
-                    "system chooser opened file=" + exported.getName());
-        } catch (RuntimeException error) {
-            PhoneConnectionJournal.append("journal-export",
-                    "chooser failed: " + error.getClass().getSimpleName());
-            Toast.makeText(this, "Нет приложения для экспорта журнала",
-                    Toast.LENGTH_LONG).show();
-        }
+        return new JournalExport(share, exported.getName(), "");
     }
 
     @Nullable

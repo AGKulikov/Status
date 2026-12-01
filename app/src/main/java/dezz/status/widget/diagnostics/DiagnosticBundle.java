@@ -38,7 +38,7 @@ public final class DiagnosticBundle {
                     .put("system_process_observer", SystemProcessDiagnostics.state())
                     .put("music_wave_observer", MusicWaveDiagnostics.state())
                     .put("expanded_capture", PrivilegedActionCollector.state())
-                    .put("phone_writer", PhoneConnectionJournal.writerState()).put("recorder_active", ActionRecorder.isRecording())
+                    .put("recorder_active", ActionRecorder.isRecording())
                     .put("read_logs_granted", granted(context, "android.permission.READ_LOGS"))
                     .put("dump_granted", granted(context, "android.permission.DUMP"))
                     .put("limits", "bounded tails; old events rotate; disabled debug cannot be reconstructed; no raw system logcat")
@@ -56,7 +56,9 @@ public final class DiagnosticBundle {
                     entry.put("state", bytes.length == 0 ? "empty" : "present").put("bytes", bytes.length)
                             .put("sha256", digest(bytes)).put("source_bytes", snapshot.sourceBytes)
                             .put("partial_tail_bytes_skipped", snapshot.partialTailBytes).put("truncated", snapshot.truncated)
-                            .put("modified_wall_ms", source.lastModified()).put("malformed_complete_lines", malformedLines(snapshot.text));
+                            .put("modified_wall_ms", source.lastModified())
+                            .put("malformed_complete_lines", DiagnosticRecordFormat.malformedLines(snapshot.text))
+                            .put("malformed_lines_preserved_redacted", true);
                 } catch (Exception failure) { entry.put("state", "read_failed").put("error", CausalDiagnostics.failure(failure)); }
                 channels.put(entry);
             }
@@ -72,6 +74,11 @@ public final class DiagnosticBundle {
             add(zip, channels, "observations.txt", DiagnosticJournal.isEnabled() ? CausalDiagnostics.snapshot() : "debug_disabled\n");
             add(zip, channels, "phone.txt", PhoneConnectionJournal.tailText(1600));
             add(zip, channels, "phone-incidents.txt", PhoneConnectionJournal.incidentText());
+            // Reads/merge can discover damaged or duplicate records. Capture their counters
+            // after both phone exports, not before the evidence which raised them was read.
+            manifest.put("phone_writer", PhoneConnectionJournal.writerState())
+                    .put("phone_writer_capture_stage", "after_phone_channels; snapshot_not_atomic")
+                    .put("phone_writer_elapsed_ms", SystemClock.elapsedRealtime());
             add(zip, channels, "actions-tail.txt", "Limit: last 64000 characters; latest RECORDED action session, possibly historical; not necessarily current process. Check timestamps.\n" + ActionRecorder.latestTimeline(64000));
             manifest.put("channels", channels);
             put(zip, "manifest.json", manifest.toString(2).getBytes(StandardCharsets.UTF_8));
@@ -81,16 +88,6 @@ public final class DiagnosticBundle {
             DiagnosticJournal.warn("diagnostic-export", "failed error=" + CausalDiagnostics.failure(failure));
             return null;
         }
-    }
-    private static int malformedLines(String text) {
-        int count=0;
-        for(String line:text.split("\n")) {
-            if(line.isEmpty())continue;
-            String[] fields=line.split("\t",5);
-            try { if(fields.length!=5)count++;else {Long.parseLong(fields[0]);Long.parseLong(fields[1]);DiagnosticJournal.Level.valueOf(fields[2]);} }
-            catch(RuntimeException invalid){count++;}
-        }
-        return count;
     }
     static String redactLines(String text) {
         StringBuilder safe = new StringBuilder();

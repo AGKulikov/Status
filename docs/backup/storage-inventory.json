@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "c4d3ffc121a0a69ba21094abe2987f889926505c",
-  "scope": "3.4.0 file manager owners reviewed in FULL_BACKUP_CONTRACT_RU.md; complete CE prefs plus rewrapped v1 encrypted Yandex session. User-selected files/cloud and system SAF grants are not app-owned backup data. Runtime/device restore remains separate.",
+  "scope": "3.6.2 diagnostic boundary repair, passive preference write tracing, async phone journal UI and defaults395 reviewed in FULL_BACKUP_CONTRACT_RU.md. Existing persistent roots/settings/restore policies unchanged. Runtime/device restore remains separate.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -277,7 +277,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "92fe5394bb4a0036342485b8c2ed693bce9f6ee270eaae8264513953b650f00c",
+      "sha256": "e5ac0e84e7360aed25d5f6a28694b045335424e9d311fc9181a5807aa3881ceb",
       "access_kinds": [
         "files"
       ]
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "a845e972f89bddb32ba00ea64a90c9f6dc5b3886615147e8856e22a1fd6f6b2b",
+      "sha256": "791f7f43eb358a0016e16969d3fe6452603b0522c15f0291b2dde1013e6fae76",
       "access_kinds": [
         "files"
       ]
@@ -401,7 +401,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupPreferences.java": {
-      "sha256": "d3653118908ab182d7ee87470ab5906f0de8a4c4a13e6d2db78bcb32994803f6",
+      "sha256": "58c2f74324213c1a6fed94df799671d1af6f716f46473af673952d0c88484fc0",
       "access_kinds": [
         "preferences"
       ]
@@ -462,7 +462,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java": {
-      "sha256": "6e91685a2b6559974cb99f15eaba1b171e12c6af076b515533aa5b421e616b33",
+      "sha256": "17ceb4e0e719eff45561f84d01a81b6f3c85ae0dcf7d8ee1e44073e45da1cd18",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "67d3e7d6d8ff8651e1229f313e20f52cba20ba7855c94b32f88293272ce704ad",
+      "sha256": "0c105dc3dc079c5c6872020e1089ae6d81e9fc29a39f56131b9f3c8004a1cc2f",
       "access_kinds": [
         "files"
       ]
@@ -602,7 +602,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java": {
-      "sha256": "fb4d82573b6df73cc7f2210c743d7447f0c654da8c808355f5dcea6dae77eaba",
+      "sha256": "77e6e445a85e8a852dcfce2533d8e23b990b6abb878af634dc5b6d6e928d6ce9",
       "access_kinds": [
         "files"
       ]
@@ -828,6 +828,12 @@
       "access_kinds": [
         "files",
         "keystore"
+      ]
+    },
+    "app/src/main/java/dezz/status/widget/diagnostics/CompleteJournalFile.java": {
+      "sha256": "faf3754779492037da1113e69ed3ab29052616d532459096aefa1b6be364826d",
+      "access_kinds": [
+        "files"
       ]
     }
   },

@@ -115,6 +115,46 @@ STUBS = {
           check(!Files.readString(pinned).contains("disabled-operation"));
           DiagnosticJournal.clear();check(!Files.exists(pinned));
         }
+        static void tornFilesAreRepairedBeforeEveryChannelAppend()throws Exception{
+          DiagnosticJournal.initialize(context,true);check(DiagnosticJournal.awaitPendingWrites());
+          Path directory=context.getFilesDir().toPath().resolve("diagnostics");
+          String complete="1\t2\tINFO\tfixture\tsession=old, keep-me\n";
+          String torn="3\t4\tINFO\tinterrupted";
+          for(String name:new String[]{"journal.log","operations.log","incidents.log","anr.log"})
+            Files.writeString(directory.resolve(name),complete+torn);
+          DiagnosticJournal.info("launcher-navigation","new-operation");
+          DiagnosticJournal.recordIncident("incident-state","new-incident");
+          DiagnosticJournal.warn("external-anr","new-anr");
+          check(DiagnosticJournal.awaitPendingWrites());
+          for(String name:new String[]{"journal.log","operations.log","incidents.log","anr.log"}){
+            String text=Files.readString(directory.resolve(name));
+            check(text.startsWith(complete));check(!text.contains(torn));
+            check(DiagnosticRecordFormat.malformedLines(text)==0);
+          }
+          check(DiagnosticJournal.queueState().contains("repaired_tails=4"));
+          check(DiagnosticJournal.queueState().contains("partial_tail_bytes_discarded="+(torn.length()*4)));
+          check(DiagnosticJournal.queueState().contains("tail_repair_failures=0"));
+        }
+        static void joinedLegacyHeadersAreSkippedAndCountedByReader()throws Exception{
+          DiagnosticJournal.initialize(context,true);check(DiagnosticJournal.awaitPendingWrites());
+          Path file=context.getFilesDir().toPath().resolve("diagnostics/journal.log");
+          String joined="3\t4\tINFO\tinterrupted5\t6\tINFO\tnew-header\tfalse-attribution\n";
+          Files.writeString(file,"1\t2\tINFO\tfixture\tvalid-before\n"+joined+
+              "7\t8\tWARN\tfixture\tvalid-after\n9\t10\tINFO\tpartial");
+          String text=DiagnosticJournal.tailText(100);
+          check(text.contains("valid-before")&&text.contains("valid-after"));
+          check(!text.contains("false-attribution")&&!text.contains("partial"));
+          check(DiagnosticJournal.queueState().contains("malformed_read_observations=1"));
+        }
+        static void failedBoundedRepairDoesNotAppendIntoUnknownTail()throws Exception{
+          DiagnosticJournal.initialize(context,true);check(DiagnosticJournal.awaitPendingWrites());
+          Path file=context.getFilesDir().toPath().resolve("diagnostics/journal.log");
+          String corrupt="x".repeat(70000);Files.writeString(file,corrupt);
+          DiagnosticJournal.info("fixture","must-not-glue");check(DiagnosticJournal.awaitPendingWrites());
+          check(Files.readString(file).equals(corrupt));
+          check(DiagnosticJournal.queueState().contains("tail_repair_failures=1"));
+          check(DiagnosticJournal.queueState().contains("disk_failures=1"));
+        }
         public static void main(String[] a)throws Exception{
           context=new android.content.Context(new File(a[1]));
           JournalReplay.class.getDeclaredMethod(a[0]).invoke(null);
@@ -145,7 +185,9 @@ class JournalAsyncTest(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text)
             sources.append(str(target))
-        sources.extend(str(ROOT / "app/src/main/java/dezz/status/widget/diagnostics" / name) for name in ("DiagnosticJournal.java","DiagnosticWriteQueue.java","DiagnosticFileSnapshot.java"))
+        sources.extend(str(ROOT / "app/src/main/java/dezz/status/widget/diagnostics" / name) for name in (
+            "DiagnosticJournal.java", "DiagnosticWriteQueue.java", "DiagnosticFileSnapshot.java",
+            "CompleteJournalFile.java", "DiagnosticRecordFormat.java"))
         compiler = [shutil.which("javac")] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
         subprocess.run([*compiler, "-d", str(cls.root), *sources], check=True, capture_output=True)
 
@@ -162,7 +204,9 @@ class JournalAsyncTest(unittest.TestCase):
 
 for case in ("normalProducersNeverWaitForDisk", "queueIsBoundedAndReportsLoss",
              "clearAndDisableFenceQueuedWrites", "orderAndPrivacySurviveAsyncExport",
-             "crashStillPersistsWhenDebugDisabled", "operationHistorySurvivesNoiseAndRespectsClear"):
+             "crashStillPersistsWhenDebugDisabled", "operationHistorySurvivesNoiseAndRespectsClear",
+             "tornFilesAreRepairedBeforeEveryChannelAppend", "joinedLegacyHeadersAreSkippedAndCountedByReader",
+             "failedBoundedRepairDoesNotAppendIntoUnknownTail"):
     setattr(JournalAsyncTest, "test_" + case, lambda self, name=case: self.replay(name))
 
 
