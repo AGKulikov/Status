@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [01.12.2026 — полевые логи 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md): 36,334 с от первой попытки GATT до доставки ANCS, включая восстановление после 133; преждевременное fresh-CONNECTING recovery, неточный action; Sprut proof limit, Navigator provider-timeout и положительные результаты целостности/стека. Исследование без нового runtime/APK, FIELD OPEN.
+
 - [01.12.2026 — целостность диагностики 3.6.2](diagnostics/DIAGNOSTICS_INTEGRITY_3_6_2_RU.md): границы строк и merge, приоритет framework writer, пассивные prefs-наблюдения, асинхронный телефонный экран/экспорт. SOURCE/TEST/APK/PUBLISH PASS: 2482 Android / 326 Python, readback подтверждён; FIELD OPEN.
 
 - [01.12.2026 — первые полевые логи 3.6.1](diagnostics/ANCS_FIRST_FIELD_3_6_1_2026_12_01_RU.md): два успешных ANCS READY, startup-задержки атрибутов, main/fsync 3414 мс и подтверждённые пробелы framing/стека. Наблюдение не закрывает GATE-061/096; исправления журнала выпущены в [3.6.2](releases/3.6.2/README_RU.md), причина fsync остаётся OPEN.
