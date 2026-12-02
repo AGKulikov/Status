@@ -118,18 +118,16 @@ public class PhoneConnectionJournalIncidentTest {
     }
 
     @Test public void storageRuntimeFailureReleasesWriterAndCaptureRemainsFailOpen() throws Exception {
-        Context unavailable = new ContextWrapper(context) {
-            @Override public Context getApplicationContext() { return this; }
-            @Override public File getFilesDir() { throw new IllegalStateException("fixture-storage"); }
-        };
-        PhoneConnectionJournal.initialize(unavailable);
+        PhoneConnectionJournal.initialize(unavailableStorage());
         try {
+            String beforeWrite = PhoneConnectionJournal.writerState();
             PhoneConnectionJournal.captureIncident("storage-unavailable");
             flush();
-            assertTrue(PhoneConnectionJournal.writerState().contains("incident_writer_scheduled=false"));
-            assertTrue(PhoneConnectionJournal.writerState().contains("incident_write_failures=1"));
+            String afterWrite = PhoneConnectionJournal.writerState();
+            assertTrue(afterWrite, afterWrite.contains("incident_writer_scheduled=false"));
+            assertCounterIncrement("incident_write_failures", beforeWrite, afterWrite);
             PhoneConnectionJournal.captureIncident(null);
-            assertTrue(PhoneConnectionJournal.writerState().contains("incident_capture_failures=1"));
+            assertCounterIncrement("incident_capture_failures", afterWrite, PhoneConnectionJournal.writerState());
         } finally { PhoneConnectionJournal.initialize(context); }
         PhoneConnectionJournal.clear();
         PhoneConnectionJournal.append("ancs", "writer-recovered");
@@ -138,6 +136,31 @@ public class PhoneConnectionJournalIncidentTest {
         String persisted = new String(Files.readAllBytes(incidentFile().toPath()), StandardCharsets.UTF_8);
         assertTrue(persisted.contains("writer-recovered"));
         assertTrue(PhoneConnectionJournal.writerState().contains("incident_pending=false"));
+    }
+
+    @Test public void repeatedStorageFailureAdvancesLifetimeCounterFromNonzeroBaseline() throws Exception {
+        PhoneConnectionJournal.initialize(unavailableStorage());
+        try {
+            String before = PhoneConnectionJournal.writerState();
+            PhoneConnectionJournal.captureIncident("first-storage-failure");
+            flush();
+            String first = PhoneConnectionJournal.writerState();
+            assertCounterIncrement("incident_write_failures", before, first);
+            assertTrue(first, counter(first, "incident_write_failures") > 0);
+            assertTrue(first, first.contains("incident_writer_scheduled=false"));
+
+            // The writer counter is process-lifetime state: no clear/reset between failures.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(31));
+            PhoneConnectionJournal.captureIncident("second-storage-failure");
+            flush();
+            String second = PhoneConnectionJournal.writerState();
+            assertCounterIncrement("incident_write_failures", first, second);
+            assertTrue(second, second.contains("incident_writer_scheduled=false"));
+        } finally {
+            PhoneConnectionJournal.initialize(context);
+            PhoneConnectionJournal.clear();
+            flush();
+        }
     }
 
     @Test public void ordinaryWriterRepairsTornPreviousProcessTailBeforeAppend() throws Exception {
@@ -197,6 +220,22 @@ public class PhoneConnectionJournalIncidentTest {
 
     private File phoneFile() { return new File(context.getFilesDir(), "diagnostics/phone-connection.log"); }
     private File incidentFile() { return new File(context.getFilesDir(), "diagnostics/phone-connection-incidents.log"); }
+    private Context unavailableStorage() {
+        return new ContextWrapper(context) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public File getFilesDir() { throw new IllegalStateException("fixture-storage"); }
+        };
+    }
+    private static long counter(String state, String name) {
+        java.util.regex.Matcher value = java.util.regex.Pattern.compile(
+                "(?:^|,\\s*)" + java.util.regex.Pattern.quote(name) + "=([0-9]+)(?=,|$)").matcher(state);
+        assertTrue("Missing numeric counter " + name + " in " + state, value.find());
+        return Long.parseLong(value.group(1));
+    }
+    private static void assertCounterIncrement(String name, String before, String after) {
+        assertEquals(name + " before={" + before + "} after={" + after + "}",
+                counter(before, name) + 1, counter(after, name));
+    }
     private static ExecutorService executor(String name) throws Exception {
         Field field = PhoneConnectionJournal.class.getDeclaredField(name); field.setAccessible(true);
         return (ExecutorService) field.get(null);

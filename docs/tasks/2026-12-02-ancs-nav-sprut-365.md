@@ -55,3 +55,14 @@ Storage review: три изменённых владельца проверен�
 обновлены только их fingerprints. Постоянные roots/defaults/adapters не изменены.
 Физическая установка, backup/restore, внешние GATT/DNS причины, карты/табличка
 и длительности холодного старта остаются FIELD OPEN.
+
+
+## Первый Android CI и точность проверки журнала
+
+CI46820838057: compilation PASS,2595 Android tests/1failure/0errors/0skips.
+[Отдельный разбор и исправление теста](2026-12-02-365-phone-incident-test.md)
+фиксирует неизвестное фактическое значение failed counter, unchanged runtime
+и воспроизведённый дефект абсолютного process-lifetime assertion. Тест заменён
+на точный численный прирост1 и дополнен ненулевым baseline; runtime не менялся.
+Root и independent review PASS. Этот failed run не является основанием публикации;
+последующий полный CI обязан пройти на новом точном source SHA/tree.
