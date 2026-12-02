@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [02.12.2026 — FIELD3.6.4](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md): свежий post-update ANCS отказ, два cold READY, DNS-задержки SprutHub, replay/ошибка временных меток Navigator и неизвестный физический показ карты/карточки. FIELD PARTIAL.
+
 - [02.12.2026 — полевые логи3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md): успешное восстановление ANCS, задержка DS, Sprut KDF/parser retries, потеря ранних Navigator событий и ограничения pixel evidence. [Кандидат3.6.4](tasks/2026-12-02-ancs-nav-sprut-364.md), FIELD OPEN.
 
 - [01.12.2026 — полевые логи 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md): 36,334 с от первой попытки GATT до доставки ANCS, включая восстановление после 133; преждевременное fresh-CONNECTING recovery, неточный action; Sprut proof limit, Navigator provider-timeout и положительные результаты целостности/стека. Исследование без нового runtime/APK, FIELD OPEN.

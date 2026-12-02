@@ -25,6 +25,8 @@ Navigator — ограниченный replay ранних событий и с�
 первый KDF. Ускорение и физический показ таблички/карт на KX11 не подтверждаются
 успехом CI; FIELD остаётся OPEN.
 
+[Новые полевые логи3.6.4](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md): FIELD PARTIAL; post-update ANCS отказ, DNS-задержки и неполная наблюдаемость карты сохраняются.
+
 ## Рабочая ветка
 
 `release/natro-3.6.4`. [Состав и итог задачи](docs/tasks/2026-12-02-ancs-nav-sprut-364.md).

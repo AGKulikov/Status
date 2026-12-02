@@ -6746,3 +6746,22 @@ PUBLISH PASS; FIELD не закрывается.
 за успешный; полный CI с pinned окружением выполнил345 Python без пропусков.
 Архивные исходники, прежние доказательства и FIELD GATE-058/060/061/096,
 аппаратные проверки карт и полного backup/restore остаются неизменными.
+
+
+## 02.12.2026 — FIELD3.6.4: post-update ANCS, DNS и startup diagnostics
+
+По новому архиву c19998b619864a61dec4874152f2879a22cd55bc2ff3d936c4cd801ac9b0082b
+зафиксирован FIELD PARTIAL существующих ANCS-003/006/013/015, DIAG-001…004/007/008/009,
+NATRO-031, NAV-004/005/011/019/020/021, CARD-017/018/026; новых ID и замены требований нет.
+[Полный разбор](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md).
+После установки ANCS не достиг READY до shutdown (~69,5s с первого connect), status133
+пришёл через30s; 8s timers срабатывали, owner/reassert политика увеличивала общий срок.
+Два coldboot достигли READY за9,531/9,910s от phone session; NS→UI5,261/1,239/0,350s.
+Latest Sprut ONLINE через53,547s от первой попытки, включая40,078s трёх DNS failures;
+успешная попытка4,043s. Nav окно через14,253/12,139s от dispatch; replay работает,
+но source ordering elapsed-before-stack/uptime-after-stack может отвергать записи.
+Конкретные7rejected и физическое содержимое карт/карточки этим не объяснены.
+Новых Natro crash/main-stall не доказано; свежие phone-incidents1998 не списываются на старую версию.
+SOURCE/TEST/APK/PUBLISH выпуска3.6.4 прежние, runtime не менялся. GATE-061/096 и
+полные физические gates остаются OPEN. Следующий шаг — recovery после установки,
+согласование startup timestamps/reject причин, DNS readiness и consumer-диагностика карточки.

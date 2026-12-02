@@ -118,3 +118,8 @@ SUCCESS:2560 Android/345 Python,0 failures/errors/skipped. Это полный �
 Release465849298/tag natro-v3.6.4 опубликован02.12.2026 в08:18:49МСК;
 анонимный latest/updater readback08:19:29МСК выбрал3.6.4 для обоих приложений
 и проверил точные APK/подписи. FIELD сохраняется OPEN.
+
+
+## Полевой результат02.12.2026
+
+[Новый разбор](../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md): FIELD PARTIAL. После установки ANCS не достиг READY до shutdown; два следующих coldboot успешны. Sprut восстанавливается после DNS; Navigator replay работает, но выявлен конфликт меток времени, физическая карта/карточка не подтверждена. Полные FIELD gates остаются OPEN; runtime и выпущенные APK не изменены.

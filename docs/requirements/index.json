@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d6efcce660a6c8034888ad2fc6ee11da30d61144659a0cb26b0015f81dda0c4b",
+  "ledger_sha256": "6f7c49aac9eacadaad1ac86623723dd7c501e8fec8bf1052fae301d94e499b39",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4918,9 +4918,19 @@
     {
       "key": "S307",
       "start": 6717,
-      "end": 6748,
+      "end": 6750,
       "level": 2,
       "title": "02.12.2026 — выпуск3.6.4: SOURCE/TEST/APK/PUBLISH подтверждены, FIELD открыт",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S308",
+      "start": 6751,
+      "end": 6767,
+      "level": 2,
+      "title": "02.12.2026 — FIELD3.6.4: post-update ANCS, DNS и startup diagnostics",
       "parents": [
         "S000"
       ]

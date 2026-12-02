@@ -104,3 +104,8 @@ Collector позже20с, потеря log buffer, переполнение boun
 [Полевые факты3.6.3](../../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md),
 [состав и критерии](../../tasks/2026-12-02-ancs-nav-sprut-364.md),
 [исправление таблички](../../tasks/2026-12-02-364-blue-card.md).
+
+
+## Полевой результат02.12.2026
+
+[Новый разбор](../../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md): FIELD PARTIAL. После установки ANCS не достиг READY до shutdown; два следующих coldboot успешны. Sprut восстанавливается после DNS; Navigator replay работает, но выявлен конфликт меток времени, физическая карта/карточка не подтверждена. Полные FIELD gates остаются OPEN; runtime и выпущенные APK не изменены.
