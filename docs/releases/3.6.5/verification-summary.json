@@ -1,0 +1,35 @@
+{
+  "sourceCommit": "dcf17df9e51081f3e5c6fcfbb426a71f507f2726",
+  "sourceTree": "6b35b7cd011e0a116d3a97c74cd847250dc8699d",
+  "orchestratorCommit": "5df0deb7675e018a2dddcedab714ccc76228fc8f",
+  "buildRunId": 46822285374,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/46822285374",
+  "androidTests": {
+    "tests": 2596,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 350,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonEvidenceSha256": "f7f016c49f9d9c71845d4dd81c63041881f38e804b54711dafa7984750b214bc",
+  "releaseApks": [
+    "Natro-3.6.5-signed.apk",
+    "Navigator-30.3.0-Natro-3.6.5-signed.apk"
+  ],
+  "natroSignedSha256": "4a36b4273af2a3e0d3560eaa664bd1e1c2747b47dbc96c909f2ce41d1536cbd3",
+  "navigatorSignedSha256": "fe7b6d7777b0d0edc99cd8aded7b22bf303a57f1b00d342685842ae0dd10a99b",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "helperVersion": 71,
+  "helperChanged": false,
+  "navigatorChanged": true,
+  "releaseComposition": "Natro and Navigator",
+  "natroBuildStagedIndependently": true,
+  "installOverNatroVersion": "3.6.4",
+  "installOverNavigatorVersion": "30.3.0 Natro 3.6.4",
+  "physicalKx11Verification": "pending"
+}
