@@ -1,6 +1,10 @@
-> **Natro 3.4.9 опубликована в stable/latest.** Единый раздел обновлений: одна общая проверка и по одной кнопке обновления Natro, Навигатора и Музыки. Все три канала опубликованы и проверены обратным скачиванием. Актуальная ветка: [release/natro-3.4.9](https://github.com/AGKulikov/Status/tree/release/natro-3.4.9). [Выпуск и проверки](https://github.com/AGKulikov/Status/blob/release/natro-3.4.9/docs/releases/3.4.9/README_RU.md). SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+> **Актуальный выпуск — Natro 3.6.4 и Навигатор 30.3.0 Natro 3.6.4, опубликованы в stable/latest.**
+> [APK и исходники](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.4) · [ветка `release/natro-3.6.4`](https://github.com/AGKulikov/Status/tree/release/natro-3.6.4) · [состав, совместимость и проверки](https://github.com/AGKulikov/Status/blob/release/natro-3.6.4/docs/releases/3.6.4/README_RU.md).
+> Исходный коммит APK: `335cd96190a70e1024409325bf6bf5b9e571be57`. [Полный CI](https://github.com/AGKulikov/Status/actions/runs/46814424178): 2560 Android-тестов и 345 Python-тестов, без ошибок и пропусков. [Публикация и публичное скачивание](https://github.com/AGKulikov/Status/actions/runs/46815943486) проверены.
+> Оба APK имеют прежнюю подпись; совместимость обновления поверх пары 3.6.3 проверена по метаданным. Helper 71 остаётся прежним. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+> Исходники в `main` исторические. Актуальная разработка и отчёты находятся в указанной ветке; описание 3.4.8 ниже сохранено как история.
 
-# Natro — актуальная разработка
+# Natro — история выпуска 3.4.8
 
 **Natro 3.4.8 опубликован в stable/latest 14 ноября 2026 года.** Для расширенного журнала Музыки также нужен мод Яндекс Музыки Natro 4, переданный владельцу отдельно.
 
