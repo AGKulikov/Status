@@ -64,3 +64,20 @@ Android/Python suite остаётся за следующим CI; локальн
 Два независимых read-only review PASS: numeric boundaries и exact delta не
 ослаблены; cooldown/flush/ненулевой baseline проверены; runtime unchanged.
 Конкретных blockers перед следующим полным CI не найдено.
+
+## Общий выпуск3.6.5
+
+Локальные предварительные статусы выше сохранены как история.
+[Общий протокол](../releases/3.6.5/README_RU.md) подтверждает SOURCE PASS,
+TEST PASS, APK PASS, PUBLISH PASS на runtime
+`dcf17df9e51081f3e5c6fcfbb426a71f507f2726` (build46822285374).
+FIELD и указанные в этой задаче внешние/физические ограничения остаются OPEN.
+
+В полном CI46822285374 все10 PhoneConnectionJournalIncidentTest прошли без
+failures/errors/skips; весь прогон2596 Android/350 Python PASS. Это закрывает
+выполнение усиленной числовой regression, не восстанавливая неизвестный counter
+первого run46820838057. [CI evidence](../releases/3.6.5/ci-verification.json).
+
+[Полный CI46822285374](https://github.com/AGKulikov/Status/actions/runs/46822285374) ·
+[Публикация46824247996](https://github.com/AGKulikov/Status/actions/runs/46824247996) ·
+[Анонимный readback](../releases/3.6.5/public-channel-verification.json).

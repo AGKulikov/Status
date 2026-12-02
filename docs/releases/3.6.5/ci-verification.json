@@ -1,0 +1,43 @@
+{
+  "run": 46822285374,
+  "job": 143258702767,
+  "source": "dcf17df9e51081f3e5c6fcfbb426a71f507f2726",
+  "tree": "6b35b7cd011e0a116d3a97c74cd847250dc8699d",
+  "orchestration": "5df0deb7675e018a2dddcedab714ccc76228fc8f",
+  "artifact": 15576221746,
+  "artifactSha256": "24b2acc74d0f94c1b81ab8f5f3fd8114045266621d4cf1c7c811788c44d658d3",
+  "suites": 501,
+  "androidTotals": {
+    "tests": 2596,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "focused": [
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-02T06:10:59.616Z",
+      "hostname": "runnervm9f4oe",
+      "time": "0.116"
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneConnectionJournalIncidentTest",
+      "tests": "10",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-02T06:11:31.442Z",
+      "hostname": "runnervm9f4oe",
+      "time": "0.514"
+    }
+  ],
+  "pythonFromJobLog": {
+    "tests": 350,
+    "outcome": "OK",
+    "durationSeconds": 118.606
+  }
+}

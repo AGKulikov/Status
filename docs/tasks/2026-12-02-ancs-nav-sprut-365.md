@@ -66,3 +66,33 @@ CI46820838057: compilation PASS,2595 Android tests/1failure/0errors/0skips.
 на точный численный прирост1 и дополнен ненулевым baseline; runtime не менялся.
 Root и independent review PASS. Этот failed run не является основанием публикации;
 последующий полный CI обязан пройти на новом точном source SHA/tree.
+
+## 02.12.2026 — выпуск и границы приёмки
+
+SOURCE PASS: опубликованный runtime `dcf17df9e51081f3e5c6fcfbb426a71f507f2726`,
+tree `6b35b7cd011e0a116d3a97c74cd847250dc8699d`.
+Полный TEST PASS: build46822285374,
+orchestration `5df0deb7675e018a2dddcedab714ccc76228fc8f`,
+2596 Android/350 Python,
+failures=0, errors=0, skipped=0.
+APK PASS: стабильная подпись/v2/v3/API28/zipalign16KiB,
+metadata install-over3.6.4, отдельный packaging baseline Navigator3.5.8.
+PUBLISH PASS: run46824247996, release465897529,
+публичный readback PASS: latest и выбор updater указывают на пару3.6.5.
+[Протокол с hashes/отчётами](../releases/3.6.5/README_RU.md).
+Профильные тесты входят в полный состав, повторно к CI не прибавляются.
+
+| Область | Итог реализации / проверки | Остаток |
+|---|---|---|
+| ANCS-001/002/003/006/012/013/014/015; DIAG008/009 | Первый поздний133 в WAIT_SYSTEM_CONNECTION→один существующий same-owner retry; timer/stale/owner/drain проверки, adapter replay | GATE-061/096, внешние133, post-update connect без reboot, штатный Bluetooth FIELD OPEN |
+| NAV/DIAG startup | Stack→uptime→elapsed, strict decoder и bounded reject reasons; production producer/decoder, mutation и lifecycle проверки | Конкретные7rejected3.6.4 ретроспективно не объяснены; cold-start и физическая карта FIELD OPEN |
+| NATRO-031 / DIAG-003/004/009 | Bounded DNS/network/worker/upgrade trace, timing/privacy/fail-open и настоящий WebSocket; resolver/TLS/auth/guard/cache/команды прежние | Причина DNS, скорость сети/первогоKDF FIELD OPEN |
+| CARD-017/018/026, MAP-033/054 / DIAG | Bounded parser/resource/visibility/draw consumer metadata, прежнее поведение/ресурсы/оформление | GATE-058/060, реальные пиксели/мерцание/handoff FIELD OPEN |
+| REL/BASE/backup | Версии/previous3.6.4/baseline3.5.8, exact source/CI/APK/public evidence | Metadata install-over не физическая установка; полный runtime restore FIELD OPEN |
+
+Исторический FIELD3.6.4 PARTIAL сохранён. Новые ID и отмены требований не вводятся;
+полная аппаратная приёмка и внешние причины не объявляются закрытыми.
+
+[Полный CI46822285374](https://github.com/AGKulikov/Status/actions/runs/46822285374) ·
+[Публикация46824247996](https://github.com/AGKulikov/Status/actions/runs/46824247996) ·
+[Анонимный readback](../releases/3.6.5/public-channel-verification.json).

@@ -6781,3 +6781,47 @@ crypto/parser guard, отсутствие повторных команд, ге�
 исправленными. Пара Natro3.6.5/208021398 + Navigator30.3.0 Natro3.6.5/739564642;
 предыдущая3.6.4, packaging baselineNav3.5.8, Helper71/Music прежние.
 SOURCE/TEST/APK/PUBLISH3.6.5 OPEN; полный FIELD остаётся OPEN.
+
+
+## 02.12.2026 — выпуск3.6.5: SOURCE/TEST/APK/PUBLISH PASS, FIELD открыт
+
+Результат существующих ANCS-001/002/003/006/012/013/014/015,
+DIAG-001…004/007/008/009, NATRO-031, NAV-004/005/011/019/020/021,
+CARD-017/018/026, MAP-033/054, REL-001…011/013…017 и BASE-004/006.
+Новых ID/канонических строк и отмен прежних функциональных требований нет.
+[План до реализации](docs/tasks/2026-12-02-ancs-nav-sprut-365.md) и
+[протокол](docs/releases/3.6.5/README_RU.md) связывают source/test/APK/publish.
+
+Natro3.6.5/code208021398 + Navigator30.3.0 Natro3.6.5/code739564642;
+Helper71/Music/HUD Speed Bridge прежние. Runtime
+`dcf17df9e51081f3e5c6fcfbb426a71f507f2726`, tree
+`6b35b7cd011e0a116d3a97c74cd847250dc8699d`, ветка release/natro-3.6.5.
+SOURCE PASS; полный TEST PASS: build46822285374,
+orchestration5df0deb7675e018a2dddcedab714ccc76228fc8f,
+2596 Android/350 Python,
+failures=0/errors=0/skipped=0.
+Профильные локальные тесты не прибавляются к общему счётчику.
+
+APK PASS: Natro SHA256 `4a36b4273af2a3e0d3560eaa664bd1e1c2747b47dbc96c909f2ce41d1536cbd3`, Navigator
+`fe7b6d7777b0d0edc99cd8aded7b22bf303a57f1b00d342685842ae0dd10a99b`; стабильный cert,1signer,v2/v3,API28,zipalign16KiB,
+install-over metadata относительно фактической3.6.4. Navigator packaging
+baseline3.5.8 остаётся отдельным, его SHA не заменяет previous3.6.4.
+PUBLISH PASS: run46824247996, release465897529,
+tag natro-v3.6.5 подтверждён на runtime dcf17df9e51081f3e5c6fcfbb426a71f507f2726, анонимный readback PASS: latest и выбор updater указывают на пару3.6.5.
+Подробные неизменяемые evidence JSON/отчёты размещены с протоколом.
+
+ANCS первый доказанный133 в WAIT_SYSTEM_CONNECTION немедленно выдаёт существующий
+единственный same-owner retry; полные8с actual dispatch, stale/ownership/drain
+и radio/pairing сохранены. Navigator согласует stack→uptime→elapsed и фиксирует
+bounded reject причины; конкретные7rejected3.6.4 этим ретроспективно не объяснены.
+Sprut разделяет DNS и собственные диагностические затраты, сохраняет системный
+resolver/маршрутизацию/TLS/auth45с/24restarts/guard/cache и запрет повторных команд.
+Карточка получила consumer parse/resource/visibility/draw metadata без изменения
+геометрии/цветов/handoff/visibility; DRAW SUBMITTED не равен физическим пикселям.
+Новые сведения о внешних автомобильных интерфейсах не получены.
+
+FIELD OPEN: внешние GATT/DNS причины, post-update recovery на KX11, задержки
+NS→UI/старта/KDF и физические карты/карточка не считаются исправленными только
+по автоматическим тестам. GATE-058/060/061/096 и полный backup/restore остаются OPEN.
+FIELD3.6.4 PARTIAL сохранён как исходное отрицательное/частичное доказательство;
+предыдущие архивы, ledger prefix и отчёты не переписываются.
