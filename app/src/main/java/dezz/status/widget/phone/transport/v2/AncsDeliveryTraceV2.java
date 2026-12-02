@@ -73,7 +73,7 @@ public final class AncsDeliveryTraceV2 {
 
     public java.lang.String controlPointWrite(dezz.status.widget.phone.transport.v2.AncsRequestTokenV2.Kind kind, boolean z) {
         if (z) {
-            this.controlPointWrites = saturatedAdd(this.controlPointWrites, 1L);
+            noteControlPointWrite();
         }
         return prefix() + "control_point kind=" + (kind == null ? "unknown" : kind.name()) + " started=" + z + " writes=" + this.controlPointWrites;
     }
@@ -84,9 +84,18 @@ public final class AncsDeliveryTraceV2 {
 
     public java.lang.String dataSource(byte[] bArr) {
         int length = bArr == null ? 0 : bArr.length;
-        this.dataSourceFragments = saturatedAdd(this.dataSourceFragments, 1L);
-        this.dataSourceBytes = saturatedAdd(this.dataSourceBytes, length);
+        noteDataSource(length);
         return prefix() + "data_source fragments=" + this.dataSourceFragments + " fragmentBytes=" + length + " totalBytes=" + this.dataSourceBytes;
+    }
+
+    /** Keep lifetime counters without formatting the superseded per-fragment log. */
+    public void noteControlPointWrite() {
+        this.controlPointWrites = saturatedAdd(this.controlPointWrites, 1L);
+    }
+
+    public void noteDataSource(int length) {
+        this.dataSourceFragments = saturatedAdd(this.dataSourceFragments, 1L);
+        this.dataSourceBytes = saturatedAdd(this.dataSourceBytes, Math.max(0, length));
     }
 
     public java.lang.String decodedNotification() {

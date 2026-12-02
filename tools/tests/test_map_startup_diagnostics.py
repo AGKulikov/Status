@@ -80,6 +80,7 @@ public class TraceReplay {
   check(white.kind.equals("white_candidate"));
   check(MapStartupFrameStats.classify(fill(0xff000000)).kind.equals("black_candidate"));
   check(MapStartupFrameStats.classify(fill(0)).kind.equals("transparent"));
+  check(MapStartupFrameStats.classify(fill(0)).detail().contains("sample_scope=surface_buffer, physical_content=unknown"));
   check(MapStartupFrameStats.classify(fill(0xff808080)).kind.equals("uniform"));
   int[] roads=fill(0);for(int i=0;i<roads.length;i+=13)roads[i]=0xff30cf10;
   check(MapStartupFrameStats.classify(roads).kind.equals("content_candidate"));
@@ -94,12 +95,22 @@ public class TraceReplay {
   Surface first=new Surface();MapStartupDiagnostics.begin(false,first,1,500,200,160);
   check(Handler.queued()==0&&PixelCopy.requests==0&&Bitmap.live==0);
   enabled(true);check(PixelCopy.requests==1&&has("generation=1,","first_update_ms=-1"));
+  check(has("generation=1,","readiness_ack=unobserved, readiness_ack_age_ms=-1"));
   MapStartupDiagnostics.presentation(false,first,1f,0,0,true,true);
-  MapStartupDiagnostics.dispatch(false,1,true);MapStartupDiagnostics.readiness(false,1,true);
+  MapStartupDiagnostics.dispatch(false,1,true);MapStartupDiagnostics.readiness(false,1,false);
+  // A stale generation cannot turn explicit not-ready into ready. A missing ACK is different.
+  MapStartupDiagnostics.readiness(false,99,true);
   MapStartupDiagnostics.frame(false,first,17);Handler.drain();
+  PixelCopy.color=0;Handler.until(500);
+  check(has("generation=1,","readiness_ack=not_ready, readiness_ack_age_ms=500"));
+  check(has("state=transparent","physical_content=unknown"));
+  check(!has("generation=1,","readiness_ack=ready,"));
+  MapStartupDiagnostics.readiness(false,1,true);
+  PixelCopy.color=0xffffffff;
   PixelCopy.patterned=true;Handler.until(1000);
   check(has("generation=1,","state=white_candidate")&&has("generation=1,","state=content_candidate"));
-  check(has("generation=1,","mapkit_ready=true"));
+  check(has("generation=1,","readiness_ack=ready, readiness_ack_age_ms=500"));
+  check(has("readiness_ack=ready,","content_evidence=unverified, physical_display=unknown"));
   // Copy failures are not declared healthy/white and do not join white duration spans.
   PixelCopy.result=PixelCopy.ERROR_SOURCE_NO_DATA;Handler.until(1500);
   check(has("generation=1,","state=copy_source_no_data"));
@@ -130,9 +141,11 @@ public class TraceReplay {
   check(has("generation=3,","reason=observation_limit")&&has("generation=2,","physical_display_verified=false"));
   int endedAt=PixelCopy.requests;Handler.until(150000);check(PixelCopy.requests==endedAt);
   // A real bridge reconnect starts a fresh observation window even on the same Surface generation.
-  MapStartupDiagnostics.dispatch(false,3,true);MapStartupDiagnostics.bridgeLost();
+  MapStartupDiagnostics.dispatch(false,3,true);MapStartupDiagnostics.readiness(false,3,true);
+  MapStartupDiagnostics.bridgeLost();MapStartupDiagnostics.readiness(false,1,true);
   MapStartupDiagnostics.dispatch(false,3,true);Handler.drain();
   check(PixelCopy.requests>endedAt&&has("generation=3,","disconnects=1"));
+  check(has("generation=3,","readiness_ack=invalidated_bridge_lost, readiness_ack_age_ms=-1"));
   MapStartupDiagnostics.end(false,3,"test_end");MapStartupDiagnostics.end(true,2,"test_end");Handler.drain();
   check(Handler.queued()==0);
  }
@@ -160,7 +173,9 @@ public class TraceReplay {
         for relative in ("hud/HudCompositeView.java", "instrument/InstrumentPanelView.java"):
             view = (PACKAGE.parent / relative).read_text()
             self.assertIn("MapStartupDiagnostics.frame(", view)
-            self.assertIn("map shown", view)
+            self.assertIn("surface updated; presentation enabled", view)
+            self.assertIn("producer_frame_ack=not_observed, physical_display=unknown", view)
+            self.assertNotIn("map shown", view)
             self.assertNotIn("MapFirstFrameDetector", view)
 
 

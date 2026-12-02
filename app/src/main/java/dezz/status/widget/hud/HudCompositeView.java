@@ -231,11 +231,12 @@ final class HudCompositeView extends FrameLayout
                 awaitingFirstMapFrame = false;
                 mapTexture.setAlpha(desiredMapAlpha);
                 tracePresentation();
-                DiagnosticJournal.infoAsync("hud-map", "HUD surface updated; map shown, opacity="
+                DiagnosticJournal.infoAsync("hud-map", "HUD surface updated; presentation enabled, opacity="
                         + desiredMapAlpha + ", first_update_wait_ms="
                         + (android.os.SystemClock.uptimeMillis() - firstFrameWaitStarted)
                         + ", sent_generation=" + sentGeneration
-                        + ", texture_timestamp_ns=" + texture.getTimestamp() + ", producer_frame_ack=false");
+                        + ", texture_timestamp_ns=" + texture.getTimestamp()
+                        + ", producer_frame_ack=not_observed, physical_display=unknown");
             });
         }
     }

@@ -14,15 +14,19 @@ public final class SystemProcessDiagnostics {
     private static volatile long generation, nextStart, lastEvent;
     private static volatile String state="not_initialized";
     private static volatile long rateDropped;
-    private static volatile long startupCaptured, startupRejected, startupDropped;
+    private static volatile long startupCaptured, startupRejected, startupDropped, startupDuplicates, startupConflicts;
     private static final NavigatorStartupTimeline timeline=new NavigatorStartupTimeline();
+    private static final NavigatorStartupDeduplicator startupDedup=new NavigatorStartupDeduplicator();
     private static volatile long navigatorFailureAt = -1;
+    private static volatile boolean explicitlyDisabled;
     public static long navigatorFailureAt(){return navigatorFailureAt;}
     private SystemProcessDiagnostics(){}
     public static void initialize(Context owner){context=owner.getApplicationContext();}
     public static void observeLaunch(Context owner){initialize(owner);poll();}
     public static void navigatorDispatch(Context owner,long attempt,long elapsed){
-        try {if(!DiagnosticJournal.isEnabled())return;timeline.dispatch(attempt,elapsed);observeLaunch(owner);}
+        // Like DiagnosticJournal's early RAM events, this carries no content and never persists
+        // until debug is enabled. Deferred settings bootstrap must not erase dispatch correlation.
+        try {if(!explicitlyDisabled)timeline.dispatch(attempt,elapsed);observeLaunch(owner);}
         catch(Throwable ignored){} // Observation never changes dispatch behavior.
     }
     public static void navigatorEndpoint(String phase){
@@ -31,15 +35,25 @@ public final class SystemProcessDiagnostics {
             DiagnosticJournal.infoAsync("navigator-startup","phase="+phase+", source_elapsed_ms="+now+", "+timeline.launch(now));
         }catch(Throwable ignored){}
     }
-    static void disabled(){generation++;Process process=reader;if(process!=null)process.destroy();timeline.clear();state="debug_disabled";}
+    static void enabled(){explicitlyDisabled=false;poll();}
+    static void disabled(){
+        Process process;
+        // Share the delivery monitor: an old reader cannot repopulate the cleared dedup set
+        // after disable, then suppress an undelivered record on the next enable.
+        synchronized(startupDedup){
+            explicitlyDisabled=true;generation++;nextStart=0;process=reader;
+            timeline.clear();startupDedup.clear();state="debug_disabled";
+        }
+        if(process!=null)process.destroy();
+    }
     static void poll(){
         Context owner=context;long now=SystemClock.uptimeMillis();
         if(owner==null||!DiagnosticJournal.isEnabled()||now<nextStart)return;
-        nextStart=now+15000;
         CausalDiagnostics.observe("system-process",state());
         if(running.get())return;
         if(owner.checkSelfPermission("android.permission.READ_LOGS")!=PackageManager.PERMISSION_GRANTED){state="read_logs_missing";return;}
         if(!running.compareAndSet(false,true))return;
+        nextStart=now+15000;
         final long expected=++generation;state="starting";
         new Thread(()->read(expected),"diagnostics-system-process").start();
     }
@@ -55,25 +69,23 @@ public final class SystemProcessDiagnostics {
             reader=process;
             if(expected!=generation||!DiagnosticJournal.isEnabled())return;
             state="listening";
-            DiagnosticJournal.infoAsync("system-process","observer_started; allowlisted_process_lifecycle_and_nav_startup=true; backfill_tail_lines=2000; backfill_max_age_ms=120000; missing_early_record=unknown");
+            DiagnosticJournal.infoAsync("system-process","observer_started; allowlisted_process_lifecycle_and_nav_startup=true; backfill_tail_lines=2000; backfill_max_age_ms=120000; startup_replay_dedup=true; startup_age_clock=elapsed; missing_early_record=unknown");
             try(BufferedReader lines=new BufferedReader(new InputStreamReader(process.getInputStream(),StandardCharsets.UTF_8))){
                 String line;
                 while(expected==generation&&DiagnosticJournal.isEnabled()&&(line=lines.readLine())!=null){
                     String trimmed=line.trim();int space=trimmed.indexOf(' ');if(space<0)continue;
                     double at;try{at=Double.parseDouble(trimmed.substring(0,space));}catch(NumberFormatException ignored){continue;}
-                    if(at<started)continue;
                     long now=SystemClock.uptimeMillis();
                     if(now-rateAt>=1000){rateAt=now;count=0;}
                     long sourceWall=(long)(at*1000),age=System.currentTimeMillis()-sourceWall;
                     if(line.contains("NatroNavStartup")) {
                         NavigatorStartupEvent startup=NavigatorStartupEvent.parse(line);
-                        if(startup==null||startup.elapsed>SystemClock.elapsedRealtime()+1000L){startupRejected++;continue;}
-                        if(!startupBudget.accept(sourceWall,now,startup.phase)){startupDropped++;continue;}
-                        startupCaptured++;
-                        DiagnosticJournal.infoAsync("navigator-startup",startup.summary+", source_wall_ms="+sourceWall
-                                +", source_age_ms="+age+", "+timeline.launch(startup.elapsed));
+                        long receivedElapsed=SystemClock.elapsedRealtime();
+                        if(startup==null||!startup.recent(receivedElapsed)){startupRejected++;continue;}
+                        captureStartup(startup,expected,readerWall,receivedElapsed,now,startupBudget);
                         continue;
                     }
+                    if(at<started)continue;
                     String detail=anrContext.accept(line);
                     if(detail!=null)DiagnosticJournal.warn("external-anr",detail);
                     SystemProcessEvent.Facts facts=SystemProcessEvent.facts(line);if(facts==null)continue;
@@ -101,7 +113,28 @@ public final class SystemProcessDiagnostics {
             DiagnosticJournal.warn("system-process","observer_stopped state="+state+", retry_max_ms=15000");
         }
     }
+    /** Shared epoch check and bounded enqueue are atomic with debug-off cleanup; no disk wait. */
+    static boolean captureStartup(NavigatorStartupEvent startup,long expected,long readerWall,
+                                  long receivedElapsed,long now,NavigatorStartupCaptureBudget budget){
+        synchronized(startupDedup){
+            if(expected!=generation||!DiagnosticJournal.isEnabled())return false;
+            NavigatorStartupDeduplicator.Result duplicate=startupDedup.classify(startup);
+            if(duplicate==NavigatorStartupDeduplicator.Result.DUPLICATE){startupDuplicates++;return false;}
+            // Replay Log's wall timestamp is current, but its source record is historical.
+            boolean historical=receivedElapsed-startup.elapsed>1000L;
+            if(!budget.accept(historical?readerWall-1:startup.wall,now,startup.phase)){startupDropped++;return false;}
+            startupDedup.accepted(startup);
+            if(duplicate==NavigatorStartupDeduplicator.Result.CONFLICT)startupConflicts++;
+            startupCaptured++;
+            DiagnosticJournal.infoAsync("navigator-startup",startup.summary+", log_wall_ms="+startup.wall
+                    +", source_age_ms="+(receivedElapsed-startup.elapsed)+", source_age_clock=elapsed"
+                    +", identity_conflict="+(duplicate==NavigatorStartupDeduplicator.Result.CONFLICT)
+                    +", "+timeline.launch(startup.elapsed));
+            return true;
+        }
+    }
     public static String state(){return "state="+state+", running="+running.get()+", last_event_age_ms="+(lastEvent==0?-1:SystemClock.uptimeMillis()-lastEvent)+", rate_dropped="+rateDropped
             +", nav_startup_captured="+startupCaptured+", nav_startup_rejected="+startupRejected+", nav_startup_rate_dropped="+startupDropped
+            +", nav_startup_duplicates="+startupDuplicates+", nav_startup_identity_conflicts="+startupConflicts
             +", scope=ActivityManager_allowlist_and_NatroNavStartup; debug_and_READ_LOGS_required=true; early_details_without_new_mod_or_record=unknown; missing_event_is_not_proof_of_alive";}
 }

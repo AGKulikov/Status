@@ -131,14 +131,24 @@ public final class MapStartupDiagnostics {
     static void readiness(boolean isCluster, long generation, boolean ready) {
         Lease lease = current(isCluster);
         if (lease == null || lease.generation != generation) return;
-        lease.ready = ready;
-        if (ready && lease.firstReadyMs < 0) lease.firstReadyMs = SystemClock.elapsedRealtime();
+        long now = SystemClock.elapsedRealtime();
+        lease.readiness = new Readiness(ready ? "ready" : "not_ready", now);
+        if (ready && lease.firstReadyMs < 0) lease.firstReadyMs = now;
     }
 
     static void bridgeLost() {
         for (Lease lease : new Lease[]{hud, cluster}) if (lease != null) {
-            lease.dispatched = false; lease.ready = false; lease.disconnects++;
+            lease.dispatched = false;
+            lease.readiness = new Readiness("invalidated_bridge_lost", -1);
+            lease.disconnects++;
         }
+    }
+
+    /** Missing/revoked telemetry is distinct from a producer's explicit negative ACK. */
+    private static final class Readiness {
+        final String state;
+        final long observedMs;
+        Readiness(String state, long observedMs) { this.state = state; this.observedMs = observedMs; }
     }
 
     private static final class Lease {
@@ -148,7 +158,8 @@ public final class MapStartupDiagnostics {
         final int width, height, dpi;
         volatile long frames, firstFrameMs = -1, lastFrameMs = -1, maxFrameGapMs,
                 textureTimestampNs = -1, repeatedTimestamps, firstDispatchMs = -1, firstReadyMs = -1;
-        volatile boolean dispatched, ready;
+        volatile boolean dispatched;
+        volatile Readiness readiness = new Readiness("unobserved", -1);
         volatile int dispatches, disconnects;
         volatile String presentation = "presentation=not_observed";
         volatile Capture capture;
@@ -264,6 +275,7 @@ public final class MapStartupDiagnostics {
         }
 
         String snapshot(long now) {
+            Readiness readiness = lease.readiness;
             return "frames=" + lease.frames + ", first_update_ms=" + (firstUpdateMs < 0 ? -1 : firstUpdateMs - started)
                     + ", generation_first_update_ms=" + offset(lease.firstFrameMs)
                     + ", last_update_age_ms=" + (lease.lastFrameMs < 0 ? -1 : now - lease.lastFrameMs)
@@ -271,8 +283,10 @@ public final class MapStartupDiagnostics {
                     + ", texture_timestamp_ns=" + lease.textureTimestampNs
                     + ", repeated_timestamps=" + lease.repeatedTimestamps
                     + ", dispatched=" + lease.dispatched + ", first_dispatch_ms=" + offset(lease.firstDispatchMs)
-                    + ", dispatches=" + lease.dispatches + ", mapkit_ready=" + lease.ready
-                    + ", first_mapkit_ready_ms=" + offset(lease.firstReadyMs)
+                    + ", dispatches=" + lease.dispatches + ", readiness_ack=" + readiness.state
+                    + ", readiness_ack_age_ms=" + (readiness.observedMs < 0 ? -1 : now - readiness.observedMs)
+                    + ", first_positive_ready_ack_ms=" + offset(lease.firstReadyMs)
+                    + ", content_evidence=unverified, physical_display=unknown"
                     + ", disconnects=" + lease.disconnects + ", " + lease.presentation;
         }
 

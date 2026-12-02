@@ -253,7 +253,12 @@ public final class CausalDiagnostics {
 
     static void debugChanged(boolean enabled) {
         try { PreferenceWriteDiagnostics.setEnabled(enabled); } catch (Throwable ignored) { }
-        if (enabled) return;
+        if (enabled) {
+            // Start the existing passive reader as soon as deferred debug bootstrap is ready.
+            // It spawns its worker and never waits for logcat or Navigator on this thread.
+            try { SystemProcessDiagnostics.enabled(); } catch (Throwable ignored) { }
+            return;
+        }
         synchronized (LOCK) { epoch++; PENDING.clear(); STATES.clear(); RECENT.clear(); }
         CAPTURE.getQueue().clear();
         SystemProcessDiagnostics.disabled();

@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [02.12.2026 — полевые логи3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md): успешное восстановление ANCS, задержка DS, Sprut KDF/parser retries, потеря ранних Navigator событий и ограничения pixel evidence. [Кандидат3.6.4](tasks/2026-12-02-ancs-nav-sprut-364.md), FIELD OPEN.
+
 - [01.12.2026 — полевые логи 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md): 36,334 с от первой попытки GATT до доставки ANCS, включая восстановление после 133; преждевременное fresh-CONNECTING recovery, неточный action; Sprut proof limit, Navigator provider-timeout и положительные результаты целостности/стека. Исследование без нового runtime/APK, FIELD OPEN.
 
 - [01.12.2026 — целостность диагностики 3.6.2](diagnostics/DIAGNOSTICS_INTEGRITY_3_6_2_RU.md): границы строк и merge, приоритет framework writer, пассивные prefs-наблюдения, асинхронный телефонный экран/экспорт. SOURCE/TEST/APK/PUBLISH PASS: 2482 Android / 326 Python, readback подтверждён; FIELD OPEN.

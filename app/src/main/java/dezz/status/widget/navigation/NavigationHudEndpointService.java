@@ -498,7 +498,9 @@ public final class NavigationHudEndpointService extends Service {
             MapStartupDiagnostics.readiness(cluster, generation, ready);
         }
         DiagnosticJournal.info(cluster ? "cluster-map" : "hud-map",
-                "MapKit readiness accepted; generation=" + generation + ", ready=" + ready);
+                "MapKit readiness ACK received; generation=" + generation
+                        + ", readiness_ack=" + (ready ? "ready" : "not_ready")
+                        + ", interpretation=producer_state_only, physical_display=unknown");
     }
 
     private boolean onMessage(@NonNull Message message) {

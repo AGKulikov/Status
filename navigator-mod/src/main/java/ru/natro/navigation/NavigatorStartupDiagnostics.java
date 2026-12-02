@@ -8,7 +8,8 @@ import android.os.SystemClock;
 import android.util.Log;
 
 /**
- * Ephemeral startup-only Log producer. Natro persists these records only under debug + READ_LOGS.
+ * Ephemeral startup-only Log producer with two bounded background RAM replays.
+ * Natro persists these records only under debug + READ_LOGS.
  * No settings read, IPC, provider client or extra process is introduced on this early path.
  */
 final class NavigatorStartupDiagnostics {
@@ -54,21 +55,25 @@ final class NavigatorStartupDiagnostics {
 
     private static void watch(NavigatorStartupTrace current, Thread main) {
         try {
-            while (current.active(SystemClock.elapsedRealtime())) {
+            // A fast passport checkpoint stops sampling, but must not discard the evidence before
+            // Natro's deferred permission/debug bootstrap has had a chance to start its reader.
+            while (current.hasReplay()) {
                 synchronized (wake) {
-                    if (!current.active(SystemClock.elapsedRealtime())) break;
-                    long remaining = current.nextSampleAt() - SystemClock.elapsedRealtime();
+                    long now = SystemClock.elapsedRealtime();
+                    long next = current.nextReplayAt();
+                    if (current.active(now)) next = Math.min(next, current.nextSampleAt());
+                    long remaining = next - now;
                     if (remaining > 0) wake.wait(Math.min(remaining, NavigatorStartupTrace.LIFETIME_MS));
                 }
                 long now = SystemClock.elapsedRealtime();
-                if (!current.active(now)) break;
-                if (now >= current.nextSampleAt()) {
+                if (current.active(now) && now >= current.nextSampleAt()) {
                     // Cross-thread stack capture is performed only here, never in the factory.
                     StackTraceElement[] stack = main.getStackTrace();
                     emit(current.sample(now, SystemClock.uptimeMillis(), stack));
                 }
+                if (now - current.started >= NavigatorStartupTrace.LIFETIME_MS) finish("watch_complete");
+                for (String record : current.replay(now)) emit(record);
             }
-            finish("watch_complete");
         } catch (Throwable ignored) {
             finish("watch_unavailable");
         }

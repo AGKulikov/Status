@@ -21,7 +21,7 @@ final class MapStartupFrameStats {
         String detail() {
             return "white_permille=" + whitePermille + ", opaque_permille=" + opaquePermille
                     + ", alpha_permille=" + alphaPermille + ", luma=" + minLuma + ".." + maxLuma
-                    + ", edges=" + edges;
+                    + ", edges=" + edges + ", sample_scope=surface_buffer, physical_content=unknown";
         }
     }
 

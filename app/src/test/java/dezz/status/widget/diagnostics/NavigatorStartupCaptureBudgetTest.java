@@ -10,6 +10,8 @@ public class NavigatorStartupCaptureBudgetTest {
         assertTrue(budget.accept(29000,40000,"watch_complete"));
         for(int i=106;i<512;i++)assertTrue(budget.accept(29000,40000,"provider_enter"));
         assertFalse(budget.accept(29000,40000,"provider_enter"));
+        assertFalse(budget.accept(29000,99999,"provider_enter"));
+        assertTrue(budget.accept(29000,100000,"provider_enter"));
     }
     @Test public void liveFloodIsBoundedWithoutStarvingTerminalAndStackRecords() {
         NavigatorStartupCaptureBudget budget=new NavigatorStartupCaptureBudget(30000);

@@ -18,10 +18,11 @@ public final class StockManeuverCardStateTest {
                 .put("auxiliary", new JSONObject());
     }
     private StockManeuverCardState parse(JSONObject source) { return StockManeuverCardState.parse(source.toString(), 3, true); }
-    @Test public void publishedCompanionsAcceptTheirFramesAndRejectUnknownVersions() throws Exception {
-        for (long version : new long[]{739564630L, 739564631L, 739564632L})
+    @Test public void releaseNumberNeverGatesValidNativeCommandFrames() throws Exception {
+        for (long version : new long[]{1L,739564630L,739564631L,739564632L,739564633L,739564640L,739564641L,2147483647L})
             assertTrue(parse(frame().put("versionCode", version)).hasMain());
-        assertFalse(parse(frame().put("versionCode", 739564633L)).hasMain());
+        JSONObject withoutVersion=frame();withoutVersion.remove("versionCode");
+        assertTrue(parse(withoutVersion).hasMain());
     }
 
     @Test public void originalResourceAndExactDistanceSurvive() throws Exception {
@@ -41,7 +42,7 @@ public final class StockManeuverCardStateTest {
     }
     @Test public void hiddenUnknownAndWrongEpochNeverBecomeLegacy() throws Exception {
         for (JSONObject value : new JSONObject[]{frame().put("visible", false), frame().put("routeEpoch", 4),
-                frame().put("schema", 2), frame().put("versionCode", 1), frame().put("package", "other")}) {
+                frame().put("schema", 2), frame().put("generation", 0), frame().put("revision", 0), frame().put("package", "other")}) {
             assertTrue(parse(value).enabled); assertFalse(parse(value).hasMain());
         }
         assertFalse(StockManeuverCardState.parse(frame().toString(), 3, false).visible);

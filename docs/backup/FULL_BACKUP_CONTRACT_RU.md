@@ -1310,3 +1310,32 @@ IPC или запуска процессов ради диагностики. С
 `tools/check_backup_inventory.py` подтвердил101 владельца без новых или удалённых.
 Статический inventory не доказывает полноту реальной CE/DE копии и безопасное
 восстановление на KX11: полный backup/restore FIELD остаётся OPEN.
+
+### 02.12.2026 — 3.6.4: диагностика запросов и сохранность раннего старта
+
+Пересмотрены изменения BackupDefaultsMigration, DiagnosticJournal и
+AndroidCentralTransportV2. Миграция расширяет совместимую границу396→397;
+335…396→397 сохраняют effective defaults, явные и неизвестные значения,
+397→397 не создаёт отсутствующий XML,334/398 отклоняются для target397.
+Ключи/defaults/типы/формат и алгоритм materialize не меняются; старые
+version-specific тесты сохранены, новая регрессия добавлена отдельно.
+
+DiagnosticJournal добавляет только navigator-startup в существующий
+operations allowlist. Файлы, формат, общие пределы, ротация, debug-gate,
+очистка и правила экспорта остаются прежними. Записи с metadata-only стеком
+являются историей и при восстановлении не запускают Navigator.
+AndroidCentralTransportV2 добавляет пассивные времена одного ANCS request,
+счётчики очередей и этапы CP/DS в RAM/прежний redacted journal. Enrollment,
+SecretStore, pairing, WAL, preferences и их восстановление не изменены.
+Диагностический request state не сохраняется и не восстанавливает GATT.
+
+Новые startup replay/dedup/early dispatch buffers и Sprut timing/cost/cache
+metadata находятся в ограниченной RAM. Derived key lifetime и crypto wire
+не меняются, секреты в журнал не передаются. Каталог сохраняется прежним
+SprutHubCatalogStore до registry/bindings/ONLINE; диагностические отметки
+не добавляют файл/namespace и не повторяют операции устройств.
+
+Новых storage owners/roots/adapters/settings/defaults не ожидается.
+Fingerprints указанных трёх владельцев фиксируются только после окончательного
+review diff и source freeze. Static inventory не заменяет FIELD полного
+backup/restore, поведение диска при выключении питания и нагрузку на KX11.

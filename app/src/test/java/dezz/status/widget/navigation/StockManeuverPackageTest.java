@@ -32,15 +32,28 @@ public class StockManeuverPackageTest {
         String host = "test.natro.host", navigator = "ru.yandex.yandexnavi";
         PackageManager pm = RuntimeEnvironment.getApplication().getPackageManager();
         install(pm, host, 22101, 1, "1234");
-        for (long code : new long[]{739564630L, 739564631L, 739564632L, 739564633L, 739564634L, 739564635L, 739564636L, 739564637L, 739564638L, 739564639L, 739564640L}) {
+        for (long code : new long[]{739564630L, 739564631L, 739564632L, 739564633L, 739564634L, 739564635L, 739564636L, 739564637L, 739564638L, 739564639L, 739564640L, 739564641L, 2147483647L}) {
             install(pm, navigator, 22102, code, "1234");
-            assertEquals(code != 739564640L, StockManeuverResources.compatiblePackage(
+            assertTrue("Signed release "+code, StockManeuverResources.compatiblePackage(
                     pm.getPackageInfo(navigator, 0), pm, host));
         }
-        for (long code : new long[]{739564632L, 739564633L, 739564634L, 739564635L, 739564636L, 739564637L, 739564638L, 739564639L}) {
+        for (long code : new long[]{739564632L, 739564633L, 739564634L, 739564635L, 739564636L, 739564637L, 739564638L, 739564639L, 739564640L, 739564641L, 2147483647L}) {
             install(pm, navigator, 22102, code, "5678");
             assertFalse(StockManeuverResources.compatiblePackage(pm.getPackageInfo(navigator, 0), pm, host));
         }
+    }
+
+    @Test public void matchingVersionNeverAuthorizesAnotherPackageOrMissingArtwork() throws Exception {
+        Application app=RuntimeEnvironment.getApplication();PackageManager pm=app.getPackageManager();
+        install(pm,app.getPackageName(),22101,1,"1234");
+        install(pm,"ru.yandex.yandexnavi",22102,739564640L,"1234");
+        PackageInfo info=pm.getPackageInfo("ru.yandex.yandexnavi",0);
+        assertTrue(StockManeuverResources.compatiblePackage(info,pm,app.getPackageName()));
+        StockManeuverResources resources=new StockManeuverResources(app);
+        assertFalse(resources.available("natro_fixture_drawable_does_not_exist"));
+        assertFalse(resources.available("../outside"));
+        info.packageName="other.navigator";
+        assertFalse(StockManeuverResources.compatiblePackage(info,pm,app.getPackageName()));
     }
 
     @Test public void version352SuppliesResourcesForItsOriginalCommandFrame() throws Exception {

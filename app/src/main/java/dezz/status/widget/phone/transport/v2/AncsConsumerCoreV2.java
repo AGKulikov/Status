@@ -123,6 +123,32 @@ public final class AncsConsumerCoreV2 {
         return isActive(token) && subscriptionsReady;
     }
 
+    /** Passive counts and correlation only; never returns notification/app content. */
+    public static final class DiagnosticSnapshot {
+        public final AncsSessionTokenV2 session;
+        public final AncsRequestTokenV2 request;
+        public final long observedAtMillis;
+        public final int early, notifications, appNames;
+        public final long replay;
+
+        private DiagnosticSnapshot(AncsSessionTokenV2 session, AncsRequestTokenV2 request, long observedAtMillis,
+                                   int early, int notifications, int appNames, long replay) {
+            this.session = session;
+            this.request = request;
+            this.observedAtMillis = observedAtMillis;
+            this.early = early;
+            this.notifications = notifications;
+            this.appNames = appNames;
+            this.replay = replay;
+        }
+    }
+
+    public synchronized DiagnosticSnapshot diagnosticSnapshot() {
+        return new DiagnosticSnapshot(session, current == null ? null : current.token,
+                current == null ? -1L : current.observedAtElapsedMillis,
+                earlyEvents.size(), pendingNotifications.size(), pendingAppNames.size(), replayCount);
+    }
+
     /**
      * Notification Source may become live before Data Source.  Frames are decoded immediately but
      * realtime requests are held until both mandatory CCCDs are confirmed.

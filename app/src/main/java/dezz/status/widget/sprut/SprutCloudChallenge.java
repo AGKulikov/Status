@@ -45,14 +45,27 @@ final class SprutCloudChallenge implements AutoCloseable {
         }
     }
 
-    interface TimingObserver { void onTiming(String stage, long durationMs, boolean cacheHit); }
+    interface TimingObserver {
+        void onTiming(String stage, long durationMs, boolean cacheHit);
+        default void onWorkTiming(String stage, long durationMs, long cpuMs, boolean cacheHit) {
+            onTiming(stage, durationMs, cacheHit);
+        }
+        default void onKeyParameters(int memoryKib, int iterations, int parallelism,
+                                     String cacheReason) { }
+    }
 
     String sign(String questionData) throws IOException {
         return sign(questionData, System::nanoTime, null);
     }
 
     String sign(String questionData, LongSupplier nanos, TimingObserver observer) throws IOException {
+        return sign(questionData, nanos, () -> -1L, observer);
+    }
+
+    String sign(String questionData, LongSupplier nanos, LongSupplier cpuNanos,
+                TimingObserver observer) throws IOException {
         long parseStarted = nanos.getAsLong();
+        long parseCpuStarted = cpuTime(cpuNanos);
         if (questionData == null || questionData.isEmpty()
                 || questionData.length() > MAX_QUESTION_DATA_CHARS) {
             throw invalid("question data is missing or too large");
@@ -75,14 +88,17 @@ final class SprutCloudChallenge implements AutoCloseable {
             throw invalid("challenge length is outside the supported range");
         }
 
-        timing(observer, "parse", nanos.getAsLong() - parseStarted, false);
-        byte[] argonResult = keyFor(rootSalt, settings, nanos, observer);
+        timing(observer, "parse", nanos.getAsLong() - parseStarted,
+                cpuDelta(cpuNanos, parseCpuStarted), false);
+        byte[] argonResult = keyFor(rootSalt, settings, nanos, cpuNanos, observer);
         byte[] signature = new byte[Ed25519.SIGNATURE_SIZE];
         long signStarted = nanos.getAsLong();
+        long signCpuStarted = cpuTime(cpuNanos);
         try {
             Ed25519.sign(argonResult, 0, challenge, 0, challenge.length, signature, 0);
             String proof = Base64.getEncoder().encodeToString(signature);
-            timing(observer, "sign", nanos.getAsLong() - signStarted, false);
+            timing(observer, "sign", nanos.getAsLong() - signStarted,
+                    cpuDelta(cpuNanos, signCpuStarted), false);
             return proof;
         } catch (RuntimeException failure) {
             throw invalid("cryptographic proof failed", failure);
@@ -92,23 +108,34 @@ final class SprutCloudChallenge implements AutoCloseable {
         }
     }
 
-    private byte[] keyFor(byte[] salt, KdfSettings settings, LongSupplier nanos,
+    private byte[] keyFor(byte[] salt, KdfSettings settings, LongSupplier nanos, LongSupplier cpuNanos,
                           TimingObserver observer) throws IOException {
         long keyStarted = nanos.getAsLong();
+        long keyCpuStarted = cpuTime(cpuNanos);
         byte[] passwordBytes;
         byte[] reused = null;
+        final String cacheReason;
         synchronized (this) {
             if (password == null) throw invalid("authentication dialogue closed");
             if (password.isEmpty()) throw invalid("password is empty");
             if (settings.sameAs(cachedSettings) && Arrays.equals(cachedSalt, salt)) {
                 reused = cachedKey.clone();
                 passwordBytes = null;
+                cacheReason = "same_parameters";
             } else {
                 passwordBytes = password.getBytes(StandardCharsets.UTF_8);
+                cacheReason = cachedKey == null ? "first_derivation"
+                        : !settings.sameAs(cachedSettings) ? "cost_changed" : "salt_changed";
             }
         }
+        if (observer != null) {
+            try { observer.onKeyParameters(settings.memoryKib, settings.iterations,
+                    settings.parallelism, cacheReason); }
+            catch (Throwable ignored) { /* Diagnostics do not alter key selection. */ }
+        }
         if (reused != null) {
-            timing(observer, "key", nanos.getAsLong() - keyStarted, true);
+            timing(observer, "key", nanos.getAsLong() - keyStarted,
+                    cpuDelta(cpuNanos, keyCpuStarted), true);
             return reused;
         }
         // Derivation can be slow. Closing a socket on the UI thread must never wait for it.
@@ -122,10 +149,12 @@ final class SprutCloudChallenge implements AutoCloseable {
                     .withSalt(salt)
                     .build();
             long deriveStarted = nanos.getAsLong();
+            long deriveCpuStarted = cpuTime(cpuNanos);
             Argon2BytesGenerator argon2 = new Argon2BytesGenerator();
             argon2.init(parameters);
             argon2.generateBytes(passwordBytes, key);
-            timing(observer, "derive", nanos.getAsLong() - deriveStarted, false);
+            timing(observer, "derive", nanos.getAsLong() - deriveStarted,
+                    cpuDelta(cpuNanos, deriveCpuStarted), false);
             synchronized (this) {
                 if (password == null) throw invalid("authentication dialogue closed");
                 if (cachedKey != null) Arrays.fill(cachedKey, (byte) 0);
@@ -133,7 +162,8 @@ final class SprutCloudChallenge implements AutoCloseable {
                 cachedSalt = salt;
                 cachedSettings = settings;
             }
-            timing(observer, "key", nanos.getAsLong() - keyStarted, false);
+            timing(observer, "key", nanos.getAsLong() - keyStarted,
+                    cpuDelta(cpuNanos, keyCpuStarted), false);
             return key;
         } catch (IOException | RuntimeException failure) {
             Arrays.fill(key, (byte) 0);
@@ -144,10 +174,22 @@ final class SprutCloudChallenge implements AutoCloseable {
         }
     }
 
-    private static void timing(TimingObserver observer, String stage, long nanos, boolean hit) {
+    private static long cpuTime(LongSupplier clock) {
+        try { return clock.getAsLong(); }
+        catch (Throwable unavailable) { return -1L; }
+    }
+
+    private static long cpuDelta(LongSupplier clock, long started) {
+        long ended = cpuTime(clock);
+        return started < 0L || ended < started ? -1L : ended - started;
+    }
+
+    private static void timing(TimingObserver observer, String stage, long nanos,
+                               long cpuNanos, boolean hit) {
         if (observer == null) return;
-        try { observer.onTiming(stage, Math.max(0L, nanos / 1_000_000L), hit); }
-        catch (RuntimeException ignored) { /* Diagnostics cannot change a cryptographic result. */ }
+        try { observer.onWorkTiming(stage, Math.max(0L, nanos / 1_000_000L),
+                cpuNanos < 0L ? -1L : cpuNanos / 1_000_000L, hit); }
+        catch (Throwable ignored) { /* Diagnostics cannot change a cryptographic result. */ }
     }
 
     @Override public synchronized void close() {

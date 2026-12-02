@@ -41,4 +41,43 @@ public class NavigatorStartupTraceTest {
         assertNull(NavigatorStartupTrace.role("ru.yandex.yandexnavi:metrica"));
         assertNull(NavigatorStartupTrace.role("ru.yandex.yandexnavi.fake"));
     }
+    @Test public void providerFloodCannotConsumeAnyStackOrTerminalAndLatestComponentSurvives() {
+        NavigatorStartupTrace trace=new NavigatorStartupTrace(0,"main",71);
+        int bytes=0;
+        for(int i=0;i<1000;i++) {
+            String marker=trace.marker(1,1,"provider_enter","example.Provider"+i);
+            if(marker!=null)bytes+=marker.length();
+        }
+        StackTraceElement[] stack=new StackTraceElement[32];
+        for(int i=0;i<stack.length;i++)stack[i]=new StackTraceElement("example.NativeProvider","initialize",null,-2);
+        for(long at:NavigatorStartupTrace.SAMPLE_AT_MS) {
+            String sample=trace.sample(at,at,stack);
+            assertNotNull("sample at "+at,sample);
+            assertTrue(sample.contains("component=example.Provider999"));
+            bytes+=sample.length();
+        }
+        String terminal=trace.finish(20000,20000,"watch_complete");
+        assertNotNull(terminal);assertTrue(bytes+terminal.length()<=NavigatorStartupTrace.MAX_BYTES);
+    }
+    @Test public void twoImmutableReplaysKeepOriginalClockIdentityAndIncludeEarlyTerminal() {
+        NavigatorStartupTrace trace=new NavigatorStartupTrace(100,"passport",71);
+        String marker=trace.marker(110,110,"application_enter","example.Application");
+        String terminal=trace.finish(200,200,"checkpoint_complete");
+        assertEquals(0,trace.replay(8099).length);
+        String[] first=trace.replay(8100);
+        assertArrayEquals(new String[]{marker,terminal},first);
+        assertEquals(0,trace.replay(8100).length);
+        first[0]="caller mutation";
+        assertArrayEquals(new String[]{marker,terminal},trace.replay(20100));
+        assertFalse(trace.hasReplay());
+        assertEquals(0,trace.replay(30000).length);
+        assertNull(trace.sample(5000,5000,new StackTraceElement[0]));
+    }
+    @Test public void delayedWorkerCoalescesExpiredReplaySlots() {
+        NavigatorStartupTrace trace=new NavigatorStartupTrace(0,"main",71);
+        String marker=trace.marker(1,1,"application_enter","example.Application");
+        String terminal=trace.finish(25000,25000,"watch_complete");
+        assertArrayEquals(new String[]{marker,terminal},trace.replay(25000));
+        assertFalse(trace.hasReplay());
+    }
 }

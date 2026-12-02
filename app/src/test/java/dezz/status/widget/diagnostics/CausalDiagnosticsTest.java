@@ -101,12 +101,15 @@ public class CausalDiagnosticsTest {
     }
     @Test public void mainRotationDoesNotDiscardPinnedIncident()throws Exception{
         DiagnosticJournal.recordIncident("incident-state","pin-this-failure");assertTrue(DiagnosticJournal.awaitPendingWrites());
+        DiagnosticJournal.infoAsync("navigator-startup","phase=main_stack, frames=example.Provider.onCreate:9");
+        assertTrue(DiagnosticJournal.awaitPendingWrites());
         File journal=new File(context.getFilesDir(),"diagnostics/journal.log");
         byte[] row=("1\t1\tINFO\tfixture\t"+new String(new char[1000]).replace('\0','x')+"\n").getBytes(StandardCharsets.UTF_8);
         try(FileOutputStream out=new FileOutputStream(journal)){for(int i=0;i<1600;i++)out.write(row);}
         DiagnosticJournal.info("fixture","after-rotation");assertTrue(DiagnosticJournal.awaitPendingWrites());
         assertTrue(journal.length()<1500000);assertTrue(DiagnosticJournal.tailText(100).contains("after-rotation"));
         assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/incidents.log"),256000).text.contains("pin-this-failure"));
+        assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/operations.log"),256000).text.contains("example.Provider.onCreate:9"));
     }
     private static String read(ZipFile zip,String name)throws Exception{try(InputStream in=zip.getInputStream(zip.getEntry(name));ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[]b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");}}
     private static int count(String s,String token){return s.split(java.util.regex.Pattern.quote(token),-1).length-1;}

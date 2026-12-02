@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a0be44cee0899014a975f74e0c5c8785c4c83afab534f70f715c861b2656715e",
+  "ledger_sha256": "a1cfb7178dd097a10bbe854c51a1256dd9a83907e4f0e9216cd3152a5f33b922",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4888,9 +4888,29 @@
     {
       "key": "S304",
       "start": 6611,
-      "end": 6630,
+      "end": 6632,
       "level": 2,
       "title": "01.12.2026 — разрешённые исправления и диагностика ANCS / Navigator / SprutHub, 3.6.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S305",
+      "start": 6633,
+      "end": 6687,
+      "level": 2,
+      "title": "02.12.2026 — полевые логи3.6.3 и разрешённые улучшения3.6.4",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S306",
+      "start": 6688,
+      "end": 6715,
+      "level": 2,
+      "title": "02.12.2026 — CARD-017/018: снять запрет таблички по номеру Navigator",
       "parents": [
         "S000"
       ]

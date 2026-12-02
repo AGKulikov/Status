@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager;
 import android.os.Process;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.os.Debug;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -598,8 +599,22 @@ public final class SprutHubController {
                         attempt.beginProof();
                         attempt.record("proof_started", "queue_wait_ms=" + (started - queuedAt));
                         String proof = dialogue.sign(challengeData, System::nanoTime,
-                                (phase, duration, hit) -> attempt.record("proof_" + phase,
-                                        "duration_ms=" + duration + ", key_cache_hit=" + hit));
+                                Debug::threadCpuTimeNanos, new SprutCloudChallenge.TimingObserver() {
+                                    @Override public void onTiming(String phase, long duration, boolean hit) {
+                                        onWorkTiming(phase, duration, -1L, hit);
+                                    }
+                                    @Override public void onWorkTiming(String phase, long duration,
+                                                                       long cpuMs, boolean hit) {
+                                        attempt.record("proof_" + phase, "duration_ms=" + duration
+                                                + ", cpu_ms=" + cpuMs + ", key_cache_hit=" + hit);
+                                    }
+                                    @Override public void onKeyParameters(int memory, int iterations,
+                                                                         int parallelism, String reason) {
+                                        attempt.record("proof_parameters", "memory_kib=" + memory
+                                                + ", iterations=" + iterations + ", parallelism=" + parallelism
+                                                + ", cache_reason=" + reason);
+                                    }
+                                });
                         // In-flight Argon2 cannot be interrupted safely; its result is discarded
                         // after a closed socket, changed settings or the independent deadline.
                         requireAuthenticationCurrent(current, attempt);
@@ -690,7 +705,7 @@ public final class SprutHubController {
         }
     }
 
-    private static String authReplyMetadata(JSONObject reply, Throwable failure) {
+    static String authReplyMetadata(JSONObject reply, Throwable failure) {
         if (failure != null) {
             Throwable cause = unwrap(failure);
             return "outcome=error, exception=" + cause.getClass().getSimpleName()
@@ -706,7 +721,9 @@ public final class SprutHubController {
                 : "QUESTION_TYPE_PASSWORD".equals(raw) ? "password"
                 : raw.isEmpty() ? "none" : "other";
         boolean success = body != null && "ACCOUNT_RESPONSE_SUCCESS".equals(body.optString("status"));
-        return "outcome=reply, question=" + type + ", authenticated=" + success;
+        boolean authenticated = success && question == null && !body.optString("token", "").isEmpty();
+        return "outcome=reply, question=" + type + ", response_success=" + success
+                + ", authenticated=" + authenticated;
     }
 
     private static String authFailureCategory(Throwable failure, SprutAuthAttempt attempt) {
@@ -844,6 +861,10 @@ public final class SprutHubController {
 
             updateState(State.SYNCING, "loading current device snapshot");
             final long expectedSnapshotEpoch = ++snapshotEpoch;
+            final SprutPhaseTrace trace = new SprutPhaseTrace(expectedGeneration,
+                    expectedSnapshotEpoch, SystemClock::elapsedRealtime,
+                    message -> DiagnosticJournal.info("spruthub.session", message));
+            trace.mark("requested", "");
             synchronized (catalogLock) {
                 loadingSnapshotEpoch = expectedSnapshotEpoch;
                 bufferedEvents.clear();
@@ -875,13 +896,19 @@ public final class SprutHubController {
 
             CompletableFuture<SprutCatalog> result = rooms
                     .thenCombine(accessories, SnapshotParts::new)
-                    .thenCombineAsync(serviceTypes, (parts, types) -> {
+                    .thenCombine(serviceTypes, (parts, types) -> {
+                        trace.mark("responses_ready", "");
+                        return new SnapshotParts(parts.rooms, parts.accessories, types);
+                    })
+                    .thenApplyAsync(parts -> {
+                        trace.mark("worker_started", "");
                         if (!isCurrent(current, expectedGeneration)) {
                             throw new CompletionException(
                                     new IOException("Superseded connection"));
                         }
                         SprutCatalog parsed = SprutProtocolAdapter.parseCatalog(parts.rooms,
                                 parts.accessories);
+                        trace.mark("parsed", "accessories=" + parsed.accessories().size());
                         synchronized (catalogLock) {
                             if (loadingSnapshotEpoch != expectedSnapshotEpoch) {
                                 throw new CompletionException(
@@ -912,7 +939,9 @@ public final class SprutHubController {
                             sessionSynced = true;
                             loadingSnapshotEpoch = 0L;
                         }
+                        trace.mark("events_applied", "");
                         JSONObject cached = new JSONObject();
+                        boolean persisted = false;
                         try {
                             cached.put("schema", 1);
                             cached.put("savedAt", System.currentTimeMillis());
@@ -920,22 +949,28 @@ public final class SprutHubController {
                             cached.put("revision", hubRevision);
                             cached.put("rooms", parts.rooms);
                             cached.put("accessories", parts.accessories);
-                            cached.put("serviceTypes", types);
+                            cached.put("serviceTypes", parts.types);
                             catalogStore.save(cached);
+                            persisted = true;
                         } catch (JSONException | IOException e) {
                             Log.w(TAG, "Could not persist Sprut.hub catalog", e);
                         }
+                        trace.mark("cache_finished", "persisted=" + persisted);
                         lastSynced = true;
                         reconnectAttempt = 0;
                         replaceRegistrySnapshot(parsed, true);
+                        trace.mark("registry_replaced", "");
                         applyAllBindings(parsed, true);
+                        trace.mark("bindings_applied", "");
                         listener.onCatalogChanged(parsed);
+                        trace.mark("listener_returned", "");
                         updateState(State.ONLINE,
                                 parsed.accessories().size() + " devices synchronized");
                         return parsed;
                     }, scheduler);
             snapshotInFlight = result;
             result.whenComplete((ignored, failure) -> {
+                trace.mark("complete", "outcome=" + (failure == null ? "online" : "failed"));
                 synchronized (lock) {
                     if (snapshotInFlight == result) snapshotInFlight = null;
                 }
@@ -1459,9 +1494,14 @@ public final class SprutHubController {
     private static final class SnapshotParts {
         final JSONObject rooms;
         final JSONObject accessories;
+        final JSONObject types;
         SnapshotParts(JSONObject rooms, JSONObject accessories) {
+            this(rooms, accessories, null);
+        }
+        SnapshotParts(JSONObject rooms, JSONObject accessories, JSONObject types) {
             this.rooms = rooms;
             this.accessories = accessories;
+            this.types = types;
         }
     }
 }

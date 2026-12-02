@@ -75,12 +75,6 @@ public final class StockManeuverCardState {
     }
     public boolean hasMain() { return visible && ((imageVisible && !image.isEmpty()) || !lanes.isEmpty()); }
     public boolean hasAuxiliary() { return visible && (!auxiliaryText.isEmpty() || !auxiliaryImage.isEmpty() || !auxiliaryLanes.isEmpty()); }
-    // The 3.4.9 and 3.5.1 APKs use the verified 3.4.2 drawable IDs.
-    // Their pinned-card command frames still carry the original resource version.
-    static boolean supportsNavigator(long versionCode) {
-        return versionCode == 739564630L || versionCode == 739564631L || versionCode == 739564632L;
-    }
-
     public static StockManeuverCardState parse(String raw, long epoch, boolean routeActive) {
         return parse(raw, epoch, routeActive, null);
     }
@@ -93,8 +87,9 @@ public final class StockManeuverCardState {
             JSONObject source = new JSONObject(raw);
             if (source.getInt("schema") != 1 || source.getLong("routeEpoch") != epoch
                     || !source.optBoolean("visible")
-                    || !"ru.yandex.yandexnavi".equals(source.getString("package"))
-                    || !supportsNavigator(source.getLong("versionCode"))) return HIDDEN;
+                    || !"ru.yandex.yandexnavi".equals(source.getString("package"))) return HIDDEN;
+            // versionCode is optional provenance, not a protocol gate. Schema, current route,
+            // source identity and actual drawable availability determine compatibility.
             if (destination != null) {
                 if (!destination.equals("hud") && !destination.equals("cluster")) return HIDDEN;
                 if (!source.optBoolean(destination + "Visible", true)) return HIDDEN;

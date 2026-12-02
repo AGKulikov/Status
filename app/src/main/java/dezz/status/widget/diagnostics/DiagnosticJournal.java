@@ -462,7 +462,7 @@ public final class DiagnosticJournal {
     private static boolean retainsOperation(String component) {
         return "hud-lca".equals(component) || "instrument-tsr".equals(component)
                 || "launcher-navigation".equals(component) || "navigator-launch".equals(component)
-                || "navigator-window".equals(component)
+                || "navigator-window".equals(component) || "navigator-startup".equals(component)
                 || "ancs-lifecycle".equals(component) || "runtime".equals(component)
                 || "startup".equals(component) || "spruthub.state".equals(component)
                 || "spruthub.recovery".equals(component) || "spruthub.transport".equals(component)

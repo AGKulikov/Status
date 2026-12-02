@@ -254,10 +254,10 @@ public final class InstrumentPanelView extends FrameLayout
                 mapView.setAlpha(desiredMapAlpha);
                 tracePresentation();
                 removeCallbacks(coldLeaseRetry);
-                DiagnosticJournal.infoAsync("cluster-map", "cluster surface updated; map shown, opacity="
+                DiagnosticJournal.infoAsync("cluster-map", "cluster surface updated; presentation enabled, opacity="
                         + desiredMapAlpha + ", sent_generation=" + sentGeneration
                         + ", texture_timestamp_ns=" + surfaceTexture.getTimestamp()
-                        + ", producer_frame_ack=false, first_update_wait_ms="
+                        + ", producer_frame_ack=not_observed, physical_display=unknown, first_update_wait_ms="
                         + (android.os.SystemClock.uptimeMillis() - firstFrameWaitStarted));
             });
         }

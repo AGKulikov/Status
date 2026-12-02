@@ -39,6 +39,7 @@ import dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2;
 import dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2;
 import dezz.status.widget.phone.transport.v2.AncsConsumerEffectV2;
 import dezz.status.widget.phone.transport.v2.AncsRequestTokenV2;
+import dezz.status.widget.phone.transport.v2.AncsRequestDiagnosticsV2;
 import dezz.status.widget.phone.transport.v2.AncsSessionTokenV2;
 import dezz.status.widget.phone.transport.v2.AndroidCentralRoute;
 import dezz.status.widget.phone.transport.v2.RecoveryPresenceBudgetV2;
@@ -332,6 +333,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private final SelectedBondAttributionV2 bondAttribution;
     private final AncsConsumerCoreV2 ancs = new AncsConsumerCoreV2();
     private final AncsDeliveryTraceV2 ancsTrace = new AncsDeliveryTraceV2();
+    private final AncsRequestDiagnosticsV2 ancsRequestTrace =
+            new AncsRequestDiagnosticsV2(this::reportAncsRequestDiagnostic);
     private final AncsCallbackDiagnosticsV2 callbackDiagnostics = new AncsCallbackDiagnosticsV2();
     private final AncsDiagnosticRateLimitV2 diagnosticRate = new AncsDiagnosticRateLimitV2();
     private final java.util.concurrent.atomic.AtomicLong diagnosticSinkFailures =
@@ -1968,6 +1971,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         ancsSession = new AncsSessionTokenV2(token.epoch, token.ownerId, sessionId);
+        ancsRequestTrace.reset();
         ancsTrace.begin(sessionId);
         ancs.begin(ancsSession);
     }
@@ -2262,10 +2266,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         deferredAncsRequest = request;
         deferredAncsValue = value.clone();
-        reportPlatformDiagnostic(owner.ownerToken,
-                "ancs_control_deferred reason=" + reason
-                        + ", retryMs=" + Math.max(0L, delayMillis)
-                        + ", request=" + request.requestId);
+        traceAncsRequest(AncsRequestDiagnosticsV2.Stage.DEFERRED,
+                request, ancsControlSynchronousRejects);
         scheduleDeferredAncsDrain(delayMillis);
     }
 
@@ -2534,12 +2536,22 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         for (AncsConsumerEffectV2 effect : effects) {
             switch (effect.type) {
                 case WRITE_CONTROL_POINT:
+                    try {
+                        ancsRequestTrace.begin(effect.request, ancs.diagnosticSnapshot(),
+                                SystemClock.elapsedRealtime());
+                    } catch (Throwable ignored) {
+                        diagnosticSinkFailures.incrementAndGet();
+                    }
                     writeControlPoint(effect.request, effect.value);
                     break;
                 case ARM_REQUEST_DEADLINE:
                     armRequestDeadline(effect.request);
                     break;
                 case CANCEL_REQUEST_DEADLINE:
+                    traceAncsRequest("response complete".equals(effect.detail)
+                                    ? AncsRequestDiagnosticsV2.Stage.COMPLETED
+                                    : AncsRequestDiagnosticsV2.Stage.CANCELLED,
+                            effect.request, 0);
                     cancelRequestDeadline(effect.request);
                     break;
                 case ARM_REPLAY_QUIET:
@@ -2626,8 +2638,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     "android_gatt_busy_" + rejects);
         } else {
             ancsControlSynchronousRejects = 0;
-            reportPlatformDiagnostic(owner.ownerToken,
-                    ancsTrace.controlPointWrite(request.kind, true));
+            try { ancsTrace.noteControlPointWrite(); }
+            catch (Throwable ignored) { diagnosticSinkFailures.incrementAndGet(); }
+            traceAncsRequest(AncsRequestDiagnosticsV2.Stage.DISPATCHED, request, 0);
         }
     }
 
@@ -2725,6 +2738,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (previous != null) main.removeCallbacks(previous);
         Runnable timer = () -> {
             requestTimers.remove(request);
+            traceAncsRequest(AncsRequestDiagnosticsV2.Stage.DEADLINE, request, 0);
             clearDeferredAncsRequest(request);
             applyAncsEffects(ancs.requestDeadline(request));
         };
@@ -3172,6 +3186,33 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     + "; truncated_chars=" + omitted;
         }
         listener.onPlatformDiagnostic(mode(), state.epoch, bounded);
+    }
+
+    private void reportAncsRequestDiagnostic(AncsRequestDiagnosticsV2.Stage stage, String detail) {
+        GattOwner exact = owner;
+        if (exact == null) return;
+        PendingGattOperation pending = pendingGatt;
+        try {
+            reportPlatformDiagnostic(exact.ownerToken, detail
+                    + ", att_pending=" + (pending == null ? "none" : pending.type)
+                    + ", c5_queued=" + carRemoteWrites.size()
+                    + (stage == AncsRequestDiagnosticsV2.Stage.DEFERRED
+                        ? ", ancs_control_deferred reason=" + (pending == null
+                            ? "android_gatt_busy" : "att_slot_" + pending.type) : ""));
+        } catch (Throwable failure) {
+            diagnosticSinkFailures.incrementAndGet();
+            throw failure;
+        }
+    }
+
+    private void traceAncsRequest(AncsRequestDiagnosticsV2.Stage stage,
+                                  AncsRequestTokenV2 request, int value) {
+        try {
+            ancsRequestTrace.record(stage, request, value, ancs.diagnosticSnapshot(),
+                    SystemClock.elapsedRealtime());
+        } catch (Throwable ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
     }
 
     /** New observations fail open: diagnostic failures cannot alter transport control flow. */
@@ -3962,10 +4003,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         pendingGatt = null;
         if (pending.type == RawOperation.WRITE_CONTROL_POINT) {
             clearDeferredAncsRequest(pending.ancsRequest);
-            reportPlatformDiagnostic(owner.ownerToken,
-                    ancsTrace.controlPointResult(
-                    pending.ancsRequest == null ? null : pending.ancsRequest.kind,
-                            status));
+            traceAncsRequest(AncsRequestDiagnosticsV2.Stage.WRITE_RESULT,
+                    pending.ancsRequest, status);
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 applyAncsEffects(ancs.controlPointWriteResult(
                         pending.ancsRequest, true));
@@ -4039,7 +4078,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     ancsSession, value, android.os.SystemClock.elapsedRealtime()));
         } else if (AncsProtocol.DATA_SOURCE.equals(uuid) && ancsSession != null) {
             if (ingressFrozen) return;
-            reportPlatformDiagnostic(owner.ownerToken, ancsTrace.dataSource(value));
+            try {
+                ancsTrace.noteDataSource(value == null ? 0 : value.length);
+                ancsRequestTrace.fragment(ancsSession, value == null ? 0 : value.length,
+                        ancs.diagnosticSnapshot(), SystemClock.elapsedRealtime());
+            } catch (Throwable ignored) {
+                diagnosticSinkFailures.incrementAndGet();
+            }
             applyAncsEffects(ancs.dataSource(ancsSession, value));
         } else if (IphoneBleProtocolV2.TELEMETRY_CHARACTERISTIC.equals(uuid)) {
             handleTelemetryChanged(characteristic, value);

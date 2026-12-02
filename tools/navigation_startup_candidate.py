@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage, sign, or verify the Navigator 3.6.3 startup diagnostics from signed 3.5.8."""
+"""Stage, sign, or verify reviewed Navigator startup updates from signed 3.5.8."""
 import argparse
 import copy
 import hashlib
@@ -28,6 +28,48 @@ UNSIGNED = "Navigator-30.3.0-Natro-3.6.3-unsigned.apk"
 SIGNED = "Navigator-30.3.0-Natro-3.6.3-signed.apk"
 METADATA = "navigator-candidate.json"
 REPORT = "navigator-release-report.json"
+PREVIOUS_363_SHA = "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe7d36"
+
+
+def release_options(version="3.6.3"):
+    """Keep the historical 3.6.3 default; future releases require explicit review."""
+    if version == "3.6.3":
+        return dict(version=version, versions=dict(VERSIONS), unsigned=UNSIGNED, signed=SIGNED,
+                    previous_name=OLD_NAME, previous_code=OLD_CODE, previous_sha=BASE_SHA)
+    if version == "3.6.4":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564641, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.6.4"),
+                    unsigned="Navigator-30.3.0-Natro-3.6.4-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.6.4-signed.apk",
+                    previous_name=NEW_NAME, previous_code=NEW_CODE, previous_sha=PREVIOUS_363_SHA)
+    raise ValueError("Navigator release has not been reviewed: " + str(version))
+
+
+def previous_signature(args, options, baseline, sdk):
+    """The payload baseline and the APK being updated are distinct in 3.6.4."""
+    previous = getattr(args, "previous_apk", None)
+    if options["version"] == "3.6.3":
+        if previous is not None and sha256(previous) != BASE_SHA:
+            raise ValueError("Historical 3.6.3 update must retain its pinned previous APK")
+        previous = baseline
+    elif previous is None:
+        raise ValueError("Navigator 3.6.4 requires the installed-version 3.6.3 reference APK")
+    if sha256(previous) != options["previous_sha"]:
+        raise ValueError("Previous Navigator does not match its pinned signed release")
+    signature = verify_signer(sdk / "apksigner", previous, ("v2", "v3"))
+    if options["version"] != "3.6.3":
+        badging = run(sdk / "aapt", "dump", "badging", previous).stdout
+        identity = ("package: name='ru.yandex.yandexnavi' "
+                    f"versionCode='{options['previous_code']}' "
+                    f"versionName='{options['previous_name']}'")
+        if not badging.startswith(identity):
+            raise ValueError("Previous Navigator identity differs from the reviewed release")
+        if options["versions"]["new_code"] != options["previous_code"] + 1:
+            raise ValueError("Navigator update must advance the installed versionCode by one")
+        run(sdk / "apksigner", "verify", "--min-sdk-version", "28", "--max-sdk-version", "28", previous)
+        verify_zipalign(sdk / "zipalign", previous)
+    return signature
 
 
 def check_payload(apk, expected):
@@ -55,23 +97,34 @@ def provenance(args):
     if (not all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (args.source_commit, args.source_tree))
             or not re.fullmatch(r"[1-9][0-9]*", args.run)):
         raise ValueError("Invalid packaging source or CI run")
-    return dict(sourceCommit=args.source_commit, sourceTree=args.source_tree, ciRunId=args.run,
-                package="ru.yandex.yandexnavi",
-                versionName=NEW_NAME, versionCode=NEW_CODE, previousVersionName=OLD_NAME,
-                previousVersionCode=OLD_CODE, previousSha256=BASE_SHA,
-                pairVersion="3.6.3", startupDiagnosticsRequireNavigatorVersion=NEW_NAME)
+    options = release_options(getattr(args, "version", "3.6.3"))
+    record = dict(sourceCommit=args.source_commit, sourceTree=args.source_tree, ciRunId=args.run,
+                  package="ru.yandex.yandexnavi",
+                  versionName=options["versions"]["new_name"], versionCode=options["versions"]["new_code"],
+                  previousVersionName=options["previous_name"], previousVersionCode=options["previous_code"],
+                  previousSha256=options["previous_sha"], pairVersion=options["version"],
+                  startupDiagnosticsRequireNavigatorVersion=options["versions"]["new_name"])
+    if options["version"] != "3.6.3":
+        record["packagingBaseline"] = dict(versionName=OLD_NAME, versionCode=OLD_CODE, sha256=BASE_SHA)
+    return record
 
 
 def process(args):
     record = provenance(args)
+    options = release_options(getattr(args, "version", "3.6.3"))
+    versions = options["versions"]
+    unsigned_name, signed_name = options["unsigned"], options["signed"]
     sdk, baseline = args.sdk, args.baseline
     if sha256(baseline) != BASE_SHA:
         raise ValueError("Exact signed Navigator 3.5.8 baseline required")
     signer, align, aapt = (sdk / name for name in ("apksigner", "zipalign", "aapt"))
-    previous_signature = verify_signer(signer, baseline, ("v2", "v3"))
+    baseline_signature = verify_signer(signer, baseline, ("v2", "v3"))
+    previous_verification = (baseline_signature if options["version"] == "3.6.3"
+                             and getattr(args, "previous_apk", None) is None
+                             else previous_signature(args, options, baseline, sdk))
     expected = payload_hashes(baseline)
     with zipfile.ZipFile(baseline) as archive:
-        replacement = patch_manifest(archive.read(MANIFEST), **VERSIONS)
+        replacement = patch_manifest(archive.read(MANIFEST), **versions)
     bridge = (args.candidate / "classes19.dex").read_bytes()
     bridge_evidence = verify_bridge(bridge)
     expected[MANIFEST] = hashlib.sha256(replacement).hexdigest()
@@ -84,7 +137,7 @@ def process(args):
                                            "application.android:appComponentFactory"],
                   providersComponentsPermissionsUnchanged=True, **bridge_evidence)
     candidate = args.candidate
-    unsigned = candidate / UNSIGNED
+    unsigned = candidate / unsigned_name
     if args.action == "stage":
         root = Path(__file__).resolve().parents[1]
         actual = run("git", "-C", root, "rev-parse", "HEAD", "HEAD^{tree}").stdout.splitlines()
@@ -99,38 +152,41 @@ def process(args):
                 for entry in src.infolist():
                     if not signature_entry(entry.filename):
                         dst.writestr(copy.copy(entry), {MANIFEST: replacement, "classes19.dex": bridge}.get(entry.filename, src.read(entry)))
-            staged = work / UNSIGNED
+            staged = work / unsigned_name
             run(align, "-f", "-P", "16", "4", raw, staged)
             verify_zipalign(align, staged)
-            check_manifest(aapt, baseline, staged, **VERSIONS)
+            check_manifest(aapt, baseline, staged, **versions)
             check_payload(staged, expected)
-            record.update(unsignedFile=UNSIGNED, unsignedSha256=sha256(staged))
+            record.update(unsignedFile=unsigned_name, unsignedSha256=sha256(staged))
             save_json(work / METADATA, record)
             publish([staged, work / METADATA], candidate)
         return record
 
-    record.update(unsignedFile=UNSIGNED, unsignedSha256=sha256(unsigned))
+    record.update(unsignedFile=unsigned_name, unsignedSha256=sha256(unsigned))
     if json.loads((candidate / METADATA).read_text()) != record:
         raise ValueError("Navigator candidate metadata or unsigned APK differs from CI")
     check_payload(unsigned, expected)
     verify_zipalign(align, unsigned)
-    check_manifest(aapt, baseline, unsigned, **VERSIONS)
+    check_manifest(aapt, baseline, unsigned, **versions)
     if args.action == "sign":
         args.output.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=args.output) as directory:
             work = Path(directory)
-            signed = work / SIGNED
+            signed = work / signed_name
             run(signer, "sign", "--ks", args.keystore, "--ks-key-alias", "status-widget-ha",
                 "--ks-pass", "file:" + str(args.password_file), "--v1-signing-enabled", "true",
                 "--v2-signing-enabled", "true", "--v3-signing-enabled", "true",
                 "--v4-signing-enabled", "false", "--out", signed, unsigned)
             result, signature = signed_report(signed, signer, align, expected, record)
             evidence = work / "navigator-signature-verification.txt"
-            evidence.write_text(signature + "\nPrevious Navigator:\n" + previous_signature, encoding="utf-8")
+            evidence.write_text(signature + ("\nPrevious Navigator:\n" if options["version"] == "3.6.3"
+                                             else "\nPrevious installed Navigator:\n") + previous_verification
+                                + ("\nPackaging baseline Navigator:\n" + baseline_signature
+                                   if options["version"] != "3.6.3" else ""), encoding="utf-8")
             save_json(work / REPORT, result)
             publish([signed, evidence, work / REPORT], args.output)
         return result
-    result, _ = signed_report(args.output / SIGNED, signer, align, expected, record)
+    result, _ = signed_report(args.output / signed_name, signer, align, expected, record)
     if json.loads((args.output / REPORT).read_text()) != result:
         raise ValueError("Signed Navigator differs from release report")
     return result
@@ -141,7 +197,10 @@ def signed_report(signed, signer, align, expected, record):
     run(signer, "verify", "--min-sdk-version", "28", "--max-sdk-version", "28", signed)
     verify_zipalign(align, signed)
     check_payload(signed, expected)
-    return dict(record, apk=SIGNED, sha256=sha256(signed), size=signed.stat().st_size,
+    options = release_options(record["pairVersion"])
+    if options["version"] != "3.6.3":
+        record = dict(record, installOverMetadataVerified=True)
+    return dict(record, apk=options["signed"], sha256=sha256(signed), size=signed.stat().st_size,
                 certificateSha256=CERT, signatureV2=True, signatureV3=True, exactApi28=True,
                 zipalign16KiB=True, physicalKx11Verification="pending"), verification
 
@@ -151,6 +210,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
+        command.add_argument("--version", choices=("3.6.3", "3.6.4"), default="3.6.3")
+        command.add_argument("--previous-apk", type=Path,
+                             help="Pinned signed 3.6.3 APK, required for every 3.6.4 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

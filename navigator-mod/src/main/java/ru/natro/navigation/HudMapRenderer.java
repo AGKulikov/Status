@@ -508,7 +508,9 @@ final class HudMapRenderer {
                                         + " MapLoadedListener; generation=" + loadingGeneration
                                         + ", renderObjects=" + count.intValue()
                                         + ", configured=" + mapConfigured
-                                        + ", surfaceAttached=" + runtimeSurfaceAttached);
+                                        + ", surfaceAttached=" + runtimeSurfaceAttached
+                                        + ", load_callback_received=true, positive_content_evidence=" + mapContentLoaded
+                                        + ", zero_count_is_not_empty_map=true, physical_display=unknown");
                                 acknowledgeMapContent();
                             } catch (Throwable failure) {
                                 Log.w(TAG, "Optional map load statistics unavailable: "
@@ -530,7 +532,8 @@ final class HudMapRenderer {
         if (!mapReadyReported && mapConfigured && mapContentLoaded && runtimeSurfaceAttached) {
             mapReadyReported = true;
             NavigationBridgeClient.reportDiagnostic(displayName
-                    + " MapKit readiness sent; generation=" + generation);
+                    + " MapKit positive readiness ACK sent; generation=" + generation
+                    + ", basis=load_callback_and_render_objects, physical_display=unknown");
             reportMapReady(true);
         }
     }
