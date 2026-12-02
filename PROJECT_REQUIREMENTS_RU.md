@@ -6713,3 +6713,36 @@ provenance и API28 gates выпуска не отменяются. FIELD пос
 Владелец отдельно явно подтвердил: «Да, собрать и опубликовать» — отправку
 проверенных source в AGKulikov/Status, CI и публикацию подписанной пары после
 успешных проверок. Сырые журналы и закрытые ключи не публикуются.
+
+## 02.12.2026 — выпуск3.6.4: SOURCE/TEST/APK/PUBLISH подтверждены, FIELD открыт
+
+Для существующих REL-001…011/013…017, CARD-017/018, ANCS-006, NATRO-031,
+DIAG и NAV подтверждены SOURCE/TEST/APK/PUBLISH на runtime
+`335cd96190a70e1024409325bf6bf5b9e571be57`, tree
+`18408a98d392da9d14f2e724fc4db5e4331fc59e`.
+CI46814424178 SUCCESS:2560 Android/345 Python,0 failures/errors/skipped;
+orchestration `da1b47cabcf6e058073c0b55e9a11af2a1f9d627` не заменяет runtime.
+[Протокол](docs/releases/3.6.4/README_RU.md) и[итог задачи](docs/tasks/2026-12-02-ancs-nav-sprut-364.md).
+
+Этот результат заменяет только предварительные SOURCE/TEST/APK/PUBLISH OPEN3.6.4
+в уточнениях02.12 выше. Подписанная пара проверена: прежний сертификат,
+v2/v3/API28/zipalign16KiB, install-over metadata относительно3.6.3.
+SHA и точные отчёты в протоколе. Публикация46815943486 SUCCESS,
+orchestration `28adedb42c311e36927a0e589b1d47442c9f017a`.
+Release465849298/tag natro-v3.6.4 опубликован02.12.2026 08:18:49МСК;
+tag указывает на runtime335cd961. Анонимный latest/updater readback08:19:29МСК
+подтвердил3.6.4 для обоих приложений, точные APK SHA/identity/cert/API28/v2/v3.
+[Проверка канала](docs/releases/3.6.4/public-channel-verification.json).
+PUBLISH PASS; FIELD не закрывается.
+Числовые запреты таблички для installed package и command frame удалены;
+пакет/подпись/schema/routeEpoch/visibility/ресурсы проверяются по-прежнему.
+Диагностика ANCS/Sprut/Navigator не доказывает ускорение системного ожидания,
+холодного старта, первого KDF или физическое отображение на KX11.
+Сохраняются прежние recovery/pairing/teardown, live-map/white-frame и ограничения
+позднего collector/ограниченного журнала. Новых канонических ID нет.
+
+Исторический archived-prefix восстановлен, тест не ослаблялся. Независимый
+локальный336-прогон с missing workflow fixtures/JSON dependencies не принят
+за успешный; полный CI с pinned окружением выполнил345 Python без пропусков.
+Архивные исходники, прежние доказательства и FIELD GATE-058/060/061/096,
+аппаратные проверки карт и полного backup/restore остаются неизменными.

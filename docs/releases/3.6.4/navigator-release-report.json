@@ -1,0 +1,50 @@
+{
+  "sourceCommit": "335cd96190a70e1024409325bf6bf5b9e571be57",
+  "sourceTree": "18408a98d392da9d14f2e724fc4db5e4331fc59e",
+  "ciRunId": "46814424178",
+  "package": "ru.yandex.yandexnavi",
+  "versionName": "30.3.0 Natro 3.6.4",
+  "versionCode": 739564641,
+  "previousVersionName": "30.3.0 Natro 3.6.3",
+  "previousVersionCode": 739564640,
+  "previousSha256": "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe7d36",
+  "pairVersion": "3.6.4",
+  "startupDiagnosticsRequireNavigatorVersion": "30.3.0 Natro 3.6.4",
+  "packagingBaseline": {
+    "versionName": "30.3.0 Natro 3.5.8",
+    "versionCode": 739564639,
+    "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+  },
+  "changedPayload": [
+    "AndroidManifest.xml",
+    "classes19.dex"
+  ],
+  "changedEntryHashes": {
+    "AndroidManifest.xml": "156fac0d4e4f0e67db5a0cba0af89c06baae10965e7f0dbd6f5c831b99f28927",
+    "classes19.dex": "a53d4abb55d9476eb46ef5ea0136e6d9044537915548bf3d8cc18396d132c882"
+  },
+  "unchangedPayloadEntries": 17225,
+  "ciBridgeSha256": "a53d4abb55d9476eb46ef5ea0136e6d9044537915548bf3d8cc18396d132c882",
+  "manifestSemanticsOnlyVersionAndFactoryChanged": true,
+  "manifestSemanticChanges": [
+    "manifest.android:versionCode",
+    "manifest.android:versionName",
+    "application.android:appComponentFactory"
+  ],
+  "providersComponentsPermissionsUnchanged": true,
+  "startupFactory": "ru.natro.navigation.NavigatorDiagnosticComponentFactory",
+  "startupFactorySuperclass": "androidx.core.app.CoreComponentFactory",
+  "bridgeHasNoAndroidXDefinitions": true,
+  "unsignedFile": "Navigator-30.3.0-Natro-3.6.4-unsigned.apk",
+  "unsignedSha256": "fcca6067053484552e35b6c2bad576253db19b0ffd33273d281a577d9d964a9d",
+  "installOverMetadataVerified": true,
+  "apk": "Navigator-30.3.0-Natro-3.6.4-signed.apk",
+  "sha256": "df5dc252b62259a95cac4af6583fee9f93c6546da000aa5e703ecb540ef3b1be",
+  "size": 156513898,
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "signatureV2": true,
+  "signatureV3": true,
+  "exactApi28": true,
+  "zipalign16KiB": true,
+  "physicalKx11Verification": "pending"
+}

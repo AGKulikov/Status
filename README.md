@@ -4,33 +4,33 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android 9: ос
 
 ## Текущий выпуск
 
-**3.6.3 от 01.12.2026**, совместно с Navigator 30.3.0 Natro 3.6.3.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.3) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.3) ·
-[Протокол](docs/releases/3.6.3/README_RU.md).
+**3.6.4 от02.12.2026**, совместно с Navigator30.3.0 Natro3.6.4.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.4) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.4) ·
+[Протокол](docs/releases/3.6.4/README_RU.md).
 
-Runtime source `72d8a7d6c77d09aceeddc8c42b55479c297c1891`.
-[Сборка46701443089](https://github.com/AGKulikov/Status/actions/runs/46701443089)
-и [публикация46704541092](https://github.com/AGKulikov/Status/actions/runs/46704541092)
-завершены успешно:2533 Android и339 Python проверок, без ошибок/пропусков.
-Подписи, payload и метаданные обновления проверены; Helper71 прежний.
-Эти результаты относятся к3.6.3 и не являются испытаниями следующего кандидата.
+Runtime source `335cd96190a70e1024409325bf6bf5b9e571be57`.
+[Сборка46814424178](https://github.com/AGKulikov/Status/actions/runs/46814424178)
+и [публикация46815943486](https://github.com/AGKulikov/Status/actions/runs/46815943486)
+завершены успешно:2560 Android и345 Python проверок, без ошибок/пропусков.
+Пара опубликована02.12.2026 в08:18:49МСК. Анонимный[readback канала](docs/releases/3.6.4/public-channel-verification.json)
+подтвердил выбор3.6.4 для обоих приложений и совпадение APK/подписей.
+SOURCE/TEST/APK/PUBLISH PASS; Helper71 прежний.
 
-[Полевые логи02.12](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md)
-подтвердили восстановление ANCS и успешный запуск всех трёх компонентов,
-но сохранились медленный GATT/ответ Data Source, повторы авторизации SprutHub
-и потеря ранних событий запуска Navigator. Видимое содержимое внешних карт
-не доказано одними surface callbacks; FIELD остаётся открытым.
+Устранён числовой запрет синей таблички для нового подписанного Navigator.
+ANCS получил детализацию NS→CP→DS, SprutHub — авторизации/KDF/каталога,
+Navigator — ограниченный replay ранних событий и сохранение стеков.
+[Полевой разбор3.6.3](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md)
+сохраняет открытыми внешние задержки GATT/Data Source, холодный старт и
+первый KDF. Ускорение и физический показ таблички/карт на KX11 не подтверждаются
+успехом CI; FIELD остаётся OPEN.
 
-## Текущая разработка
+## Рабочая ветка
 
-Ветка `release/natro-3.6.4`: устранение подтверждённых дефектов диагностики
-и улучшение наблюдения задержек ANCS, SprutHub и Navigator.
-[Состав и критерии до реализации](docs/tasks/2026-12-02-ancs-nav-sprut-364.md).
-Новые APK, полный CI и публикация3.6.4 пока не подтверждены.
-Сохраняются пользовательские настройки, подпись, правила ANCS owner/teardown
-и условия показа живой карты. Неизвестные причины системных задержек не
-объявляются устранёнными дополнительными записями журнала.
+`release/natro-3.6.4`. [Состав и итог задачи](docs/tasks/2026-12-02-ancs-nav-sprut-364.md).
+Пользовательские настройки, подпись, правила ANCS owner/teardown и показа
+живой карты сохранены. Последующие изменения только документации не меняют
+runtime commit выпущенных APK; tag `natro-v3.6.4` закреплён на указанном source.
 
 ## Состав проекта
 

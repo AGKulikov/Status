@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d4b2ba417a26f8763496498356c10175732149176b916d4c4b230956c0759b6f",
+  "ledger_sha256": "d6efcce660a6c8034888ad2fc6ee11da30d61144659a0cb26b0015f81dda0c4b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4908,9 +4908,19 @@
     {
       "key": "S306",
       "start": 6688,
-      "end": 6715,
+      "end": 6716,
       "level": 2,
       "title": "02.12.2026 — CARD-017/018: снять запрет таблички по номеру Navigator",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S307",
+      "start": 6717,
+      "end": 6748,
+      "level": 2,
+      "title": "02.12.2026 — выпуск3.6.4: SOURCE/TEST/APK/PUBLISH подтверждены, FIELD открыт",
       "parents": [
         "S000"
       ]

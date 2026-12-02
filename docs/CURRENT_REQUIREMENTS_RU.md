@@ -1,6 +1,6 @@
 # Действующие уточнения требований Natro
 
-Редакция02.12.2026. Опубликована пара Natro/Navigator3.6.3, runtime source `72d8a7d6c77d09aceeddc8c42b55479c297c1891`. Рабочая навигация по полному [реестру](../PROJECT_REQUIREMENTS_RU.md) охватывает 449 канонических строк. В таблице перечислены проверенные уточнения. Полный набор требований доступен через модульный указатель и поиск по реестру.
+Редакция02.12.2026. Опубликована пара Natro/Navigator3.6.4, runtime source `335cd96190a70e1024409325bf6bf5b9e571be57`. Рабочая навигация по полному [реестру](../PROJECT_REQUIREMENTS_RU.md) охватывает 449 канонических строк. В таблице перечислены проверенные уточнения. Полный набор требований доступен через модульный указатель и поиск по реестру.
 
 Порядок чтения модулей и связанных уточнений: [инструкция](requirements/README_RU.md). Полный реестр не читать целиком по умолчанию; требования вне таблиц искать по всей истории.
 
@@ -14,10 +14,10 @@
 
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
-| Выпуск, REL-003/004/005/007/010 | Natro3.6.3/code208021396 и Navigator30.3.0 Natro3.6.3/code739564640, ветка release/natro-3.6.3. | SOURCE/TEST/APK/PUBLISH3.6.3 подтверждены; FIELD открыт. [Восстановленные доказательства](releases/3.6.3/README_RU.md) |
+| Выпуск, REL-003/004/005/007/010 | Natro3.6.4/code208021397 и Navigator30.3.0 Natro3.6.4/code739564641, ветка release/natro-3.6.4. | SOURCE/TEST/APK/PUBLISH PASS; CI2560 Android/345 Python, public readback. FIELD OPEN. [Протокол](releases/3.6.4/README_RU.md) |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Пара3.6.3 подписана прежним сертификатом. Новый ранний producer требует Navigator3.6.3; совместимость карты не доказывает полноту ранних логов. | [Natro](releases/3.6.3/release-report.json), [Navigator](releases/3.6.3/navigator-release-report.json); новая пара3.6.4 покаOPEN |
-| BASE-004/006 | 30.3.0 /739564630 обозначает исходную базу. Это не номер установленного сейчас мода. Для упаковки 3.5.8 использована подписанная 3.5.7 с закреплённым SHA. | [Отчёт Navigator](releases/3.5.8/navigator-release-report.json); новый baseline для будущего изменения выбирается явно |
+| Совместимость пары, REL-002/003/017 | Пара3.6.4 подписана прежним сертификатом; install-over metadata проверены относительно3.6.3. Новый startup replay требует Navigator3.6.4; показ таблички не зависит от номера релиза. | [Natro](releases/3.6.4/release-report.json), [Navigator](releases/3.6.4/navigator-release-report.json); физическая установка/FIELD OPEN |
+| BASE-004/006 | 30.3.0 /739564630 обозначает исходную базу. Packaging baseline3.6.4 — подписанная3.5.8; реально предыдущий устанавливаемый мод —3.6.3. Это разные роли APK. | [Отчёт Navigator3.6.4](releases/3.6.4/navigator-release-report.json); baseline и previous закреплены раздельными SHA |
 | CARD-017/018/019/020, CARD-026 | Безусловное скрытие внешней карточки вслед за главным экраном заменено проверкой готовности подходящей замены отдельно на HUD/приборке. Соседние полосы не подтверждают готовность текущего манёвра. | [Разбор 24.11](NAVIGATOR_TURN_HANDOFF_2026_11_24_RU.md), [код](../navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java). FIELD HUD 26.11 выявил двойную подсказку. [Разбор](HUD_TURN_CARD_2026_11_26_RU.md) |
 | CARD-026, MAP-033/054 | Размеры и размещение учитывают целевой экран; обновление метров не отменяет текущую загрузку. Единственное резервное место для актуальных данных манёвра — существующая основная карточка. Нижний левый угол из реализации 3.5.6/3.5.7 исключён из требуемого поведения. | [PrimaryTurnPlacemark](../navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnPlacemark.java); пара 3.5.8 опубликована, реальная отрисовка требует FIELD |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
@@ -28,7 +28,7 @@
 | ANCS / Helper | Уточнение 01.12: radio/epoch READY, ограниченное пробуждение GATT, ожидание неполного Helper; единственный owner и подтверждённый teardown сохранены. | [3.6.0](releases/3.6.0/README_RU.md), GATE-061/096 FIELD OPEN, системные 22/133 не закрыты |
 | ANCS-006 / DIAG, подробная диагностика | Уточнение 01.12 после 3.6.0: отдельные времена callback/очередей, причины отклонений и пропуска recovery, регистрационная недоступность, связанная доставка и сохранение истории отказа; bounded async и защита содержимого сохраняются. | [Задача 3.6.1](tasks/2026-12-01-ancs-diagnostics.md), SOURCE/TEST/APK/PUBLISH PASS: runtime `9bf7781fd012dbd233ee9e7e559d9a6534b19ede`, CI 46619047335, публикация 46620555945. FIELD и внешние GATT/дисковые причины OPEN |
 | ANCS-006/007, DIAG-001…004/008/009, первый FIELD 3.6.1 | Первый архив выявил main/fsync stall 3414 мс и пробелы framing/дампа. Исправления границ журнала, приоритета writer и фонового просмотра/экспорта выпущены в 3.6.2; добавлена пассивная история prefs. | [Исходный архив](diagnostics/ANCS_FIRST_FIELD_3_6_1_2026_12_01_RU.md), [выпуск](releases/3.6.2/README_RU.md). SOURCE/TEST/APK/PUBLISH PASS; точный fsync-владелец и полная FIELD-приёмка OPEN |
-| ANCS-003/006/013/015, первый FIELD 3.6.2 | Новый 133 → три повтора прежнего объекта → delivery за 36,334 с. В предыдущем boot свежий CONNECTING ошибочно признан молчащим через 20 мс; action журнала неточен. | [Разбор 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md). Источники/два pure replay подтверждают дефекты; новые правки/APK отсутствуют. Положительная проверка целостности/стека не закрывает GATE-061/096 |
+| ANCS-003/006/013/015, первый FIELD 3.6.2 | Новый 133 → три повтора прежнего объекта → delivery за 36,334 с. В предыдущем boot свежий CONNECTING ошибочно признан молчащим через 20 мс; action журнала неточен. | [Разбор 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md). Дефекты исправлены в опубликованной[3.6.3](releases/3.6.3/README_RU.md); последующий[FIELD3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md) сохраняет задержки и открытые GATE-061/096 |
 | CLUSTER / крылья, QNX | Сохранить отдельно исследовательские выводы, работу сборщика и физический результат на приборке. Старый успешный сбор не доказывает независимое скрытие крыльев. | [База знаний](../GEELY_KX11_KNOWLEDGE_RU.md), [индекс исследований](RESEARCH_INDEX_RU.md); аппаратные вопросы не закрывались этой ревизией |
 | DRIVE-001/002 | Круиз/лимитер остаются исследовательской задачей; неподтверждённые команды не становятся разрешёнными из-за возраста записи. | Постоянный критерий DRIVE-002 сохранён |
 | Backup / defaults | Настройки сохранять; проверять владельцев хранения и перенос defaults при изменении. Полный runtime restore проверяется отдельно. | [Контракт](backup/FULL_BACKUP_CONTRACT_RU.md); 101 owner и 59 migration tests не равны аппаратной приёмке полного восстановления |
@@ -61,12 +61,12 @@ Runtime `b26dbba9389c360398fd954923caea524b5e3d4d`: SOURCE/TEST/APK/PUBLISH PASS
 [Новый архив](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md) подтверждает работу исправлений целостности/дампов, но выявляет fresh-CONNECTING recovery и неверный action. Сокращение known-133 бюджета предлагается отдельно с прежними owner/teardown ограничениями. Navigator :passport provider-timeout реален, его внутренняя причина неизвестна; новых main-stall в 3.6.2 не зафиксировано. Runtime/APK и выпускные тесты не менялись.
 
 
-## История подготовки3.6.3 (заменена итогом публикации выше)
+## История подготовки3.6.3 (итог опубликован в протоколе3.6.3)
 
 Пользователь разрешил исправления ANCS fresh-attempt recovery и отдельного бюджета известного 133, SprutHub auth retries и улучшение диагностики ANCS/Navigator/SprutHub. [Checkpoint](tasks/2026-12-01-ancs-nav-sprut-363.md) фиксирует состав до реализации; один owner, teardown/drain, parser guard, NAV-019 и bounded async сохранены. До реализации выбран Navigator 30.3.0 Natro 3.6.3 / 739564640: собственный AppComponentFactory поверх прежнего CoreComponentFactory, ограниченные ранние Log-метки и конечный sampler; без нового provider и смены map/launch policy. Подписка/сохранение Natro остаются debug + READ_LOGS. Sprut: 24 fresh-challenge restarts после начальной попытки (максимум 25 proof attempts) / 45 с на auth context. CONNECTING deadline учитывает остаток 8 с от actual dispatch текущей попытки; unstarted/gate-blocked ожидание остаётся конечным, stale token игнорируется. SOURCE реализован локально, независимый review пройден; локальные ANCS95+8, Sprut13, Navigator15 и packaging9 проверки не заменяют полный CI. Публикация точного source, полный TEST/APK/PUBLISH пока OPEN, FIELD OPEN; опубликованный выпуск остаётся 3.6.2. Storage review:101 owner без новых roots/defaults; fingerprints двух изменённых owners обновлены после freeze.
 
 
-## Текущая работа3.6.4
+## Итог выпуска3.6.4
 
 [Полевые факты02.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md)
 и [checkpoint](tasks/2026-12-02-ancs-nav-sprut-364.md): ANCS request-stage
@@ -76,15 +76,20 @@ Runtime `b26dbba9389c360398fd954923caea524b5e3d4d`: SOURCE/TEST/APK/PUBLISH PASS
 ≤12KiB unique RAM startup history/≤2replay/≤36KiB Log и прежний20с worker.
 Сохраняются8с ANCS attempt, owner/teardown, Sprut guard/wire/45с/24restarts,
 NAV-019, white-frame/live-surface policy, подпись/данные и bounded opt-in.
-Кандидат Natro3.6.4/code208021397 + Navigator30.3.0 Natro3.6.4/code739564641,
-Helper71 прежний. SOURCE/TEST/APK/PUBLISH3.6.4 покаOPEN; FIELD и системные
-причины не закрываются дополнительными журналами.
+Опубликованы Natro3.6.4/code208021397 + Navigator30.3.0 Natro3.6.4/code739564641,
+Helper71 прежний. SOURCE/TEST/APK/PUBLISH3.6.4 PASS: runtime
+`335cd96190a70e1024409325bf6bf5b9e571be57`, CI46814424178,
+2560 Android/345 Python, без ошибок/пропусков.
+[Протокол](releases/3.6.4/README_RU.md). Публикация46815943486 и анонимный
+[readback](releases/3.6.4/public-channel-verification.json) PASS;
+FIELD и системные причины не закрываются дополнительными журналами.
 
 
 ### 02.12.2026 — табличка без привязки к номеру выпуска
 
-Для CARD-017/018 удаляются runtime allowlist versionCode установленного Navigator
+Для CARD-017/018 удалены runtime allowlist versionCode установленного Navigator
 и кадра команд:3.6.3/code640 ошибочно блокировался старым пределом639. Принимать
 совместимый schema/identity и реальные ресурсы независимо от номера выпуска;
 подпись проекта, безопасная структура, routeEpoch и visibility сохраняются.
-Это поручение входит в3.6.4. Packaging/update version checks не отменены.
+SOURCE/TEST/APK/PUBLISH3.6.4 PASS; полный CI, подпись пары и публичный канал проверены.
+Packaging/update version checks не отменены; физический показ таблички требует FIELD.

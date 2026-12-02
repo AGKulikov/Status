@@ -54,7 +54,7 @@ README/UPDATING/TASK_READING и прошлый checkpoint3.6.3; REL полнос
 внешние причины не объявляются устранёнными. Сырые журналы, ключи и чужой
 payload не публикуются.
 
-## Статус
+## Статус до полного CI
 
 SOURCE реализован и прошёл независимое review; блокеров для CI нет.
 ANCS: 68 pure JUnit + 8 actual-adapter replay PASS. Sprut: 21 pure JUnit PASS.
@@ -89,3 +89,32 @@ identity, signature и проверку ресурсов. Полевая при�
 архивного префикса реестра. Причина — правка исторической строки CARD-018.
 Исправлено сохранением исторической строки и новым датированным уточнением;
 тест не ослаблялся. Повторяется соответствующий набор; полный CI ещё обязателен.
+
+## Итог полного CI02.12.2026
+
+Runtime `335cd96190a70e1024409325bf6bf5b9e571be57`, tree
+`18408a98d392da9d14f2e724fc4db5e4331fc59e`, orchestration
+`da1b47cabcf6e058073c0b55e9a11af2a1f9d627`.
+[CI46814424178](https://github.com/AGKulikov/Status/actions/runs/46814424178)
+SUCCESS:2560 Android/345 Python,0 failures/errors/skipped. Это полный прогон;
+частичные профильные68/21/17/38 и replay проверки не прибавляются к нему.
+
+| Область | Итог / открытая часть |
+|---|---|
+| ANCS/NOTIF/DIAG | SOURCE/TEST PASS; внешние GATT/Data Source и FIELD GATE-061/096 OPEN |
+| NATRO-031/Sprut | SOURCE/TEST PASS; ускорение Argon2 и remote parser FIELD OPEN |
+| NAV/DIAG | SOURCE/TEST PASS, lifecycle/retention и ранний producer включены в CI; физические карты/холодный старт OPEN |
+| CARD-017/018 | Оба versionCode gate удалены, новые current/future/resource tests входят в CI; FIELD GATE-058/060 OPEN |
+| Backup/defaults | SOURCE/TEST PASS для изменённых owners; реальный полный restore OPEN |
+| REL/пара | SOURCE/TEST/APK/PUBLISH PASS: stable cert,v2/v3,API28,zipalign,install-over metadata3.6.3, public readback; физическая установка/FIELD OPEN |
+
+Прежний archived-prefix дефект исправлен восстановлением исторической строки;
+побайтно сохранён префикс1 114 087байт. Отдельный локальный прогон336 tests
+имел1 failure/3 errors только из-за отсутствующих workflow fixtures и4 skips
+без JSON dependencies. Это ограничение локального окружения не считается
+успешным прогоном. Полный CI с pinned fixtures/dependencies прошёл без ошибок.
+Итог подписи и публикации — в[протоколе3.6.4](../releases/3.6.4/README_RU.md).
+Публикация46815943486 SUCCESS, orchestration28adedb42c311e36927a0e589b1d47442c9f017a.
+Release465849298/tag natro-v3.6.4 опубликован02.12.2026 в08:18:49МСК;
+анонимный latest/updater readback08:19:29МСК выбрал3.6.4 для обоих приложений
+и проверил точные APK/подписи. FIELD сохраняется OPEN.
