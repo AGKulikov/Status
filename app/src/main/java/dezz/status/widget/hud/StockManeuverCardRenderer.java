@@ -15,14 +15,28 @@ import org.json.JSONObject;
 import java.util.List;
 import dezz.status.widget.navigation.StockManeuverCardState;
 import dezz.status.widget.navigation.StockManeuverResources;
+import dezz.status.widget.navigation.ManeuverCardDiagnostics;
 
 /** Shared native-resource card content for HUD and instrument surfaces. */
 public final class StockManeuverCardRenderer {
     private final StockManeuverResources resources;
+    private final ManeuverCardDiagnostics.Target target;
+    private final boolean editor;
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    public StockManeuverCardRenderer(Context context) { resources = new StockManeuverResources(context); }
-    public boolean available(StockManeuverCardState state) { return state.hasMain() && resources.available(state); }
+    public StockManeuverCardRenderer(Context context) { this(context, ManeuverCardDiagnostics.Target.HUD, false); }
+    public StockManeuverCardRenderer(Context context, ManeuverCardDiagnostics.Target target, boolean editor) {
+        resources = new StockManeuverResources(context);
+        this.target = target;
+        this.editor = editor;
+    }
+    public boolean available(StockManeuverCardState state) {
+        StockManeuverResources.Availability availability = !state.visible
+                ? StockManeuverResources.Availability.HIDDEN : !state.hasMain()
+                ? StockManeuverResources.Availability.NO_MAIN : resources.availability(state);
+        ManeuverCardDiagnostics.resources(target, state, availability, editor);
+        return availability == StockManeuverResources.Availability.READY;
+    }
     public void drawMain(Canvas canvas, StockManeuverCardState state, RectF bounds, int alpha) {
         drawMain(canvas, state, bounds, alpha, null, null);
     }
@@ -38,7 +52,11 @@ public final class StockManeuverCardRenderer {
     }
     public void draw(Canvas canvas, StockManeuverCardState state, RectF bounds,
                      JSONObject options, float scale, int fontSize, int weight, int color, int detailColor) {
-        if (!available(state) || bounds.isEmpty()) return;
+        if (!available(state)) return;
+        if (bounds.isEmpty()) {
+            ManeuverCardDiagnostics.emptyBounds(target, state, editor);
+            return;
+        }
         Integer signTint = optionalColor(options, "sourceSignColor");
         Integer textTint = optionalColor(options, "sourceTextColor");
         int alpha = Color.alpha(color);
@@ -70,8 +88,9 @@ public final class StockManeuverCardRenderer {
         icon.set(icon.centerX() - w / 2, icon.centerY() - h / 2, icon.centerX() + w / 2, icon.centerY() + h / 2);
         if (!icon.intersect(main)) icon.setEmpty();
         int saved = canvas.save();
+        boolean clipVisible;
         try {
-            canvas.clipRect(bounds);
+            clipVisible = canvas.clipRect(bounds);
             drawMain(canvas, state, icon, alpha, signTint, textTint);
             labelFixed(canvas, state.distance, inset(distance, options, "text", 0, scale),
                     color, alpha, options.optInt("distanceFontSizeSp", fontSize) * scale,
@@ -128,6 +147,7 @@ public final class StockManeuverCardRenderer {
             }
             if (following) drawSigns(canvas, state.followingSigns, new RectF(bounds.left, y, bounds.right, y + detailHeight), options, scale, fontSize, weight, alpha);
         } finally { canvas.restoreToCount(saved); }
+        ManeuverCardDiagnostics.drawn(target, state, clipVisible, alpha > 0, editor);
     }
     private void drawSigns(Canvas canvas, List<StockManeuverCardState.Sign> signs, RectF bounds,
                            JSONObject options, float scale, int size, int weight, int alpha) {

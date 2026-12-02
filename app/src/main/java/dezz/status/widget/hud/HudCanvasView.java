@@ -36,6 +36,7 @@ import dezz.status.widget.automation.AutomationState;
 import dezz.status.widget.launcher.HorizontalGroupLayout;
 import dezz.status.widget.launcher.LauncherMediaController;
 import dezz.status.widget.navigation.StockManeuverCardState;
+import dezz.status.widget.navigation.ManeuverCardDiagnostics;
 
 /**
  * Resolution-independent renderer shared byte-for-byte by the live editor and HUD Presentation.
@@ -366,6 +367,21 @@ public final class HudCanvasView extends View {
     }
 
     private boolean shouldDraw(HudElementConfig item) {
+        boolean draw = shouldDrawInternal(item);
+        if (item.type == HudElementType.NAV_COMBINED) {
+            try {
+                HudNavigationState nav = data.navigation();
+                ManeuverCardDiagnostics.visibility(ManeuverCardDiagnostics.Target.HUD,
+                        nav == null ? StockManeuverCardState.HIDDEN : nav.stockCard,
+                        draw ? ManeuverCardDiagnostics.Visibility.ELIGIBLE : !item.enabled
+                                ? ManeuverCardDiagnostics.Visibility.DISABLED
+                                : ManeuverCardDiagnostics.Visibility.GATED, editor);
+            } catch (Throwable ignored) { /* No diagnostic failure can affect selection. */ }
+        }
+        return draw;
+    }
+
+    private boolean shouldDrawInternal(HudElementConfig item) {
         if (!item.enabled) return false;
         if (!HudTransientVisibility.visible(item, config, editor, data.volumeVisible())) return false;
         LauncherMediaController.Snapshot playback = data.media();
@@ -628,7 +644,8 @@ public final class HudCanvasView extends View {
     private StockManeuverCardRenderer commandCardRenderer;
 
     private StockManeuverCardRenderer commandCardRenderer() {
-        if (commandCardRenderer == null) commandCardRenderer = new StockManeuverCardRenderer(getContext());
+        if (commandCardRenderer == null) commandCardRenderer = new StockManeuverCardRenderer(
+                getContext(), ManeuverCardDiagnostics.Target.HUD, editor);
         return commandCardRenderer;
     }
 

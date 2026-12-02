@@ -9,6 +9,13 @@ import java.util.List;
 
 /** Immutable native-command frame. A present but invalid frame explicitly hides the card. */
 public final class StockManeuverCardState {
+    public enum ParseReason {
+        LEGACY, ROUTE_INACTIVE, OVERSIZE, SCHEMA, ROUTE_EPOCH, SOURCE_HIDDEN,
+        PACKAGE, DESTINATION, DESTINATION_HIDDEN, MALFORMED, ACCEPTED
+    }
+    public interface Observer {
+        void parsed(ParseReason reason, long routeEpoch, StockManeuverCardState state);
+    }
     public static final StockManeuverCardState LEGACY = new StockManeuverCardState(false);
     public static final StockManeuverCardState HIDDEN = new StockManeuverCardState(true);
     public final boolean enabled, visible, imageVisible, screenSaver;
@@ -81,21 +88,39 @@ public final class StockManeuverCardState {
 
     public static StockManeuverCardState parse(String raw, long epoch, boolean routeActive,
                                                String destination) {
-        if (raw == null || raw.isEmpty()) return LEGACY;
-        if (!routeActive || raw.length() > 32768) return HIDDEN;
+        return parse(raw, epoch, routeActive, destination, null);
+    }
+
+    public static StockManeuverCardState parse(String raw, long epoch, boolean routeActive,
+                                               String destination, Observer observer) {
+        if (raw == null || raw.isEmpty()) return observed(observer, ParseReason.LEGACY, epoch, LEGACY);
+        if (!routeActive) return observed(observer, ParseReason.ROUTE_INACTIVE, epoch, HIDDEN);
+        if (raw.length() > 32768) return observed(observer, ParseReason.OVERSIZE, epoch, HIDDEN);
         try {
             JSONObject source = new JSONObject(raw);
-            if (source.getInt("schema") != 1 || source.getLong("routeEpoch") != epoch
-                    || !source.optBoolean("visible")
-                    || !"ru.yandex.yandexnavi".equals(source.getString("package"))) return HIDDEN;
+            if (source.getInt("schema") != 1) return observed(observer, ParseReason.SCHEMA, epoch, HIDDEN);
+            if (source.getLong("routeEpoch") != epoch) return observed(observer, ParseReason.ROUTE_EPOCH, epoch, HIDDEN);
+            if (!source.optBoolean("visible")) return observed(observer, ParseReason.SOURCE_HIDDEN, epoch, HIDDEN);
+            if (!"ru.yandex.yandexnavi".equals(source.getString("package")))
+                return observed(observer, ParseReason.PACKAGE, epoch, HIDDEN);
             // versionCode is optional provenance, not a protocol gate. Schema, current route,
             // source identity and actual drawable availability determine compatibility.
             if (destination != null) {
-                if (!destination.equals("hud") && !destination.equals("cluster")) return HIDDEN;
-                if (!source.optBoolean(destination + "Visible", true)) return HIDDEN;
+                if (!destination.equals("hud") && !destination.equals("cluster"))
+                    return observed(observer, ParseReason.DESTINATION, epoch, HIDDEN);
+                if (!source.optBoolean(destination + "Visible", true))
+                    return observed(observer, ParseReason.DESTINATION_HIDDEN, epoch, HIDDEN);
             }
-            return new StockManeuverCardState(source);
-        } catch (Exception invalid) { return HIDDEN; }
+            return observed(observer, ParseReason.ACCEPTED, epoch, new StockManeuverCardState(source));
+        } catch (Exception invalid) { return observed(observer, ParseReason.MALFORMED, epoch, HIDDEN); }
+    }
+    private static StockManeuverCardState observed(Observer observer, ParseReason reason,
+                                                   long epoch, StockManeuverCardState state) {
+        // Diagnostics must never turn an accepted frame into a hidden one (or vice versa).
+        if (observer != null) {
+            try { observer.parsed(reason, epoch, state); } catch (Throwable ignored) { }
+        }
+        return state;
     }
     private static List<Lane> lanes(JSONArray source) throws Exception {
         ArrayList<Lane> result = new ArrayList<>();

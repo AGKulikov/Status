@@ -21,6 +21,14 @@ public final class AncsRegisteredRecoveryV2Test {
         AndroidCentralRoute.State s = fresh();
         return AndroidCentralRoute.registeredConnectionError133(s, s.expected).state;
     }
+    private static AndroidCentralRoute.State silentSystemWait() {
+        AndroidCentralRoute.State s = fresh();
+        for (int i = 0; i < 2; i++) {
+            s = AndroidCentralRoute.registeredSilentConnection(s, s.expected).state;
+            s = AndroidCentralRoute.sameOwnerReassertElapsed(s, s.expected).state;
+        }
+        return AndroidCentralRoute.registeredSilentConnection(s, s.expected).state;
+    }
 
     @Test public void freshPresenceCannotSpendBudgetOrReplaceDeadline() {
         AndroidCentralRoute.State s = fresh();
@@ -115,6 +123,93 @@ public final class AncsRegisteredRecoveryV2Test {
         AndroidCentralRoute.State attempted = AndroidCentralRoute.sameOwnerReassertElapsed(observed.state, expected).state;
         assertEquals(1, attempted.post133Reassertions);
         assertTrue(has(AndroidCentralRoute.registeredSilentConnection(attempted, attempted.expected), BleRouteEffect.Type.CLOSE_GATT));
+    }
+
+    @Test public void fieldLate133AdvancesSystemWaitOnceUsingTheRetainedOwner() {
+        AndroidCentralRoute.State waiting = silentSystemWait();
+        assertEquals(AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION, waiting.phase);
+        BleRouteToken oldTimer = waiting.expected;
+        // Android callbacks identify the wrapper, not the latest operation on that wrapper.
+        BleRouteToken wrapper = new BleRouteToken(oldTimer.mode, oldTimer.epoch,
+                oldTimer.ownerId, 1L);
+        BleRouteTransition<AndroidCentralRoute.State> attempt =
+                AndroidCentralRoute.registeredConnectionError133(waiting, wrapper);
+        assertTrue(attempt.accepted);
+        assertEquals(AndroidCentralRoute.Phase.CONNECTING, attempt.state.phase);
+        assertTrue(attempt.state.connectionError133);
+        assertEquals(1, attempt.state.post133Reassertions);
+        assertEquals(waiting.activeOwnerId, attempt.state.activeOwnerId);
+        assertEquals(waiting.nextOwnerId, attempt.state.nextOwnerId);
+        assertTrue(attempt.state.expected.operationId > oldTimer.operationId);
+        assertEquals(4, attempt.effects.size());
+        assertEquals(BleRouteEffect.Type.CANCEL_DEADLINE, attempt.effects.get(0).type);
+        assertEquals(oldTimer, attempt.effects.get(0).token);
+        assertEquals(BleRouteEffect.Type.STOP_SCAN, attempt.effects.get(1).type);
+        assertEquals(BleRouteEffect.Type.REASSERT_SAME_GATT, attempt.effects.get(2).type);
+        assertEquals(attempt.state.expected, attempt.effects.get(2).token);
+        assertEquals(BleRouteEffect.Type.ARM_DEADLINE, attempt.effects.get(3).type);
+        assertEquals(8000L, attempt.effects.get(3).delayMillis);
+        assertFalse(has(attempt, BleRouteEffect.Type.CONNECT_GATT));
+        assertFalse(has(attempt, BleRouteEffect.Type.CONNECT_SELECTED_BOND));
+        assertFalse(has(attempt, BleRouteEffect.Type.CLOSE_GATT));
+        assertFalse(AndroidCentralRoute.systemConnectionRecoveryElapsed(attempt.state, oldTimer).accepted);
+        assertFalse(AndroidCentralRoute.systemConnectionAdvertisement(attempt.state, oldTimer).accepted);
+        assertFalse(AndroidCentralRoute.deadline(attempt.state, oldTimer).accepted);
+    }
+
+    @Test public void late133RetrySuccessInvalidatesItsDeadlineAndRecoveryEvidence() {
+        AndroidCentralRoute.State waiting = silentSystemWait();
+        AndroidCentralRoute.State attempt = AndroidCentralRoute.registeredConnectionError133(
+                waiting, waiting.expected).state;
+        BleRouteTransition<AndroidCentralRoute.State> connected =
+                AndroidCentralRoute.connected(attempt, waiting.expected, true);
+        assertTrue(connected.accepted);
+        assertEquals(AndroidCentralRoute.Phase.DISCOVERING, connected.state.phase);
+        assertFalse(connected.state.connectionError133);
+        assertEquals(0, connected.state.post133Reassertions);
+        assertFalse(has(connected, BleRouteEffect.Type.REASSERT_SAME_GATT));
+        assertFalse(AndroidCentralRoute.deadline(connected.state, attempt.expected).accepted);
+        assertFalse(AndroidCentralRoute.registeredConnectionError133(
+                connected.state, waiting.expected).accepted);
+    }
+
+    @Test public void late133RetrySilenceStillRequiresTeardownBeforeReplacement() {
+        AndroidCentralRoute.State waiting = silentSystemWait();
+        AndroidCentralRoute.State attempt = AndroidCentralRoute.registeredConnectionError133(
+                waiting, waiting.expected).state;
+        BleRouteTransition<AndroidCentralRoute.State> retired =
+                AndroidCentralRoute.deadline(attempt, attempt.expected);
+        assertEquals(AndroidCentralRoute.Phase.RETRY_DRAINING, retired.state.phase);
+        assertTrue(has(retired, BleRouteEffect.Type.CLOSE_GATT));
+        assertFalse(has(retired, BleRouteEffect.Type.CONNECT_SELECTED_BOND));
+        assertFalse(AndroidCentralRoute.retryElapsed(retired.state, retired.state.expected, true).accepted);
+        assertFalse(AndroidCentralRoute.registeredConnectionError133(retired.state, waiting.expected).accepted);
+        AndroidCentralRoute.State drained = AndroidCentralRoute.attemptTeardownComplete(
+                retired.state, retired.state.expected).state;
+        BleRouteTransition<AndroidCentralRoute.State> next =
+                AndroidCentralRoute.retryElapsed(drained, drained.expected, true);
+        assertTrue(has(next, BleRouteEffect.Type.CONNECT_SELECTED_BOND));
+        assertNotEquals(waiting.activeOwnerId, next.state.activeOwnerId);
+        assertFalse(next.state.connectionError133);
+        assertEquals(0, next.state.post133Reassertions);
+    }
+
+    @Test public void late133CannotAdvanceAnotherOwnerEpochOrMode() {
+        AndroidCentralRoute.State waiting = silentSystemWait();
+        BleRouteToken token = waiting.expected;
+        BleRouteToken[] rejected = {
+                null,
+                new BleRouteToken(token.mode, token.epoch, token.ownerId + 1, token.operationId),
+                new BleRouteToken(token.mode, new BleRouteEpoch(11, 14), token.ownerId, token.operationId),
+                new BleRouteToken(IphoneBleMode.ANDROID_PERIPHERAL, token.epoch, token.ownerId, token.operationId)
+        };
+        for (BleRouteToken foreign : rejected) {
+            BleRouteTransition<AndroidCentralRoute.State> result =
+                    AndroidCentralRoute.registeredConnectionError133(waiting, foreign);
+            assertFalse(result.accepted);
+            assertSame(waiting, result.state);
+            assertTrue(result.effects.isEmpty());
+        }
     }
 
     @Test public void presenceMayAdvanceWaiting133RetryButNotItsFreshConnect() {

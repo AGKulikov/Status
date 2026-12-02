@@ -27,4 +27,29 @@ public class NavigatorStartupEventTest {
         assertNotNull(NavigatorStartupEvent.parse(line));
         assertFalse(NavigatorStartupEvent.parse(line).summary.contains("oncreate_complete"));
     }
+    @Test public void rejectsHaveFixedReasonsWithoutWeakeningFormatClockOrFrameChecks() {
+        assertReason(NavigatorStartupRejections.Reason.MISSING,null);
+        assertReason(NavigatorStartupRejections.Reason.OVERSIZE,new String(new char[2201]));
+        assertReason(NavigatorStartupRejections.Reason.FORMAT,RECORD+";password=secret");
+        assertReason(NavigatorStartupRejections.Reason.PID,RECORD.replace("pid=71","pid=72"));
+        assertReason(NavigatorStartupRejections.Reason.BEFORE_START,RECORD.replace("elapsed=10000","elapsed=1"));
+        assertReason(NavigatorStartupRejections.Reason.CLOCK_ORDER,RECORD.replace("uptime=9900","uptime=10001"));
+        assertReason(NavigatorStartupRejections.Reason.FRAME_LIMIT,RECORD.replace("count=2","count=33"));
+        assertReason(NavigatorStartupRejections.Reason.FRAME_SHAPE,RECORD.replace("count=2","count=1"));
+        assertReason(NavigatorStartupRejections.Reason.FRAME_SHAPE,RECORD.replace("phase=main_stack","phase=provider_enter"));
+        for(String version:new String[]{"3.6.3","3.6.4","3.6.5"})
+            assertNotNull(NavigatorStartupEvent.parse(RECORD.replace("mod=3.6.3","mod="+version)));
+        assertReason(NavigatorStartupRejections.Reason.FORMAT,RECORD.replace("mod=3.6.3","mod=3.6.6"));
+    }
+    @Test public void freshnessReasonsKeepExactPastAndFutureBoundaries() {
+        NavigatorStartupEvent event=NavigatorStartupEvent.parse(RECORD);
+        assertNull(event.ageRejection(9000));
+        assertEquals(NavigatorStartupRejections.Reason.FUTURE,event.ageRejection(8999));
+        assertNull(event.ageRejection(130000));
+        assertEquals(NavigatorStartupRejections.Reason.STALE,event.ageRejection(130001));
+    }
+    private static void assertReason(NavigatorStartupRejections.Reason reason,String line) {
+        NavigatorStartupEvent.Decoded decoded=NavigatorStartupEvent.decode(line);
+        assertNull(decoded.event);assertEquals(reason,decoded.rejection);
+    }
 }

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "c4d3ffc121a0a69ba21094abe2987f889926505c",
-  "scope": "3.6.3 ANCS attempt recovery, bounded Sprut auth and Navigator startup diagnostics reviewed in FULL_BACKUP_CONTRACT_RU.md; defaults migration ceiling396. Only two reviewed source-owner fingerprints refreshed. Existing persistent roots/settings/restore policies unchanged. Full CI and runtime/device restore remain separate gates.",
+  "scope": "3.6.5 storage review in FULL_BACKUP_CONTRACT_RU.md: migration ceiling398, maneuver-consumer retained in existing journal and passive HUD diagnostics. Three changed owners reviewed; roots/settings/defaults/adapters unchanged. Static inventory is not FIELD backup/restore proof.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "b67e782f4eb4e5b5a471f9a856241dfd6fa8a1528bb27d5e167471b8f247eead",
+      "sha256": "71e12fcc5d740bb6895b57dfb47ea1b5ca7bc51aeae3af0c9e8d9b450e5f3926",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "7243f7aa9bc85c4e6ca4fb1db3f5d22654ec9d434e2486dd2ec5c21f5a891da0",
+      "sha256": "520e850b827ce0882308be8ad0d1cd95575115292162aaf8a61b3c770a9a574e",
       "access_kinds": [
         "files"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "013b81c29aa05d61f38b7dff4dc2a21c6a8cd7080c4024e3d92a41003ead330c",
+      "sha256": "caae96ea83a0dfa090f03b55919ec64cf7b72e7c2832f6c38284c00305e9faaf",
       "access_kinds": [
         "external_resource"
       ]

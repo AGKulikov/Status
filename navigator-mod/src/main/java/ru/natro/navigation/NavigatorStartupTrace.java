@@ -81,7 +81,7 @@ final class NavigatorStartupTrace {
     private void drop() { dropped = Math.min(999999, dropped + 1); }
     private String line(long now, long uptime, String phase, int count, String stack, boolean truncated,
                         boolean marker) {
-        String result = "v=1;mod=3.6.4;role=" + role + ";pid=" + pid + ";elapsed=" + now
+        String result = "v=1;mod=3.6.5;role=" + role + ";pid=" + pid + ";elapsed=" + now
                 + ";uptime=" + uptime + ";start=" + started + ";seq=" + (++sequence)
                 + ";phase=" + phase + ";component=" + component + ";sample=" + sample
                 + ";count=" + count + ";truncated=" + (truncated ? 1 : 0)

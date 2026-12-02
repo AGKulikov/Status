@@ -14,6 +14,50 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28,application=Application.class)
 public class NavigatorStartupLifecycleTest {
+    @Test public void rejectedRecordsAreAttributedWithoutRawContentBudgetUseOrStaleReaderWrites() throws Exception {
+        Context context=RuntimeEnvironment.getApplication();
+        DiagnosticJournal.initializeEarly(context);DiagnosticJournal.initialize(context,true);
+        MainThreadWatchdog.setEnabled(false);DiagnosticJournal.clear();
+        Field generation=SystemProcessDiagnostics.class.getDeclaredField("generation");generation.setAccessible(true);
+        String valid="1.000 71 71 I NatroNavStartup: v=1;mod=3.6.5;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_stack;component=example.Provider;sample=1;count=1;truncated=0;dropped=0;frames=example.Provider.onCreate:9";
+        String clockInvalid=valid.replace("uptime=9900","uptime=10001");
+        long stale=generation.getLong(null);
+        try {
+            DiagnosticJournal.setEnabled(context,false);
+            DiagnosticJournal.setEnabled(context,true);MainThreadWatchdog.setEnabled(false);
+            NavigatorStartupCaptureBudget budget=new NavigatorStartupCaptureBudget(7000);
+            String before=SystemProcessDiagnostics.state();
+            assertFalse(SystemProcessDiagnostics.captureStartupLine(clockInvalid,stale,7000,21000,21000,budget));
+            // Ignore unrelated state ages: the fixed rejection snapshot must remain unchanged.
+            assertEquals(before.substring(before.indexOf("nav_startup_reject_reasons=")),
+                    SystemProcessDiagnostics.state().substring(SystemProcessDiagnostics.state().indexOf("nav_startup_reject_reasons=")));
+            long current=generation.getLong(null);
+            for(int i=0;i<600;i++)
+                assertFalse(SystemProcessDiagnostics.captureStartupLine(clockInvalid,current,7000,21000,21000,budget));
+            assertFalse(SystemProcessDiagnostics.captureStartupLine("bad NatroNavStartup password=secret@example.org",current,7000,21000,21000,budget));
+            assertFalse(SystemProcessDiagnostics.captureStartupLine(valid,current,7000,8999,21000,budget));
+            assertFalse(SystemProcessDiagnostics.captureStartupLine(valid,current,7000,130001,21000,budget));
+            // Rejected identity was not accepted into dedup and did not spend the replay budget.
+            assertTrue(SystemProcessDiagnostics.captureStartupLine(valid,current,7000,21000,21000,budget));
+            assertFalse(SystemProcessDiagnostics.captureStartupLine(valid,current,7000,21000,21000,budget));
+            assertTrue(DiagnosticJournal.awaitPendingWrites());
+            int clockRows=0,acceptedRows=0;
+            for(DiagnosticJournal.Entry row:DiagnosticJournal.read()) {
+                assertFalse(row.message.contains("secret@example.org"));
+                assertFalse(row.message.contains("uptime=10001"));
+                if(row.component.equals("navigator-startup")) {
+                    if(row.message.contains("phase=record_rejected, reason=clock_order"))clockRows++;
+                    if(row.message.contains("example.Provider.onCreate:9"))acceptedRows++;
+                }
+            }
+            assertEquals(1,clockRows);assertEquals(1,acceptedRows);
+            String snapshot=SystemProcessDiagnostics.state();
+            assertTrue(snapshot.contains("clock_order:600"));
+            assertTrue(snapshot.contains("format:1"));
+            assertTrue(snapshot.contains("future:1"));
+            assertTrue(snapshot.contains("stale:1"));
+        } finally {DiagnosticJournal.setEnabled(context,false);}
+    }
     @Test public void readBeforeDisableCannotPoisonReplayDedupAfterReenable() throws Exception {
         Context context=RuntimeEnvironment.getApplication();
         DiagnosticJournal.initializeEarly(context);DiagnosticJournal.initialize(context,true);

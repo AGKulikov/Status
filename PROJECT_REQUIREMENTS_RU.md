@@ -6765,3 +6765,19 @@ Latest Sprut ONLINE через53,547s от первой попытки, вклю
 SOURCE/TEST/APK/PUBLISH выпуска3.6.4 прежние, runtime не менялся. GATE-061/096 и
 полные физические gates остаются OPEN. Следующий шаг — recovery после установки,
 согласование startup timestamps/reject причин, DNS readiness и consumer-диагностика карточки.
+
+
+## 02.12.2026 — продолжить исправления после FIELD3.6.4, кандидат3.6.5
+
+Пользователь после нового разбора поручил «Доделывай». Исполняются существующие
+ANCS-003/006/013/014/015, DIAG-001…004/007/008/009, NATRO-031,
+NAV-004/005/011/019/020/021, CARD-017/018/026 и REL. Новых ID/отмен требований нет.
+[Состав до реализации](docs/tasks/2026-12-02-ancs-nav-sprut-365.md): bounded recovery
+для доказанного133 в исчерпанном callbackless WAIT_SYSTEM_CONNECTION; согласованные
+часы Navigator startup и причины rejected; DNS/network/connect и consumer/card diagnostics.
+Один GATT owner, teardown/drain,8s CONNECTING, stale guards, Sprut auth45s/24restarts,
+crypto/parser guard, отсутствие повторных команд, геометрия/оформление/видимость
+карты и приватность сохраняются. Внешние причины/физический результат не объявляются
+исправленными. Пара Natro3.6.5/208021398 + Navigator30.3.0 Natro3.6.5/739564642;
+предыдущая3.6.4, packaging baselineNav3.5.8, Helper71/Music прежние.
+SOURCE/TEST/APK/PUBLISH3.6.5 OPEN; полный FIELD остаётся OPEN.

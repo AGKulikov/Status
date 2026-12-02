@@ -44,6 +44,7 @@ import dezz.status.widget.navigation.NavigationIntegrationConfig;
 import dezz.status.widget.navigation.NavigationRouteGeometryV2;
 import dezz.status.widget.navigation.NavigationSnapshotV2;
 import dezz.status.widget.navigation.StockManeuverCardState;
+import dezz.status.widget.navigation.ManeuverCardDiagnostics;
 import dezz.status.widget.hud.HudNavigationState;
 import dezz.status.widget.hud.ManeuverCardAutoSizer;
 import dezz.status.widget.hud.StockManeuverCardRenderer;
@@ -155,7 +156,8 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     private StockManeuverCardState commandCard = StockManeuverCardState.LEGACY;
     private StockManeuverCardRenderer commandCardRenderer;
     private StockManeuverCardRenderer commandCardRenderer() {
-        if (commandCardRenderer == null) commandCardRenderer = new StockManeuverCardRenderer(getContext());
+        if (commandCardRenderer == null) commandCardRenderer = new StockManeuverCardRenderer(
+                getContext(), ManeuverCardDiagnostics.Target.CLUSTER, editorMode);
         return commandCardRenderer;
     }
     private boolean resizing;
@@ -508,7 +510,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 && value.isFreshAt(now, NAVIGATION_FRESH_MS) ? value : null;
         NavigationSnapshotV2 accepted = navigationSnapshot;
         commandCard = accepted == null ? StockManeuverCardState.HIDDEN : StockManeuverCardState.parse(
-                accepted.maneuverCardJson, accepted.routeEpoch, accepted.routeActive, "cluster");
+                accepted.maneuverCardJson, accepted.routeEpoch, accepted.routeActive, "cluster",
+                ManeuverCardDiagnostics.CLUSTER_PARSER);
+        if (accepted == null)
+            ManeuverCardDiagnostics.noCurrentSnapshot(ManeuverCardDiagnostics.Target.CLUSTER);
         NavigationRouteGeometryV2 geometry = NavigationBridgeStateStore.routeGeometry();
         navigationGeometry = accepted != null && geometry != null
                 && geometry.routeEpoch == accepted.routeEpoch ? geometry : null;
@@ -584,6 +589,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (staticLayer != null) canvas.drawBitmap(staticLayer, 0f, 0f, null);
         for (RuntimeElement runtime : runtimeElements) {
             InstrumentElementConfig element = runtime.config;
+            if (element.type == InstrumentElementType.NAV_MANEUVER_CARD) {
+                ManeuverCardDiagnostics.visibility(ManeuverCardDiagnostics.Target.CLUSTER, commandCard,
+                        !element.enabled ? ManeuverCardDiagnostics.Visibility.DISABLED
+                                : isMaximumManeuverPreview(element) ? ManeuverCardDiagnostics.Visibility.PREVIEW
+                                : navigationSnapshot == null || independentNavigationState == null
+                                ? ManeuverCardDiagnostics.Visibility.SNAPSHOT_UNAVAILABLE
+                                : ManeuverCardDiagnostics.Visibility.ELIGIBLE, editorMode);
+            }
             if (!element.enabled || element.type == InstrumentElementType.NAV_MAP) continue;
             bounds(element, rect);
             RectF drawBounds = element.type == InstrumentElementType.NAV_MANEUVER_CARD

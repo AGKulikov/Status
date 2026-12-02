@@ -232,8 +232,17 @@ public final class HudNavigationState {
             @Nullable NavigationRouteGeometryV2 geometry,
             @Nullable HudNavigationState previous,
             @Nullable Bitmap sourceManeuverImage) {
+        return fromBridge(source, geometry, previous, sourceManeuverImage, null);
+    }
+
+    @NonNull
+    public static HudNavigationState fromBridge(@NonNull NavigationSnapshotV2 source,
+            @Nullable NavigationRouteGeometryV2 geometry,
+            @Nullable HudNavigationState previous,
+            @Nullable Bitmap sourceManeuverImage,
+            @Nullable StockManeuverCardState.Observer cardObserver) {
         StockManeuverCardState stockCard = StockManeuverCardState.parse(
-                source.maneuverCardJson, source.routeEpoch, source.routeActive, "hud");
+                source.maneuverCardJson, source.routeEpoch, source.routeActive, "hud", cardObserver);
         boolean previousDirect = previous != null && previous.direct;
         boolean routeActive = source.routeActive;
         List<Lane> lanes = previousDirect && previous.routeActive && routeActive

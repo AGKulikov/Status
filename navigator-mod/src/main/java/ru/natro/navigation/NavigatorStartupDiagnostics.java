@@ -17,14 +17,20 @@ final class NavigatorStartupDiagnostics {
     private static volatile NavigatorStartupTrace trace;
     private static boolean initialized;
     private static final Object wake = new Object();
+    private static final NavigatorStartupClock.Source CLOCK = new NavigatorStartupClock.Source() {
+        public long uptimeMillis() { return SystemClock.uptimeMillis(); }
+        public long elapsedRealtime() { return SystemClock.elapsedRealtime(); }
+    };
 
     private NavigatorStartupDiagnostics() { }
 
     static void mark(String phase, String component) {
         try {
             NavigatorStartupTrace current = getOrStart();
-            if (current != null) emit(current.marker(SystemClock.elapsedRealtime(),
-                    SystemClock.uptimeMillis(), phase, component));
+            if (current != null) {
+                NavigatorStartupClock.Reading at = NavigatorStartupClock.read(CLOCK);
+                emit(current.marker(at.elapsed, at.uptime, phase, component));
+            }
         } catch (Throwable ignored) { }
     }
 
@@ -68,8 +74,8 @@ final class NavigatorStartupDiagnostics {
                 long now = SystemClock.elapsedRealtime();
                 if (current.active(now) && now >= current.nextSampleAt()) {
                     // Cross-thread stack capture is performed only here, never in the factory.
-                    StackTraceElement[] stack = main.getStackTrace();
-                    emit(current.sample(now, SystemClock.uptimeMillis(), stack));
+                    emit(NavigatorStartupClock.sample(current, CLOCK, main::getStackTrace));
+                    now = SystemClock.elapsedRealtime();
                 }
                 if (now - current.started >= NavigatorStartupTrace.LIFETIME_MS) finish("watch_complete");
                 for (String record : current.replay(now)) emit(record);
@@ -82,8 +88,10 @@ final class NavigatorStartupDiagnostics {
     private static void finish(String phase) {
         try {
             NavigatorStartupTrace current = trace;
-            if (current != null) emit(current.finish(SystemClock.elapsedRealtime(),
-                    SystemClock.uptimeMillis(), phase));
+            if (current != null) {
+                NavigatorStartupClock.Reading at = NavigatorStartupClock.read(CLOCK);
+                emit(current.finish(at.elapsed, at.uptime, phase));
+            }
         } catch (Throwable ignored) { }
         finally { synchronized (wake) { wake.notifyAll(); } }
     }

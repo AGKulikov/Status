@@ -17,6 +17,23 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28, application=Application.class)
 public class StockManeuverPackageTest {
+    @Test public void consumerCanDistinguishHiddenMissingPackageAndUntrustedResources() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        PackageManager pm = app.getPackageManager();
+        StockManeuverCardState card = StockManeuverCardState.parse(
+                StockManeuverCardStateTest.frame().toString(), 3, true);
+        StockManeuverResources resources = new StockManeuverResources(app);
+        assertEquals(StockManeuverResources.Availability.HIDDEN,
+                resources.availability(StockManeuverCardState.HIDDEN));
+        assertEquals(StockManeuverResources.Availability.PACKAGE_UNAVAILABLE,
+                resources.availability(card));
+        install(pm, app.getPackageName(), 22101, 1, "1234");
+        install(pm, "ru.yandex.yandexnavi", 22102, Integer.MAX_VALUE, "5678");
+        assertEquals(StockManeuverResources.Availability.UNTRUSTED_PACKAGE,
+                resources.availability(card));
+        assertFalse(resources.available(card));
+    }
+
     private static void install(PackageManager pm, String name, int uid, long code, String signer) {
         PackageInfo info = new PackageInfo();
         info.packageName = name;

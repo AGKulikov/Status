@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.navigation;
+
+import android.os.SystemClock;
+import dezz.status.widget.diagnostics.DiagnosticJournal;
+
+/** Opt-in consumer evidence. Canvas submission is not physical display acknowledgement. */
+public final class ManeuverCardDiagnostics {
+    public enum Target { HUD, CLUSTER }
+    public enum Visibility { ELIGIBLE, DISABLED, GATED, SNAPSHOT_UNAVAILABLE, PREVIEW }
+    private enum Stage { PARSE, RESOURCE, VISIBILITY, DRAW }
+    private static final ManeuverCardDiagnosticGate GATE = new ManeuverCardDiagnosticGate();
+    public static final StockManeuverCardState.Observer HUD_PARSER = (reason, epoch, state) ->
+            record(Target.HUD, Stage.PARSE, reason.name(), reason.ordinal(), epoch, state, 0, -1);
+    public static final StockManeuverCardState.Observer CLUSTER_PARSER = (reason, epoch, state) ->
+            record(Target.CLUSTER, Stage.PARSE, reason.name(), reason.ordinal(), epoch, state, 0, -1);
+
+    private ManeuverCardDiagnostics() { }
+
+    public static void noCurrentSnapshot(Target target) {
+        record(target, Stage.PARSE, "NO_CURRENT_SNAPSHOT", 100, 0, StockManeuverCardState.HIDDEN, 0, -1);
+    }
+
+    public static void resources(Target target, StockManeuverCardState state,
+                                 StockManeuverResources.Availability availability, boolean editor) {
+        record(target, Stage.RESOURCE, availability.name(), availability.ordinal(), 0, state, 0, editor ? 1 : 0);
+    }
+
+    public static void visibility(Target target, StockManeuverCardState state,
+                                  Visibility visibility, boolean editor) {
+        record(target, Stage.VISIBILITY, visibility.name(), visibility.ordinal(), 0, state, 0, editor ? 1 : 0);
+    }
+
+    public static void drawn(Target target, StockManeuverCardState state,
+                            boolean clipVisible, boolean alphaVisible, boolean editor) {
+        // flags: bit 0 = nonempty Canvas clip, bit 1 = input alpha > 0. No bounds/coordinates.
+        record(target, Stage.DRAW, "SUBMITTED", 0, 0, state,
+                (clipVisible ? 1 : 0) | (alphaVisible ? 2 : 0), editor ? 1 : 0);
+    }
+
+    public static void emptyBounds(Target target, StockManeuverCardState state, boolean editor) {
+        record(target, Stage.DRAW, "EMPTY_BOUNDS", 1, 0, state, 0, editor ? 1 : 0);
+    }
+
+    private static void record(Target target, Stage stage, String reason, int reasonCode,
+                               long epoch, StockManeuverCardState state, int flags, int editor) {
+        try {
+            if (!DiagnosticJournal.isEnabled()) return;
+            int stateFlags = (state.enabled ? 1 : 0) | (state.visible ? 2 : 0)
+                    | (state.hasMain() ? 4 : 0);
+            // Revision and distance updates deliberately do not defeat deduplication.
+            int key = (reasonCode << 8) | ((editor + 1) << 6) | (flags << 4) | stateFlags;
+            int skipped = GATE.admit(target.ordinal() * 4 + stage.ordinal(), key,
+                    SystemClock.elapsedRealtime());
+            if (skipped < 0) return;
+            DiagnosticJournal.info("maneuver-consumer", "target=" + target.name()
+                    + " stage=" + stage.name() + " reason=" + reason
+                    + " enabled=" + state.enabled + " visible=" + state.visible
+                    + " hasMain=" + state.hasMain() + " epoch=" + epoch
+                    + " generation=" + state.generation + " revision=" + state.revision
+                    + " editor=" + editor + " flags=" + flags + " suppressed=" + skipped
+                    + " physical_pixels=unverified");
+        } catch (Throwable ignored) { /* Diagnostic failure must not change the UI. */ }
+    }
+}

@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import dezz.status.widget.diagnostics.DiagnosticJournal;
+import okhttp3.Dns;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -68,6 +69,7 @@ public final class SprutHubRpcClient implements Closeable {
     private static final long DEFAULT_TIMEOUT_MS = 20_000L;
 
     private final OkHttpClient http;
+    private final SprutTransportTrace transportTrace;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
                 Thread thread = new Thread(() -> {
@@ -104,6 +106,15 @@ public final class SprutHubRpcClient implements Closeable {
 
     SprutHubRpcClient(@NonNull String url, @NonNull String clientId,
                       @NonNull Listener listener) {
+        this(url, clientId, listener, new SprutTransportTrace(0L, 0L,
+                SystemClock::elapsedRealtime, DiagnosticJournal::isEnabled,
+                () -> "network_state=unknown",
+                detail -> DiagnosticJournal.info("spruthub.session", detail)));
+    }
+
+    SprutHubRpcClient(@NonNull String url, @NonNull String clientId,
+                     @NonNull Listener listener, @NonNull SprutTransportTrace transportTrace) {
+        this.transportTrace = transportTrace;
         this.url = normalizeUrl(url);
         diagnosticEndpoint = diagnosticEndpoint(this.url);
         envelopeMode = envelopeModeForUrl(this.url);
@@ -114,6 +125,11 @@ public final class SprutHubRpcClient implements Closeable {
         // Validate the complete authority/path before a controller acquires long-lived wake locks.
         buildWebSocketRequest(this.url, envelopeMode);
         http = new OkHttpClient.Builder()
+                .dns(transportTrace.observe(Dns.SYSTEM))
+                .addInterceptor(chain -> {
+                    transportTrace.workerStarted();
+                    return chain.proceed(chain.request());
+                })
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(25, TimeUnit.SECONDS)
@@ -127,6 +143,7 @@ public final class SprutHubRpcClient implements Closeable {
             Request request = buildWebSocketRequest(url, envelopeMode);
             DiagnosticJournal.info("spruthub.transport",
                     "opening " + diagnosticEndpoint + "; mode=" + envelopeMode);
+            transportTrace.enqueued();
             socket = http.newWebSocket(request, new SocketListener());
         }
     }
@@ -548,6 +565,7 @@ public final class SprutHubRpcClient implements Closeable {
                 }
                 open = true;
             }
+            transportTrace.opened(response.code());
             DiagnosticJournal.info("spruthub.transport",
                     "WebSocket open; HTTP " + response.code() + "; protocol="
                             + firstNonBlank(response.header("Sec-WebSocket-Protocol"), "<none>"));
@@ -581,6 +599,7 @@ public final class SprutHubRpcClient implements Closeable {
         @Override
         public void onFailure(@NonNull WebSocket webSocket, @NonNull Throwable t,
                               @Nullable Response response) {
+            transportTrace.failed(t, response == null ? -1 : response.code());
             String detail = t.getMessage() == null
                     ? t.getClass().getSimpleName() : t.getMessage();
             if (response != null) {

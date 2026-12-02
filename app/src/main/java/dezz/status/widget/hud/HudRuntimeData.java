@@ -50,6 +50,7 @@ import dezz.status.widget.launcher.NavigationDataRepository;
 import dezz.status.widget.navigation.NavigationBridgeStateStore;
 import dezz.status.widget.navigation.NavigationRouteGeometryV2;
 import dezz.status.widget.navigation.NavigationSnapshotV2;
+import dezz.status.widget.navigation.ManeuverCardDiagnostics;
 
 /**
  * Shared live-data controller used by both the main-display editor and the external Presentation.
@@ -912,13 +913,16 @@ public final class HudRuntimeData {
                         System.currentTimeMillis(), DIRECT_NAVIGATION_FRESH_MS);
                 if (directFresh) {
                     resolved = HudNavigationState.fromBridge(
-                            direct, directRoute, previous, directManeuverArtwork);
+                            direct, directRoute, previous, directManeuverArtwork,
+                            ManeuverCardDiagnostics.HUD_PARSER);
                 } else if (!directSource) {
                     NavigationDataRepository.Snapshot legacy = null;
                     try { legacy = NavigationDataRepository.read(context); }
                     catch (RuntimeException ignored) {}
                     if (legacy != null) resolved = HudNavigationState.fromLegacy(legacy);
                 }
+                if (directSource && !directFresh)
+                    ManeuverCardDiagnostics.noCurrentSnapshot(ManeuverCardDiagnostics.Target.HUD);
                 HudNavigationState result = resolved;
                 long now = System.currentTimeMillis();
                 long remaining = directFresh ? Math.min(DIRECT_NAVIGATION_FRESH_MS,

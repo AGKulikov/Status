@@ -76,6 +76,8 @@ public class AncsAttemptReplay {
    if(effect.type==BleRouteEffect.Type.CLOSE_GATT)closeRequests++;
    if(effect.type==BleRouteEffect.Type.ARM_DEADLINE||effect.type==BleRouteEffect.Type.ARM_RETRY)armRouteTimer(effect.token,effect.delayMillis);
    if(effect.type==BleRouteEffect.Type.CANCEL_DEADLINE)cancelRouteTimer(effect.token);
+   if(effect.type==BleRouteEffect.Type.START_SCAN)scanRunning=true;
+   if(effect.type==BleRouteEffect.Type.STOP_SCAN)scanRunning=false;
   }
   void diagnosticDecision(String event,String reason,String detail){decisions.add(event+":"+reason+":"+detail);}
   void traceLifecycle(String event,String detail){}
@@ -195,6 +197,69 @@ public class AncsAttemptReplay {
   check(t.decisions.stream().anyMatch(v->v.contains("action=retire")),"diagnostic reports actual retirement");
   check(t.owner.connectionAttempt.snapshot(SystemClock.now).contains("initial_failure_status=133"),"original status survives retirement");
  }
+ static Transport silentSystemWait(){
+  Transport t=fresh(1,true);t.armRouteTimer(t.state.expected,8_000);
+  Handler.advance(30_602);Handler.advance(31_602);
+  Handler.advance(39_602);Handler.advance(42_602);Handler.advance(50_602);
+  check(t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION,"two callbackless retries reach system wait");
+  check(t.owner.gatt.connects==2&&t.state.sameOwnerReassertions==2&&!t.state.connectionError133,"positive registration retains its original retry ladder");
+  check(t.scanRunning&&t.routeTimers.containsKey(t.state.expected),"system wait owns its presence scan and timer");
+  return t;
+ }
+ static boolean allocatedReplacement(Transport t){
+  return t.effects.stream().anyMatch(e->e.type==BleRouteEffect.Type.CONNECT_GATT
+    ||e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND);
+ }
+ static void first133InSystemWaitRetriesNowAndKeepsFullDeadline(){
+  Transport t=silentSystemWait();GattOwner owner=t.owner;long nextOwner=t.state.nextOwnerId;
+  BleRouteToken waiting=t.state.expected;Runnable oldTimer=t.routeTimers.get(waiting);
+  SystemClock.now=52_356;t.handleConnectionState(owner.gatt,133,0,52_350);
+  BleRouteToken retry=t.state.expected;
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&owner.gatt.connects==3,"first late 133 immediately issues one actual retry");
+  check(t.state.post133Reassertions==1&&t.owner==owner&&t.state.nextOwnerId==nextOwner,"late 133 spends one post133 attempt on the retained owner");
+  check(!t.scanRunning&&!t.routeTimers.containsKey(waiting)&&t.routeTimers.size()==1,"old wait timer and presence scan canceled");
+  check(owner.connectionAttempt.remainingMillis(retry,52_356,8_000)==8_000,"retry has a full deadline from actual dispatch");
+  check(!allocatedReplacement(t)&&t.closeRequests==0&&ProcessGattRegistrationGateV2.owns(owner),"no replacement or close on first late 133");
+  check(t.decisions.stream().anyMatch(v->v.contains("connection_133_decision:accepted:accepted=true, action=reassert")),"diagnostic records the actual immediate action");
+  oldTimer.run();Handler.advance(55_602);
+  check(t.state.expected.equals(retry)&&owner.gatt.connects==3&&t.closeRequests==0,"even an already-posted old timer cannot issue another attempt");
+  Handler.advance(60_355);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.closeRequests==0,"full eight seconds are preserved");
+  Handler.advance(60_356);
+  check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1,"one silent post133 attempt exhausts the existing budget");
+  t.maybeCompleteTeardown();
+  check(t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&!allocatedReplacement(t),"drain cannot allocate while the old native owner remains");
+  check(!ProcessGattRegistrationGateV2.tryAcquire(new Object()),"retirement request does not release the old lease");
+  Handler.advance(64_356);
+  check(t.state.phase==AndroidCentralRoute.Phase.FAILED&&owner.gatt.connects==3&&!allocatedReplacement(t),"missing teardown fails closed without a second owner");
+ }
+ static void late133RetryIgnoresOldReceiptThenAcceptsSuccess(){
+  Transport t=silentSystemWait();GattOwner owner=t.owner;SystemClock.now=52_356;
+  t.handleConnectionState(owner.gatt,133,0,52_350);
+  BleRouteToken retry=t.state.expected;Runnable retryTimer=t.routeTimers.get(retry);
+  SystemClock.now=52_366;t.handleConnectionState(owner.gatt,133,0,52_355);
+  check(t.state.expected.equals(retry)&&t.closeRequests==0&&owner.gatt.connects==3,"queued receipt before actual retry cannot spend its budget");
+  check(t.decisions.stream().anyMatch(v->v.contains("connection_133_ignored:received_before_current_attempt")),"adapter preserves receipt-time rejection");
+  t.handleConnectionState(new BluetoothGatt(),133,0,52_366);
+  check(t.state.expected.equals(retry)&&t.closeRequests==0,"foreign wrapper cannot fail the late retry");
+  SystemClock.now=52_500;t.handleConnectionState(owner.gatt,0,2,52_495);
+  check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&!t.state.connectionError133&&t.state.post133Reassertions==0,"success clears recovery on the same owner");
+  check(!t.routeTimers.containsKey(retry)&&t.owner==owner,"success cancels the retry deadline without changing owner");
+  retryTimer.run();
+  check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&owner.gatt.connects==3&&t.closeRequests==0&&!allocatedReplacement(t),"already-posted retry deadline cannot retire a progressed link");
+ }
+ static void late133RejectedOrThrowingRetryStillCannotReplaceOwner(){
+  for(boolean throwing:new boolean[]{false,true}){
+   Transport t=silentSystemWait();GattOwner owner=t.owner;
+   owner.gatt.accepted=false;owner.gatt.throwsConnect=throwing;
+   SystemClock.now=52_356;t.handleConnectionState(owner.gatt,133,0,52_350);
+   check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&owner.gatt.connects==3&&t.state.post133Reassertions==1,"failed public call is still one bounded same-owner attempt");
+   check(owner.connectionAttempt.snapshot(SystemClock.now).contains("call_result="+(throwing?"exception":"rejected")),"late retry records its actual call outcome");
+   check(t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&t.closeRequests==0&&!allocatedReplacement(t),"call failure cannot create or release a native owner");
+   Handler.advance(60_356);
+   check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1&&owner.gatt.connects==3&&!allocatedReplacement(t),"failed call cannot bypass bounded retirement and drain");
+  }
+ }
  static void successStaleOwnerAndRadioResetAreFenced(){
   Transport t=fresh(1,true);SystemClock.now=23_854;t.handleConnectionState(t.owner.gatt,133,0,23_849);
   SystemClock.now=24_854;t.apply(AndroidCentralRoute.sameOwnerReassertElapsed(t.state,t.state.expected));
@@ -256,6 +321,15 @@ public class AncsAttemptReplay {
 
     def test_success_stale_wrapper_and_radio_reset(self):
         self.replay("successStaleOwnerAndRadioResetAreFenced")
+
+    def test_first_late_133_cancels_wait_and_preserves_full_actual_deadline(self):
+        self.replay("first133InSystemWaitRetriesNowAndKeepsFullDeadline")
+
+    def test_late_133_retry_ignores_stale_receipt_and_accepts_success(self):
+        self.replay("late133RetryIgnoresOldReceiptThenAcceptsSuccess")
+
+    def test_late_133_rejected_and_throwing_retry_preserve_single_owner(self):
+        self.replay("late133RejectedOrThrowingRetryStillCannotReplaceOwner")
 
     def test_reassert_call_rejection_and_exception(self):
         self.replay("reassertFailureKeepsOwnerAndRecordsOutcome")

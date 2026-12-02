@@ -253,6 +253,14 @@ public final class AndroidCentralRoute {
         }
         State observed = state.connectionError133 ? state
                 : withConnectionRecovery(state, true, 0);
+        // A first late 133 can arrive after the callbackless ladder has entered its presence
+        // wait. It is new failure evidence for this exact retained owner: issue the existing
+        // single post-133 attempt now, instead of waiting for the older silence timer as well.
+        // The shared transition cancels that timer/scan and gives the same wrapper its full
+        // connect deadline; replacement still requires the existing proven teardown path.
+        if (!state.connectionError133 && state.phase == Phase.WAIT_SYSTEM_CONNECTION) {
+            return systemConnectionRecoveryElapsed(observed, observed.expected);
+        }
         // A repeated callback while the retry is merely scheduled must not consume another
         // attempt or fall through in the adapter to a generic link-loss/retirement path.
         if (state.phase != Phase.CONNECTING) return BleRouteTransition.accepted(observed);

@@ -29,6 +29,7 @@ SIGNED = "Navigator-30.3.0-Natro-3.6.3-signed.apk"
 METADATA = "navigator-candidate.json"
 REPORT = "navigator-release-report.json"
 PREVIOUS_363_SHA = "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe7d36"
+PREVIOUS_364_SHA = "df5dc252b62259a95cac4af6583fee9f93c6546da000aa5e703ecb540ef3b1be"
 
 
 def release_options(version="3.6.3"):
@@ -43,18 +44,26 @@ def release_options(version="3.6.3"):
                     unsigned="Navigator-30.3.0-Natro-3.6.4-unsigned.apk",
                     signed="Navigator-30.3.0-Natro-3.6.4-signed.apk",
                     previous_name=NEW_NAME, previous_code=NEW_CODE, previous_sha=PREVIOUS_363_SHA)
+    if version == "3.6.5":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564642, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.6.5"),
+                    unsigned="Navigator-30.3.0-Natro-3.6.5-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.6.5-signed.apk",
+                    previous_name="30.3.0 Natro 3.6.4", previous_code=739564641,
+                    previous_sha=PREVIOUS_364_SHA)
     raise ValueError("Navigator release has not been reviewed: " + str(version))
 
 
 def previous_signature(args, options, baseline, sdk):
-    """The payload baseline and the APK being updated are distinct in 3.6.4."""
+    """The payload baseline and the APK being updated are separate pinned inputs."""
     previous = getattr(args, "previous_apk", None)
     if options["version"] == "3.6.3":
         if previous is not None and sha256(previous) != BASE_SHA:
             raise ValueError("Historical 3.6.3 update must retain its pinned previous APK")
         previous = baseline
     elif previous is None:
-        raise ValueError("Navigator 3.6.4 requires the installed-version 3.6.3 reference APK")
+        raise ValueError(f"Navigator {options['version']} requires the {options['previous_name']} reference APK")
     if sha256(previous) != options["previous_sha"]:
         raise ValueError("Previous Navigator does not match its pinned signed release")
     signature = verify_signer(sdk / "apksigner", previous, ("v2", "v3"))
@@ -210,9 +219,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned signed 3.6.3 APK, required for every 3.6.4 action")
+                             help="Pinned previous signed APK, required for every 3.6.4/3.6.5 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

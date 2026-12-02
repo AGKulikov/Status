@@ -17,12 +17,17 @@ import java.util.List;
 
 /** Draw only resources from the installed, signature-matched Navigator at target pixel size. */
 public final class StockManeuverResources {
+    public enum Availability {
+        READY, HIDDEN, NO_MAIN, INVALID_RESOURCE, PACKAGE_UNAVAILABLE,
+        UNTRUSTED_PACKAGE, MISSING_DRAWABLE, RESOURCE_ERROR
+    }
     private static final String PACKAGE = "ru.yandex.yandexnavi";
     private final Context context;
     private final LruCache<String, Drawable> cache = new LruCache<>(128);
     private Resources resources;
     private long checkedAt, updatedAt;
     private int configuration;
+    private Availability lookup = Availability.READY;
     public StockManeuverResources(Context context) { this.context = context.getApplicationContext(); }
 
     static boolean compatiblePackage(PackageInfo navigator, PackageManager manager, String host) {
@@ -32,7 +37,10 @@ public final class StockManeuverResources {
                 && manager.checkSignatures(host, PACKAGE) == PackageManager.SIGNATURE_MATCH;
     }
     private Drawable get(String name) {
-        if (name.isEmpty() || !name.matches("[a-z0-9_]{1,160}")) return null;
+        if (name.isEmpty() || !name.matches("[a-z0-9_]{1,160}")) {
+            lookup = Availability.INVALID_RESOURCE;
+            return null;
+        }
         try {
             long now = SystemClock.elapsedRealtime();
             int config = context.getResources().getConfiguration().hashCode();
@@ -40,6 +48,7 @@ public final class StockManeuverResources {
                 PackageManager manager = context.getPackageManager();
                 PackageInfo info = manager.getPackageInfo(PACKAGE, 0);
                 if (!compatiblePackage(info, manager, context.getPackageName())) {
+                    lookup = Availability.UNTRUSTED_PACKAGE;
                     cache.evictAll(); resources = null; return null;
                 }
                 if (resources == null || updatedAt != info.lastUpdateTime || configuration != config) {
@@ -51,23 +60,35 @@ public final class StockManeuverResources {
             Drawable value = cache.get(name);
             if (value == null) {
                 int id = resources.getIdentifier(name, "drawable", PACKAGE);
-                if (id == 0) return null;
+                if (id == 0) { lookup = Availability.MISSING_DRAWABLE; return null; }
                 value = resources.getDrawable(id, null).mutate();
                 cache.put(name, value);
             }
+            lookup = Availability.READY;
             return value;
-        } catch (Exception unavailable) { cache.evictAll(); resources = null; return null; }
+        } catch (PackageManager.NameNotFoundException unavailable) {
+            lookup = Availability.PACKAGE_UNAVAILABLE;
+        } catch (Resources.NotFoundException unavailable) {
+            lookup = Availability.MISSING_DRAWABLE;
+        } catch (Exception unavailable) {
+            lookup = Availability.RESOURCE_ERROR;
+        }
+        cache.evictAll(); resources = null; return null;
     }
     public boolean available(String name) { return get(name) != null; }
     public boolean available(StockManeuverCardState state) {
-        if (!state.visible) return false;
-        if (state.imageVisible && !available(state.image)) return false;
-        if (!state.auxiliaryImage.isEmpty() && !available(state.auxiliaryImage)) return false;
+        return availability(state) == Availability.READY;
+    }
+    public Availability availability(StockManeuverCardState state) {
+        if (!state.visible) return Availability.HIDDEN;
+        if (state.imageVisible && !available(state.image)) return lookup;
+        if (!state.auxiliaryImage.isEmpty() && !available(state.auxiliaryImage)) return lookup;
         for (StockManeuverCardState.Sign sign : state.signs)
-            if (!sign.image.isEmpty() && !available(sign.image)) return false;
+            if (!sign.image.isEmpty() && !available(sign.image)) return lookup;
         for (StockManeuverCardState.Sign sign : state.followingSigns)
-            if (!sign.image.isEmpty() && !available(sign.image)) return false;
-        return availableLanes(state.lanes) && availableLanes(state.auxiliaryLanes);
+            if (!sign.image.isEmpty() && !available(sign.image)) return lookup;
+        if (!availableLanes(state.lanes) || !availableLanes(state.auxiliaryLanes)) return lookup;
+        return Availability.READY;
     }
     private boolean availableLanes(List<StockManeuverCardState.Lane> lanes) {
         for (StockManeuverCardState.Lane lane : lanes) {

@@ -3,6 +3,10 @@ package dezz.status.widget.sprut;
 
 import android.content.Context;
 import android.net.wifi.WifiManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.LinkProperties;
 import android.os.Process;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -83,6 +87,7 @@ public final class SprutHubController {
     private final SprutHubCatalogStore catalogStore;
     private final Listener listener;
     private final String clientId;
+    private final SprutNetworkDiagnostics networkDiagnostics;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
                 Thread thread = new Thread(() -> {
@@ -134,6 +139,8 @@ public final class SprutHubController {
                               @NonNull ConnectorValueRegistry values,
                               @NonNull Listener listener) {
         this.context = context.getApplicationContext();
+        networkDiagnostics = new SprutNetworkDiagnostics(this::readNetwork,
+                SystemClock::elapsedRealtime);
         this.prefs = prefs;
         this.states = states;
         this.values = values;
@@ -447,7 +454,10 @@ public final class SprutHubController {
                             updateState(State.ERROR, "disconnected: " + detail);
                             scheduleReconnect(expectedGeneration);
                         }
-                    });
+                    }, new SprutTransportTrace(expectedGeneration, connectionId,
+                            SystemClock::elapsedRealtime, DiagnosticJournal::isEnabled,
+                            networkDiagnostics::sample,
+                            detail -> DiagnosticJournal.info("spruthub.session", detail)));
         } catch (RuntimeException e) {
             updateState(State.ERROR, "invalid URL: " + safeMessage(e));
             scheduleReconnect(expectedGeneration);
@@ -1232,8 +1242,35 @@ public final class SprutHubController {
     }
 
 
+    /** Called by the transport worker only. Flags describe the default route, not reachability. */
+    private SprutNetworkDiagnostics.Reading readNetwork() {
+        ConnectivityManager manager =
+                (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (manager == null) throw new IllegalStateException("connectivity service unavailable");
+        Network network = manager.getActiveNetwork();
+        NetworkCapabilities capabilities = network == null ? null : manager.getNetworkCapabilities(network);
+        LinkProperties properties = network == null ? null : manager.getLinkProperties(network);
+        int transports = -1;
+        if (capabilities != null) {
+            transports = (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? 1 : 0)
+                    | (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? 2 : 0)
+                    | (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? 4 : 0)
+                    | (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? 8 : 0);
+        }
+        return new SprutNetworkDiagnostics.Reading(network, transports,
+                capability(capabilities, NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                capability(capabilities, NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                capability(capabilities, NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+                properties == null ? -1 : properties.getDnsServers().size());
+    }
+
+    private static int capability(NetworkCapabilities capabilities, int capability) {
+        return capabilities == null ? -1 : (capabilities.hasCapability(capability) ? 1 : 0);
+    }
+
     /** A fresh network only advances an already-authorized pending reconnect. */
     public void onNetworkAvailable() {
+        networkDiagnostics.availableHint();
         final long expectedGeneration;
         final long ticket;
         synchronized (lock) {

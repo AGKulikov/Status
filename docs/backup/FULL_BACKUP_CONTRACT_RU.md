@@ -1339,3 +1339,28 @@ SprutHubCatalogStore до registry/bindings/ONLINE; диагностически
 Fingerprints указанных трёх владельцев фиксируются только после окончательного
 review diff и source freeze. Static inventory не заменяет FIELD полного
 backup/restore, поведение диска при выключении питания и нагрузку на KX11.
+
+
+### 02.12.2026 — 3.6.5: recovery, startup clocks и consumer/network evidence
+
+Root пересмотрел полный diff трёх обнаруженных storage owners:
+BackupDefaultsMigration, DiagnosticJournal и HudCanvasView. Миграция расширяет
+совместимую границу до398; алгоритм materialize, XML, defaults и имена ключей
+не меняются. Новая отдельная регрессия335…397→398 сохраняет прежний effective
+default, явные и неизвестные значения;398→398 не создаёт отсутствующий XML,
+334/399 отвергаются для target398. Прежние version-specific тесты сохранены.
+
+DiagnosticJournal добавляет только maneuver-consumer в прежний operations
+allowlist; файлы/ротация/размеры/очистка/debug/export не меняются. HudCanvasView
+добавляет пассивные точки диагностики выбора и рисования; прежнее чтение
+настроек, их defaults и storage-вызовы не меняются. Журнал фиксирует enum,
+счётчики и generation/revision без route/text/coordinates/секретов. Restore
+не повторяет Canvas submission и не активирует прошлую навигацию.
+
+ANCS recovery state, startup rejection counters, card fixed-slot gate и Sprut
+connection/network trace находятся в ограниченной RAM. Новых persistent
+roots/namespaces/adapters/settings/defaults нет. Sprut системный DNS остаётся
+единственным resolver, сетевые снимки off-main содержат признаки/counts;
+исторический журнал не вызывает reconnect, auth proof или команды устройствам.
+Проверка inventory относится только к review исходников. Полный FIELD
+backup/restore и поведение диска при отключении питания остаются OPEN.

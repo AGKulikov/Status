@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "6f7c49aac9eacadaad1ac86623723dd7c501e8fec8bf1052fae301d94e499b39",
+  "ledger_sha256": "8e1ca748ab6feda3d03e88c62e620308b2eee36dc5cabb5b0423c525dc094a1b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4928,9 +4928,19 @@
     {
       "key": "S308",
       "start": 6751,
-      "end": 6767,
+      "end": 6769,
       "level": 2,
       "title": "02.12.2026 — FIELD3.6.4: post-update ANCS, DNS и startup diagnostics",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S309",
+      "start": 6770,
+      "end": 6783,
+      "level": 2,
+      "title": "02.12.2026 — продолжить исправления после FIELD3.6.4, кандидат3.6.5",
       "parents": [
         "S000"
       ]

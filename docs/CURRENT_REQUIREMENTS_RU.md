@@ -103,3 +103,12 @@ Packaging/update version checks не отменены; физический по
 стартует до окна за12–14s; replay работает, найдено условие ошибочного rejected
 из-за порядка чтения часов. Физический показ карты/таблички не доказан.
 GATE-061/096 и полная FIELD-приёмка OPEN; новый runtime/APK этим разбором не создаётся.
+
+
+### 02.12.2026 — текущая работа3.6.5
+
+По поручению «Доделывай» выполняется [кандидат3.6.5](tasks/2026-12-02-ancs-nav-sprut-365.md):
+ANCS recovery после133/исчерпанного silent wait; согласованные startup timestamps/reject
+причины; DNS/network и consumer-состояния карточки. Прежние transport/crypto/privacy/
+map invariants сохраняются. Опубликованный выпуск3.6.4 не подменяется кандидатом.
+SOURCE/TEST/APK/PUBLISH3.6.5 и FIELD OPEN.
