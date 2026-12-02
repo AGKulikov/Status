@@ -1,7 +1,7 @@
-> **Актуальный выпуск — Natro 3.6.4 и Навигатор 30.3.0 Natro 3.6.4, опубликованы в stable/latest.**
-> [APK и исходники](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.4) · [ветка `release/natro-3.6.4`](https://github.com/AGKulikov/Status/tree/release/natro-3.6.4) · [состав, совместимость и проверки](https://github.com/AGKulikov/Status/blob/release/natro-3.6.4/docs/releases/3.6.4/README_RU.md).
-> Исходный коммит APK: `335cd96190a70e1024409325bf6bf5b9e571be57`. [Полный CI](https://github.com/AGKulikov/Status/actions/runs/46814424178): 2560 Android-тестов и 345 Python-тестов, без ошибок и пропусков. [Публикация и публичное скачивание](https://github.com/AGKulikov/Status/actions/runs/46815943486) проверены.
-> Оба APK имеют прежнюю подпись; совместимость обновления поверх пары 3.6.3 проверена по метаданным. Helper 71 остаётся прежним. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+> **Актуальный выпуск — Natro 3.6.5 и Навигатор 30.3.0 Natro 3.6.5, опубликованы в stable/latest.**
+> [APK и исходники](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.5) · [ветка `release/natro-3.6.5`](https://github.com/AGKulikov/Status/tree/release/natro-3.6.5) · [состав, совместимость и проверки](https://github.com/AGKulikov/Status/blob/release/natro-3.6.5/docs/releases/3.6.5/README_RU.md).
+> Исходный коммит APK: `dcf17df9e51081f3e5c6fcfbb426a71f507f2726`. [Полный CI](https://github.com/AGKulikov/Status/actions/runs/46822285374): 2596 Android-тестов и 350 Python-тестов, без ошибок и пропусков. [Публикация и публичное скачивание](https://github.com/AGKulikov/Status/actions/runs/46824247996) проверены.
+> Оба APK имеют прежнюю подпись; совместимость обновления поверх пары 3.6.4 проверена по метаданным. Helper 71 остаётся прежним. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
 > Исходники в `main` исторические. Актуальная разработка и отчёты находятся в указанной ветке; описание 3.4.8 ниже сохранено как история.
 
 # Natro — история выпуска 3.4.8
