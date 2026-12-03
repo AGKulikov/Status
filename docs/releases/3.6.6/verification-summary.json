@@ -1,0 +1,177 @@
+{
+  "sourceCommit": "8d2284133d90b5cc73fc2e8636f62345f57cc3e5",
+  "sourceTree": "f1bd86acf95f9ab4188aabf390b60911517a018d",
+  "orchestratorCommit": "3bcf364cfcf660422f6852c5adf6bf6f37a65b29",
+  "buildRunId": 47146058690,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/47146058690",
+  "androidTests": {
+    "tests": 2642,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 354,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonEvidenceSha256": "1c97eaaafcf1e51ac73a790f61e40231d984fd51a5f9ca82458bf97a00913887",
+  "releaseApks": [
+    "Natro-3.6.6-signed.apk",
+    "Navigator-30.3.0-Natro-3.6.6-signed.apk"
+  ],
+  "natroSignedSha256": "957533ced407ca7fceba985e5dcf07ebd6c669431fb7f11baeaf6b7f6c4b6d22",
+  "navigatorSignedSha256": "7bfc5aa9c988d41e0fa9502e3171b6d0d99858a2ee2c7d59c2d1cce3aadb3763",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "helperVersion": 71,
+  "helperChanged": false,
+  "navigatorChanged": true,
+  "releaseComposition": "Natro and Navigator",
+  "natroBuildStagedIndependently": true,
+  "installOverNatroVersion": "3.6.5",
+  "installOverNavigatorVersion": "30.3.0 Natro 3.6.5",
+  "physicalKx11Verification": "pending",
+  "regressionSuites": [
+    {
+      "name": "dezz.status.widget.Natro232RoadLogRecoveryContractTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "tests": 63,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupEventTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.diagnostics.NavigatorStartupReplayIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.hud.HudManeuverVisibilityReasonsTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.instrument.InstrumentManeuverSnapshotReasonsTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.AncsControllerWorkDiagnosticsTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneAppIconStoreNameTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.PhoneConnectorControllerContractTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutAuthenticationSocketTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutCloudChallengeTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutConnectionRegressionContractTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutEarlyTransportJournalTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutProofGuardTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutTransportSocketTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "dezz.status.widget.sprut.SprutTransportTraceTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "ru.natro.navigation.NavigatorStartupClockTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "ru.natro.navigation.NavigatorStartupMilestoneBudgetTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ]
+}
