@@ -25,6 +25,14 @@ Navigator. SprutHub точнее отделяет DNS от остальных э
 этими изменениями не подтверждены; FIELD OPEN.
 [Факты3.6.4](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md) сохранены.
 
+[Новые полевые логи03.12](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md):
+ANCS после обновления восстановился до reboot, но примерно за74с;
+холодное окно Navigator16,341/18,387с; Sprut ONLINE31,630/11,141с,
+в одном boot остаются DNS и auth parser retries. Latest startup rejected0;
+выявлены потери producer milestones и раннего Sprut trace.
+Пользователь подтвердил запуск без маршрута — отсутствие карточки здесь ожидаемо.
+Активная карточка/физические карты и полная аппаратная приёмка остаются OPEN.
+
 ## Рабочая ветка
 
 `release/natro-3.6.5`. [Состав и итог](docs/tasks/2026-12-02-ancs-nav-sprut-365.md).

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "2de5e70dcb1ccb2934ce21b4b4eb8b2b7cd7a45b296a21e34eb4386ca95c7f84",
+  "ledger_sha256": "53b085a3705380e8a793d4d01d2ae4a400ac5bc04934040fcef6482324095a9f",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4948,9 +4948,19 @@
     {
       "key": "S310",
       "start": 6786,
-      "end": 6827,
+      "end": 6829,
       "level": 2,
       "title": "02.12.2026 — выпуск3.6.5: SOURCE/TEST/APK/PUBLISH PASS, FIELD открыт",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S311",
+      "start": 6830,
+      "end": 6864,
+      "level": 2,
+      "title": "03.12.2026 — FIELD3.6.5: восстановление ANCS и оставшиеся задержки",
       "parents": [
         "S000"
       ]

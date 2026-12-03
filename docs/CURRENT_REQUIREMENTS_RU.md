@@ -137,3 +137,15 @@ consumer карточки фиксирует parse/resource/visibility/draw пр
 Снижение сетевой задержки или устранение внешней причины GATT/DNS не заявляется.
 Физические карты/карточка, штатный Bluetooth, GATE-058/060/061/096 и полный
 backup/restore остаются OPEN. Предыдущий FIELD3.6.4 PARTIAL не отменён.
+
+## 03.12.2026 — новые полевые логи3.6.5
+
+[FIELD PARTIAL](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md):
+post-update ANCS восстановился до reboot, но61,608с отconnect/73,560с отphone session;
+cold READY11,479/10,030с. Navigator окна16,341/18,387с, latest rejected0;
+activity milestones теряются из producer budget. Sprut ONLINE31,630/11,141с,
+остаются DNS/local guard exhaustion и ранний trace gap. USER подтвердил отсутствие
+маршрута, поэтому inactive карточка ожидаема; активный маршрут/физические пиксели
+не проверены. Приоритеты и пределы — в[checkpoint](tasks/2026-12-03-field-365-review.md).
+Это новые доказательства прежних ANCS/NAV/NATRO-031/CARD/DIAG/REL, без отмен/новых ID.
+Runtime/версия/публикация прежние; полная аппаратная приёмка OPEN.

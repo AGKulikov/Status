@@ -122,3 +122,12 @@ assertion. Проверка усилена до точного численно�
 отказом при ненулевом baseline и before/after в ошибке. Runtime не менялся;
 после test-only commit выполнен новый полный CI, указанный выше. Первый failed
 run не использовался для подписи или публикации.
+
+## 03.12.2026 — частичная полевая проверка
+
+[Новый архив](../../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md)
+подтвердил post-update ANCS recovery до reboot и отсутствие decoder reject
+в последнем boot. Длительный recovery, холодный Navigator и Sprut DNS/auth
+остаются открытыми. Пользователь подтвердил отсутствие маршрута; карточка
+на активном маршруте этим запуском не проверена. SOURCE/TEST/APK/PUBLISH выше
+не меняются; FIELD PARTIAL, физические gates OPEN.

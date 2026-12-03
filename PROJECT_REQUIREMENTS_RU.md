@@ -6825,3 +6825,40 @@ NS→UI/старта/KDF и физические карты/карточка н�
 по автоматическим тестам. GATE-058/060/061/096 и полный backup/restore остаются OPEN.
 FIELD3.6.4 PARTIAL сохранён как исходное отрицательное/частичное доказательство;
 предыдущие архивы, ledger prefix и отчёты не переписываются.
+
+
+## 03.12.2026 — FIELD3.6.5: восстановление ANCS и оставшиеся задержки
+
+По запросу пользователя про новые логи исследован архив SHA256
+`1530c50e20952ae77a98a90404b7ffd63e30f1bce6c31be21f35641a4913df87`;
+10/10 каналов manifest size/SHA и CRC PASS. Новых ID и отмен требований нет.
+Это FIELD PARTIAL существующих ANCS-001/002/003/006/012/013/014/015,
+NAV-004/005/011/019/020/021, NATRO-030/031, CARD-017/018/020/026, MAP-033/054,
+DIAG-001…004/007/008/009 и REL-007/008/011/013/014/017.
+[Разбор](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md),
+[состав/границы](docs/tasks/2026-12-03-field-365-review.md).
+
+Первый поздний133 действительно запустил same-owner reassert через19мс;
+READY достигнут до reboot за61,608с отactual connect/73,560с отphone session.
+Два coldboot READY11,479/10,030с отphone session; первыеNS→UI SUBMITTED2,245/1,733с.
+Post-update latency и внешняя причина133 остаются; APP_NAME handler845мс и
+BATTERY queue444мс требуют локализации. C4 status242/1 относится к3.6.4.
+Navigator module3.6.5 наблюдается; cold dispatch→окно16,341/18,387с.
+Latest captured26/rejected0, но producer marker budget теряет activity milestones.
+Sprut ONLINE31,630/11,141с: в первом boot две DNS ошибки и25proof/24local guard
+restart с исчерпанием лимита; latest KDF5742мс wall/1548мс CPU.
+Source подтверждает потерю раннего transport trace до debug initialize.
+Причины guard/новизна challenge и не-CPU задержка пока неизвестны;
+снятие guard, увеличение лимита, замена DNS/KDF этим не обоснованы.
+
+USER подтвердил: последний запуск — просто карта, без маршрута. ROUTE_INACTIVE
+ожидаем; отсутствие ACCEPTED/RESOURCE/DRAW не доказывает новый дефект таблички
+или блокировку версии. Проверка активного маршрута/пикселей остаётся OPEN.
+Нового Natro3.6.5 crash/main-stall в доступной выборке не доказано;
+старые crash/ANR и фоновые disk saves не смешаны с текущим main.
+Ремонт/усечение хвостов учтены; нулевой writer error не доказывает полноту истории.
+
+Runtime `dcf17df9e51081f3e5c6fcfbb426a71f507f2726` и SOURCE/TEST/APK/PUBLISH
+пары3.6.5 не меняются. Новые runtime tests/APK не выполнялись (docs-only).
+GATE-058/060/061/096, физические карты/штатныйBluetooth/backup restore OPEN;
+уточняются наблюдения, полная полевая приёмка не объявляется.
