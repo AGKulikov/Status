@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "3d83d52aef7d898525b23e28acea477deaceeb8d67e26edfef1232e2926a9b2d",
+  "ledger_sha256": "35d194fff909f3ea7c333cd5851eed92d359e1c8f8b6f7d243a395211cb5b72a",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4968,9 +4968,19 @@
     {
       "key": "S312",
       "start": 6867,
-      "end": 6882,
+      "end": 6884,
       "level": 2,
       "title": "03.12.2026 — продолжить после FIELD3.6.5, кандидат3.6.6",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S313",
+      "start": 6885,
+      "end": 6907,
+      "level": 2,
+      "title": "03.12.2026 — выпуск3.6.6: проверенный итог S312",
       "parents": [
         "S000"
       ]

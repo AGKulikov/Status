@@ -4,42 +4,34 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android 9: ос
 
 ## Текущий выпуск
 
-**3.6.5 от 02.12.2026**, совместно с Navigator30.3.0 Natro3.6.5.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.5) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.5) ·
-[Протокол](docs/releases/3.6.5/README_RU.md).
+**3.6.6 от 03.12.2026**, совместно с Navigator30.3.0 Natro3.6.6.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.6) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.6) ·
+[Протокол](docs/releases/3.6.6/README_RU.md).
 
-Runtime source `dcf17df9e51081f3e5c6fcfbb426a71f507f2726`.
-[Сборка46822285374](https://github.com/AGKulikov/Status/actions/runs/46822285374)
-и [публикация46824247996](https://github.com/AGKulikov/Status/actions/runs/46824247996):
-SOURCE/TEST/APK/PUBLISH PASS. Полный CI: 2596 Android/350 Python,
-failures=0/errors=0/skipped=0.
-[Анонимный readback](docs/releases/3.6.5/public-channel-verification.json):
-PASS: latest и выбор updater указывают на пару3.6.5. Helper71, Music и HUD Speed Bridge прежние.
+Runtime `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`. [Сборка47146058690](https://github.com/AGKulikov/Status/actions/runs/47146058690)
+и [публикация47149099436](https://github.com/AGKulikov/Status/actions/runs/47149099436) SUCCESS.
+SOURCE/TEST/APK/PUBLISH PASS: 2642 Android/354 Python, без ошибок/пропусков;
+прежняя подпись, API28/v2/v3 и install-over metadata3.6.5 проверены.
+[Анонимный readback](docs/releases/3.6.6/public-channel-verification.json) подтвердил
+latest/updater и повторное скачивание обоих APK. Helper71, Music и HUD Speed Bridge прежние.
 
-ANCS сразу запускает существующий same-owner retry после первого позднего133
-в исчерпанном ожидании системного подключения. Исправлен порядок startup timestamps
-Navigator. SprutHub точнее отделяет DNS от остальных этапов, а синяя карточка
-фиксирует принятие данных, ресурсы, решение о показе и вызов Canvas.
-Внешняя причина GATT/DNS, ускорение запуска и физические карты/карточка на KX11
-этими изменениями не подтверждены; FIELD OPEN.
-[Факты3.6.4](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md) сохранены.
+ANCS сохраняет известное имя приложения вместо лишней перезаписи fallback.
+Исправлены потери ранних Sprut transport records и основных startup milestones
+Navigator; конкретнее причины скрытия карточки и замеры APP_NAME/connect.
+Privacy filter сохранён. Настройки, wire, transport policy и правила показа прежние.
 
-[Новые полевые логи03.12](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md):
-ANCS после обновления восстановился до reboot, но примерно за74с;
-холодное окно Navigator16,341/18,387с; Sprut ONLINE31,630/11,141с,
-в одном boot остаются DNS и auth parser retries. Latest startup rejected0;
-выявлены потери producer milestones и раннего Sprut trace.
-Пользователь подтвердил запуск без маршрута — отсутствие карточки здесь ожидаемо.
-Активная карточка/физические карты и полная аппаратная приёмка остаются OPEN.
+Внешние GATT133, причины задержек DNS/auth и холодного старта, активная карточка,
+физическая установка и полный backup/restore остаются FIELD OPEN.
+[Логи3.6.5](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md) сохранены.
+Пользователь подтвердил карту без маршрута: отсутствие карточки там ожидаемо.
 
 ## Рабочая ветка
 
-`release/natro-3.6.6`. [Состав и проверки кандидата](docs/tasks/2026-12-03-ancs-nav-sprut-366.md).
-Кандидат3.6.6 готовится по новым логам; последний опубликованный выпуск указан выше.
-Опубликованный runtime закреплён tag `natro-v3.6.5`; последующие docs/CI commits
-не меняют исходники выданных APK. Настройки, стабильная подпись, ANCS owner/drain,
-Sprut guard/cache и правила показа живой карты сохранены.
+`release/natro-3.6.6`. [Состав и результаты](docs/tasks/2026-12-03-ancs-nav-sprut-366.md).
+Опубликованный runtime закреплён tag `natro-v3.6.6`; последующие docs/CI commits
+не меняют исходники выданных APK. [Предыдущий выпуск3.6.5](docs/releases/3.6.5/README_RU.md)
+и отрицательный первый CI3.6.6 сохранены как история.
 
 ## Состав проекта
 

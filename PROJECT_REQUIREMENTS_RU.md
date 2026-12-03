@@ -6880,3 +6880,28 @@ close/drain, Sprut45с/24restarts/crypto/cache, NAV-019 и правила пок
 внешние причины не объявляются исправленными. Backup/defaults399 требует
 новой regression и содержательного review затронутых owners. SOURCE/TEST/APK/
 PUBLISH3.6.6 OPEN; опубликована3.6.5. Полная FIELD/backup restore приёмка OPEN.
+
+
+## 03.12.2026 — выпуск3.6.6: проверенный итог S312
+
+Уточнение существующих ANCS-001/002/003/005/006/012/013/014/015, NOTIF-001/005/006,
+DIAG-001/002/003/004/007/008/009, NATRO-030/031, NAV-004/005/011/019/020/021, CARD-017/018/020/026,
+MAP-033/054, BASE-001/004/006 и REL-001…011/013…017; новых ID и замены прежних
+требований нет. [Полный состав/критерии](docs/tasks/2026-12-03-ancs-nav-sprut-366.md),
+[доказательства](docs/releases/3.6.6/README_RU.md).
+
+Runtime `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`, tree `f1bd86acf95f9ab4188aabf390b60911517a018d` опубликованы. CI47146058690:
+2642 Android/354 Python, failures/errors/skipped=0. Первый CI47143854957
+с3отказами сохранён; диагностическая метка исправлена без ослабления privacy,
+исторические guard contracts адаптированы с сохранением проверок. Оба APK
+подписаны стабильным cert, API28/v2/v3/zipalign/payload и install-over3.6.5 PASS.
+Публикация47149099436, tag runtime, assets/latest/updater/anonymous download PASS.
+SOURCE/TEST/APK/PUBLISH закрыты в этом объёме; FIELD/GATE-058/060/061/096 OPEN.
+
+Подтверждено source/tests: сохранение learned/restored имени ANCS, exact connect
+boundaries и bounded work stages; early Sprut trace/guard reasons без смены45с/24;
+резерв NAV milestones/strict compatibility и сохранность metadata через redactor;
+CARD причины по прежним guards. Defaults335…398→399,101storage owners reviewPASS,
+новых roots/adapters/settings/defaults/formats нет. Не заявляется устранение
+внешнего133/DNS/auth/startup latency, физическое отображение карточки или полная
+приёмка backup/restore. USER: в последних FIELD3.6.5 была карта без маршрута.

@@ -1,0 +1,24 @@
+{
+  "sourceCommit": "8d2284133d90b5cc73fc2e8636f62345f57cc3e5",
+  "sourceTree": "f1bd86acf95f9ab4188aabf390b60911517a018d",
+  "orchestratorCommit": "3bcf364cfcf660422f6852c5adf6bf6f37a65b29",
+  "ciRunId": "47146058690",
+  "status": "PASS",
+  "logSha256": "8d8b67d6e7df33c9aaf67bdc134826dc21d9be9e941eed143eafe812388e2420",
+  "logObservations": {
+    "requirements": "2026-12-03T16:04:04.0169912Z check: 24 modules, 449 canonical rows; full section coverage OK",
+    "inventory": "2026-12-03T16:04:05.9789816Z Reviewed source inventory unchanged: 101 owners. Runtime archive completeness NOT certified.",
+    "gradle": "2026-12-03T16:10:04.8775270Z BUILD SUCCESSFUL in 5m 24s",
+    "python": "2026-12-03T16:12:18.3117144Z Ran 354 tests in 132.730s"
+  },
+  "testReportsArchiveSha256": "e917ad00ba976ea843613d3624b718bad3ea5998d29669958491379e28cc132d",
+  "independentReportXmlIdentical": true,
+  "androidXmlCompared": 508,
+  "changedSuites": 20,
+  "changedSuiteTests": 173,
+  "physicalVerification": "pending",
+  "notes": [
+    "Full-source inventory review does not certify a physical restore.",
+    "Local focused tests are not added to full CI totals."
+  ]
+}

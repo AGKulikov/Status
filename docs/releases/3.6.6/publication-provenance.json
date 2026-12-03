@@ -1,0 +1,167 @@
+{
+  "conclusion": "success",
+  "verifiedAt": "2026-12-03T16:24:31.836455+00:00",
+  "runId": 47149099436,
+  "runNumber": 1,
+  "runUrl": "https://github.com/AGKulikov/Status/actions/runs/47149099436",
+  "orchestratorCommit": "b767ab3281700ecbe7adbfcd08424525c1cccf99",
+  "orchestratorTree": "24d6517db2951074c933b2d314a8dc154dcc5541",
+  "sourceCommit": "8d2284133d90b5cc73fc2e8636f62345f57cc3e5",
+  "sourceTree": "f1bd86acf95f9ab4188aabf390b60911517a018d",
+  "releaseId": 468017193,
+  "tag": "natro-v3.6.6",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.6",
+  "publishedAt": "2026-12-03T16:21:02Z",
+  "actualTagObject": {
+    "sha": "8d2284133d90b5cc73fc2e8636f62345f57cc3e5",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/8d2284133d90b5cc73fc2e8636f62345f57cc3e5"
+  },
+  "draft": false,
+  "prerelease": false,
+  "latestVerified": true,
+  "latestAssetInventoryMatches": true,
+  "independentAnonymousPublicApi": true,
+  "sourceArchiveReproducedFromCommit": true,
+  "assetCount": 13,
+  "assetDigestChecks": [
+    {
+      "name": "Natro-3.6.6-signed.apk",
+      "assetId": 827987677,
+      "bytes": 30579442,
+      "sha256": "957533ced407ca7fceba985e5dcf07ebd6c669431fb7f11baeaf6b7f6c4b6d22",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "Natro-3.6.6-source.tar.gz",
+      "assetId": 827987826,
+      "bytes": 38697882,
+      "sha256": "5a6ccdcb8fdd411d416d163ff7a89f099bef8abba5dcaa19b86898d9a317147a",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "natro-update.json",
+      "assetId": 827989004,
+      "bytes": 426,
+      "sha256": "680f7ae9dcdca31dc05ef52196e8e248b8408aa43c011c46525f44921604e9ee",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-3.6.6-signed.apk",
+      "assetId": 827988031,
+      "bytes": 156513898,
+      "sha256": "7bfc5aa9c988d41e0fa9502e3171b6d0d99858a2ee2c7d59c2d1cce3aadb3763",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "navigator-release-notes.md",
+      "assetId": 827989063,
+      "bytes": 1819,
+      "sha256": "cf5b34fe65dff3c1dfd3323ca9b0a2fbc225e02e043d91eb96c31240e98b7f5f",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "navigator-release-report.json",
+      "assetId": 827989133,
+      "bytes": 2140,
+      "sha256": "5c651162e2fc7f26670c4b0bc435a852486a6153f0167e2014d18ea09d7dcd8c",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "navigator-signature-verification.txt",
+      "assetId": 827989207,
+      "bytes": 2984,
+      "sha256": "1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "navigator-update.json",
+      "assetId": 827989276,
+      "bytes": 456,
+      "sha256": "5a7611ce32fbd9b715ecfbaf420d7a9e76a795a431869ab0faa9cca16ad87242",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "README_RU.md",
+      "assetId": 827988871,
+      "bytes": 3930,
+      "sha256": "5bede603d7457dea30561f39ea0ec45d32e2aa29b98690665599889e34e0c8d8",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "release-report.json",
+      "assetId": 827989381,
+      "bytes": 2353,
+      "sha256": "095b326eac1bc83af24e7ac872e94c08ca15daaa345efe0f35d9b2118be5bc3e",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "assetId": 827988914,
+      "bytes": 1101,
+      "sha256": "6a2b0c9f9e1d2d1a8867e453889e70e42390371a76f357005b55007b8dbc0f96",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "signature-verification.txt",
+      "assetId": 827989444,
+      "bytes": 2341,
+      "sha256": "64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9",
+      "matchedLocalBytes": true
+    },
+    {
+      "name": "verification-summary.json",
+      "assetId": 827989555,
+      "bytes": 4561,
+      "sha256": "8f8e2cbeb05aeb8e28339f52a4a4657f7061f64dee22e0c6980a8891da178a82",
+      "matchedLocalBytes": true
+    }
+  ],
+  "sha256SumsVerified": true,
+  "publicChannelVerificationSha256": "3f00813a58e1707f432353de0995dde18c74eb9e5c06525d4e4bcfbc76ae37d4",
+  "publicChannelArtifact": {
+    "id": 15748279073,
+    "sha256": "af0509d5dfc902337ececb75d937ee94a16af0b900d97b34084d41a63fee39e6",
+    "bytes": 1036,
+    "crcVerified": true
+  },
+  "updaterTargets": {
+    "natro": {
+      "eligibleManifests": 40,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.6/natro-update.json",
+      "manifestSha256": "680f7ae9dcdca31dc05ef52196e8e248b8408aa43c011c46525f44921604e9ee",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.6/release-report.json",
+      "reportSha256": "095b326eac1bc83af24e7ac872e94c08ca15daaa345efe0f35d9b2118be5bc3e",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.6/Natro-3.6.6-signed.apk",
+      "bytes": 30579442,
+      "sha256": "957533ced407ca7fceba985e5dcf07ebd6c669431fb7f11baeaf6b7f6c4b6d22",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021399,
+      "versionName": "3.6.6",
+      "minSdk": 28,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    },
+    "navigator": {
+      "eligibleManifests": 12,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.6/navigator-update.json",
+      "manifestSha256": "5a7611ce32fbd9b715ecfbaf420d7a9e76a795a431869ab0faa9cca16ad87242",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.6/navigator-release-report.json",
+      "reportSha256": "5c651162e2fc7f26670c4b0bc435a852486a6153f0167e2014d18ea09d7dcd8c",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.6/Navigator-30.3.0-Natro-3.6.6-signed.apk",
+      "bytes": 156513898,
+      "sha256": "7bfc5aa9c988d41e0fa9502e3171b6d0d99858a2ee2c7d59c2d1cce3aadb3763",
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564643,
+      "versionName": "30.3.0 Natro 3.6.6",
+      "minSdk": 26,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    }
+  },
+  "physicalKx11Verification": "pending"
+}

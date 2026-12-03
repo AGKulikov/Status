@@ -151,10 +151,13 @@ activity milestones теряются из producer budget. Sprut ONLINE31,630/11
 Runtime/версия/публикация прежние; полная аппаратная приёмка OPEN.
 
 
-## 03.12.2026 — текущая работа3.6.6
+## 03.12.2026 — опубликована пара3.6.6
 
-Пользователь поручил доработать найденные проблемы. [Состав/границы](tasks/2026-12-03-ancs-nav-sprut-366.md):
-очередь ANCS, ранний Sprut trace/auth исследование, сохранность Navigator milestones,
-точные CARD reasons без изменения показа. Новая подписанная пара3.6.6 готовится
-в release/natro-3.6.6. SOURCE/TEST/APK/PUBLISH OPEN, опубликованная пара остаётся3.6.5.
-GATT/DNS/скорость/физические карты и полный backup restore FIELD OPEN.
+[Протокол](releases/3.6.6/README_RU.md), [учёт требований](tasks/2026-12-03-ancs-nav-sprut-366.md).
+Runtime `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`, CI47146058690: 2642 Android/354 Python,0failures/errors/skips.
+Публикация47149099436 и anonymous latest/updater readback PASS; source/tag/APK совпадают.
+SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN. Известные имена ANCS сохраняются;
+ранние Sprut records и NAV milestones удерживаются, CARD сообщает прежние guards.
+Новое API/настройки/радиополитика/guard/геометрия не вводились. Внешние причины
+задержек, физическая карточка на маршруте, обновление и полный restore на KX11 OPEN.
+Пользователь подтвердил free-drive без маршрута в FIELD3.6.5; отсутствие карточки ожидаемо.

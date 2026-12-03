@@ -105,3 +105,23 @@ strict decoder, wire и budget не изменены.
 
 После исправления NAV29pureJUnit и exact-decoder/sanitizer probe PASS; старый49char
 literal и64charcredential скрываются, обе короткие metadata пары сохраняются.
+
+
+## Выпуск завершён, полевая приёмка отдельно
+
+Runtime `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`, tree `f1bd86acf95f9ab4188aabf390b60911517a018d`; exact-source CI47146058690 PASS:
+2642 Android/354 Python,0failures/errors/skips. Фактические XML/receipts,
+APK/handoff/payload/signature и publish/readback см. [протокол](../releases/3.6.6/README_RU.md).
+Публикация47149099436, stable/latest3.6.6 PASS. Предыдущие неуспешные доказательства сохранены.
+
+| Область / критерии исходной матрицы | SOURCE/TEST/APK/PUBLISH | FIELD |
+|---|---|---|
+| ANCS/NOTIF/DIAG: сохранность имени, сроки/owner, bounded timings | PASS, actual catalog3 и остальные профильные suites в общем CI | OPEN: внешний133, точная причина845мс, update/no reboot, GATE061/096 |
+| Sprut/NATRO031: early opt-in trace, guard privacy, прежняя policy | PASS, actual Journal/controller/socket+crypto suites | OPEN: DNS/auth/KDF latency и источник25отказов |
+| NAV/NATRO030: milestone budget, decoder/replay/lifecycle/privacy | PASS, полный producer/consumer и actual journal CI | OPEN:16–18с startup, физическая карта |
+| CARD/MAP: причины по прежним guards | PASS,8actual view tests и pure diagnostics | OPEN:GATE058/060, active route/pixels; free-drive absence expected |
+| Backup/BASE/REL013:399, preservation, storage review | PASS, migration и полный CI;101owners | OPEN:полный CE/DE restore и power-loss KX11 |
+| Release/REL:source/signature/payload/updater | PASS, exact runtime/tag+анонимная пара | OPEN:физическая установка/эксплуатация новой пары |
+
+Новые самостоятельные настройки/ID/Helper/Music/HUD Speed Bridge не требовались
+по согласованному составу; внеобъёмные автомобильные команды не изменялись.

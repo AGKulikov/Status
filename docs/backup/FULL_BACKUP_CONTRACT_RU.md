@@ -1400,3 +1400,8 @@ KDF cache scope, архивирование прежних diagnostics и restor
 и без bypass preference barrier. Это проверка исходников, а не свидетельство
 полного backup/restore, дисковой атомарности при отключении питания или FIELD
 приёмки на KX11. Эти проверки остаются OPEN; Android regression требует CI.
+
+Итог выпуска3.6.6: CI47146058690 подтвердил BackupDefaultsMigrationTest63PASS и
+остальные restore/storage регрессии общего набора. Source `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`;
+[доказательства](../releases/3.6.6/ci-verification.json). Статический review и CI
+не заменяют полный FIELD backup/restore на KX11, он остаётся OPEN.
