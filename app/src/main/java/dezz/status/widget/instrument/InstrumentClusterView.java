@@ -121,6 +121,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     };
     @NonNull private final Runnable navigationExpiry = () -> {
         navigationSnapshot = null;
+        commandSnapshotRejection = ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_STALE;
         navigationGeometry = null;
         navigationManeuverImage = null;
         independentNavigationState = null;
@@ -154,6 +155,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     @Nullable private Bitmap navigationManeuverImage;
     @Nullable private HudNavigationState independentNavigationState;
     private StockManeuverCardState commandCard = StockManeuverCardState.LEGACY;
+    /** Diagnostic only: never participates in freshness, parsing or drawing decisions. */
+    @Nullable private ManeuverCardDiagnostics.SnapshotRejection commandSnapshotRejection =
+            ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_ABSENT;
     private StockManeuverCardRenderer commandCardRenderer;
     private StockManeuverCardRenderer commandCardRenderer() {
         if (commandCardRenderer == null) commandCardRenderer = new StockManeuverCardRenderer(
@@ -487,6 +491,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 navigationGraphicReceiverRegistered = false;
             }
             navigationSnapshot = null;
+            commandSnapshotRejection = ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_ABSENT;
             navigationGeometry = null;
             navigationManeuverImage = null;
             independentNavigationState = null;
@@ -509,11 +514,16 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         navigationSnapshot = value != null && value.routeActive
                 && value.isFreshAt(now, NAVIGATION_FRESH_MS) ? value : null;
         NavigationSnapshotV2 accepted = navigationSnapshot;
+        commandSnapshotRejection = accepted != null ? null : value == null
+                ? ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_ABSENT : !value.routeActive
+                ? ManeuverCardDiagnostics.SnapshotRejection.ROUTE_INACTIVE
+                : ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_STALE;
         commandCard = accepted == null ? StockManeuverCardState.HIDDEN : StockManeuverCardState.parse(
                 accepted.maneuverCardJson, accepted.routeEpoch, accepted.routeActive, "cluster",
                 ManeuverCardDiagnostics.CLUSTER_PARSER);
         if (accepted == null)
-            ManeuverCardDiagnostics.noCurrentSnapshot(ManeuverCardDiagnostics.Target.CLUSTER);
+            ManeuverCardDiagnostics.noCurrentSnapshot(ManeuverCardDiagnostics.Target.CLUSTER,
+                    commandSnapshotRejection, editorMode);
         NavigationRouteGeometryV2 geometry = NavigationBridgeStateStore.routeGeometry();
         navigationGeometry = accepted != null && geometry != null
                 && geometry.routeEpoch == accepted.routeEpoch ? geometry : null;
@@ -594,7 +604,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                         !element.enabled ? ManeuverCardDiagnostics.Visibility.DISABLED
                                 : isMaximumManeuverPreview(element) ? ManeuverCardDiagnostics.Visibility.PREVIEW
                                 : navigationSnapshot == null || independentNavigationState == null
+                                ? commandSnapshotRejection == null
                                 ? ManeuverCardDiagnostics.Visibility.SNAPSHOT_UNAVAILABLE
+                                : commandSnapshotRejection.visibility
                                 : ManeuverCardDiagnostics.Visibility.ELIGIBLE, editorMode);
             }
             if (!element.enabled || element.type == InstrumentElementType.NAV_MAP) continue;

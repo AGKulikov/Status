@@ -8,6 +8,7 @@ package dezz.status.widget.phone.transport.v2;
 public final class AncsConnectionAttemptV2 {
     private BleRouteToken token;
     private long startedAt = -1L;
+    private long returnedAt = -1L;
     private int attempts;
     private int reassertCalls;
     private int callbackCount;
@@ -22,16 +23,27 @@ public final class AncsConnectionAttemptV2 {
         if (current == null || now < 0L) throw new IllegalArgumentException("attempt identity/time");
         token = current;
         startedAt = now;
+        returnedAt = -1L;
         attempts = increment(attempts);
         if (reassert) reassertCalls = increment(reassertCalls);
         callResult = "in_call";
     }
 
     public void returned(boolean accepted) {
+        returned(accepted, -1L);
+    }
+
+    public void returned(boolean accepted, long now) {
+        returnedAt = startedAt >= 0L && now >= startedAt ? now : -1L;
         callResult = accepted ? "accepted" : "rejected";
     }
 
-    public void threw() { callResult = "exception"; }
+    public void threw() { threw(-1L); }
+
+    public void threw(long now) {
+        returnedAt = startedAt >= 0L && now >= startedAt ? now : -1L;
+        callResult = "exception";
+    }
 
     /** Callback receipt is an observation of the wrapper, never proof of which attempt caused it. */
     public void callback(int status, long receivedAt, long handledAt) {
@@ -64,6 +76,9 @@ public final class AncsConnectionAttemptV2 {
 
     public String snapshot(long now) {
         return "attempt_ref=" + (token == null ? "none" : token)
+                + ", attempt_started_elapsed_ms=" + startedAt
+                + ", call_returned_elapsed_ms=" + returnedAt
+                + ", call_duration_ms=" + age(returnedAt, startedAt)
                 + ", attempt_age_ms=" + age(now, startedAt)
                 + ", connect_calls=" + attempts + ", reassert_calls=" + reassertCalls
                 + ", call_result=" + callResult + ", connection_callbacks=" + callbackCount

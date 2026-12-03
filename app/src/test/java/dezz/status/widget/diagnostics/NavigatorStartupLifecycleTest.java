@@ -19,7 +19,7 @@ public class NavigatorStartupLifecycleTest {
         DiagnosticJournal.initializeEarly(context);DiagnosticJournal.initialize(context,true);
         MainThreadWatchdog.setEnabled(false);DiagnosticJournal.clear();
         Field generation=SystemProcessDiagnostics.class.getDeclaredField("generation");generation.setAccessible(true);
-        String valid="1.000 71 71 I NatroNavStartup: v=1;mod=3.6.5;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_stack;component=example.Provider;sample=1;count=1;truncated=0;dropped=0;frames=example.Provider.onCreate:9";
+        String valid="1.000 71 71 I NatroNavStartup: v=1;mod=3.6.6;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_stack;component=example.Provider;sample=1;count=1;truncated=0;dropped=0;provider_dropped=0;frames=example.Provider.onCreate:9";
         String clockInvalid=valid.replace("uptime=9900","uptime=10001");
         long stale=generation.getLong(null);
         try {
@@ -47,7 +47,11 @@ public class NavigatorStartupLifecycleTest {
                 assertFalse(row.message.contains("uptime=10001"));
                 if(row.component.equals("navigator-startup")) {
                     if(row.message.contains("phase=record_rejected, reason=clock_order"))clockRows++;
-                    if(row.message.contains("example.Provider.onCreate:9"))acceptedRows++;
+                    if(row.message.contains("example.Provider.onCreate:9")) {
+                        acceptedRows++;
+                        assertTrue(row.message.contains("producer_provider_dropped=0"));
+                        assertTrue(row.message.contains("component_scope=last_named_marker_not_stack_owner"));
+                    }
                 }
             }
             assertEquals(1,clockRows);assertEquals(1,acceptedRows);

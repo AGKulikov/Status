@@ -222,6 +222,11 @@ public final class PhoneConnectorController {
     private long nextAncsTransportSession;
     private volatile long activeAncsTransportSession;
     private final AncsControllerDiagnostics controllerDiagnostics = new AncsControllerDiagnostics();
+    private final AncsControllerWorkDiagnostics controllerWorkDiagnostics =
+            new AncsControllerWorkDiagnostics(new AncsControllerWorkDiagnostics.Clock() {
+                @Override public long elapsedMillis() { return SystemClock.elapsedRealtime(); }
+                @Override public long cpuMillis() { return SystemClock.currentThreadTimeMillis(); }
+            }, detail -> appendAncsDiagnostic("ancs-controller-work", detail));
     private volatile boolean ancsTransportStartPending;
     @Nullable private PhoneOemConnectionBridge.Observation oemPowerObservation;
 
@@ -1699,8 +1704,8 @@ public final class PhoneConnectorController {
         @Override public void onAppName(IphoneAppNameV2 appName) {
             if (appName == null) return;
             dispatchAncsTransport(token, transportSession, AncsControllerDiagnostics.Kind.APP_NAME,
-                    () -> handleAncsTransportAppName(
-                            token, appName.appIdentifier, appName.appName));
+                    event -> handleAncsTransportAppName(
+                            token, appName.appIdentifier, appName.appName, event, transportSession));
         }
 
         @Override public void onHelperInstallationIdLearned(String helperInstallationId) {
@@ -1916,6 +1921,16 @@ public final class PhoneConnectorController {
     private void dispatchAncsTransport(long token, long transportSession,
                                        @NonNull AncsControllerDiagnostics.Kind kind,
                                        @NonNull Runnable action) {
+        dispatchAncsTransport(token, transportSession, kind, event -> action.run());
+    }
+
+    private interface AncsTransportAction {
+        void run(AncsControllerDiagnostics.Event event);
+    }
+
+    private void dispatchAncsTransport(long token, long transportSession,
+                                       @NonNull AncsControllerDiagnostics.Kind kind,
+                                       @NonNull AncsTransportAction action) {
         AncsControllerDiagnostics.Event event = controllerDiagnostics.received(
                 kind, SystemClock.elapsedRealtime());
         journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.RECEIVED, transportSession);
@@ -1936,7 +1951,7 @@ public final class PhoneConnectorController {
             journalControllerDispatch(event, AncsControllerDiagnostics.Outcome.HANDLING, transportSession);
             boolean completed = false;
             try {
-                action.run();
+                action.run(event);
                 completed = true;
             } finally {
                 journalControllerDispatch(event, completed ? AncsControllerDiagnostics.Outcome.COMPLETED
@@ -2171,34 +2186,67 @@ public final class PhoneConnectorController {
     }
 
     private void handleAncsTransportAppName(long token, @Nullable String rawAppIdentifier,
-                                            @Nullable String rawDisplayName) {
-        String appIdentifier = bounded(rawAppIdentifier, 512);
-        String displayName = bounded(rawDisplayName, 256).trim();
-        if (appIdentifier.isEmpty() || displayName.isEmpty()) return;
-        cacheAppDisplayName(appIdentifier, displayName);
-        PhoneAppIconStore.get(context).updateName(appIdentifier, displayName);
-        boolean changed = false;
-        Iterator<Map.Entry<Long, NotificationRecord>> iterator =
-                notificationCache.entrySet().iterator();
-        while (iterator.hasNext()) {
-            NotificationRecord record = iterator.next().getValue();
-            if (!appIdentifier.equals(record.notification.appIdentifier)) continue;
-            if (!record.presented) {
-                presentAncsNotification(token, record, false);
-            } else {
-                mirrorAncsNotification(token, record);
+                                            @Nullable String rawDisplayName,
+                                            AncsControllerDiagnostics.Event event,
+                                            long transportSession) {
+        AncsControllerWorkDiagnostics.Work trace =
+                controllerWorkDiagnostics.begin(event, transportSession);
+        boolean completed = false;
+        try {
+            String appIdentifier;
+            String displayName;
+            try (AncsControllerWorkDiagnostics.Span ignored =
+                         trace.stage(AncsControllerWorkDiagnostics.Stage.NORMALIZE_CACHE)) {
+                appIdentifier = bounded(rawAppIdentifier, 512);
+                displayName = bounded(rawDisplayName, 256).trim();
+                if (appIdentifier.isEmpty() || displayName.isEmpty()) {
+                    completed = true;
+                    return;
+                }
+                cacheAppDisplayName(appIdentifier, displayName);
             }
-            changed = true;
+            PhoneAppIconStore icons;
+            try (AncsControllerWorkDiagnostics.Span ignored =
+                         trace.stage(AncsControllerWorkDiagnostics.Stage.STORE_GET)) {
+                icons = PhoneAppIconStore.get(context);
+            }
+            icons.updateName(appIdentifier, displayName, trace);
+            boolean changed = false;
+            Iterator<Map.Entry<Long, NotificationRecord>> iterator =
+                    notificationCache.entrySet().iterator();
+            while (iterator.hasNext()) {
+                NotificationRecord record = iterator.next().getValue();
+                if (!appIdentifier.equals(record.notification.appIdentifier)) continue;
+                if (!record.presented) {
+                    presentAncsNotification(token, record, false, trace);
+                } else {
+                    mirrorAncsNotification(token, record, trace);
+                }
+                changed = true;
+            }
+            if (appIdentifier.equals(lastAppIdentifier)) {
+                lastAppName = displayName;
+                changed = true;
+            }
+            if (changed) {
+                try (AncsControllerWorkDiagnostics.Span ignored =
+                             trace.stage(AncsControllerWorkDiagnostics.Stage.SNAPSHOT)) {
+                    publishSnapshot(token);
+                }
+            }
+            completed = true;
+        } finally {
+            trace.finish(completed);
         }
-        if (appIdentifier.equals(lastAppIdentifier)) {
-            lastAppName = displayName;
-            changed = true;
-        }
-        if (changed) publishSnapshot(token);
     }
 
     private void presentAncsNotification(long token, @NonNull NotificationRecord record,
                                          boolean publish) {
+        presentAncsNotification(token, record, publish, null);
+    }
+
+    private void presentAncsNotification(long token, @NonNull NotificationRecord record,
+                                         boolean publish, AncsControllerWorkDiagnostics.Work trace) {
         if (record.presented) return;
         record.presented = true;
         PhoneConnectionJournal.append("ancs-delivery",
@@ -2211,7 +2259,7 @@ public final class PhoneConnectorController {
         lastAppCategoryId = record.categoryId;
         lastNotificationAt = record.receivedAt;
         upsertAncsMessage(record);
-        mirrorAncsNotification(token, record);
+        mirrorAncsNotification(token, record, trace);
         if (publish) publishSnapshot(token);
     }
 
@@ -3031,38 +3079,55 @@ public final class PhoneConnectorController {
     }
 
     private void mirrorAncsNotification(long token, @NonNull NotificationRecord record) {
+        mirrorAncsNotification(token, record, null);
+    }
+
+    private void mirrorAncsNotification(long token, @NonNull NotificationRecord record,
+                                        AncsControllerWorkDiagnostics.Work trace) {
         Config current = config;
         boolean appleMessage = isAppleMessagesApp(record.notification.appIdentifier);
         boolean allowed = current != null && (current.notificationsEnabled
                 || current.messagesEnabled && appleMessage);
         if (!isCurrent(token) || !allowed) return;
         int notificationId = ancsNotificationId(record.notification.uid);
-        String appName = displayNameFor(record.notification.appIdentifier);
-        Notification.Builder builder = baseNotificationBuilder()
-                .setSmallIcon(PhoneAppCatalog.iconResource(
-                        record.notification.appIdentifier, record.categoryId))
-                .setSubText(appName)
-                .setCategory(appleMessage
-                        ? Notification.CATEGORY_MESSAGE : Notification.CATEGORY_STATUS);
-        if (current.includeNotificationText) {
-            // Preserve Apple's field semantics exactly:
-            // DisplayName -> application/subText, Title -> topic/title,
-            // Message -> text/body. Subtitle never replaces either field.
-            builder.setContentTitle(record.notification.title)
-                    .setContentText(record.notification.message)
-                    .setStyle(new Notification.BigTextStyle()
-                            .bigText(record.notification.message));
-        } else {
-            builder.setContentTitle(appName)
-                    .setContentText(AncsProtocol.categoryLabel(record.categoryId));
+        Notification notification;
+        try (AncsControllerWorkDiagnostics.Span ignored = AncsControllerWorkDiagnostics.span(
+                trace, AncsControllerWorkDiagnostics.Stage.MIRROR_BUILD)) {
+            String appName = displayNameFor(record.notification.appIdentifier);
+            Notification.Builder builder = baseNotificationBuilder()
+                    .setSmallIcon(PhoneAppCatalog.iconResource(
+                            record.notification.appIdentifier, record.categoryId))
+                    .setSubText(appName)
+                    .setCategory(appleMessage
+                            ? Notification.CATEGORY_MESSAGE : Notification.CATEGORY_STATUS);
+            if (current.includeNotificationText) {
+                // Preserve Apple's field semantics exactly:
+                // DisplayName -> application/subText, Title -> topic/title,
+                // Message -> text/body. Subtitle never replaces either field.
+                builder.setContentTitle(record.notification.title)
+                        .setContentText(record.notification.message)
+                        .setStyle(new Notification.BigTextStyle()
+                                .bigText(record.notification.message));
+            } else {
+                builder.setContentTitle(appName)
+                        .setContentText(AncsProtocol.categoryLabel(record.categoryId));
+            }
+            notification = builder.build();
         }
-        boolean submitted = notifySafely(notificationId, builder.build());
+        boolean submitted;
+        try (AncsControllerWorkDiagnostics.Span ignored = AncsControllerWorkDiagnostics.span(
+                trace, AncsControllerWorkDiagnostics.Stage.MIRROR_NOTIFY)) {
+            submitted = notifySafely(notificationId, notification);
+        }
         appendAncsDiagnostic("ancs-delivery", "android_mirror_submitted=" + submitted
                 + ", delivery_id=" + record.notification.uid + "+" + record.receivedAt);
         if (submitted) {
             mirroredAncsIds.put(record.notification.uid, notificationId);
             mirroredNotificationIds.add(notificationId);
-            postMirrorSummary();
+            try (AncsControllerWorkDiagnostics.Span ignored = AncsControllerWorkDiagnostics.span(
+                    trace, AncsControllerWorkDiagnostics.Stage.SUMMARY)) {
+                postMirrorSummary();
+            }
         }
     }
 

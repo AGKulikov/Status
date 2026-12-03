@@ -87,4 +87,41 @@ public final class AncsConnectionAttemptV2Test {
         assertFalse(attempt.expired(token(2), 10_000, 8_000));
         assertEquals(-1, attempt.remainingMillis(token(2), 10_000, 8_000));
     }
+
+    @Test public void synchronousCallDurationDoesNotMoveActualDispatchDeadline() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 1_000, false);
+        attempt.returned(true, 1_345);
+        String snapshot = attempt.snapshot(1_400);
+        assertTrue(snapshot.contains("attempt_started_elapsed_ms=1000"));
+        assertTrue(snapshot.contains("call_returned_elapsed_ms=1345"));
+        assertTrue(snapshot.contains("call_duration_ms=345"));
+        assertEquals(7_655, attempt.remainingMillis(token(1), 1_345, 8_000));
+        assertFalse(attempt.expired(token(1), 8_999, 8_000));
+        assertTrue(attempt.expired(token(1), 9_000, 8_000));
+    }
+
+    @Test public void retryClearsPriorReturnAndExceptionKeepsNewAttemptIdentity() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 100, false);
+        attempt.returned(false, 125);
+        attempt.started(token(3), 200, true);
+        assertTrue(attempt.snapshot(201).contains("call_returned_elapsed_ms=-1"));
+        assertTrue(attempt.snapshot(201).contains("call_duration_ms=-1"));
+        attempt.threw(209);
+        String snapshot = attempt.snapshot(210);
+        assertTrue(snapshot.contains("call_result=exception"));
+        assertTrue(snapshot.contains("call_duration_ms=9"));
+        assertFalse(attempt.expired(token(1), 9_000, 8_000));
+        assertEquals(7_991, attempt.remainingMillis(token(3), 209, 8_000));
+    }
+
+    @Test public void missingOrRegressedReturnTimeRemainsUnknown() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 100, false);
+        attempt.returned(true, 99);
+        assertTrue(attempt.snapshot(110).contains("call_duration_ms=-1"));
+        attempt.threw();
+        assertTrue(attempt.snapshot(110).contains("call_returned_elapsed_ms=-1"));
+    }
 }

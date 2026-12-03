@@ -24,6 +24,11 @@ public class NavigatorStartupReplayIntegrationTest {
             String record=(String)marker.invoke(producer,1L,1L,"provider_enter","example.Provider"+i);
             if(record!=null)uniqueBytes+=record.length();
         }
+        String[] phases={"activity_enter","activity_constructed","main_checkpoint"};
+        for(String phase:phases) {
+            String record=(String)marker.invoke(producer,1000L,1000L,phase,"example.MapActivity");
+            assertNotNull("reserved "+phase,record);uniqueBytes+=record.length();
+        }
         StackTraceElement[] stack={new StackTraceElement("example.Provider","onCreate",null,9)};
         for(long at:new long[]{2000,5000,8000,12000,18000}) {
             String record=(String)sample.invoke(producer,at,at,stack);
@@ -41,7 +46,7 @@ public class NavigatorStartupReplayIntegrationTest {
 
         NavigatorStartupDeduplicator dedup=new NavigatorStartupDeduplicator();
         NavigatorStartupCaptureBudget budget=new NavigatorStartupCaptureBudget(7000);
-        int stacks=0,terminals=0,duplicates=0;
+        int stacks=0,terminals=0,duplicates=0,milestones=0;
         for(String record:wire) {
             // Wall clock has changed after the early events. It is delivery time, not source age.
             NavigatorStartupEvent event=NavigatorStartupEvent.parse("1.000 71 71 I NatroNavStartup: "+record);
@@ -50,8 +55,11 @@ public class NavigatorStartupReplayIntegrationTest {
             assertTrue(budget.accept(6999,21000,event.phase));dedup.accepted(event);
             if(event.phase.equals("main_stack"))stacks++;
             if(event.phase.equals("watch_complete"))terminals++;
+            for(String phase:phases)if(event.phase.equals(phase))milestones++;
+            assertTrue(event.summary.contains("module=3.6.6"));
+            assertFalse(event.summary.contains("producer_provider_dropped=unknown"));
         }
-        assertEquals(5,stacks);assertEquals(1,terminals);assertTrue(duplicates>0);
+        assertEquals(5,stacks);assertEquals(1,terminals);assertEquals(3,milestones);assertTrue(duplicates>0);
     }
     private static Method method(Class<?> type,String name,Class<?>... parameters)throws Exception {
         Method value=type.getDeclaredMethod(name,parameters);value.setAccessible(true);return value;

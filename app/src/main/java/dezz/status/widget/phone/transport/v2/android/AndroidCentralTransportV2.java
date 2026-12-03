@@ -1250,13 +1250,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         try {
             candidate.gatt = candidate.device.connectGatt(
                     context, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE);
-            candidate.connectionAttempt.returned(candidate.gatt != null);
+            candidate.connectionAttempt.returned(candidate.gatt != null, SystemClock.elapsedRealtime());
             rememberCallbackOwner(candidate);
         } catch (RuntimeException error) {
-            candidate.connectionAttempt.threw();
+            candidate.connectionAttempt.threw(SystemClock.elapsedRealtime());
             reportPlatformDiagnostic(candidate.ownerToken,
                     "connect_gatt returned=exception, type="
-                            + error.getClass().getSimpleName());
+                            + error.getClass().getSimpleName() + ", "
+                            + candidate.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
             owner = null;
             ProcessGattRegistrationGateV2.release(candidate);
             reportError(IphoneTransportErrorV2.Kind.GATT,
@@ -1266,7 +1267,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         reportPlatformDiagnostic(candidate.ownerToken,
                 "connect_gatt returned=" + (candidate.gatt == null ? "null" : "wrapper")
-                        + ", autoConnect=" + autoConnect + ", transport=LE");
+                        + ", autoConnect=" + autoConnect + ", transport=LE, "
+                        + candidate.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
         if (candidate.gatt == null) {
             owner = null;
             ProcessGattRegistrationGateV2.release(candidate);
@@ -1298,18 +1300,20 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         traceLifecycle("connect_call_started", "kind=reassert");
         try {
             boolean accepted = exact.gatt.connect();
-            exact.connectionAttempt.returned(accepted);
+            exact.connectionAttempt.returned(accepted, SystemClock.elapsedRealtime());
             reportPlatformDiagnostic(token,
-                    "same_wrapper_reassert result=" + accepted);
+                    "same_wrapper_reassert result=" + accepted + ", "
+                            + exact.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
             if (!accepted) {
                 reportError(IphoneTransportErrorV2.Kind.GATT,
                         "same BluetoothGatt.connect() reassert returned false", true);
             }
         } catch (RuntimeException error) {
-            exact.connectionAttempt.threw();
+            exact.connectionAttempt.threw(SystemClock.elapsedRealtime());
             reportPlatformDiagnostic(token,
                     "same_wrapper_reassert result=exception, type="
-                            + error.getClass().getSimpleName());
+                            + error.getClass().getSimpleName() + ", "
+                            + exact.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
             reportError(IphoneTransportErrorV2.Kind.GATT,
                     "same-owner reassert failed: " + error.getClass().getSimpleName(), true);
         }

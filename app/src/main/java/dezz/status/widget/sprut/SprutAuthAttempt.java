@@ -25,6 +25,8 @@ final class SprutAuthAttempt {
     private int restarts;
     private int proofs;
     private int diagnosticFailures;
+    private final int[] guardCounts = new int[SprutProofGuard.Reason.values().length];
+    private int repeatedChallenges, changedChallenges;
 
     SprutAuthAttempt(long id, long generation, LongSupplier clock, Consumer<String> sink,
                      Runnable dispose) {
@@ -66,19 +68,40 @@ final class SprutAuthAttempt {
     synchronized int restarts() { return restarts; }
     synchronized int proofs() { return proofs; }
 
+    void observeGuard(SprutProofGuard.Reason reason) {
+        synchronized (this) { guardCounts[reason.ordinal()]++; }
+        record("proof_guard", "reason=" + reason.metadata);
+    }
+
+    void observeChallenge(boolean previous, boolean changed) {
+        synchronized (this) {
+            if (previous) {
+                if (changed) changedChallenges++;
+                else repeatedChallenges++;
+            }
+        }
+        record("proof_challenge", "challenge_previous=" + previous
+                + ", challenge_changed=" + changed);
+    }
+
     /** Callers provide fixed stage names and metadata only, never server strings or payloads. */
     void record(String stage, String metadata) {
         final String counters;
         synchronized (this) {
             counters = ", proof_attempt=" + proofs + ", fresh_challenge_restarts=" + restarts
                     + ", restarts_remaining=" + (MAX_CHALLENGE_RESTARTS - restarts)
-                    + ", diagnostic_failures=" + diagnosticFailures;
+                    + ", diagnostic_failures=" + diagnosticFailures
+                    + ("complete".equals(stage) ? ", guard_safe=" + guardCounts[0]
+                    + ", guard_empty=" + guardCounts[1] + ", guard_prefix=" + guardCounts[2]
+                    + ", guard_slash=" + guardCounts[3] + ", guard_prefix_and_slash=" + guardCounts[4]
+                    + ", challenge_repeated=" + repeatedChallenges
+                    + ", challenge_changed=" + changedChallenges : "");
         }
         try {
             sink.accept("auth_id=" + id + ", generation=" + generation + ", stage=" + stage
                     + ", auth_age_ms=" + ageMillis() + ", remaining_ms=" + remainingMillis()
                     + counters + (metadata.isEmpty() ? "" : ", " + metadata));
-        } catch (RuntimeException diagnosticFailure) {
+        } catch (Throwable diagnosticFailure) {
             synchronized (this) { diagnosticFailures++; }
         }
     }

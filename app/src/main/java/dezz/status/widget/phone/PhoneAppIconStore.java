@@ -233,8 +233,13 @@ public final class PhoneAppIconStore {
             records.put(normalized, record);
         }
         String safeName = clean(name, 256);
-        if (safeName.isEmpty()) safeName = PhoneAppCatalog.displayNameFallback(normalized);
-        record.name = safeName;
+        // Notification attributes often precede the separate App DisplayName response. Do not
+        // replace an already learned/restored name with a fallback and then synchronously write
+        // the identical learned name again when that response arrives.
+        if (!safeName.isEmpty()) record.name = safeName;
+        else if (record.name.isEmpty()) {
+            record.name = PhoneAppCatalog.displayNameFallback(normalized);
+        }
         record.categoryId = PhoneNotificationFilter.normalizeCategoryId(categoryId);
         record.lastSeen = now;
         record.notifications = Math.min(Integer.MAX_VALUE, record.notifications + 1);
@@ -248,6 +253,25 @@ public final class PhoneAppIconStore {
     }
 
     public synchronized void updateName(@Nullable String identifier, @Nullable String name) {
+        updateNameLocked(identifier, name);
+    }
+
+    /** Passive timing for the controller caller; the same monitor and persistence remain. */
+    void updateName(@Nullable String identifier, @Nullable String name,
+                    AncsControllerWorkDiagnostics.Work trace) {
+        try (AncsControllerWorkDiagnostics.Span waiting =
+                     trace.stage(AncsControllerWorkDiagnostics.Stage.STORE_LOCK_WAIT)) {
+            synchronized (this) {
+                waiting.close();
+                try (AncsControllerWorkDiagnostics.Span ignored =
+                             trace.stage(AncsControllerWorkDiagnostics.Stage.CATALOG_UPDATE)) {
+                    updateNameLocked(identifier, name);
+                }
+            }
+        }
+    }
+
+    private void updateNameLocked(@Nullable String identifier, @Nullable String name) {
         Record record = records.get(normalizeIdentifier(identifier));
         String safeName = clean(name, 256);
         if (record != null && !safeName.isEmpty() && !safeName.equals(record.name)) {

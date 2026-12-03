@@ -5,7 +5,6 @@ import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -13,6 +12,7 @@ import java.util.function.Supplier;
 import javax.net.ssl.SSLException;
 
 import okhttp3.Dns;
+import dezz.status.widget.diagnostics.DiagnosticJournal.RecordingState;
 
 /** Finite, metadata-only connection trace. It never decides retries, routing or authentication. */
 final class SprutTransportTrace {
@@ -20,7 +20,7 @@ final class SprutTransportTrace {
     static final int MAX_NETWORK_SAMPLES = 6;
     private final long generation, connection;
     private final LongSupplier clock;
-    private final BooleanSupplier enabled;
+    private final Supplier<RecordingState> recordingState;
     private final Supplier<String> network;
     private final Consumer<String> sink;
     private long started = -1, lastDnsEnd = -1, dnsContinuation = -1;
@@ -28,11 +28,12 @@ final class SprutTransportTrace {
     private boolean terminal;
 
     SprutTransportTrace(long generation, long connection, LongSupplier clock,
-                        BooleanSupplier enabled, Supplier<String> network, Consumer<String> sink) {
+                        Supplier<RecordingState> recordingState,
+                        Supplier<String> network, Consumer<String> sink) {
         this.generation = generation;
         this.connection = connection;
         this.clock = clock;
-        this.enabled = enabled;
+        this.recordingState = recordingState;
         this.network = network;
         this.sink = sink;
     }
@@ -61,7 +62,7 @@ final class SprutTransportTrace {
 
     private synchronized long dnsStart() {
         try {
-            if (!enabled.getAsBoolean() || terminal) return -1L;
+            if (recordingState.get() == RecordingState.DISABLED || terminal) return -1L;
             dnsAttempts++;
             emit("dns_start", "dns_attempt=" + dnsAttempts, true, false);
             // Start after diagnostic sampling so binder/sink time is not charged to DNS.
@@ -72,7 +73,7 @@ final class SprutTransportTrace {
     private synchronized void dnsEnd(long dnsStarted, int addresses, Throwable failure) {
         boolean captured = false;
         try {
-            if (!enabled.getAsBoolean() || terminal) return;
+            if (recordingState.get() == RecordingState.DISABLED || terminal) return;
             long now = clock.getAsLong();
             lastDnsEnd = now;
             captured = true;
@@ -121,12 +122,15 @@ final class SprutTransportTrace {
 
     private void emit(String stage, String details, boolean sampleNetwork, boolean finishing) {
         try {
-            if (terminal || !enabled.getAsBoolean()) return;
+            RecordingState state = recordingState.get();
+            if (terminal || state == null || state == RecordingState.DISABLED) return;
             // One slot is reserved for the terminal outcome even with many alternate addresses.
             if (events >= MAX_EVENTS - (finishing ? 0 : 1)) { suppressed++; return; }
             long now = clock.getAsLong();
             String networkMetadata = "";
-            if (sampleNetwork && samples < MAX_NETWORK_SAMPLES - (finishing ? 0 : 1)) {
+            if (sampleNetwork && state == RecordingState.PENDING) {
+                networkMetadata = ", network_state=pending_opt_in";
+            } else if (sampleNetwork && samples < MAX_NETWORK_SAMPLES - (finishing ? 0 : 1)) {
                 samples++;
                 try { networkMetadata = ", " + network.get(); }
                 catch (Throwable ignored) { failures++; networkMetadata = ", network_state=unknown"; }
@@ -136,6 +140,7 @@ final class SprutTransportTrace {
             events++;
             sink.accept("scope=transport, generation=" + generation + ", connection_id=" + connection
                     + ", stage=" + stage + ", elapsed_ms=" + (started < 0 ? -1 : Math.max(0, now - started))
+                    + ", recording_state=" + (state == RecordingState.PENDING ? "pending" : "enabled")
                     + ", suppressed=" + suppressed + ", diagnostic_failures=" + failures
                     + (details.isEmpty() ? "" : ", " + details) + networkMetadata);
         } catch (Throwable ignored) { failures++; }

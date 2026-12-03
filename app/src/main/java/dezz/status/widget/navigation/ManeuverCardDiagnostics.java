@@ -7,7 +7,21 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
 /** Opt-in consumer evidence. Canvas submission is not physical display acknowledgement. */
 public final class ManeuverCardDiagnostics {
     public enum Target { HUD, CLUSTER }
-    public enum Visibility { ELIGIBLE, DISABLED, GATED, SNAPSHOT_UNAVAILABLE, PREVIEW }
+    public enum Visibility {
+        ELIGIBLE, DISABLED, GATED, SNAPSHOT_UNAVAILABLE, PREVIEW,
+        TRANSIENT_HIDDEN, MEDIA_UNAVAILABLE, AUTOMATION_HIDDEN, NAVIGATION_UNAVAILABLE,
+        INACTIVE, EMPTY, ROUTE_REQUIRED, SPEED_NOT_EXCEEDED, REFILL_HIDDEN,
+        FUEL_LEVEL_HIDDEN, ABOVE_THRESHOLD, BLINK_OFF, LANE_DISTANCE,
+        SNAPSHOT_ABSENT, ROUTE_INACTIVE, SNAPSHOT_STALE
+    }
+    public enum SnapshotRejection {
+        SNAPSHOT_ABSENT(Visibility.SNAPSHOT_ABSENT),
+        ROUTE_INACTIVE(Visibility.ROUTE_INACTIVE),
+        SNAPSHOT_STALE(Visibility.SNAPSHOT_STALE);
+
+        public final Visibility visibility;
+        SnapshotRejection(Visibility visibility) { this.visibility = visibility; }
+    }
     private enum Stage { PARSE, RESOURCE, VISIBILITY, DRAW }
     private static final ManeuverCardDiagnosticGate GATE = new ManeuverCardDiagnosticGate();
     public static final StockManeuverCardState.Observer HUD_PARSER = (reason, epoch, state) ->
@@ -19,6 +33,11 @@ public final class ManeuverCardDiagnostics {
 
     public static void noCurrentSnapshot(Target target) {
         record(target, Stage.PARSE, "NO_CURRENT_SNAPSHOT", 100, 0, StockManeuverCardState.HIDDEN, 0, -1);
+    }
+
+    public static void noCurrentSnapshot(Target target, SnapshotRejection reason, boolean editor) {
+        record(target, Stage.PARSE, reason.name(), 101 + reason.ordinal(), 0,
+                StockManeuverCardState.HIDDEN, 0, editor ? 1 : 0);
     }
 
     public static void resources(Target target, StockManeuverCardState state,

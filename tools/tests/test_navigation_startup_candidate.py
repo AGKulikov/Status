@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.6.6", "3.6.40", "", None):
+        for version in ("3.6.7", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -318,6 +318,62 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
             run.return_value = SimpleNamespace(stdout=good)
             with self.assertRaisesRegex(ValueError, "advance"):
                 pack.previous_signature(args, dict(options, versions=dict(options["versions"], new_code=739564643)),
+                                        Path("baseline"), sdk)
+            signer.side_effect = ValueError("wrong signer")
+            with self.assertRaisesRegex(ValueError, "wrong signer"):
+                pack.previous_signature(args, options, Path("baseline"), sdk)
+
+
+    def test_366_preserves_baseline_and_advances_the_actual_previous_release(self):
+        options = pack.release_options("3.6.6")
+        record = pack.provenance(self.args(version="3.6.6"))
+        self.assertEqual(record["versionName"], "30.3.0 Natro 3.6.6")
+        self.assertEqual(record["versionCode"], 739564643)
+        self.assertEqual(record["previousVersionName"], "30.3.0 Natro 3.6.5")
+        self.assertEqual(record["previousVersionCode"], 739564642)
+        self.assertEqual(record["previousSha256"], pack.PREVIOUS_365_SHA)
+        self.assertEqual(record["startupDiagnosticsRequireNavigatorVersion"], record["versionName"])
+        self.assertEqual(record["packagingBaseline"], dict(
+            versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
+        before = binary_manifest()
+        after = manifest.patch_manifest(before, **options["versions"])
+        parts_before, parts_after = list(manifest.chunks(before)), list(manifest.chunks(after))
+        self.assertEqual(parts_before[3], parts_after[3], "Existing provider is unchanged")
+        strings, _, _ = manifest._pool_strings(parts_after[0][1])
+        self.assertEqual(strings[-2:], ["30.3.0 Natro 3.6.6", manifest.NEW_FACTORY])
+        with self.assertRaises(ValueError):
+            manifest.patch_manifest(before, **dict(options["versions"], old_code=739564642))
+
+    def test_366_rejects_missing_or_old_previous_apk_before_sdk_and_checks_identity(self):
+        options, previous, sdk = pack.release_options("3.6.6"), Path("previous.apk"), Path("sdk")
+        args = self.args(version="3.6.6", previous_apk=previous)
+        with patch.object(pack, "verify_signer") as signer:
+            with self.assertRaisesRegex(ValueError, "reference APK"):
+                pack.previous_signature(self.args(version="3.6.6"), options, Path("baseline"), sdk)
+            for wrong in (pack.BASE_SHA, pack.PREVIOUS_363_SHA, pack.PREVIOUS_364_SHA):
+                with patch.object(pack, "sha256", return_value=wrong), \
+                        self.assertRaisesRegex(ValueError, "pinned signed release"):
+                    pack.previous_signature(args, options, Path("baseline"), sdk)
+            signer.assert_not_called()
+        good = ("package: name='ru.yandex.yandexnavi' versionCode='739564642' "
+                "versionName='30.3.0 Natro 3.6.5' platformBuildVersionName='15'\n")
+        with patch.object(pack, "sha256", return_value=pack.PREVIOUS_365_SHA), \
+                patch.object(pack, "verify_signer", return_value="verified") as signer, \
+                patch.object(pack, "verify_zipalign") as align, \
+                patch.object(pack, "run", return_value=SimpleNamespace(stdout=good)) as run:
+            self.assertEqual(pack.previous_signature(args, options, Path("baseline"), sdk), "verified")
+            signer.assert_called_once_with(sdk / "apksigner", previous, ("v2", "v3"))
+            align.assert_called_once_with(sdk / "zipalign", previous)
+            self.assertIn(((sdk / "apksigner", "verify", "--min-sdk-version", "28",
+                            "--max-sdk-version", "28", previous),), run.call_args_list)
+            for bad in (good.replace("ru.yandex.yandexnavi", "other.app"),
+                        good.replace("739564642", "739564641"), good.replace("3.6.5", "3.6.3")):
+                run.return_value = SimpleNamespace(stdout=bad)
+                with self.assertRaisesRegex(ValueError, "identity"):
+                    pack.previous_signature(args, options, Path("baseline"), sdk)
+            run.return_value = SimpleNamespace(stdout=good)
+            with self.assertRaisesRegex(ValueError, "advance"):
+                pack.previous_signature(args, dict(options, versions=dict(options["versions"], new_code=739564644)),
                                         Path("baseline"), sdk)
             signer.side_effect = ValueError("wrong signer")
             with self.assertRaisesRegex(ValueError, "wrong signer"):

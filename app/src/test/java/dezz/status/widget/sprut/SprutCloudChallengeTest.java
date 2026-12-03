@@ -240,4 +240,47 @@ public final class SprutCloudChallengeTest {
         assertEquals(2, parameters.get());
     }
 
+    @Test public void challengeEqualityUsesDecodedBytesAndWipesEachPreviousCopy() throws Exception {
+        JSONObject data = new JSONObject().put("rootSalt", "AAECAwQFBgcICQoLDA0ODw==")
+                .put("challenge", "AQIDBAUGBwg=").put("kdfParams", "m=32,t=2,p=1");
+        java.util.List<String> changes = new java.util.ArrayList<>();
+        SprutCloudChallenge.TimingObserver observer = new SprutCloudChallenge.TimingObserver() {
+            public void onTiming(String stage, long ms, boolean hit) { }
+            public void onChallenge(boolean previous, boolean changed) { changes.add(previous + ":" + changed); }
+        };
+        java.lang.reflect.Field retained = SprutCloudChallenge.class.getDeclaredField("previousChallenge");
+        retained.setAccessible(true);
+        SprutCloudChallenge dialogue = new SprutCloudChallenge("fixture-password");
+        byte[] last;
+        try (dialogue) {
+            String first = dialogue.sign(data.toString(), System::nanoTime, observer);
+            byte[] firstCopy = (byte[]) retained.get(dialogue);
+            data.put("challenge", "AQIDBAUGBwg"); // Same bytes, legal missing Base64 padding.
+            assertEquals(first, dialogue.sign(data.toString(), System::nanoTime, observer));
+            assertArrayEquals(new byte[8], firstCopy);
+            byte[] secondCopy = (byte[]) retained.get(dialogue);
+            data.put("challenge", "AgIDBAUGBwg=");
+            assertNotEquals(first, dialogue.sign(data.toString(), System::nanoTime, observer));
+            assertArrayEquals(new byte[8], secondCopy);
+            last = (byte[]) retained.get(dialogue);
+        }
+        assertEquals(java.util.List.of("false:false", "true:false", "true:true"), changes);
+        assertArrayEquals(new byte[8], last);
+        assertEquals(null, retained.get(dialogue));
+        assertThrows(IOException.class, () -> dialogue.sign(data.toString(), System::nanoTime, observer));
+        assertEquals(null, retained.get(dialogue));
+    }
+
+    @Test public void challengeObserverFailureCannotChangeProofOrRetainAfterClose() throws Exception {
+        JSONObject data = new JSONObject().put("rootSalt", "AAECAwQFBgcICQoLDA0ODw==")
+                .put("challenge", "AQIDBAUGBwg=").put("kdfParams", "m=32,t=2,p=1");
+        try (SprutCloudChallenge dialogue = new SprutCloudChallenge("fixture-password")) {
+            assertEquals(SprutCloudChallenge.answer("fixture-password", data.toString()),
+                    dialogue.sign(data.toString(), System::nanoTime, new SprutCloudChallenge.TimingObserver() {
+                        public void onTiming(String stage, long ms, boolean hit) { }
+                        public void onChallenge(boolean previous, boolean changed) { throw new AssertionError("sink"); }
+                    }));
+        }
+    }
+
 }

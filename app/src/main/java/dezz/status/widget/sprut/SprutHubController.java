@@ -455,7 +455,7 @@ public final class SprutHubController {
                             scheduleReconnect(expectedGeneration);
                         }
                     }, new SprutTransportTrace(expectedGeneration, connectionId,
-                            SystemClock::elapsedRealtime, DiagnosticJournal::isEnabled,
+                            SystemClock::elapsedRealtime, DiagnosticJournal::recordingState,
                             networkDiagnostics::sample,
                             detail -> DiagnosticJournal.info("spruthub.session", detail)));
         } catch (RuntimeException e) {
@@ -618,6 +618,9 @@ public final class SprutHubController {
                                         attempt.record("proof_" + phase, "duration_ms=" + duration
                                                 + ", cpu_ms=" + cpuMs + ", key_cache_hit=" + hit);
                                     }
+                                    @Override public void onChallenge(boolean previous, boolean changed) {
+                                        attempt.observeChallenge(previous, changed);
+                                    }
                                     @Override public void onKeyParameters(int memory, int iterations,
                                                                          int parallelism, String reason) {
                                         attempt.record("proof_parameters", "memory_kib=" + memory
@@ -641,7 +644,9 @@ public final class SprutHubController {
                     }
                     // Keep the relay parser guard and the exact standard-Base64 signature.
                     // Fresh random challenges reuse only this dialogue's matching KDF key.
-                    if (hasParserUnsafeProofCharacters(answer)) {
+                    SprutProofGuard.Reason guard = SprutProofGuard.classify(answer);
+                    attempt.observeGuard(guard);
+                    if (guard != SprutProofGuard.Reason.SAFE) {
                         return restartCloudChallenge(current, dialogue, attempt, email, password,
                                 "local_parser_guard");
                     }
@@ -745,12 +750,7 @@ public final class SprutHubController {
     }
 
     static boolean hasParserUnsafeProofCharacters(@NonNull String answer) {
-        if (answer.isEmpty()) return true;
-        char first = answer.charAt(0);
-        boolean safeTokenStart = (first >= 'A' && first <= 'Z')
-                || (first >= 'a' && first <= 'z')
-                || (first >= '0' && first <= '9');
-        return !safeTokenStart || answer.indexOf('/') >= 0;
+        return SprutProofGuard.classify(answer) != SprutProofGuard.Reason.SAFE;
     }
 
     static boolean isChallengeResultParserFailure(@NonNull Throwable failure) {

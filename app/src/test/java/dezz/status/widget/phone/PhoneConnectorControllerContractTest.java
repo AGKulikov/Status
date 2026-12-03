@@ -137,7 +137,7 @@ public final class PhoneConnectorControllerContractTest {
         assertTrue(incoming.contains("presentAncsNotification(token, record, true)"));
         assertTrue(source.contains("cacheAppDisplayName(appIdentifier, displayName)"));
         assertTrue(source.contains("if (!record.presented)"));
-        assertTrue(source.contains("presentAncsNotification(token, record, false)"));
+        assertTrue(source.contains("presentAncsNotification(token, record, false, trace)"));
         assertTrue(source.contains("observedAtElapsedMs"));
         assertTrue(source.contains("PhoneAppCatalog.displayNameFallback(appIdentifier)"));
         assertFalse(source.contains("APP_DISPLAY_NAME_WAIT_TIMEOUT_MS"));

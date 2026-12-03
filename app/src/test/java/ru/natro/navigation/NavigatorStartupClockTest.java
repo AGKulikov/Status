@@ -25,7 +25,7 @@ public class NavigatorStartupClockTest {
         });
         assertEquals("stack;uptime;elapsed;", clock.order.toString());
         assertNotNull(record);
-        assertTrue(record.contains("mod=3.6.5;"));
+        assertTrue(record.contains("mod=3.6.6;"));
         assertTrue(record.contains("elapsed=2028;uptime=2027;"));
         assertNotNull(decode(record));
         assertArrayEquals(new String[]{record}, trace.replay(8000));

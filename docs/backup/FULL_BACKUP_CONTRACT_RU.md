@@ -1364,3 +1364,39 @@ roots/namespaces/adapters/settings/defaults нет. Sprut системный DNS
 исторический журнал не вызывает reconnect, auth proof или команды устройствам.
 Проверка inventory относится только к review исходников. Полный FIELD
 backup/restore и поведение диска при отключении питания остаются OPEN.
+
+
+### 03.12.2026 — 3.6.6: каталог имён, ранняя диагностика и граница399
+
+Root и независимый reviewer пересмотрели полный diff пяти storage owners:
+BackupDefaultsMigration, DiagnosticJournal, HudCanvasView, PhoneAppIconStore,
+AndroidCentralTransportV2. Граница совместимости335…398→399 расширена без
+изменения алгоритма materialize, ключей, типов и effective defaults. Отдельная
+регрессия сохраняет explicit/unknown значения, same399 не создаёт XML,
+334/400 отвергаются; прежние version-specific проверки сохранены.
+
+PhoneAppIconStore сохраняет learned/restored непустое имя при уведомлении без
+нового имени. Явное новое имя заменяет старое, пустая новая запись получает
+fallback. Catalog schema1, первая синхронная запись, общий монитор, worker,
+временные пути, иконки и private/external restore остаются прежними. Измерение
+ожидания монитора и updateName не вводит нового writer или отложенной записи.
+
+DiagnosticJournal предоставляет согласованное pending/enabled/disabled состояние;
+ранние Sprut metadata идут через существующий ограниченный early RAM buffer и
+прежний info/causal path. До opt-in сетевые снимки не читаются, disabled очищает
+ранние записи. Файлы, ротация, export, storage roots и format не меняются.
+HudCanvasView лишь сообщает первый прежний guard, не меняя чтения настроек.
+ANCS adapter добавляет RAM времена фактического connect/reassert; enrollment,
+SecretStore, pairing, WAL и восстановление GATT не меняются.
+
+Новые diagnostics helpers и decoded challenge comparison находятся в RAM.
+Challenge ограничен4096байтами на auth dialogue и очищается при замене/close;
+сырой challenge, хеш, password/proof/key не пишутся. Guard/45с/24restarts,
+KDF cache scope, архивирование прежних diagnostics и restore без повторения
+команд сохранены. Новых owners/roots/namespaces/adapters/settings/defaults,
+форматов import/export или исключений из automatic inclusion нет.
+
+После review обновлены ровно пять fingerprints;101owners, без новых/удалённых
+и без bypass preference barrier. Это проверка исходников, а не свидетельство
+полного backup/restore, дисковой атомарности при отключении питания или FIELD
+приёмки на KX11. Эти проверки остаются OPEN; Android regression требует CI.

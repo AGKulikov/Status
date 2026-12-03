@@ -107,7 +107,7 @@ public final class SprutHubRpcClient implements Closeable {
     SprutHubRpcClient(@NonNull String url, @NonNull String clientId,
                       @NonNull Listener listener) {
         this(url, clientId, listener, new SprutTransportTrace(0L, 0L,
-                SystemClock::elapsedRealtime, DiagnosticJournal::isEnabled,
+                SystemClock::elapsedRealtime, DiagnosticJournal::recordingState,
                 () -> "network_state=unknown",
                 detail -> DiagnosticJournal.info("spruthub.session", detail)));
     }

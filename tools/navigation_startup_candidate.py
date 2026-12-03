@@ -30,6 +30,7 @@ METADATA = "navigator-candidate.json"
 REPORT = "navigator-release-report.json"
 PREVIOUS_363_SHA = "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe7d36"
 PREVIOUS_364_SHA = "df5dc252b62259a95cac4af6583fee9f93c6546da000aa5e703ecb540ef3b1be"
+PREVIOUS_365_SHA = "fe7b6d7777b0d0edc99cd8aded7b22bf303a57f1b00d342685842ae0dd10a99b"
 
 
 def release_options(version="3.6.3"):
@@ -52,6 +53,14 @@ def release_options(version="3.6.3"):
                     signed="Navigator-30.3.0-Natro-3.6.5-signed.apk",
                     previous_name="30.3.0 Natro 3.6.4", previous_code=739564641,
                     previous_sha=PREVIOUS_364_SHA)
+    if version == "3.6.6":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564643, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.6.6"),
+                    unsigned="Navigator-30.3.0-Natro-3.6.6-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.6.6-signed.apk",
+                    previous_name="30.3.0 Natro 3.6.5", previous_code=739564642,
+                    previous_sha=PREVIOUS_365_SHA)
     raise ValueError("Navigator release has not been reviewed: " + str(version))
 
 
@@ -219,9 +228,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned previous signed APK, required for every 3.6.4/3.6.5 action")
+                             help="Pinned previous signed APK, required for every 3.6.4/3.6.5/3.6.6 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

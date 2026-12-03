@@ -37,13 +37,13 @@ import java.util.*;
 public class AncsAttemptReplay {
  static class BluetoothProfile {static final int STATE_CONNECTED=2,STATE_DISCONNECTED=0;}
  static class BluetoothGatt {
-  static final int GATT_SUCCESS=0;int mClientIf=1,connects,closes;boolean accepted=true,throwsConnect;
-  boolean connect(){connects++;if(throwsConnect)throw new IllegalStateException();return accepted;}
+  static final int GATT_SUCCESS=0;int mClientIf=1,connects,closes;boolean accepted=true,throwsConnect;long callMillis;
+  boolean connect(){connects++;SystemClock.now+=callMillis;if(throwsConnect)throw new IllegalStateException();return accepted;}
   void close(){closes++;}
  }
  static class BluetoothDevice {
-  static final int TRANSPORT_LE=2;int nativeCalls;BluetoothGatt result=new BluetoothGatt();
-  BluetoothGatt connectGatt(Object c,boolean auto,Object callback,int transport){nativeCalls++;return result;}
+  static final int TRANSPORT_LE=2;int nativeCalls;BluetoothGatt result=new BluetoothGatt();long callMillis;boolean throwsConnect;
+  BluetoothGatt connectGatt(Object c,boolean auto,Object callback,int transport){nativeCalls++;SystemClock.now+=callMillis;if(throwsConnect)throw new IllegalStateException();return result;}
  }
  static class Adapter {boolean isEnabled(){return true;}}
  static class GattOwner {
@@ -66,6 +66,7 @@ public class AncsAttemptReplay {
   BleRouteEpoch radioOffTerminalEpoch,deferredStopTerminalEpoch;
   Listener listener=(mode,epoch)->this.terminals++;
   int probes,closeRequests,terminals;List<String> decisions=new ArrayList<>();
+  List<String> platformDiagnostics=new ArrayList<>();
   List<BleRouteEffect> effects=new ArrayList<>();
   void assertMain(){}void publishStatus(){}
   static void journalTransition(AndroidCentralRoute.Phase p,BleRouteTransition<AndroidCentralRoute.State> t){}
@@ -81,7 +82,7 @@ public class AncsAttemptReplay {
   }
   void diagnosticDecision(String event,String reason,String detail){decisions.add(event+":"+reason+":"+detail);}
   void traceLifecycle(String event,String detail){}
-  void reportPlatformDiagnostic(BleRouteToken t,String detail){}
+  void reportPlatformDiagnostic(BleRouteToken t,String detail){platformDiagnostics.add(detail);}
   void reportError(IphoneTransportErrorV2.Kind k,String detail,boolean retryable){}
   void noteCacheSensitiveFailure(GattOwner o,int status,String reason){}
   void dispatchMain(Runnable r){main.post(r);}
@@ -282,6 +283,30 @@ public class AncsAttemptReplay {
    check(owner.connectionAttempt.snapshot(SystemClock.now).contains("call_result="+(throwing?"exception":"rejected")),"fixed call outcome");
   }
  }
+ static void actualCallBoundariesSurviveMissingLifecycleSink(){
+  for(int outcome=0;outcome<3;outcome++){
+   Transport t=fresh(1,false);GattOwner candidate=t.owner;candidate.gatt=null;
+   candidate.device.callMillis=7;candidate.device.throwsConnect=outcome==2;
+   if(outcome==1)candidate.device.result=null;
+   t.acquireProcessGateAndConnect(candidate,false);
+   String expected=outcome==0?"wrapper":outcome==1?"null":"exception";
+   check(t.platformDiagnostics.stream().anyMatch(v->v.contains("connect_gatt returned="+expected)
+    &&v.contains("attempt_started_elapsed_ms=22602")&&v.contains("call_returned_elapsed_ms=22609")
+    &&v.contains("call_duration_ms=7")),"initial actual boundaries reach phone channel even with no lifecycle sink");
+   check(candidate.connectionAttempt.remainingMillis(candidate.ownerToken,22_609,8_000)==7_993,"call duration cannot renew actual attempt");
+  }
+  for(int outcome=0;outcome<3;outcome++){
+   Transport t=fresh(1,true);GattOwner candidate=t.owner;candidate.gatt.callMillis=17;
+   candidate.gatt.accepted=outcome==0;candidate.gatt.throwsConnect=outcome==2;
+   t.reassertSameGatt(t.state.expected);
+   String expected=outcome==0?"true":outcome==1?"false":"exception";
+   check(t.platformDiagnostics.stream().anyMatch(v->v.contains("same_wrapper_reassert result="+expected)
+    &&v.contains("attempt_started_elapsed_ms=22602")&&v.contains("call_returned_elapsed_ms=22619")
+    &&v.contains("call_duration_ms=17")),"reassert outcome and exact times reach phone channel");
+   check(t.owner==candidate&&ProcessGattRegistrationGateV2.owns(candidate)&&candidate.gatt.connects==1,"timing never changes owner or invokes another call");
+   check(candidate.connectionAttempt.remainingMillis(t.state.expected,22_619,8_000)==7_983,"reassert duration is part of its original 8s window");
+  }
+ }
  public static void main(String[] args)throws Exception{AncsAttemptReplay.class.getDeclaredMethod(args[0]).invoke(null);}
 }'''.replace("METHODS", methods)
         clock = cls.path / "android/os/SystemClock.java"
@@ -339,6 +364,9 @@ public class AncsAttemptReplay {
 
     def test_cancelled_waiter_rejects_already_posted_acquire(self):
         self.replay("cancelledGateWaitRejectsAlreadyPostedAcquire")
+
+    def test_actual_call_boundaries_in_phone_channel_without_lifecycle_sink(self):
+        self.replay("actualCallBoundariesSurviveMissingLifecycleSink")
 
 
 if __name__ == "__main__":

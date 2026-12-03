@@ -15,16 +15,22 @@ final class NavigatorStartupTrace {
     private static final int MAX_SAMPLE_BYTES = 1900, MAX_TERMINAL_BYTES = 512;
     private static final int MAX_MARKER_BYTES = MAX_BYTES
             - SAMPLE_AT_MS.length * MAX_SAMPLE_BYTES - MAX_TERMINAL_BYTES;
+    // The first activity enter, completion (success OR failure), and main checkpoint each own
+    // one bounded slot. A provider burst may spend only the space left after outstanding slots.
+    private static final int MILESTONE_BYTES = 512;
     final long started;
     final String role;
     private final int pid;
-    private int bytes, markerBytes, sequence, sample, dropped, replay;
+    private final int reservedMilestones;
+    private int bytes, markerBytes, sequence, sample, dropped, providerDropped, replay, milestones;
     private boolean closed;
     private String component = "none";
     private final List<String> retained = new ArrayList<>();
 
     NavigatorStartupTrace(long started, String role, int pid) {
         this.started = started; this.role = role; this.pid = pid;
+        // Passport has no Activity; keep its provider budget except for the main checkpoint.
+        reservedMilestones = "main".equals(role) ? 7 : 4;
     }
     static String role(String name) {
         if ("ru.yandex.yandexnavi".equals(name)) return "main";
@@ -39,7 +45,9 @@ final class NavigatorStartupTrace {
         if (!active(now)) return null;
         // Even a skipped provider marker must update the context of the next retained stack.
         if (name != null) component = className(name);
-        if (sequence >= 128) { drop(); return null; }
+        if (sequence >= 128 && (milestone(phase) & reservedMilestones & ~milestones) == 0) {
+            drop(phase); return null;
+        }
         return line(now, uptime, phase, 0, "none", false, true);
     }
     synchronized String sample(long now, long uptime, StackTraceElement[] stack) {
@@ -78,18 +86,32 @@ final class NavigatorStartupTrace {
         if (!hasReplay()) retained.clear();
         return snapshot;
     }
-    private void drop() { dropped = Math.min(999999, dropped + 1); }
+    private static int milestone(String phase) {
+        if ("activity_enter".equals(phase)) return 1;
+        if ("activity_constructed".equals(phase) || "activity_failed".equals(phase)) return 2;
+        return "main_checkpoint".equals(phase) ? 4 : 0;
+    }
+    private void drop(String phase) {
+        dropped = Math.min(999999, dropped + 1);
+        if ("provider_enter".equals(phase) || "provider_constructed".equals(phase)
+                || "provider_failed".equals(phase))
+            providerDropped = Math.min(999999, providerDropped + 1);
+    }
     private String line(long now, long uptime, String phase, int count, String stack, boolean truncated,
                         boolean marker) {
-        String result = "v=1;mod=3.6.5;role=" + role + ";pid=" + pid + ";elapsed=" + now
+        String result = "v=1;mod=3.6.6;role=" + role + ";pid=" + pid + ";elapsed=" + now
                 + ";uptime=" + uptime + ";start=" + started + ";seq=" + (++sequence)
                 + ";phase=" + phase + ";component=" + component + ";sample=" + sample
                 + ";count=" + count + ";truncated=" + (truncated ? 1 : 0)
-                + ";dropped=" + dropped + ";frames=" + stack;
+                + ";dropped=" + dropped + ";provider_dropped=" + providerDropped + ";frames=" + stack;
         int limit = closed ? MAX_BYTES : MAX_BYTES - MAX_TERMINAL_BYTES;
-        if ((marker && markerBytes + result.length() > MAX_MARKER_BYTES)
-                || bytes + result.length() > limit) { drop(); return null; }
-        if (marker) markerBytes += result.length();
+        int slot = marker ? milestone(phase) & reservedMilestones & ~milestones : 0;
+        int reserved = Integer.bitCount(reservedMilestones & ~(milestones | slot)) * MILESTONE_BYTES;
+        int recordLimit = closed ? MAX_TERMINAL_BYTES : marker ? MILESTONE_BYTES : MAX_SAMPLE_BYTES;
+        if (result.length() > recordLimit
+                || (marker && markerBytes + result.length() > MAX_MARKER_BYTES - reserved)
+                || bytes + result.length() > limit) { drop(phase); return null; }
+        if (marker) { markerBytes += result.length(); milestones |= slot; }
         bytes += result.length(); // Entire formatter alphabet is ASCII, so chars == UTF-8 bytes.
         retained.add(result);
         return result;

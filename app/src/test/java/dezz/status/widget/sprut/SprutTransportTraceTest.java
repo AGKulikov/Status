@@ -2,6 +2,7 @@
 package dezz.status.widget.sprut;
 
 import org.junit.Test;
+import dezz.status.widget.diagnostics.DiagnosticJournal.RecordingState;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -19,7 +20,7 @@ public final class SprutTransportTraceTest {
     @Test public void reportsResolverTimeWithoutSamplingOverheadAndPreservesFailure() throws Exception {
         AtomicLong clock = new AtomicLong(100);
         List<String> events = new ArrayList<>();
-        SprutTransportTrace trace = new SprutTransportTrace(7, 12, clock::get, () -> true,
+        SprutTransportTrace trace = new SprutTransportTrace(7, 12, clock::get, () -> RecordingState.ENABLED,
                 () -> { clock.addAndGet(500); return "network_state=active"; }, events::add);
         UnknownHostException original = new UnknownHostException("private.example 192.0.2.3 secret");
         AtomicInteger calls = new AtomicInteger();
@@ -64,7 +65,7 @@ public final class SprutTransportTraceTest {
     @Test public void eventAndSampleBoundsReserveTheTerminalOutcome() throws Exception {
         List<String> events = new ArrayList<>();
         AtomicInteger samples = new AtomicInteger();
-        SprutTransportTrace trace = new SprutTransportTrace(1, 2, () -> 100L, () -> true,
+        SprutTransportTrace trace = new SprutTransportTrace(1, 2, () -> 100L, () -> RecordingState.ENABLED,
                 () -> "network_state=active, sample=" + samples.incrementAndGet(), events::add);
         Dns dns = trace.observe(host -> Collections.emptyList());
         trace.enqueued();
@@ -82,7 +83,7 @@ public final class SprutTransportTraceTest {
 
     @Test public void disabledDiagnosticsDoNotReadNetworkOrAlterLookup() throws Exception {
         AtomicInteger observations = new AtomicInteger();
-        SprutTransportTrace trace = new SprutTransportTrace(1, 1, () -> 100L, () -> false,
+        SprutTransportTrace trace = new SprutTransportTrace(1, 1, () -> 100L, () -> RecordingState.DISABLED,
                 () -> { observations.incrementAndGet(); return "unknown"; },
                 line -> observations.incrementAndGet());
         List<InetAddress> addresses = Collections.emptyList();
@@ -96,9 +97,9 @@ public final class SprutTransportTraceTest {
     @Test public void brokenClockSinkNetworkAndGateNeverChangeDnsResult() throws Exception {
         List<InetAddress> addresses = Collections.emptyList();
         SprutTransportTrace clock = new SprutTransportTrace(1, 1,
-                () -> { throw new AssertionError("clock"); }, () -> true,
+                () -> { throw new AssertionError("clock"); }, () -> RecordingState.ENABLED,
                 () -> "unknown", line -> {});
-        SprutTransportTrace sink = new SprutTransportTrace(1, 1, () -> 1L, () -> true,
+        SprutTransportTrace sink = new SprutTransportTrace(1, 1, () -> 1L, () -> RecordingState.ENABLED,
                 () -> { throw new LinkageError("network"); },
                 line -> { throw new AssertionError("sink"); });
         SprutTransportTrace gate = new SprutTransportTrace(1, 1, () -> 1L,
@@ -124,7 +125,7 @@ public final class SprutTransportTraceTest {
         boolean[] enabled = {false};
         AtomicLong now = new AtomicLong(100);
         List<String> events = new ArrayList<>();
-        SprutTransportTrace trace = new SprutTransportTrace(1, 2, now::get, () -> enabled[0],
+        SprutTransportTrace trace = new SprutTransportTrace(1, 2, now::get, () -> enabled[0] ? RecordingState.ENABLED : RecordingState.DISABLED,
                 () -> "network_state=unknown", events::add);
         trace.enqueued();
         now.set(20_100); enabled[0] = true;
@@ -137,7 +138,7 @@ public final class SprutTransportTraceTest {
         boolean[] enabled = {true};
         AtomicLong now = new AtomicLong(100);
         List<String> events = new ArrayList<>();
-        SprutTransportTrace trace = new SprutTransportTrace(1, 2, now::get, () -> enabled[0],
+        SprutTransportTrace trace = new SprutTransportTrace(1, 2, now::get, () -> enabled[0] ? RecordingState.ENABLED : RecordingState.DISABLED,
                 () -> "network_state=unknown", events::add);
         Dns dns = trace.observe(host -> { now.addAndGet(20_000); return Collections.emptyList(); });
         trace.enqueued();
@@ -153,6 +154,52 @@ public final class SprutTransportTraceTest {
         assertTrue(terminal.contains("since_dns_continuation_ms=-1"));
     }
 
+    @Test public void pendingDnsStartSurvivesInitializationAndKeepsSamplingOutOfResolverTime() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<RecordingState> state =
+                new java.util.concurrent.atomic.AtomicReference<>(RecordingState.PENDING);
+        AtomicLong now = new AtomicLong(100);
+        AtomicInteger samples = new AtomicInteger();
+        List<String> events = new ArrayList<>();
+        SprutTransportTrace trace = new SprutTransportTrace(1, 2, now::get, state::get,
+                () -> { samples.incrementAndGet(); now.addAndGet(50); return "network_state=active"; },
+                events::add);
+        trace.enqueued(); trace.workerStarted();
+        trace.observe(host -> {
+            assertEquals(0, samples.get());
+            now.addAndGet(20);
+            state.set(RecordingState.ENABLED);
+            return Collections.emptyList();
+        }).lookup("private");
+        now.addAndGet(30);
+        trace.opened(101);
+        String all = String.join("\n", events);
+        assertTrue(all, all.contains("stage=dns_start"));
+        assertTrue(all, all.contains("recording_state=pending"));
+        assertTrue(all, all.contains("network_state=pending_opt_in"));
+        assertTrue(all, all.contains("dns_attempt=1, dns_ms=20"));
+        assertTrue(all, all.contains("post_dns_diagnostic_ms=50"));
+        assertTrue(all, all.contains("since_dns_continuation_ms=30"));
+        assertEquals(2, samples.get());
+    }
+
+    @Test public void pendingTraceHasFiniteMetadataBudgetIncludingItsTerminal() throws Exception {
+        AtomicInteger samples = new AtomicInteger();
+        List<String> events = new ArrayList<>();
+        SprutTransportTrace trace = new SprutTransportTrace(1, 2, () -> 100L,
+                () -> RecordingState.PENDING,
+                () -> { samples.incrementAndGet(); return "unknown"; }, events::add);
+        trace.enqueued(); trace.workerStarted();
+        Dns dns = trace.observe(host -> Collections.emptyList());
+        for (int i = 0; i < 100; i++) dns.lookup("private");
+        trace.failed(new UnknownHostException("private"), -1);
+        trace.opened(101);
+        assertEquals(24, events.size());
+        assertEquals(0, samples.get());
+        assertTrue(events.get(23).contains("stage=websocket_failed"));
+        assertTrue(events.get(23).contains("dns_attempts=100"));
+        for (String event : events) assertTrue(event.length() < 1000);
+    }
+
     @Test public void errorsHaveOnlyFiniteCategories() {
         assertEquals("tls", SprutTransportTrace.failureKind(new javax.net.ssl.SSLException("secret")));
         assertEquals("timeout", SprutTransportTrace.failureKind(new java.net.SocketTimeoutException()));
@@ -162,7 +209,7 @@ public final class SprutTransportTraceTest {
     }
 
     private static SprutTransportTrace trace(List<String> events) {
-        return new SprutTransportTrace(1, 2, () -> 100L, () -> true,
+        return new SprutTransportTrace(1, 2, () -> 100L, () -> RecordingState.ENABLED,
                 () -> "network_state=unknown", events::add);
     }
 }

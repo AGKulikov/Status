@@ -220,6 +220,16 @@ public final class DiagnosticJournal {
         return enabled;
     }
 
+    /** Pending means preferences have not been read; only bounded early RAM metadata is allowed. */
+    public enum RecordingState { PENDING, ENABLED, DISABLED }
+
+    @NonNull public static RecordingState recordingState() {
+        synchronized (LOCK) {
+            if (!initialPreferencesRead) return RecordingState.PENDING;
+            return enabled ? RecordingState.ENABLED : RecordingState.DISABLED;
+        }
+    }
+
     public static void debug(@NonNull String component, @NonNull String message) {
         record(Level.DEBUG, component, message);
     }

@@ -3,6 +3,7 @@ package dezz.status.widget.sprut;
 
 import org.json.JSONObject;
 import org.junit.Test;
+import dezz.status.widget.diagnostics.DiagnosticJournal.RecordingState;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -28,7 +29,7 @@ public final class SprutTransportSocketTest {
         CountDownLatch opened = new CountDownLatch(1);
         AtomicInteger disconnects = new AtomicInteger();
         SprutTransportTrace trace = new SprutTransportTrace(5, 9,
-                () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> true,
+                () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> RecordingState.ENABLED,
                 () -> { sampleThreads.add(Thread.currentThread().getName()); return "network_state=unknown"; },
                 events::add);
         String caller = Thread.currentThread().getName();
@@ -64,7 +65,7 @@ public final class SprutTransportSocketTest {
         List<String> events = new CopyOnWriteArrayList<>();
         CountDownLatch failed = new CountDownLatch(1);
         SprutTransportTrace trace = new SprutTransportTrace(5, 10,
-                () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> true,
+                () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), () -> RecordingState.ENABLED,
                 () -> "network_state=unknown", events::add);
         SprutHubRpcClient client = new SprutHubRpcClient(server.url("/spruthub").toString()
                 .replace("http://", "ws://"), "test-client",

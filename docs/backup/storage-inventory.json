@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "71e12fcc5d740bb6895b57dfb47ea1b5ca7bc51aeae3af0c9e8d9b450e5f3926",
+      "sha256": "65e10e26c80243c24d2fd36cd3e1c8ea463d3fad8c2efe8c1bfab1cea71961c8",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "520e850b827ce0882308be8ad0d1cd95575115292162aaf8a61b3c770a9a574e",
+      "sha256": "14543c2c2c11550e2576b87ee1eae896d85c106df270c9e13329fbb99ac20969",
       "access_kinds": [
         "files"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "caae96ea83a0dfa090f03b55919ec64cf7b72e7c2832f6c38284c00305e9faaf",
+      "sha256": "63dd6766ce04f612527871cb8b3cb6907b16e7ac87f9c214580c7a1019d0644e",
       "access_kinds": [
         "external_resource"
       ]
@@ -596,7 +596,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneAppIconStore.java": {
-      "sha256": "3b4ec3914462967ea40322a8cfc3b3e4ee943ef704d69762efba17f4111487d4",
+      "sha256": "07f0318bd6af98811f11901b5f43737363c4bef1f0b77e4782a4724ec3ee01cb",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "4be2dbfa90c47322c363c58cb2579496d6f8e6fe38c9d30d61be670c78154b62",
+      "sha256": "4c03fb5d7e2c2493a15f913f92fef164cfed0a85f8961b08034a97bfe83c67f5",
       "access_kinds": [
         "keystore"
       ]

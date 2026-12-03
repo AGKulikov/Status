@@ -34,6 +34,7 @@ final class SprutCloudChallenge implements AutoCloseable {
     private byte[] cachedKey;
     private byte[] cachedSalt;
     private KdfSettings cachedSettings;
+    private byte[] previousChallenge; // Bounded to MAX_BINARY_FIELD_BYTES; dialogue lifetime only.
 
     SprutCloudChallenge(String password) {
         this.password = Objects.requireNonNull(password, "password");
@@ -50,6 +51,7 @@ final class SprutCloudChallenge implements AutoCloseable {
         default void onWorkTiming(String stage, long durationMs, long cpuMs, boolean cacheHit) {
             onTiming(stage, durationMs, cacheHit);
         }
+        default void onChallenge(boolean previous, boolean changed) { }
         default void onKeyParameters(int memoryKib, int iterations, int parallelism,
                                      String cacheReason) { }
     }
@@ -90,6 +92,7 @@ final class SprutCloudChallenge implements AutoCloseable {
 
         timing(observer, "parse", nanos.getAsLong() - parseStarted,
                 cpuDelta(cpuNanos, parseCpuStarted), false);
+        observeChallenge(challenge, observer);
         byte[] argonResult = keyFor(rootSalt, settings, nanos, cpuNanos, observer);
         byte[] signature = new byte[Ed25519.SIGNATURE_SIZE];
         long signStarted = nanos.getAsLong();
@@ -106,6 +109,23 @@ final class SprutCloudChallenge implements AutoCloseable {
             Arrays.fill(argonResult, (byte) 0);
             Arrays.fill(signature, (byte) 0);
         }
+    }
+
+    private void observeChallenge(byte[] challenge, TimingObserver observer) {
+        if (observer == null) return;
+        try {
+            final boolean previous, changed;
+            synchronized (this) {
+                if (password == null) return;
+                previous = previousChallenge != null;
+                changed = previous && !Arrays.equals(previousChallenge, challenge);
+                byte[] next = challenge.clone();
+                if (previousChallenge != null) Arrays.fill(previousChallenge, (byte) 0);
+                previousChallenge = next;
+            }
+            // No challenge bytes/hash leave this object; a failed observer cannot affect signing.
+            observer.onChallenge(previous, changed);
+        } catch (Throwable ignored) { /* Diagnostic comparison is fail-open. */ }
     }
 
     private byte[] keyFor(byte[] salt, KdfSettings settings, LongSupplier nanos, LongSupplier cpuNanos,
@@ -195,6 +215,8 @@ final class SprutCloudChallenge implements AutoCloseable {
     @Override public synchronized void close() {
         if (cachedKey != null) Arrays.fill(cachedKey, (byte) 0);
         cachedKey = null;
+        if (previousChallenge != null) Arrays.fill(previousChallenge, (byte) 0);
+        previousChallenge = null;
         cachedSalt = null;
         cachedSettings = null;
         password = null;

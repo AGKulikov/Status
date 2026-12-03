@@ -37,6 +37,7 @@ import dezz.status.widget.launcher.HorizontalGroupLayout;
 import dezz.status.widget.launcher.LauncherMediaController;
 import dezz.status.widget.navigation.StockManeuverCardState;
 import dezz.status.widget.navigation.ManeuverCardDiagnostics;
+import dezz.status.widget.navigation.ManeuverCardDiagnostics.Visibility;
 
 /**
  * Resolution-independent renderer shared byte-for-byte by the live editor and HUD Presentation.
@@ -367,34 +368,35 @@ public final class HudCanvasView extends View {
     }
 
     private boolean shouldDraw(HudElementConfig item) {
-        boolean draw = shouldDrawInternal(item);
+        Visibility visibility = drawVisibility(item);
         if (item.type == HudElementType.NAV_COMBINED) {
             try {
                 HudNavigationState nav = data.navigation();
                 ManeuverCardDiagnostics.visibility(ManeuverCardDiagnostics.Target.HUD,
                         nav == null ? StockManeuverCardState.HIDDEN : nav.stockCard,
-                        draw ? ManeuverCardDiagnostics.Visibility.ELIGIBLE : !item.enabled
-                                ? ManeuverCardDiagnostics.Visibility.DISABLED
-                                : ManeuverCardDiagnostics.Visibility.GATED, editor);
+                        visibility, editor);
             } catch (Throwable ignored) { /* No diagnostic failure can affect selection. */ }
         }
-        return draw;
+        return visibility == Visibility.ELIGIBLE;
     }
 
-    private boolean shouldDrawInternal(HudElementConfig item) {
-        if (!item.enabled) return false;
-        if (!HudTransientVisibility.visible(item, config, editor, data.volumeVisible())) return false;
+    /** Same ordered guards as shouldDraw; retain the first actual rejection without re-evaluation. */
+    private Visibility drawVisibility(HudElementConfig item) {
+        if (!item.enabled) return Visibility.DISABLED;
+        if (!HudTransientVisibility.visible(item, config, editor, data.volumeVisible()))
+            return Visibility.TRANSIENT_HIDDEN;
         LauncherMediaController.Snapshot playback = data.media();
         if (!HudMediaVisibility.visible(item.type, editor,
                 playback != null && playback.available, playback != null && playback.playing,
                 playback != null && playback.artwork != null,
-                playback == null ? 0L : playback.durationMs, data.volumeVisible())) return false;
+                playback == null ? 0L : playback.durationMs, data.volumeVisible()))
+            return Visibility.MEDIA_UNAVAILABLE;
         AutomationState state = data.automation(item);
-        if (state.present && !state.visible) return false;
+        if (state.present && !state.visible) return Visibility.AUTOMATION_HIDDEN;
         if (!editor && isNavigation(item.type)
                 && item.type != HudElementType.NAV_MAP
                 && !data.navigationElementAvailable(item)) {
-            return false;
+            return Visibility.NAVIGATION_UNAVAILABLE;
         }
         // The editor must keep semantic modules selectable even when their live source is
         // currently absent; their draw methods provide explicit design-time placeholders.
@@ -402,22 +404,22 @@ public final class HudCanvasView extends View {
             if (isNavigation(item.type)) {
                 HudNavigationState nav = data.navigation();
                 if (nav == null || (!nav.routeActive && !nav.laneAvailable
-                        && !nav.trafficAvailable)) return false;
+                        && !nav.trafficAvailable)) return Visibility.INACTIVE;
             } else if (!data.active(item)) {
-                return false;
+                return Visibility.INACTIVE;
             }
         }
         if (!editor && item.options.optBoolean("hideWhenEmpty", false)) {
             String value = data.textFor(item).trim();
             if (value.isEmpty() || "—".equals(value)
                     || "Маршрут не активен".equals(value)) {
-                return false;
+                return Visibility.EMPTY;
             }
         }
         if ((item.type == HudElementType.NAV_SPEED_LIMIT)
                 && item.options.optBoolean("routeOnly", false)) {
             HudNavigationState nav = data.navigation();
-            if (nav == null || !nav.routeActive) return false;
+            if (nav == null || !nav.routeActive) return Visibility.ROUTE_REQUIRED;
         }
         if (item.type == HudElementType.NAV_SPEED_LIMIT
                 && item.options.optBoolean("onlyWhenExceeded", false)) {
@@ -427,37 +429,37 @@ public final class HudCanvasView extends View {
             double delta = item.options.optDouble("overspeedDelta", 0d);
             if (!Double.isFinite(current) || !Double.isFinite(limit)
                     || current <= limit + delta) {
-                return false;
+                return Visibility.SPEED_NOT_EXCEEDED;
             }
         }
         if (!editor && item.type == HudElementType.FUEL_REFILL
                 && !config.fuelSettingsFor(item).showRefill(data.inPark())) {
-            return false;
+            return Visibility.REFILL_HIDDEN;
         }
         double numeric = data.numericValue(item);
         if (!editor && item.type == HudElementType.FUEL_LEVEL
-                && !config.fuelSettingsFor(item).showLevel(numeric)) return false;
+                && !config.fuelSettingsFor(item).showLevel(numeric)) return Visibility.FUEL_LEVEL_HIDDEN;
         if (item.type != HudElementType.FUEL_LEVEL && Double.isFinite(numeric)
                 && item.options.optBoolean("hideAboveThreshold", false)) {
             double threshold = isTirePressure(item.type)
                     ? item.options.optDouble("lowThreshold", 2d)
                     : item.options.optDouble("yellowThreshold", 20d);
-            if (numeric > threshold) return false;
+            if (numeric > threshold) return Visibility.ABOVE_THRESHOLD;
         }
         if (Double.isFinite(numeric) && isTirePressure(item.type)
                 && numeric < item.options.optDouble("lowThreshold", 2d)
                 && item.options.optBoolean("blinkBelowThreshold", true)
                 && (SystemClock.uptimeMillis() / 500L) % 2L == 0L) {
-            return false;
+            return Visibility.BLINK_OFF;
         }
         if (item.type == HudElementType.NAV_LANES) {
             HudNavigationState nav = data.navigation();
             int threshold = item.options.optInt("laneThresholdMeters",
                     config.navigationDisplayThresholdMeters);
             if (nav != null && Double.isFinite(nav.laneDistanceMeters)
-                    && threshold > 0 && nav.laneDistanceMeters > threshold) return false;
+                    && threshold > 0 && nav.laneDistanceMeters > threshold) return Visibility.LANE_DISTANCE;
         }
-        return true;
+        return Visibility.ELIGIBLE;
     }
 
     private void drawPanelBackground(Canvas canvas, Geometry geometry) {

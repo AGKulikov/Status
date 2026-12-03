@@ -54,6 +54,8 @@ public class SprutAuthenticationSocketTest {
     private volatile int unsafeCount;
     private String safeChallenge;
     private String unsafeChallenge;
+    private final List<String> unsafeChallenges = new ArrayList<>();
+    private volatile boolean distinctChallenges;
     private SprutHubController controller;
     private Preferences prefs;
     private TestAndroidKeyStore keys;
@@ -67,10 +69,12 @@ public class SprutAuthenticationSocketTest {
         keys = new TestAndroidKeyStore();
         // Tiny, deterministic KDF fixtures; search changes only the public challenge, not encoding.
         try (SprutCloudChallenge finder = new SprutCloudChallenge(PASSWORD)) {
-            for (int n = 0; n < 256 && (safeChallenge == null || unsafeChallenge == null); n++) {
+            for (int n = 0; n < 256 && (safeChallenge == null || unsafeChallenges.size() < 25); n++) {
                 String candidate = challenge(n);
                 String proof = finder.sign(candidate);
-                if (SprutHubController.hasParserUnsafeProofCharacters(proof)) unsafeChallenge = candidate;
+                if (SprutHubController.hasParserUnsafeProofCharacters(proof)) {
+                    unsafeChallenge = candidate; unsafeChallenges.add(candidate);
+                }
                 else safeChallenge = candidate;
             }
         }
@@ -106,7 +110,9 @@ public class SprutAuthenticationSocketTest {
                             firstEmail.countDown();
                             if (holdChallenge) assertTrue(allowChallenge.await(5, TimeUnit.SECONDS));
                             reply = question("answer", "QUESTION_TYPE_CHALLENGE",
-                                    number <= unsafeCount ? unsafeChallenge : safeChallenge);
+                                    number <= unsafeCount
+                                            ? (distinctChallenges ? unsafeChallenges.get(number - 1) : unsafeChallenge)
+                                            : safeChallenge);
                         } else {
                             proofRequests.incrementAndGet();
                             assertFalse(SprutHubController.hasParserUnsafeProofCharacters(answer));
@@ -164,6 +170,51 @@ public class SprutAuthenticationSocketTest {
             assertSame(observedKeys.get(0), key);
             assertArrayEquals(new byte[32], key); // terminal completion wiped the retained key
         }
+    }
+
+    @Test public void twentyFourDistinctUnsafeChallengesThenSuccessKeepTheExactWireProof() throws Exception {
+        unsafeCount = 24;
+        distinctChallenges = true;
+        holdChallenge = true;
+        CompletableFuture<String> result = authenticate();
+        SprutAuthAttempt attempt = (SprutAuthAttempt) field(controller, "authAttempt");
+        List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        set(attempt, "sink", (Consumer<String>) lines::add);
+        allowChallenge.countDown();
+        assertEquals("fixture-token", result.get(10, TimeUnit.SECONDS));
+        assertEquals(25, authRequests.get());
+        assertEquals(25, emailRequests.get());
+        assertEquals(1, proofRequests.get());
+        assertEquals(1, server.getRequestCount());
+        String last = lines.get(lines.size() - 1);
+        assertTrue(last, last.contains("outcome=authenticated"));
+        assertTrue(last, last.contains("guard_safe=1"));
+        assertTrue(last, last.contains("challenge_repeated=0, challenge_changed=24"));
+        assertEquals(24, attempt.restarts());
+        assertEquals(25, attempt.proofs());
+    }
+
+    @Test public void twentyFiveRepeatedUnsafeChallengesStopWithoutSendingAnyProof() throws Exception {
+        unsafeCount = 25;
+        holdChallenge = true;
+        CompletableFuture<String> result = authenticate();
+        SprutAuthAttempt attempt = (SprutAuthAttempt) field(controller, "authAttempt");
+        List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        set(attempt, "sink", (Consumer<String>) lines::add);
+        allowChallenge.countDown();
+        Throwable failure = assertThrows(ExecutionException.class,
+                () -> result.get(10, TimeUnit.SECONDS)).getCause();
+        assertTrue(failure.getMessage().contains("compatibility_retry_limit"));
+        assertEquals(25, authRequests.get());
+        assertEquals(25, emailRequests.get());
+        assertEquals(0, proofRequests.get());
+        assertEquals(1, server.getRequestCount());
+        String last = lines.get(lines.size() - 1);
+        assertTrue(last, last.contains("guard_safe=0"));
+        assertTrue(last, last.contains("challenge_repeated=24, challenge_changed=0"));
+        assertEquals(24, attempt.restarts());
+        assertEquals(25, attempt.proofs());
+        assertFalse(lines.toString().contains(new JSONObject(unsafeChallenge).getString("challenge")));
     }
 
     @Test public void wrongPasswordDoesNotRestartOrFallBackToLegacy() throws Exception {

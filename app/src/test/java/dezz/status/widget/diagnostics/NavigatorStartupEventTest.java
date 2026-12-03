@@ -39,7 +39,27 @@ public class NavigatorStartupEventTest {
         assertReason(NavigatorStartupRejections.Reason.FRAME_SHAPE,RECORD.replace("phase=main_stack","phase=provider_enter"));
         for(String version:new String[]{"3.6.3","3.6.4","3.6.5"})
             assertNotNull(NavigatorStartupEvent.parse(RECORD.replace("mod=3.6.3","mod="+version)));
-        assertReason(NavigatorStartupRejections.Reason.FORMAT,RECORD.replace("mod=3.6.3","mod=3.6.6"));
+        assertReason(NavigatorStartupRejections.Reason.FORMAT,RECORD.replace("mod=3.6.3","mod=3.6.7"));
+    }
+    @Test public void newCounterIsVersionedBoundedAndExplicitlySeparateFromStackOwnership() {
+        String current=RECORD.replace("mod=3.6.3","mod=3.6.6")
+                .replace("dropped=0;frames=","dropped=47;provider_dropped=44;frames=");
+        NavigatorStartupEvent event=NavigatorStartupEvent.parse(current);assertNotNull(event);
+        assertTrue(event.summary.contains("producer_dropped=47, producer_provider_dropped=44"));
+        assertTrue(event.summary.contains("component_scope=last_named_marker_not_stack_owner"));
+        assertTrue(NavigatorStartupEvent.parse(RECORD).summary.contains("producer_provider_dropped=unknown"));
+        assertNotNull(NavigatorStartupEvent.parse(current.replace("dropped=47;provider_dropped=44",
+                "dropped=999999;provider_dropped=999999")));
+        for(String invalid:new String[]{
+                current.replace(";provider_dropped=44",""),
+                current.replace("provider_dropped=44","provider_dropped=48"),
+                current.replace("provider_dropped=44","provider_dropped=-1"),
+                current.replace("provider_dropped=44","provider_dropped=1000000"),
+                current.replace("mod=3.6.6","mod=3.6.5"),
+                current+";private=secret"})
+            assertReason(NavigatorStartupRejections.Reason.FORMAT,invalid);
+        assertReason(NavigatorStartupRejections.Reason.CLOCK_ORDER,current.replace("uptime=9900","uptime=10001"));
+        assertReason(NavigatorStartupRejections.Reason.FRAME_SHAPE,current.replace("count=2","count=1"));
     }
     @Test public void freshnessReasonsKeepExactPastAndFutureBoundaries() {
         NavigatorStartupEvent event=NavigatorStartupEvent.parse(RECORD);

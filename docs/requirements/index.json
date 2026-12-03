@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "53b085a3705380e8a793d4d01d2ae4a400ac5bc04934040fcef6482324095a9f",
+  "ledger_sha256": "3d83d52aef7d898525b23e28acea477deaceeb8d67e26edfef1232e2926a9b2d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4958,9 +4958,19 @@
     {
       "key": "S311",
       "start": 6830,
-      "end": 6864,
+      "end": 6866,
       "level": 2,
       "title": "03.12.2026 — FIELD3.6.5: восстановление ANCS и оставшиеся задержки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S312",
+      "start": 6867,
+      "end": 6882,
+      "level": 2,
+      "title": "03.12.2026 — продолжить после FIELD3.6.5, кандидат3.6.6",
       "parents": [
         "S000"
       ]

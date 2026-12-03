@@ -149,3 +149,12 @@ activity milestones теряются из producer budget. Sprut ONLINE31,630/11
 не проверены. Приоритеты и пределы — в[checkpoint](tasks/2026-12-03-field-365-review.md).
 Это новые доказательства прежних ANCS/NAV/NATRO-031/CARD/DIAG/REL, без отмен/новых ID.
 Runtime/версия/публикация прежние; полная аппаратная приёмка OPEN.
+
+
+## 03.12.2026 — текущая работа3.6.6
+
+Пользователь поручил доработать найденные проблемы. [Состав/границы](tasks/2026-12-03-ancs-nav-sprut-366.md):
+очередь ANCS, ранний Sprut trace/auth исследование, сохранность Navigator milestones,
+точные CARD reasons без изменения показа. Новая подписанная пара3.6.6 готовится
+в release/natro-3.6.6. SOURCE/TEST/APK/PUBLISH OPEN, опубликованная пара остаётся3.6.5.
+GATT/DNS/скорость/физические карты и полный backup restore FIELD OPEN.
