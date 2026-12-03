@@ -1,7 +1,8 @@
-> **Актуальный выпуск — Natro 3.6.5 и Навигатор 30.3.0 Natro 3.6.5, опубликованы в stable/latest.**
-> [APK и исходники](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.5) · [ветка `release/natro-3.6.5`](https://github.com/AGKulikov/Status/tree/release/natro-3.6.5) · [состав, совместимость и проверки](https://github.com/AGKulikov/Status/blob/release/natro-3.6.5/docs/releases/3.6.5/README_RU.md).
-> Исходный коммит APK: `dcf17df9e51081f3e5c6fcfbb426a71f507f2726`. [Полный CI](https://github.com/AGKulikov/Status/actions/runs/46822285374): 2596 Android-тестов и 350 Python-тестов, без ошибок и пропусков. [Публикация и публичное скачивание](https://github.com/AGKulikov/Status/actions/runs/46824247996) проверены.
-> Оба APK имеют прежнюю подпись; совместимость обновления поверх пары 3.6.4 проверена по метаданным. Helper 71 остаётся прежним. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+> **Актуальный выпуск — Natro 3.6.6 и Навигатор 30.3.0 Natro 3.6.6, опубликованы в stable/latest.**
+> [APK и исходники](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.6) · [ветка `release/natro-3.6.6`](https://github.com/AGKulikov/Status/tree/release/natro-3.6.6) · [состав, совместимость и проверки](https://github.com/AGKulikov/Status/blob/release/natro-3.6.6/docs/releases/3.6.6/README_RU.md).
+> Исходный коммит APK: `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`. [Полный CI](https://github.com/AGKulikov/Status/actions/runs/47146058690): 2642 Android-теста и 354 Python-теста, без ошибок и пропусков. [Публикация и публичное скачивание](https://github.com/AGKulikov/Status/actions/runs/47149099436) проверены.
+> Оба APK имеют прежнюю подпись; совместимость обновления поверх пары 3.6.5 проверена по метаданным. Helper 71 остаётся прежним. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+> Исправлены сохранение известных имён ANCS и потери ранней диагностики. Причины внешних задержек, работа карточки на активном маршруте и полная проверка на KX11 остаются открытыми.
 > Исходники в `main` исторические. Актуальная разработка и отчёты находятся в указанной ветке; описание 3.4.8 ниже сохранено как история.
 
 # Natro — история выпуска 3.4.8
