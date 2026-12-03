@@ -49,8 +49,9 @@ public class NavigatorStartupLifecycleTest {
                     if(row.message.contains("phase=record_rejected, reason=clock_order"))clockRows++;
                     if(row.message.contains("example.Provider.onCreate:9")) {
                         acceptedRows++;
-                        assertTrue(row.message.contains("producer_provider_dropped=0"));
-                        assertTrue(row.message.contains("component_scope=last_named_marker_not_stack_owner"));
+                        assertTrue(row.message,row.message.contains("producer_provider_dropped=0"));
+                        assertTrue(row.message,row.message.contains("component_scope=last_named_marker"));
+                        assertTrue(row.message,row.message.contains("component_ownership=unproven"));
                     }
                 }
             }
@@ -61,6 +62,16 @@ public class NavigatorStartupLifecycleTest {
             assertTrue(snapshot.contains("future:1"));
             assertTrue(snapshot.contains("stale:1"));
         } finally {DiagnosticJournal.setEnabled(context,false);}
+    }
+    @Test public void contextMetadataSurvivesActualPrivacyFilterWithoutExemptingLongTokens() {
+        NavigatorStartupEvent event=NavigatorStartupEvent.parse("1.000 71 71 I NatroNavStartup: v=1;mod=3.6.6;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_checkpoint;component=example.Provider;sample=0;count=0;truncated=0;dropped=0;provider_dropped=0;frames=none");
+        assertNotNull(event);
+        String credential=new String(new char[64]).replace('\0','a');
+        String saved=DiagnosticJournal.redact(event.summary+", opaque="+credential);
+        assertTrue(saved,saved.contains("component_scope=last_named_marker"));
+        assertTrue(saved,saved.contains("component_ownership=unproven"));
+        assertFalse(saved,saved.contains(credential));
+        assertEquals("<hidden>",DiagnosticJournal.redact("component_scope=last_named_marker_not_stack_owner"));
     }
     @Test public void readBeforeDisableCannotPoisonReplayDedupAfterReenable() throws Exception {
         Context context=RuntimeEnvironment.getApplication();

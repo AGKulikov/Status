@@ -46,7 +46,7 @@ final class NavigatorStartupEvent {
             if(phase.equals("main_stack") && (frames.equals("none")?count!=0:frames.split("\\|",-1).length!=count))return Decoded.rejected(Reason.FRAME_SHAPE);
             String summary="schema=1, module="+m.group(3)+", role="+m.group(4)+", pid="+m.group(5)
                     +", phase="+phase+", component="+m.group(11)
-                    +", component_scope=last_named_marker_not_stack_owner, source_elapsed_ms="+elapsed
+                    +", component_scope=last_named_marker, component_ownership=unproven, source_elapsed_ms="+elapsed
                     +", source_uptime_ms="+uptime+", factory_start_elapsed_ms="+start
                     +", since_factory_ms="+(elapsed-start)+", sequence="+m.group(9)+", sample="+m.group(12)
                     +", frame_count="+count+", truncated="+m.group(14)+", producer_dropped="+m.group(15)

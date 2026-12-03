@@ -3,6 +3,7 @@ package dezz.status.widget.sprut;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
 
@@ -61,9 +62,40 @@ public final class SprutConnectionRegressionContractTest {
         assertTrue(modernAnswers.contains("dialogue.sign(challengeData,"));
         assertTrue(modernAnswers.contains("CompletableFuture.supplyAsync("));
         assertTrue(modernAnswers.contains("restartCloudChallenge("));
-        assertTrue(modernAnswers.contains("hasParserUnsafeProofCharacters(answer)"));
+        assertRelayGuardBeforeProofSend(modernAnswers, source("SprutProofGuard.java"));
         assertFalse(modernAnswers.contains("JSONObject.quote(answer)"));
         assertFalse(modernAnswers.contains("challengeData +"));
+    }
+
+    @Test public void proofGuardContractRejectsBypassAndMissingSlashProtection() throws Exception {
+        String modernAnswers = between(source("SprutHubController.java"),
+                "private CompletableFuture<String> authenticateModern(",
+                "private CompletableFuture<String> authenticateLegacy(");
+        String guard = source("SprutProofGuard.java");
+        assertRelayGuardBeforeProofSend(modernAnswers, guard);
+        assertThrows(AssertionError.class, () -> assertRelayGuardBeforeProofSend(
+                modernAnswers.replace("guard != SprutProofGuard.Reason.SAFE",
+                        "guard == SprutProofGuard.Reason.SAFE"), guard));
+        assertThrows(AssertionError.class, () -> assertRelayGuardBeforeProofSend(
+                modernAnswers, guard.replace("proof.indexOf('/') >= 0", "false")));
+        assertThrows(AssertionError.class, () -> assertRelayGuardBeforeProofSend(
+                modernAnswers.replace("return restartCloudChallenge(", "restartCloudChallenge("), guard));
+    }
+
+    private static void assertRelayGuardBeforeProofSend(String answers, String guard) {
+        int classify = answers.indexOf("SprutProofGuard.classify(answer)");
+        int unsafe = answers.indexOf("if (guard != SprutProofGuard.Reason.SAFE)", classify);
+        int restart = answers.indexOf("return restartCloudChallenge(", unsafe);
+        int proofSend = answers.indexOf("SprutProtocolAdapter.buildAuthAnswerParams(answer)", classify);
+        assertTrue("Every generated proof must be classified", classify >= 0);
+        assertTrue("Unsafe proof must return through restart before any proof send",
+                unsafe > classify && restart > unsafe && proofSend > restart);
+        String unsafeBranch = answers.substring(unsafe, proofSend);
+        assertTrue(unsafeBranch.contains("\"local_parser_guard\""));
+        assertTrue("Slash anywhere remains forbidden", guard.contains("proof.indexOf('/') >= 0"));
+        assertTrue("Non-alphanumeric prefix remains forbidden", guard.contains("boolean prefix = !((first >= 'A'"));
+        assertTrue(guard.contains("PREFIX_AND_SLASH"));
+        assertTrue(guard.contains("slash ? Reason.SLASH : Reason.SAFE"));
     }
 
     @Test public void exportedJournalContainsTransportRpcAndStateStages() throws Exception {

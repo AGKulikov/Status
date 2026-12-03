@@ -1,0 +1,42 @@
+{
+  "status": "FAILURE",
+  "sourceCommit": "aad1e1bff7c9353a83ea5d1e7b19eaaf9b1c2156",
+  "sourceTree": "4f47b6a5bb80e00ac91558e4db41f41edbe2ff74",
+  "orchestratorCommit": "7e9f4c24fcc6e6f7361979d7258295f5d1a2cf64",
+  "ciRunId": "47143854957",
+  "androidTests": {
+    "tests": 2640,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  },
+  "androidSuiteCount": 508,
+  "changedAndroidSuiteCount": 18,
+  "failures": [
+    {
+      "suite": "dezz.status.widget.Natro232RoadLogRecoveryContractTest",
+      "test": "overlayLifetimesLteGrowthAndSprutSlashAreCovered",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError",
+      "xml": "test-reports/test-results/testGeelyDebugUnitTest/TEST-dezz.status.widget.Natro232RoadLogRecoveryContractTest.xml"
+    },
+    {
+      "suite": "dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest",
+      "test": "rejectedRecordsAreAttributedWithoutRawContentBudgetUseOrStaleReaderWrites",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError",
+      "xml": "test-reports/test-results/testGeelyDebugUnitTest/TEST-dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest.xml"
+    },
+    {
+      "suite": "dezz.status.widget.sprut.SprutConnectionRegressionContractTest",
+      "test": "modernLoginAcceptsPasswordProofChallengeWithoutLoggingItsData",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError",
+      "xml": "test-reports/test-results/testGeelyDebugUnitTest/TEST-dezz.status.widget.sprut.SprutConnectionRegressionContractTest.xml"
+    }
+  ],
+  "pythonTests": "NOT_RUN",
+  "candidateArtifacts": "NOT_CREATED",
+  "artifactSha256": "8c284e8b201860936e0a26b83db6538e06d7347a16ae08a0335d2d711a6a358b",
+  "resolution": "Source fixes reviewed: relocated Sprut guard checks preserve classify/restart/send and negative controls; Navigator uses two short metadata pairs while original credential redaction remains unchanged. Full CI rerun required."
+}

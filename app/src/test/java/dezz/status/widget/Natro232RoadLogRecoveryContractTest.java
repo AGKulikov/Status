@@ -96,8 +96,12 @@ public final class Natro232RoadLogRecoveryContractTest {
 
         String sprut = read("app/src/main/java/dezz/status/widget/sprut/"
                 + "SprutHubController.java");
-        assertTrue(sprut.contains("hasParserUnsafeProofCharacters(answer)"));
-        assertTrue(sprut.contains("answer.indexOf('/') >= 0"));
+        String proofGuard = read("app/src/main/java/dezz/status/widget/sprut/"
+                + "SprutProofGuard.java");
+        assertTrue(sprut.contains("SprutProofGuard.classify(answer)"));
+        assertTrue(sprut.contains("if (guard != SprutProofGuard.Reason.SAFE)"));
+        assertTrue(proofGuard.contains("proof.indexOf('/') >= 0"));
+        assertTrue(proofGuard.contains("PREFIX_AND_SLASH"));
     }
 
     private static String between(String source, String start, String end) {

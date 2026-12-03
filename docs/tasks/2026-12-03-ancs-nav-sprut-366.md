@@ -74,3 +74,34 @@ ANCS профильные137JUnit+17replayPASS; исторический fixture
 Exact-source Android/Python CI, APK и PUBLISH пока OPEN.
 Source freeze будет опубликован только после локальной проверки; итоговые
 SHA/run/evidence фиксируются в release protocol после фактического результата.
+
+
+## Первый полный CI: отрицательный результат сохранён
+
+Source `aad1e1bff7c9353a83ea5d1e7b19eaaf9b1c2156`, tree
+`4f47b6a5bb80e00ac91558e4db41f41edbe2ff74`, orchestration
+`7e9f4c24fcc6e6f7361979d7258295f5d1a2cf64` опубликованы и проверены по54blob/tree.
+CI47143854957:2640Android,508XML,3failures,0errors/0skips. Python в этом CI
+не запускался; candidate/SDK/подпись/публикация не создавались. Локальный
+Python354PASS остаётся отдельным фактом и не заменяет неуспешный общий CI.
+[Машиночитаемое свидетельство](../releases/3.6.6/ci-attempts/47143854957.json).
+
+Две исторические source-проверки Sprut ожидают старое расположение guard;
+их адаптация должна сохранить проверку вызова и эквивалентности предиката.
+Navigator lifecycle выявил реальную потерю метаданных:49-символьная литеральная
+цепочка component_scope=last_named_marker_not_stack_owner попадает под прежний
+privacy filter длинных credentials. Исправляется короткой семантической меткой;
+фильтр не ослабляется. После исправлений требуется новый exact-source полный CI.
+
+
+Исправление CI1: source contracts Sprut теперь следуют выделенному classifier и
+проверяют порядок classify→unsafe return/restart→proof send;11targetedPASS,
+включая отрицательные проверки bypass/slash/return. Runtime Sprut не менялся.
+Navigator разбил длинный literal на component_scope=last_named_marker и
+component_ownership=unproven; root diff review PASS. Lifecycle проверки данных
+сохранены и усилены отдельным реальным redact regression; privacy filter,
+strict decoder, wire и budget не изменены.
+После профильных проверок следующий source snapshot проходит новый полный CI.
+
+После исправления NAV29pureJUnit и exact-decoder/sanitizer probe PASS; старый49char
+literal и64charcredential скрываются, обе короткие metadata пары сохраняются.

@@ -46,7 +46,7 @@ public class NavigatorStartupEventTest {
                 .replace("dropped=0;frames=","dropped=47;provider_dropped=44;frames=");
         NavigatorStartupEvent event=NavigatorStartupEvent.parse(current);assertNotNull(event);
         assertTrue(event.summary.contains("producer_dropped=47, producer_provider_dropped=44"));
-        assertTrue(event.summary.contains("component_scope=last_named_marker_not_stack_owner"));
+        assertTrue(event.summary.contains("component_scope=last_named_marker, component_ownership=unproven"));
         assertTrue(NavigatorStartupEvent.parse(RECORD).summary.contains("producer_provider_dropped=unknown"));
         assertNotNull(NavigatorStartupEvent.parse(current.replace("dropped=47;provider_dropped=44",
                 "dropped=999999;provider_dropped=999999")));
