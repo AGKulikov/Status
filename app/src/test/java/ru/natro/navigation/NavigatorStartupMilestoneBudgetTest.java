@@ -7,6 +7,35 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class NavigatorStartupMilestoneBudgetTest {
+    @Test public void fullTimingCapsuleKeepsAllReservesAtWorstNumericAndClassLengths() {
+        long start=1_000_000_000_000_000L;
+        NavigatorStartupTrace trace=new NavigatorStartupTrace(start,"main",Integer.MAX_VALUE);
+        for(int slot=0;slot<3;slot++) {
+            trace.span(start+10000,slot,0);trace.span(start+19998,slot,1);
+        }
+        String name="a"+new String(new char[191]).replace('\0','b');
+        List<String> records=new ArrayList<>();
+        for(int i=0;i<1_000_010;i++) {
+            String record=trace.marker(start+19999,start+19999,"provider_enter",name);
+            if(record!=null)records.add(record);
+        }
+        for(String phase:new String[]{"activity_enter","activity_constructed","main_checkpoint"}) {
+            String record=trace.marker(start+19999,start+19999,phase,name);
+            assertNotNull(phase,record);assertTrue(record.length()<=512);records.add(record);
+        }
+        StackTraceElement[] stack=new StackTraceElement[32];
+        for(int i=0;i<32;i++)stack[i]=new StackTraceElement(name,"load",null,Integer.MAX_VALUE);
+        for(int i=0;i<5;i++) {
+            String record=trace.sample(start+19999,start+19999,stack);
+            assertNotNull(record);assertTrue(record.length()<=1900);records.add(record);
+        }
+        String terminal=trace.finish(start+20000,start+20000,"watch_complete");
+        assertNotNull(terminal);assertTrue(terminal.length()<=512);records.add(terminal);
+        int bytes=records.stream().mapToInt(String::length).sum();
+        assertTrue("unique "+bytes,bytes<=12*1024);
+        assertTrue("two replay worst case",3*bytes<=36*1024);
+        assertTrue(terminal.contains("spans=2:10000:19998|2:10000:19998|2:10000:19998"));
+    }
     @Test public void milestoneReservationWorksBeforeAttemptCeilingAndIsIndependentOfOrder() {
         for(String[] order:new String[][] {
                 {"activity_enter","activity_constructed","main_checkpoint"},

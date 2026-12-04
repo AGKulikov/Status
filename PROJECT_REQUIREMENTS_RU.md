@@ -6941,3 +6941,40 @@ Runtime8d228413 и SOURCE/TEST/APK/PUBLISH3.6.6 прежние; app tests/APK N/
 этого docs-only исследования. GATE-058/060/061/096, внешние причины и полный
 backup/restore OPEN. CURRENT верхняя сводка ошибочно оставалась3.6.5 после
 публикации3.6.6; исправлена по протоколу без стирания исторических блоков.
+
+
+## 04.12.2026 — продолжить все пункты FIELD3.6.6, кандидат3.6.7
+
+USER «Дорабатывай все» разрешает продолжить ANCS/NOTIF/NATRO031/NAV/CARD/MAP/
+MUSIC-WAVE-DIAG/MUSIC-BOOT-MOD-342/DIAG и REL/BASE по существующим ID.
+[Состав и критерии до реализации](docs/tasks/2026-12-04-improvements-367.md).
+План: monitor каталога ANCS, асинхронное сохранение Sprut snapshot и сетевые
+correlations, точные bounded NAV фазы, cluster CARD layout/draw evidence,
+native passive-session Music review. Неподтверждённые внешние причины не
+считаются исправленными; guards/crypto/данные/стабильная подпись сохраняются.
+Natro3.6.7/code208021400, Navigator3.6.7/code739564644, previous3.6.6;
+packaging baseline Navigator3.5.8. Music новая версия только при изменении
+мода, Helper71 прежний. SOURCE/TEST/APK/PUBLISH OPEN; опубликована3.6.6.
+Новых канонических ID/отмен нет; полный FIELD/backup restore OPEN.
+
+Фактический состав кандидата уточнён после source review. ANCS read/decode
+иконок выполняется вне общего monitor с повторной проверкой RAM revisions;
+остальные критические записи сохранены. Sprut cache переносится после ONLINE
+в ограниченный writer с AtomicFile/drain/abort/seal; DNS и default-network
+сопоставляются пассивно, без смены resolver/маршрутизации/auth guards.
+NAV измеряет первые main-thread вызовы Application/native Runtime/MapActivity;
+интервалы inclusive, могут пересекаться и не суммируются. Добавлены pinned
+native wrappers в classes4/8/15 с полным canonical reverse-restoration gate.
+CARD добавляет один bounded layout/traversal slot: завершение обхода или dispatch
+не означает подтверждённые пиксели. Правила отрисовки и геометрия прежние.
+
+Source review Music4 выявил разные ветви под CreateQueueWithPassiveSession.
+Поэтому кандидат включает Music5/code24026526: allowlisted availability,
+результат online creation и race/fallback события; native queue/PLAY не меняются.
+Меняются только manifest/classes5/6/7, прежние три hooks сохранены; обязательны
+проверка пяти методов bridge ABI, полное восстановление двух native DEX,
+стабильная подпись и отдельный tag natro-music-v5 с readback всех трёх каналов.
+ONLINE_CREATION_RETURNED не выдаётся за успех или онлайн-воспроизведение.
+Defaults400 и пять storage owners рассмотрены по
+[контракту](docs/backup/FULL_BACKUP_CONTRACT_RU.md). Локальные профильные проверки
+записаны в checkpoints; полный CI/APK/PUBLISH и FIELD ещё не подтверждены.

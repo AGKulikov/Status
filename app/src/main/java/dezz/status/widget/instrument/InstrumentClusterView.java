@@ -45,6 +45,7 @@ import dezz.status.widget.navigation.NavigationRouteGeometryV2;
 import dezz.status.widget.navigation.NavigationSnapshotV2;
 import dezz.status.widget.navigation.StockManeuverCardState;
 import dezz.status.widget.navigation.ManeuverCardDiagnostics;
+import dezz.status.widget.navigation.ManeuverCardLayoutState;
 import dezz.status.widget.hud.HudNavigationState;
 import dezz.status.widget.hud.ManeuverCardAutoSizer;
 import dezz.status.widget.hud.StockManeuverCardRenderer;
@@ -155,6 +156,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     @Nullable private Bitmap navigationManeuverImage;
     @Nullable private HudNavigationState independentNavigationState;
     private StockManeuverCardState commandCard = StockManeuverCardState.LEGACY;
+    private final ManeuverCardLayoutState commandLayout = new ManeuverCardLayoutState();
     /** Diagnostic only: never participates in freshness, parsing or drawing decisions. */
     @Nullable private ManeuverCardDiagnostics.SnapshotRejection commandSnapshotRejection =
             ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_ABSENT;
@@ -191,9 +193,16 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         config = value;
         config.normalize();
         runtimeElements.clear();
+        int cardCount = 0;
+        int enabledCardCount = 0;
         for (InstrumentElementConfig element : config.elements) {
             runtimeElements.add(new RuntimeElement(element));
+            if (element.type == InstrumentElementType.NAV_MANEUVER_CARD) {
+                cardCount = Math.min(2, cardCount + 1);
+                if (element.enabled) enabledCardCount = Math.min(2, enabledCardCount + 1);
+            }
         }
+        commandLayout.setLayout(cardCount, enabledCardCount);
         if (telemetryAcquired) {
             telemetry.updateMetrics(telemetryListener, config.telemetryMetricIds());
         }
@@ -205,6 +214,12 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         invalidate();
         scheduleClockWake();
         scheduleFrame();
+        recordCommandLayout();
+    }
+
+    private void recordCommandLayout() {
+        ManeuverCardDiagnostics.clusterLayout(commandLayout, attached, windowVisible,
+                getWidth() > 0 && getHeight() > 0, editorMode);
     }
 
     /** Keeps the route card on the same user-selected congestion palette as the cluster map. */
@@ -376,12 +391,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (attached) return;
         attached = true;
         windowVisible = getWindowVisibility() == VISIBLE;
+        commandLayout.clearTraversal();
         updateRenderingState();
     }
 
     @Override protected void onDetachedFromWindow() {
         attached = false;
         windowVisible = false;
+        commandLayout.clearTraversal();
         updateRenderingState();
         recycleStaticLayer();
         super.onDetachedFromWindow();
@@ -390,12 +407,15 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     @Override protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         windowVisible = visibility == VISIBLE;
+        commandLayout.clearTraversal();
         updateRenderingState();
     }
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         staticLayerDirty = true;
+        commandLayout.clearTraversal();
+        recordCommandLayout();
     }
 
     @Override public void doFrame(long frameTimeNanos) {
@@ -466,6 +486,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             telemetryWakePosted.set(false);
         }
         reconcileNavigationDemand();
+        recordCommandLayout();
     }
 
     private void reconcileNavigationDemand() {
@@ -533,6 +554,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         independentNavigationState = accepted == null ? null : HudNavigationState.fromBridge(
                 accepted, navigationGeometry, independentNavigationState,
                 navigationManeuverImage);
+        recordCommandLayout();
         if (accepted != null) {
             long delay = accepted.sourceTimestampMs + NAVIGATION_FRESH_MS - now;
             postDelayed(navigationExpiry, Math.max(1L, delay));
@@ -590,7 +612,12 @@ public final class InstrumentClusterView extends View implements Choreographer.F
 
     @Override protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
-        if (getWidth() <= 0 || getHeight() <= 0) return;
+        boolean sized = getWidth() > 0 && getHeight() > 0;
+        commandLayout.beginDraw(sized, SystemClock.elapsedRealtime());
+        if (!sized) {
+            recordCommandLayout();
+            return;
+        }
         if (staticLayerDirty || staticLayer == null
                 || staticLayer.getWidth() != getWidth()
                 || staticLayer.getHeight() != getHeight()) {
@@ -600,14 +627,19 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         for (RuntimeElement runtime : runtimeElements) {
             InstrumentElementConfig element = runtime.config;
             if (element.type == InstrumentElementType.NAV_MANEUVER_CARD) {
-                ManeuverCardDiagnostics.visibility(ManeuverCardDiagnostics.Target.CLUSTER, commandCard,
+                ManeuverCardDiagnostics.Visibility visibility =
                         !element.enabled ? ManeuverCardDiagnostics.Visibility.DISABLED
                                 : isMaximumManeuverPreview(element) ? ManeuverCardDiagnostics.Visibility.PREVIEW
                                 : navigationSnapshot == null || independentNavigationState == null
                                 ? commandSnapshotRejection == null
                                 ? ManeuverCardDiagnostics.Visibility.SNAPSHOT_UNAVAILABLE
                                 : commandSnapshotRejection.visibility
-                                : ManeuverCardDiagnostics.Visibility.ELIGIBLE, editorMode);
+                                : ManeuverCardDiagnostics.Visibility.ELIGIBLE;
+                commandLayout.visit(element.enabled,
+                        visibility == ManeuverCardDiagnostics.Visibility.ELIGIBLE
+                                || visibility == ManeuverCardDiagnostics.Visibility.PREVIEW);
+                ManeuverCardDiagnostics.visibility(ManeuverCardDiagnostics.Target.CLUSTER, commandCard,
+                        visibility, editorMode);
             }
             if (!element.enabled || element.type == InstrumentElementType.NAV_MAP) continue;
             bounds(element, rect);
@@ -615,9 +647,12 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                     ? maneuverCardDrawBounds(runtime, rect) : rect;
             int save = canvas.save();
             canvas.clipRect(drawBounds);
+            if (element.type == InstrumentElementType.NAV_MANEUVER_CARD) commandLayout.dispatch();
             drawDynamicElement(canvas, runtime, drawBounds);
             canvas.restoreToCount(save);
         }
+        commandLayout.completeDraw();
+        recordCommandLayout();
         if (editorMode) drawEditor(canvas);
     }
 

@@ -61,6 +61,29 @@ public final class ManeuverCardDiagnostics {
         record(target, Stage.DRAW, "EMPTY_BOUNDS", 1, 0, state, 0, editor ? 1 : 0);
     }
 
+    public static void clusterLayout(ManeuverCardLayoutState layout, boolean attached,
+                                     boolean windowVisible, boolean sized, boolean editor) {
+        try {
+            if (!DiagnosticJournal.isEnabled()) return;
+            long now = SystemClock.elapsedRealtime();
+            int skipped = GATE.admit(ManeuverCardDiagnosticGate.CLUSTER_LAYOUT_SLOT,
+                    layout.key(attached, windowVisible, sized, editor), now);
+            if (skipped < 0) return;
+            DiagnosticJournal.info("maneuver-consumer", "target=CLUSTER stage=LAYOUT"
+                    + " layout_revision=" + layout.layoutRevision
+                    + " cards=" + ManeuverCardLayoutState.count(layout.configured)
+                    + " enabled_cards=" + ManeuverCardLayoutState.count(layout.enabled)
+                    + " last_pass=" + layout.pass.name()
+                    + " last_visited=" + ManeuverCardLayoutState.count(layout.visited)
+                    + " last_eligible=" + ManeuverCardLayoutState.count(layout.eligible)
+                    + " last_dispatched=" + ManeuverCardLayoutState.count(layout.dispatched)
+                    + " last_draw_age_ms=" + layout.drawAge(now)
+                    + " attached=" + attached + " window_visible=" + windowVisible
+                    + " sized=" + sized + " editor=" + (editor ? 1 : 0)
+                    + " suppressed=" + skipped + " physical_pixels=unverified");
+        } catch (Throwable ignored) { /* Observation cannot affect layout or drawing. */ }
+    }
+
     private static void record(Target target, Stage stage, String reason, int reasonCode,
                                long epoch, StockManeuverCardState state, int flags, int editor) {
         try {

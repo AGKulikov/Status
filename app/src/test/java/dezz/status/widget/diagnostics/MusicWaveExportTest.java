@@ -12,6 +12,26 @@ import java.util.zip.ZipFile;
 import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class) @Config(sdk=28,application=Application.class)
 public class MusicWaveExportTest {
+ @Test public void creationFailureAndRaceEvidenceSurviveExportWithoutOnlineClaim()throws Exception {
+  Context context=RuntimeEnvironment.getApplication();DiagnosticJournal.initialize(context,true);
+  try {
+   long generation=MusicWaveDiagnostics.captureGeneration();
+   String[] events={"NATIVE_SERVICE_AVAILABILITY reason=FULL",
+      "ONLINE_CREATION_RESULT reason=FAILURE_RESULT",
+      "ONLINE_CREATION_RETURNED reason=NATIVE_RESULT_UNCLASSIFIED",
+      "OFFLINE_CREATION_SELECTED reason=OFFLINE_WON_RACE"};
+   for(int i=0;i<events.length;i++)assertTrue(MusicWaveDiagnostics.captureLine(
+       "NatroMusicWave: v=1 pid=9032 elapsed="+(20000+i*1000)+" seq="+(i+1)
+       +" event="+events[i]+" source_dropped=0",generation));
+   assertTrue(DiagnosticJournal.awaitPendingWrites());
+   try(ZipFile zip=new ZipFile(DiagnosticBundle.create(context))){
+    String log=new String(zip.getInputStream(zip.getEntry("journal.log")).readAllBytes(),StandardCharsets.UTF_8);
+    for(String event:events)assertTrue(log.contains(event));
+    String manifest=new String(zip.getInputStream(zip.getEntry("manifest.json")).readAllBytes(),StandardCharsets.UTF_8);
+    assertTrue(manifest.contains("creation_result_is_not_playback=true"));
+   }
+  }finally{DiagnosticJournal.setEnabled(context,false);}
+ }
  @Test public void bufferedBootHistoryUsesSourceTimeInsteadOfArrivalTime()throws Exception {
   Context context=RuntimeEnvironment.getApplication();DiagnosticJournal.initialize(context,true);
   try {

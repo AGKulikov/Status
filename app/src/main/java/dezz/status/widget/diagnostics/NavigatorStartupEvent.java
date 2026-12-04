@@ -9,7 +9,7 @@ import static dezz.status.widget.diagnostics.NavigatorStartupRejections.Reason;
 final class NavigatorStartupEvent {
     private static final String PHASE="application_enter|application_constructed|application_failed|provider_enter|provider_constructed|provider_failed|activity_enter|activity_constructed|activity_failed|main_checkpoint|checkpoint_complete|main_stack|watch_complete|watch_unavailable|map_activity_start|map_activity_resume|configuration_read_enter|configuration_read_return|bridge_constructor_enter|bridge_constructor_return|bridge_bind_enter|bridge_bind_return|bridge_bind_rejected|bridge_bind_failed|bridge_service_connected|bridge_connected";
     private static final Pattern RECORD=Pattern.compile("^\\s*([0-9]+\\.[0-9]+)\\s+([0-9]{1,10})\\s+[0-9]+\\s+I\\s+NatroNavStartup\\s*:\\s*"
-            +"v=1;mod=(3\\.6\\.[3456]);role=(main|passport);pid=([0-9]{1,10});elapsed=([0-9]{1,16});uptime=([0-9]{1,16});start=([0-9]{1,16});seq=([0-9]{1,6});phase=("+PHASE+");component=([a-zA-Z_$][a-zA-Z0-9_.$]{0,191});sample=([0-5]);count=([0-9]{1,2});truncated=([01]);dropped=([0-9]{1,6});(?:provider_dropped=([0-9]{1,6});)?frames=([a-zA-Z0-9_.$<>:|\\-]{1,1400})$");
+            +"v=1;mod=(3\\.6\\.[34567]);role=(main|passport);pid=([0-9]{1,10});elapsed=([0-9]{1,16});uptime=([0-9]{1,16});start=([0-9]{1,16});seq=([0-9]{1,6});phase=("+PHASE+");component=([a-zA-Z_$][a-zA-Z0-9_.$]{0,191});sample=([0-5]);count=([0-9]{1,2});truncated=([01]);dropped=([0-9]{1,6});(?:provider_dropped=([0-9]{1,6});)?(?:spans=([0-9:|]{17,53});)?frames=([a-zA-Z0-9_.$<>:|\\-]{1,1400})$");
     static final class Decoded {
         final NavigatorStartupEvent event;
         final Reason rejection;
@@ -34,13 +34,18 @@ final class NavigatorStartupEvent {
         if(!m.group(2).equals(m.group(5)))return Decoded.rejected(Reason.PID);
         try {
             long elapsed=Long.parseLong(m.group(6)),uptime=Long.parseLong(m.group(7)),start=Long.parseLong(m.group(8));
-            int count=Integer.parseInt(m.group(13));String frames=m.group(17),phase=m.group(10);
+            int count=Integer.parseInt(m.group(13));String frames=m.group(18),phase=m.group(10);
             String providerDropped=m.group(16);
-            if("3.6.6".equals(m.group(3)) != (providerDropped!=null))return Decoded.rejected(Reason.FORMAT);
+            if(("3.6.6".equals(m.group(3)) || "3.6.7".equals(m.group(3))) != (providerDropped!=null))return Decoded.rejected(Reason.FORMAT);
             if(providerDropped!=null && Integer.parseInt(providerDropped)>Integer.parseInt(m.group(15)))
                 return Decoded.rejected(Reason.FORMAT);
             if(elapsed<start)return Decoded.rejected(Reason.BEFORE_START);
             if(uptime>elapsed)return Decoded.rejected(Reason.CLOCK_ORDER);
+            String timing="";
+            if("3.6.7".equals(m.group(3))) {
+                timing=NavigatorStartupPhaseTimings.summary(m.group(17),elapsed-start);
+                if(timing==null)return Decoded.rejected(Reason.FORMAT);
+            } else if(m.group(17)!=null)return Decoded.rejected(Reason.FORMAT);
             if(count>32)return Decoded.rejected(Reason.FRAME_LIMIT);
             if(!phase.equals("main_stack") && (!frames.equals("none")||count!=0))return Decoded.rejected(Reason.FRAME_SHAPE);
             if(phase.equals("main_stack") && (frames.equals("none")?count!=0:frames.split("\\|",-1).length!=count))return Decoded.rejected(Reason.FRAME_SHAPE);
@@ -51,7 +56,7 @@ final class NavigatorStartupEvent {
                     +", since_factory_ms="+(elapsed-start)+", sequence="+m.group(9)+", sample="+m.group(12)
                     +", frame_count="+count+", truncated="+m.group(14)+", producer_dropped="+m.group(15)
                     +", producer_provider_dropped="+(providerDropped==null?"unknown":providerDropped)
-                    +", frames="+frames+", transport=logcat_not_authenticated";
+                    +timing+", frames="+frames+", transport=logcat_not_authenticated";
             String identity=m.group(3)+":"+m.group(4)+":"+m.group(5)+":"+start+":"+m.group(9);
             return new Decoded(new NavigatorStartupEvent((long)(Double.parseDouble(m.group(1))*1000),elapsed,start,m.group(5),m.group(4),phase,summary,identity),null);
         } catch(NumberFormatException invalid){return Decoded.rejected(Reason.NUMBER);}

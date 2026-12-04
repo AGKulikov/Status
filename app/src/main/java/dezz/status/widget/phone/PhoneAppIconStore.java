@@ -126,6 +126,7 @@ public final class PhoneAppIconStore {
         String iconFile = "";
         String iconType = "";
         String sourceUrl = "";
+        long iconRevision;
     }
 
     private static final class Download {
@@ -140,8 +141,25 @@ public final class PhoneAppIconStore {
         }
     }
 
+    private static final class IconSnapshot {
+        final Record owner;
+        final String fileName, type;
+        final long revision;
+
+        IconSnapshot(Record owner) {
+            this.owner = owner;
+            fileName = owner == null ? "" : owner.iconFile;
+            type = owner == null ? "" : owner.iconType;
+            revision = owner == null ? 0 : owner.iconRevision;
+        }
+    }
+
     private final Context context;
     private final PhoneIconOverrides overrides;
+    interface IconDecoder {
+        Drawable decode(File file, String type) throws Exception;
+    }
+    private final IconDecoder iconDecoder;
     private final OkHttpClient http = new OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
@@ -164,7 +182,12 @@ public final class PhoneAppIconStore {
             Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private PhoneAppIconStore(Context context) {
+        this(context, null);
+    }
+
+    PhoneAppIconStore(Context context, @Nullable IconDecoder decoder) {
         this.context = context;
+        iconDecoder = decoder == null ? this::decodeIcon : decoder;
         overrides = new PhoneIconOverrides(new File(context.getFilesDir(), PhoneIconOverrides.DIRECTORY));
         synchronized (this) {
             mergeCatalog(privateDirectory());
@@ -312,34 +335,65 @@ public final class PhoneAppIconStore {
     }
 
     @Nullable
-    public synchronized Drawable drawable(@Nullable String identifier) {
-        Record record = records.get(normalizeIdentifier(identifier));
-        File custom = customIcon(normalizeIdentifier(identifier));
-        File icon = custom != null ? custom : (record == null ? null : iconFile(record));
-        if (icon == null) return null;
+    public Drawable drawable(@Nullable String identifier) {
+        String id = normalizeIdentifier(identifier);
+        // Only copy RAM metadata here. File selection, override catalog access, reads and
+        // SVG/bitmap decoding must not hold the controller's updateName/observe monitor.
+        IconSnapshot snapshot;
+        synchronized (this) {
+            snapshot = new IconSnapshot(records.get(id));
+        }
         try {
-            if (custom == null && record != null && "svg".equals(record.iconType)) {
-                String xml = new String(readBounded(icon), StandardCharsets.UTF_8);
-                Matcher pathMatcher = PATH_DATA.matcher(xml);
-                if (!pathMatcher.find()) return null;
-                Path path = PathParser.createPathFromPathData(pathMatcher.group(1));
-                if (path == null) return null;
-                float width = 24f;
-                float height = 24f;
-                Matcher viewBox = VIEW_BOX.matcher(xml);
-                if (viewBox.find()) {
-                    width = Float.parseFloat(viewBox.group(1));
-                    height = Float.parseFloat(viewBox.group(2));
-                }
-                return new PhoneAppIconDrawable(path, width, height);
+            // Capture the fallback generation before lookup: a successful concurrent import
+            // after a failed lookup must still invalidate an automatic-image result.
+            PhoneIconOverrides.IconSelection selection = overrides.unavailableIcon();
+            try { selection = overrides.selectIcon(id); }
+            catch (IOException unavailable) {
+                // Preserve the previous automatic-cache fallback for an unreadable custom catalog.
+                Log.w(TAG, "Cannot read custom icon catalog", unavailable);
             }
-            byte[] bytes = readBounded(icon);
-            Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            return bitmap == null ? null : new BitmapDrawable(context.getResources(), bitmap);
+            boolean custom = selection.file != null && selection.file.isFile();
+            File icon = custom ? selection.file : iconFile(snapshot.fileName);
+            if (icon == null) return null;
+            long size = icon.length();
+            long modified = icon.lastModified();
+            Drawable decoded = iconDecoder.decode(icon, custom ? "png" : snapshot.type);
+            if (decoded == null || !icon.isFile() || icon.length() != size
+                    || icon.lastModified() != modified
+                    || (!custom && selection.file != null && selection.file.isFile())) return null;
+            synchronized (this) {
+                // RAM-only checks: reset/replacement cannot publish an old decoded image.
+                if (!overrides.isCurrent(selection)) return null;
+                if (!custom && (records.get(id) != snapshot.owner
+                        || snapshot.owner.iconRevision != snapshot.revision)) return null;
+                return decoded;
+            }
         } catch (Exception error) {
-            Log.w(TAG, "Could not decode cached icon " + icon, error);
+            Log.w(TAG, "Could not read cached icon", error);
             return null;
         }
+    }
+
+    @Nullable
+    private Drawable decodeIcon(File icon, String type) throws Exception {
+        if ("svg".equals(type)) {
+            String xml = new String(readBounded(icon), StandardCharsets.UTF_8);
+            Matcher pathMatcher = PATH_DATA.matcher(xml);
+            if (!pathMatcher.find()) return null;
+            Path path = PathParser.createPathFromPathData(pathMatcher.group(1));
+            if (path == null) return null;
+            float width = 24f;
+            float height = 24f;
+            Matcher viewBox = VIEW_BOX.matcher(xml);
+            if (viewBox.find()) {
+                width = Float.parseFloat(viewBox.group(1));
+                height = Float.parseFloat(viewBox.group(2));
+            }
+            return new PhoneAppIconDrawable(path, width, height);
+        }
+        byte[] bytes = readBounded(icon);
+        Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        return bitmap == null ? null : new BitmapDrawable(context.getResources(), bitmap);
     }
 
     public synchronized void promoteToExternalStorage() {
@@ -361,28 +415,33 @@ public final class PhoneAppIconStore {
             if (downloaded == null) downloaded = downloadSimpleIcon(identifier, snapshot.name);
             if (downloaded == null) downloaded = downloadAppleArtwork(identifier);
             if (downloaded == null) return;
-            synchronized (this) {
-                Record current = records.get(identifier);
-                if (current == null) return;
-                maybeMigrateLocked();
-                File directory = writableDirectory();
-                if (!directory.exists() && !directory.mkdirs()) return;
-                String fileName = sha256(identifier) + "." + downloaded.type;
-                File file = new File(directory, fileName);
-                try (FileOutputStream output = new FileOutputStream(file, false)) {
-                    output.write(downloaded.bytes);
-                    output.flush();
-                }
-                current.iconFile = fileName;
-                current.iconType = downloaded.type;
-                current.sourceUrl = downloaded.sourceUrl;
-                saveCatalogLocked();
-            }
+            saveDownloadedIcon(identifier, downloaded);
         } catch (Exception error) {
             Log.w(TAG, "Icon download failed for " + identifier, error);
         } finally {
             downloads.remove(identifier);
         }
+    }
+
+    private synchronized void saveDownloadedIcon(String identifier, Download downloaded)
+            throws Exception {
+        Record current = records.get(identifier);
+        if (current == null) return;
+        maybeMigrateLocked();
+        File directory = writableDirectory();
+        if (!directory.exists() && !directory.mkdirs()) return;
+        String fileName = sha256(identifier) + "." + downloaded.type;
+        File file = new File(directory, fileName);
+        // Invalidate readers before an in-place write, including failed partial writes.
+        current.iconRevision++;
+        try (FileOutputStream output = new FileOutputStream(file, false)) {
+            output.write(downloaded.bytes);
+            output.flush();
+        }
+        current.iconFile = fileName;
+        current.iconType = downloaded.type;
+        current.sourceUrl = downloaded.sourceUrl;
+        saveCatalogLocked();
     }
 
     @Nullable
@@ -541,7 +600,12 @@ public final class PhoneAppIconStore {
 
     @Nullable
     private File iconFile(Record record) {
-        String name = safeFileName(record.iconFile);
+        return iconFile(record.iconFile);
+    }
+
+    @Nullable
+    private File iconFile(String fileName) {
+        String name = safeFileName(fileName);
         if (name.isEmpty()) return null;
         File external = externalDirectory(false);
         if (external != null) {

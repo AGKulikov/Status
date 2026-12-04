@@ -11,11 +11,13 @@ import tempfile
 import zipfile
 
 if __package__:
-    from .navigation_startup_manifest import check_manifest, patch_manifest, verify_bridge
+    from .navigation_startup_manifest import check_manifest, patch_manifest, verify_bridge, dex_class_definitions
+    from .navigation_startup_payload import native_payload, BOUNDARY
     from .sign_natro_candidate import CERT, payload_hashes, run, sha256, signature_entry
     from .verify_kx11_navigation_pair import verify_signer, verify_zipalign
 else:
-    from navigation_startup_manifest import check_manifest, patch_manifest, verify_bridge
+    from navigation_startup_manifest import check_manifest, patch_manifest, verify_bridge, dex_class_definitions
+    from navigation_startup_payload import native_payload, BOUNDARY
     from sign_natro_candidate import CERT, payload_hashes, run, sha256, signature_entry
     from verify_kx11_navigation_pair import verify_signer, verify_zipalign
 
@@ -32,6 +34,7 @@ PREVIOUS_363_SHA = "db86f0f147acdcfd8a5cf0fc5c25ed004132174d62224f71b39ded4157fe
 PREVIOUS_364_SHA = "df5dc252b62259a95cac4af6583fee9f93c6546da000aa5e703ecb540ef3b1be"
 PREVIOUS_365_SHA = "fe7b6d7777b0d0edc99cd8aded7b22bf303a57f1b00d342685842ae0dd10a99b"
 
+PREVIOUS_366_SHA = "7bfc5aa9c988d41e0fa9502e3171b6d0d99858a2ee2c7d59c2d1cce3aadb3763"
 
 def release_options(version="3.6.3"):
     """Keep the historical 3.6.3 default; future releases require explicit review."""
@@ -61,6 +64,14 @@ def release_options(version="3.6.3"):
                     signed="Navigator-30.3.0-Natro-3.6.6-signed.apk",
                     previous_name="30.3.0 Natro 3.6.5", previous_code=739564642,
                     previous_sha=PREVIOUS_365_SHA)
+    if version == "3.6.7":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564644, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.6.7"),
+                    unsigned="Navigator-30.3.0-Natro-3.6.7-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.6.7-signed.apk",
+                    previous_name="30.3.0 Natro 3.6.6", previous_code=739564643,
+                    previous_sha=PREVIOUS_366_SHA)
     raise ValueError("Navigator release has not been reviewed: " + str(version))
 
 
@@ -145,15 +156,32 @@ def process(args):
         replacement = patch_manifest(archive.read(MANIFEST), **versions)
     bridge = (args.candidate / "classes19.dex").read_bytes()
     bridge_evidence = verify_bridge(bridge)
+    replacements = {MANIFEST: replacement, "classes19.dex": bridge}
+    native_boundary = None
+    if options["version"] == "3.6.7":
+        definitions = dex_class_definitions(bridge)
+        for required in ("Lru/natro/navigation/NavigatorStartupHooks;", "Lru/natro/navigation/NavigatorStartupSpans;"):
+            if required not in definitions:
+                raise ValueError("Navigator 3.6.7 phase ABI missing: " + required)
+        native, native_boundary = native_payload(baseline)
+        replacements.update(native)
+        for name, data in native.items():
+            expected[name] = hashlib.sha256(data).hexdigest()
+            if args.action != "stage" and (args.candidate / name).read_bytes() != data:
+                raise ValueError("Native startup DEX differs from pinned reproducible patch: " + name)
+        if args.action != "stage" and json.loads((args.candidate / BOUNDARY).read_text()) != native_boundary:
+            raise ValueError("Native startup boundary evidence differs")
     expected[MANIFEST] = hashlib.sha256(replacement).hexdigest()
     expected["classes19.dex"] = hashlib.sha256(bridge).hexdigest()
-    record.update(changedPayload=[MANIFEST, "classes19.dex"],
-                  changedEntryHashes={name: expected[name] for name in (MANIFEST, "classes19.dex")},
-                  unchangedPayloadEntries=len(expected) - 2, ciBridgeSha256=expected["classes19.dex"],
+    record.update(changedPayload=list(replacements),
+                  changedEntryHashes={name: expected[name] for name in replacements},
+                  unchangedPayloadEntries=len(expected) - len(replacements), ciBridgeSha256=expected["classes19.dex"],
                   manifestSemanticsOnlyVersionAndFactoryChanged=True,
                   manifestSemanticChanges=["manifest.android:versionCode", "manifest.android:versionName",
                                            "application.android:appComponentFactory"],
                   providersComponentsPermissionsUnchanged=True, **bridge_evidence)
+    if native_boundary is not None:
+        record["nativeStartupBoundary"] = native_boundary
     candidate = args.candidate
     unsigned = candidate / unsigned_name
     if args.action == "stage":
@@ -169,7 +197,7 @@ def process(args):
                 dst.comment = src.comment
                 for entry in src.infolist():
                     if not signature_entry(entry.filename):
-                        dst.writestr(copy.copy(entry), {MANIFEST: replacement, "classes19.dex": bridge}.get(entry.filename, src.read(entry)))
+                        dst.writestr(copy.copy(entry), replacements.get(entry.filename, src.read(entry)))
             staged = work / unsigned_name
             run(align, "-f", "-P", "16", "4", raw, staged)
             verify_zipalign(align, staged)
@@ -177,7 +205,14 @@ def process(args):
             check_payload(staged, expected)
             record.update(unsignedFile=unsigned_name, unsignedSha256=sha256(staged))
             save_json(work / METADATA, record)
-            publish([staged, work / METADATA], candidate)
+            files = [staged, work / METADATA]
+            if native_boundary is not None:
+                save_json(work / BOUNDARY, native_boundary)
+                files.append(work / BOUNDARY)
+                for name, data in native.items():
+                    (work / name).write_bytes(data)
+                    files.append(work / name)
+            publish(files, candidate)
         return record
 
     record.update(unsignedFile=unsigned_name, unsignedSha256=sha256(unsigned))
@@ -228,9 +263,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned previous signed APK, required for every 3.6.4/3.6.5/3.6.6 action")
+                             help="Pinned previous signed APK, required for every 3.6.4–3.6.7 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

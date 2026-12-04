@@ -32,7 +32,8 @@ Privacy filter сохранён. Настройки, wire, transport policy и �
 
 ## Рабочая ветка
 
-`release/natro-3.6.6`. [Состав и результаты](docs/tasks/2026-12-03-ancs-nav-sprut-366.md).
+`release/natro-3.6.7` — [доработки после новых логов](docs/tasks/2026-12-04-improvements-367.md), кандидат пока не выпущен.
+Опубликованная3.6.6: [состав и результаты](docs/tasks/2026-12-03-ancs-nav-sprut-366.md).
 Опубликованный runtime закреплён tag `natro-v3.6.6`; последующие docs/CI commits
 не меняют исходники выданных APK. [Предыдущий выпуск3.6.5](docs/releases/3.6.5/README_RU.md)
 и отрицательный первый CI3.6.6 сохранены как история.

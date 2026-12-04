@@ -26,6 +26,7 @@ final class NavigatorStartupTrace {
     private boolean closed;
     private String component = "none";
     private final List<String> retained = new ArrayList<>();
+    private final NavigatorStartupSpans spans = new NavigatorStartupSpans();
 
     NavigatorStartupTrace(long started, String role, int pid) {
         this.started = started; this.role = role; this.pid = pid;
@@ -38,6 +39,11 @@ final class NavigatorStartupTrace {
         return null;
     }
     synchronized boolean active(long now) { return !closed && now - started < LIFETIME_MS; }
+    synchronized void span(long now, int slot, int event) {
+        if (!active(now)) return;
+        if (event == 0) spans.begin(slot, now - started);
+        else if (event == 1 || event == 2) spans.end(slot, now - started, event == 2);
+    }
     synchronized long nextSampleAt() {
         return started + (sample < SAMPLE_AT_MS.length ? SAMPLE_AT_MS[sample] : LIFETIME_MS);
     }
@@ -99,11 +105,12 @@ final class NavigatorStartupTrace {
     }
     private String line(long now, long uptime, String phase, int count, String stack, boolean truncated,
                         boolean marker) {
-        String result = "v=1;mod=3.6.6;role=" + role + ";pid=" + pid + ";elapsed=" + now
+        String result = "v=1;mod=3.6.7;role=" + role + ";pid=" + pid + ";elapsed=" + now
                 + ";uptime=" + uptime + ";start=" + started + ";seq=" + (++sequence)
                 + ";phase=" + phase + ";component=" + component + ";sample=" + sample
                 + ";count=" + count + ";truncated=" + (truncated ? 1 : 0)
-                + ";dropped=" + dropped + ";provider_dropped=" + providerDropped + ";frames=" + stack;
+                + ";dropped=" + dropped + ";provider_dropped=" + providerDropped
+                + ";spans=" + spans.wire(now - started) + ";frames=" + stack;
         int limit = closed ? MAX_BYTES : MAX_BYTES - MAX_TERMINAL_BYTES;
         int slot = marker ? milestone(phase) & reservedMilestones & ~milestones : 0;
         int reserved = Integer.bitCount(reservedMilestones & ~(milestones | slot)) * MILESTONE_BYTES;

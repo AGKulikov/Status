@@ -25,6 +25,16 @@ public final class PhoneIconOverrides {
     }
     private final File directory;
     private Map<String, Entry> entries;
+    // RAM-only publication identity. A failed write never invalidates the active selection.
+    private volatile Object iconGeneration = new Object();
+
+    static final class IconSelection {
+        final File file;
+        final Object generation;
+        IconSelection(File file, Object generation) {
+            this.file = file; this.generation = generation;
+        }
+    }
 
     public PhoneIconOverrides(File directory) { this.directory = directory; }
 
@@ -39,6 +49,23 @@ public final class PhoneIconOverrides {
         if (entry == null || entry.file.isEmpty()) return null;
         File file = new File(directory, entry.file);
         return file.isFile() ? file : null;
+    }
+
+    /** No file read/stat is performed while the caller holds the automatic catalog monitor. */
+    synchronized IconSelection selectIcon(String identifier) throws IOException {
+        load();
+        Entry entry = entries.get(identifier);
+        return new IconSelection(entry == null || entry.file.isEmpty()
+                ? null : new File(directory, entry.file), iconGeneration);
+    }
+
+    /** Nonblocking validation: never waits for a concurrent custom-image write/fsync. */
+    boolean isCurrent(IconSelection selection) {
+        return selection.generation == iconGeneration;
+    }
+
+    IconSelection unavailableIcon() {
+        return new IconSelection(null, iconGeneration);
     }
 
     /** png is validated/normalized by the Android importer before this transaction. */
@@ -112,6 +139,7 @@ public final class PhoneIconOverrides {
             Files.move(temp.toPath(), new File(directory, "catalog.json").toPath(),
                     StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             entries = next;
+            iconGeneration = new Object();
         } catch (IOException error) { throw error; }
         catch (Exception error) { throw new IOException("Не удалось сохранить каталог иконок", error); }
         finally { temp.delete(); }

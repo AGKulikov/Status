@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "c4d3ffc121a0a69ba21094abe2987f889926505c",
-  "scope": "3.6.5 storage review in FULL_BACKUP_CONTRACT_RU.md: migration ceiling398, maneuver-consumer retained in existing journal and passive HUD diagnostics. Three changed owners reviewed; roots/settings/defaults/adapters unchanged. Static inventory is not FIELD backup/restore proof.",
+  "scope": "3.6.7 reviewed storage changes in FULL_BACKUP_CONTRACT_RU.md: migration ceiling400; icon read/decode outside shared monitor with RAM publication checks; bounded asynchronous Sprut cache with AtomicFile/drain/abort/seal. Exactly five existing owners reviewed; roots/settings/defaults/adapters unchanged. Static inventory is not full runtime or FIELD backup/restore proof.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "65e10e26c80243c24d2fd36cd3e1c8ea463d3fad8c2efe8c1bfab1cea71961c8",
+      "sha256": "34b8cb6aaae9be1ece003a565b883fe402fafb671c31a4de45af250d799cefd2",
       "access_kinds": [
         "files"
       ]
@@ -394,7 +394,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupMaintenance.java": {
-      "sha256": "ddcfc67d800ed6d7cd4c35e759fbd09457f5d8a7fbb40f9f3418958083e34c46",
+      "sha256": "1415e696a515c4330c03eae0be54d94133592eaa7bca8269411c3ed361b31d5d",
       "access_kinds": [
         "files",
         "preferences"
@@ -596,7 +596,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneAppIconStore.java": {
-      "sha256": "07f0318bd6af98811f11901b5f43737363c4bef1f0b77e4782a4724ec3ee01cb",
+      "sha256": "f5c44cf3366cf485f063ba6e4172f5cb970a9b36b86b2a5285f5594623939c7f",
       "access_kinds": [
         "files"
       ]
@@ -614,7 +614,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneIconOverrides.java": {
-      "sha256": "3d5f91d859d2bcff28a8817e32f867a4dbc55544a9efec841b08d967f9a13bf0",
+      "sha256": "5985020e9af3fce5b485d34f5386247a79e9259dede2ac9461fd3dbed2b0932a",
       "access_kinds": [
         "files"
       ]
@@ -712,7 +712,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/sprut/SprutHubCatalogStore.java": {
-      "sha256": "1946130b2fbbafe4bf300bc56d9b5d0b7bec141145b5edf2b335a93ce7c6494c",
+      "sha256": "d134c1dbde39d9d518784d9b1d45a619623ba3cd4c9d0eca3dcb450ec1ba7946",
       "access_kinds": [
         "files"
       ]

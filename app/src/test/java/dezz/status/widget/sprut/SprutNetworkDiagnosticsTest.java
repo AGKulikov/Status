@@ -7,6 +7,44 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.Assert.*;
 
 public final class SprutNetworkDiagnosticsTest {
+    @Test public void lateOldGenerationCannotReplaceTheNewObserversCorrelation() {
+        Object current = new Object();
+        SprutNetworkDiagnostics d = new SprutNetworkDiagnostics(() -> reading(current, 1), () -> 10L);
+        d.event(8, SprutNetworkDiagnostics.Event.AVAILABLE, reading(current, 1));
+        assertEquals("stage=stale_network_event",
+                d.event(7, SprutNetworkDiagnostics.Event.LOST, reading(new Object(), -1)));
+        String sample = d.sample();
+        assertTrue(sample.contains("network_observer_generation=8"));
+        assertTrue(sample.contains("default_event_seq=1"));
+        assertTrue(sample.contains("default_event=available"));
+        assertTrue(sample.contains("event_matches_sampled_default=1"));
+    }
+
+    @Test public void defaultCallbacksCorrelateWithDnsSamplesWithoutInventingSampledRouteChanges() {
+        AtomicLong clock = new AtomicLong(100);
+        Object wifi = new Object() { public String toString() { throw new AssertionError("private id"); } };
+        Object ethernet = new Object() { public String toString() { throw new AssertionError("private id"); } };
+        SprutNetworkDiagnostics.Reading[] current = {reading(wifi, 1)};
+        SprutNetworkDiagnostics d = new SprutNetworkDiagnostics(() -> current[0], clock::get);
+        assertTrue(d.sample().contains("default_event_seq=0"));
+        String event = d.event(7, SprutNetworkDiagnostics.Event.LOST, reading(wifi, -1));
+        assertTrue(event.contains("event=lost"));
+        assertTrue(event.contains("event_network_seq=1"));
+        clock.set(150);
+        d.event(7, SprutNetworkDiagnostics.Event.AVAILABLE, reading(ethernet, -1));
+        clock.set(175);
+        String sample = d.sample();
+        assertTrue(sample.contains("default_network_seq=1"));
+        assertTrue(sample.contains("default_event_seq=2"));
+        assertTrue(sample.contains("network_observer_generation=7"));
+        assertTrue(sample.contains("default_event_age_ms=25"));
+        assertTrue(sample.contains("event_matches_sampled_default=0"));
+        current[0] = reading(ethernet, 1);
+        sample = d.sample();
+        assertTrue(sample.contains("default_network_seq=2"));
+        assertTrue(sample.contains("event_matches_sampled_default=1"));
+    }
+
     @Test public void separatesWifiHintsFromSampledDefaultRouteAndHidesIdentity() {
         AtomicLong clock = new AtomicLong(10);
         Object identity = new Object() {

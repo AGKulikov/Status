@@ -1405,3 +1405,45 @@ KDF cache scope, архивирование прежних diagnostics и restor
 остальные restore/storage регрессии общего набора. Source `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`;
 [доказательства](../releases/3.6.6/ci-verification.json). Статический review и CI
 не заменяют полный FIELD backup/restore на KX11, он остаётся OPEN.
+
+### 04.12.2026 — 3.6.7: чтение иконок, очередь Sprut и граница400
+
+Root и независимый reviewer рассмотрели пять изменённых владельцев хранения:
+BackupDefaultsMigration, BackupMaintenance, PhoneAppIconStore, PhoneIconOverrides,
+SprutHubCatalogStore, а также новые SprutCatalogPersistence/SprutCatalogSnapshot.
+Граница совместимости расширена до335…399→400 без изменения materialize,
+ключей, типов, effective defaults или политики неизвестных значений. Новая
+регрессия проверяет сохранение значений для всех этих версий, same400 и отказ
+для334/401 без изменения существующего XML; старые проверки сохранены.
+
+PhoneAppIconStore читает и декодирует иконку вне общего monitor; перед возвратом
+проверяет владельца записи, RAM revision и generation пользовательских иконок.
+Revision меняется до записи автоматической иконки, включая неудачную запись;
+generation overrides — после успешного атомарного сохранения каталога. Неуспех
+чтения custom catalog сохраняет прежний automatic fallback. Форматы каталогов,
+private/external paths, синхронное первое сохранение, имена и правила restore
+прежние. Новый writer для иконок не введён.
+
+Sprut сохраняет тот же DE spruthub_catalog_v1.json/schema1, но сериализация и
+AtomicFile идут в одном фоновом writer после публикации ONLINE. Очередь ограничена
+одной активной и одной заменяемой заявкой; session/revision отменяют непринятые
+устаревшие записи. Принятие записи проверяется под FILE_LOCK перед startWrite;
+начатая транзакция завершается целиком при обычном disconnect. Новая запись
+следует за ней, а clear/restore ждут drain. После finishWrite файл не удаляется
+из-за смены session: это потеряло бы и предыдущий целый кэш.
+
+BackupMaintenance сначала замораживает и опустошает Sprut writer, затем выполняет
+прежние preference flush. Отказ на последующих этапах снимает freeze и сохраняет
+пригодность текущей session; seal выполняется только после успешных flush перед
+завершением процесса. Новая session, созданная во время freeze, тоже пригодна
+после abort; seal/clear её инвалидируют. Timeout/ошибка persistence не выдаются
+за полный снимок. Clear использует тот же drain и не допускает позднего возврата
+старого файла. Сохранённые показания по-прежнему не считаются свежими.
+
+Новых persistent roots, settings/defaults, adapters или исключений из автоматического
+включения нет. BackupStorage продолжает включать прежние phone CE/shared и Sprut DE
+пути. Новые DTO/очередь/счётчики диагностики находятся в RAM. После окончательного
+source review обновлены только эти пять fingerprints:101owner PASS, без новых/удалённых.
+Независимые проверки очереди Sprut выполнены; Android migration/AtomicFile/controller
+регрессии ожидают общего CI3.6.7. Статический inventory и эти тесты не подтверждают
+полный архив, отключение питания или FIELD restore на KX11 — они остаются OPEN.

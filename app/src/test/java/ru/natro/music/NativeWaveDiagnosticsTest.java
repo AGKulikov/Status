@@ -45,4 +45,20 @@ public class NativeWaveDiagnosticsTest {
   assertNull(NativeWaveDiagnostics.nativeLog("ACCOUNT","secret",null));
   assertNull(NativeWaveDiagnostics.nativeLog("WaveProlongationOperation","https://private",null));
  }
+ @Test public void nativeCompletedMessageCanCarryFailureAndNeverProvesOnline(){
+  String result=NativeWaveDiagnostics.nativeLog("WaveProlongationOperation",
+      "Online session creation is completed",new java.net.UnknownHostException("private-host"));
+  assertEquals("event=ONLINE_CREATION_RETURNED reason=NATIVE_RESULT_UNCLASSIFIED error_kind=DNS",result);
+  assertFalse(result.contains("ONLINE_RESULT_SELECTED"));
+  assertEquals("event=ONLINE_CREATION_RESULT reason=UNKNOWN_RESULT",NativeWaveDiagnostics.creationResult(new Object()));
+ }
+ @Test public void scheduledOfflineRaceAndOnlineFailureRemainDifferentReasons(){
+  assertTrue(NativeWaveDiagnostics.nativeLog("WaveProlongationOperation",
+      "Offline session creation is finished successfully, cancel online session creation",null)
+      .startsWith("event=OFFLINE_CREATION_SELECTED reason=OFFLINE_WON_RACE"));
+  assertTrue(NativeWaveDiagnostics.nativeLog("WaveProlongationOperation",
+      "Online session creation is failed, fallback to offline session creation",null)
+      .startsWith("event=OFFLINE_CREATION_FALLBACK reason=ONLINE_CREATION_FAILED"));
+  assertEquals("event=NATIVE_SERVICE_AVAILABILITY reason=UNKNOWN",NativeWaveDiagnostics.availability("FULL"));
+ }
 }

@@ -18,12 +18,16 @@ public class NavigatorStartupReplayIntegrationTest {
         Method sample=method(type,"sample",long.class,long.class,StackTraceElement[].class);
         Method replay=method(type,"replay",long.class);
         Method finish=method(type,"finish",long.class,long.class,String.class);
+        Method span=method(type,"span",long.class,int.class,int.class);
+        span.invoke(producer,0L,0,0);
         List<String> wire=new ArrayList<>();int uniqueBytes=0;
         // Every initial provider record is lost to logcat rotation before the reader starts.
         for(int i=0;i<500;i++) {
             String record=(String)marker.invoke(producer,1L,1L,"provider_enter","example.Provider"+i);
             if(record!=null)uniqueBytes+=record.length();
         }
+        span.invoke(producer,50L,1,0);span.invoke(producer,500L,1,1);
+        span.invoke(producer,900L,0,1);span.invoke(producer,950L,2,0);
         String[] phases={"activity_enter","activity_constructed","main_checkpoint"};
         for(String phase:phases) {
             String record=(String)marker.invoke(producer,1000L,1000L,phase,"example.MapActivity");
@@ -31,6 +35,7 @@ public class NavigatorStartupReplayIntegrationTest {
         }
         StackTraceElement[] stack={new StackTraceElement("example.Provider","onCreate",null,9)};
         for(long at:new long[]{2000,5000,8000,12000,18000}) {
+            if(at==5000)span.invoke(producer,3500L,2,1);
             String record=(String)sample.invoke(producer,at,at,stack);
             assertNotNull(record);uniqueBytes+=record.length();
             if(at>=7000)wire.add(record);
@@ -46,7 +51,7 @@ public class NavigatorStartupReplayIntegrationTest {
 
         NavigatorStartupDeduplicator dedup=new NavigatorStartupDeduplicator();
         NavigatorStartupCaptureBudget budget=new NavigatorStartupCaptureBudget(7000);
-        int stacks=0,terminals=0,duplicates=0,milestones=0;
+        int stacks=0,terminals=0,duplicates=0,milestones=0,completedTimings=0,runningTimings=0;
         for(String record:wire) {
             // Wall clock has changed after the early events. It is delivery time, not source age.
             NavigatorStartupEvent event=NavigatorStartupEvent.parse("1.000 71 71 I NatroNavStartup: "+record);
@@ -56,10 +61,13 @@ public class NavigatorStartupReplayIntegrationTest {
             if(event.phase.equals("main_stack"))stacks++;
             if(event.phase.equals("watch_complete"))terminals++;
             for(String phase:phases)if(event.phase.equals(phase))milestones++;
-            assertTrue(event.summary.contains("module=3.6.6"));
+            assertTrue(event.summary.contains("module=3.6.7"));
             assertFalse(event.summary.contains("producer_provider_dropped=unknown"));
+            if(event.summary.contains("map_create_duration_ms=2550"))completedTimings++;
+            if(event.summary.contains("map_create_state=running"))runningTimings++;
         }
         assertEquals(5,stacks);assertEquals(1,terminals);assertEquals(3,milestones);assertTrue(duplicates>0);
+        assertTrue(completedTimings>0);assertTrue(runningTimings>0);
     }
     private static Method method(Class<?> type,String name,Class<?>... parameters)throws Exception {
         Method value=type.getDeclaredMethod(name,parameters);value.setAccessible(true);return value;

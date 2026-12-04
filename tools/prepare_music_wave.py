@@ -4,10 +4,11 @@ import argparse, hashlib, json, os, struct, subprocess, zipfile
 from pathlib import Path
 from patch_music_manifest import chunks
 BASE='61be448f22cf3852a4a0ea12452b0e07adec60337dde5b8c1d423d459f1bbe9e'
-def identity(data):
-    old='2026.10.2 #169gpr Natro 3'.encode('utf-16le')
+def identity(data, previous=3, target=4):
+    if (previous,target) not in ((3,4),(4,5)):raise ValueError("Unreviewed Music version transition")
+    old=('2026.10.2 #169gpr Natro '+str(previous)).encode('utf-16le')
     if data.count(old)!=1:raise ValueError('Unexpected manifest identity')
-    data=data.replace(old,'2026.10.2 #169gpr Natro 4'.encode('utf-16le'))
+    data=data.replace(old,('2026.10.2 #169gpr Natro '+str(target)).encode('utf-16le'))
     pool=list(chunks(data))[0][1]
     count,styles,flags,start,style_start=struct.unpack_from('<5I',pool,8)
     if styles or flags or style_start:raise ValueError('Unexpected pool')
@@ -22,8 +23,8 @@ def identity(data):
             for i in range(a_count):
                 pos=16+a_start+i*a_size
                 if strings[struct.unpack_from('<I',b,pos+4)[0]]=='versionCode':
-                    if struct.unpack_from('<I',b,pos+16)[0]!=24026524:raise ValueError('Wrong previous code')
-                    struct.pack_into('<I',b,pos+16,24026525);found+=1
+                    if struct.unpack_from('<I',b,pos+16)[0]!=24026521+previous:raise ValueError('Wrong previous code')
+                    struct.pack_into('<I',b,pos+16,24026521+target);found+=1
             part=bytes(b)
         result.append(part)
     if found!=1:raise ValueError('Missing version')

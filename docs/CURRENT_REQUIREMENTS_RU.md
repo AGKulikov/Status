@@ -178,3 +178,19 @@ Music дважды сообщает passive-session offline; PLAYING не озн
 на3.6.5 вопреки опубликованному03.12 итогу3.6.6 ниже; приведены в соответствие
 с протоколом3.6.6. Исторические блоки сохранены. Новых правил, runtime/APK,
 канонических ID и закрытий аппаратных gates нет.
+
+### 04.12.2026 — продолжить доработки3.6.7
+
+Пользователь поручил все пункты [FIELD366](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md).
+[План до реализации](tasks/2026-12-04-improvements-367.md): ANCS monitor,
+Sprut cache/network, NAV phase evidence, cluster CARD и Music native review.
+Рабочая ветка release/natro-3.6.7; SOURCE/TEST/APK/PUBLISH нового кандидата OPEN,
+опубликована3.6.6. Права/подпись/guards/данные и аппаратные gates прежние.
+
+Кандидат включает Music5/code24026526 вместе с парой3.6.7: source review
+подтвердил несколько native причин одного прежнего offline-события. Новые записи
+различают availability/result/race/fallback, не меняя очереди и PLAY. ANCS
+сужает monitor, Sprut переносит cache после ONLINE; NAV измеряет реальные
+inclusive фазы, CARD уточняет наличие элемента и обход layout. Подробности и
+границы — в профильных checkpoints общего плана. Эти SOURCE доработки пока
+не являются выданным APK и не закрывают прежние FIELD отказы.

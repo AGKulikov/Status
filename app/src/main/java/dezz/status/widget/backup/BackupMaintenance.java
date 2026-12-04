@@ -64,10 +64,12 @@ public final class BackupMaintenance implements AutoCloseable {
                         try {
                             JSONObject leaseState=new JSONObject(new String(BackupFiles.read(lease,4096),StandardCharsets.UTF_8));
                             if(!leaseState.getString("token").equals(intent.getStringExtra("token")))throw new IOException("Invalid maintenance token");
-                            try(AutoCloseable runtime=dezz.status.widget.media.RuntimePreferenceWriter.freezeForBackup()){
+                            try(dezz.status.widget.sprut.SprutHubCatalogStore.BackupFreeze sprut=dezz.status.widget.sprut.SprutHubCatalogStore.freezeForBackup();
+                                AutoCloseable runtime=dezz.status.widget.media.RuntimePreferenceWriter.freezeForBackup()){
                               dezz.status.widget.RuntimeSnapshotPreferences.flushForBackup();
                               try(AutoCloseable writes=BackupPreferences.freezeAndFlush()){
                                 flushPreferences(receiverContext);
+                                sprut.sealForProcessExit();
                                 result.setResultCode(android.app.Activity.RESULT_OK);result.finish();
                                 android.os.Process.killProcess(android.os.Process.myPid());
                               }

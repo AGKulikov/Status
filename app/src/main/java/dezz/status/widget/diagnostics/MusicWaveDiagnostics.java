@@ -23,18 +23,20 @@ public final class MusicWaveDiagnostics {
     private static int rateCount;
     private static final Pattern PAYLOAD=Pattern.compile(
         "v=1 pid=[0-9]+ elapsed=[0-9]+ seq=[0-9]+( wall=[0-9]+)? event="
-        + "(OFFLINEWAVE_START|OFFLINEWAVE_PREFETCH_TRIGGER|OFFLINEWAVE_ERROR|ONLINE_RETRY_FAILED|ONLINE_RESULT_SELECTED|ONLINE_MIGRATION_STARTED|OFFLINE_FALLBACK|ONLINE_WAIT|PREFETCH_PROBE_FAILED)"
-        + " reason=(UNKNOWN|UNSPECIFIED_NATIVE_ERROR|Prolongation|SkipToOffline|CreateQueueWithSeeds|CreateQueueWithPassiveSession|LOW_RATIO|PREFETCH_FAILED|ABOVE_THRESHOLD|OFFLINE_UNAVAILABLE|RECOMMENDER_ERROR|TIMEOUT|KEEP_OFFLINE_RESULT|ONLINE_PROLONGATION_COMPLETED|ONLINE_SESSION_AVAILABLE|ONLINE_PROLONGATION_FAILED|OFFLINE_PROLONGATION_FAILED)"
+        + "(OFFLINEWAVE_START|OFFLINEWAVE_PREFETCH_TRIGGER|OFFLINEWAVE_ERROR|ONLINE_RETRY_FAILED|ONLINE_RESULT_SELECTED|ONLINE_MIGRATION_STARTED|OFFLINE_FALLBACK|ONLINE_WAIT|PREFETCH_PROBE_FAILED|NATIVE_SERVICE_AVAILABILITY|ONLINE_CREATION_RESULT|OFFLINE_CREATION_SCHEDULED|OFFLINE_CREATION_STARTED|OFFLINE_CREATION_SELECTED|ONLINE_CREATION_WAIT|OFFLINE_CREATION_FALLBACK|ONLINE_CREATION_RETURNED|OFFLINE_INTERIM_RESULT|OFFLINE_PROLONGATION_SELECTED)"
+        + " reason=(UNKNOWN|UNSPECIFIED_NATIVE_ERROR|Prolongation|SkipToOffline|CreateQueueWithSeeds|CreateQueueWithPassiveSession|LOW_RATIO|PREFETCH_FAILED|ABOVE_THRESHOLD|OFFLINE_UNAVAILABLE|RECOMMENDER_ERROR|TIMEOUT|KEEP_OFFLINE_RESULT|ONLINE_PROLONGATION_COMPLETED|ONLINE_SESSION_AVAILABLE|ONLINE_PROLONGATION_FAILED|OFFLINE_PROLONGATION_FAILED|OUTAGE|WITHOUT_RECOMMENDATIONS|FULL|QUEUE_RESULT|FAILURE_RESULT|ALTERNATIVE_RESULT|UNKNOWN_RESULT|NATIVE_DELAY|NATIVE_DELAY_ELAPSED|OFFLINE_WON_RACE|OFFLINE_CREATION_FAILED|ONLINE_CREATION_FAILED|NATIVE_RESULT_UNCLASSIFIED|ONLINE_CONTINUES)"
         + "( decision=(SWITCHED|KEPT_ONLINE|UNKNOWN))?"
         + "( thresholdType=(RATIO|PREFETCHED_DURATION_MS|UNKNOWN))?"
         + "( (prefetchRatio|threshold|offlineBatchWaitMs)=[0-9]+)*"
-        + "( error_kind=(UNKNOWN|DNS|TIMEOUT|CONNECT|TLS|CANCELLED))?");
+        + "( error_kind=(UNKNOWN|DNS|TIMEOUT|CONNECT|TLS|CANCELLED))?"
+        + "( source_dropped=[0-9]+)?");
     private MusicWaveDiagnostics() {}
     public static void initialize(Context owner){context=owner.getApplicationContext();}
     public static String state(){return "state="+status+", running="+running.get()+", captured="+captured
             +", rate_dropped="+dropped+", last_native_elapsed_ms="+lastNativeElapsed
             +", scope=native_music_hooks, tail_lines=2000, rate_limit=native_pid_second, ring_rotation_loss_possible=true"
-            +", transport=logcat_not_authenticated, no_events_is_not_online=true";}
+            +", transport=logcat_not_authenticated, no_events_is_not_online=true"
+            +", creation_result_is_not_playback=true, native_service_availability_is_not_network_validation=true";}
     static synchronized void disabled(){generation.incrementAndGet();Process owner=process;if(owner!=null)owner.destroy();status="debug_disabled";}
     static void poll(){
         Context owner=context;

@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class NativeWaveDiagnostics {
     private static final AtomicLong sequence=new AtomicLong();
     private static volatile Field groupedName, groupedData;
+    private static long window=-1, suppressed;
+    private static int windowCount;
     private NativeWaveDiagnostics() {}
     public static void onTelemetry(String event, Map<?,?> data) {
         try { String text=telemetry(event,data); if(text!=null) emit(text); } catch(Throwable ignored) { }
@@ -75,6 +77,24 @@ public final class NativeWaveDiagnostics {
                     event="event=OFFLINE_FALLBACK reason=ONLINE_PROLONGATION_FAILED";
                 else if("Offline prolongation is failed, wait for online prolongation".equals(message))
                     event="event=ONLINE_WAIT reason=OFFLINE_PROLONGATION_FAILED";
+                else if("Offline session creation is scheduled".equals(message))
+                    event="event=OFFLINE_CREATION_SCHEDULED reason=NATIVE_DELAY";
+                else if("Offline session creation is launched".equals(message))
+                    event="event=OFFLINE_CREATION_STARTED reason=NATIVE_DELAY_ELAPSED";
+                else if("Offline session creation is finished successfully, cancel online session creation".equals(message))
+                    event="event=OFFLINE_CREATION_SELECTED reason=OFFLINE_WON_RACE";
+                else if("Offline session creation is failed, wait for online session creation".equals(message))
+                    event="event=ONLINE_CREATION_WAIT reason=OFFLINE_CREATION_FAILED";
+                else if("Online session creation is failed, fallback to offline session creation".equals(message))
+                    event="event=OFFLINE_CREATION_FALLBACK reason=ONLINE_CREATION_FAILED";
+                // This native message is also reached by an error result when fallback is
+                // unavailable. Only the typed result hook below can classify the result.
+                else if("Online session creation is completed".equals(message))
+                    event="event=ONLINE_CREATION_RETURNED reason=NATIVE_RESULT_UNCLASSIFIED";
+                else if("Apply interim offline prolongation and continue online prolongation".equals(message))
+                    event="event=OFFLINE_INTERIM_RESULT reason=ONLINE_CONTINUES";
+                else if("Offline prolongation is finished successfully, cancel online prolongation".equals(message))
+                    event="event=OFFLINE_PROLONGATION_SELECTED reason=OFFLINE_WON_RACE";
             } else if("OfflineWavePrefetchTrigger".equals(tag)) {
                 if("canStartOfflineWave failed".equals(message))
                     event="event=PREFETCH_PROBE_FAILED reason=RECOMMENDER_ERROR";
@@ -82,6 +102,33 @@ public final class NativeWaveDiagnostics {
                     event="event=PREFETCH_PROBE_FAILED reason=TIMEOUT";
             }
             return event==null?null:event+" error_kind="+errorKind(failure);
+    }
+    /** qlx.g reads this native service-availability value before its offline-only gate.
+     * It is not Android network validation, a request result, or a playback state. */
+    public static void onAvailability(Object value) {
+        try { emit(availability(value)); } catch(Throwable ignored) { }
+    }
+    static String availability(Object value) {
+        String state="UNKNOWN";
+        if(value instanceof Enum && "as8".equals(value.getClass().getName()))
+            state=allowed(((Enum<?>)value).name(),"OUTAGE|WITHOUT_RECOMMENDATIONS|FULL");
+        return "event=NATIVE_SERVICE_AVAILABILITY reason="+state;
+    }
+    /** The completed native online-creation result, before fallback/race selection.
+     * A successful result still does not prove that the queue was selected or played. */
+    public static void onCreationResult(Object value) {
+        try { emit(creationResult(value)); } catch(Throwable ignored) { }
+    }
+    static String creationResult(Object value) {
+        String reason="UNKNOWN_RESULT";
+        if(value!=null) {
+            String type=value.getClass().getName();
+            if("qox".equals(type))reason="QUEUE_RESULT";
+            else if("kox".equals(type) || "mox".equals(type))reason="FAILURE_RESULT";
+            else if("oox".equals(type))reason="ALTERNATIVE_RESULT";
+        }
+        // No field, toString, Throwable message, session/track ID or collection is read.
+        return "event=ONLINE_CREATION_RESULT reason="+reason;
     }
     static String errorKind(Throwable failure) {
         for(int i=0;failure!=null && i<5;i++) {
@@ -95,7 +142,17 @@ public final class NativeWaveDiagnostics {
         return "UNKNOWN";
     }
     private static synchronized void emit(String text) {
-        Log.i("NatroMusicWave","v=1 pid="+Process.myPid()+" elapsed="+SystemClock.elapsedRealtime()
-                +" seq="+sequence.incrementAndGet()+" wall="+System.currentTimeMillis()+" "+text);
+        long now=SystemClock.elapsedRealtime(), seq=sequence.incrementAndGet();
+        if(!permit(now))return;
+        long dropped=suppressed;suppressed=0;
+        Log.i("NatroMusicWave","v=1 pid="+Process.myPid()+" elapsed="+now
+                +" seq="+seq+" wall="+System.currentTimeMillis()+" "+text+" source_dropped="+dropped);
+    }
+    private static boolean permit(long elapsed) {
+        long next=elapsed/1000;
+        if(next!=window){window=next;windowCount=0;}
+        if(windowCount<20){windowCount++;return true;}
+        if(suppressed<Long.MAX_VALUE)suppressed++;
+        return false;
     }
 }

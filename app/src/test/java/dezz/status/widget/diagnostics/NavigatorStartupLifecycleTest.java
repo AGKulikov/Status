@@ -19,7 +19,7 @@ public class NavigatorStartupLifecycleTest {
         DiagnosticJournal.initializeEarly(context);DiagnosticJournal.initialize(context,true);
         MainThreadWatchdog.setEnabled(false);DiagnosticJournal.clear();
         Field generation=SystemProcessDiagnostics.class.getDeclaredField("generation");generation.setAccessible(true);
-        String valid="1.000 71 71 I NatroNavStartup: v=1;mod=3.6.6;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_stack;component=example.Provider;sample=1;count=1;truncated=0;dropped=0;provider_dropped=0;frames=example.Provider.onCreate:9";
+        String valid="1.000 71 71 I NatroNavStartup: v=1;mod=3.6.7;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_stack;component=example.Provider;sample=1;count=1;truncated=0;dropped=0;provider_dropped=0;spans=2:100:5000|2:500:1500|1:7000:0;frames=example.Provider.onCreate:9";
         String clockInvalid=valid.replace("uptime=9900","uptime=10001");
         long stale=generation.getLong(null);
         try {
@@ -56,6 +56,15 @@ public class NavigatorStartupLifecycleTest {
                 }
             }
             assertEquals(1,clockRows);assertEquals(1,acceptedRows);
+            java.io.File exported=DiagnosticJournal.copyForExport(context);
+            assertNotNull(exported);
+            String exportedText=new String(java.nio.file.Files.readAllBytes(exported.toPath()),java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(exportedText,exportedText.contains("application_create_duration_ms=4900"));
+            assertTrue(exportedText,exportedText.contains("native_runtime_init_duration_ms=1000"));
+            assertTrue(exportedText,exportedText.contains("map_create_duration_ms=unknown"));
+            assertTrue(exportedText,exportedText.contains("timing_scope=first_main_call_inclusive"));
+            assertFalse(exportedText.contains("secret@example.org"));
+            exported.delete();
             String snapshot=SystemProcessDiagnostics.state();
             assertTrue(snapshot.contains("clock_order:600"));
             assertTrue(snapshot.contains("format:1"));
@@ -64,12 +73,16 @@ public class NavigatorStartupLifecycleTest {
         } finally {DiagnosticJournal.setEnabled(context,false);}
     }
     @Test public void contextMetadataSurvivesActualPrivacyFilterWithoutExemptingLongTokens() {
-        NavigatorStartupEvent event=NavigatorStartupEvent.parse("1.000 71 71 I NatroNavStartup: v=1;mod=3.6.6;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_checkpoint;component=example.Provider;sample=0;count=0;truncated=0;dropped=0;provider_dropped=0;frames=none");
+        NavigatorStartupEvent event=NavigatorStartupEvent.parse("1.000 71 71 I NatroNavStartup: v=1;mod=3.6.7;role=main;pid=71;elapsed=10000;uptime=9900;start=2000;seq=3;phase=main_checkpoint;component=example.Provider;sample=0;count=0;truncated=0;dropped=0;provider_dropped=0;spans=2:100:5000|2:500:1500|1:7000:0;frames=none");
         assertNotNull(event);
         String credential=new String(new char[64]).replace('\0','a');
         String saved=DiagnosticJournal.redact(event.summary+", opaque="+credential);
         assertTrue(saved,saved.contains("component_scope=last_named_marker"));
         assertTrue(saved,saved.contains("component_ownership=unproven"));
+        assertTrue(saved,saved.contains("application_create_duration_ms=4900"));
+        assertTrue(saved,saved.contains("native_runtime_init_duration_ms=1000"));
+        assertTrue(saved,saved.contains("map_create_state=running"));
+        assertTrue(saved,saved.contains("timing_scope=first_main_call_inclusive"));
         assertFalse(saved,saved.contains(credential));
         assertEquals("<hidden>",DiagnosticJournal.redact("component_scope=last_named_marker_not_stack_owner"));
     }

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "09c51603982983581f268501ad4ca37da99f9b2dd04fb6d842466c54baf4d433",
+  "ledger_sha256": "b90193ae30acb7721e383ae1426f64d5ebae3d6d2bfa22c94b8c24f805cd0fd7",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4988,9 +4988,19 @@
     {
       "key": "S314",
       "start": 6910,
-      "end": 6943,
+      "end": 6945,
       "level": 2,
       "title": "04.12.2026 — FIELD3.6.6: успешный initial ANCS и оставшиеся задержки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S315",
+      "start": 6946,
+      "end": 6980,
+      "level": 2,
+      "title": "04.12.2026 — продолжить все пункты FIELD3.6.6, кандидат3.6.7",
       "parents": [
         "S000"
       ]

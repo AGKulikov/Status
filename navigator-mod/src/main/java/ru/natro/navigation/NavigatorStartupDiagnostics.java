@@ -38,6 +38,12 @@ final class NavigatorStartupDiagnostics {
         try { finish("bridge_connected"); } catch (Throwable ignored) { }
     }
 
+    static void span(int slot, int event) {
+        // Factory already owns initialization. A late hook cannot create a second session/worker.
+        NavigatorStartupTrace current = trace;
+        if (current != null) current.span(SystemClock.elapsedRealtime(), slot, event);
+    }
+
     private static synchronized NavigatorStartupTrace getOrStart() {
         if (initialized) return trace;
         initialized = true;

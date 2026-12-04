@@ -9,6 +9,24 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.Assert.*;
 
 public final class SprutPhaseTraceTest {
+    @Test public void asyncCacheTimingDoesNotChangeSnapshotCompletionTiming() {
+        AtomicLong clock = new AtomicLong(100L);
+        List<String> records = new ArrayList<>();
+        SprutPhaseTrace snapshot = new SprutPhaseTrace(2, 5, clock::get, records::add);
+        snapshot.mark("requested", "");
+        clock.set(200L);
+        SprutPhaseTrace cache = new SprutPhaseTrace(2, 5, clock::get, records::add, SprutPhaseTrace.Scope.CACHE);
+        cache.mark("queued", "persisted=false");
+        snapshot.mark("complete", "outcome=online");
+        clock.set(1200L);
+        cache.mark("finished", "persisted=true");
+        assertTrue(records.get(2).contains("scope=snapshot"));
+        assertTrue(records.get(2).contains("elapsed_ms=100"));
+        assertFalse(records.get(2).contains("persisted=true"));
+        assertTrue(records.get(3).startsWith("scope=cache, generation=2, snapshot=5"));
+        assertTrue(records.get(3).contains("elapsed_ms=1000"));
+    }
+
     @Test public void separatesNetworkQueueAndProcessingWithOneSnapshotIdentity() {
         AtomicLong clock = new AtomicLong(100L);
         List<String> records = new ArrayList<>();

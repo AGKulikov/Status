@@ -85,9 +85,11 @@ public final class SprutHubController {
     private final HaBrickConfigStore mainConfigs;
     private final PopupItemConfigStore popupConfigs;
     private final SprutHubCatalogStore catalogStore;
+    @Nullable private SprutCatalogPersistence.Session catalogSession;
     private final Listener listener;
     private final String clientId;
     private final SprutNetworkDiagnostics networkDiagnostics;
+    @Nullable private SprutDefaultNetworkObserver networkObserver;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
                 Thread thread = new Thread(() -> {
@@ -217,6 +219,7 @@ public final class SprutHubController {
             }
             signature = next;
             stopped = false;
+            closeNetworkObserverLocked();
             generation++;
             closeClientLocked();
             releaseLocks();
@@ -244,6 +247,7 @@ public final class SprutHubController {
         synchronized (lock) {
             stopped = true;
             signature = "";
+            closeNetworkObserverLocked();
             generation++;
             closeClientLocked();
             releaseLocks();
@@ -264,6 +268,7 @@ public final class SprutHubController {
         synchronized (lock) {
             stopped = true;
             signature = "";
+            closeNetworkObserverLocked();
             generation++;
             closeClientLocked();
             releaseLocks();
@@ -419,6 +424,8 @@ public final class SprutHubController {
         final long attemptStarted = SystemClock.elapsedRealtime();
         final long connectionId = ++connectionSequence;
         activeConnectionId = connectionId;
+        catalogSession = catalogStore.beginSession();
+        startNetworkObserverLocked(expectedGeneration);
         DiagnosticJournal.info("spruthub.recovery", "connect attempt=" + (reconnectAttempt + 1)
                 + ", connection_id=" + connectionId + ", generation=" + expectedGeneration);
         updateState(State.CONNECTING, "connecting");
@@ -871,6 +878,9 @@ public final class SprutHubController {
 
             updateState(State.SYNCING, "loading current device snapshot");
             final long expectedSnapshotEpoch = ++snapshotEpoch;
+            final SprutCatalogPersistence.Session expectedCatalogSession = catalogSession;
+            final String expectedSerial = selectedSessionSerial;
+            final int expectedHubRevision = hubRevision;
             final SprutPhaseTrace trace = new SprutPhaseTrace(expectedGeneration,
                     expectedSnapshotEpoch, SystemClock::elapsedRealtime,
                     message -> DiagnosticJournal.info("spruthub.session", message));
@@ -950,22 +960,6 @@ public final class SprutHubController {
                             loadingSnapshotEpoch = 0L;
                         }
                         trace.mark("events_applied", "");
-                        JSONObject cached = new JSONObject();
-                        boolean persisted = false;
-                        try {
-                            cached.put("schema", 1);
-                            cached.put("savedAt", System.currentTimeMillis());
-                            cached.put("hubSerial", selectedSessionSerial);
-                            cached.put("revision", hubRevision);
-                            cached.put("rooms", parts.rooms);
-                            cached.put("accessories", parts.accessories);
-                            cached.put("serviceTypes", parts.types);
-                            catalogStore.save(cached);
-                            persisted = true;
-                        } catch (JSONException | IOException e) {
-                            Log.w(TAG, "Could not persist Sprut.hub catalog", e);
-                        }
-                        trace.mark("cache_finished", "persisted=" + persisted);
                         lastSynced = true;
                         reconnectAttempt = 0;
                         replaceRegistrySnapshot(parsed, true);
@@ -976,6 +970,22 @@ public final class SprutHubController {
                         trace.mark("listener_returned", "");
                         updateState(State.ONLINE,
                                 parsed.accessories().size() + " devices synchronized");
+                        // RPC trees stay private/read-only. Serialization and AtomicFile IO run
+                        // on the bounded cache worker, after live authority has been published.
+                        final SprutPhaseTrace cacheTrace = new SprutPhaseTrace(expectedGeneration,
+                                expectedSnapshotEpoch, SystemClock::elapsedRealtime,
+                                message -> DiagnosticJournal.info("spruthub.session", message),
+                                SprutPhaseTrace.Scope.CACHE);
+                        cacheTrace.mark("queued", "persisted=false");
+                        catalogStore.saveLater(expectedCatalogSession, new SprutCatalogSnapshot(
+                                parts.rooms, parts.accessories, parts.types, expectedSerial,
+                                expectedHubRevision, System.currentTimeMillis()))
+                                .thenAccept(outcome -> cacheTrace.mark(
+                                        outcome == SprutCatalogPersistence.Outcome.PERSISTED ? "finished"
+                                                : outcome == SprutCatalogPersistence.Outcome.FAILED
+                                                || outcome == SprutCatalogPersistence.Outcome.OVERSIZE ? "failed" : "stale",
+                                        "outcome=" + outcome.name().toLowerCase(Locale.ROOT)
+                                                + ", persisted=" + (outcome == SprutCatalogPersistence.Outcome.PERSISTED)));
                         return parsed;
                     }, scheduler);
             snapshotInFlight = result;
@@ -1242,6 +1252,27 @@ public final class SprutHubController {
     }
 
 
+    private void startNetworkObserverLocked(long expectedGeneration) {
+        if (networkObserver != null) return; // Retries share one finite observation window.
+        try {
+            networkObserver = new SprutDefaultNetworkObserver(context, expectedGeneration,
+                    networkDiagnostics, () -> {
+                        if (stopped || generation != expectedGeneration)
+                            return SprutNetworkObservation.State.DISABLED;
+                        switch (DiagnosticJournal.recordingState()) {
+                            case ENABLED: return SprutNetworkObservation.State.ENABLED;
+                            case PENDING: return SprutNetworkObservation.State.PENDING;
+                            default: return SprutNetworkObservation.State.DISABLED;
+                        }
+                    }, metadata -> DiagnosticJournal.info("spruthub.session", "scope=network, generation="
+                            + expectedGeneration + ", connection_id=" + activeConnectionId + ", " + metadata));
+        } catch (Throwable ignored) { /* Observation must not prevent connection. */ }
+    }
+
+    private void closeNetworkObserverLocked() {
+        if (networkObserver != null) { networkObserver.close(); networkObserver = null; }
+    }
+
     /** Called by the transport worker only. Flags describe the default route, not reachability. */
     private SprutNetworkDiagnostics.Reading readNetwork() {
         ConnectivityManager manager =
@@ -1310,6 +1341,8 @@ public final class SprutHubController {
     }
 
     private void closeClientLocked() {
+        catalogStore.invalidate(catalogSession);
+        catalogSession = null;
         reconnectGate.cancel();
         if (reconnectFuture != null) reconnectFuture.cancel(false);
         reconnectFuture = null;
