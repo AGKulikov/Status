@@ -219,3 +219,13 @@ C5/name priority, bounded DNS recovery, map observations/готовность к
 CARD больше не зависит от optional MapLoaded counter; current identity/image/
 freshness/viewport guards сохранены. PixelCopy mismatch и vendor startup не
 объявлены исправленными; активный маршрут/latency/полный restore FIELD OPEN.
+
+
+## FIELD3.6.8 и продолжение3.6.9
+
+[Разбор с исправлением вывода об ANCS](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md):
+post-update silent GATT/133 без READY доshutdown; два успешных coldboot не
+закрывают этот отказ. Music applied OFFLINE подтверждён, online причина OPEN.
+Sprut pending DNS recovery и Nav diagnostic version исправляются в
+[кандидате3.6.9](tasks/2026-12-04-improvements-369.md). Опубликованный выпуск368
+сохраняется до нового verified publish; SOURCE/TEST/APK/PUBLISH369 OPEN.

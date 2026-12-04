@@ -68,6 +68,24 @@ public class NavigatorStartupEventTest {
         assertNull(event.ageRejection(130000));
         assertEquals(NavigatorStartupRejections.Reason.STALE,event.ageRejection(130001));
     }
+    @Test public void explicitWireFormatDecouplesReleaseMetadataFromFieldSchema() {
+        String modern=RECORD.replace("mod=3.6.3;", "mod=3.6.9;format=2;")
+                .replace("dropped=0;frames=", "dropped=0;provider_dropped=0;spans=0:0:0|0:0:0|0:0:0;frames=");
+        for(String version:new String[]{"3.6.9","3.7.0","4.0.0","999.999.999"}) {
+            NavigatorStartupEvent event=NavigatorStartupEvent.parse(modern.replace("3.6.9",version));
+            assertNotNull(version,event);
+            assertTrue(event.summary.contains("module="+version));
+            assertTrue(event.summary.contains("wire_format=2"));
+        }
+        for(String invalid:new String[]{modern.replace("format=2", "format=3"),
+                modern.replace(";format=2", ""), modern.replace(";provider_dropped=0", ""),
+                modern.replace(";spans=0:0:0|0:0:0|0:0:0", ""),
+                modern.replace("3.6.9","1000.0.0"), modern.replace("3.6.9","3.6.9-secret"),
+                modern.replace("3.6.9","account@example.org")})
+            assertReason(NavigatorStartupRejections.Reason.FORMAT,invalid);
+        assertReason(NavigatorStartupRejections.Reason.PID, modern.replace("pid=71","pid=72"));
+        assertReason(NavigatorStartupRejections.Reason.CLOCK_ORDER, modern.replace("uptime=9900","uptime=10001"));
+    }
     private static void assertReason(NavigatorStartupRejections.Reason reason,String line) {
         NavigatorStartupEvent.Decoded decoded=NavigatorStartupEvent.decode(line);
         assertNull(decoded.event);assertEquals(reason,decoded.rejection);

@@ -35,6 +35,12 @@ if [ "${#SOURCES[@]}" -eq 0 ]; then
   exit 1
 fi
 
+# The same explicit release identity drives Gradle and packaging. Missing identity must
+# fail the build instead of shipping a stale hardcoded diagnostic version.
+python3 "$SCRIPT_DIR/write_navigation_build_identity.py" --version "${VERSION_NAME:?VERSION_NAME is required}" \
+  --output "$BUILD_ROOT/generated/ru/natro/navigation/NavigatorStartupBuildIdentity.java"
+SOURCES+=("$BUILD_ROOT/generated/ru/natro/navigation/NavigatorStartupBuildIdentity.java")
+
 mapfile -d '' STUBS < <(find "$PROJECT_DIR/navigator-mod/compile-stubs" -name '*.java' -type f -print0 | sort -z)
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
   -classpath "$ANDROID_JAR" -d "$BUILD_ROOT/stubs" "${STUBS[@]}"

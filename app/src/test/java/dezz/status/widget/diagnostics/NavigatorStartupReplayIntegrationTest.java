@@ -61,7 +61,10 @@ public class NavigatorStartupReplayIntegrationTest {
             if(event.phase.equals("main_stack"))stacks++;
             if(event.phase.equals("watch_complete"))terminals++;
             for(String phase:phases)if(event.phase.equals(phase))milestones++;
-            assertTrue(event.summary.contains("module=3.6.7"));
+            java.lang.reflect.Field version=Class.forName("ru.natro.navigation.NavigatorStartupBuildIdentity").getDeclaredField("VERSION");
+            version.setAccessible(true);
+            assertTrue(event.summary.contains("module="+version.get(null)));
+            assertTrue(event.summary.contains("wire_format=2"));
             assertFalse(event.summary.contains("producer_provider_dropped=unknown"));
             if(event.summary.contains("map_create_duration_ms=2550"))completedTimings++;
             if(event.summary.contains("map_create_state=running"))runningTimings++;

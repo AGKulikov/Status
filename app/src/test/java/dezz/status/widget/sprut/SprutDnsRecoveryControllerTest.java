@@ -46,6 +46,7 @@ public class SprutDnsRecoveryControllerTest {
     private ShadowConnectivityManager networkShadow;
     private Network defaultNetwork;
     private final ManualScheduler recovery = new ManualScheduler();
+    private final SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();
 
     @Before public void setup() throws Exception {
         keys = new TestAndroidKeyStore();
@@ -82,7 +83,7 @@ public class SprutDnsRecoveryControllerTest {
             public void onDisconnected(String detail) { }
         }, new SprutTransportTrace(7, 10, () -> 0L, () -> RecordingState.DISABLED,
                 () -> "unknown", ignored -> { }),
-                new SprutDnsRecovery(() -> new SprutDnsRecovery.Route(true, defaultNetwork, false)),
+                new SprutDnsRecovery(() -> new SprutDnsRecovery.Route(true, defaultNetwork, false), budget),
                 host -> {
                     entered.countDown();
                     try { if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("fixture stuck"); }
@@ -147,6 +148,76 @@ public class SprutDnsRecoveryControllerTest {
         recovery.tasks.get(0).body.run();
         assertSame(old, field(controller, "client")); assertTrue(old.isOpen());
         assertEquals(10L, field(controller, "activeConnectionId"));
+    }
+
+    @Test public void deferredBudgetRecoverySurvivesWithoutAnotherNetworkSignal() throws Exception {
+        Object previousResolver = new Object();
+        assertTrue(budget.acquire(previousResolver));
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        recovery.tasks.get(0).body.run();
+        assertSame(old, field(controller, "client"));
+        assertEquals(2, recovery.tasks.size());
+        for (int n = 0; n < 20; n++) controller.onNetworkCapabilitiesChanged();
+        assertEquals("Repeated signals cannot expand the pending work", 2, recovery.tasks.size());
+        budget.release(previousResolver); // Previous resolver actually returned, no network callback.
+        recovery.tasks.get(1).body.run();
+        assertNotSame(old, field(controller, "client"));
+        assertEquals(11L, field(controller, "activeConnectionId"));
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        recovery.tasks.get(0).body.run();
+        recovery.tasks.get(1).body.run();
+        assertEquals("Stale callbacks cannot connect again", 11L, field(controller, "activeConnectionId"));
+    }
+
+    @Test public void occupiedBudgetWaitIsFiniteAndSignalsDoNotResetItsBudget() throws Exception {
+        assertTrue(budget.acquire(new Object()));
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        for (int check = 0; check < 21; check++) {
+            assertEquals(check + 1, recovery.tasks.size());
+            for (int n = 0; n < 3; n++) controller.onNetworkCapabilitiesChanged();
+            recovery.tasks.get(check).body.run();
+        }
+        assertEquals(21, recovery.tasks.size()); // Initial check + at most 20 retries.
+        assertNull(field(controller, "networkRecoveryFuture"));
+        assertSame(old, field(controller, "client"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test public void lostValidationCancelsBudgetWaitAndDoesNotUseStaleRoute() throws Exception {
+        Object previousResolver = new Object();
+        assertTrue(budget.acquire(previousResolver));
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        recovery.tasks.get(0).body.run();
+        setValidated(false); budget.release(previousResolver);
+        recovery.tasks.get(1).body.run();
+        assertEquals(2, recovery.tasks.size());
+        assertNull(field(controller, "networkRecoveryFuture"));
+        assertSame(old, field(controller, "client"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test public void stoppedControllerCannotConsumeFreedDeferredBudget() throws Exception {
+        Object previousResolver = new Object();
+        assertTrue(budget.acquire(previousResolver));
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        recovery.tasks.get(0).body.run();
+        controller.stop(); budget.release(previousResolver);
+        recovery.tasks.get(1).body.run();
+        assertNull(field(controller, "client"));
+        assertEquals(10L, field(controller, "activeConnectionId"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test public void openedConnectionWinsAgainstDeferredBudgetRecovery() throws Exception {
+        Object previousResolver = new Object();
+        assertTrue(budget.acquire(previousResolver));
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        recovery.tasks.get(0).body.run();
+        release.countDown(); assertTrue(oldOpened.await(3, TimeUnit.SECONDS));
+        budget.release(previousResolver);
+        recovery.tasks.get(1).body.run();
+        assertSame(old, field(controller, "client")); assertTrue(old.isOpen());
+        assertEquals(2, recovery.tasks.size());
     }
 
     private void setValidated(boolean validated) {

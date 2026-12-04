@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "c4d3ffc121a0a69ba21094abe2987f889926505c",
-  "scope": "3.6.8 reviewed three existing storage owners in FULL_BACKUP_CONTRACT_RU.md: defaults335..400 to401, completed-name RAM fast path and metadata snapshots, optional C5 priority guard. Roots/settings/effective defaults/adapters unchanged. Static inventory does not certify full runtime or FIELD backup/restore.",
+  "scope": "3.6.9 reviewed two existing owners: defaults335..401 to402; ANCS recovery diagnostic action only in storage owner. No new roots/settings/effective defaults/adapters. Static inventory does not certify full runtime or FIELD restore.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "2158ea0571c534f6195ff4c243862acf9d37abf433d980b4eb3674df11b93432",
+      "sha256": "299af51e80f3963cc0f62de890f89d11ecfe54951ad392b96051de5cf145f643",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "4001f86a844ddafab619f77aaeadd04cd97c457aea7f3d9494608381ec8cfb19",
+      "sha256": "ca1ce7d84c6d7dbbd5ff9d35c0382d63ada7ecce8fc51c976fb5cb8258b75feb",
       "access_kinds": [
         "keystore"
       ]

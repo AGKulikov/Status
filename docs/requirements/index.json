@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "7d7918790f03a03cc842ed892ac8a7c8e8b56a9fb0e154de73bd83ea1091e4c3",
+  "ledger_sha256": "318b95eeeebcfb3b187eff19a694ea714ad06c6a6037c366f4ad8e54b7f16872",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5018,9 +5018,19 @@
     {
       "key": "S317",
       "start": 7035,
-      "end": 7051,
+      "end": 7053,
       "level": 2,
       "title": "04.12.2026 — итог выпуска3.6.8",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S318",
+      "start": 7054,
+      "end": 7070,
+      "level": 2,
+      "title": "04.12.2026 — FIELD3.6.8, post-update ANCS и кандидат3.6.9",
       "parents": [
         "S000"
       ]

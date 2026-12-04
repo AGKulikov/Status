@@ -3221,3 +3221,14 @@ passive-session offline в двухcoldboot; причина/переход onlin
 Новые vehicle ID/команды/маршруты не выбирались; внешний inputservice restart
 не интерпретируется как неисправность оборудования. Сырые логи приватны,
 runtime/APK прежние. Это ограниченное наблюдение, не общая приёмка автомобиля.
+
+
+## 04.12.2026 — FIELD3.6.8: warm ANCS отказ и native offline queue
+
+[Разбор](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md) исправляет
+первоначальное обобщение cold READY: после обновления ANCS не достиг READY
+до radio-off, silent GATT/133 и повторный silent wrapper. Music6 подтвердил
+native-applied OFFLINE; это не доказательство отсутствия интернета/режима текущего
+звучащего трека. Sprut recovery сократил один вход до9.605с, другой20.059с сDNS;
+полная стабильность OPEN. Navigator endpoint~16с и inactive route не закрывают
+startup/active-card FIELD. Новых vehicle IDs/команд и физических выводов нет.

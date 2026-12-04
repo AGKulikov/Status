@@ -14,6 +14,8 @@ final class SprutDnsRecovery {
     /** A cancelled platform lookup may ignore interruption. Bound these across all controllers. */
     private static final Budget PROCESS_BUDGET = new Budget();
 
+    enum Decision { UNCHANGED, WAITING_FOR_BUDGET, RETIRED }
+
     static final class Route {
         final boolean known;
         final Object network;
@@ -96,11 +98,17 @@ final class SprutDnsRecovery {
 
     /** Caller holds the RPC lock, excluding onOpen; consumes at most one abandoned-lookup slot. */
     synchronized boolean retireIfNetworkImproved(Route latest) {
-        if (retired || active == null || latest == null || !latest.improvesOn(active.origin)
-                || !budget.acquire(active)) return false;
+        return tryRetireIfNetworkImproved(latest) == Decision.RETIRED;
+    }
+
+    synchronized Decision tryRetireIfNetworkImproved(Route latest) {
+        if (retired || active == null || latest == null || !latest.improvesOn(active.origin)) {
+            return Decision.UNCHANGED;
+        }
+        if (!budget.acquire(active)) return Decision.WAITING_FOR_BUDGET;
         active.retired = true;
         retired = true;
-        return true;
+        return Decision.RETIRED;
     }
 
     private static UnknownHostException superseded() {

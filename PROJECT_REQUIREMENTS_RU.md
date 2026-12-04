@@ -7049,3 +7049,22 @@ TEST/APK/PUBLISH профильных ANCS/NATRO031/NAV/MAP/CARD/MUSIC/DIAG/REL/
 закрываются сборкой. Внешняя DS/DNS/offline причина, slash relay guard, vendor
 cold start, PixelCopy mismatch, активный маршрут обоих экранов, установка/
 настройки и full backup/power-loss restore на KX11 остаются FIELD OPEN.
+
+
+## 04.12.2026 — FIELD3.6.8, post-update ANCS и кандидат3.6.9
+
+USER уточнил «Анкс после обновления натро сразу не подключился», затем
+«Устраняй все». [Новый разбор](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md)
+исправляет прежний неполный вывод: два cold READY не отменяют warm silent/133
+отказ без READY до shutdown. Music6 подтверждает applied OFFLINE; service FULL
+и PLAYING не доказывают интернет/онлайн-очередь. Sprut DNS recovery работает,
+но второй network signal может потеряться, пока process budget занят прежним
+невернувшимся DNS. Navigator диагностическая версия устарела; endpoint~16с,
+active-route FIELD по этим логам неизвестен.
+
+[План3.6.9](docs/tasks/2026-12-04-improvements-369.md) применяет прежние
+ANCS/NOTIF/NATRO031/MUSIC-BOOT-MOD342/MUSIC-WAVE-DIAG/NAV/MAP/CARD/DIAG/REL/BASE,
+backup условия и открытыеGATE061/096. Новых canonical требований/отмен нет.
+Кандидат Natro3.6.9/code208021402, Navigator3.6.9/code739564646, Music7/code24026528.
+Previous368/Music6, Helper71/подпись/данные/доступы сохраняются. Exact source CI,
+APK и publication проверяются отдельно; vendor/BLE root cause и FIELD OPEN.

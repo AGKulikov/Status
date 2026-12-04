@@ -1824,8 +1824,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             for (BleRouteEffect effect : transition.effects) {
                 if (effect.type == BleRouteEffect.Type.CLOSE_GATT) { action = "retire"; break; }
                 if (effect.type == BleRouteEffect.Type.REASSERT_SAME_GATT) action = "reassert";
+                else if (effect.type == BleRouteEffect.Type.START_SCAN) action = "presence_scan";
                 else if (effect.type == BleRouteEffect.Type.ARM_RETRY
-                        && !"reassert".equals(action)) action = "schedule_reassert";
+                        && !"reassert".equals(action) && !"presence_scan".equals(action)) {
+                    action = "schedule_reassert";
+                }
             }
         }
         return "accepted=" + transition.accepted + ", action=" + action

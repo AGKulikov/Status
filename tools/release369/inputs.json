@@ -1,0 +1,36 @@
+{
+  "version": "3.6.9",
+  "natroVersionCode": 208021402,
+  "navigatorVersionCode": 739564646,
+  "musicVersionName": "2026.10.2 #169gpr Natro 7",
+  "musicVersionCode": 24026528,
+  "previousNatro": {
+    "filename": "Natro-3.6.8-signed.apk",
+    "sha256": "f8499dde3c08e5196d784f1e540df3b0d266d48428d1aa688782f8c626376a74"
+  },
+  "previousNavigator": {
+    "filename": "Navigator-30.3.0-Natro-3.6.8-signed.apk",
+    "sha256": "0ead073b18c8b8933f4eda763e21000213ff88923ee1724a59d9f19b803dc131"
+  },
+  "navigatorPackagingBaseline": {
+    "filename": "Navigator-30.3.0-Natro-3.5.8-signed.apk",
+    "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+  },
+  "previousMusic": {
+    "filename": "Yandex-Music-2026.10.2-Natro-6-signed.apk",
+    "sha256": "096cae691184f40d1ac8826c9718bbbdfcfd5e39d66d3610c48da8f24c613519"
+  },
+  "historicalMusicBaseline": {
+    "filename": "Yandex-Music-2026.10.2-Natro-3-signed.apk",
+    "sha256": "61be448f22cf3852a4a0ea12452b0e07adec60337dde5b8c1d423d459f1bbe9e"
+  },
+  "stableSignerSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "androidBuildTools": "36.0.0",
+  "androidPlatform": 36,
+  "javaVersion": 21,
+  "baselineOrchestration": "ec633dbc9b78e380c809a95e74b7c5ded2210aef",
+  "musicPackagingBaseline": {
+    "filename": "Yandex-Music-2026.10.2-Natro-4-signed.apk",
+    "sha256": "0498083df0b1bafee4e4c13c155daa140110a47f00115849c8b00149344d7813"
+  }
+}

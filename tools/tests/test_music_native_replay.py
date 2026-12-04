@@ -17,6 +17,10 @@ class NativeMusicReplayTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.tmp.name)
         sources = {
+            'ru/natro/music/NativeWaveDiagnostics.java':'package ru.natro.music;public class NativeWaveDiagnostics {static void onCreationDelay(String r,long a,long b){}}',
+            'android/net/Network.java':'package android.net;public class Network {}',
+            'android/net/NetworkCapabilities.java':'package android.net;public class NetworkCapabilities {public static final int NET_CAPABILITY_INTERNET=1,NET_CAPABILITY_VALIDATED=2,NET_CAPABILITY_CAPTIVE_PORTAL=4;public boolean hasCapability(int cap){return false;}}',
+            'android/net/ConnectivityManager.java':'package android.net;public class ConnectivityManager {public Network getActiveNetwork(){return null;}public NetworkCapabilities getNetworkCapabilities(Network n){return null;}}',
             'android/os/SystemClock.java': '''package android.os; public class SystemClock {
                 public static long now; public static long elapsedRealtime(){return now;}}''',
             'android/os/Looper.java': '''package android.os; import java.util.*;
@@ -85,7 +89,7 @@ class NativeMusicReplayTest(unittest.TestCase):
                 }''',
             'android/content/Context.java': '''package android.content; import android.content.pm.*; import java.util.*;
                 public class Context {
-                  public static final int BIND_AUTO_CREATE=1;
+                  public static final int BIND_AUTO_CREATE=1;public static final String CONNECTIVITY_SERVICE="connectivity";public Context getApplicationContext(){return this;}public Object getSystemService(String key){return null;}
                   public final PackageManager pm=new PackageManager();
                   public final List<Intent> intents=new ArrayList<>();
                   public final List<ServiceConnection> connections=new ArrayList<>();
@@ -211,7 +215,7 @@ public class NativeReplay {
  }
 }''',
         }
-        for name in ['BootstrapProvider', 'NativeMusicSession']:
+        for name in ['BootstrapProvider', 'NativeMusicSession', 'ColdStartWaveGrace']:
             sources[f'ru/natro/music/{name}.java'] = (
                 ROOT / 'music-mod/src/main/java/ru/natro/music' / f'{name}.java'
             ).read_text()

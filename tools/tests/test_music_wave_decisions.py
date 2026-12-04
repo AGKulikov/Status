@@ -34,6 +34,10 @@ public class DecisionReplay {
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[] args)throws Exception {
   switch(args[0]){
+   case "cold_delay":
+    NativeWaveDiagnostics.onCreationDelay("COLD_BOOT_VALIDATED_GRACE",5000,10000);
+    check(Log.lines.get(0).contains("event=CREATION_RACE_DELAY reason=COLD_BOOT_VALIDATED_GRACE native_delay_ms=5000 effective_delay_ms=10000"));
+    NativeWaveDiagnostics.onCreationDelay("NOT_ARMED",-1,-1);check(Log.lines.size()==1);break;
    case "availability":
     for(String value:new String[]{"OUTAGE","WITHOUT_RECOMMENDATIONS","FULL","PRIVATE_VALUE"}) {
      Object nativeValue=Enum.valueOf((Class)Class.forName("as8"),value);
@@ -140,6 +144,10 @@ public class ObserverReplay {
   String legacy="NatroMusicWave: v=1 pid=43 elapsed=5000 seq=3 event=ONLINE_CREATION_RESULT reason=QUEUE_RESULT";
   check(MusicWaveDiagnostics.captureLine(legacy,generation));check(MusicWaveDiagnostics.state().contains("last_creation_queue_mode=UNKNOWN"));
   check(MusicWaveDiagnostics.parse(unknown+" session=private")==null);
+  String grace="NatroMusicWave: v=1 pid=43 elapsed=5000 seq=4 event=CREATION_RACE_DELAY reason=COLD_BOOT_VALIDATED_GRACE native_delay_ms=5000 effective_delay_ms=10000";
+  check(MusicWaveDiagnostics.captureLine(grace,generation));check(MusicWaveDiagnostics.parse(grace+" ssid=private")==null);
+  check(MusicWaveDiagnostics.parse(grace.replace("effective_delay_ms=10000","effective_delay_ms=-1"))==null);
+  check(MusicWaveDiagnostics.state().contains("last_applied_queue_mode=UNKNOWN"));
   MusicWaveDiagnostics.disabled();check(!MusicWaveDiagnostics.captureLine("NatroMusicWave: "+Log.lines.get(0),generation));
  }
 }''',
@@ -151,6 +159,7 @@ public class ObserverReplay {
         if result.returncode:raise AssertionError(result.stdout+result.stderr)
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
+    def test_cold_delay_event(self):self.run_case("cold_delay")
     def run_case(self,case):
         result=subprocess.run(['java','-cp',str(self.path),'ru.natro.music.DecisionReplay',case],capture_output=True,text=True,timeout=8)
         self.assertEqual(0,result.returncode,result.stdout+result.stderr)

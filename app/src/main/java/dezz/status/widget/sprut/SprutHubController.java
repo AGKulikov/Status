@@ -111,6 +111,7 @@ public final class SprutHubController {
     @Nullable private ScheduledFuture<?> reconnectFuture;
     @Nullable private ScheduledFuture<?> networkRecoveryFuture;
     private long networkRecoveryTicket;
+    private static final int DNS_BUDGET_RECHECKS = 20;
     private final Object catalogLock = new Object();
     private final List<JSONObject> bufferedEvents = new ArrayList<>();
 
@@ -1359,6 +1360,11 @@ public final class SprutHubController {
 
     private void scheduleNetworkRecoveryLocked(SprutHubRpcClient expectedClient,
                                                long expectedGeneration) {
+        scheduleNetworkRecoveryLocked(expectedClient, expectedGeneration, DNS_BUDGET_RECHECKS);
+    }
+
+    private void scheduleNetworkRecoveryLocked(SprutHubRpcClient expectedClient,
+                                               long expectedGeneration, int budgetRechecks) {
         if (expectedClient.isOpen() || networkRecoveryFuture != null) return;
         final long ticket = ++networkRecoveryTicket;
         try {
@@ -1374,8 +1380,24 @@ public final class SprutHubController {
                 SprutDnsRecovery.Route latest = readRecoveryRoute();
                 synchronized (lock) {
                     if (ticket != networkRecoveryTicket
-                            || !isCurrent(expectedClient, expectedGeneration) || !isConfigured()
-                            || !expectedClient.cancelDnsForNetwork(latest)) return;
+                            || !isCurrent(expectedClient, expectedGeneration) || !isConfigured()) return;
+                    SprutDnsRecovery.Decision decision = expectedClient.tryCancelDnsForNetwork(latest);
+                    if (decision == SprutDnsRecovery.Decision.WAITING_FOR_BUDGET) {
+                        // A second route change can arrive before the previously retired DNS
+                        // returns. Preserve that signal without exceeding the process-wide slot.
+                        // Every bounded recheck reads the current route, not the old signal.
+                        if (budgetRechecks == DNS_BUDGET_RECHECKS || budgetRechecks == 0) {
+                            DiagnosticJournal.info("spruthub.recovery", "DNS recovery budget "
+                                    + (budgetRechecks == 0 ? "wait exhausted" : "wait started")
+                                    + "; generation=" + expectedGeneration
+                                    + ", connection_id=" + activeConnectionId
+                                    + ", abandoned_dns_limit=1, additional_checks=" + budgetRechecks);
+                        }
+                        if (budgetRechecks > 0) scheduleNetworkRecoveryLocked(expectedClient,
+                                expectedGeneration, budgetRechecks - 1);
+                        return;
+                    }
+                    if (decision != SprutDnsRecovery.Decision.RETIRED) return;
                     long previousId = activeConnectionId;
                     closeClientLocked();
                     DiagnosticJournal.info("spruthub.recovery",

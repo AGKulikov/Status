@@ -25,11 +25,12 @@ def build():
  out = ROOT/'build/alice-focus-tool'
  cp = library_classpath(out)
  subprocess.run(['javac','-encoding','UTF-8','-cp',cp,'-d',str(out),
-                 str(ROOT/'tools/alice/PatchAliceFocus.java'),str(ROOT/'tools/alice/PatchAliceFocusSelfTest.java'),str(ROOT/'tools/music/PatchMusicWave.java'),str(ROOT/'tools/music/PatchMusicWaveSelfTest.java'),str(ROOT/'tools/music/PatchMusicDecision.java'),str(ROOT/'tools/music/VerifyMusicBridge.java'),str(ROOT/'tools/music/PatchMusicDecisionSelfTest.java'),str(ROOT/'tools/music/PatchMusicProvenance.java'),str(ROOT/'tools/music/PatchMusicProvenanceSelfTest.java')],check=True)
+                 str(ROOT/'tools/alice/PatchAliceFocus.java'),str(ROOT/'tools/alice/PatchAliceFocusSelfTest.java'),str(ROOT/'tools/music/PatchMusicWave.java'),str(ROOT/'tools/music/PatchMusicWaveSelfTest.java'),str(ROOT/'tools/music/PatchMusicDecision.java'),str(ROOT/'tools/music/VerifyMusicBridge.java'),str(ROOT/'tools/music/PatchMusicDecisionSelfTest.java'),str(ROOT/'tools/music/PatchMusicProvenance.java'),str(ROOT/'tools/music/PatchMusicProvenanceSelfTest.java'),str(ROOT/'tools/music/PatchMusicColdStart.java'),str(ROOT/'tools/music/PatchMusicColdStartSelfTest.java')],check=True)
  subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'PatchAliceFocusSelfTest'],check=True)
  subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'PatchMusicWaveSelfTest'],check=True)
  subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'PatchMusicDecisionSelfTest'],check=True)
  subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'PatchMusicProvenanceSelfTest'],check=True)
+ subprocess.run(['java','-cp',str(out)+os.pathsep+cp,'PatchMusicColdStartSelfTest'],check=True)
  print('Native Alice hook tool and positive/negative DEX fixtures PASS')
  return out
 if __name__=='__main__': build()

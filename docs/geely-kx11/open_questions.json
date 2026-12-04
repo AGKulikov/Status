@@ -2237,6 +2237,13 @@
       "buildRunId": 46016682692,
       "publishRunId": 46018401632,
       "finding": "Direct CNXN and default qconn verified in automated tests. Stable-signed update downloaded from public channel. Vehicle connection and white-bar pixels await field verification."
+    },
+    {
+      "date": "2026-12-04",
+      "scope": "Natro3.6.8 warm ANCS failure and Music applied offline",
+      "evidence": "docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md",
+      "status": "FIELD PARTIAL; recovery/startup/active-route OPEN",
+      "finding": "User correction confirmed: post-update silent GATT/133 never READY before shutdown, unlike two later cold successes. Native Music applied OFFLINE confirmed; no inference of internet absence. Vehicle commands unchanged."
     }
   ]
 }

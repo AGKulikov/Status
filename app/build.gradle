@@ -182,6 +182,7 @@ dependencies {
 
 // Test the exact proprietary-free receiver source in the Android 9 simulator.
 def navigatorAliceTestSources = layout.buildDirectory.dir("generated/navigator-alice-test")
+def navigatorDiagnosticVersion = rootProject.ext.appVersionName
 def prepareNavigatorAliceTests = tasks.register("prepareNavigatorAliceTests", Copy) {
     from(rootProject.file("navigator-mod/src/main/java")) {
         include "ru/natro/navigation/NavigatorAlice*.java"
@@ -195,6 +196,16 @@ def prepareNavigatorAliceTests = tasks.register("prepareNavigatorAliceTests", Co
         include "ru/natro/navigation/NavigatorStartup*.java"
     }
     into(navigatorAliceTestSources)
+    inputs.property("navigatorDiagnosticVersion", navigatorDiagnosticVersion)
+    doLast {
+        def version = navigatorDiagnosticVersion
+        if (!(version ==~ /[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/)) {
+            throw new GradleException("Invalid Navigator diagnostic release identity")
+        }
+        def identity = navigatorAliceTestSources.get().file("ru/natro/navigation/NavigatorStartupBuildIdentity.java").asFile
+        identity.parentFile.mkdirs()
+        identity.text = "package ru.natro.navigation; final class NavigatorStartupBuildIdentity { static final String VERSION = \"${version}\"; }\n"
+    }
 }
 android.sourceSets.test.java.srcDir(navigatorAliceTestSources)
 tasks.withType(JavaCompile).configureEach {

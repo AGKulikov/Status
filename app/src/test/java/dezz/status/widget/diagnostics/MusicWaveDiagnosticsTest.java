@@ -18,6 +18,12 @@ public class MusicWaveDiagnosticsTest {
    assertNotNull(MusicWaveDiagnostics.parse("NatroMusicWave: v=1 pid=2 elapsed=3 seq=4 event="+p));
   assertNull(MusicWaveDiagnostics.parse("NatroMusicWave: v=1 pid=2 elapsed=3 seq=4 event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=private"));
  }
+ @Test public void capturesColdRaceDelayWithoutUntrustedNetworkDetails(){
+  String p="v=1 pid=2 elapsed=3 seq=4 event=CREATION_RACE_DELAY reason=COLD_BOOT_VALIDATED_GRACE native_delay_ms=5000 effective_delay_ms=10000";
+  assertEquals(p,MusicWaveDiagnostics.parse("NatroMusicWave: "+p));
+  assertNull(MusicWaveDiagnostics.parse("NatroMusicWave: "+p+" ssid=private"));
+  assertNull(MusicWaveDiagnostics.parse("NatroMusicWave: "+p.replace("effective_delay_ms=10000","effective_delay_ms=-1")));
+ }
  @Test public void rejectsRawErrorsAndForeignMessages(){
   assertNull(MusicWaveDiagnostics.parse("NatroMusicWave: secret"));
   assertNull(MusicWaveDiagnostics.parse("OtherTag: v=1 pid=2 elapsed=3 seq=4 event=OFFLINEWAVE_START reason=Prolongation"));

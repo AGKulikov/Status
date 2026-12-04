@@ -313,7 +313,8 @@ public final class AndroidCentralRouteTest {
         BleRouteTransition<AndroidCentralRoute.State> retained =
                 AndroidCentralRoute.registeredSilentConnection(state, state.expected);
 
-        assertEquals(AndroidCentralRoute.Phase.WAIT_REASSERT, retained.state.phase);
+        assertEquals(AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION, retained.state.phase);
+        assertTrue(hasEffect(retained, BleRouteEffect.Type.START_SCAN));
         assertEquals(owner, retained.state.activeOwnerId);
         assertTrue(hasEffect(retained, BleRouteEffect.Type.ARM_RETRY));
         assertTrue(hasEffect(retained, BleRouteEffect.Type.REPORT_ERROR));
@@ -409,8 +410,8 @@ public final class AndroidCentralRouteTest {
         state = AndroidCentralRoute.startupQuietElapsed(state, state.expected, true).state;
         for (int i = 0; i < 2; i++) {
             state = AndroidCentralRoute.registeredSilentConnection(state, state.expected).state;
-            assertEquals(AndroidCentralRoute.Phase.WAIT_REASSERT, state.phase);
-            state = AndroidCentralRoute.sameOwnerReassertElapsed(state, state.expected).state;
+            assertEquals(AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION, state.phase);
+            state = AndroidCentralRoute.systemConnectionRecoveryElapsed(state, state.expected).state;
         }
         state = AndroidCentralRoute.registeredSilentConnection(state, state.expected).state;
         assertEquals(AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION, state.phase);

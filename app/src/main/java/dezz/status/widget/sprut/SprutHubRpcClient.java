@@ -163,10 +163,15 @@ public final class SprutHubRpcClient implements Closeable {
 
     /** Only an unresolved, unopened connection can be retired; live RPCs are never replayed. */
     boolean cancelDnsForNetwork(@NonNull SprutDnsRecovery.Route latest) {
+        return tryCancelDnsForNetwork(latest) == SprutDnsRecovery.Decision.RETIRED;
+    }
+
+    SprutDnsRecovery.Decision tryCancelDnsForNetwork(@NonNull SprutDnsRecovery.Route latest) {
         final WebSocket abandoned;
         synchronized (lock) {
-            if (stopped || open || socket == null
-                    || !dnsRecovery.retireIfNetworkImproved(latest)) return false;
+            if (stopped || open || socket == null) return SprutDnsRecovery.Decision.UNCHANGED;
+            SprutDnsRecovery.Decision decision = dnsRecovery.tryRetireIfNetworkImproved(latest);
+            if (decision != SprutDnsRecovery.Decision.RETIRED) return decision;
             abandoned = socket;
             stopped = true;
             socket = null; // Fence a late onOpen/onFailure before relinquishing this lock.
@@ -179,7 +184,7 @@ public final class SprutHubRpcClient implements Closeable {
         } finally {
             closeResources();
         }
-        return true;
+        return SprutDnsRecovery.Decision.RETIRED;
     }
 
     public void setSession(@Nullable String token, @Nullable String serial) {

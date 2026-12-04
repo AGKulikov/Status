@@ -92,6 +92,7 @@ final class NatroMusicBootstrap {
                 // preparation budget only now; never extend the overall request/boot permit.
                 Bundle args=new Bundle();args.putLong("deadline",Math.min(deadline,SystemClock.elapsedRealtime()+15000));
                 args.putBoolean("progress_v2",true);
+                args.putBoolean("cold_boot_wave_v1",SystemClock.elapsedRealtime()<=120000);
                 args.putParcelable("callback",ResultReceiver.CREATOR.createFromParcel(parcel));
                 journal("prepare,"+MediaAutoResumeWifi.snapshot(context));
                 Bundle response=client.call("prepare_v1",id,args);

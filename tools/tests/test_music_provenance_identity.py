@@ -32,10 +32,17 @@ class MusicProvenanceIdentity(unittest.TestCase):
         self.assertEqual(bytes(node),parts_after[1][1])
         self.assertIn('ru.yandex.music.natro.bootstrap'.encode('utf-16le'),after)
 
+    def test_music7_packaging_identity(self):
+        before=fixture();after=identity(before,4,7)
+        self.assertEqual(len(before),len(after))
+        self.assertIn('Natro 7'.encode('utf-16le'),after)
+        node=list(chunks(after))[1][1]
+        self.assertEqual(struct.unpack_from('<I',node,52)[0],24026528)
+
     def test_unknown_baseline_and_double_upgrade_fail_closed(self):
         for data in (fixture(24026526),fixture(name='2026.10.2 #169gpr Natro 5'),identity(fixture(),4,6)):
             with self.assertRaises(ValueError):identity(data,4,6)
-        for pair in ((5,6),(4,7),(4,4)):
+        for pair in ((5,6),(4,8),(4,4)):
             with self.assertRaises(ValueError):identity(fixture(),*pair)
 
 

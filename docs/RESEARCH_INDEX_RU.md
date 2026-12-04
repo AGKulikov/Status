@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [04.12.2026 — FIELD3.6.8 и исправление вывода об ANCS](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md): post-update GATT133 без READY, два успешных coldboot, Music applied OFFLINE; [работа3.6.9](tasks/2026-12-04-improvements-369.md).
+
 - [Выпуск3.6.8: проверки, исправления и оставшиеся FIELD вопросы](releases/3.6.8/README_RU.md).
 
 - [04.12.2026 — FIELD3.6.7](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md): карты видны по подтверждению пользователя при false-negative diagnostic evidence; ANCS DS10.8с/store lock, Sprut DNS20с/auth retries, неклассифицированный Music online-result. [Доработка3.6.8](tasks/2026-12-04-improvements-368.md); FIELD PARTIAL.

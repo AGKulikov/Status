@@ -105,7 +105,7 @@ final class NavigatorStartupTrace {
     }
     private String line(long now, long uptime, String phase, int count, String stack, boolean truncated,
                         boolean marker) {
-        String result = "v=1;mod=3.6.7;role=" + role + ";pid=" + pid + ";elapsed=" + now
+        String result = "v=1;mod=" + NavigatorStartupBuildIdentity.VERSION + ";format=2;role=" + role + ";pid=" + pid + ";elapsed=" + now
                 + ";uptime=" + uptime + ";start=" + started + ";seq=" + (++sequence)
                 + ";phase=" + phase + ";component=" + component + ";sample=" + sample
                 + ";count=" + count + ";truncated=" + (truncated ? 1 : 0)

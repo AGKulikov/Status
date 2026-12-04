@@ -27,6 +27,7 @@ class AncsAttemptRecoveryReplay(unittest.TestCase):
             "private void acquireProcessGateAndConnect(", "private void cancelWaitingGattOwner(",
             "private void cancelWaitingGattOwner(GattOwner candidate,",
             "private void maybeCompleteTeardown()", "private void retainOrReleaseProcessDrain()",
+            "private boolean retainsEnrolledSystemOwner(",
         ]
         methods = "\n".join(method(source, signature) for signature in signatures)
         harness = r'''package dezz.status.widget.phone.transport.v2.android;
@@ -111,6 +112,40 @@ public class AncsAttemptReplay {
   if(started){t.owner.connectionAttempt.started(t.state.expected,SystemClock.now,false);t.owner.connectionAttempt.returned(true);}
   previous=t;return t;
  }
+ static void earlyRegisteredScanUsesExistingRetryTimerAndStopsOnProgress(){
+  for(boolean advertised:new boolean[]{true,false}){
+   Transport t=fresh(1,true);GattOwner first=t.owner;BleRouteToken connect=t.state.expected;
+   t.armRouteTimer(connect,8_000);Handler.advance(30_602);
+   check(t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION&&t.scanRunning,"presence starts after first full8s");
+   check(t.state.sameOwnerReassertions==0&&first.gatt.connects==0,"scan alone is not a reassert");
+   check(t.decisions.stream().anyMatch(v->v.contains("action=presence_scan")),"accurate recovery diagnostic");
+   BleRouteToken scan=t.state.expected;
+   check(t.retainsEnrolledSystemOwner(scan),"optional failed scan keeps retained owner/timer");
+   if(advertised)t.apply(AndroidCentralRoute.systemConnectionAdvertisement(t.state,scan));
+   else {t.scanRunning=false;Handler.advance(31_602);}
+   check(!t.scanRunning&&first.gatt.connects==1&&t.state.sameOwnerReassertions==1,"one same wrapper retry stops scan even after scan failure");
+   check(t.owner==first&&t.closeRequests==0,"no replacement/retirement from optional scan");
+   check(!AndroidCentralRoute.systemConnectionRecoveryElapsed(t.state,scan).accepted,"dequeued scan timer fenced");
+   check(!AndroidCentralRoute.systemConnectionAdvertisement(t.state,scan).accepted,"old advertisement fenced");
+   Runnable staleDeadline=t.routeTimers.get(t.state.expected);
+   t.handleConnectionState(first.gatt,0,2,SystemClock.now);
+   staleDeadline.run();Handler.advance(36_000);
+   check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&!t.scanRunning,"progress cannot restart prior scan");
+   check(first.gatt.connects==1,"stale timer makes no additional reassert");
+  }
+ }
+ static void earlyRegisteredScanStopsOnDirectSuccessAndRadioOff(){
+  for(boolean off:new boolean[]{true,false}){
+   Transport t=fresh(1,true);t.armRouteTimer(t.state.expected,8_000);Handler.advance(30_602);
+   BleRouteToken scan=t.state.expected;
+   if(off)t.apply(AndroidCentralRoute.radioOff(t.state,t.state.epoch));
+   else t.handleConnectionState(t.owner.gatt,0,2,SystemClock.now);
+   check(!t.scanRunning,"radio off/success stop exact retained scan");
+   check(!AndroidCentralRoute.systemConnectionAdvertisement(t.state,scan).accepted,"late presence cannot escape terminal/progress");
+   check(!AndroidCentralRoute.systemConnectionRecoveryElapsed(t.state,scan).accepted,"late timer cannot escape terminal/progress");
+   check(t.owner.gatt.connects==0,"never issue unwanted reconnect");
+  }
+ }
  static void timerUsesActualStartAndCannotRenewQueuedAcquisition(){
   Transport t=fresh(1,false);GattOwner owner=t.owner;owner.gatt=null;
   Object blocking=new Object();ProcessGattRegistrationGateV2.release(owner);
@@ -122,7 +157,7 @@ public class AncsAttemptReplay {
   Handler.advance(30_602);
   check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.probes==0,"route age cannot expire fresh actual attempt");
   Handler.advance(37_601);check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"fixed deadline is actual start+8s");
-  Handler.advance(37_602);check(t.state.phase==AndroidCentralRoute.Phase.WAIT_REASSERT&&t.probes==1,"actual deadline still fires");
+  Handler.advance(37_602);check(t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION&&t.probes==1,"actual deadline still fires");
   t=fresh(0,false);owner=t.owner;owner.gatt=null;owner.waitingForProcessGate=true;t.selectedPhonePresencePending=true;
   Object otherOwner=new Object();ProcessGattRegistrationGateV2.release(owner);
   check(ProcessGattRegistrationGateV2.tryAcquire(otherOwner),"other native owner acquired");
@@ -167,7 +202,7 @@ public class AncsAttemptReplay {
    Transport t=fresh(clientIf,true);SystemClock.now=30_602;t.selectedPhonePresencePending=true;
    t.applySelectedPhonePresenceIfPossible();
    check(t.probes==1&&!t.selectedPhonePresencePending,"expired probe consumes hint once");
-   if(clientIf>0)check(t.state.phase==AndroidCentralRoute.Phase.WAIT_REASSERT&&t.owner.gatt.connects==0,"registered failure schedules genuine retry");
+   if(clientIf>0)check(t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION&&t.owner.gatt.connects==0,"registered failure schedules genuine retry");
    else check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.owner.gatt.connects==1,"unregistered fallback prompts same wrapper");
    check(t.closeRequests==0&&!t.state.connectionError133,"mere registration is not known 133");
   }
@@ -367,6 +402,12 @@ public class AncsAttemptReplay {
 
     def test_actual_call_boundaries_in_phone_channel_without_lifecycle_sink(self):
         self.replay("actualCallBoundariesSurviveMissingLifecycleSink")
+
+    def test_early_registered_scan_same_timer_retry_and_optional_failure(self):
+        self.replay("earlyRegisteredScanUsesExistingRetryTimerAndStopsOnProgress")
+
+    def test_early_registered_scan_success_shutdown_and_stale_fences(self):
+        self.replay("earlyRegisteredScanStopsOnDirectSuccessAndRadioOff")
 
 
 if __name__ == "__main__":

@@ -318,6 +318,24 @@ public final class AndroidCentralRoute {
             int retryIndex = state.sameOwnerReassertions;
             BleRouteToken timer = nextOperation(completed);
             if (timer == null) return counterExhausted(state, completed, "operation");
+            if (state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+                // Registration proves ownership, not that the saved LE locator is reachable.
+                // Use the existing retry window to resolve exact enrolled presence now, just
+                // as for an unproven silent owner. Never allocate another wrapper for a scan.
+                // The timer/advertisement path counts the retry only when connect() is issued.
+                State waiting = copyWithReassertions(state, Phase.WAIT_SYSTEM_CONNECTION,
+                        timer, state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
+                        retryIndex, failureDetail + "; early enrolled presence scan");
+                return BleRouteTransition.accepted(waiting,
+                        op(BleRouteEffect.Type.CANCEL_DEADLINE, completed,
+                                "registered connection recovery"),
+                        op(BleRouteEffect.Type.REPORT_ERROR, completed,
+                                failureDetail + "; retaining registered wrapper for presence recovery"),
+                        op(BleRouteEffect.Type.START_SCAN, timer,
+                                "exact enrolled presence during registered retry window"),
+                        BleRouteEffect.retry(timer, REGISTERED_ERROR_REASSERT_MS[retryIndex],
+                                "bounded presence window; same registered wrapper only"));
+            }
             State waiting = copyWithReassertions(state, Phase.WAIT_REASSERT, timer,
                     ownerCallback.ownerId, state.nextOwnerId, state.consecutiveFailures,
                     retryIndex + 1,
@@ -1308,6 +1326,10 @@ public final class AndroidCentralRoute {
         }
         if (state.activeOwnerId > 0L) {
             BleRouteToken owner = token(state, state.activeOwnerId, 1L);
+            if (state.phase == Phase.WAIT_SYSTEM_CONNECTION
+                    && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+                effects.add(op(BleRouteEffect.Type.STOP_SCAN, owner, reason));
+            }
             if (state.phase == Phase.SCANNING) {
                 effects.add(op(BleRouteEffect.Type.STOP_SCAN, owner, reason));
             } else if (ownsGatt(state.phase)) {

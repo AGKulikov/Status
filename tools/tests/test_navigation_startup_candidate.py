@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.6.9", "3.6.40", "", None):
+        for version in ("3.7.0", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -217,6 +217,23 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["previousVersionCode"], 739564644)
         self.assertEqual(record["previousSha256"],
                          "ce66fbcc0574bfc120dd750f01f327562b2b9458cc68f7cf630c1efd4670463a")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
+        self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
+
+    def test_369_rejects_absent_or_wrong_compiled_diagnostic_identity(self):
+        for prefix in ("", "v=1;mod=3.6.8;format=2;role=", "v=1;mod=3.6.9;role="):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                pack.verify_build_identity(dex_fixture([], (prefix,)), "3.6.9")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.6.9;format=2;role=",)), "3.6.9")
+
+    def test_369_updates_exact_published_368_and_keeps_packaging_baseline(self):
+        record = pack.provenance(self.args(version="3.6.9"))
+        self.assertEqual(record["versionName"], "30.3.0 Natro 3.6.9")
+        self.assertEqual(record["versionCode"], 739564646)
+        self.assertEqual(record["previousVersionName"], "30.3.0 Natro 3.6.8")
+        self.assertEqual(record["previousVersionCode"], 739564645)
+        self.assertEqual(record["previousSha256"],
+                         "0ead073b18c8b8933f4eda763e21000213ff88923ee1724a59d9f19b803dc131")
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
 

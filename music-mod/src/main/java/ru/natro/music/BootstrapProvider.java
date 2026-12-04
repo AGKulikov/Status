@@ -25,6 +25,7 @@ public final class BootstrapProvider extends ContentProvider {
         long remaining = deadline - SystemClock.elapsedRealtime();
         ResultReceiver callback = data.getParcelable("callback");
         if (callback == null || remaining <= 0 || remaining > 20000) return answer;
+        ColdStartWaveGrace.arm(context,data.getBoolean("cold_boot_wave_v1"),deadline);
         main.post(() -> {
             if (SystemClock.elapsedRealtime() >= deadline) return;
             if (current != null) current.close("superseded");

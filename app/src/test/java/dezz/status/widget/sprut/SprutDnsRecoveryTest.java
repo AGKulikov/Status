@@ -67,7 +67,10 @@ public class SprutDnsRecoveryTest {
             try (Blocked first = new Blocked(() -> ready("A"), budget, failure);
                  Blocked second = new Blocked(() -> ready("B"), budget, false)) {
                 assertTrue(first.recovery.retireIfNetworkImproved(ready("B")));
-                assertFalse(second.recovery.retireIfNetworkImproved(ready("C")));
+                assertEquals(SprutDnsRecovery.Decision.WAITING_FOR_BUDGET,
+                        second.recovery.tryRetireIfNetworkImproved(ready("C")));
+                assertEquals(SprutDnsRecovery.Decision.UNCHANGED,
+                        second.recovery.tryRetireIfNetworkImproved(ready("B")));
                 first.release.countDown();
                 assertThrows(ExecutionException.class, () -> first.result.get(2, TimeUnit.SECONDS));
                 assertTrue(second.recovery.retireIfNetworkImproved(ready("C")));

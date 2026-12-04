@@ -1477,3 +1477,17 @@ preferences, defaults, adapters и исключений нет. WidgetService м
 store concurrency15 и остальные2743 Android tests без ошибок/пропусков.
 Inventory101,3reviewed owners, схемы/roots/defaults неизменны. Stable update
 metadata проверены; physical full backup/power-loss/restore остаётся OPEN.
+
+
+### 04.12.2026 — кандидат3.6.9, граница402
+
+Root рассмотрел diff BackupDefaultsMigration и AndroidCentralTransportV2.
+Первый расширяет совместимость335…401→402 при прежнем materialize алгоритме;
+новая регрессия сохраняет explicit/effective/unknownlong и неизвестные ключи,
+same402 не создаёт absent XML;334/403/mismatched schema не меняют snapshot.
+Второй меняет только RAM diagnostic action=presence_scan; peer/namespace/key/
+файлы/авторизация/restoration прежние. Early exact enrolled scan в pure route
+не добавляет persistent состояние. Sprut bounded DNS budget rechecks используют
+прежний scheduler/RAM; Navigator generatedidentity/parser — только диагностика.
+Новых settings/defaults/roots/adapters не введено. Fingerprints двух рассмотренных
+owners обновлены; полный Android CI и физический archive/restore отдельно.

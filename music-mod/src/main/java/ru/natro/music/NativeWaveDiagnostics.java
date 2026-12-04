@@ -181,6 +181,11 @@ public final class NativeWaveDiagnostics {
         }
         return "UNKNOWN";
     }
+    static void onCreationDelay(String reason,long nativeDelay,long effectiveDelay) {
+        try { if(nativeDelay>=0 && effectiveDelay>=0) emit("event=CREATION_RACE_DELAY reason="+reason
+            +" native_delay_ms="+nativeDelay+" effective_delay_ms="+effectiveDelay); }
+        catch(Throwable ignored) { }
+    }
     private static synchronized void emit(String text) {
         long now=SystemClock.elapsedRealtime(), seq=sequence.incrementAndGet();
         if(!permit(now))return;
