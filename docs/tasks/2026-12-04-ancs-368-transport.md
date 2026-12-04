@@ -62,3 +62,13 @@ Android actual-adapter **5 Robolectric tests добавлены, выполне�
 проверка не выдаётся за физический Bluetooth. SOURCE и локальные TEST закрыты
 по строкам выше; полный TEST/APK/PUBLISH/FIELD и GATE-061/096 OPEN у root.
 Storage/default/schema не изменены (Backup N/A этой части).
+
+
+## Общий выпуск3.6.8 — итог04.12
+
+SOURCE/TEST/APK/PUBLISH PASS в runtime65e3ae295b64d71b643b90bee38c237d8ae2d8f7:
+CI47347898501 —2743 Android/374 Python,0errors/failures/skips;
+publisher47351398487 SUCCESS, три public updater/APK readback PASS.
+[Общий протокол](../releases/3.6.8/README_RU.md) и [матрица](../releases/3.6.8/acceptance-summary.md)
+содержат фактические bytes/проверки. Ранние OPEN выше — исторические checkpoints;
+все FIELD ограничения этого scope сохраняются.

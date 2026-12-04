@@ -83,3 +83,16 @@ Discovery374 без import errors;5+7 случаев не запустились
 Новый fix ограничен test harness и сохраняет отрицательные сценарии; production
 не меняется. Native stages/signing/publish не достигнуты, общий TEST остаётся
 OPEN до повторного полного CI с новой exact-source ревизией.
+
+
+## Closeout — опубликовано3.6.8
+
+SOURCE/TEST/APK/PUBLISH PASS. Runtime65e3ae295b64d71b643b90bee38c237d8ae2d8f7,
+CI2/47347898501:2743 Android/374 Python,0failures/errors/skips; root пересчитал
+525XML и сверил source/tree/run/артефакты. Независимый review всех3signed APK
+подтвердил stable1cert/v2/v3/exactAPI28/zipalign16k/payload/previous metadata.
+Publisher47351398487 SUCCESS, Natro/Nav latest и Music6 public readback3/3 PASS.
+[Протокол](../releases/3.6.8/README_RU.md), [приёмка](../releases/3.6.8/acceptance-summary.md).
+Runtime после fixture fix не менялся; дальнейшие commits — только evidence/docs.
+Все перечисленные FIELD ограничения остаются открытыми; новые логи3.6.8 ещё
+не получены. Helper71/права/пакеты/подпись/настройки сохранены.

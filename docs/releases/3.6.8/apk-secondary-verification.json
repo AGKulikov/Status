@@ -1,0 +1,885 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "scope": "Independent read-only checks of all three immutable signed APK bytes against CI unsigned payloads, release reports, update manifests and previous signed APK metadata",
+  "verifiedDate": "2026-12-04",
+  "sourceCommit": "65e3ae295b64d71b643b90bee38c237d8ae2d8f7",
+  "sourceTree": "342fb90c8bd5fd2e6b45b8463f4058c588b6dddb",
+  "ciRunId": "47347898501",
+  "orchestratorCommit": "c3bcc3908049eaeea8e73aeedfed39c5a2b063ea",
+  "reviewers": [
+    "ancs_review",
+    "transport_review"
+  ],
+  "candidateMetadata": {
+    "natro": {
+      "file": "candidate.json",
+      "sha256": "8a27122b468b82b29044a268d7e4993915b6b3416114fd37b864ee3c426d4ac2",
+      "matchesExpectedFields": [
+        "sourceCommit",
+        "sourceTree",
+        "ciRunId",
+        "orchestratorCommit"
+      ],
+      "orchestratorFieldPresent": true
+    },
+    "navigator": {
+      "file": "navigator-candidate.json",
+      "sha256": "ea0cf81bb01f95630056b59d2a57a62a2a37c1599eca30ee82ad457179f56f30",
+      "matchesExpectedFields": [
+        "sourceCommit",
+        "sourceTree",
+        "ciRunId"
+      ],
+      "orchestratorFieldPresent": false
+    },
+    "music": {
+      "file": "music-candidate.json",
+      "sha256": "47cac305bcb656535e6ee1338b23bcdc5730f7f3cf25e634d77b02571b040b10",
+      "matchesExpectedFields": [
+        "sourceCommit",
+        "sourceTree",
+        "ciRunId",
+        "orchestratorCommit"
+      ],
+      "orchestratorFieldPresent": true
+    }
+  },
+  "sdkToolSha256": {
+    "aapt": "c076aeeee8bd3ce58395a093747202265ab80c6c12e59358f598a30a81fde13b",
+    "apksigner": "b47549e373b895ce6ca620d0c7887e674d9615ffa837a86ac601dcfd04adb0f0",
+    "dexdump": "0944161e1e453ac40a16362ab42f4b1ee5e60eccf503cd87f4a6040c78247d02",
+    "lib/apksigner.jar": "3716d9311e55d2b0918a2fd9d54ba9e406c5f6abeea700b287f11259bc163dec",
+    "lib64/libLLVM_android.so": "f35907663f0069916f86aaafceadc55698f02a8f8cfc21bcd91833f849b2dc09",
+    "lib64/libbcc.so": "f69fd124a305f6d9774e62759e21f6aeea7f12745189d9d4b4ae99977761d83b",
+    "lib64/libbcinfo.so": "ff584620b65dfee59bcb5050c692398cf03fe9326b1e6daf1a92f1f30ac24cc6",
+    "lib64/libc++.so": "96a19cd2154a4423a61f8444e5d3148a608fa3033bc1a22285d19855a950d05a",
+    "lib64/libc++.so.1": "7eb2812ec39ab5c31f2fc9f906f412c713e76e0d07d6a6911108c7f886e24945",
+    "lib64/libclang_android.so": "f18899cc604a3a1a9b836804cdfeb1ff96b25faff2b75f5ff451037a4308660f",
+    "zipalign": "c5f559e946de5a9e7d58792181db20383b228877812136bc469d97ae00a43b0a"
+  },
+  "sdkToolsMatchSigningReport": true,
+  "actualApks": {
+    "natro": {
+      "status": "PASS",
+      "file": "Natro-3.6.8-signed.apk",
+      "size": 30620402,
+      "sha256": "f8499dde3c08e5196d784f1e540df3b0d266d48428d1aa688782f8c626376a74",
+      "unsignedSha256": "9ad568c1a3dba409070b005c1d4243f6b652b687484cba0137b93a5586db5aed",
+      "reportSha256": "ee26a857984c491fae418ab62cb9166878b2631baaa9b8ac809abc56cb64c6a0",
+      "updateManifestSha256": "045fafe6610f921ceaedd5357be1fc42ce782f8171b4e6a2666c9595ea42d42f",
+      "reportAndUpdateDigestMatched": true,
+      "sizeMatchedUpdateManifest": true,
+      "sizePresentInReleaseReport": false,
+      "signature": {
+        "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+        "signerCount": 1,
+        "signatureV2": true,
+        "signatureV3": true,
+        "exactApi28": true,
+        "api28UsesV3": true,
+        "evidence": {
+          "all": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+              "verify",
+              "--verbose",
+              "--print-certs",
+              "--min-sdk-version",
+              "24",
+              "/workspace/scratch/54575802585a/release368-signed/Natro-3.6.8-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/natro-signature-all.txt",
+            "outputSha256": "45eb7725822d091755700222a13f2334bc01dd2e1d5fa1f4c6cc92a9a868d118"
+          },
+          "api24to27": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+              "verify",
+              "--verbose",
+              "--print-certs",
+              "--min-sdk-version",
+              "24",
+              "--max-sdk-version",
+              "27",
+              "/workspace/scratch/54575802585a/release368-signed/Natro-3.6.8-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/natro-signature-api24to27.txt",
+            "outputSha256": "14a616d9b028679cdae13b719f200310be679091f618fd28aced6883c3df6d9c"
+          },
+          "api28": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+              "verify",
+              "--verbose",
+              "--print-certs",
+              "--min-sdk-version",
+              "28",
+              "--max-sdk-version",
+              "28",
+              "/workspace/scratch/54575802585a/release368-signed/Natro-3.6.8-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/natro-signature-api28.txt",
+            "outputSha256": "c741e831d0ca1a28444b2a116a70ae28ec183c9022b9708d9633aa0d29448e7a"
+          }
+        }
+      },
+      "zipalign16KiB": true,
+      "zipalignEvidence": {
+        "command": [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/zipalign",
+          "-c",
+          "-P",
+          "16",
+          "-v",
+          "4",
+          "/workspace/scratch/54575802585a/release368-signed/Natro-3.6.8-signed.apk"
+        ],
+        "exitCode": 0,
+        "output": "/workspace/scratch/54575802585a/release368-drafts/natro-zipalign.txt",
+        "outputSha256": "72d397a0f03250967c28f60746326f6d7907bb4eb752f73018b61eebab572699"
+      },
+      "metadata": {
+        "package": "ru.natro.statuswidget",
+        "versionCode": 208021401,
+        "versionName": "3.6.8",
+        "minSdk": 28,
+        "targetSdk": 28,
+        "nativeCode": [],
+        "permissions": [
+          "uses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'",
+          "uses-permission: name='android.permission.ACCESS_WIFI_STATE'",
+          "uses-permission: name='android.permission.BLUETOOTH'",
+          "uses-permission: name='android.permission.BLUETOOTH_ADMIN'",
+          "uses-permission: name='android.permission.CALL_PHONE'",
+          "uses-permission: name='android.permission.CHANGE_WIFI_STATE'",
+          "uses-permission: name='android.permission.DUMP'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE_LOCATION'",
+          "uses-permission: name='android.permission.INTERNET'",
+          "uses-permission: name='android.permission.MODIFY_AUDIO_SETTINGS'",
+          "uses-permission: name='android.permission.PACKAGE_USAGE_STATS'",
+          "uses-permission: name='android.permission.PROCESS_OUTGOING_CALLS'",
+          "uses-permission: name='android.permission.READ_CALL_LOG'",
+          "uses-permission: name='android.permission.READ_EXTERNAL_STORAGE'",
+          "uses-permission: name='android.permission.READ_LOGS'",
+          "uses-permission: name='android.permission.READ_PHONE_STATE'",
+          "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
+          "uses-permission: name='android.permission.REQUEST_DELETE_PACKAGES'",
+          "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'",
+          "uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'",
+          "uses-permission: name='android.permission.WAKE_LOCK'",
+          "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE'",
+          "uses-permission: name='android.permission.WRITE_SECURE_SETTINGS'",
+          "uses-permission: name='android.permission.WRITE_SETTINGS'",
+          "uses-permission: name='ru.natro.statuswidget.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'",
+          "uses-permission: name='ru.natro.statuswidget.permission.BACKUP_INTERNAL'",
+          "uses-permission: name='ru.natro.statuswidget.permission.CALL_NAVIGATOR_ALICE'"
+        ],
+        "evidence": {
+          "command": [
+            "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+            "dump",
+            "badging",
+            "/workspace/scratch/54575802585a/release368-signed/Natro-3.6.8-signed.apk"
+          ],
+          "exitCode": 0,
+          "output": "/workspace/scratch/54575802585a/release368-drafts/natro-badging.txt",
+          "outputSha256": "05a3a48b75696b6f83f303cfd96a2096598f0068b8f8de53bc697e3eaad4a807"
+        }
+      },
+      "previous": {
+        "file": "Natro-3.6.7-signed.apk",
+        "sha256": "bf5b2f265d790ff6e69d0eaa48e64663c61ac3316be81f0b2ab33a4a31433074",
+        "metadata": {
+          "package": "ru.natro.statuswidget",
+          "versionCode": 208021400,
+          "versionName": "3.6.7",
+          "minSdk": 28,
+          "targetSdk": 28,
+          "nativeCode": [],
+          "permissions": [
+            "uses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'",
+            "uses-permission: name='android.permission.ACCESS_WIFI_STATE'",
+            "uses-permission: name='android.permission.BLUETOOTH'",
+            "uses-permission: name='android.permission.BLUETOOTH_ADMIN'",
+            "uses-permission: name='android.permission.CALL_PHONE'",
+            "uses-permission: name='android.permission.CHANGE_WIFI_STATE'",
+            "uses-permission: name='android.permission.DUMP'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE_LOCATION'",
+            "uses-permission: name='android.permission.INTERNET'",
+            "uses-permission: name='android.permission.MODIFY_AUDIO_SETTINGS'",
+            "uses-permission: name='android.permission.PACKAGE_USAGE_STATS'",
+            "uses-permission: name='android.permission.PROCESS_OUTGOING_CALLS'",
+            "uses-permission: name='android.permission.READ_CALL_LOG'",
+            "uses-permission: name='android.permission.READ_EXTERNAL_STORAGE'",
+            "uses-permission: name='android.permission.READ_LOGS'",
+            "uses-permission: name='android.permission.READ_PHONE_STATE'",
+            "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
+            "uses-permission: name='android.permission.REQUEST_DELETE_PACKAGES'",
+            "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'",
+            "uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'",
+            "uses-permission: name='android.permission.WAKE_LOCK'",
+            "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE'",
+            "uses-permission: name='android.permission.WRITE_SECURE_SETTINGS'",
+            "uses-permission: name='android.permission.WRITE_SETTINGS'",
+            "uses-permission: name='ru.natro.statuswidget.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'",
+            "uses-permission: name='ru.natro.statuswidget.permission.BACKUP_INTERNAL'",
+            "uses-permission: name='ru.natro.statuswidget.permission.CALL_NAVIGATOR_ALICE'"
+          ],
+          "evidence": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+              "dump",
+              "badging",
+              "/workspace/scratch/54575802585a/release368-inputs/Natro-3.6.7-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/natro-previous-badging.txt",
+            "outputSha256": "1fe18ee9a10bf1b9bfbd745e9e8556e4a8a352419be25b0389cff9097312a3bc"
+          }
+        },
+        "signature": {
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signerCount": 1,
+          "signatureV2": true,
+          "signatureV3": true,
+          "exactApi28": true,
+          "api28UsesV3": true,
+          "evidence": {
+            "all": {
+              "command": [
+                "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                "24",
+                "/workspace/scratch/54575802585a/release368-inputs/Natro-3.6.7-signed.apk"
+              ],
+              "exitCode": 0,
+              "output": "/workspace/scratch/54575802585a/release368-drafts/natro-previous-signature-all.txt",
+              "outputSha256": "45eb7725822d091755700222a13f2334bc01dd2e1d5fa1f4c6cc92a9a868d118"
+            },
+            "api24to27": {
+              "command": [
+                "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                "24",
+                "--max-sdk-version",
+                "27",
+                "/workspace/scratch/54575802585a/release368-inputs/Natro-3.6.7-signed.apk"
+              ],
+              "exitCode": 0,
+              "output": "/workspace/scratch/54575802585a/release368-drafts/natro-previous-signature-api24to27.txt",
+              "outputSha256": "14a616d9b028679cdae13b719f200310be679091f618fd28aced6883c3df6d9c"
+            },
+            "api28": {
+              "command": [
+                "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                "28",
+                "--max-sdk-version",
+                "28",
+                "/workspace/scratch/54575802585a/release368-inputs/Natro-3.6.7-signed.apk"
+              ],
+              "exitCode": 0,
+              "output": "/workspace/scratch/54575802585a/release368-drafts/natro-previous-signature-api28.txt",
+              "outputSha256": "c741e831d0ca1a28444b2a116a70ae28ec183c9022b9708d9633aa0d29448e7a"
+            }
+          }
+        }
+      },
+      "installOverMetadataVerified": true,
+      "samePackageSignerPermissionsSdkAbi": true,
+      "versionCodeIncrement": 1,
+      "payload": {
+        "signedEqualsUnsigned": true,
+        "entryCount": 1519,
+        "crcReadVerified": true,
+        "excludedSignatureEntriesSigned": [
+          "META-INF/STATUS-W.SF",
+          "META-INF/STATUS-W.RSA",
+          "META-INF/MANIFEST.MF"
+        ],
+        "excludedSignatureEntriesUnsigned": [],
+        "sha256MapFile": "/workspace/scratch/54575802585a/release368-drafts/natro-payload-map.json",
+        "sha256MapDigest": "c8792cbc54ac8c98514e585313779e85716ddfc55510b587f19174f0d3eb7448"
+      }
+    },
+    "navigator": {
+      "status": "PASS",
+      "file": "Navigator-30.3.0-Natro-3.6.8-signed.apk",
+      "size": 156444266,
+      "sha256": "0ead073b18c8b8933f4eda763e21000213ff88923ee1724a59d9f19b803dc131",
+      "unsignedSha256": "18677086f4ab48f760cd02447b4c3ba7d76510764f72d6952c7ea525b8d835fc",
+      "reportSha256": "e59c4a7f3b6bd64d0fec2eda21ec525ef9b7fdaea4f5e79af3357ea96f802c0e",
+      "updateManifestSha256": "c465f328986ce1fddd12bf7da6f262b44dffad863ed6369d0471681601e1f596",
+      "reportAndUpdateDigestMatched": true,
+      "sizeMatchedUpdateManifest": true,
+      "sizePresentInReleaseReport": true,
+      "signature": {
+        "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+        "signerCount": 1,
+        "signatureV2": true,
+        "signatureV3": true,
+        "exactApi28": true,
+        "api28UsesV3": true,
+        "evidence": {
+          "all": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+              "verify",
+              "--verbose",
+              "--print-certs",
+              "--min-sdk-version",
+              "24",
+              "/workspace/scratch/54575802585a/release368-signed/Navigator-30.3.0-Natro-3.6.8-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-signature-all.txt",
+            "outputSha256": "45eb7725822d091755700222a13f2334bc01dd2e1d5fa1f4c6cc92a9a868d118"
+          },
+          "api24to27": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+              "verify",
+              "--verbose",
+              "--print-certs",
+              "--min-sdk-version",
+              "24",
+              "--max-sdk-version",
+              "27",
+              "/workspace/scratch/54575802585a/release368-signed/Navigator-30.3.0-Natro-3.6.8-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-signature-api24to27.txt",
+            "outputSha256": "14a616d9b028679cdae13b719f200310be679091f618fd28aced6883c3df6d9c"
+          },
+          "api28": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+              "verify",
+              "--verbose",
+              "--print-certs",
+              "--min-sdk-version",
+              "28",
+              "--max-sdk-version",
+              "28",
+              "/workspace/scratch/54575802585a/release368-signed/Navigator-30.3.0-Natro-3.6.8-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-signature-api28.txt",
+            "outputSha256": "c741e831d0ca1a28444b2a116a70ae28ec183c9022b9708d9633aa0d29448e7a"
+          }
+        }
+      },
+      "zipalign16KiB": true,
+      "zipalignEvidence": {
+        "command": [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/zipalign",
+          "-c",
+          "-P",
+          "16",
+          "-v",
+          "4",
+          "/workspace/scratch/54575802585a/release368-signed/Navigator-30.3.0-Natro-3.6.8-signed.apk"
+        ],
+        "exitCode": 0,
+        "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-zipalign.txt",
+        "outputSha256": "07d4aacaec7b2865419f597c146040b2724715ebdcaf6697e0e690b1a3c228d0"
+      },
+      "metadata": {
+        "package": "ru.yandex.yandexnavi",
+        "versionCode": 739564645,
+        "versionName": "30.3.0 Natro 3.6.8",
+        "minSdk": 26,
+        "targetSdk": 29,
+        "nativeCode": [
+          "native-code: 'arm64-v8a'"
+        ],
+        "permissions": [
+          "uses-permission-sdk-23: name='android.permission.BLUETOOTH' maxSdkVersion='30'",
+          "uses-permission-sdk-23: name='android.permission.CALL_PHONE'",
+          "uses-permission-sdk-23: name='android.permission.FOREGROUND_SERVICE'",
+          "uses-permission-sdk-23: name='android.permission.MODIFY_AUDIO_SETTINGS'",
+          "uses-permission-sdk-23: name='android.permission.READ_CONTACTS'",
+          "uses-permission-sdk-23: name='android.permission.READ_SYNC_SETTINGS'",
+          "uses-permission-sdk-23: name='android.permission.WRITE_SYNC_SETTINGS'",
+          "uses-permission-sdk-23: name='com.android.alarm.permission.SET_ALARM'",
+          "uses-permission: name='android.permission.ACCESS_ADSERVICES_AD_ID'",
+          "uses-permission: name='android.permission.ACCESS_ADSERVICES_ATTRIBUTION'",
+          "uses-permission: name='android.permission.ACCESS_ADSERVICES_TOPICS'",
+          "uses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_MEDIA_LOCATION'",
+          "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'",
+          "uses-permission: name='android.permission.ACCESS_WIFI_STATE'",
+          "uses-permission: name='android.permission.ACTIVITY_RECOGNITION'",
+          "uses-permission: name='android.permission.AUTHENTICATE_ACCOUNTS'",
+          "uses-permission: name='android.permission.BLUETOOTH' maxSdkVersion='30'",
+          "uses-permission: name='android.permission.BLUETOOTH_ADMIN' maxSdkVersion='30'",
+          "uses-permission: name='android.permission.BLUETOOTH_ADVERTISE'",
+          "uses-permission: name='android.permission.BLUETOOTH_CONNECT'",
+          "uses-permission: name='android.permission.BLUETOOTH_SCAN'",
+          "uses-permission: name='android.permission.CAMERA'",
+          "uses-permission: name='android.permission.CHANGE_WIFI_STATE'",
+          "uses-permission: name='android.permission.DETECT_SCREEN_CAPTURE'",
+          "uses-permission: name='android.permission.DETECT_SCREEN_RECORDING'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE_CAMERA'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE_LOCATION'",
+          "uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'",
+          "uses-permission: name='android.permission.GET_ACCOUNTS' maxSdkVersion='22'",
+          "uses-permission: name='android.permission.INTERNET'",
+          "uses-permission: name='android.permission.MANAGE_ACCOUNTS'",
+          "uses-permission: name='android.permission.MODIFY_AUDIO_SETTINGS'",
+          "uses-permission: name='android.permission.NFC'",
+          "uses-permission: name='android.permission.POST_NOTIFICATIONS'",
+          "uses-permission: name='android.permission.READ_CONTACTS'",
+          "uses-permission: name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='32'",
+          "uses-permission: name='android.permission.READ_MEDIA_IMAGES'",
+          "uses-permission: name='android.permission.READ_MEDIA_VIDEO'",
+          "uses-permission: name='android.permission.READ_MEDIA_VISUAL_USER_SELECTED'",
+          "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
+          "uses-permission: name='android.permission.RECORD_AUDIO'",
+          "uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'",
+          "uses-permission: name='android.permission.USE_BIOMETRIC'",
+          "uses-permission: name='android.permission.USE_CREDENTIALS'",
+          "uses-permission: name='android.permission.USE_FINGERPRINT'",
+          "uses-permission: name='android.permission.VIBRATE'",
+          "uses-permission: name='android.permission.WAKE_LOCK'",
+          "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='30'",
+          "uses-permission: name='android.permission.WRITE_SETTINGS'",
+          "uses-permission: name='androidx.car.app.ACCESS_SURFACE'",
+          "uses-permission: name='androidx.car.app.NAVIGATION_TEMPLATES'",
+          "uses-permission: name='com.android.launcher.permission.INSTALL_SHORTCUT'",
+          "uses-permission: name='com.android.vending.BILLING'",
+          "uses-permission: name='com.google.android.c2dm.permission.RECEIVE'",
+          "uses-permission: name='com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE'",
+          "uses-permission: name='com.google.android.gms.permission.ACTIVITY_RECOGNITION'",
+          "uses-permission: name='com.google.android.gms.permission.AD_ID'",
+          "uses-permission: name='com.google.android.gms.permission.CAR_SPEED'",
+          "uses-permission: name='com.google.android.gms.permission.CAR_VENDOR_EXTENSION'",
+          "uses-permission: name='com.huawei.appmarket.service.commondata.permission.GET_COMMON_DATA'",
+          "uses-permission: name='com.samsung.android.mapsagent.permission.READ_APP_INFO'",
+          "uses-permission: name='com.yandex.alice.icon.permission.READ_STATE'",
+          "uses-permission: name='com.yandex.music.RELAY_PERMISSION'",
+          "uses-permission: name='com.yandex.permission.AM_COMMUNICATION'",
+          "uses-permission: name='com.yandex.permission.READ_CREDENTIALS'",
+          "uses-permission: name='ru.yandex.yandexnavi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"
+        ],
+        "evidence": {
+          "command": [
+            "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+            "dump",
+            "badging",
+            "/workspace/scratch/54575802585a/release368-signed/Navigator-30.3.0-Natro-3.6.8-signed.apk"
+          ],
+          "exitCode": 0,
+          "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-badging.txt",
+          "outputSha256": "e35b05f040df1c868d959dec12c99c3dd7db128984f7a6eb9df078e1f7587e51"
+        }
+      },
+      "previous": {
+        "file": "Navigator-30.3.0-Natro-3.6.7-signed.apk",
+        "sha256": "ce66fbcc0574bfc120dd750f01f327562b2b9458cc68f7cf630c1efd4670463a",
+        "metadata": {
+          "package": "ru.yandex.yandexnavi",
+          "versionCode": 739564644,
+          "versionName": "30.3.0 Natro 3.6.7",
+          "minSdk": 26,
+          "targetSdk": 29,
+          "nativeCode": [
+            "native-code: 'arm64-v8a'"
+          ],
+          "permissions": [
+            "uses-permission-sdk-23: name='android.permission.BLUETOOTH' maxSdkVersion='30'",
+            "uses-permission-sdk-23: name='android.permission.CALL_PHONE'",
+            "uses-permission-sdk-23: name='android.permission.FOREGROUND_SERVICE'",
+            "uses-permission-sdk-23: name='android.permission.MODIFY_AUDIO_SETTINGS'",
+            "uses-permission-sdk-23: name='android.permission.READ_CONTACTS'",
+            "uses-permission-sdk-23: name='android.permission.READ_SYNC_SETTINGS'",
+            "uses-permission-sdk-23: name='android.permission.WRITE_SYNC_SETTINGS'",
+            "uses-permission-sdk-23: name='com.android.alarm.permission.SET_ALARM'",
+            "uses-permission: name='android.permission.ACCESS_ADSERVICES_AD_ID'",
+            "uses-permission: name='android.permission.ACCESS_ADSERVICES_ATTRIBUTION'",
+            "uses-permission: name='android.permission.ACCESS_ADSERVICES_TOPICS'",
+            "uses-permission: name='android.permission.ACCESS_BACKGROUND_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_MEDIA_LOCATION'",
+            "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'",
+            "uses-permission: name='android.permission.ACCESS_WIFI_STATE'",
+            "uses-permission: name='android.permission.ACTIVITY_RECOGNITION'",
+            "uses-permission: name='android.permission.AUTHENTICATE_ACCOUNTS'",
+            "uses-permission: name='android.permission.BLUETOOTH' maxSdkVersion='30'",
+            "uses-permission: name='android.permission.BLUETOOTH_ADMIN' maxSdkVersion='30'",
+            "uses-permission: name='android.permission.BLUETOOTH_ADVERTISE'",
+            "uses-permission: name='android.permission.BLUETOOTH_CONNECT'",
+            "uses-permission: name='android.permission.BLUETOOTH_SCAN'",
+            "uses-permission: name='android.permission.CAMERA'",
+            "uses-permission: name='android.permission.CHANGE_WIFI_STATE'",
+            "uses-permission: name='android.permission.DETECT_SCREEN_CAPTURE'",
+            "uses-permission: name='android.permission.DETECT_SCREEN_RECORDING'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE_CAMERA'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE_LOCATION'",
+            "uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'",
+            "uses-permission: name='android.permission.GET_ACCOUNTS' maxSdkVersion='22'",
+            "uses-permission: name='android.permission.INTERNET'",
+            "uses-permission: name='android.permission.MANAGE_ACCOUNTS'",
+            "uses-permission: name='android.permission.MODIFY_AUDIO_SETTINGS'",
+            "uses-permission: name='android.permission.NFC'",
+            "uses-permission: name='android.permission.POST_NOTIFICATIONS'",
+            "uses-permission: name='android.permission.READ_CONTACTS'",
+            "uses-permission: name='android.permission.READ_EXTERNAL_STORAGE' maxSdkVersion='32'",
+            "uses-permission: name='android.permission.READ_MEDIA_IMAGES'",
+            "uses-permission: name='android.permission.READ_MEDIA_VIDEO'",
+            "uses-permission: name='android.permission.READ_MEDIA_VISUAL_USER_SELECTED'",
+            "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
+            "uses-permission: name='android.permission.RECORD_AUDIO'",
+            "uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'",
+            "uses-permission: name='android.permission.USE_BIOMETRIC'",
+            "uses-permission: name='android.permission.USE_CREDENTIALS'",
+            "uses-permission: name='android.permission.USE_FINGERPRINT'",
+            "uses-permission: name='android.permission.VIBRATE'",
+            "uses-permission: name='android.permission.WAKE_LOCK'",
+            "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='30'",
+            "uses-permission: name='android.permission.WRITE_SETTINGS'",
+            "uses-permission: name='androidx.car.app.ACCESS_SURFACE'",
+            "uses-permission: name='androidx.car.app.NAVIGATION_TEMPLATES'",
+            "uses-permission: name='com.android.launcher.permission.INSTALL_SHORTCUT'",
+            "uses-permission: name='com.android.vending.BILLING'",
+            "uses-permission: name='com.google.android.c2dm.permission.RECEIVE'",
+            "uses-permission: name='com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE'",
+            "uses-permission: name='com.google.android.gms.permission.ACTIVITY_RECOGNITION'",
+            "uses-permission: name='com.google.android.gms.permission.AD_ID'",
+            "uses-permission: name='com.google.android.gms.permission.CAR_SPEED'",
+            "uses-permission: name='com.google.android.gms.permission.CAR_VENDOR_EXTENSION'",
+            "uses-permission: name='com.huawei.appmarket.service.commondata.permission.GET_COMMON_DATA'",
+            "uses-permission: name='com.samsung.android.mapsagent.permission.READ_APP_INFO'",
+            "uses-permission: name='com.yandex.alice.icon.permission.READ_STATE'",
+            "uses-permission: name='com.yandex.music.RELAY_PERMISSION'",
+            "uses-permission: name='com.yandex.permission.AM_COMMUNICATION'",
+            "uses-permission: name='com.yandex.permission.READ_CREDENTIALS'",
+            "uses-permission: name='ru.yandex.yandexnavi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"
+          ],
+          "evidence": {
+            "command": [
+              "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+              "dump",
+              "badging",
+              "/workspace/scratch/54575802585a/release368-inputs/Navigator-30.3.0-Natro-3.6.7-signed.apk"
+            ],
+            "exitCode": 0,
+            "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-previous-badging.txt",
+            "outputSha256": "a8b23a4b817bdbe7072f19c4f28720d0cb8b15d54b4947f33076281213072afb"
+          }
+        },
+        "signature": {
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signerCount": 1,
+          "signatureV2": true,
+          "signatureV3": true,
+          "exactApi28": true,
+          "api28UsesV3": true,
+          "evidence": {
+            "all": {
+              "command": [
+                "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                "24",
+                "/workspace/scratch/54575802585a/release368-inputs/Navigator-30.3.0-Natro-3.6.7-signed.apk"
+              ],
+              "exitCode": 0,
+              "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-previous-signature-all.txt",
+              "outputSha256": "45eb7725822d091755700222a13f2334bc01dd2e1d5fa1f4c6cc92a9a868d118"
+            },
+            "api24to27": {
+              "command": [
+                "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                "24",
+                "--max-sdk-version",
+                "27",
+                "/workspace/scratch/54575802585a/release368-inputs/Navigator-30.3.0-Natro-3.6.7-signed.apk"
+              ],
+              "exitCode": 0,
+              "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-previous-signature-api24to27.txt",
+              "outputSha256": "14a616d9b028679cdae13b719f200310be679091f618fd28aced6883c3df6d9c"
+            },
+            "api28": {
+              "command": [
+                "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                "28",
+                "--max-sdk-version",
+                "28",
+                "/workspace/scratch/54575802585a/release368-inputs/Navigator-30.3.0-Natro-3.6.7-signed.apk"
+              ],
+              "exitCode": 0,
+              "output": "/workspace/scratch/54575802585a/release368-drafts/navigator-previous-signature-api28.txt",
+              "outputSha256": "c741e831d0ca1a28444b2a116a70ae28ec183c9022b9708d9633aa0d29448e7a"
+            }
+          }
+        }
+      },
+      "installOverMetadataVerified": true,
+      "samePackageSignerPermissionsSdkAbi": true,
+      "versionCodeIncrement": 1,
+      "payload": {
+        "signedEqualsUnsigned": true,
+        "entryCount": 17227,
+        "crcReadVerified": true,
+        "excludedSignatureEntriesSigned": [
+          "META-INF/STATUS-W.SF",
+          "META-INF/STATUS-W.RSA",
+          "META-INF/MANIFEST.MF"
+        ],
+        "excludedSignatureEntriesUnsigned": [],
+        "sha256MapFile": "/workspace/scratch/54575802585a/release368-drafts/navigator-payload-map.json",
+        "sha256MapDigest": "ea6d6ef8cf6ed531418e79008deb13e8ba85c493f62cbdfb68065e53ac9075c5"
+      }
+    },
+    "music": {
+      "status": "PASS",
+      "scope": "Independent read-only Music6 signed APK verification",
+      "sourceCommit": "65e3ae295b64d71b643b90bee38c237d8ae2d8f7",
+      "sourceTree": "342fb90c8bd5fd2e6b45b8463f4058c588b6dddb",
+      "ciRunId": "47347898501",
+      "orchestratorCommit": "c3bcc3908049eaeea8e73aeedfed39c5a2b063ea",
+      "apk": "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk",
+      "sha256": "096cae691184f40d1ac8826c9718bbbdfcfd5e39d66d3610c48da8f24c613519",
+      "size": 67926841,
+      "shaAndSizeMatchReleaseReport": true,
+      "shaAndSizeMatchUpdateJson": true,
+      "package": "ru.yandex.music",
+      "versionCode": 24026527,
+      "versionName": "2026.10.2 #169gpr Natro 6",
+      "previousVersionCode": 24026526,
+      "previousVersionName": "2026.10.2 #169gpr Natro 5",
+      "signatures": {
+        "default": {
+          "exitCode": 0,
+          "signerCount": 1,
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signatureV2": false,
+          "signatureV3": true,
+          "apiRange": "default"
+        },
+        "exactApi24": {
+          "exitCode": 0,
+          "signerCount": 1,
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signatureV2": true,
+          "signatureV3": false,
+          "apiRange": "24..24"
+        },
+        "exactApi28": {
+          "exitCode": 0,
+          "signerCount": 1,
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signatureV2": false,
+          "signatureV3": true,
+          "apiRange": "28..28"
+        }
+      },
+      "previousSignatures": {
+        "default": {
+          "exitCode": 0,
+          "signerCount": 1,
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signatureV2": false,
+          "signatureV3": true,
+          "apiRange": "default"
+        },
+        "exactApi24": {
+          "exitCode": 0,
+          "signerCount": 1,
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signatureV2": true,
+          "signatureV3": false,
+          "apiRange": "24..24"
+        },
+        "exactApi28": {
+          "exitCode": 0,
+          "signerCount": 1,
+          "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+          "signatureV2": false,
+          "signatureV3": true,
+          "apiRange": "28..28"
+        }
+      },
+      "zipalign16KiB": true,
+      "unsignedSha256": "238da266d509c3490c5f9e9b7f7ff83948badb29d1293da1ecd929b4a6e530ed",
+      "unsignedMatchesCiMetadata": true,
+      "unsignedSignedPayloadEqual": true,
+      "payloadEntryCount": 4727,
+      "noDuplicateOrCorruptZipEntries": true,
+      "signatureEntriesExcludedByPattern": "META-INF/(?:MANIFEST\\.MF|[^/]+\\.(?:RSA|DSA|EC|SF)) [case insensitive]",
+      "previousPayloadEntrySetEqual": true,
+      "changedFromPrevious": [
+        "AndroidManifest.xml",
+        "classes5.dex",
+        "classes7.dex"
+      ],
+      "unchangedFromPrevious": 4724,
+      "changedFromBaseline": [
+        "AndroidManifest.xml",
+        "classes5.dex",
+        "classes6.dex",
+        "classes7.dex"
+      ],
+      "previousPackagePermissionsLabelSdkAbiCompatible": true,
+      "previousManifestOnlyVersionChanged": true,
+      "bridgeSha256": "31e83e4400dbb916a1a9e1807d8650604b495b37c13be78e63cb904ccd5b21b5",
+      "bridgeMatchesCiMetadataAndReleaseReport": true,
+      "nativeDexHashesVerified": {
+        "classes5.dex": "3b47b4f07e7a4986401452ad5920d7e131967607b0caa3a5bb2e78be693ce594",
+        "classes6.dex": "60a91f6b5b4441acefb26129fdd5ddff901a4743c27bfc207b244671cfb0a721"
+      },
+      "commands": [
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+          "verify",
+          "--verbose",
+          "--print-certs",
+          "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+          "verify",
+          "--verbose",
+          "--print-certs",
+          "--min-sdk-version",
+          "24",
+          "--max-sdk-version",
+          "24",
+          "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+          "verify",
+          "--verbose",
+          "--print-certs",
+          "--min-sdk-version",
+          "28",
+          "--max-sdk-version",
+          "28",
+          "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+          "verify",
+          "--verbose",
+          "--print-certs",
+          "/workspace/scratch/54575802585a/release368-inputs/Yandex-Music-2026.10.2-Natro-5-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+          "verify",
+          "--verbose",
+          "--print-certs",
+          "--min-sdk-version",
+          "24",
+          "--max-sdk-version",
+          "24",
+          "/workspace/scratch/54575802585a/release368-inputs/Yandex-Music-2026.10.2-Natro-5-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/apksigner",
+          "verify",
+          "--verbose",
+          "--print-certs",
+          "--min-sdk-version",
+          "28",
+          "--max-sdk-version",
+          "28",
+          "/workspace/scratch/54575802585a/release368-inputs/Yandex-Music-2026.10.2-Natro-5-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+          "dump",
+          "badging",
+          "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+          "dump",
+          "badging",
+          "/workspace/scratch/54575802585a/release368-inputs/Yandex-Music-2026.10.2-Natro-5-signed.apk"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+          "dump",
+          "xmltree",
+          "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk",
+          "AndroidManifest.xml"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/aapt",
+          "dump",
+          "xmltree",
+          "/workspace/scratch/54575802585a/release368-inputs/Yandex-Music-2026.10.2-Natro-5-signed.apk",
+          "AndroidManifest.xml"
+        ],
+        [
+          "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools/zipalign",
+          "-c",
+          "-P",
+          "16",
+          "-v",
+          "4",
+          "/workspace/scratch/54575802585a/release368-signed/Yandex-Music-2026.10.2-Natro-6-signed.apk"
+        ]
+      ],
+      "limitations": [
+        "No physical KX11 installation or playback test.",
+        "Default and exact API28 select v3 and report v2 false; exact API24 independently verifies the v2 block for both Music6 and Music5.",
+        "Source/tree/run/orchestrator linkage checked against supplied CI metadata and release report, not independently fetched from GitHub in this review."
+      ],
+      "rawProofs": "/workspace/scratch/54575802585a/release368-drafts/music-apk-secondary-raw.json",
+      "reportSha256": "138f9001735de64df0fdb3cb68632311584e5d54de17307e7d981ea76433970a",
+      "updateManifestSha256": "98da38eb0c67f024ed5b0a8e7ee281f51ee4f53c8b871e968dc4f3748b45be92",
+      "rawProofsSha256": "9f338969e85558aa2ce9436dc5bdbb4ccaec5ac4e3ec25ef28ba75a42ff41c7c"
+    }
+  },
+  "limitations": [
+    "Metadata compatibility and verified signatures establish install-over prerequisites; no physical KX11 installation, startup, playback or vehicle behavior was tested.",
+    "API28 selects the v3 signature; the v2 block was independently verified using an API24/27 range. A v2=false result from exact API28 is not a missing v2 signature.",
+    "Natro release report does not contain a size field; its actual size was checked against the update manifest. Navigator and Music sizes match both release report and update manifest.",
+    "Native canonical restoration and full CI tests are separate checks; this review does not repeat them.",
+    "Source/tree/run linkage was checked against local exact-CI candidate metadata and release reports, not fetched from GitHub again during this APK-only review. Orchestrator is present in the common Natro and Music metadata; Navigator metadata omits that field."
+  ],
+  "apksSourceOrKeysModified": false,
+  "published": false
+}

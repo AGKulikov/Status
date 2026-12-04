@@ -4,32 +4,36 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android 9: ос
 
 ## Текущий выпуск
 
-**3.6.7 от04.12.2026**, совместно с Navigator30.3.0 Natro3.6.7 и Music5.
-[Скачать](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.7) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.7) ·
-[Протокол](docs/releases/3.6.7/README_RU.md).
+**3.6.8 от04.12.2026**, совместно с Navigator30.3.0 Natro3.6.8 и Music6.
+[Скачать комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.8) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.8) ·
+[Протокол](docs/releases/3.6.8/README_RU.md).
 
-Runtime `ced67fdbabbcc69edd5280485fd8835ce5b16ca1`.
-[Сборка47280856374](https://github.com/AGKulikov/Status/actions/runs/47280856374)
-и [публикация47284084282](https://github.com/AGKulikov/Status/actions/runs/47284084282)
-SUCCESS:2716 Android/364 Python, без ошибок/пропусков. Прежние подпись,
-API28/v2/v3, payload и install-over metadata проверены. Helper71 и HUD Speed Bridge прежние.
+Runtime `65e3ae295b64d71b643b90bee38c237d8ae2d8f7`.
+[Сборка47347898501](https://github.com/AGKulikov/Status/actions/runs/47347898501)
+и [публикация47351398487](https://github.com/AGKulikov/Status/actions/runs/47351398487)
+SUCCESS:2743 Android/374 Python,0ошибок/пропусков. Прежние подпись, API28/v2/v3,
+install-over metadata и точные CI payload проверены. Публичное скачивание всех
+трёх APK и выбор updater подтверждены. Helper71 и HUD Speed Bridge прежние.
 
-[Логи3.6.7 от04.12](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md):
-три подключения ANCS с первой попытки; Sprut DNS до20с; холодный запуск окна
-Navigator13.7–14.7с; autoplay Music с первой попытки. Пользователь подтвердил
-видимую карту на HUD и приборке, несмотря на прозрачный диагностический sample.
-Это не полная проверка маршрута, таблички или длительной стабильности.
+ANCS откладывает optional C5 до окончания запроса, а неизменённые сохранённые имена
+не ждут store monitor. Sprut восстанавливает незавершённый DNS при появлении
+готовой сети. Исправлены ложная трактовка map readiness и зависимость handoff
+таблички от optional tile counter; готовность текущего изображения обязательна.
+Music6 пассивно различает созданную и применённую очередь, не меняя PLAY/queue policy.
+
+[FIELD3.6.7](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md)
+сохраняет открытые внешние причины DS/DNS/offline, vendor cold start и точную
+причину PixelCopy mismatch. Карты3.6.7 видны на обоих экранах по подтверждению
+пользователя. Активный маршрут, новый комплект на KX11 и полный restore FIELD OPEN.
 
 ## Рабочая ветка
 
-`release/natro-3.6.8` — [доработки после новых логов](docs/tasks/2026-12-04-improvements-368.md):
-приоритет ANCS, bounded DNS recovery, корректные map observations/готовность
-замены карточки, тип и применение музыкальной очереди. SOURCE/TEST/APK/PUBLISH
-кандидата рассматриваются раздельно; полный CI и выпуск ещё не завершены.
-Прежний runtime закреплён tag `natro-v3.6.7`; последующие docs/CI commits не
-меняют исходники выданных APK. [Предыдущий выпуск3.6.6](docs/releases/3.6.6/README_RU.md)
-и неудачная первая сборка3.6.7 сохранены как история.
+`release/natro-3.6.8`; [состав и результаты](docs/tasks/2026-12-04-improvements-368.md).
+Теги выпуска закреплены на runtime65e3ae29; последующие docs commits не меняют
+исходники подписанных APK. [Предыдущая3.6.7](docs/releases/3.6.7/README_RU.md)
+и [первый неудачный CI3.6.8](docs/releases/3.6.8/ci-attempts/47345450611.json)
+сохранены. Исправление первого CI касалось только двух test fixtures.
 
 ## Состав проекта
 

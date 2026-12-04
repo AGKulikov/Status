@@ -1471,3 +1471,9 @@ preferences, defaults, adapters и исключений нет. WidgetService м
 передачу события validated network. Inventory обновлён только для трёх
 рассмотренных owners;101 owner, без добавлений/удалений. Статический контроль
 не закрывает полный архив, потерю питания или FIELD restore.
+
+
+Итог3.6.8: полный CI47347898501 подтвердил65actual migration tests,
+store concurrency15 и остальные2743 Android tests без ошибок/пропусков.
+Inventory101,3reviewed owners, схемы/roots/defaults неизменны. Stable update
+metadata проверены; physical full backup/power-loss/restore остаётся OPEN.

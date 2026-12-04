@@ -7030,3 +7030,22 @@ renderer; исправляются только fixtures, production остаё�
 подтверждает374 зарегистрированных теста:12 из двух классов не исполнились из-за
 setup failures. Native/package/sign/publish этапы не достигнуты. До повторного
 полного exact-source CI общий TEST/APK/PUBLISH остаётся OPEN.
+
+
+## 04.12.2026 — итог выпуска3.6.8
+
+Runtime65e3ae295b64d71b643b90bee38c237d8ae2d8f7, tree342fb90c8bd5fd2e6b45b8463f4058c588b6dddb.
+SOURCE/TEST/APK/PUBLISH PASS: CI2/47347898501 —2743 Android и374 Python,
+0failures/errors/skipped;525 XML пересчитаны независимо. Первый CI сохранён,
+production после него не менялся. Все три APK подписаны прежним singlecert,
+API28/v2/v3/zipalign16KiB, exact-source/payload/native restoration, install-over
+Natro/Nav3.6.7 и Music5, signature-only reconstruction проверены независимо.
+Publisher47351398487 SUCCESS: Natro/Nav release469254929/latest17:16:03МСК,
+Music6 release46925455017:15:14МСК04.12.2026, оба тега на runtime выше.
+Public manifests/три updater winners/повторное скачивание/подписи PASS.
+[Полный протокол и матрица](docs/releases/3.6.8/README_RU.md) закрывают SOURCE/
+TEST/APK/PUBLISH профильных ANCS/NATRO031/NAV/MAP/CARD/MUSIC/DIAG/REL/BASE,
+не создавая новых canonical IDs. GATE061/096 и прочие физические критерии не
+закрываются сборкой. Внешняя DS/DNS/offline причина, slash relay guard, vendor
+cold start, PixelCopy mismatch, активный маршрут обоих экранов, установка/
+настройки и full backup/power-loss restore на KX11 остаются FIELD OPEN.

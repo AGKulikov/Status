@@ -1,0 +1,15 @@
+{
+  "id": 47347898501,
+  "name": "Build Natro 3.6.8 update candidate",
+  "head_branch": "ci/natro-3.6.8",
+  "head_sha": "c3bcc3908049eaeea8e73aeedfed39c5a2b063ea",
+  "path": ".github/workflows/build-natro-3.6.8.yml",
+  "run_number": 2,
+  "run_attempt": 1,
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "created_at": "2026-12-04T13:51:29Z",
+  "updated_at": "2026-12-04T14:01:46Z",
+  "html_url": "https://github.com/AGKulikov/Status/actions/runs/47347898501"
+}

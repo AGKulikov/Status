@@ -1,0 +1,35 @@
+[
+  {
+    "id": 15849815963,
+    "name": "Natro-3.6.8-signing-tools-2",
+    "artifactSha256": "sha256:4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+    "localSha256": "4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+    "bytes": 23987605,
+    "zipCrcVerified": true,
+    "extractedBytesVerified": true,
+    "entries": 11,
+    "extracted": "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools"
+  },
+  {
+    "id": 15849751533,
+    "name": "Natro-3.6.8-test-reports-2",
+    "artifactSha256": "sha256:186d89d9618da2c8a4ffc6f6b90f05699c462463a48f2c4c813b2317243cf7e7",
+    "localSha256": "186d89d9618da2c8a4ffc6f6b90f05699c462463a48f2c4c813b2317243cf7e7",
+    "bytes": 1205544,
+    "zipCrcVerified": true,
+    "extractedBytesVerified": true,
+    "entries": 1100,
+    "extracted": "/workspace/scratch/54575802585a/release368-ci-47347898501/test-reports"
+  },
+  {
+    "id": 15849256954,
+    "name": "Natro-3.6.8-offline-signing-2",
+    "artifactSha256": "sha256:3d54518f7d35036f75261d7922c8d8a9f2b0f95941beaaa3fcc19db80108d9ed",
+    "localSha256": "3d54518f7d35036f75261d7922c8d8a9f2b0f95941beaaa3fcc19db80108d9ed",
+    "bytes": 208090486,
+    "zipCrcVerified": true,
+    "extractedBytesVerified": true,
+    "entries": 542,
+    "extracted": "/workspace/scratch/54575802585a/release368-ci-47347898501/offline-signing"
+  }
+]
