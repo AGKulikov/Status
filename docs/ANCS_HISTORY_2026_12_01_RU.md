@@ -87,3 +87,14 @@ FIELD открыт. Проверить после обновления без re
 ### Полевое продолжение 3.6.2: задержка после 133 и раннее presence recovery
 
 [Архив после обновления](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md) показывает последнее connectGatt→delivery за 36,334 с, включая 28,902 с после 133 до retirement; новый объект восстановил delivery за 3,669 с. В другом boot отложенный Classic presence ошибочно запустил recovery через 20 мс свежего CONNECTING. Два pure reducer replay подтверждают принятие обоих ранних путей; transport/source и полевые записи устанавливают связь. Нужны guard текущей попытки и правдивый action журнала; короткий known-133 бюджет — отдельное предложение с сохранением одного owner и teardown/drain. Исправления не реализованы; системная причина 133 и GATE-061/096 OPEN. Целостность phone и полнота writer stack в этом архиве подтверждены.
+
+
+### 04.12.2026 — FIELD3.6.6: initial READY, monitor wait остаётся
+
+[Новый разбор](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md) отделяет
+старые C4/133 ошибки3.6.5 от трёх initial READY3.6.6. Actual connect5.710/3.675/
+3.406с; warm post-install cleanup8с отдельно. APP_NAME до monitor179/152/582мс,
+catalog update0–1мс; конкретный holder неизвестен. Cold NS→UI1.496/1.788с;
+warm6.774с в основном vehicle hold, resume→SUBMITTED30мс. Следующий локальный
+кандидат — область блокировки store с сохранением durability/backup/guards;
+исправление не выполнено, внешние133 и GATE-061/096 OPEN.

@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [04.12.2026 — FIELD3.6.6](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md): initial ANCS READY и локальное ожидание store monitor, Sprut DNS/cache critical path, NAV milestones при16–17с startup, active-route HUD DRAW и Music passive-session offline. [Checkpoint](tasks/2026-12-04-field-366-review.md); runtime/APK прежние, FIELD PARTIAL.
+
 - [03.12.2026 — FIELD3.6.5](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md): ANCS восстановился после установки, но медленно; холодный Navigator16–18с; Sprut DNS/auth retries и ранние потери trace. Пользователь подтвердил отсутствие маршрута, inactive карточка ожидаема. [Checkpoint](tasks/2026-12-03-field-365-review.md); FIELD PARTIAL.
 
 - [02.12.2026 — FIELD3.6.4](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_4_2026_12_02_RU.md): свежий post-update ANCS отказ, два cold READY, DNS-задержки SprutHub, replay/ошибка временных меток Navigator и неизвестный физический показ карты/карточки. FIELD PARTIAL.

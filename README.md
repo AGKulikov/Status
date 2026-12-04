@@ -21,10 +21,14 @@ ANCS сохраняет известное имя приложения вмес�
 Navigator; конкретнее причины скрытия карточки и замеры APP_NAME/connect.
 Privacy filter сохранён. Настройки, wire, transport policy и правила показа прежние.
 
-Внешние GATT133, причины задержек DNS/auth и холодного старта, активная карточка,
-физическая установка и полный backup/restore остаются FIELD OPEN.
-[Логи3.6.5](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md) сохранены.
-Пользователь подтвердил карту без маршрута: отсутствие карточки там ожидаемо.
+[Логи3.6.6 от04.12](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md):
+три ANCS READY с первой попытки, новые NAV milestones и ранний Sprut trace
+подтверждены. Активная карточка принята обоими parser; HUD отправил её на отрисовку.
+Остаются pre-monitor задержка ANCS до582мс, Sprut DNS10–15с и cache stage,
+холодный Navigator16–17с; Music дважды запустила passive-session offline.
+Физические пиксели/стабильность/внешние причины и полный backup/restore FIELD OPEN.
+[Логи3.6.5](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_5_2026_12_03_RU.md) сохранены;
+пользовательское «просто карта» относится к тому предыдущему экспорту.
 
 ## Рабочая ветка
 

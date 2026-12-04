@@ -89,3 +89,16 @@ The pinned native fox.a branch logs ONLINE_RESULT_SELECTED only after a complete
 
 
 14.11.2026: Natro3.4.8 опубликован stable/latest; обе подписанные сборки Natro3.4.8/MusicNatro4 переданы. SOURCE/TEST/APK/PUBLISH PASS, [7assets и latest manifest проверены](../releases/3.4.8/publication-verification.json). FIELD и первопричина offline OPEN; требуется ZIP после холодного старта на установленной паре.
+
+
+## 04.12.2026 — native offline наблюдается в двух coldboot Natro3.6.6
+
+[Новый архив](../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md),
+SHA4bf2cb9a6b1a9f421052add4681a61626bc70dbe048197b4873dc2cb253ffd51:
+два OFFLINEWAVE_START/CreateQueueWithPassiveSession (journal3964/4827),
+по одному session PLAY после looper-ready (3760/4675), затем STATE_PLAYING.
+Перед PLAY VALIDATED Ethernet/Wi-Fi (3759/4674); это не доказательство
+доступности Music online. ONLINE_RESULT_SELECTED/PREFETCH_TRIGGER в хвосте нет;
+ring rotation возможна. Причина passive-session выбора и длительность offline
+не установлены. Следующий шаг — проследить выбор native passive session и
+переход online без повторных PLAY/сброса очереди. SOURCE/API/APK не менялись.

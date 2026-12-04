@@ -3208,3 +3208,16 @@ pinned telemetry/logger entries; journal export independent of boot. APK/FIELD O
 ## ANCS и задержки — 01.12.2026
 
 На ECARX Android 9 повторяются независимые случаи незавершённой регистрации, неполного Helper и раннего disconnect 22. [Сравнение исторических журналов](docs/ANCS_HISTORY_2026_12_01_RU.md) отделяет их от ложного READY при radio-off и задержки показа из-за main/QueuedWork. Системная причина остаётся OPEN; частые reassert и отключение C5 не доказаны как универсальное решение. Исправления 3.6.0 проверяются отдельно от FIELD, один owner и pairing сохраняются.
+
+
+## 04.12.2026 — Natro3.6.6: новые прикладные FIELD-наблюдения
+
+[Архив и границы](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md):
+ECARX Android9/KX11, ANCS initial READY3/3, APP_NAME pre-monitor до582мс,
+Sprut DNS10–15с/cache до1.136с перед ONLINE, Navigator cold16–17с при сохранённых
+startup milestones. Активный маршрут принят обоими CARD parser, HUD вызывает
+renderer; физические пиксели и cluster draw OPEN. Music native сообщает
+passive-session offline в двухcoldboot; причина/переход online неизвестны.
+Новые vehicle ID/команды/маршруты не выбирались; внешний inputservice restart
+не интерпретируется как неисправность оборудования. Сырые логи приватны,
+runtime/APK прежние. Это ограниченное наблюдение, не общая приёмка автомобиля.

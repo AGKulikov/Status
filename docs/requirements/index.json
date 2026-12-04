@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "35d194fff909f3ea7c333cd5851eed92d359e1c8f8b6f7d243a395211cb5b72a",
+  "ledger_sha256": "09c51603982983581f268501ad4ca37da99f9b2dd04fb6d842466c54baf4d433",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4978,9 +4978,19 @@
     {
       "key": "S313",
       "start": 6885,
-      "end": 6907,
+      "end": 6909,
       "level": 2,
       "title": "03.12.2026 — выпуск3.6.6: проверенный итог S312",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S314",
+      "start": 6910,
+      "end": 6943,
+      "level": 2,
+      "title": "04.12.2026 — FIELD3.6.6: успешный initial ANCS и оставшиеся задержки",
       "parents": [
         "S000"
       ]

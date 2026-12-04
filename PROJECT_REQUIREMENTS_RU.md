@@ -6905,3 +6905,39 @@ CARD причины по прежним guards. Defaults335…398→399,101stora
 новых roots/adapters/settings/defaults/formats нет. Не заявляется устранение
 внешнего133/DNS/auth/startup latency, физическое отображение карточки или полная
 приёмка backup/restore. USER: в последних FIELD3.6.5 была карта без маршрута.
+
+
+## 04.12.2026 — FIELD3.6.6: успешный initial ANCS и оставшиеся задержки
+
+Запрос «Посмотри новые логи». Архив487883bytes SHA256
+`4bf2cb9a6b1a9f421052add4681a61626bc70dbe048197b4873dc2cb253ffd51`,
+CRC и10/10manifest size/SHA PASS. Это FIELD PARTIAL прежних ANCS-001/002/003/
+006/012/013/014/015, NOTIF-001…009, DIAG-001…004/007/008/009, NATRO-030/031,
+NAV-004/005/011/019/020/021, CARD-017/018/020/026, MAP-033/054,
+MUSIC-BOOT-MOD-342/MUSIC-WAVE-DIAG и REL-007/008/011/013/014/017.
+Новых ID, замены поведения и закрытия аппаратных gates нет.
+[Отчёт](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md),
+[матрица](docs/tasks/2026-12-04-field-366-review.md).
+
+Три full3.6.6 session initial READY без133: actual connect5.710/3.675/3.406с.
+APP_NAME pre-monitor179/152/582мс, latest controller TELEMETRY queue558мс;
+конкретный lock owner неизвестен. Warm6.774с NS→UI включает vehicle hold,
+resume→submission30мс; cold NS→UI1.496/1.788с. Исторические ошибки3.6.5 сохранены.
+Sprut auth4/4; ONLINE3/4, короткий первый snapshot неизвестен. Cold ONLINE
+25.708/21.228с, DNS failures15.032/10.014с;16/16 повторных challenge changed,
+15slash+1prefix, noexhaustion. Cache1.136/0.778с до ONLINE — подтверждённый
+локальный кандидат для будущей оптимизации, runtime fix не выполнен.
+NAV milestones/короткие metadata теперь присутствуют, latest captured23/rejected0;
+cold WINDOWED16.048/17.164с. Единственная причина latency не доказана.
+
+Последний producer ON_ROUTE/userActive=true: CLUSTER parse ACCEPTED,
+HUD ELIGIBLE/RESOURCE READY/DRAW SUBMITTED. Предыдущее USER «просто карта»
+не переносится на новый архив. Физические пиксели/приборка draw/handoff OPEN.
+Music OFFLINEWAVE_START/CreateQueueWithPassiveSession в двух coldboot; PLAYING
+и VALIDATED не доказывают online. Новый crash/ANR3.6.6 не найден в bounded
+экспорте; repaired/evicted/foreign-flush limits явно учтены.
+
+Runtime8d228413 и SOURCE/TEST/APK/PUBLISH3.6.6 прежние; app tests/APK N/A для
+этого docs-only исследования. GATE-058/060/061/096, внешние причины и полный
+backup/restore OPEN. CURRENT верхняя сводка ошибочно оставалась3.6.5 после
+публикации3.6.6; исправлена по протоколу без стирания исторических блоков.
