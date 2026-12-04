@@ -14,7 +14,7 @@
 Music5/code24026526. Previous: Natro/Nav3.6.6, Music4. Navigator packaging358;
 Music packaging4. Helper71/HUD Speed Bridge прежние.
 
-Runtime source: `52b90f43dabba14e74a2d8c2bf8375f0014a4e8b` / tree `648738be81ae65468fca39d0f3a6c0fd53bf19c5`.
+Runtime source: `ced67fdbabbcc69edd5280485fd8835ce5b16ca1` / tree `aa84a7b8fcaefb102074aaafd5c3ccddfe80f8b3`.
 CI orchestrator/run: `ORCHESTRATOR_OPEN` / `BUILD_RUN_OPEN`.
 Android/Python counts: OPEN; signed SHA256 и public links: OPEN.
 Нельзя заменять эти поля историческими результатами366 или локальными smoke tests.
@@ -34,3 +34,12 @@ Android/Python counts: OPEN; signed SHA256 и public links: OPEN.
 
 Этот checkout основан на366 orchestration `3bcf364cfcf660422f6852c5adf6bf6f37a65b29`;
 внесённые здесь367файлы ещё не закоммичены/не отправлены. Исторические workflows не менялись.
+
+## CI2 после исправления изоляции теста
+
+CI1 `47279118983` на source52b90f43 завершился failure:2716 Android tests,
+1failure/0errors/0skipped, ManeuverCardLayoutJournalTest.java:67 (expected1/actual0).
+Unsigned candidate не выдавался, signing/PUBLISH не выполнялись. Исправлена только
+изоляция fixture; runtime/production/tools сохранены. Новый sourceced67fdb и7changed
+blobs проверены root локально и через API; independent fixture review PASS.
+Полный CI2 и TEST/APK/PUBLISH остаются OPEN; прежняя ошибка не скрывается.
