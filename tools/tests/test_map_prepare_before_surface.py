@@ -60,7 +60,8 @@ public class Replay {
  Layer overlayPlacement=new Layer(),trafficLightMapLayer=new Layer(),routeTrafficLightMapLayer=new Layer(),
   cameraDirectionMapLayer=new Layer(),speedBumpMapLayer=new Layer(),laneGuidanceMapLayer=new Layer(),
   alternativeRouteMapLayer=new Layer(),cursorStyler=new Layer();
- void reportMapReady(boolean v){} void syncOverlayNavigationState(){}
+ java.util.List<String> observations=new java.util.ArrayList<>();
+ void reportMapReady(String observation){observations.add(observation);} void syncOverlayNavigationState(){}
  Object createOptionalLayer(Object a,Class<?> b,Class<?> c,Object d,String e){return null;}
  void createRoadEventsLayer(Object a,Class<?> b,Class<?> c,Object d){}
  void applyProfile(){applyMapBackground(map,currentNightMode(),profile.roadsOnly);}
@@ -89,13 +90,17 @@ public class Replay {
    r.startRenderer();
    check(r.reporter.failures==0,"optional appearance must not fail attachment");
    if(scenario.equals("invalid")||scenario.equals("disabled")){
-    check(r.mapWindow==null,"inactive consumer must not attach");continue;
+    check(r.mapWindow==null,"inactive consumer must not attach");
+    check(r.observations.isEmpty(),"inactive consumer must not report attachment");continue;
    }
    com.yandex.mapkit.map.MapWindow window=(com.yandex.mapkit.map.MapWindow)r.mapWindow;
    check(window.frames==1,"attach exactly once");
+   check(r.observations.equals(java.util.Arrays.asList("loading","surface_attached")),
+    "attachment evidence must not claim loaded content");
    check(window.firstNight==!scenario.equals("nightFailure"),"first buffer always night on "+target);
    check(window.firstTransparent==(transparent&&!scenario.equals("transparencyFailure")),"first buffer transparency");
    r.startRenderer();check(window.frames==1,"reconcile must not attach twice");
+   check(r.observations.size()==2,"reconcile must not report a second attachment");
   }
  }
 }'''.replace("START_METHOD", method(renderer, "private void startRenderer()"))

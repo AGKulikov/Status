@@ -89,12 +89,13 @@ public class MapVisibilityReplay {
  }
  static class Observer {
   Object map=new Object(),mapLoadedListener;long generation=4L;
-  boolean mapContentLoaded,mapConfigured=true,runtimeSurfaceAttached=true;
-  String displayName="HUD",TAG="test";
+  boolean mapContentLoaded,mapReadyReported,mapConfigured=true,runtimeSurfaceAttached=true;
+  String displayName="HUD",TAG="test",lastObservation;
   static Object invoke(Object o,String n,Class<?>[] t,Object... a)throws Exception {
    return o.getClass().getMethod(n,t).invoke(o,a);
   }
   static String shortMessage(Throwable t){return t.getClass().getSimpleName();}
+  void reportMapReady(String observation){lastObservation=observation;}
   void acknowledgeMapContent(){}
   OBSERVE_METHOD
  }
@@ -142,6 +143,8 @@ public class MapVisibilityReplay {
   Observer observer=new Observer();observer.observeMapLoading();
   check(observer.mapConfigured && observer.runtimeSurfaceAttached);
   check(observer.mapLoadedListener==null);
+  check("load_observer_unavailable".equals(observer.lastObservation));
+  check(!observer.mapContentLoaded && !observer.mapReadyReported);
  }
  static void localAllocationUpdateCannotRevealAnUnsentLease(){
   Cluster c=new Cluster();NavigationHudEndpointService.sent=false;

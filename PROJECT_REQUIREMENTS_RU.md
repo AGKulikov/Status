@@ -7020,3 +7020,13 @@ review трёх owners и101-owner inventory выполнены; форматы/
 Профильные replay прошли, полный exact-source CI и новый выпуск ещё OPEN.
 Восстановленный [протокол3.6.7](docs/releases/3.6.7/README_RU.md) подтверждает
 CI2 и публикацию; прежний отрицательный CI1 сохранён. FIELD остаётся PARTIAL/OPEN.
+
+
+Первый CI3.6.8/47345450611: Android2743/0failures/errors/skipped и unsigned
+assemble PASS; Python362 выполнено,2setUpClass errors,0failures/skipped.
+[Сохранён отрицательный протокол](docs/releases/3.6.8/ci-attempts/47345450611.json).
+Два старых replay harness не отражали новый String observation API и поля
+renderer; исправляются только fixtures, production остаётся прежним. Discovery
+подтверждает374 зарегистрированных теста:12 из двух классов не исполнились из-за
+setup failures. Native/package/sign/publish этапы не достигнуты. До повторного
+полного exact-source CI общий TEST/APK/PUBLISH остаётся OPEN.

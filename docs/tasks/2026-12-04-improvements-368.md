@@ -71,3 +71,15 @@ PixelCopy/внешней DS задержки, auth slash guard и длитель
 Future timestamps не обновляют summary. Production changes готовы к общему CI;
 полный TEST/APK/PUBLISH пока OPEN. По каждому модулю сохранены local evidence и
 отрицательные проверки, они не заменяют Android execution.
+
+
+## Первый общий CI — частичный результат
+
+[47345450611](../releases/3.6.8/ci-attempts/47345450611.json), runtimecf3fa767,
+Android2743 PASS (525XML; root независимо пересчитал testcase и атрибуты),
+unsigned Gradle assemble PASS. Python362 выполнено/2setUpClass errors: старые
+fixture reporters двух классов ожидали boolean и не содержали нового поля.
+Discovery374 без import errors;5+7 случаев не запустились из-за setup failure.
+Новый fix ограничен test harness и сохраняет отрицательные сценарии; production
+не меняется. Native stages/signing/publish не достигнуты, общий TEST остаётся
+OPEN до повторного полного CI с новой exact-source ревизией.

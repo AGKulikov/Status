@@ -1,0 +1,57 @@
+{
+  "runId": 47345450611,
+  "runNumber": 1,
+  "runUrl": "https://github.com/AGKulikov/Status/actions/runs/47345450611",
+  "jobId": 145083818467,
+  "sourceCommit": "cf3fa767387a17dc8155c8ae8b5f56200f8bcd20",
+  "sourceTree": "e448d8d2ec2972b01e821beb5fc5cd08ee4c8138",
+  "orchestratorCommit": "94f09526774b778047864655babc29fb0fa8d009",
+  "conclusion": "failure",
+  "failedStep": "Test the application and build its unsigned release APK",
+  "androidBuild": "Gradle BUILD SUCCESSFUL; testGeelyDebugUnitTest and assembleGeelyRelease completed",
+  "androidTests": {
+    "tests": 2743,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "androidXmlFiles": 525,
+  "pythonTests": {
+    "tests": 362,
+    "failures": 0,
+    "errors": 2,
+    "skipped": 0,
+    "evidence": "Actual unittest log; zero-skips gate not weakened"
+  },
+  "errors": [
+    {
+      "test": "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.setUpClass",
+      "reason": "Replay fixture reportMapReady(boolean) incompatible with production String observation; Java compile errors for loading/surface_attached at Replay.java:53/93",
+      "source": "tools/tests/test_map_prepare_before_surface.py:115"
+    },
+    {
+      "test": "test_map_visibility_recovery.MapVisibilityRecoveryTests.setUpClass",
+      "reason": "Observer replay fixture lacks reportMapReady(String) and mapReadyReported required by production extracted methods",
+      "source": "tools/tests/test_map_visibility_recovery.py:170"
+    }
+  ],
+  "nativeNavigatorStage": "not reached",
+  "nativeMusicStage": "not reached",
+  "apkSigning": "not reached",
+  "publish": "not reached",
+  "artifact": {
+    "id": 15847333217,
+    "name": "Natro-3.6.8-test-reports-1",
+    "size": 1206044,
+    "actionsSha256": "6a6c1ca3be2c6246af26e429d02b18bd94e26e0db638121db14f58e4e82df329",
+    "localSha256": "6a6c1ca3be2c6246af26e429d02b18bd94e26e0db638121db14f58e4e82df329",
+    "zipCrcVerified": true,
+    "xmlSuiteNamesUnique": true
+  },
+  "fullLog": {
+    "publicJobUrl": "https://github.com/AGKulikov/Status/actions/runs/47345450611/job/145083818467",
+    "localPath": "/workspace/scratch/54575802585a/release368-ci-47345450611/job-145083818467.log",
+    "sha256": "fea366b4550939b2efeafb40c7d4e1db167cf928caea2fc5804149b1ffb27307"
+  },
+  "physicalKx11Verification": "pending"
+}

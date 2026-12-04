@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "21fa893590823855adbff4a6040d4d264f4c3e89cf4ec0998c1378782db8cfc7",
+  "ledger_sha256": "7b0106a4c7f81657e06ca492edcff8978d8aa268825f454bc9d121d509642f70",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5008,7 +5008,7 @@
     {
       "key": "S316",
       "start": 6991,
-      "end": 7022,
+      "end": 7032,
       "level": 2,
       "title": "04.12.2026 — FIELD3.6.7 и продолжение всех доработок3.6.8",
       "parents": [
