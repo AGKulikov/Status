@@ -17,6 +17,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import org.robolectric.shadows.ShadowSystemClock;
+import org.robolectric.util.ReflectionHelpers;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
@@ -31,6 +32,30 @@ public class ManeuverCardLayoutJournalTest {
         assertTrue(DiagnosticJournal.awaitPendingWrites());
         DiagnosticJournal.clear();
         ShadowSystemClock.advanceBy(Duration.ofSeconds(60));
+        resetLayoutAdmission();
+    }
+
+    private static void resetLayoutAdmission() {
+        // Robolectric resets its clock between methods but retains this process-static gate.
+        // A previous method at the same +60s instant must not consume this method's budget.
+        ManeuverCardDiagnosticGate gate = ReflectionHelpers.getStaticField(ManeuverCardDiagnostics.class, "GATE");
+        synchronized (gate) {
+            boolean[] emitted = ReflectionHelpers.getField(gate, "emitted");
+            int[] keys = ReflectionHelpers.getField(gate, "keys");
+            int[] suppressed = ReflectionHelpers.getField(gate, "suppressed");
+            long[] times = ReflectionHelpers.getField(gate, "times");
+            int slot = ManeuverCardDiagnosticGate.CLUSTER_LAYOUT_SLOT;
+            assertEquals(8, slot);
+            assertEquals(ManeuverCardDiagnosticGate.SLOT_COUNT, emitted.length);
+            assertEquals(emitted.length, keys.length);
+            assertEquals(emitted.length, suppressed.length);
+            assertEquals(emitted.length, times.length);
+            emitted[slot] = false;
+            keys[slot] = suppressed[slot] = 0;
+            times[slot] = 0L;
+            assertFalse(emitted[slot]);
+            assertEquals(0, suppressed[slot]);
+        }
     }
 
     @After public void tearDown() {

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b90193ae30acb7721e383ae1426f64d5ebae3d6d2bfa22c94b8c24f805cd0fd7",
+  "ledger_sha256": "d347682b00ad5b440cf1ef20167205f77f3e616506a828617f4739064c59ea80",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -4998,7 +4998,7 @@
     {
       "key": "S315",
       "start": 6946,
-      "end": 6980,
+      "end": 6988,
       "level": 2,
       "title": "04.12.2026 — продолжить все пункты FIELD3.6.6, кандидат3.6.7",
       "parents": [

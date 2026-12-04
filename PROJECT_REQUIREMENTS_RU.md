@@ -6978,3 +6978,11 @@ ONLINE_CREATION_RETURNED не выдаётся за успех или онлай
 Defaults400 и пять storage owners рассмотрены по
 [контракту](docs/backup/FULL_BACKUP_CONTRACT_RU.md). Локальные профильные проверки
 записаны в checkpoints; полный CI/APK/PUBLISH и FIELD ещё не подтверждены.
+
+Первый общий CI3.6.7/47279118983:2716 Android tests,1failure,0errors/skips;
+Python/APK этапы не достигнуты. Сохранены
+[отрицательный результат и XML](docs/releases/3.6.7/ci-attempts/47279118983.json).
+Причина — неизолированное process-static состояние нового LAYOUT gate в
+Robolectric fixture при сбросе часов; production min2с правильно подавил событие.
+Исправляется изоляция только тестового slot8; guards/privacy/runtime не ослабляются.
+До нового exact-source общего CI статус TEST/APK/PUBLISH остаётся OPEN.

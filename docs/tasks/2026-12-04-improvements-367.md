@@ -108,3 +108,16 @@ DNS/network hints. Восемь actual Store/Controller Android tests ожида
 review обновил ровно5 fingerprints,101owner PASS; editor audit48/253/3017,
 requirements24/449, release version mapping и diff whitespace PASS.
 Исходный ledger сохранён побайтным префиксом, новых канонических ID нет.
+
+## Первый общий CI: отрицательный результат сохранён
+
+Runtime52b90f43dabba14e74a2d8c2bf8375f0014a4e8b опубликован и проверен
+по remote tree/86 blobs. CI47279118983 на orchestration4345e1389d609882c0dcfe95924e39ac3ec9e285
+выполнил2716 Android tests/521 suites:1failure,0errors/skips. Python и подготовка
+кандидатов не достигнуты. [Attempt](../releases/3.6.7/ci-attempts/47279118983.json)
+и исходный XML сохранены; этот прогон не объявляется успешным ретроспективно.
+ManeuverCardLayoutJournalTest очищал журнал, но сохранял process-static slot8
+между методами при одинаковом сброшенном времени +60с. Ожидаемое подавление
+age0 новым тестом ошибочно воспринималось как пропажа записи. Исправление
+изолирует только fixture slot8; production/rate/privacy не меняются. Нужен новый
+exact-source полный CI; TEST/APK/PUBLISH пока OPEN.
