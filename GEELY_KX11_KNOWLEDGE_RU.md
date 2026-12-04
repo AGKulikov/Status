@@ -3232,3 +3232,7 @@ native-applied OFFLINE; это не доказательство отсутст�
 звучащего трека. Sprut recovery сократил один вход до9.605с, другой20.059с сDNS;
 полная стабильность OPEN. Navigator endpoint~16с и inactive route не закрывают
 startup/active-card FIELD. Новых vehicle IDs/команд и физических выводов нет.
+
+Комплект3.6.9/Music7 опубликован: [протокол](docs/releases/3.6.9/README_RU.md),
+runtime327ededa,CI47396753156,publisher47399414037. SOURCE/TEST/APK/PUBLISH PASS,
+FIELD остаётсяOPEN; новые vehicle IDs/маршруты и физические результаты не заявлены.

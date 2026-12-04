@@ -1,0 +1,23 @@
+[
+  {
+    "id": 15876456912,
+    "name": "Natro-3.6.9-signing-tools-1",
+    "sha256": "89410a780d75bc7f87f83bc24f018753429960c00a3233af61d3bdb526b7b814",
+    "size": 23987605,
+    "zipCrcVerified": true
+  },
+  {
+    "id": 15876182056,
+    "name": "Natro-3.6.9-test-reports-1",
+    "sha256": "e028e690d4473cb16aea00ab5149a0bb5d51a3cf900af4bae240486e1a32f513",
+    "size": 1205040,
+    "zipCrcVerified": true
+  },
+  {
+    "id": 15875916380,
+    "name": "Natro-3.6.9-offline-signing-1",
+    "sha256": "82213c470ef45a2c90352d151a9da7c1dacca815e23491d002465686dd44fb05",
+    "size": 208373240,
+    "zipCrcVerified": true
+  }
+]

@@ -7068,3 +7068,14 @@ backup условия и открытыеGATE061/096. Новых canonical тр�
 Кандидат Natro3.6.9/code208021402, Navigator3.6.9/code739564646, Music7/code24026528.
 Previous368/Music6, Helper71/подпись/данные/доступы сохраняются. Exact source CI,
 APK и publication проверяются отдельно; vendor/BLE root cause и FIELD OPEN.
+
+
+Итог3.6.9: SOURCE/TEST/APK/PUBLISH PASS в runtime327ededa8189f2ef9800d7f7ea83a691c3fc1f09,
+CI47396753156 —2755Android/383Python,0errors/skips; publisher47399414037 SUCCESS.
+[Протокол](docs/releases/3.6.9/README_RU.md) и [приёмка](docs/releases/3.6.9/acceptance-summary.md)
+публикуют exact-source/ABI/native-restoration/signature/payload и updater evidence.
+ANCS early exact enrolled scan, Sprut deferred DNS budget recheck и Nav diagnostic
+format2 подтверждены SOURCE/TEST. Music7 bounded cold grace<=5extra не является
+устранением внешнего DNS/backend fault; explicit offline/native cancellation
+сохранены. Defaults335…401→402 проверены66migration tests;101owner/2reviewed diff.
+Vendorstartup не ускорен; warm reconnect/online race/active route/full restore FIELD OPEN.

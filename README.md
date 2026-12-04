@@ -1,43 +1,42 @@
 # Natro
 
-Текущая разработка: `release/natro-3.6.9`, [исправления после новых логов](docs/tasks/2026-12-04-improvements-369.md).
-Опубликованный выпуск пока3.6.8; новый кандидат ещё не прошёл полный CI/подпись/публикацию.
-
-
-Natro — приложение для Geely Monjaro KX11 / ECARX Android 9: основной экран, HUD, собственная панель приборов, навигация, управление медиа и интеграции умного дома. Пакет приложения — `ru.natro.statuswidget`.
+Natro — приложение для Geely Monjaro KX11 / ECARX Android9: основной экран, HUD,
+приборка, навигация, медиа, уведомления и умный дом. Пакет `ru.natro.statuswidget`.
 
 ## Текущий выпуск
 
-**3.6.8 от04.12.2026**, совместно с Navigator30.3.0 Natro3.6.8 и Music6.
-[Скачать комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.8) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.8) ·
-[Протокол](docs/releases/3.6.8/README_RU.md).
+**3.6.9 от04.12.2026**, Navigator30.3.0 Natro3.6.9 и Music7.
+[Скачать комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.9) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.9) ·
+[Протокол](docs/releases/3.6.9/README_RU.md).
 
-Runtime `65e3ae295b64d71b643b90bee38c237d8ae2d8f7`.
-[Сборка47347898501](https://github.com/AGKulikov/Status/actions/runs/47347898501)
-и [публикация47351398487](https://github.com/AGKulikov/Status/actions/runs/47351398487)
-SUCCESS:2743 Android/374 Python,0ошибок/пропусков. Прежние подпись, API28/v2/v3,
-install-over metadata и точные CI payload проверены. Публичное скачивание всех
-трёх APK и выбор updater подтверждены. Helper71 и HUD Speed Bridge прежние.
+Runtime `327ededa8189f2ef9800d7f7ea83a691c3fc1f09`.
+[CI47396753156](https://github.com/AGKulikov/Status/actions/runs/47396753156):
+2755Android/383Python,0failures/errors/skipped; root пересчитал525XML.
+[Publisher47399414037](https://github.com/AGKulikov/Status/actions/runs/47399414037)
+SUCCESS. Stable single signer/v2/v3/exactAPI28 signature, zipalign16KiB,
+package/version и SDK metadata относительно368/Music6 проверены напрямую.
+Helper71 и HUD Speed Bridge прежние. Установка на KX11 отдельно от metadata.
 
-ANCS откладывает optional C5 до окончания запроса, а неизменённые сохранённые имена
-не ждут store monitor. Sprut восстанавливает незавершённый DNS при появлении
-готовой сети. Исправлены ложная трактовка map readiness и зависимость handoff
-таблички от optional tile counter; готовность текущего изображения обязательна.
-Music6 пассивно различает созданную и применённую очередь, не меняя PLAY/queue policy.
+ANCS начинает exact enrolled presence scan после первого полного8с молчащего
+GATT, сохраняя sole owner/таймауты/3повтора/teardown. Sprut сохраняет повторную
+проверку смены сети, пока занят process DNS budget: max20extra/500ms, только
+неоткрытый unresolved socket. Navigator получает номер диагностического мода
+из сборки, format2 не привязан к release version. Music7 даёт первой native
+creation race ограниченные дополнительные0…5с в коротком cold preparation
+окне при текущей VALIDATED сети; explicit offline-only путь сохранён.
 
-[FIELD3.6.7](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md)
-сохраняет открытые внешние причины DS/DNS/offline, vendor cold start и точную
-причину PixelCopy mismatch. Карты3.6.7 видны на обоих экранах по подтверждению
-пользователя. Активный маршрут, новый комплект на KX11 и полный restore FIELD OPEN.
+[FIELD3.6.8](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md)
+подтвердил post-update silent/133 отказ несмотря на дваcoldREADY, appliedOFFLINE
+и vendor startup~16с. Раннее восстановление и cold grace — ограниченные меры,
+не доказанное устранение внешней BLE/backend причины. Vendor startup не ускорен;
+active-route карты/таблички, длительная стабильность и полный restore FIELD OPEN.
 
 ## Рабочая ветка
 
-`release/natro-3.6.8`; [состав и результаты](docs/tasks/2026-12-04-improvements-368.md).
-Теги выпуска закреплены на runtime65e3ae29; последующие docs commits не меняют
-исходники подписанных APK. [Предыдущая3.6.7](docs/releases/3.6.7/README_RU.md)
-и [первый неудачный CI3.6.8](docs/releases/3.6.8/ci-attempts/47345450611.json)
-сохранены. Исправление первого CI касалось только двух test fixtures.
+`release/natro-3.6.9`; [состав и результаты](docs/tasks/2026-12-04-improvements-369.md).
+Теги закреплены на runtime327ededa; дальнейшие docs commits не меняют APK.
+[Предыдущая3.6.8](docs/releases/3.6.8/README_RU.md) и её CI history сохранены.
 
 ## Состав проекта
 

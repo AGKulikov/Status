@@ -47,3 +47,16 @@ Root backup actual-core и version2tests PASS; inventory101 PASS после revi
 [release](2026-12-04-release-369.md). Частичные local passes не суммируются сCI.
 Два локальных исторических ANCS source-tests требуют workflowfixture tree;
 CI восстановит установленный immutable fixture, исходный локальный отказ сохранён.
+
+## Closeout — опубликовано3.6.9
+
+Runtime327ededa8189f2ef9800d7f7ea83a691c3fc1f09/treeef8c3c5184a0874973912c89a66089f73ffc48b6.
+CI47396753156:2755Android/383Python,0failures/errors/skipped; root525XMLrecount,
+новые regression counts проверены. Stable1cert/v2/v3/exactAPI28/zipalign/previous
+SDK/package/version metadata и fullnative/payload/handoff PASS.
+Publisher47399414037 SUCCESS; Natro/Nav369 иMusic7 опубликованы наruntime tag.
+[Протокол](../releases/3.6.9/README_RU.md), [приёмка](../releases/3.6.9/acceptance-summary.md).
+Все строки плана SOURCE/TEST/APK/PUBLISH PASS в указанном ограниченном scope;
+FIELD postupdateANCS, actualonline, active route, vendorstartup иfullrestore OPEN.
+Следующий шаг — проверить первый запуск после установки; новыйразбор не должен
+снова смешивать успешныеcoldboot иwarm postupdate отказ. Подпись/настройки/Helper71 прежние.

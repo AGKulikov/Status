@@ -1491,3 +1491,6 @@ same402 не создаёт absent XML;334/403/mismatched schema не меняю
 прежний scheduler/RAM; Navigator generatedidentity/parser — только диагностика.
 Новых settings/defaults/roots/adapters не введено. Fingerprints двух рассмотренных
 owners обновлены; полный Android CI и физический archive/restore отдельно.
+
+Итог369: CI47396753156 подтвердил66migrationtests; inventory101/2reviewedowners,
+новыхroots/defaults нет. Физический archive/power-loss/restore FIELD OPEN.

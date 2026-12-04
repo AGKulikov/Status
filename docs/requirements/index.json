@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "318b95eeeebcfb3b187eff19a694ea714ad06c6a6037c366f4ad8e54b7f16872",
+  "ledger_sha256": "d0fa00e236f4405056e37836187788abc254129e96089ed21b14cea1007d4f0d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5028,7 +5028,7 @@
     {
       "key": "S318",
       "start": 7054,
-      "end": 7070,
+      "end": 7081,
       "level": 2,
       "title": "04.12.2026 — FIELD3.6.8, post-update ANCS и кандидат3.6.9",
       "parents": [
