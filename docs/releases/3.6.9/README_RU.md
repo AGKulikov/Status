@@ -33,3 +33,8 @@ restoration, ABI, manifest/payload boundaries и signature-only handoff PASS.
 ANCS recovery и Music grace не считаются доказанным устранением внешних причин;
 vendor startup не ускорен; warm install/reconnect, active route, map pixels и
 full restore проверяются на магнитоле. Helper71 без правок.
+
+Отдельный root anonymous readback21:44:33MSK04.12 повторно скачал все3 APK:
+[публичный канал](public-channel-verification.json). Latest/updater/tag source,
+manifest/report/APK SHA, размеры, пакеты, версии и подписи совпали с проверенным
+комплектом. Это independentreadback, а не копия publisher отчёта.
