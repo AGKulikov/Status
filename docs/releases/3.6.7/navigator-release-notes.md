@@ -1,6 +1,8 @@
-# Navigator30.3.0 Natro3.6.7 — draft
+# Навигатор 30.3.0 Natro 3.6.7
 
-SOURCE / TEST / APK / PUBLISH / FIELD: OPEN.
+Совместное обновление с Natro 3.6.7. Добавлены замеры первых вызовов Application.onCreate, Runtime.init и MapActivity.onCreate; интервалы включают вложенные вызовы и могут пересекаться.
 
-Root должен заменить этот skeleton проверенным changelog, actual source/CI evidence и
-границами FIELD до публикации. Это не текст готового релиза.
+Сохранены правила запуска и показа карты, геометрия, ограничения журнала и прежняя подпись. Подтверждение ускорения запуска и работы карточки на автомобиле требует новых полевых логов.
+
+Исходник: `ced67fdbabbcc69edd5280485fd8835ce5b16ca1`.
+[Проверки сборки](https://github.com/AGKulikov/Status/actions/runs/47280856374).

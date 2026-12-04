@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "package": "ru.natro.statuswidget",
+  "versionCode": 208021400,
+  "versionName": "3.6.7",
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "sha256": "bf5b2f265d790ff6e69d0eaa48e64663c61ac3316be81f0b2ab33a4a31433074",
+  "size": 30608114,
+  "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.6.7/Natro-3.6.7-signed.apk"
+}

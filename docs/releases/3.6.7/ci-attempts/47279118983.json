@@ -1,0 +1,32 @@
+{
+  "status": "FAIL",
+  "sourceCommit": "52b90f43dabba14e74a2d8c2bf8375f0014a4e8b",
+  "sourceTree": "648738be81ae65468fca39d0f3a6c0fd53bf19c5",
+  "orchestratorCommit": "4345e1389d609882c0dcfe95924e39ac3ec9e285",
+  "orchestratorTree": "5fe57b0211186df87fba0a147df570712bb16f24",
+  "ciRunId": "47279118983",
+  "ciRunNumber": 1,
+  "jobId": "144860088211",
+  "androidTests": {
+    "tests": 2716,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0
+  },
+  "androidSuiteCount": 521,
+  "pythonTests": "NOT_RUN",
+  "apk": "NOT_ISSUED",
+  "failedSuite": "dezz.status.widget.navigation.ManeuverCardLayoutJournalTest",
+  "failedTest": "realJournalKeepsFiniteMetadataWithOptInRateLimitAndHeartbeat",
+  "message": "expected 1 journal record, observed 0",
+  "artifact": {
+    "id": 15814498522,
+    "name": "Natro-3.6.7-test-reports-1",
+    "sizeBytes": 1198620,
+    "sha256": "19b5822857b1bc4c323a5a9d1df4f3828c273ce0cb3a896c67ab5692e1062c98"
+  },
+  "xmlFile": "47279118983-ManeuverCardLayoutJournalTest.xml",
+  "xmlSha256": "c592d41b187f8793b34900ff6f356293a135cd086a844fbd81d28e457bb8cb23",
+  "diagnosis": "Test fixture retains process-static layout gate between Robolectric methods while the clock resets to the same +60s value. The prior event is correctly rate-limited at age 0; the test clears the journal but not its independent static admission state.",
+  "correction": "Isolate only layout gate slot 8 in the test fixture; preserve production min interval, heartbeat, privacy and the eight existing consumer slots. Require a new exact-source full CI; this failed run remains failed."
+}

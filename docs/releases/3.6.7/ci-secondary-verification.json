@@ -1,0 +1,150 @@
+{
+  "sourceCommit": "ced67fdbabbcc69edd5280485fd8835ce5b16ca1",
+  "sourceTree": "aa84a7b8fcaefb102074aaafd5c3ccddfe80f8b3",
+  "ciRunId": "47280856374",
+  "status": "PASS",
+  "review": "Root independently recomputed API ZIP digests/CRC, matched candidate XML against report artifact, validated23 changed Android suites and actual Python source/run receipt.",
+  "changedAndroidSuites": {
+    "dezz.status.widget.backup.BackupDefaultsMigrationTest": {
+      "tests": 64,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.MusicWaveExportTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupPhaseTimingsTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupReplayIntegrationTest": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.instrument.InstrumentManeuverLayoutDiagnosticsTest": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.navigation.ManeuverCardDiagnosticsTest": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.navigation.ManeuverCardLayoutJournalTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.navigation.ManeuverCardLayoutStateTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.PhoneAppIconStoreConcurrencyTest": {
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.PhoneIconOverridesSelectionTest": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutCatalogControllerPersistenceTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutCatalogPersistenceTest": {
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutCatalogSnapshotTest": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutCatalogStoreTest": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutNetworkDiagnosticsTest": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutNetworkObservationTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutPhaseTraceTest": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.music.NativeWaveDiagnosticsTest": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupClockTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupHooksTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupMilestoneBudgetTest": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupSpansTest": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "firstFailedRunRetained": "ci-attempts/47279118983.json",
+  "productionChangedSinceFailedRun": false,
+  "field": "OPEN"
+}

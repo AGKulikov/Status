@@ -1,45 +1,102 @@
-# Natro 3.6.7 — подготовка выпуска
+# Natro и Navigator 3.6.7, Music 5 — подготовлено к публикации
 
-Это незавершённый release skeleton. APK 3.6.7 / Music 5 здесь ещё не выпущены.
+Три APK собраны и подписаны. **SOURCE / TEST / APK — PASS; PUBLISH и FIELD — OPEN.**
+Helper 71 и HUD Speed Bridge остаются прежними. Публикация ещё не запускалась;
+готовность файлов не означает их доступность через updater.
 
-| Gate | Статус | Что требуется |
-|---|---|---|
-| SOURCE | PASS | Runtime source опубликован; root подтвердил remote ref/tree и86blobs, peer reviews и inventory101 PASS. |
-| TEST | OPEN | Успешный полный CI на frozen source; actual Android/Python counts и artefact digests. |
-| APK | OPEN | Stable signer, exact API28, v2/v3, 16 KiB alignment, install-over, native restoration; три byte-exact handoff. |
-| PUBLISH | OPEN | Публичные source/теги/assets, Music5 до Natro latest; anonymous three-channel readback. |
-| FIELD | OPEN | Физическая KX11 установка, runtime поведение, full backup/restore. |
+## Источник и полный CI
 
-План: Natro3.6.7/code208021400; Navigator30.3.0 Natro3.6.7/code739564644;
-Music5/code24026526. Previous: Natro/Nav3.6.6, Music4. Navigator packaging358;
-Music packaging4. Helper71/HUD Speed Bridge прежние.
+Runtime source `ced67fdbabbcc69edd5280485fd8835ce5b16ca1`,
+tree `aa84a7b8fcaefb102074aaafd5c3ccddfe80f8b3`, ветка `release/natro-3.6.7`.
+Build orchestration `c569ed3803c4b81c04fbc08a32b8793ea262fe35`,
+tree `5c8b39376c9aba587a3fc35e9aecc65a6c2492dc`.
+[CI2 47280856374](https://github.com/AGKulikov/Status/actions/runs/47280856374) SUCCESS:
+**2716 Android / 364 Python; failures=0, errors=0, skipped=0.**
+Независимо сверены SHA/CRC трёх архивов, все 521 XML и 23 изменённых Android suites.
+[CI evidence](ci-verification.json), [повторная проверка](ci-secondary-verification.json),
+[сводка выпуска](verification-summary.json), [source review](source-review.json).
+Локальные профильные прогоны не прибавляются к числам полного CI.
 
-Runtime source: `ced67fdbabbcc69edd5280485fd8835ce5b16ca1` / tree `aa84a7b8fcaefb102074aaafd5c3ccddfe80f8b3`.
-CI orchestrator/run: `ORCHESTRATOR_OPEN` / `BUILD_RUN_OPEN`.
-Android/Python counts: OPEN; signed SHA256 и public links: OPEN.
-Нельзя заменять эти поля историческими результатами366 или локальными smoke tests.
+Первая неуспешная попытка сохранена в [истории CI](ci-attempts/47279118983.json).
+Исправлена только изоляция test fixture CARD; production между CI1 и CI2 не менялся.
+Подробный учёт требований: [матрица приёмки](acceptance-summary.md).
 
-## Порядок работы
+## Проверенные APK
 
-1. Root подтверждает общий source freeze. Заполнить build-input.json точными sourceCommit/sourceTree.
-2. Проверить git diff; commit/push только по root trigger. Это запускает build367 workflow.
-3. Проверить completed CI, скачать и проверить ZIP digests. Подписывать на clean exact runtime
-   через tools/release367/sign_release.py; ключи в этот checkout не копировать.
-4. Положить фактические три reports/manifests/signature texts/handoff.gz и verification-summary.json;
-   заменить эти skeleton notes фактическими изменениями и границами проверки.
-5. Из publish-input.example.json создать publish-input.json с actual IDs/digests только после APK review.
-   Commit/push этого файла запускает publisher. Music5 получает отдельный tag natro-music-v5;
-   natro-v3.6.7 становится latest после публичной проверки Music5.
-6. Сохранить actual readback, source/test/APK/PUBLISH evidence; FIELD не закрывать по CI.
+| APK | versionCode | SHA256 |
+|---|---:|---|
+| `Natro-3.6.7-signed.apk` | 208021400 | `bf5b2f265d790ff6e69d0eaa48e64663c61ac3316be81f0b2ab33a4a31433074` |
+| `Navigator-30.3.0-Natro-3.6.7-signed.apk` | 739564644 | `ce66fbcc0574bfc120dd750f01f327562b2b9458cc68f7cf630c1efd4670463a` |
+| `Yandex-Music-2026.10.2-Natro-5-signed.apk` | 24026526 | `949a7895a18299fc3771b21c3579b9a2368b986b7ba27511279a3c8380776fe8` |
 
-Этот checkout основан на366 orchestration `3bcf364cfcf660422f6852c5adf6bf6f37a65b29`;
-внесённые здесь367файлы ещё не закоммичены/не отправлены. Исторические workflows не менялись.
+Стабильный cert SHA256:
+`6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75`.
+Проверены прежние пакеты, один signer, точный API28, v2/v3, zipalign 16 KiB,
+payload/native boundaries, install-over metadata и побайтное восстановление
+подписанных APK через signature-only handoff. Предыдущие версии — Natro/Nav 3.6.6
+и Music 4. Packaging baseline Navigator — 3.5.8: это отдельная роль.
+Физическая установка и сохранность данных на магнитоле остаются FIELD.
 
-## CI2 после исправления изоляции теста
+Отчёты: [Natro](release-report.json), [Navigator](navigator-release-report.json),
+[Music](music-release-report.json). Подписи: [Natro](signature-verification.txt),
+[Navigator](navigator-signature-verification.txt), [Music](music-signature-verification.txt).
+Update manifests: [Natro](natro-update.json), [Navigator](navigator-update.json),
+[Music](music-update.json).
 
-CI1 `47279118983` на source52b90f43 завершился failure:2716 Android tests,
-1failure/0errors/0skipped, ManeuverCardLayoutJournalTest.java:67 (expected1/actual0).
-Unsigned candidate не выдавался, signing/PUBLISH не выполнялись. Исправлена только
-изоляция fixture; runtime/production/tools сохранены. Новый sourceced67fdb и7changed
-blobs проверены root локально и через API; independent fixture review PASS.
-Полный CI2 и TEST/APK/PUBLISH остаются OPEN; прежняя ошибка не скрывается.
+## Изменения и границы
+
+**ANCS и иконки.** Чтение файлов и декодирование PNG/SVG вынесены из общего
+monitor. Перед выдачей проверяются revision записи, состояние файла и поколение
+пользовательских иконок, чтобы не возвращать устаревший результат после замены
+или удаления. Первая запись каталога и известные имена сохраняются. Другие
+операции записи ещё могут удерживать monitor; устранение всей задержки APP_NAME
+не доказано. GATT, timeout 8 секунд, sole owner и teardown прежние.
+
+**СпрутХаб.** ONLINE и актуальный каталог публикуются до фонового сохранения
+кэша. Ограниченная очередь и session/revision защищают от старых результатов;
+AtomicFile, freeze/drain/seal сохраняют согласованность clear/restore/backup.
+Добавлен пассивный observer default-network: opt-in, до 120 секунд и 24 записей,
+без адресов и SSID. Resolver, TLS, криптография и ограничения подключения прежние.
+Причина DNS/auth и фактическое ускорение подключения требуют FIELD.
+
+**Навигатор.** Измеряются первые main-thread вызовы application onCreate,
+Runtime.init и activity onCreate. Интервалы включают вложенную работу, могут
+пересекаться и не суммируются; Runtime.init не равен только загрузке библиотеки.
+Сохранены 12/36 KiB, 20 секунд, пять stack samples, основные milestones и чтение
+модов 3.6.3–3.6.6. Pinned native wrappers проверены восстановлением исходных методов.
+Providers, MapKit и порядок запуска не меняются; ускорение холодного старта
+16–17 секунд и физическая видимость карты пока не подтверждены.
+
+**Карточка манёвра.** Новый ограниченный CLUSTER LAYOUT журнал показывает наличие
+CARD, enabled и фактический обход view, отделяя текущую конфигурацию от старого
+прохода. Всего девять фиксированных слотов, min 2 секунды / heartbeat 30 секунд,
+только opt-in. Dispatch и COMPLETE не доказывают renderer completion или пиксели.
+Геометрия, оформление, правила показа и handoff прежние; физическая приборка
+и handoff той же карточки остаются FIELD.
+
+**Яндекс Музыка Natro 5.** Диагностика различает уже вычисленную native availability,
+исход online-создания очереди и offline race/fallback. Старые hooks сохранены;
+новые не выполняют лишний PLAY, reset, getter или сетевой запрос. Фиксированные
+категории ограничены 20 событиями в секунду, без идентификаторов и текстов ошибок.
+Для новых записей нужна Natro 3.6.7 + Music 5. Native completion, VALIDATED и PLAYING
+сами по себе не доказывают online; причина offline не объявляется устранённой.
+
+Defaults: 335–399 → 400 с сохранением явных и неизвестных значений; actual
+migration tests PASS. Review пяти изменённых storage owners и inventory 101 владельца
+не выявил новых roots/settings/schema или исключений из automatic inclusion.
+Полный архив/restore на KX11 и устойчивость к потере питания остаются FIELD.
+
+## Публикация — OPEN
+
+Планируемые теги: `natro-v3.6.7` и `natro-music-v5`. Publication run/commit,
+release IDs, время МСК и tag targets — OPEN. Music должен пройти публичный
+byte-readback без перевода в latest до публикации Natro/Nav как latest.
+Общий updater scan и анонимное скачивание всех трёх APK с проверкой bytes/SHA/
+identity/signature — OPEN. До этих фактов PUBLISH не закрывается.
+
+Основание: [общий план](../../tasks/2026-12-04-improvements-367.md),
+[ANCS](../../tasks/2026-12-04-367-ancs.md), [NAV](../../tasks/2026-12-04-367-navigation.md),
+[CARD](../../tasks/2026-12-04-367-card.md), [Sprut](../../tasks/2026-12-04-367-sprut.md),
+[Music](../../tasks/2026-12-04-367-music.md), [release](../../tasks/2026-12-04-367-release.md),
+[FIELD 3.6.6](../../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md),
+[backup contract](../../backup/FULL_BACKUP_CONTRACT_RU.md).
