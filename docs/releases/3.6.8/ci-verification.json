@@ -1,0 +1,72 @@
+{
+  "sourceCommit": "65e3ae295b64d71b643b90bee38c237d8ae2d8f7",
+  "sourceTree": "342fb90c8bd5fd2e6b45b8463f4058c588b6dddb",
+  "orchestratorCommit": "c3bcc3908049eaeea8e73aeedfed39c5a2b063ea",
+  "ciRunId": "47347898501",
+  "androidTests": {
+    "tests": 2743,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 374,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suiteCount": 525,
+  "workflow": {
+    "id": 47347898501,
+    "name": "Build Natro 3.6.8 update candidate",
+    "head_branch": "ci/natro-3.6.8",
+    "head_sha": "c3bcc3908049eaeea8e73aeedfed39c5a2b063ea",
+    "path": ".github/workflows/build-natro-3.6.8.yml",
+    "run_number": 2,
+    "run_attempt": 1,
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-04T13:51:29Z",
+    "updated_at": "2026-12-04T14:01:46Z",
+    "html_url": "https://github.com/AGKulikov/Status/actions/runs/47347898501"
+  },
+  "artifacts": [
+    {
+      "id": 15849815963,
+      "name": "Natro-3.6.8-signing-tools-2",
+      "artifactSha256": "sha256:4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+      "localSha256": "4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+      "bytes": 23987605,
+      "zipCrcVerified": true,
+      "extractedBytesVerified": true,
+      "entries": 11,
+      "extracted": "/workspace/scratch/54575802585a/release368-ci-47347898501/signing-tools"
+    },
+    {
+      "id": 15849751533,
+      "name": "Natro-3.6.8-test-reports-2",
+      "artifactSha256": "sha256:186d89d9618da2c8a4ffc6f6b90f05699c462463a48f2c4c813b2317243cf7e7",
+      "localSha256": "186d89d9618da2c8a4ffc6f6b90f05699c462463a48f2c4c813b2317243cf7e7",
+      "bytes": 1205544,
+      "zipCrcVerified": true,
+      "extractedBytesVerified": true,
+      "entries": 1100,
+      "extracted": "/workspace/scratch/54575802585a/release368-ci-47347898501/test-reports"
+    },
+    {
+      "id": 15849256954,
+      "name": "Natro-3.6.8-offline-signing-2",
+      "artifactSha256": "sha256:3d54518f7d35036f75261d7922c8d8a9f2b0f95941beaaa3fcc19db80108d9ed",
+      "localSha256": "3d54518f7d35036f75261d7922c8d8a9f2b0f95941beaaa3fcc19db80108d9ed",
+      "bytes": 208090486,
+      "zipCrcVerified": true,
+      "extractedBytesVerified": true,
+      "entries": 542,
+      "extracted": "/workspace/scratch/54575802585a/release368-ci-47347898501/offline-signing"
+    }
+  ],
+  "independentXmlVerification": "ci-secondary-verification.json",
+  "previousFailedAttempt": "ci-attempts/47345450611.json",
+  "physicalKx11Verification": "pending"
+}

@@ -1,0 +1,36 @@
+{
+  "sourceCommit": "65e3ae295b64d71b643b90bee38c237d8ae2d8f7",
+  "sourceTree": "342fb90c8bd5fd2e6b45b8463f4058c588b6dddb",
+  "baseCommit": "ced67fdbabbcc69edd5280485fd8835ce5b16ca1",
+  "reviewedScopes": {
+    "ANCS": "Parent reviewed completed-name publication/invalidation and optional C5 priority; independent store race review completed. First/changed/failed writes and ownership preserved.",
+    "SprutHub": "Parent reviewed DNS route/budget, socket fencing, controller generation/reconfigure/stop, and late VALIDATED callback. Live sockets, system DNS/TLS/auth/commands unchanged.",
+    "Navigator": "Parent reviewed map observations, optional count removal from sign handoff, current image/identity/freshness/viewport guards and bounded readback.",
+    "Music": "Independent reviewers verified actual native direct/resume commit boundary, public final mode fields, no playback/network calls, exact DEX restoration and package/signing boundaries.",
+    "Storage": "Three changed existing owners reviewed; inventory101; defaults335..400 to401, no new defaults/schema/roots.",
+    "Release": "Stable signer and previous APK pins recovered; source-only Git, exact tree publication; new CI/APK publication separately gated."
+  },
+  "ci1": {
+    "runId": 47345450611,
+    "androidTests": 2743,
+    "androidFailures": 0,
+    "androidErrors": 0,
+    "androidSkipped": 0,
+    "pythonDiscoveryTests": 374,
+    "pythonExecutedTests": 362,
+    "pythonSetupClassErrors": 2,
+    "cause": "Two stale extraction fixtures; only tests/docs changed for CI2.",
+    "productionUnchangedForCi2": true
+  },
+  "physicalKx11Verification": "pending",
+  "unresolved": [
+    "external ANCS DS latency and exact store lock owner",
+    "external DNS and slash-proof relay behavior",
+    "vendor cold-start latency",
+    "physical PixelCopy mismatch cause",
+    "active-route handoff on both displays",
+    "actual Music playback/previous offline cause",
+    "full backup/power-loss restore",
+    "QNX/Alice/buttons not exercised by current export"
+  ]
+}
