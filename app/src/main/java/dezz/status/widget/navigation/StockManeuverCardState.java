@@ -11,7 +11,10 @@ import java.util.List;
 public final class StockManeuverCardState {
     public enum ParseReason {
         LEGACY, ROUTE_INACTIVE, OVERSIZE, SCHEMA, ROUTE_EPOCH, SOURCE_HIDDEN,
-        PACKAGE, DESTINATION, DESTINATION_HIDDEN, MALFORMED, ACCEPTED
+        PACKAGE, DESTINATION, DESTINATION_HIDDEN, MALFORMED, ACCEPTED,
+        SOURCE_ACTIVITY_UNAVAILABLE, SOURCE_OWNER_ABSENT, SOURCE_COMMAND_INVALID,
+        SOURCE_COMMAND_PENDING, SOURCE_MANEUVER_PENDING, SOURCE_MANEUVER_CHANGED,
+        SOURCE_PRIMARY_HIDDEN, SOURCE_PAYLOAD_LIMIT, SOURCE_UNAVAILABLE
     }
     public interface Observer {
         void parsed(ParseReason reason, long routeEpoch, StockManeuverCardState state);
@@ -100,7 +103,7 @@ public final class StockManeuverCardState {
             JSONObject source = new JSONObject(raw);
             if (source.getInt("schema") != 1) return observed(observer, ParseReason.SCHEMA, epoch, HIDDEN);
             if (source.getLong("routeEpoch") != epoch) return observed(observer, ParseReason.ROUTE_EPOCH, epoch, HIDDEN);
-            if (!source.optBoolean("visible")) return observed(observer, ParseReason.SOURCE_HIDDEN, epoch, HIDDEN);
+            if (!source.optBoolean("visible")) return observed(observer, sourceHiddenReason(source.optString("hiddenReason")), epoch, HIDDEN);
             if (!"ru.yandex.yandexnavi".equals(source.getString("package")))
                 return observed(observer, ParseReason.PACKAGE, epoch, HIDDEN);
             // versionCode is optional provenance, not a protocol gate. Schema, current route,
@@ -114,6 +117,23 @@ public final class StockManeuverCardState {
             return observed(observer, ParseReason.ACCEPTED, epoch, new StockManeuverCardState(source));
         } catch (Exception invalid) { return observed(observer, ParseReason.MALFORMED, epoch, HIDDEN); }
     }
+    private static ParseReason sourceHiddenReason(String value) {
+        // Optional provenance from newer producers. Unknown strings remain a generic hidden frame;
+        // do not emit raw values or let a source claim ACCEPTED/route validation as a reason.
+        switch (value) {
+            case "ACTIVITY_UNAVAILABLE": return ParseReason.SOURCE_ACTIVITY_UNAVAILABLE;
+            case "OWNER_ABSENT": return ParseReason.SOURCE_OWNER_ABSENT;
+            case "COMMAND_INVALID": return ParseReason.SOURCE_COMMAND_INVALID;
+            case "COMMAND_PENDING": return ParseReason.SOURCE_COMMAND_PENDING;
+            case "MANEUVER_PENDING": return ParseReason.SOURCE_MANEUVER_PENDING;
+            case "MANEUVER_CHANGED": return ParseReason.SOURCE_MANEUVER_CHANGED;
+            case "PRIMARY_HIDDEN": return ParseReason.SOURCE_PRIMARY_HIDDEN;
+            case "PAYLOAD_LIMIT": return ParseReason.SOURCE_PAYLOAD_LIMIT;
+            case "SOURCE_UNAVAILABLE": return ParseReason.SOURCE_UNAVAILABLE;
+            default: return ParseReason.SOURCE_HIDDEN;
+        }
+    }
+
     private static StockManeuverCardState observed(Observer observer, ParseReason reason,
                                                    long epoch, StockManeuverCardState state) {
         // Diagnostics must never turn an accepted frame into a hidden one (or vice versa).

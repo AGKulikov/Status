@@ -79,9 +79,16 @@ public class TraceReplay {
   MapStartupFrameStats.Sample white=MapStartupFrameStats.classify(fill(0xfffdfcfe));
   check(white.kind.equals("white_candidate"));
   check(MapStartupFrameStats.classify(fill(0xff000000)).kind.equals("black_candidate"));
-  check(MapStartupFrameStats.classify(fill(0)).kind.equals("transparent"));
+  check(MapStartupFrameStats.classify(fill(0)).kind.equals("transparent_readback_unverified"));
   check(MapStartupFrameStats.classify(fill(0)).detail().contains("sample_scope=surface_buffer, physical_content=unknown"));
   check(MapStartupFrameStats.classify(fill(0xff808080)).kind.equals("uniform"));
+  // Old alpha>=16/opaque>=240-only counters silently described faint/sparse roads as all-zero.
+  MapStartupFrameStats.Sample faint=MapStartupFrameStats.classify(fill(0x0830cf10));
+  check(faint.kind.equals("sparse_or_faint_readback_unverified"));
+  check(faint.alphaPermille==0&&faint.nonzeroAlphaPermille==1000&&faint.maxAlpha==8&&faint.nonzeroMaxLuma>0);
+  int[] sparse=fill(0);sparse[0]=0xff30cf10;
+  check(MapStartupFrameStats.classify(sparse).kind.equals("sparse_or_faint_readback_unverified"));
+  check(MapStartupFrameStats.classify(fill(0)).maxAlpha==0);
   int[] roads=fill(0);for(int i=0;i<roads.length;i+=13)roads[i]=0xff30cf10;
   check(MapStartupFrameStats.classify(roads).kind.equals("content_candidate"));
   int[] map=fill(0xffffffff);for(int i=0;i<map.length;i+=4)map[i]=0xff102030;
@@ -97,15 +104,20 @@ public class TraceReplay {
   enabled(true);check(PixelCopy.requests==1&&has("generation=1,","first_update_ms=-1"));
   check(has("generation=1,","readiness_ack=unobserved, readiness_ack_age_ms=-1"));
   MapStartupDiagnostics.presentation(false,first,1f,0,0,true,true);
-  MapStartupDiagnostics.dispatch(false,1,true);MapStartupDiagnostics.readiness(false,1,false);
-  // A stale generation cannot turn explicit not-ready into ready. A missing ACK is different.
-  MapStartupDiagnostics.readiness(false,99,true);
+  MapStartupDiagnostics.dispatch(false,1,true);MapStartupDiagnostics.readiness(false,1,"loading");
+  // A stale generation cannot turn an inconclusive load observation into positive evidence.
+  MapStartupDiagnostics.readiness(false,99,"ready");
   MapStartupDiagnostics.frame(false,first,17);Handler.drain();
   PixelCopy.color=0;Handler.until(500);
-  check(has("generation=1,","readiness_ack=not_ready, readiness_ack_age_ms=500"));
-  check(has("state=transparent","physical_content=unknown"));
+  check(has("generation=1,","readiness_ack=awaiting_content_evidence, readiness_ack_age_ms=500"));
+  check(has("state=transparent_readback_unverified","physical_content=unknown"));
   check(!has("generation=1,","readiness_ack=ready,"));
-  MapStartupDiagnostics.readiness(false,1,true);
+  check(MapReadinessEvidence.normalize("loaded_content_unknown").equals("load_callback_content_unknown"));
+  check(MapReadinessEvidence.normalize("surface_attached").equals("surface_attached_content_unknown"));
+  check(MapReadinessEvidence.normalize("secret route text").equals("unknown_producer_state"));
+  check(MapReadinessEvidence.normalize(null).equals("unknown_producer_state"));
+  check(has("state=transparent_readback_unverified", "absence_inference=unsupported"));
+  MapStartupDiagnostics.readiness(false,1,"ready");
   PixelCopy.color=0xffffffff;
   PixelCopy.patterned=true;Handler.until(1000);
   check(has("generation=1,","state=white_candidate")&&has("generation=1,","state=content_candidate"));
@@ -141,8 +153,8 @@ public class TraceReplay {
   check(has("generation=3,","reason=observation_limit")&&has("generation=2,","physical_display_verified=false"));
   int endedAt=PixelCopy.requests;Handler.until(150000);check(PixelCopy.requests==endedAt);
   // A real bridge reconnect starts a fresh observation window even on the same Surface generation.
-  MapStartupDiagnostics.dispatch(false,3,true);MapStartupDiagnostics.readiness(false,3,true);
-  MapStartupDiagnostics.bridgeLost();MapStartupDiagnostics.readiness(false,1,true);
+  MapStartupDiagnostics.dispatch(false,3,true);MapStartupDiagnostics.readiness(false,3,"ready");
+  MapStartupDiagnostics.bridgeLost();MapStartupDiagnostics.readiness(false,1,"ready");
   MapStartupDiagnostics.dispatch(false,3,true);Handler.drain();
   check(PixelCopy.requests>endedAt&&has("generation=3,","disconnects=1"));
   check(has("generation=3,","readiness_ack=invalidated_bridge_lost, readiness_ack_age_ms=-1"));
@@ -158,7 +170,7 @@ public class TraceReplay {
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
             sources = [str(folder / name) for name in fixtures]
-            sources += [str(PACKAGE / name) for name in ("MapStartupDiagnostics.java", "MapStartupFrameStats.java")]
+            sources += [str(PACKAGE / name) for name in ("MapStartupDiagnostics.java", "MapStartupFrameStats.java", "MapReadinessEvidence.java")]
             built = subprocess.run(["java", "com.sun.tools.javac.Main", "-d", tmp, *sources], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
             ran = subprocess.run(["java", "-cp", tmp, "dezz.status.widget.navigation.TraceReplay"], capture_output=True, text=True)

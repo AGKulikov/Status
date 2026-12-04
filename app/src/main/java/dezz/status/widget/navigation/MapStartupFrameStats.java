@@ -14,23 +14,36 @@ final class MapStartupFrameStats {
     static final class Sample {
         final String kind;
         final int whitePermille, opaquePermille, alphaPermille, minLuma, maxLuma, edges;
-        Sample(String kind, int white, int opaque, int alpha, int min, int max, int edges) {
+        final int nonzeroAlphaPermille, maxAlpha, nonzeroMinLuma, nonzeroMaxLuma;
+        Sample(String kind, int white, int opaque, int alpha, int min, int max, int edges,
+               int nonzeroAlpha, int maxAlpha, int nonzeroMin, int nonzeroMax) {
             this.kind = kind; this.whitePermille = white; this.opaquePermille = opaque;
             this.alphaPermille = alpha; this.minLuma = min; this.maxLuma = max; this.edges = edges;
+            this.nonzeroAlphaPermille = nonzeroAlpha; this.maxAlpha = maxAlpha;
+            this.nonzeroMinLuma = nonzeroMin; this.nonzeroMaxLuma = nonzeroMax;
         }
         String detail() {
             return "white_permille=" + whitePermille + ", opaque_permille=" + opaquePermille
                     + ", alpha_permille=" + alphaPermille + ", luma=" + minLuma + ".." + maxLuma
-                    + ", edges=" + edges + ", sample_scope=surface_buffer, physical_content=unknown";
+                    + ", edges=" + edges + ", nonzero_alpha_permille=" + nonzeroAlphaPermille
+                    + ", max_alpha=" + maxAlpha + ", nonzero_luma=" + nonzeroMinLuma + ".." + nonzeroMaxLuma
+                    + ", sample_scope=surface_buffer, physical_content=unknown, absence_inference=unsupported";
         }
     }
 
     static Sample classify(int[] pixels) {
-        if (pixels == null || pixels.length == 0) return new Sample("empty", 0, 0, 0, 0, 0, 0);
+        if (pixels == null || pixels.length == 0) return new Sample("empty_readback_unverified", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         int white = 0, black = 0, opaque = 0, alpha = 0, edges = 0, colored = 0;
         int min = 255, max = 0, previous = -1;
+        int nonzero = 0, maxAlpha = 0, nonzeroMin = 255, nonzeroMax = 0;
         for (int i = 0; i < pixels.length; i++) {
             int p = pixels[i], a = p >>> 24;
+            maxAlpha = Math.max(maxAlpha, a);
+            if (a > 0) {
+                nonzero++;
+                int luma = (((p >> 16 & 255) * 54) + ((p >> 8 & 255) * 183) + ((p & 255) * 19)) >> 8;
+                nonzeroMin = Math.min(nonzeroMin, luma); nonzeroMax = Math.max(nonzeroMax, luma);
+            }
             if (a >= 16) alpha++;
             if (a < 240) { previous = -1; continue; }
             opaque++;
@@ -49,10 +62,12 @@ final class MapStartupFrameStats {
                 : black * 100L >= n * 95L ? "black_candidate"
                 : opaque >= evidence && (edges >= evidence || colored >= evidence)
                     && (max - min >= 18 || alpha < n / 2) ? "content_candidate"
-                : alpha * 100L <= n * 5L ? "transparent"
+                : nonzero == 0 ? "transparent_readback_unverified"
+                : alpha * 100L <= n * 5L ? "sparse_or_faint_readback_unverified"
                 : opaque > 0 && max - min <= 8 ? "uniform" : "mixed_unclassified";
         return new Sample(kind, white * 1000 / n, opaque * 1000 / n, alpha * 1000 / n,
-                opaque == 0 ? 0 : min, max, edges);
+                opaque == 0 ? 0 : min, max, edges, nonzero * 1000 / n, maxAlpha,
+                nonzero == 0 ? 0 : nonzeroMin, nonzeroMax);
     }
 
     void accept(Sample sample, long elapsedMs) {

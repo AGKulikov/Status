@@ -1,0 +1,124 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.sprut;
+
+import okhttp3.Dns;
+import org.junit.Test;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.*;
+import static org.junit.Assert.*;
+
+/** Real blocked resolver calls; no sleep, copied retry reducer, or unbounded executor. */
+public class SprutDnsRecoveryTest {
+    private static SprutDnsRecovery.Route ready(Object network) {
+        return new SprutDnsRecovery.Route(true, network, true);
+    }
+
+    @Test public void ordinaryResultAndExceptionArePreserved() throws Exception {
+        SprutDnsRecovery recovery = new SprutDnsRecovery(() -> ready("A"));
+        List<InetAddress> result = Collections.singletonList(InetAddress.getLoopbackAddress());
+        assertSame(result, recovery.observe(host -> result).lookup("fixture.invalid"));
+        assertFalse(recovery.retireIfNetworkImproved(ready("B")));
+        UnknownHostException failure = new UnknownHostException("fixture");
+        assertSame(failure, assertThrows(UnknownHostException.class,
+                () -> recovery.observe(host -> { throw failure; }).lookup("fixture.invalid")));
+    }
+
+    @Test public void onlyReadyChangedNetworkCanRetireActiveLookup() throws Exception {
+        try (Blocked blocked = new Blocked(() -> ready("A"), new SprutDnsRecovery.Budget(), false)) {
+            assertFalse(blocked.recovery.retireIfNetworkImproved(ready("A")));
+            assertFalse(blocked.recovery.retireIfNetworkImproved(SprutDnsRecovery.Route.unknown()));
+            assertFalse(blocked.recovery.retireIfNetworkImproved(new SprutDnsRecovery.Route(true, "B", false)));
+            assertFalse(blocked.recovery.retireIfNetworkImproved(new SprutDnsRecovery.Route(true, null, true)));
+            assertTrue(blocked.recovery.retireIfNetworkImproved(ready("B")));
+            assertFalse(blocked.recovery.retireIfNetworkImproved(ready("C")));
+            blocked.release.countDown();
+            assertTrue(assertThrows(ExecutionException.class,
+                    () -> blocked.result.get(2, TimeUnit.SECONDS)).getCause() instanceof UnknownHostException);
+            assertThrows(UnknownHostException.class,
+                    () -> blocked.recovery.observe(host -> Collections.emptyList()).lookup("fixture.invalid"));
+        }
+    }
+
+    @Test public void newlyReadySameRouteAndAbsentRouteAreEligible() throws Exception {
+        for (Object origin : new Object[]{null, "A"}) {
+            try (Blocked blocked = new Blocked(
+                    () -> new SprutDnsRecovery.Route(true, origin, false),
+                    new SprutDnsRecovery.Budget(), false)) {
+                assertTrue(blocked.recovery.retireIfNetworkImproved(ready("A")));
+            }
+        }
+    }
+
+    @Test public void failedNetworkInspectionDoesNotCancelResolver() throws Exception {
+        try (Blocked blocked = new Blocked(() -> { throw new SecurityException("unavailable"); },
+                new SprutDnsRecovery.Budget(), false)) {
+            assertFalse(blocked.recovery.retireIfNetworkImproved(ready("B")));
+            blocked.release.countDown();
+            assertEquals(1, blocked.result.get(2, TimeUnit.SECONDS).size());
+        }
+    }
+
+    @Test public void budgetRemainsHeldUntilActualResolverReturnIncludingFailure() throws Exception {
+        for (boolean failure : new boolean[]{false, true}) {
+            SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();
+            try (Blocked first = new Blocked(() -> ready("A"), budget, failure);
+                 Blocked second = new Blocked(() -> ready("B"), budget, false)) {
+                assertTrue(first.recovery.retireIfNetworkImproved(ready("B")));
+                assertFalse(second.recovery.retireIfNetworkImproved(ready("C")));
+                first.release.countDown();
+                assertThrows(ExecutionException.class, () -> first.result.get(2, TimeUnit.SECONDS));
+                assertTrue(second.recovery.retireIfNetworkImproved(ready("C")));
+            }
+        }
+    }
+
+    @Test public void racingReturnAndNetworkSignalAlwaysPreserveBound() throws Exception {
+        for (int repeat = 0; repeat < 50; repeat++) {
+            SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();
+            try (Blocked first = new Blocked(() -> ready("A"), budget, false)) {
+                first.release.countDown();
+                first.recovery.retireIfNetworkImproved(ready("B"));
+                try { first.result.get(2, TimeUnit.SECONDS); }
+                catch (ExecutionException expectedRetirement) {
+                    assertTrue(expectedRetirement.getCause() instanceof UnknownHostException);
+                }
+                try (Blocked second = new Blocked(() -> ready("B"), budget, false)) {
+                    assertTrue("Previous lookup must release its permit", second.recovery.retireIfNetworkImproved(ready("C")));
+                }
+            }
+        }
+    }
+
+    private static final class Blocked implements AutoCloseable {
+        final CountDownLatch release = new CountDownLatch(1);
+        final SprutDnsRecovery recovery;
+        final ExecutorService executor = Executors.newSingleThreadExecutor();
+        final Future<List<InetAddress>> result;
+
+        Blocked(java.util.function.Supplier<SprutDnsRecovery.Route> route,
+                SprutDnsRecovery.Budget budget, boolean fail) throws Exception {
+            recovery = new SprutDnsRecovery(route, budget);
+            CountDownLatch entered = new CountDownLatch(1);
+            Dns resolver = recovery.observe(host -> {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("fixture not released");
+                } catch (InterruptedException interrupted) { throw new AssertionError(interrupted); }
+                if (fail) throw new UnknownHostException("fixture DNS failure");
+                return Collections.singletonList(InetAddress.getLoopbackAddress());
+            });
+            result = executor.submit(() -> resolver.lookup("fixture.invalid"));
+            assertTrue(entered.await(2, TimeUnit.SECONDS));
+        }
+
+        public void close() throws Exception {
+            release.countDown();
+            try { result.get(2, TimeUnit.SECONDS); } catch (ExecutionException expected) { }
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(2, TimeUnit.SECONDS));
+        }
+    }
+}

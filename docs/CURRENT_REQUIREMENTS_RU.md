@@ -1,7 +1,8 @@
 # Действующие уточнения требований Natro
 
-Редакция 04.12.2026. Опубликована пара Natro/Navigator3.6.6,
-runtime source `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`.
+Редакция 04.12.2026. Опубликованы Natro/Navigator3.6.7 и Music5,
+runtime source `ced67fdbabbcc69edd5280485fd8835ce5b16ca1`.
+Кандидат3.6.8 в работе; прежние FIELD-записи ниже сохраняются как история.
 Рабочая навигация по полному [реестру](../PROJECT_REQUIREMENTS_RU.md) охватывает
 449 канонических строк. В таблице перечислены проверенные уточнения; полный
 набор требований доступен через модульный указатель и поиск по реестру.
@@ -18,24 +19,24 @@ runtime source `8d2284133d90b5cc73fc2e8636f62345f57cc3e5`.
 
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
-| Выпуск, REL-003/004/005/007/010 | Natro3.6.6/code208021399 и Navigator30.3.0 Natro3.6.6/code739564643, ветка release/natro-3.6.6. | SOURCE/TEST/APK/PUBLISH PASS; CI2642 Android/354 Python. FIELD PARTIAL, полная приёмка OPEN. [Протокол](releases/3.6.6/README_RU.md) |
+| Выпуск, REL-003/004/005/007/010 | Natro3.6.7/code208021400, Navigator3.6.7/code739564644 и Music5/code24026526; release/natro-3.6.7. | SOURCE/TEST/APK/PUBLISH PASS; CI2716 Android/364 Python. FIELD PARTIAL, полная приёмка OPEN. [Протокол](releases/3.6.7/README_RU.md) |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Пара3.6.6: подпись/metadata install-over относительно3.6.5 PASS. Reserved startup milestones находятся в новом Navigator; табличка не зависит от номера релиза. | [Natro](releases/3.6.6/release-report.json), [Navigator](releases/3.6.6/navigator-release-report.json). [FIELD04.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md) подтверждает runtime3.6.6 и producer module3.6.6; полная аппаратная приёмка OPEN |
-| BASE-004/006 | 30.3.0/739564630 обозначает исходную базу. Packaging baseline3.6.6 — подписанная3.5.8; реально предыдущий устанавливаемый мод —3.6.5. | [Отчёт Navigator3.6.6](releases/3.6.6/navigator-release-report.json); baseline и previous закреплены отдельными SHA |
+| Совместимость пары, REL-002/003/017 | Пара3.6.7: подпись/metadata install-over относительно3.6.6 PASS; Music5 относительно4. Табличка не зависит от номера релиза. | [Natro](releases/3.6.7/release-report.json), [Navigator](releases/3.6.7/navigator-release-report.json), [Music](releases/3.6.7/music-release-report.json). [FIELD04.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md): карта на обоих экранах подтверждена пользователем; полная аппаратная приёмка OPEN |
+| BASE-004/006 | 30.3.0/739564630 обозначает исходную базу. Packaging baseline3.6.7/3.6.8 — подписанная3.5.8; install-over для3.6.8 —3.6.7. | [Отчёт Navigator3.6.7](releases/3.6.7/navigator-release-report.json); baseline и previous закреплены отдельными SHA |
 | CARD-017/018/019/020, CARD-026 | Безусловное скрытие внешней карточки вслед за главным экраном заменено проверкой готовности подходящей замены отдельно на HUD/приборке. Соседние полосы не подтверждают готовность текущего манёвра. | [Разбор 24.11](NAVIGATOR_TURN_HANDOFF_2026_11_24_RU.md), [код](../navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java). FIELD HUD 26.11 выявил двойную подсказку. [Разбор](HUD_TURN_CARD_2026_11_26_RU.md) |
 | CARD-026, MAP-033/054 | Размеры и размещение учитывают целевой экран; обновление метров не отменяет текущую загрузку. Единственное резервное место для актуальных данных манёвра — существующая основная карточка. Нижний левый угол из реализации 3.5.6/3.5.7 исключён из требуемого поведения. | [PrimaryTurnPlacemark](../navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnPlacemark.java); пара 3.5.8 опубликована, реальная отрисовка требует FIELD |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
 | UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |
 | FILES-001…004 | Сохраняются менеджер, Диск и уточнения отбора «Недавних»19.11. Старые «полный CI/APK ожидаются» относятся к подготовке 3.4.0/3.5.0. | [3.4.0](releases/3.4.0/README_RU.md), [3.5.0](releases/3.5.0/README_RU.md); отсутствие полевой проверки логина/передачи/восстановления не закрыто |
-| NATRO-031 | В3.6.6 сохранены auth45с/24restarts, parser guard, crypto/cache и запрет повторов команд; early trace и guard reasons теперь наблюдаются в поле. | [FIELD04.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md): auth4/4, ONLINE3+1unknown; cold25.708/21.228с, DNS15/10с. Cache1.136/0.778с перед ONLINE — локальный кандидат, не выполненный fix. DNS/длительная стабильность OPEN |
-| MUSIC-BOOT-MOD-342, MUSIC-WAVE-DIAG | Автозапуск и диагностика офлайн сохраняются; PLAYING не доказывает online. | [FIELD04.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md): два OFFLINEWAVE_START/CreateQueueWithPassiveSession при VALIDATED сети перед PLAY; причина выбора и дальнейший online неизвестны. Music runtime не менялся |
+| NATRO-031 | В3.6.7 сохранены auth45с/24restarts, parser guard, crypto/cache и запрет повторов команд. Кандидат3.6.8 добавляет bounded recovery только незавершённого DNS при готовности новой default-сети. | [FIELD3.6.7](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md): DNS20.046с, ONLINE32.02с от первой попытки. [План/fix](tasks/2026-12-04-sprut-368.md); внешняя причина и ускорение FIELD OPEN |
+| MUSIC-BOOT-MOD-342, MUSIC-WAVE-DIAG | Autoplay и offline diagnostics сохраняются; PLAYING не доказывает online. Кандидат Music6 отделяет typed creation от фактически применённой native очереди. | [FIELD3.6.7](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md): autoplay с первой попытки, QUEUE_RESULT затёрт unclassified summary; actual offline этим не доказан. [Работа3.6.8](tasks/2026-12-04-music-368.md) |
 | ANCS / Helper | В3.6.6 сохранены single owner/8с attempt/known133 retry/teardown/drain, radio/pairing и Helper71. Known catalog name сохраняется, новые timings локализуют задержки. | [FIELD04.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md): три initial READY без133, actual connect5.710/3.675/3.406с. Post-update cleanup отдельно; внешняя причина133, GATE-061/096 OPEN |
 | ANCS-006 / DIAG, подробная диагностика | Bounded async callback/controller/request/stage журнал и privacy сохранены. | [FIELD04.12](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_6_2026_12_04_RU.md): APP_NAME pre-monitor179/152/582мс, latest TELEMETRY queue558мс. Конкретный lock owner неизвестен. Warm UI hold штатный; cold NS→UI1.496/1.788с. Физические пиксели/общая FIELD приёмка OPEN |
 | ANCS-006/007, DIAG-001…004/008/009, первый FIELD 3.6.1 | Первый архив выявил main/fsync stall 3414 мс и пробелы framing/дампа. Исправления границ журнала, приоритета writer и фонового просмотра/экспорта выпущены в 3.6.2; добавлена пассивная история prefs. | [Исходный архив](diagnostics/ANCS_FIRST_FIELD_3_6_1_2026_12_01_RU.md), [выпуск](releases/3.6.2/README_RU.md). SOURCE/TEST/APK/PUBLISH PASS; точный fsync-владелец и полная FIELD-приёмка OPEN |
 | ANCS-003/006/013/015, первый FIELD 3.6.2 | Новый 133 → три повтора прежнего объекта → delivery за 36,334 с. В предыдущем boot свежий CONNECTING ошибочно признан молчащим через 20 мс; action журнала неточен. | [Разбор 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md). Дефекты исправлены в опубликованной[3.6.3](releases/3.6.3/README_RU.md); последующий[FIELD3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md) сохраняет задержки и открытые GATE-061/096 |
 | CLUSTER / крылья, QNX | Сохранить отдельно исследовательские выводы, работу сборщика и физический результат на приборке. Старый успешный сбор не доказывает независимое скрытие крыльев. | [База знаний](../GEELY_KX11_KNOWLEDGE_RU.md), [индекс исследований](RESEARCH_INDEX_RU.md); аппаратные вопросы не закрывались этой ревизией |
 | DRIVE-001/002 | Круиз/лимитер остаются исследовательской задачей; неподтверждённые команды не становятся разрешёнными из-за возраста записи. | Постоянный критерий DRIVE-002 сохранён |
-| Backup / defaults | Настройки сохранять; проверять владельцев хранения и перенос defaults при изменении. Полный runtime restore проверяется отдельно. | [Контракт](backup/FULL_BACKUP_CONTRACT_RU.md), [3.6.6](releases/3.6.6/README_RU.md):101 owner, defaults335…398→399; статические и migration проверки не равны аппаратной приёмке полного восстановления |
+| Backup / defaults | Настройки сохранять; review владельцев хранения обязателен. Кандидат3.6.8 расширяет defaults335…400→401 с сохранением явных/неизвестных значений. | [Контракт](backup/FULL_BACKUP_CONTRACT_RU.md):101 owner,3reviewed diff; actual portable core PASS, новые Android migration regressions ожидают общего CI. Полный restore FIELD OPEN |
 
 ## Что нельзя считать актуальным поручением
 
@@ -194,3 +195,15 @@ Sprut cache/network, NAV phase evidence, cluster CARD и Music native review.
 inclusive фазы, CARD уточняет наличие элемента и обход layout. Подробности и
 границы — в профильных checkpoints общего плана. Эти SOURCE доработки пока
 не являются выданным APK и не закрывают прежние FIELD отказы.
+
+
+### 04.12.2026 — FIELD3.6.7, работа3.6.8
+
+[Новый FIELD](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md) подтверждает
+runtime3.6.7/Music5; USER видит карту на HUD и приборке, хотя sampler/ready её
+не подтверждает. Активный пользовательский маршрут в этих новых запусках
+отсутствует. ANCS READY с первой попытки, но NS→popup до10.833с; Sprut DNS20.046с
+при validated network; Music online-result неизвестен. [План3.6.8](tasks/2026-12-04-improvements-368.md)
+разрешён USER «Дорабатывай все». Прежние функциональные/релизные требования не
+отменены, новые canonical ID не вводятся. Runtime base ced67fd; точные документы
+публикации3.6.7 восстанавливаются из отдельной ci-ветки. TEST/APK/PUBLISH3.6.8 OPEN.

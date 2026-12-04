@@ -1,4 +1,4 @@
-"""Execute the production Music5 bridge + Natro observer using bounded host stubs.
+"""Execute the production Music6 bridge + Natro observer using bounded host stubs.
 
 The native DEX contract/restoration has separate PatchMusicDecision fixtures.
 This replay cannot establish online audio or Android logcat availability.
@@ -22,7 +22,9 @@ class MusicWaveDecisionReplayTest(unittest.TestCase):
             'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {static boolean enabled=true; static final java.util.List<String> lines=new java.util.ArrayList<>(); public static boolean isEnabled(){return enabled;} public static void infoAsync(String tag,String text){lines.add(text);}}',
             'dezz/status/widget/diagnostics/CausalDiagnostics.java':'package dezz.status.widget.diagnostics; public class CausalDiagnostics {public static void observe(String tag,String text){}}',
             'as8.java':'public enum as8 {OUTAGE,WITHOUT_RECOMMENDATIONS,FULL,PRIVATE_VALUE}',
-            'qox.java':'public final class qox {public int marker=7; public String toString(){throw new AssertionError("private data read");}}',
+            'qox.java':'public final class qox {public final boolean c; public qox(){this(false);} public qox(boolean offline){c=offline;} public int marker=7; public String toString(){throw new AssertionError("private data read");}}',
+            'gox.java':'public enum gox {Disabled,Enabled,ForceEnabled,PRIVATE_VALUE}',
+            'pox.java':'public final class pox {public final gox c; public pox(gox mode){c=mode;} public String toString(){throw new AssertionError("private data read");}}',
             'kox.java':'public final class kox {public String toString(){throw new AssertionError("private data read");}}',
             'mox.java':'public final class mox {}',
             'oox.java':'public final class oox {}',
@@ -42,9 +44,26 @@ public class DecisionReplay {
     check(NativeWaveDiagnostics.availability(null).endsWith("UNKNOWN"));break;
    case "typed_result":
     String[] types={"qox","kox","mox","oox"};String[] reason={"QUEUE_RESULT","FAILURE_RESULT","FAILURE_RESULT","ALTERNATIVE_RESULT"};
-    for(int i=0;i<types.length;i++)check(NativeWaveDiagnostics.creationResult(Class.forName(types[i]).getConstructor().newInstance()).endsWith(reason[i]));
-    check(NativeWaveDiagnostics.creationResult(new Object()).endsWith("UNKNOWN_RESULT"));
-    check(NativeWaveDiagnostics.creationResult(null).endsWith("UNKNOWN_RESULT"));break;
+    for(int i=0;i<types.length;i++)check(NativeWaveDiagnostics.creationResult(Class.forName(types[i]).getConstructor().newInstance()).contains("reason="+reason[i]+" queue_mode="));
+    check(NativeWaveDiagnostics.creationResult(new Object()).endsWith("UNKNOWN_RESULT queue_mode=UNKNOWN"));
+    check(NativeWaveDiagnostics.creationResult(null).endsWith("UNKNOWN_RESULT queue_mode=UNKNOWN"));break;
+   case "queue_modes":
+    Class<?> resultType=Class.forName("qox"), mode=Class.forName("gox"), prolonged=Class.forName("pox");
+    for(boolean offline:new boolean[]{false,true}) {
+     Object value=resultType.getConstructor(boolean.class).newInstance(offline);
+     String expected=offline?"OFFLINE":"ONLINE";
+     check(NativeWaveDiagnostics.creationResult(value).endsWith("queue_mode="+expected));
+     check(NativeWaveDiagnostics.queueApplied(value).equals("event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode="+expected));
+     check(value.getClass().getField("marker").getInt(value)==7);
+    }
+    for(String name:new String[]{"Disabled","Enabled","ForceEnabled","PRIVATE_VALUE"}) {
+     Object value=prolonged.getConstructor(mode).newInstance(Enum.valueOf((Class)mode,name));
+     String expected=name.equals("Disabled")?"ONLINE":name.equals("PRIVATE_VALUE")?"UNKNOWN":"OFFLINE";
+     check(NativeWaveDiagnostics.queueMode(value).equals(expected));
+    }
+    for(Object value:new Object[]{null,new Object(),Class.forName("oox").getConstructor().newInstance()})
+      check(NativeWaveDiagnostics.queueMode(value).equals("UNKNOWN"));
+    break;
    case "no_false_online":
     for(Throwable error:new Throwable[]{null,new java.net.UnknownHostException("private")}) {
      String result=NativeWaveDiagnostics.nativeLog("WaveProlongationOperation","Online session creation is completed",error);
@@ -64,10 +83,12 @@ public class DecisionReplay {
     SystemClock.fail=true;
     NativeWaveDiagnostics.onAvailability(availability);continued++;
     NativeWaveDiagnostics.onCreationResult(value);continued++;
+    NativeWaveDiagnostics.onQueueApplied(value);continued++;
     SystemClock.fail=false;Log.fail=true;
     NativeWaveDiagnostics.onAvailability(availability);continued++;
     NativeWaveDiagnostics.onCreationResult(value);continued++;
-    check(continued==4 && Log.lines.isEmpty());
+    NativeWaveDiagnostics.onQueueApplied(value);continued++;
+    check(continued==6 && Log.lines.isEmpty());
     check(value.getClass().getField("marker").getInt(value)==7);
     check(((Enum<?>)availability).name().equals("FULL"));
     Log.fail=false;NativeWaveDiagnostics.onAvailability(availability);NativeWaveDiagnostics.onCreationResult(value);
@@ -96,6 +117,29 @@ public class ObserverReplay {
   check(DiagnosticJournal.lines.size()==5);
   check(DiagnosticJournal.lines.get(1).contains("FAILURE_RESULT"));check(DiagnosticJournal.lines.get(2).contains("NATIVE_RESULT_UNCLASSIFIED"));
   check(MusicWaveDiagnostics.state().contains("creation_result_is_not_playback=true"));
+  check(MusicWaveDiagnostics.state().contains("last_creation_result=FAILURE_RESULT"));
+  android.os.SystemClock.now=2000;
+  Object online=Class.forName("qox").getConstructor(boolean.class).newInstance(false);
+  NativeWaveDiagnostics.onCreationResult(online);NativeWaveDiagnostics.onQueueApplied(online);
+  NativeWaveDiagnostics.onNativeLog("WaveProlongationOperation","Online session creation is completed",null);
+  for(int i=5;i<Log.lines.size();i++)check(MusicWaveDiagnostics.captureLine("NatroMusicWave: "+Log.lines.get(i),generation));
+  String state=MusicWaveDiagnostics.state();
+  check(state.contains("last_creation_result=QUEUE_RESULT") && state.contains("last_creation_queue_mode=ONLINE"));
+  check(state.contains("last_applied_queue_mode=ONLINE") && state.contains("last_applied_pid=42"));
+  check(state.contains("last_applied_elapsed_ms=2000") && state.contains("last_applied_age_ms=0"));
+  String older="NatroMusicWave: v=1 pid=7 elapsed=1500 seq=90 event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE";
+  check(MusicWaveDiagnostics.captureLine(older,generation));check(MusicWaveDiagnostics.state().contains("last_applied_queue_mode=ONLINE"));
+  String future="NatroMusicWave: v=1 pid=7 elapsed=999999 seq=91 event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE";
+  check(MusicWaveDiagnostics.captureLine(future,generation));check(MusicWaveDiagnostics.state().contains("last_applied_queue_mode=ONLINE"));
+  check(MusicWaveDiagnostics.state().contains("future_clock_events=1"));
+  android.os.SystemClock.now=5000;
+  String offline="NatroMusicWave: v=1 pid=43 elapsed=3000 seq=1 event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE";
+  check(MusicWaveDiagnostics.captureLine(offline,generation));check(MusicWaveDiagnostics.state().contains("last_applied_queue_mode=OFFLINE"));
+  String unknown="NatroMusicWave: v=1 pid=43 elapsed=4000 seq=2 event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=UNKNOWN";
+  check(MusicWaveDiagnostics.captureLine(unknown,generation));check(MusicWaveDiagnostics.state().contains("last_applied_queue_mode=UNKNOWN"));
+  String legacy="NatroMusicWave: v=1 pid=43 elapsed=5000 seq=3 event=ONLINE_CREATION_RESULT reason=QUEUE_RESULT";
+  check(MusicWaveDiagnostics.captureLine(legacy,generation));check(MusicWaveDiagnostics.state().contains("last_creation_queue_mode=UNKNOWN"));
+  check(MusicWaveDiagnostics.parse(unknown+" session=private")==null);
   MusicWaveDiagnostics.disabled();check(!MusicWaveDiagnostics.captureLine("NatroMusicWave: "+Log.lines.get(0),generation));
  }
 }''',
@@ -112,6 +156,7 @@ public class ObserverReplay {
         self.assertEqual(0,result.returncode,result.stdout+result.stderr)
     def test_native_availability_is_allowlisted(self):self.run_case('availability')
     def test_typed_result_never_reads_native_data(self):self.run_case('typed_result')
+    def test_queue_creation_and_committed_modes_read_only_allowlisted_fields(self):self.run_case('queue_modes')
     def test_completed_message_is_not_online_success(self):self.run_case('no_false_online')
     def test_initial_race_and_fallback_are_distinct(self):self.run_case('decisions')
     def test_clock_and_log_faults_preserve_caller_and_arguments(self):self.run_case('faults')

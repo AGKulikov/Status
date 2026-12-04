@@ -10,6 +10,14 @@ public class MusicWaveDiagnosticsTest {
   for(String p:new String[]{"ONLINE_RESULT_SELECTED reason=ONLINE_PROLONGATION_COMPLETED","ONLINE_MIGRATION_STARTED reason=ONLINE_SESSION_AVAILABLE"})
    assertNotNull(MusicWaveDiagnostics.parse("NatroMusicWave: v=1 pid=2 elapsed=3 seq=4 event="+p));
  }
+ @Test public void committedQueueModeIsAllowlistedAndLegacyResultsStillParse(){
+  for(String p:new String[]{"ONLINE_CREATION_RESULT reason=QUEUE_RESULT",
+      "ONLINE_CREATION_RESULT reason=QUEUE_RESULT queue_mode=ONLINE",
+      "QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE",
+      "QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=UNKNOWN"})
+   assertNotNull(MusicWaveDiagnostics.parse("NatroMusicWave: v=1 pid=2 elapsed=3 seq=4 event="+p));
+  assertNull(MusicWaveDiagnostics.parse("NatroMusicWave: v=1 pid=2 elapsed=3 seq=4 event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=private"));
+ }
  @Test public void rejectsRawErrorsAndForeignMessages(){
   assertNull(MusicWaveDiagnostics.parse("NatroMusicWave: secret"));
   assertNull(MusicWaveDiagnostics.parse("OtherTag: v=1 pid=2 elapsed=3 seq=4 event=OFFLINEWAVE_START reason=Prolongation"));

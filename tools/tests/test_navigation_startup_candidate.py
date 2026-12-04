@@ -205,9 +205,20 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.6.8", "3.6.40", "", None):
+        for version in ("3.6.9", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
+
+    def test_368_updates_exact_published_367_and_keeps_packaging_baseline(self):
+        record = pack.provenance(self.args(version="3.6.8"))
+        self.assertEqual(record["versionName"], "30.3.0 Natro 3.6.8")
+        self.assertEqual(record["versionCode"], 739564645)
+        self.assertEqual(record["previousVersionName"], "30.3.0 Natro 3.6.7")
+        self.assertEqual(record["previousVersionCode"], 739564644)
+        self.assertEqual(record["previousSha256"],
+                         "ce66fbcc0574bfc120dd750f01f327562b2b9458cc68f7cf630c1efd4670463a")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
+        self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
 
     def test_364_manifest_keeps_the_existing_provider_and_factory_boundary(self):
         options = pack.release_options("3.6.4")

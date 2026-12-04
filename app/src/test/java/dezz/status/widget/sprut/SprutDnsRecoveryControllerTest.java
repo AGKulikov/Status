@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.sprut;
+
+import android.app.Application;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
+import dezz.status.widget.Preferences;
+import dezz.status.widget.automation.AutomationStateStore;
+import dezz.status.widget.backup.TestAndroidKeyStore;
+import dezz.status.widget.diagnostics.DiagnosticJournal.RecordingState;
+import dezz.status.widget.integration.ConnectorValueRegistry;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.json.JSONObject;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowConnectivityManager;
+import org.robolectric.shadows.ShadowNetworkInfo;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
+import java.lang.reflect.Field;
+import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.*;
+import static org.junit.Assert.*;
+
+/** Runs actual controller signal/scheduler/RPC paths with a blocked real OkHttp DNS delegate. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class SprutDnsRecoveryControllerTest {
+    private final CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+    private final CountDownLatch oldOpened = new CountDownLatch(1);
+    private TestAndroidKeyStore keys;
+    private SprutHubController controller;
+    private SprutHubRpcClient old;
+    private Preferences prefs;
+    private MockWebServer server;
+    private ShadowConnectivityManager networkShadow;
+    private Network defaultNetwork;
+    private final ManualScheduler recovery = new ManualScheduler();
+
+    @Before public void setup() throws Exception {
+        keys = new TestAndroidKeyStore();
+        Application app = RuntimeEnvironment.getApplication();
+        ConnectivityManager manager = app.getSystemService(ConnectivityManager.class);
+        networkShadow = Shadows.shadowOf(manager);
+        networkShadow.setActiveNetworkInfo(ShadowNetworkInfo.newInstance(
+                NetworkInfo.DetailedState.CONNECTED, ConnectivityManager.TYPE_WIFI, 0,
+                true, NetworkInfo.State.CONNECTED));
+        defaultNetwork = manager.getActiveNetwork();
+        assertNotNull(defaultNetwork);
+        setValidated(false);
+        server = new MockWebServer();
+        for (int i = 0; i < 2; i++) server.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {
+            public void onClosing(WebSocket socket, int code, String reason) { socket.close(code, reason); }
+        }));
+        server.start();
+        String url = server.url("/spruthub").newBuilder().host("localhost").build()
+                .toString().replace("http://", "ws://");
+        prefs = new Preferences(app);
+        prefs.sprutEnabled.set(true); prefs.sprutWebSocketUrl.set(url);
+        prefs.sprutEmail.set("fixture@example.invalid"); prefs.sprutPassword.set("fixture-password");
+        controller = new SprutHubController(app, prefs, new AutomationStateStore(app),
+                new ConnectorValueRegistry(), new SprutHubController.Listener() {
+            public void onStateChanged(String scope, String id) { }
+            public void onConnectionChanged(SprutHubController.State state, String detail) { }
+            public void onCatalogChanged(SprutCatalog catalog) { }
+        });
+        ((ScheduledExecutorService) field(controller, "recoveryScheduler")).shutdownNow();
+        set(controller, "recoveryScheduler", recovery);
+        old = new SprutHubRpcClient(url, "fixture", new SprutHubRpcClient.Listener() {
+            public void onOpen() { oldOpened.countDown(); }
+            public void onEvent(JSONObject event) { }
+            public void onDisconnected(String detail) { }
+        }, new SprutTransportTrace(7, 10, () -> 0L, () -> RecordingState.DISABLED,
+                () -> "unknown", ignored -> { }),
+                new SprutDnsRecovery(() -> new SprutDnsRecovery.Route(true, defaultNetwork, false)),
+                host -> {
+                    entered.countDown();
+                    try { if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("fixture stuck"); }
+                    catch (InterruptedException e) { throw new AssertionError(e); }
+                    return Collections.singletonList(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}));
+                });
+        set(controller, "client", old); set(controller, "generation", 7L);
+        set(controller, "connectionSequence", 10L); set(controller, "activeConnectionId", 10L);
+        old.connect(); assertTrue(entered.await(2, TimeUnit.SECONDS));
+    }
+
+    @After public void cleanup() throws Exception {
+        release.countDown();
+        try {
+            if (controller != null) controller.stop();
+            if (old != null) old.close();
+            if (server != null) server.shutdown();
+        } finally { recovery.shutdownNow(); if (keys != null) keys.close(); }
+    }
+
+    @Test public void validationAfterFirstCheckRescuesOnceAndCoalescesDuplicateSignals() throws Exception {
+        controller.onNetworkAvailable();
+        assertEquals(1, recovery.tasks.size());
+        recovery.tasks.get(0).body.run(); // First 500ms expired while network is still unvalidated.
+        assertSame(old, field(controller, "client"));
+        assertEquals(0, server.getRequestCount());
+        setValidated(true); // A later capabilities event, outside the first check's window.
+        for (int n = 0; n < 20; n++) controller.onNetworkCapabilitiesChanged();
+        assertEquals("One pending check, not 20 IPC jobs", 2, recovery.tasks.size());
+        recovery.tasks.get(1).body.run();
+        assertNotSame(old, field(controller, "client"));
+        assertEquals(11L, field(controller, "activeConnectionId"));
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        assertEquals(1L, oldOpened.getCount());
+        recovery.tasks.get(1).body.run(); // Late/duplicate runnable cannot create a third client.
+        assertEquals(11L, field(controller, "activeConnectionId"));
+    }
+
+    @Test public void stopRejectsAlreadyDispatchedNetworkCheck() throws Exception {
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        Task pending = recovery.tasks.get(0);
+        controller.stop();
+        pending.body.run();
+        assertNull(field(controller, "client"));
+        assertEquals(10L, field(controller, "activeConnectionId"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test public void disabledReconfigureCannotBeResurrectedByOldSignal() throws Exception {
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        Task pending = recovery.tasks.get(0);
+        prefs.sprutEnabled.set(false); controller.reconfigure();
+        pending.body.run();
+        assertNull(field(controller, "client"));
+        assertEquals(10L, field(controller, "activeConnectionId"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test public void websocketOpeningBeforeDeferredCheckKeepsLiveConnection() throws Exception {
+        setValidated(true); controller.onNetworkCapabilitiesChanged();
+        release.countDown(); assertTrue(oldOpened.await(3, TimeUnit.SECONDS));
+        recovery.tasks.get(0).body.run();
+        assertSame(old, field(controller, "client")); assertTrue(old.isOpen());
+        assertEquals(10L, field(controller, "activeConnectionId"));
+    }
+
+    private void setValidated(boolean validated) {
+        NetworkCapabilities caps = new NetworkCapabilities();
+        ReflectionHelpers.callInstanceMethod(caps, "addCapability", ClassParameter.from(int.class,
+                NetworkCapabilities.NET_CAPABILITY_INTERNET));
+        if (validated) ReflectionHelpers.callInstanceMethod(caps, "addCapability", ClassParameter.from(int.class,
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        networkShadow.setNetworkCapabilities(defaultNetwork, caps);
+    }
+
+    private static Object field(Object target, String name) throws Exception {
+        Field f = target.getClass().getDeclaredField(name); f.setAccessible(true); return f.get(target);
+    }
+    private static void set(Object target, String name, Object value) throws Exception {
+        Field f = target.getClass().getDeclaredField(name); f.setAccessible(true); f.set(target, value);
+    }
+    private static final class ManualScheduler extends ScheduledThreadPoolExecutor {
+        final List<Task> tasks = new ArrayList<>();
+        ManualScheduler() { super(1); }
+        @Override public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
+            Task task = new Task(command); tasks.add(task); return task;
+        }
+    }
+    private static final class Task extends FutureTask<Void> implements ScheduledFuture<Void> {
+        final Runnable body;
+        Task(Runnable body) { super(body, null); this.body = body; }
+        public long getDelay(TimeUnit unit) { return 0L; }
+        public int compareTo(Delayed other) { return 0; }
+    }
+}

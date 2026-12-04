@@ -15,7 +15,8 @@ class PhoneAppNameCatalogReplay(unittest.TestCase):
         source = (ROOT / "app/src/main/java/dezz/status/widget/phone/PhoneAppIconStore.java").read_text()
         methods = "\n".join(method(source, signature) for signature in (
             "public synchronized Observation observe(",
-            "public synchronized void updateName(",
+            "public void updateName(",
+            "private boolean nameAlreadySaved(",
             "private void updateNameLocked(",
             "private static String clean(",
         )).replace("@Nullable ", "").replace("@NonNull ", "")
@@ -27,18 +28,19 @@ public class AppNameCatalogReplay {
  static class PhoneAppCatalog {static String displayNameFallback(String value){return "fallback:"+value;}}
  class Worker {int enqueued;void execute(Runnable task){check(saves>0,"persist precedes download enqueue");enqueued++;}}
  final Map<String,Record> records=new LinkedHashMap<>();final Set<String> downloads=new HashSet<>();
+ final Map<String,String> savedNames=new java.util.concurrent.ConcurrentHashMap<>();
  final Worker worker=new Worker();int saves;String durableName;
  static String normalizeIdentifier(String value){return value==null?"":value.trim();}
  void maybeMigrateLocked(){} Object customIcon(String id){return null;} Object iconFile(Record r){return null;}
- void saveCatalogLocked(){saves++;durableName=records.get("app").name;}
+ void saveCatalogLocked(){saves++;durableName=records.get("app").name;savedNames.put("app",durableName);}
  void downloadIcon(String id){throw new AssertionError("network must never run in fixture");}
  METHODS
  static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
  static AppNameCatalogReplay restored(String name){
   AppNameCatalogReplay s=new AppNameCatalogReplay();Record r=new Record();r.identifier="app";r.name=name;
-  r.notifications=7;s.records.put("app",r);return s;
+  r.notifications=7;s.records.put("app",r);s.savedNames.put("app",name);return s;
  }
- public static void main(String[] args){
+ public static void main(String[] args) throws Exception {
   AppNameCatalogReplay s=new AppNameCatalogReplay();s.observe("app",null,0);
   check(s.saves==1&&s.worker.enqueued==1&&s.durableName.equals("fallback:app"),"first observation persists fallback before return");
   s.updateName("app","Learned");check(s.saves==2&&s.durableName.equals("Learned"),"first friendly name persists");
@@ -51,7 +53,19 @@ public class AppNameCatalogReplay {
   s.updateName("app","Restored");check(s.saves==1,"restored equal response does not rewrite");
   s.observe("app","New explicit",5);check(s.durableName.equals("New explicit"),"explicit notification name replaces old");
   s=restored("");s.observe("app",null,0);check(s.durableName.equals("fallback:app"),"restored empty entry gets fallback");
-  System.out.println("PASS: first persistence, learned/restored names, absent name, skipped restoration write, real rename, empty restored entry");
+  final AppNameCatalogReplay same=restored("Restored");
+  java.util.concurrent.ExecutorService callers=java.util.concurrent.Executors.newFixedThreadPool(2);
+  java.util.concurrent.CountDownLatch holding=new java.util.concurrent.CountDownLatch(1);
+  java.util.concurrent.CountDownLatch release=new java.util.concurrent.CountDownLatch(1);
+  java.util.concurrent.Future<?> busy=callers.submit(()->{synchronized(same){holding.countDown();
+   try{release.await();}catch(InterruptedException error){Thread.currentThread().interrupt();}}});
+  try{
+   check(holding.await(2,java.util.concurrent.TimeUnit.SECONDS),"store lock acquired");
+   callers.submit(()->same.updateName("app","Restored")).get(2,java.util.concurrent.TimeUnit.SECONDS);
+   check(!busy.isDone()&&same.saves==0,"same saved name bypasses unrelated busy store");
+  }finally{release.countDown();callers.shutdownNow();}
+  check(callers.awaitTermination(2,java.util.concurrent.TimeUnit.SECONDS),"callers drain");
+  System.out.println("PASS: first persistence, learned/restored names, absent name, skipped restoration write, real rename, empty restored entry, concurrent same-name no-op");
  }
 }'''.replace("METHODS", methods)
         with tempfile.TemporaryDirectory() as directory:

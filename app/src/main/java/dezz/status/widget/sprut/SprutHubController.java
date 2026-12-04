@@ -109,6 +109,8 @@ public final class SprutHubController {
             });
     private final SprutReconnectGate reconnectGate = new SprutReconnectGate();
     @Nullable private ScheduledFuture<?> reconnectFuture;
+    @Nullable private ScheduledFuture<?> networkRecoveryFuture;
+    private long networkRecoveryTicket;
     private final Object catalogLock = new Object();
     private final List<JSONObject> bufferedEvents = new ArrayList<>();
 
@@ -464,7 +466,8 @@ public final class SprutHubController {
                     }, new SprutTransportTrace(expectedGeneration, connectionId,
                             SystemClock::elapsedRealtime, DiagnosticJournal::recordingState,
                             networkDiagnostics::sample,
-                            detail -> DiagnosticJournal.info("spruthub.session", detail)));
+                            detail -> DiagnosticJournal.info("spruthub.session", detail)),
+                    new SprutDnsRecovery(this::readRecoveryRoute), okhttp3.Dns.SYSTEM);
         } catch (RuntimeException e) {
             updateState(State.ERROR, "invalid URL: " + safeMessage(e));
             scheduleReconnect(expectedGeneration);
@@ -1299,7 +1302,24 @@ public final class SprutHubController {
         return capabilities == null ? -1 : (capabilities.hasCapability(capability) ? 1 : 0);
     }
 
-    /** A fresh network only advances an already-authorized pending reconnect. */
+    /** Functional route check on a worker; no IP/SSID/address is retained or recorded. */
+    private SprutDnsRecovery.Route readRecoveryRoute() {
+        try {
+            ConnectivityManager manager =
+                    (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) return SprutDnsRecovery.Route.unknown();
+            Network network = manager.getActiveNetwork();
+            NetworkCapabilities capabilities = network == null ? null
+                    : manager.getNetworkCapabilities(network);
+            return new SprutDnsRecovery.Route(true, network, capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        } catch (RuntimeException unavailable) {
+            return SprutDnsRecovery.Route.unknown();
+        }
+    }
+
+    /** A fresh network advances a pending reconnect or retires DNS on an obsolete default route. */
     public void onNetworkAvailable() {
         networkDiagnostics.availableHint();
         final long expectedGeneration;
@@ -1307,7 +1327,12 @@ public final class SprutHubController {
         synchronized (lock) {
             expectedGeneration = generation;
             ticket = reconnectGate.pending();
-            if (stopped || ticket == 0L || client != null) return;
+            if (stopped) return;
+            if (client != null) {
+                scheduleNetworkRecoveryLocked(client, expectedGeneration);
+                return;
+            }
+            if (ticket == 0L) return;
         }
         try {
             recoveryScheduler.execute(() -> {
@@ -1322,6 +1347,44 @@ public final class SprutHubController {
                     connectLocked(expectedGeneration);
                 }
             });
+        } catch (RejectedExecutionException ignored) { }
+    }
+
+    /** Validation can arrive seconds after onAvailable; it does not bypass reconnect backoff. */
+    public void onNetworkCapabilitiesChanged() {
+        synchronized (lock) {
+            if (!stopped && client != null) scheduleNetworkRecoveryLocked(client, generation);
+        }
+    }
+
+    private void scheduleNetworkRecoveryLocked(SprutHubRpcClient expectedClient,
+                                               long expectedGeneration) {
+        if (expectedClient.isOpen() || networkRecoveryFuture != null) return;
+        final long ticket = ++networkRecoveryTicket;
+        try {
+            // onAvailable may precede publication of the new default route/capabilities.
+            // Coalesce duplicate callbacks; do not perform ConnectivityManager IPC on them.
+            networkRecoveryFuture = recoveryScheduler.schedule(() -> {
+                synchronized (lock) {
+                    if (ticket != networkRecoveryTicket) return;
+                    networkRecoveryFuture = null;
+                    if (!isCurrent(expectedClient, expectedGeneration)
+                            || expectedClient.isOpen()) return;
+                }
+                SprutDnsRecovery.Route latest = readRecoveryRoute();
+                synchronized (lock) {
+                    if (ticket != networkRecoveryTicket
+                            || !isCurrent(expectedClient, expectedGeneration) || !isConfigured()
+                            || !expectedClient.cancelDnsForNetwork(latest)) return;
+                    long previousId = activeConnectionId;
+                    closeClientLocked();
+                    DiagnosticJournal.info("spruthub.recovery",
+                            "unopened DNS retired after default network became ready; generation="
+                                    + expectedGeneration + ", previous_connection_id=" + previousId
+                                    + ", resolver=system, abandoned_dns_limit=1");
+                    connectLocked(expectedGeneration);
+                }
+            }, 500L, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException ignored) { }
     }
 
@@ -1341,6 +1404,9 @@ public final class SprutHubController {
     }
 
     private void closeClientLocked() {
+        networkRecoveryTicket++;
+        if (networkRecoveryFuture != null) networkRecoveryFuture.cancel(false);
+        networkRecoveryFuture = null;
         catalogStore.invalidate(catalogSession);
         catalogSession = null;
         reconnectGate.cancel();

@@ -152,6 +152,21 @@ SOURCES = {
   check(!card.getBoolean("hudVisible") && !card.getBoolean("clusterVisible"));
   check(ManeuverDestinationVisibility.apply("broken","turn-a","turn-a").equals("broken"));
  }
+ static void hiddenReasonsPreserveOwnerRouteAndIdentityGuards()throws Exception{
+  setup();check(external("turn-a").getBoolean("visible"));
+  check(external("turn-b").getString("hiddenReason").equals("MANEUVER_CHANGED"));
+  check(external("").getString("hiddenReason").equals("MANEUVER_PENDING"));
+  owner.presenter=new Object();StockManeuverCommands.onChanged(owner);
+  check(external("turn-b").getString("hiddenReason").equals("COMMAND_PENDING"));
+  send(owner);check(external("turn-b").getBoolean("visible"));
+  StockManeuverCommands.onManeuver(owner,new Object(),"secret","",null);
+  JSONObject invalid=external("turn-b");check(!invalid.getBoolean("visible"));
+  check(invalid.getString("hiddenReason").equals("COMMAND_INVALID"));check(!invalid.toString().contains("secret"));
+  setup();owner.parent=null;check(external("turn-a").getString("hiddenReason").equals("OWNER_ABSENT"));
+  activity.destroyed=true;check(external("turn-a").getString("hiddenReason").equals("ACTIVITY_UNAVAILABLE"));
+  setup();owner.isViewContentVisible=false;check(read().getString("hiddenReason").equals("PRIMARY_HIDDEN"));
+  check(external("turn-a").getBoolean("visible"));
+ }
  public static void main(String[] args)throws Exception{CommandsReplay.class.getDeclaredMethod(args[0]).invoke(null);}}
 '''
 }
@@ -172,6 +187,7 @@ class StockManeuverCommandsTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()
     def replay(self, name): subprocess.run(['java','-cp',self.classpath,'ru.natro.navigation.CommandsReplay',name],check=True)
+    def test_hidden_reasons(self): self.replay('hiddenReasonsPreserveOwnerRouteAndIdentityGuards')
     def test_map_card_lanes(self): self.replay('combinedCardUsesItsOwnLaneLayout')
     def test_map_card_snapshot(self): self.replay('mapCardKeepsSingleNativeRevision')
     def test_epoch(self): self.replay('routeNeedsFreshCommand')

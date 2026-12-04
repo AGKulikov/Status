@@ -189,8 +189,10 @@ public final class StockManeuverCommands {
     private static String snapshot(Activity activity, long routeEpoch, boolean active,
                                    String maneuverIdentity) {
         try {
-            if (!active || routeEpoch != epoch || activity == null || activity.isFinishing()
-                    || activity.isDestroyed()) return hidden(routeEpoch);
+            if (!active) return hidden(routeEpoch, "ROUTE_INACTIVE");
+            if (routeEpoch != epoch) return hidden(routeEpoch, "ROUTE_EPOCH");
+            if (activity == null || activity.isFinishing() || activity.isDestroyed())
+                return hidden(routeEpoch, "ACTIVITY_UNAVAILABLE");
             View root = activity.getWindow().getDecorView();
             View owner = null;
             State selected = null;
@@ -204,19 +206,20 @@ public final class StockManeuverCommands {
                     owner = view; selected = value;
                 }
             }
-            if (selected == null || !selected.valid || !selected.maneuverReceived)
-                return hidden(routeEpoch);
+            if (selected == null) return hidden(routeEpoch, "OWNER_ABSENT");
+            if (!selected.valid) return hidden(routeEpoch, "COMMAND_INVALID");
+            if (!selected.maneuverReceived) return hidden(routeEpoch, "COMMAND_PENDING");
             boolean primaryVisible = Boolean.TRUE.equals(field(owner, "isViewContentVisible"))
                     && owner.getVisibility() == View.VISIBLE && owner.getAlpha() > .01f;
             boolean destination = maneuverIdentity != null;
             if (destination) {
-                if (maneuverIdentity.isEmpty()) return hidden(routeEpoch);
+                if (maneuverIdentity.isEmpty()) return hidden(routeEpoch, "MANEUVER_PENDING");
                 if (selected.unboundManeuver) {
                     selected.maneuverIdentity = maneuverIdentity;
                     selected.unboundManeuver = false;
                 }
-                if (!maneuverIdentity.equals(selected.maneuverIdentity)) return hidden(routeEpoch);
-            } else if (!primaryVisible) return hidden(routeEpoch);
+                if (!maneuverIdentity.equals(selected.maneuverIdentity)) return hidden(routeEpoch, "MANEUVER_CHANGED");
+            } else if (!primaryVisible) return hidden(routeEpoch, "PRIMARY_HIDDEN");
             JSONObject result = new JSONObject().put("schema", 1).put("routeEpoch", epoch)
                     .put("generation", selected.generation).put("revision", selected.revision)
                     .put("visible", true).put("package", "ru.yandex.yandexnavi")
@@ -255,12 +258,14 @@ public final class StockManeuverCommands {
             if (upcoming && aux.length() > 0) aux.put("prefix", text(owner, "next_upcoming_then_text", destination));
             result.put("auxiliary", aux);
             String json = result.toString();
-            return json.length() <= 32768 ? json : hidden(routeEpoch);
-        } catch (Throwable unavailable) { return hidden(routeEpoch); }
+            return json.length() <= 32768 ? json : hidden(routeEpoch, "PAYLOAD_LIMIT");
+        } catch (Throwable unavailable) { return hidden(routeEpoch, "SOURCE_UNAVAILABLE"); }
     }
 
-    private static String hidden(long routeEpoch) {
-        return "{\"schema\":1,\"visible\":false,\"routeEpoch\":" + routeEpoch + "}";
+    private static String hidden(long routeEpoch, String reason) {
+        // Only fixed literals from the branches above; never route IDs, text or exception detail.
+        return "{\"schema\":1,\"visible\":false,\"hiddenReason\":\"" + reason
+                + "\",\"routeEpoch\":" + routeEpoch + "}";
     }
     private static JSONObject auxiliary(Object source) throws Exception {
         JSONObject result = new JSONObject();

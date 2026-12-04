@@ -27,17 +27,21 @@ final class HudMapRenderer {
     interface FailureReporter {
         void onSurfaceLost(long generation, String detail);
     }
-    interface ReadinessReporter { void onMapReady(long generation, boolean ready); }
+    interface ReadinessReporter { void onMapReady(long generation, String observation); }
     private ReadinessReporter readinessReporter;
     private Object mapLoadedListener;
     private boolean mapConfigured;
     private boolean mapContentLoaded;
     private boolean mapReadyReported;
+    private long lastMapObservationGeneration = -1;
+    private String lastMapObservation = "";
 
     void setReadinessReporter(ReadinessReporter value) { readinessReporter = value; }
 
     boolean hasManeuverReplacement() {
-        return mapReadyReported && runtimeSurfaceAttached && profile.enabled
+        // The optional tile counter can be zero while this map and its exact uploaded sign
+        // are visible. The layer below verifies current identity, upload, freshness and viewport.
+        return mapConfigured && runtimeSurfaceAttached && profile.enabled
                 && laneGuidanceMapLayer.hasManeuverReplacement();
     }
 
@@ -45,9 +49,13 @@ final class HudMapRenderer {
         return hasManeuverReplacement() ? laneGuidanceMapLayer.maneuverReplacementIdentity() : "";
     }
 
-    private void reportMapReady(boolean ready) {
+    private void reportMapReady(String observation) {
         if (readinessReporter != null && generation >= 0L) {
-            readinessReporter.onMapReady(generation, ready);
+            if (generation == lastMapObservationGeneration && observation.equals(lastMapObservation)) return;
+            lastMapObservationGeneration = generation;
+            lastMapObservation = observation;
+            try { readinessReporter.onMapReady(generation, observation); }
+            catch (Throwable diagnosticUnavailable) { /* optional telemetry cannot stop a map */ }
         }
     }
 
@@ -413,7 +421,7 @@ final class HudMapRenderer {
             applyMapBackground(map, currentNightMode(), profile.roadsOnly);
             startupStage = "configure_layers";
             traceStartup(startupStage, startupStarted);
-            reportMapReady(false);
+            reportMapReady("loading");
             overlayPlacement.attach(nextMapWindow, width, height);
             overlayPlacement.updateRoute(activeRouteEpoch, activeRoute);
             syncOverlayNavigationState();
@@ -453,6 +461,7 @@ final class HudMapRenderer {
                     new Class<?>[]{runtimeSurfaceClass}, nextRuntimeSurface);
             runtimeSurfaceAttached = true;
             traceStartup("surface_attached", startupStarted);
+            reportMapReady("surface_attached");
             observeMapLoading();
             acknowledgeMapContent();
             Log.i(TAG, "Independent " + displayName
@@ -503,7 +512,9 @@ final class HudMapRenderer {
                                 && generation == loadingGeneration && args != null && args.length > 0) {
                             try {
                                 Number count = (Number) invoke(args[0], "getRenderObjectCount", new Class<?>[0]);
-                                mapContentLoaded = count.intValue() > 0;
+                                // A zero counter is inconclusive, not evidence that a previously loaded map vanished.
+                                mapContentLoaded |= count.intValue() > 0;
+                                if (!mapContentLoaded) reportMapReady("loaded_content_unknown");
                                 NavigationBridgeClient.reportDiagnostic(displayName
                                         + " MapLoadedListener; generation=" + loadingGeneration
                                         + ", renderObjects=" + count.intValue()
@@ -513,6 +524,7 @@ final class HudMapRenderer {
                                         + ", zero_count_is_not_empty_map=true, physical_display=unknown");
                                 acknowledgeMapContent();
                             } catch (Throwable failure) {
+                                if (!mapReadyReported) reportMapReady("load_stats_unavailable");
                                 Log.w(TAG, "Optional map load statistics unavailable: "
                                         + shortMessage(failure));
                             }
@@ -522,6 +534,7 @@ final class HudMapRenderer {
             MapLoadedListenerBinding.set(map, mapLoadedListener);
         } catch (Throwable failure) {
             mapLoadedListener = null;
+            reportMapReady("load_observer_unavailable");
             Log.w(TAG, "Optional map loading listener unavailable: " + shortMessage(failure));
             NavigationBridgeClient.reportDiagnostic(displayName
                     + " map loading listener unavailable; renderer remains attached");
@@ -534,7 +547,7 @@ final class HudMapRenderer {
             NavigationBridgeClient.reportDiagnostic(displayName
                     + " MapKit positive readiness ACK sent; generation=" + generation
                     + ", basis=load_callback_and_render_objects, physical_display=unknown");
-            reportMapReady(true);
+            reportMapReady("ready");
         }
     }
 
@@ -1202,7 +1215,7 @@ final class HudMapRenderer {
     }
 
     private void stopRenderer(boolean releaseSurface) {
-        reportMapReady(false);
+        reportMapReady("stopped");
         mapConfigured = false;
         mapContentLoaded = false;
         mapReadyReported = false;

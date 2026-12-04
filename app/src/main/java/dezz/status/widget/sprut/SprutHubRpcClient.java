@@ -70,6 +70,7 @@ public final class SprutHubRpcClient implements Closeable {
 
     private final OkHttpClient http;
     private final SprutTransportTrace transportTrace;
+    private final SprutDnsRecovery dnsRecovery;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
                 Thread thread = new Thread(() -> {
@@ -114,7 +115,15 @@ public final class SprutHubRpcClient implements Closeable {
 
     SprutHubRpcClient(@NonNull String url, @NonNull String clientId,
                      @NonNull Listener listener, @NonNull SprutTransportTrace transportTrace) {
+        this(url, clientId, listener, transportTrace,
+                new SprutDnsRecovery(SprutDnsRecovery.Route::unknown), Dns.SYSTEM);
+    }
+
+    SprutHubRpcClient(@NonNull String url, @NonNull String clientId,
+                     @NonNull Listener listener, @NonNull SprutTransportTrace transportTrace,
+                     @NonNull SprutDnsRecovery dnsRecovery, @NonNull Dns resolver) {
         this.transportTrace = transportTrace;
+        this.dnsRecovery = dnsRecovery;
         this.url = normalizeUrl(url);
         diagnosticEndpoint = diagnosticEndpoint(this.url);
         envelopeMode = envelopeModeForUrl(this.url);
@@ -125,7 +134,7 @@ public final class SprutHubRpcClient implements Closeable {
         // Validate the complete authority/path before a controller acquires long-lived wake locks.
         buildWebSocketRequest(this.url, envelopeMode);
         http = new OkHttpClient.Builder()
-                .dns(transportTrace.observe(Dns.SYSTEM))
+                .dns(dnsRecovery.observe(transportTrace.observe(resolver)))
                 .addInterceptor(chain -> {
                     transportTrace.workerStarted();
                     return chain.proceed(chain.request());
@@ -150,6 +159,27 @@ public final class SprutHubRpcClient implements Closeable {
 
     public boolean isOpen() {
         return open;
+    }
+
+    /** Only an unresolved, unopened connection can be retired; live RPCs are never replayed. */
+    boolean cancelDnsForNetwork(@NonNull SprutDnsRecovery.Route latest) {
+        final WebSocket abandoned;
+        synchronized (lock) {
+            if (stopped || open || socket == null
+                    || !dnsRecovery.retireIfNetworkImproved(latest)) return false;
+            abandoned = socket;
+            stopped = true;
+            socket = null; // Fence a late onOpen/onFailure before relinquishing this lock.
+        }
+        try {
+            abandoned.cancel();
+        } catch (RuntimeException cancelFailure) {
+            // Ownership was already revoked; the resolver wrapper also rejects a late result.
+            DiagnosticJournal.warn("spruthub.recovery", "retired DNS socket cancel failed; owner_fenced=true");
+        } finally {
+            closeResources();
+        }
+        return true;
     }
 
     public void setSession(@Nullable String token, @Nullable String serial) {
@@ -318,6 +348,10 @@ public final class SprutHubRpcClient implements Closeable {
             open = false;
         }
         if (active != null) active.close(1000, "closed");
+        closeResources();
+    }
+
+    private void closeResources() {
         failPending(new IOException("Sprut.hub client closed"));
         scheduler.shutdownNow();
         http.dispatcher().executorService().shutdown();

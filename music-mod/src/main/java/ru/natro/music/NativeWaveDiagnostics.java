@@ -5,12 +5,14 @@ import android.os.Process;
 import android.util.Log;
 import java.util.Map;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Observes native decisions; never calls the player, network or native analytics. */
 public final class NativeWaveDiagnostics {
     private static final AtomicLong sequence=new AtomicLong();
     private static volatile Field groupedName, groupedData;
+    private static volatile Field queueOffline, prolongMode;
     private static long window=-1, suppressed;
     private static int windowCount;
     private NativeWaveDiagnostics() {}
@@ -127,8 +129,46 @@ public final class NativeWaveDiagnostics {
             else if("kox".equals(type) || "mox".equals(type))reason="FAILURE_RESULT";
             else if("oox".equals(type))reason="ALTERNATIVE_RESULT";
         }
-        // No field, toString, Throwable message, session/track ID or collection is read.
-        return "event=ONLINE_CREATION_RESULT reason="+reason;
+        return "event=ONLINE_CREATION_RESULT reason="+reason+" queue_mode="+queueMode(value);
+    }
+    /** Runs only after cr7.m commits its native queue state, including coroutine resume.
+     * This proves the mode of that committed result, not subsequent audible playback. */
+    public static void onQueueApplied(Object value) {
+        try { emit(queueApplied(value)); } catch(Throwable ignored) { }
+    }
+    static String queueApplied(Object value) {
+        return "event=QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode="+queueMode(value);
+    }
+    static String queueMode(Object value) {
+        // Exact immutable fields pinned by the native patcher; never read a queue,
+        // entity, session ID, Throwable message, toString or native getter.
+        try {
+            if(value==null)return "UNKNOWN";
+            Class<?> type=value.getClass();
+            if("qox".equals(type.getName())) {
+                Field field=queueOffline;
+                if(field==null){field=modeField(type,boolean.class);queueOffline=field;}
+                return field.getBoolean(value)?"OFFLINE":"ONLINE";
+            }
+            if("pox".equals(type.getName())) {
+                Field field=prolongMode;
+                if(field==null){field=modeField(type,null);prolongMode=field;}
+                Object mode=field.get(value);
+                if(!(mode instanceof Enum) || !"gox".equals(mode.getClass().getName()))return "UNKNOWN";
+                String name=((Enum<?>)mode).name();
+                if("Disabled".equals(name))return "ONLINE";
+                if("Enabled".equals(name) || "ForceEnabled".equals(name))return "OFFLINE";
+            }
+        } catch(Throwable ignored) { }
+        return "UNKNOWN";
+    }
+    private static Field modeField(Class<?> owner,Class<?> primitive)throws ReflectiveOperationException {
+        Field field=owner.getField("c");int flags=field.getModifiers();
+        if(field.getDeclaringClass()!=owner || !Modifier.isPublic(flags) || !Modifier.isFinal(flags)
+            || Modifier.isStatic(flags) || (primitive!=null?field.getType()!=primitive:
+                !field.getType().isEnum() || !"gox".equals(field.getType().getName())))
+            throw new NoSuchFieldException("mode schema");
+        return field;
     }
     static String errorKind(Throwable failure) {
         for(int i=0;failure!=null && i<5;i++) {

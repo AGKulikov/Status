@@ -2022,7 +2022,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     "c5_disabled reason=no_write_without_response ancs_preserved=true");
             return;
         }
-        if (pendingGatt != null) {
+        // An ANCS transaction owns priority through its Data Source response, not only until
+        // the Control Point write callback releases Android's raw ATT slot.  Optional C5
+        // setup must follow the same rule as C5 data, telemetry and battery probes; otherwise
+        // a slow initial iOS replay can interleave a new CCCD write with the pending response.
+        if (pendingGatt != null || deferredAncsRequest != null || !requestTimers.isEmpty()
+                || !controlRetryTimers.isEmpty()) {
             scheduleCarRemoteSubscribe(token, 150L);
             return;
         }

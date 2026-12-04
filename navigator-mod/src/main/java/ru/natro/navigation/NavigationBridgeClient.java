@@ -202,10 +202,10 @@ final class NavigationBridgeClient {
         hudMapRenderer = new HudMapRenderer(this.context, this::sendSurfaceLost);
         clusterMapRenderer = new HudMapRenderer(this.context, this::sendClusterSurfaceLost,
                 "clusterMap", "instrument cluster", true);
-        hudMapRenderer.setReadinessReporter((generation, ready) ->
-                sendSurfaceLost(MSG_HUD_MAP_READY, generation, ready ? "ready" : "loading"));
-        clusterMapRenderer.setReadinessReporter((generation, ready) ->
-                sendSurfaceLost(MSG_CLUSTER_MAP_READY, generation, ready ? "ready" : "loading"));
+        hudMapRenderer.setReadinessReporter((generation, observation) ->
+                sendSurfaceLost(MSG_HUD_MAP_READY, generation, observation));
+        clusterMapRenderer.setReadinessReporter((generation, observation) ->
+                sendSurfaceLost(MSG_CLUSTER_MAP_READY, generation, observation));
         backgroundMapLease = new BackgroundMapLease(main, this::sendDiagnostic);
         statePublisher = new NavigatorStatePublisher(new NavigatorStatePublisher.Sink() {
             @Override public void onPrimaryMap(Object mapWindow, Object map) {

@@ -112,6 +112,9 @@ public final class PatchMusicDecision {
  static Method copy(Method m,MethodImplementation body){return new ImmutableMethod(m.getDefiningClass(),m.getName(),m.getParameters(),m.getReturnType(),m.getAccessFlags(),m.getAnnotations(),m.getHiddenApiRestrictions(),body);}
  static ClassDef copy(ClassDef c,List<Method> methods){return new ImmutableClassDef(c.getType(),c.getAccessFlags(),c.getSuperclass(),c.getInterfaces(),c.getSourceFile(),c.getAnnotations(),c.getFields(),methods);}
  static void verifyRestoration(DexFile before,DexFile after)throws Exception {
+  verifyRestoration(before,after,new HashSet<>(Arrays.asList("onAvailability","onCreationResult")),1);
+ }
+ static void verifyRestoration(DexFile before,DexFile after,Set<String> names,int expectedCount)throws Exception {
   List<ClassDef> classes=new ArrayList<>();int removed=0;
   for(ClassDef cls:after.getClasses()) {
    List<Method> methods=new ArrayList<>();
@@ -124,7 +127,7 @@ public final class PatchMusicDecision {
       Instruction ins=current.get(i);
       if(ins instanceof ReferenceInstruction && ((ReferenceInstruction)ins).getReference() instanceof MethodReference) {
        MethodReference ref=(MethodReference)((ReferenceInstruction)ins).getReference();
-       if(ref.getDefiningClass().equals(BRIDGE) && (ref.getName().equals("onAvailability") || ref.getName().equals("onCreationResult"))){if(restored==null)restored=new MutableMethodImplementation(body);hookAddress=0;for(int j=0;j<i;j++)hookAddress+=current.get(j).getCodeUnits();if(i+1>=current.size() || current.get(i+1).getOpcode()!=Opcode.NOP)throw new IllegalStateException("Missing diagnostic alignment NOP");restored.removeInstruction(i+1);restored.removeInstruction(i);removed++;}
+       if(ref.getDefiningClass().equals(BRIDGE) && names.contains(ref.getName())){if(restored!=null)throw new IllegalStateException("Multiple observations in one native method");restored=new MutableMethodImplementation(body);hookAddress=0;for(int j=0;j<i;j++)hookAddress+=current.get(j).getCodeUnits();if(i+1>=current.size() || current.get(i+1).getOpcode()!=Opcode.NOP)throw new IllegalStateException("Missing diagnostic alignment NOP");restored.removeInstruction(i+1);restored.removeInstruction(i);removed++;}
       }
      }
      methods.add(restored==null?method:copy(method,shiftDebug(body,restored,hookAddress+4,-4)));
@@ -132,7 +135,7 @@ public final class PatchMusicDecision {
    }
    classes.add(copy(cls,methods));
   }
-  if(removed!=1)throw new IllegalStateException("Wrong restoration hook count");
+  if(removed!=expectedCount)throw new IllegalStateException("Wrong restoration hook count");
   Path a=Files.createTempFile("music5-original-",".dex"),b=Files.createTempFile("music5-restored-",".dex");
   try {
    DexPool.writeTo(a.toString(),before);DexPool.writeTo(b.toString(),new ImmutableDexFile(before.getOpcodes(),classes));

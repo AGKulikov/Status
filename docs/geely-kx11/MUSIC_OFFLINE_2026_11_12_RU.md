@@ -102,3 +102,27 @@ SHA4bf2cb9a6b1a9f421052add4681a61626bc70dbe048197b4873dc2cb253ffd51:
 ring rotation возможна. Причина passive-session выбора и длительность offline
 не установлены. Следующий шаг — проследить выбор native passive session и
 переход online без повторных PLAY/сброса очереди. SOURCE/API/APK не менялись.
+
+## 04.12.2026 — FIELD3.6.7 и Music6 provenance candidate
+
+В следующем архиве Natro3.6.7/Music5 автозапуск завершился с первого PLAY.
+OFFLINE_CREATION_SCHEDULED означает запланированный fallback, а не работающий
+offline. ONLINE_CREATION_RESULT=QUEUE_RESULT затем сменяется generic
+ONLINE_CREATION_RETURNED=NATIVE_RESULT_UNCLASSIFIED в last-observed summary;
+это ограничение диагностики, а не доказанный offline/playback сбой.
+
+Pinned native разбор установил: qox.c хранит фактический offlineMode результата,
+pox.c — mode продления. Music6 читает только эти immutable boolean/enum поля,
+без session/track данных, native getters или toString. Новый passive hook после
+commit native queue-state в cr7.m даёт QUEUE_APPLIED.queue_mode=ONLINE/OFFLINE/
+UNKNOWN. Hook не выполняется на rejected/null/failed/suspended-before-commit пути.
+Это последняя подтверждённая запись native очереди, не обещание текущего online
+audio. Natro сохраняет typed creation/applied evidence отдельно с PID/time/age;
+последующая generic строка больше не стирает результат.
+
+Music6 собирается из pinned Music4 с сохранением classes.dex; предыдущая
+установка — Music5. Вся native логика восстанавливается удалением diagnostic
+hooks; реальный classes5 canonical restoration и host/native fixtures PASS.
+Подробности, hashes и границы — [checkpoint368](../tasks/2026-12-04-music-368.md).
+Full Android CI/APK/PUBLISH — release gates; FIELD и первопричина прежнего offline
+остаются OPEN. PLAY, queue, аккаунт и штатная политика выбора не менялись.

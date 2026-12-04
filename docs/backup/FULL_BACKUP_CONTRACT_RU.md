@@ -1447,3 +1447,27 @@ source review обновлены только эти пять fingerprints:101ow
 Независимые проверки очереди Sprut выполнены; Android migration/AtomicFile/controller
 регрессии ожидают общего CI3.6.7. Статический inventory и эти тесты не подтверждают
 полный архив, отключение питания или FIELD restore на KX11 — они остаются OPEN.
+
+### 04.12.2026 — 3.6.8: сохранённые имена и граница401
+
+Root проверил diff трёх владельцев: BackupDefaultsMigration, PhoneAppIconStore,
+AndroidCentralTransportV2. Граница defaults расширена335…400→401; алгоритм,
+ключи, типы и effective defaults прежние. Регрессия проверяет все старые версии,
+same401, отклонение334/402 и несовпадение schema/source без изменения XML;
+явные и неизвестные значения сохраняются. Portable actual-core PASS; полный
+Android CI проверяет новые миграционные случаи отдельно.
+
+PhoneAppIconStore сохраняет только успешно записанные имена в RAM fast-path.
+Перед изменением имени запись инвалидируется; первая/изменённая запись остаётся
+синхронной, неудачная запись повторяется. Каталог копирует метаданные под monitor,
+а файловые проверки/сортировка идут после его освобождения. Чтение каталога не
+запускает миграцию; прежние constructor/permission/observe пути её сохраняют.
+Форматы, пути private/external, custom overrides и restore policy не меняются.
+Transport откладывает необязательную C5-подписку до окончания активного ANCS
+запроса; persisted peer/bond/selection и writer policy остаются прежними.
+
+Sprut recovery и Music/MAP observations используют RAM, новых persistent roots,
+preferences, defaults, adapters и исключений нет. WidgetService меняет только
+передачу события validated network. Inventory обновлён только для трёх
+рассмотренных owners;101 owner, без добавлений/удалений. Статический контроль
+не закрывает полный архив, потерю питания или FIELD restore.

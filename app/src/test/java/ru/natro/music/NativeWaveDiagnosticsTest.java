@@ -50,7 +50,7 @@ public class NativeWaveDiagnosticsTest {
       "Online session creation is completed",new java.net.UnknownHostException("private-host"));
   assertEquals("event=ONLINE_CREATION_RETURNED reason=NATIVE_RESULT_UNCLASSIFIED error_kind=DNS",result);
   assertFalse(result.contains("ONLINE_RESULT_SELECTED"));
-  assertEquals("event=ONLINE_CREATION_RESULT reason=UNKNOWN_RESULT",NativeWaveDiagnostics.creationResult(new Object()));
+  assertEquals("event=ONLINE_CREATION_RESULT reason=UNKNOWN_RESULT queue_mode=UNKNOWN",NativeWaveDiagnostics.creationResult(new Object()));
  }
  @Test public void scheduledOfflineRaceAndOnlineFailureRemainDifferentReasons(){
   assertTrue(NativeWaveDiagnostics.nativeLog("WaveProlongationOperation",

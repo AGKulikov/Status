@@ -487,20 +487,21 @@ public final class NavigationHudEndpointService extends Service {
     private void acceptMapReadiness(boolean cluster, @NonNull Bundle data) {
         long generation;
         boolean ready;
+        String observation;
         synchronized (SURFACE_LOCK) {
             SurfaceLease lease = cluster ? publishedClusterSurface : publishedSurface;
             if (lease == null || lease.generation != data.getLong(
                     NavigationBridgeContract.KEY_SURFACE_GENERATION, -1L)) return;
-            ready = "ready".equals(data.getString(
-                    NavigationBridgeContract.KEY_ERROR_DETAIL, ""));
+            observation = data.getString(NavigationBridgeContract.KEY_ERROR_DETAIL, "");
+            ready = "ready".equals(observation);
             lease.contentReady = ready;
             generation = lease.generation;
-            MapStartupDiagnostics.readiness(cluster, generation, ready);
+            MapStartupDiagnostics.readiness(cluster, generation, observation);
         }
         DiagnosticJournal.info(cluster ? "cluster-map" : "hud-map",
                 "MapKit readiness ACK received; generation=" + generation
-                        + ", readiness_ack=" + (ready ? "ready" : "not_ready")
-                        + ", interpretation=producer_state_only, physical_display=unknown");
+                        + ", readiness_ack=" + MapReadinessEvidence.normalize(observation)
+                        + ", interpretation=producer_state_only, physical_display=unknown, absence_inference=unsupported");
     }
 
     private boolean onMessage(@NonNull Message message) {

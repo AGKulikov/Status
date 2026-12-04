@@ -1,0 +1,38 @@
+{
+  "checkedSource": "GitHub API readback 2026-12-04",
+  "run": {
+    "id": 47284084282,
+    "head_sha": "692bcce96524f48d2924be4935ef0c76c36e5d3f",
+    "head_branch": "ci/natro-3.6.7",
+    "path": ".github/workflows/publish-natro-3.6.7.yml",
+    "run_number": 1,
+    "event": "push",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-04T06:47:34Z",
+    "updated_at": "2026-12-04T06:52:29Z",
+    "html_url": "https://github.com/AGKulikov/Status/actions/runs/47284084282"
+  },
+  "releases": [
+    {
+      "id": 468788939,
+      "tag_name": "natro-v3.6.7",
+      "target_commitish": "ced67fdbabbcc69edd5280485fd8835ce5b16ca1",
+      "draft": false,
+      "prerelease": false,
+      "published_at": "2026-12-04T06:51:45Z",
+      "html_url": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.7"
+    },
+    {
+      "id": 468788619,
+      "tag_name": "natro-music-v5",
+      "target_commitish": "ced67fdbabbcc69edd5280485fd8835ce5b16ca1",
+      "draft": false,
+      "prerelease": false,
+      "published_at": "2026-12-04T06:50:49Z",
+      "html_url": "https://github.com/AGKulikov/Status/releases/tag/natro-music-v5"
+    }
+  ],
+  "publicByteVerification": "publication-verification.json",
+  "physicalKx11Verification": "pending"
+}

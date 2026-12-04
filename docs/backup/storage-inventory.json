@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "c4d3ffc121a0a69ba21094abe2987f889926505c",
-  "scope": "3.6.7 reviewed storage changes in FULL_BACKUP_CONTRACT_RU.md: migration ceiling400; icon read/decode outside shared monitor with RAM publication checks; bounded asynchronous Sprut cache with AtomicFile/drain/abort/seal. Exactly five existing owners reviewed; roots/settings/defaults/adapters unchanged. Static inventory is not full runtime or FIELD backup/restore proof.",
+  "scope": "3.6.8 reviewed three existing storage owners in FULL_BACKUP_CONTRACT_RU.md: defaults335..400 to401, completed-name RAM fast path and metadata snapshots, optional C5 priority guard. Roots/settings/effective defaults/adapters unchanged. Static inventory does not certify full runtime or FIELD backup/restore.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "34b8cb6aaae9be1ece003a565b883fe402fafb671c31a4de45af250d799cefd2",
+      "sha256": "2158ea0571c534f6195ff4c243862acf9d37abf433d980b4eb3674df11b93432",
       "access_kinds": [
         "files"
       ]
@@ -596,7 +596,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneAppIconStore.java": {
-      "sha256": "f5c44cf3366cf485f063ba6e4172f5cb970a9b36b86b2a5285f5594623939c7f",
+      "sha256": "05e83b98ada0122052f6c2822fd283a24e5a10a4e764f4d62eb82cb5d19f6154",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "4c03fb5d7e2c2493a15f913f92fef164cfed0a85f8961b08034a97bfe83c67f5",
+      "sha256": "4001f86a844ddafab619f77aaeadd04cd97c457aea7f3d9494608381ec8cfb19",
       "access_kinds": [
         "keystore"
       ]

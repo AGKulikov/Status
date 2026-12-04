@@ -35,6 +35,7 @@ PREVIOUS_364_SHA = "df5dc252b62259a95cac4af6583fee9f93c6546da000aa5e703ecb540ef3
 PREVIOUS_365_SHA = "fe7b6d7777b0d0edc99cd8aded7b22bf303a57f1b00d342685842ae0dd10a99b"
 
 PREVIOUS_366_SHA = "7bfc5aa9c988d41e0fa9502e3171b6d0d99858a2ee2c7d59c2d1cce3aadb3763"
+PREVIOUS_367_SHA = "ce66fbcc0574bfc120dd750f01f327562b2b9458cc68f7cf630c1efd4670463a"
 
 def release_options(version="3.6.3"):
     """Keep the historical 3.6.3 default; future releases require explicit review."""
@@ -72,6 +73,14 @@ def release_options(version="3.6.3"):
                     signed="Navigator-30.3.0-Natro-3.6.7-signed.apk",
                     previous_name="30.3.0 Natro 3.6.6", previous_code=739564643,
                     previous_sha=PREVIOUS_366_SHA)
+    if version == "3.6.8":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564645, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.6.8"),
+                    unsigned="Navigator-30.3.0-Natro-3.6.8-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.6.8-signed.apk",
+                    previous_name="30.3.0 Natro 3.6.7", previous_code=739564644,
+                    previous_sha=PREVIOUS_367_SHA)
     raise ValueError("Navigator release has not been reviewed: " + str(version))
 
 
@@ -158,11 +167,11 @@ def process(args):
     bridge_evidence = verify_bridge(bridge)
     replacements = {MANIFEST: replacement, "classes19.dex": bridge}
     native_boundary = None
-    if options["version"] == "3.6.7":
+    if options["version"] in ("3.6.7", "3.6.8"):
         definitions = dex_class_definitions(bridge)
         for required in ("Lru/natro/navigation/NavigatorStartupHooks;", "Lru/natro/navigation/NavigatorStartupSpans;"):
             if required not in definitions:
-                raise ValueError("Navigator 3.6.7 phase ABI missing: " + required)
+                raise ValueError("Navigator phase ABI missing: " + required)
         native, native_boundary = native_payload(baseline)
         replacements.update(native)
         for name, data in native.items():
@@ -263,9 +272,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned previous signed APK, required for every 3.6.4–3.6.7 action")
+                             help="Pinned previous signed APK, required for every 3.6.4–3.6.8 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

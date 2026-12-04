@@ -1139,6 +1139,11 @@ public class WidgetService extends Service {
 
         @Override
         public void onCapabilitiesChanged(@NonNull Network network, NetworkCapabilities networkCapabilities) {
+            if (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                SprutHubController sprut = sprutController;
+                if (sprut != null) sprut.onNetworkCapabilitiesChanged();
+            }
             if (networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                 boolean hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
                 Log.d(TAG, "Wi-Fi capabilities changed, has internet = " + hasInternet);

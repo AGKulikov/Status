@@ -52,7 +52,7 @@ public final class PhoneAppIconStoreConcurrencyTest {
         directory = new File(files, "ANCS-icons");
         assertTrue(directory.mkdirs());
         seed("png", new byte[]{1});
-        callers = Executors.newFixedThreadPool(2);
+        callers = Executors.newFixedThreadPool(3);
     }
 
     @After public void stop() throws Exception {
@@ -198,6 +198,117 @@ public final class PhoneAppIconStoreConcurrencyTest {
         assertEquals(8, ((ColorDrawable) store.drawable(ID)).getColor());
     }
 
+    @Test public void restoredAndNewlySavedEqualNamesBypassBusyStoreMonitor() throws Exception {
+        PhoneAppIconStore store = store((file, type) -> new ColorDrawable(1));
+        assertEqualNameDoesNotWait(store, "Restored name");
+        store.updateName(ID, "Newly saved name");
+        assertEquals("Newly saved name", record().getString("name"));
+        assertEqualNameDoesNotWait(store, "Newly saved name");
+    }
+
+    private void assertEqualNameDoesNotWait(PhoneAppIconStore store, String name) throws Exception {
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        Future<?> writer = callers.submit(() -> {
+            synchronized (store) {
+                entered.countDown();
+                try { assertTrue(release.await(5, TimeUnit.SECONDS)); }
+                catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+            }
+        });
+        try {
+            assertTrue(entered.await(2, TimeUnit.SECONDS));
+            callers.submit(() -> {
+                store.updateName(ID, name);
+                AncsControllerWorkDiagnostics.Work work =
+                        new AncsControllerWorkDiagnostics(null, ignored -> { }).begin(null, 1);
+                store.updateName(ID, name, work);
+                work.finish(true);
+            }).get(2, TimeUnit.SECONDS);
+            assertFalse("unrelated store operation is still active", writer.isDone());
+        } finally { release.countDown(); }
+        writer.get(2, TimeUnit.SECONDS);
+    }
+
+    @Test public void changedNameStillWaitsForSerializedPersistence() throws Exception {
+        PhoneAppIconStore store = store((file, type) -> new ColorDrawable(1));
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        Future<?> writer = callers.submit(() -> {
+            synchronized (store) {
+                entered.countDown();
+                try { assertTrue(release.await(5, TimeUnit.SECONDS)); }
+                catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+            }
+        });
+        Future<?> update = null;
+        try {
+            assertTrue(entered.await(2, TimeUnit.SECONDS));
+            update = callers.submit(() -> store.updateName(ID, "Changed while writing"));
+            try { update.get(100, TimeUnit.MILLISECONDS); fail("changed name cannot bypass persistence"); }
+            catch (TimeoutException expected) { }
+            assertEquals("Restored name", record().getString("name"));
+        } finally { release.countDown(); }
+        writer.get(2, TimeUnit.SECONDS);
+        update.get(2, TimeUnit.SECONDS);
+        assertEquals("Changed while writing", record().getString("name"));
+    }
+
+    @Test public void failedNameSaveCannotBecomeSuccessfulNoOpOnRetry() throws Exception {
+        PhoneAppIconStore store = store((file, type) -> new ColorDrawable(1));
+        File blocked = new File(directory, "catalog.json.tmp");
+        assertTrue(blocked.mkdir()); // Production FileOutputStream fails, existing catalog survives.
+        store.updateName(ID, "Retry this name");
+        assertEquals("Restored name", record().getString("name"));
+        assertTrue(blocked.delete());
+        store.updateName(ID, "Retry this name");
+        assertEquals("Retry this name", record().getString("name"));
+        assertEqualNameDoesNotWait(store, "Retry this name");
+    }
+
+    @Test public void failedObservationNameSaveCannotLeaveOldFastPathValid() throws Exception {
+        PhoneAppIconStore store = store((file, type) -> new ColorDrawable(1));
+        File blocked = new File(directory, "catalog.json.tmp");
+        assertTrue(blocked.mkdir());
+        store.observe(ID, "Unsaved explicit name", 2);
+        assertEquals("Restored name", record().getString("name"));
+        assertTrue(blocked.delete());
+        store.updateName(ID, "Restored name");
+        assertEquals("Restored name", store.catalog().get(0).name);
+        assertEquals("Restored name", record().getString("name"));
+    }
+
+    @Test public void catalogWaitingForCustomWriterDoesNotBlockChangedNamePersistence() throws Exception {
+        PhoneAppIconStore store = store((file, type) -> new ColorDrawable(1));
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        Future<?> customWriter = callers.submit(() -> {
+            synchronized (store.overrides()) {
+                entered.countDown();
+                try { assertTrue(release.await(5, TimeUnit.SECONDS)); }
+                catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+            }
+        });
+        CompletableFuture<Thread> readerThread = new CompletableFuture<>();
+        Future<List<PhoneAppIconStore.App>> read = null;
+        try {
+            assertTrue(entered.await(2, TimeUnit.SECONDS));
+            read = callers.submit(() -> {
+                readerThread.complete(Thread.currentThread());
+                return store.catalog();
+            });
+            Thread reader = readerThread.get(2, TimeUnit.SECONDS);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (reader.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+                Thread.yield();
+            }
+            assertEquals("reader reached the held custom writer", Thread.State.BLOCKED, reader.getState());
+            callers.submit(() -> store.updateName(ID, "Independent name update")).get(2, TimeUnit.SECONDS);
+            assertEquals("Independent name update", record().getString("name"));
+            assertFalse(read.isDone());
+        } finally { release.countDown(); }
+        customWriter.get(2, TimeUnit.SECONDS);
+        assertEquals("catalog returns its coherent pre-update metadata snapshot",
+                "Restored name", read.get(2, TimeUnit.SECONDS).get(0).name);
+    }
+
     private BlockingDecoder blocking() {
         BlockingDecoder decoder = new BlockingDecoder(); decoders.add(decoder); return decoder;
     }
@@ -216,6 +327,7 @@ public final class PhoneAppIconStoreConcurrencyTest {
         PhoneAppIconStore store = new PhoneAppIconStore(context, decoder);
         stores.add(store);
         worker(store).shutdownNow(); // Seeded automatic icon prevents any initial network work.
+        assertTrue(worker(store).awaitTermination(2, TimeUnit.SECONDS));
         return store;
     }
 

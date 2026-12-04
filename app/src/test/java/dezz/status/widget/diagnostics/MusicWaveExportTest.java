@@ -12,6 +12,30 @@ import java.util.zip.ZipFile;
 import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class) @Config(sdk=28,application=Application.class)
 public class MusicWaveExportTest {
+ @Test public void appliedModeAndTypedCreationSurviveLaterUnclassifiedLogInSummary()throws Exception {
+  Context context=RuntimeEnvironment.getApplication();DiagnosticJournal.initialize(context,true);
+  try {
+   org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(110000));
+   long generation=MusicWaveDiagnostics.captureGeneration();
+   String[] events={"ONLINE_CREATION_RESULT reason=QUEUE_RESULT queue_mode=ONLINE",
+      "QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=ONLINE",
+      "ONLINE_CREATION_RETURNED reason=NATIVE_RESULT_UNCLASSIFIED"};
+   for(int i=0;i<events.length;i++)assertTrue(MusicWaveDiagnostics.captureLine(
+       "NatroMusicWave: v=1 pid=9036 elapsed="+(100000+i*1000)+" seq="+(i+1)+" event="+events[i],generation));
+   assertTrue(DiagnosticJournal.awaitPendingWrites());
+   try(ZipFile zip=new ZipFile(DiagnosticBundle.create(context))){
+    String manifest=new String(zip.getInputStream(zip.getEntry("manifest.json")).readAllBytes(),StandardCharsets.UTF_8);
+    assertTrue(manifest.contains("last_creation_result=QUEUE_RESULT"));
+    assertTrue(manifest.contains("last_applied_queue_mode=ONLINE"));
+    assertTrue(manifest.contains("last_applied_pid=9036"));
+    assertTrue(manifest.contains("applied_queue_is_not_current_playback=true"));
+    String observations=new String(zip.getInputStream(zip.getEntry("observations.txt")).readAllBytes(),StandardCharsets.UTF_8);
+    assertTrue(observations.contains("STATE music-wave-creation"));
+    assertTrue(observations.contains("STATE music-wave-applied"));
+    for(String event:events)assertTrue(observations.contains(event));
+   }
+  }finally{DiagnosticJournal.setEnabled(context,false);}
+ }
  @Test public void creationFailureAndRaceEvidenceSurviveExportWithoutOnlineClaim()throws Exception {
   Context context=RuntimeEnvironment.getApplication();DiagnosticJournal.initialize(context,true);
   try {

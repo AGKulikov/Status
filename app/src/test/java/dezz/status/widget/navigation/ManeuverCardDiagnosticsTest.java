@@ -47,6 +47,26 @@ public final class ManeuverCardDiagnosticsTest {
         expect(StockManeuverCardState.ParseReason.MALFORMED, frame().put("generation", 0).toString(), 3, true, "hud");
     }
 
+    @Test public void sourceHiddenEvidenceIsFiniteAndCannotChangeAdmission() throws Exception {
+        String[] reasons = {"ACTIVITY_UNAVAILABLE", "OWNER_ABSENT", "COMMAND_INVALID",
+                "COMMAND_PENDING", "MANEUVER_PENDING", "MANEUVER_CHANGED", "PRIMARY_HIDDEN", "PAYLOAD_LIMIT"};
+        for (String reason : reasons) {
+            expect(StockManeuverCardState.ParseReason.valueOf("SOURCE_" + reason),
+                    frame().put("visible", false).put("hiddenReason", reason).toString(), 3, true, "hud");
+        }
+        expect(StockManeuverCardState.ParseReason.SOURCE_UNAVAILABLE,
+                frame().put("visible", false).put("hiddenReason", "SOURCE_UNAVAILABLE").toString(), 3, true, "cluster");
+        for (String invalid : new String[]{"ACCEPTED", "LEGACY", "arbitrary private route text", ""}) {
+            expect(StockManeuverCardState.ParseReason.SOURCE_HIDDEN,
+                    frame().put("visible", false).put("hiddenReason", invalid).toString(), 3, true, "hud");
+        }
+        String hidden = frame().put("visible", false).put("hiddenReason", "MANEUVER_CHANGED").toString();
+        expect(StockManeuverCardState.ParseReason.ROUTE_EPOCH, hidden, 4, true, "hud");
+        expect(StockManeuverCardState.ParseReason.ROUTE_INACTIVE, hidden, 3, false, "hud");
+        expect(StockManeuverCardState.ParseReason.ACCEPTED,
+                frame().put("hiddenReason", "MANEUVER_CHANGED").toString(), 3, true, "hud");
+    }
+
     @Test public void destinationHandoffIsIndependentAndReleaseNumberIsNotAGate() throws Exception {
         for (String destination : new String[]{"hud", "cluster"}) {
             String other = destination.equals("hud") ? "cluster" : "hud";

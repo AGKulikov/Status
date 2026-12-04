@@ -6986,3 +6986,37 @@ Python/APK этапы не достигнуты. Сохранены
 Robolectric fixture при сбросе часов; production min2с правильно подавил событие.
 Исправляется изоляция только тестового slot8; guards/privacy/runtime не ослабляются.
 До нового exact-source общего CI статус TEST/APK/PUBLISH остаётся OPEN.
+
+
+## 04.12.2026 — FIELD3.6.7 и продолжение всех доработок3.6.8
+
+USER «Дорабатывай все» относится к [новому разбору](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_7_2026_12_04_RU.md).
+Дополнительно USER подтвердил карты на обоих экранах. Поэтому transparent /
+not_ready поверхностей не является полевым отказом отображения: открыта
+достоверность диагностики выборки/готовности. Пользовательского маршрута в
+последних3.6.7 нет; активная табличка по этим запускам не принята и не отклонена.
+ANCS подключается с первой попытки, но один NS→popup10.833с и store lock646мс;
+Sprut DNS20.046с при validated network и auth guard retries; Music PLAYING при
+неклассифицированном online-result. Старые ANR/crash не приписываются3.6.7.
+
+[План/гейты до реализации](docs/tasks/2026-12-04-improvements-368.md) применяет
+прежние ANCS/NOTIF/NATRO031/NAV/MAP/CARD/MUSIC/DIAG/REL/BASE и backup условия.
+Новых canonical ID/отмен нет. Natro3.6.8/code208021401, Navigator3.6.8/code739564645;
+Music6/code24026527 только при изменении мода. Previous3.6.7/Music5, подпись/данные/
+права/штатные guards сохраняются; полный FIELD и restore OPEN. SOURCE/TEST/APK/
+PUBLISH нового кандидата OPEN; фактическая3.6.7 не подменяется планом3.6.8.
+
+Продолжение реализации3.6.8: ANCS откладывает optional C5 при активном запросе,
+повторное уже сохранённое имя не ждёт store monitor; snapshot каталога исключает
+дисковое чтение из monitor. Sprut повторяет только unopened unresolved DNS после
+готовности новой default-сети, максимум один не вернувшийся abandoned resolver
+на процесс; stale callbacks и команды не переисполняются. Late validation
+учитывается отдельно. Системный DNS/TLS/auth slash guard остаются прежними.
+MAP observations больше не объявляют нулевую статистику отсутствием карты;
+CARD handoff зависит от конкретной готовой и размещённой подсказки, а не optional
+счётчика tiles. Музыка6 пассивно разделяет typed creation result и native-applied
+queue; scheduling/PLAYING не считаются доказательством режима. Defaults335…400→401,
+review трёх owners и101-owner inventory выполнены; форматы/данные прежние.
+Профильные replay прошли, полный exact-source CI и новый выпуск ещё OPEN.
+Восстановленный [протокол3.6.7](docs/releases/3.6.7/README_RU.md) подтверждает
+CI2 и публикацию; прежний отрицательный CI1 сохранён. FIELD остаётся PARTIAL/OPEN.

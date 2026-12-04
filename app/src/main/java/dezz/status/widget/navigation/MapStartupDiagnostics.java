@@ -83,7 +83,7 @@ public final class MapStartupDiagnostics {
         capture.log("begin", "size=" + lease.width + "x" + lease.height + ", dpi=" + lease.dpi
                 + ", surface_id=" + System.identityHashCode(lease.surface)
                 + ", observation_late_ms=" + (capture.started - lease.born)
-                + ", sample=32x18, window_ms=120000, max_copies=64, diagnostic_only=true");
+                + ", sample=32x18, sample_method=PixelCopy_Surface_downscaled, window_ms=120000, max_copies=64, diagnostic_only=true");
         capture.tick.run();
     }
 
@@ -128,12 +128,12 @@ public final class MapStartupDiagnostics {
         if (reconnect && DiagnosticJournal.isEnabled()) Workers.TRACE.post(() -> start(lease, true));
     }
 
-    static void readiness(boolean isCluster, long generation, boolean ready) {
+    static void readiness(boolean isCluster, long generation, String observation) {
         Lease lease = current(isCluster);
         if (lease == null || lease.generation != generation) return;
         long now = SystemClock.elapsedRealtime();
-        lease.readiness = new Readiness(ready ? "ready" : "not_ready", now);
-        if (ready && lease.firstReadyMs < 0) lease.firstReadyMs = now;
+        lease.readiness = new Readiness(MapReadinessEvidence.normalize(observation), now);
+        if ("ready".equals(observation) && lease.firstReadyMs < 0) lease.firstReadyMs = now;
     }
 
     static void bridgeLost() {
@@ -144,7 +144,7 @@ public final class MapStartupDiagnostics {
         }
     }
 
-    /** Missing/revoked telemetry is distinct from a producer's explicit negative ACK. */
+    /** Missing/revoked telemetry is distinct from optional producer load observations. */
     private static final class Readiness {
         final String state;
         final long observedMs;
@@ -286,7 +286,7 @@ public final class MapStartupDiagnostics {
                     + ", dispatches=" + lease.dispatches + ", readiness_ack=" + readiness.state
                     + ", readiness_ack_age_ms=" + (readiness.observedMs < 0 ? -1 : now - readiness.observedMs)
                     + ", first_positive_ready_ack_ms=" + offset(lease.firstReadyMs)
-                    + ", content_evidence=unverified, physical_display=unknown"
+                    + ", content_evidence=unverified, physical_display=unknown, absence_inference=unsupported"
                     + ", disconnects=" + lease.disconnects + ", " + lease.presentation;
         }
 

@@ -63,3 +63,24 @@ DNS15.032/10.014с. Все16 повторных challenge changed,15slash+1prefi
 bounded/latest-generation/clear/backup checks. Реализации здесь нет. Поздний
 socket abort совпадает с последующим новым default network; причинность и
 завершение того reconnect неизвестны. DNS и стабильность остаются OPEN.
+
+## 04.12.2026 — FIELD3.6.7 и кандидат3.6.8
+
+Новый архив показывает два cold-start ONLINE через24,838/32,022с от первой
+попытки,246устройств. Latest DNS20,046с завершился ошибкой при VALIDATED default
+network; следующая попытка отказала сразу, третья разрешила имя за31мс.
+При этом available hint появился внутри первого ожидания. Auth5,735с включает
+первый KDF4,762с и три local-parser slash restart с cache key. Cache сохранён
+уже после ONLINE, как предусмотрено3.6.7. Эти метрики не устанавливают причину
+отказа внешнего DNS и не означают неверный пароль.
+
+Source review установил локальное ограничение: прежний available handler
+игнорировал сигнал, пока существовал CONNECTING client. Кандидат3.6.8 добавляет
+ограниченное восстановление незавершённого DNS после подтверждённой смены/
+готовности default network; поздние validated capabilities также передаются
+из существующего callback. Один process-wide незавершённый cancelled lookup,
+неизменный системный resolver/TLS, отсутствие вмешательства после OPEN и
+generation/stop fencing. [Профиль, проверки и пределы](tasks/2026-12-04-sprut-368.md).
+SOURCE/41portable TEST локально PASS; actual-controller Android CI/APK/PUBLISH
+и FIELD ещё OPEN. Старые доказательства guard/base64/crypto остаются;
+совместимость не ослаблена ради устранения видимых повторов.

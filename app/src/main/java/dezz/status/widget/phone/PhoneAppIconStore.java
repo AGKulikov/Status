@@ -127,6 +127,20 @@ public final class PhoneAppIconStore {
         String iconType = "";
         String sourceUrl = "";
         long iconRevision;
+
+        Record() { }
+        Record(Record source) {
+            identifier = source.identifier;
+            name = source.name;
+            categoryId = source.categoryId;
+            firstSeen = source.firstSeen;
+            lastSeen = source.lastSeen;
+            notifications = source.notifications;
+            iconFile = source.iconFile;
+            iconType = source.iconType;
+            sourceUrl = source.sourceUrl;
+            iconRevision = source.iconRevision;
+        }
     }
 
     private static final class Download {
@@ -178,6 +192,10 @@ public final class PhoneAppIconStore {
         return thread;
     });
     private final LinkedHashMap<String, Record> records = new LinkedHashMap<>();
+    // Names loaded from disk or published after a completed catalog save. This RAM index lets
+    // repeated ANCS App DisplayName replies bypass unrelated icon IO holding the store monitor.
+    // Invalidate BEFORE mutating a name; a failed write must never admit a false no-op.
+    private final Map<String, String> savedNames = new ConcurrentHashMap<>();
     private final Set<String> downloads =
             Collections.newSetFromMap(new ConcurrentHashMap<>());
 
@@ -259,8 +277,11 @@ public final class PhoneAppIconStore {
         // Notification attributes often precede the separate App DisplayName response. Do not
         // replace an already learned/restored name with a fallback and then synchronously write
         // the identical learned name again when that response arrives.
-        if (!safeName.isEmpty()) record.name = safeName;
-        else if (record.name.isEmpty()) {
+        if (!safeName.isEmpty() && !safeName.equals(record.name)) {
+            savedNames.remove(normalized);
+            record.name = safeName;
+        } else if (record.name.isEmpty()) {
+            savedNames.remove(normalized);
             record.name = PhoneAppCatalog.displayNameFallback(normalized);
         }
         record.categoryId = PhoneNotificationFilter.normalizeCategoryId(categoryId);
@@ -275,20 +296,28 @@ public final class PhoneAppIconStore {
         return new Observation(cached, normalized);
     }
 
-    public synchronized void updateName(@Nullable String identifier, @Nullable String name) {
-        updateNameLocked(identifier, name);
+    public void updateName(@Nullable String identifier, @Nullable String name) {
+        String id = normalizeIdentifier(identifier), safeName = clean(name, 256);
+        if (nameAlreadySaved(id, safeName)) return;
+        synchronized (this) { updateNameLocked(id, safeName); }
     }
 
-    /** Passive timing for the controller caller; the same monitor and persistence remain. */
+    private boolean nameAlreadySaved(String id, String name) {
+        return id.isEmpty() || name.isEmpty() || name.equals(savedNames.get(id));
+    }
+
+    /** Changed/unsaved names retain synchronous persistence and the original timing stages. */
     void updateName(@Nullable String identifier, @Nullable String name,
                     AncsControllerWorkDiagnostics.Work trace) {
+        String id = normalizeIdentifier(identifier), safeName = clean(name, 256);
+        if (nameAlreadySaved(id, safeName)) return;
         try (AncsControllerWorkDiagnostics.Span waiting =
                      trace.stage(AncsControllerWorkDiagnostics.Stage.STORE_LOCK_WAIT)) {
             synchronized (this) {
                 waiting.close();
                 try (AncsControllerWorkDiagnostics.Span ignored =
                              trace.stage(AncsControllerWorkDiagnostics.Stage.CATALOG_UPDATE)) {
-                    updateNameLocked(identifier, name);
+                    updateNameLocked(id, safeName);
                 }
             }
         }
@@ -297,22 +326,31 @@ public final class PhoneAppIconStore {
     private void updateNameLocked(@Nullable String identifier, @Nullable String name) {
         Record record = records.get(normalizeIdentifier(identifier));
         String safeName = clean(name, 256);
-        if (record != null && !safeName.isEmpty() && !safeName.equals(record.name)) {
+        if (record != null && !safeName.isEmpty()
+                && (!safeName.equals(record.name) || !safeName.equals(savedNames.get(record.identifier)))) {
+            savedNames.remove(record.identifier);
             record.name = safeName;
             saveCatalogLocked();
         }
     }
 
     @NonNull
-    public synchronized List<App> catalog() {
-        maybeMigrateLocked();
+    public List<App> catalog() {
+        // A list read must not migrate/copy/rewrite the catalog or hold up ANCS name updates.
+        // Constructor, permission promotion and observation retain the existing migration path.
+        Map<String, Record> snapshot = new LinkedHashMap<>();
+        synchronized (this) {
+            for (Record record : records.values()) {
+                snapshot.put(record.identifier, new Record(record));
+            }
+        }
         List<App> apps = new ArrayList<>();
-        for (Record record : records.values()) {
+        for (Record record : snapshot.values()) {
             apps.add(new App(record, iconFile(record) != null));
         }
         try {
             for (PhoneIconOverrides.Entry entry : overrides.entries().values()) {
-                Record record = records.get(entry.identifier);
+                Record record = snapshot.get(entry.identifier);
                 if (record == null) { record = new Record(); record.identifier = entry.identifier; }
                 Record display = new Record();
                 display.identifier = record.identifier; display.name = entry.name;
@@ -329,9 +367,14 @@ public final class PhoneAppIconStore {
         return Collections.unmodifiableList(apps);
     }
 
-    public synchronized boolean hasIcon(@Nullable String identifier) {
-        Record record = records.get(normalizeIdentifier(identifier));
-        return customIcon(normalizeIdentifier(identifier)) != null || (record != null && iconFile(record) != null);
+    public boolean hasIcon(@Nullable String identifier) {
+        String id = normalizeIdentifier(identifier);
+        String fileName;
+        synchronized (this) {
+            Record record = records.get(id);
+            fileName = record == null ? "" : record.iconFile;
+        }
+        return customIcon(id) != null || iconFile(fileName) != null;
     }
 
     @Nullable
@@ -533,6 +576,7 @@ public final class PhoneAppIconStore {
                 Record old = records.get(identifier);
                 if (old == null || value.lastSeen >= old.lastSeen) {
                     records.put(identifier, value);
+                    savedNames.put(identifier, value.name);
                 }
             }
         } catch (Exception error) {
@@ -575,6 +619,9 @@ public final class PhoneAppIconStore {
                 //noinspection ResultOfMethodCallIgnored
                 temp.delete();
             }
+            // All callers serialize catalog publication with the store monitor. Publish only
+            // after the write attempt has completed successfully, never on its failure path.
+            for (Record record : records.values()) savedNames.put(record.identifier, record.name);
         } catch (Exception error) {
             Log.w(TAG, "Could not save app catalog", error);
         }
