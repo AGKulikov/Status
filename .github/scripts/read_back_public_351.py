@@ -1,4 +1,4 @@
-"""Verify the stable pair using anonymous GETs against the same release list as Natro."""
+"""Verify the stable release using anonymous GETs against the same release list as Natro."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -18,7 +18,7 @@ WEB = 'https://github.com/' + REPO + '/releases'
 REPO_API = 'https://api.github.com/repos/' + REPO
 API = REPO_API + '/releases'
 CERT = '6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75'
-VERSION_CODES = {'3.5.1': (208021384, 739564632), '3.5.2': (208021385, 739564633), '3.5.3': (208021386, 739564634), '3.5.4': (208021387, 739564635), '3.5.5': (208021388, 739564636), '3.5.6': (208021389, 739564637), '3.5.7': (208021390, 739564638), '3.5.8': (208021391, 739564639), '3.5.9': (208021392, None), '3.6.0': (208021393, None), '3.6.1': (208021394, None), '3.6.2': (208021395, None), '3.6.3': (208021396, 739564640), '3.6.4': (208021397, 739564641), '3.6.5': (208021398, 739564642), '3.6.6': (208021399, 739564643)}
+VERSION_CODES = {'3.5.1': (208021384, 739564632), '3.5.2': (208021385, 739564633), '3.5.3': (208021386, 739564634), '3.5.4': (208021387, 739564635), '3.5.5': (208021388, 739564636), '3.5.6': (208021389, 739564637), '3.5.7': (208021390, 739564638), '3.5.8': (208021391, 739564639), '3.5.9': (208021392, None), '3.6.0': (208021393, None), '3.6.1': (208021394, None), '3.6.2': (208021395, None), '3.6.3': (208021396, 739564640), '3.6.4': (208021397, 739564641), '3.6.5': (208021398, 739564642), '3.6.6': (208021399, 739564643), '3.6.7': (208021400, 739564644)}
 
 
 def targets_for(version):
@@ -30,7 +30,14 @@ def targets_for(version):
     }
     if navigator_code is None:
         del targets['navigator']
+    if version == '3.6.7':
+        targets['music'] = ('ru.yandex.music', 24026526, '2026.10.2 #169gpr Natro 5',
+                            'Yandex-Music-2026.10.2-Natro-5-signed.apk', 'music-release-report.json', 128)
     return targets
+
+
+def target_tag(app, version):
+    return 'natro-music-v5' if app == 'music' and version == '3.6.7' else 'natro-v' + version
 
 
 def require(condition, message):
@@ -136,7 +143,6 @@ def verify(sdk, verified, source, version='3.5.1'):
             require(response.status == 200 and response.geturl() == latest['html_url'], 'Public latest page redirects elsewhere')
             return response.geturl()
     page = retry(latest_page, attempts=7)
-    by_name = {a['name']: a for a in latest['assets']}
     entries = [(app, r['tag_name'], a, targets) for r in releases for a in r['assets'] for app in targets
                if a['name'] == app + '-update.json']
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -144,6 +150,14 @@ def verify(sdk, verified, source, version='3.5.1'):
     checks = {}
     with tempfile.TemporaryDirectory() as tmp:
         for app, (package, code, application_version, name, report_name, _) in targets.items():
+            expected_tag = target_tag(app, version)
+            selected = [r for r in releases if r['tag_name'] == expected_tag]
+            require(len(selected) == 1 and selected[0]['target_commitish'] == source, 'Wrong app release source: ' + app)
+            by_name = {a['name']: a for a in selected[0]['assets']}
+            if app == 'music':
+                ref = json.loads(small(f'{REPO_API}/git/ref/tags/{expected_tag}'))
+                require(ref['ref'] == 'refs/tags/' + expected_tag and ref['object']['type'] == 'commit'
+                        and ref['object']['sha'] == source, 'Music tag does not identify verified source')
             found = [m for m in manifests if m[0] == app]
             winner = max(found, key=lambda m: m[3]['versionCode'])
             _, tag, raw, value = winner
@@ -152,7 +166,8 @@ def verify(sdk, verified, source, version='3.5.1'):
             manifest_name = app + '-update.json'
             def compare_alias():
                 require(small(f'{WEB}/latest/download/{manifest_name}') == raw, 'Latest alias points to another manifest')
-            retry(compare_alias, attempts=7)
+            if app != 'music':
+                retry(compare_alias, attempts=7)
             require(raw == (verified / manifest_name).read_bytes(), 'Manifest differs from signed release inputs')
             report_raw = retry(lambda: small(by_name[report_name]['browser_download_url']))
             verify_asset(by_name[report_name], report_name, expected_tag, len(report_raw), digest(report_raw))

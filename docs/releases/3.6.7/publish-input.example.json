@@ -1,0 +1,11 @@
+{
+  "sourceCommit": "SOURCE_COMMIT_OPEN",
+  "sourceTree": "SOURCE_TREE_OPEN",
+  "orchestratorCommit": "ORCHESTRATOR_COMMIT_OPEN",
+  "runId": 0,
+  "runNumber": 0,
+  "artifactHashes": {
+    "Natro-3.6.7-offline-signing-RUN_NUMBER_OPEN": "SHA256_OPEN",
+    "Natro-3.6.7-signing-tools-RUN_NUMBER_OPEN": "SHA256_OPEN"
+  }
+}
