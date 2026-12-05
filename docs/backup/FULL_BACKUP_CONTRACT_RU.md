@@ -1528,3 +1528,14 @@ TXT/ZIP/manifest включают историю и счётчикипропус
 Финальныйdiff8owners рассмотрен; fingerprint101owners обновлён без новых/удалённых.
 Root actual archive/auth/path/JSON/restore-interruption replay и releaseversion tests:
 2/2 PASS, без skips. Новая403 Android migration проверяется полнымCI.
+
+ДоAPK первоначальный1s writer заменён конечными checkpoint1/3/8/15/30/60/120с
+и однойсрочной записью первогоREADY:≤8автоматическихпопыток, failedcheckpoint
+тоже расходуетbudget, overdue объединяются. Startupстрока≤768символов; обычный
+phone tail не меняется. FirstREADY закрепляется в прежнем64milestone reserve,
+clear удаляетего вместе систорией. Это меняет только архивнуюдиагностику,
+settings/roots/adapters прежние. Финальныеfingerprints будут пересверены;
+невыполненнаяdiskочистка/зависшийIO не выдаются за durableрезультат.
+
+Root послеизмененияwriter пересверил2fingerprints DiagnosticBundle/PhoneJournal;
+101owner, новых/удалённыхнет. Archivepolicy/clearasync/backuproots прежние.

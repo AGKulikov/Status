@@ -67,3 +67,41 @@ CI47505739422 остановился до Android/Python tests: stale editor-inv
 48editors/253forms/3017labels прежние, asset catalog не изменён. Индекс
 перегенерирован штатным auditor; --check PASS, backup101 и requirements24/449 PASS.
 Тесты первого запуска не считаются пройденными; нужен новый exact-source fullCI.
+
+## Второй CI и дополнительная ревизия нагрузки экспорта
+
+Source8c9678d54e21b4a9aaf8b56753f5a2959d34c6bf/treeb49cc927a2abe1ec1bd29d1132a1daffe7fe75e3
+и orchestrator536f6e6fb557899d1bb094da091269eee7e64277 опубликованы; rootremote
+проверилsource. CI47505932642 прошёл source/settings/backup checks иproduction
+compile, но остановился наunit-test compile:6использований Files.readString/
+writeString в новом PhoneStartupExportTest отсутствуют вAndroidclasspath.
+Испытания не выполнены; assertions не отменяются, fixtures переводятся наUTF8
+через readAllBytes/Files.write.
+
+До выдачи APK root дополнительно проверил стоимость нового startup retention.
+Actual-class host harness показал representative337984B read/merge/write около
+47мсCPU заdrain; при1с×120 это81MB read+write и5.7CPUс. AdversarialUTF8 приближается
+к1.4GB IO. Это hostизмерение, не скоростьKX11, но avoidable amplification —
+достаточное основание изменить writer перед выпуском. Подготовка подписи/
+публикация приостановлены до boundedcheckpoint/cache исправления иновогоfullCI.
+Исходная гипотеза «одна полнаязапись/сек достаточно лёгкая» не подтверждена.
+
+## Третья фиксация исходников
+
+Устранена измеренная amplification:7source-clock checkpoints+onefirstREADY,
+≤8automaticclaims включаяошибки, overduecoalescing, unchangedrevision skipIO,
+полная startupстрока≤768chars. ПервоеREADY закреплено в прежнем64reserve,
+clear егоудаляет. Однаfuture сticket иremove-on-cancel, runningwriter
+объединяет срочныепотребности; producerlock не включаетdiskIO.
+15pureJUnitPASS; actualclassadapterreplayподтвердил1/3с/urgentREADY,1000повторов
+иограниченнуюочередь, clearactiveIO/pending. Files.readString/writeString
+замененысовместимымиAPI;6RobolectricintegrationожидаютfullCI.
+Root пересмотрелдополнительныйdiffдвухowners (DiagnosticBundle/PhoneJournal),
+backupinventory101безновыхowner/roots, settings48/253/3017прежние.
+[Воспроизводимыйsyntheticинструмент](../../tools/benchmark_phone_startup.py)
+иJavaharness сохраненывGit; hostCPUоценки невыдаютсязаKX11илиhardtimebound.
+Release notes трёхприложений подготовлены; APK/PUBLISH ещёOPEN.
+
+[Независимыйreviewэкспорта](2026-12-05-export-review-370.md) PASS: повтор15JUnit
+иactualadapter/schedule, firstREADYburst/onefuture/clear. Rootпроверилфинальную
+политикуwriter иотсутствиерасширениялимитов.

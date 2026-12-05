@@ -12,12 +12,14 @@ final class PhoneStartupHistory {
     static final int MAX_SESSIONS = 4;
     static final int FIRST_LINES = 64, TAIL_LINES = 128, MILESTONE_LINES = 64;
     static final int MAX_LINES = FIRST_LINES + TAIL_LINES + MILESTONE_LINES;
+    static final int MAX_RECORD_CHARS = 768;
     static final long WINDOW_MS = 120_000;
     private final String session;
     private final long startedMs;
     private final List<String> first = new ArrayList<>();
     private final ArrayDeque<String> tail = new ArrayDeque<>();
     private final ArrayDeque<String> milestones = new ArrayDeque<>();
+    private String firstReady;
     private long observed, milestoneEvictions, lastMs;
     private boolean closed, cleared;
 
@@ -28,26 +30,53 @@ final class PhoneStartupHistory {
     /** Returns true only when a new persistent snapshot is needed. No IO or Android calls. */
     boolean add(String component, String line, long elapsedMs) {
         if (closed) return false;
-        lastMs = Math.max(startedMs, elapsedMs);
+        lastMs = Math.max(lastMs, elapsedMs);
         if (elapsedMs < startedMs || elapsedMs - startedMs > WINDOW_MS) {
             closed = true;
             return true;
         }
         observed++;
+        line = boundedRecord(line);
         if (first.size() < FIRST_LINES) first.add(line);
         else {
             if (tail.size() == TAIL_LINES) tail.removeFirst();
             tail.addLast(line);
         }
         if ("session".equals(component) || "ancs-startup".equals(component)) {
-            if (milestones.size() == MILESTONE_LINES) { milestones.removeFirst(); milestoneEvictions++; }
-            milestones.addLast(line);
+            if (firstReady == null && "ancs-startup".equals(component)
+                    && line.contains("]  [ancs-startup]  event=ROUTE_READY,")) {
+                firstReady = line;
+                if (milestones.size() == MILESTONE_LINES) { milestones.removeFirst(); milestoneEvictions++; }
+            } else {
+                int rollingLimit = MILESTONE_LINES - (firstReady == null ? 0 : 1);
+                if (milestones.size() == rollingLimit) { milestones.removeFirst(); milestoneEvictions++; }
+                milestones.addLast(line);
+            }
         }
+        return true;
+    }
+
+    /** The ordinary phone journal retains its existing limit; only the startup reserve is smaller. */
+    static String boundedRecord(String line) {
+        if (line.length() <= MAX_RECORD_CHARS) return line;
+        int originalLength = line.length();
+        int componentStart = line.indexOf("]  [") + 4;
+        int componentEnd = componentStart >= 4 ? line.indexOf("]  ", componentStart) : -1;
+        if (componentEnd - componentStart > 64)
+            line = line.substring(0, componentStart + 64) + line.substring(componentEnd);
+        int keep = Math.min(line.length(), MAX_RECORD_CHARS - 48);
+        return line.substring(0, keep) + " [startup_truncated_chars=" + (originalLength - keep) + "]";
+    }
+
+    boolean closeWindow() {
+        if (closed) return false;
+        closed = true;
         return true;
     }
 
     void clear() {
         first.clear(); tail.clear(); milestones.clear();
+        firstReady = null;
         observed = 0; milestoneEvictions = 0; cleared = true;
         // Do not reopen an expired startup window because the user cleared the journal.
     }
@@ -55,7 +84,9 @@ final class PhoneStartupHistory {
     Snapshot snapshot() {
         List<String> all = new ArrayList<>(first);
         all.addAll(tail);
-        List<String> selected = PhoneJournalRecords.merge(all, new ArrayList<>(milestones), MAX_LINES).lines;
+        List<String> reserved = new ArrayList<>(milestones);
+        if (firstReady != null) reserved.add(firstReady);
+        List<String> selected = PhoneJournalRecords.merge(all, reserved, MAX_LINES).lines;
         return new Snapshot(session, startedMs, lastMs, observed, milestoneEvictions, closed, cleared, selected);
     }
 
@@ -72,7 +103,9 @@ final class PhoneStartupHistory {
             this.session = session; this.startedMs = startedMs; this.lastMs = lastMs;
             this.observed = observed; this.milestoneEvictions = milestoneEvictions;
             this.closed = closed; this.cleared = cleared;
-            this.lines = Collections.unmodifiableList(new ArrayList<>(lines));
+            List<String> bounded = new ArrayList<>(lines.size());
+            for (String line : lines) bounded.add(boundedRecord(line));
+            this.lines = Collections.unmodifiableList(bounded);
         }
         long omitted() { return Math.max(0, observed - lines.size()); }
     }

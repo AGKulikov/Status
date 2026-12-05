@@ -67,7 +67,7 @@ public final class DiagnosticBundle {
                     + "Correlate process session + trace/root/parent; do not compare uptime across reboots.\n"
                     + "incidents*.log retain state/thread snapshots separately from routine rotation.\n"
                     + "phone-incidents.txt retains the last three ANCS failure snapshots with up to 128 preceding redacted lines, even without full debug.\n"
-                    + "phone-startup.txt independently retains the last four process starts: first 64, last 128 and reserved 64 startup milestones within 120 seconds; omitted middle records are counted.\n"
+                    + "phone-startup.txt independently retains four process starts: first 64, last 128 and reserved 64 startup milestones within 120 seconds, at most 768 characters per record; seven timed checkpoints plus one first READY flush.\n"
                     + "operations*.log retain bounded startup, HUD/LCA, TSR, Navigator and ANCS lifecycle evidence; debug must be enabled.\n"
                     + "manifest.json lists permissions, writer losses, limits, missing channels and SHA-256.\n"
                     + "Snapshots are not atomic between processes; absent events are not proof of no event.\n"
@@ -76,7 +76,7 @@ public final class DiagnosticBundle {
             add(zip, channels, "phone.txt", PhoneConnectionJournal.tailText(1600));
             add(zip, channels, "phone-incidents.txt", PhoneConnectionJournal.incidentText());
             add(zip, channels, "phone-startup.txt", PhoneConnectionJournal.startupText());
-            manifest.put("phone_startup_retention", "last 4 process sessions; first 64 + tail 128 + reserved 64 milestones; 120000 ms; 1000 ms coalescing; gaps and pending writes explicit; not complete history");
+            manifest.put("phone_startup_retention", "last 4 process sessions; first 64 + tail 128 + reserved 64 milestones; 768 characters per record; 120000 ms; checkpoints +1/+3/+8/+15/+30/+60/+120s plus one first ROUTE_READY, max 8 automatic attempts; manual clear urgent; gaps and pending writes explicit; not complete history");
             // Reads/merge can discover damaged or duplicate records. Capture their counters
             // after all phone exports, not before the evidence which raised them was read.
             manifest.put("phone_writer", PhoneConnectionJournal.writerState())

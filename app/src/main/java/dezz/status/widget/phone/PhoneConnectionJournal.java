@@ -33,6 +33,8 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
@@ -75,13 +77,13 @@ public final class PhoneConnectionJournal {
     private static final JournalWriteQueue WRITE_QUEUE = new JournalWriteQueue(
             MAX_LINES, WRITER::execute, PhoneConnectionJournal::writeOperations);
     private static final PhoneIncidentBuffer INCIDENTS = new PhoneIncidentBuffer();
-    private static final PhoneStartupHistory STARTUP = new PhoneStartupHistory(SESSION, SystemClock.elapsedRealtime());
-    private static final ScheduledExecutorService STARTUP_WRITER = Executors.newSingleThreadScheduledExecutor(task -> {
-        Thread thread = new Thread(task, "NatroPhoneStartup");
-        thread.setDaemon(true);
-        return thread;
-    });
-    private static boolean startupWriteScheduled;
+    private static final long STARTUP_STARTED_MS = SystemClock.elapsedRealtime();
+    private static final PhoneStartupHistory STARTUP = new PhoneStartupHistory(SESSION, STARTUP_STARTED_MS);
+    private static final PhoneStartupWritePolicy STARTUP_POLICY = new PhoneStartupWritePolicy(STARTUP_STARTED_MS);
+    private static final ScheduledExecutorService STARTUP_WRITER = startupExecutor();
+    private static ScheduledFuture<?> startupFuture;
+    private static long startupScheduleGeneration;
+    private static boolean startupWriteScheduled, startupWriterRunning;
     private static long startupRevision, startupWrittenRevision;
     private static final AtomicLong startupWriteFailures = new AtomicLong();
     private static final AtomicLong startupReadFailures = new AtomicLong();
@@ -174,7 +176,12 @@ public final class PhoneConnectionJournal {
             addLocked(line);
             revision++;
             startupChanged = STARTUP.add(component, line, elapsedMs);
-            if (startupChanged) startupRevision++;
+            if (startupChanged) {
+                startupRevision++;
+                STARTUP_POLICY.arm();
+                if ("ancs-startup".equals(component) && message.startsWith("event=ROUTE_READY,"))
+                    STARTUP_POLICY.ready(elapsedMs);
+            }
             // Enqueue atomically with the memory update and clear marker; no file IO here.
             WRITE_QUEUE.append(line);
         }
@@ -233,6 +240,7 @@ public final class PhoneConnectionJournal {
             INCIDENTS.clear();
             STARTUP.clear();
             startupRevision++;
+            STARTUP_POLICY.clear();
             incidentRevision++;
             revision++;
             WRITE_QUEUE.resetAndAppend(line);
@@ -260,9 +268,9 @@ public final class PhoneConnectionJournal {
         }
         List<PhoneStartupHistory.Snapshot> merged = PhoneStartupHistory.merge(saved, live);
         StringBuilder text = new StringBuilder("ANCS startup context; bounded historical samples, not a complete event stream.\n")
-                .append("Last 4 process sessions; first 64 + last 128 + reserved 64 session/ancs-startup milestones within first 120000 ms.\n")
+                .append("Last 4 process sessions; first 64 + last 128 + reserved 64 session/ancs-startup milestones within first 120000 ms; startup records capped at 768 characters.\n")
                 .append("Older sessions rotate; pre-3.7.0 history cannot be reconstructed. Missing events and physical effects remain unknown.\n")
-                .append("Pending snapshots may lose up to the coalescing interval or more on blocked/failed storage; process clocks differ across reboots.\n")
+                .append("Automatic checkpoints: +1/+3/+8/+15/+30/+60/+120 seconds, plus one immediate first ROUTE_READY. Pending data can be lost before its checkpoint or on failed storage.\n")
                 .append("Clear is asynchronous: startup_pending=true does not acknowledge durable deletion; process death before completion may leave older disk history.\n")
                 .append(startupWriterState()).append('\n');
         for (PhoneStartupHistory.Snapshot snapshot : merged) {
@@ -286,6 +294,8 @@ public final class PhoneConnectionJournal {
             PhoneStartupHistory.Snapshot live = STARTUP.snapshot();
             return "startup_pending=" + (startupRevision != startupWrittenRevision)
                     + ", startup_writer_scheduled=" + startupWriteScheduled
+                    + ", startup_writer_running=" + startupWriterRunning
+                    + ", startup_automatic_attempts=" + STARTUP_POLICY.automaticAttempts()
                     + ", startup_write_failures=" + startupWriteFailures.get()
                     + ", startup_read_failures=" + startupReadFailures.get()
                     + ", startup_partial_tail_bytes_observed=" + startupPartialTailBytes.get()
@@ -294,60 +304,83 @@ public final class PhoneConnectionJournal {
                     + ", startup_stale_writes_discarded=" + startupStaleWrites.get()
                     + ", startup_sessions_rotated_current_process=" + startupSessionRotations.get()
                     + ", startup_current_omitted=" + live.omitted()
-                    + ", startup_coalesce_ms=1000, startup_max_sessions=4, startup_max_lines_per_session=256";
+                    + ", startup_max_automatic_attempts=8, startup_checkpoints_ms=1000/3000/8000/15000/30000/60000/120000"
+                    + ", startup_max_sessions=4, startup_max_lines_per_session=256, startup_max_record_chars=768";
         }
+    }
+
+    private static ScheduledExecutorService startupExecutor() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
+            Thread thread = new Thread(task, "NatroPhoneStartup");
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
     }
 
     private static void scheduleStartupWrite() {
-        scheduleStartupWrite(1_000);
-    }
-
-    private static void scheduleStartupWrite(long delayMs) {
         synchronized (LOCK) {
-            if (startupWriteScheduled || startupRevision == startupWrittenRevision) return;
+            if (startupWriterRunning) return;
+            long delay = STARTUP_POLICY.nextDelayMs(SystemClock.elapsedRealtime());
+            if (delay < 0) return;
+            if (startupFuture != null && !startupFuture.isDone()) {
+                if (!STARTUP_POLICY.urgent()) return;
+                if (startupFuture.getDelay(TimeUnit.MILLISECONDS) <= 0) return;
+                startupFuture.cancel(false);
+            }
+            long ticket = ++startupScheduleGeneration;
             startupWriteScheduled = true;
-        }
-        try { STARTUP_WRITER.schedule(PhoneConnectionJournal::drainStartup, delayMs, TimeUnit.MILLISECONDS); }
-        catch (RuntimeException unavailable) {
-            startupWriteFailures.incrementAndGet();
-            synchronized (LOCK) { startupWriteScheduled = false; }
+            try { startupFuture = STARTUP_WRITER.schedule(() -> drainStartup(ticket), delay, TimeUnit.MILLISECONDS); }
+            catch (RuntimeException unavailable) {
+                startupWriteFailures.incrementAndGet();
+                startupWriteScheduled = false;
+                startupFuture = null;
+            }
         }
     }
 
-    /** One coalesced snapshot per interval, no queued task or file write for each BLE callback. */
-    private static void drainStartup() {
-        long writingRevision;
-        long writingGeneration;
-        boolean ignoreDisk;
+    /** At most seven finite checkpoints plus first READY; manual clear is a separate urgent action. */
+    private static void drainStartup(long ticket) {
+        long writingRevision, writingGeneration;
+        boolean ignoreDisk, needsWrite;
         PhoneStartupHistory.Snapshot live;
         synchronized (LOCK) {
+            if (ticket != startupScheduleGeneration || startupWriterRunning) return;
+            startupFuture = null;
+            startupWriteScheduled = false;
+            boolean admitted = STARTUP_POLICY.claim(SystemClock.elapsedRealtime());
+            if (STARTUP_POLICY.periodicComplete() && STARTUP.closeWindow()) startupRevision++;
+            startupWriterRunning = true;
             writingRevision = startupRevision;
             writingGeneration = clearGeneration;
             ignoreDisk = historyClearedInProcess;
-            live = STARTUP.snapshot();
+            needsWrite = admitted && writingRevision != startupWrittenRevision;
+            live = needsWrite ? STARTUP.snapshot() : null;
         }
         boolean saved = false;
         try {
-            List<PhoneStartupHistory.Snapshot> old = ignoreDisk ? new ArrayList<>() : readStartupFile();
-            List<PhoneStartupHistory.Snapshot> merged = PhoneStartupHistory.merge(old, live);
-            saved = writeStartupFile(merged, writingGeneration);
-            if (saved) {
-                java.util.HashSet<String> sessionIds = new java.util.HashSet<>();
-                for (PhoneStartupHistory.Snapshot snapshot : old) sessionIds.add(snapshot.session);
-                sessionIds.add(live.session);
-                startupSessionRotations.addAndGet(Math.max(0, sessionIds.size() - merged.size()));
+            if (needsWrite) {
+                List<PhoneStartupHistory.Snapshot> old = ignoreDisk ? new ArrayList<>() : readStartupFile();
+                List<PhoneStartupHistory.Snapshot> merged = PhoneStartupHistory.merge(old, live);
+                saved = writeStartupFile(merged, writingGeneration);
+                if (saved) {
+                    java.util.HashSet<String> sessionIds = new java.util.HashSet<>();
+                    for (PhoneStartupHistory.Snapshot snapshot : old) sessionIds.add(snapshot.session);
+                    sessionIds.add(live.session);
+                    startupSessionRotations.addAndGet(Math.max(0, sessionIds.size() - merged.size()));
+                }
             }
         } catch (RuntimeException unavailable) { startupWriteFailures.incrementAndGet(); }
-        boolean changed;
-        boolean clearedWhileWriting;
-        synchronized (LOCK) {
-            if (saved) startupWrittenRevision = writingRevision;
-            startupWriteScheduled = false;
-            changed = writingRevision != startupRevision;
-            clearedWhileWriting = writingGeneration != clearGeneration;
+        finally {
+            synchronized (LOCK) {
+                if (saved) startupWrittenRevision = writingRevision;
+                startupWriterRunning = false;
+            }
+            // A busy writer coalesces first READY/clear and runs it immediately after this task.
+            // A failed automatic checkpoint consumes its budget; no retry loop or overdue burst.
+            scheduleStartupWrite();
         }
-        // A failed disk does not spin forever; the next new record/initialize retries it.
-        if (changed) scheduleStartupWrite(clearedWhileWriting ? 0 : 1_000);
     }
 
     private static File startupFile() {

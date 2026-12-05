@@ -44,13 +44,13 @@ public class PhoneStartupExportTest {
     @Test public void startupAndReadySurviveOrdinaryTailEvictionAndExportHasHashAndLimits() throws Exception {
         PhoneConnectionJournal.append("ancs-startup", "stage=process_application_create token=private-token");
         for (int i = 0; i < 200; i++) PhoneConnectionJournal.append("routine", "before-ready-" + i);
-        PhoneConnectionJournal.append("ancs-startup", "stage=route_ready peer=12:34:56:78:90:AB");
+        PhoneConnectionJournal.append("ancs-startup", "event=ROUTE_READY, mono_ms=20 peer=12:34:56:78:90:AB");
         for (int i = 0; i < 1700; i++) PhoneConnectionJournal.append("routine", "after-ready-" + i);
         flush();
-        assertFalse(PhoneConnectionJournal.tailText(1600).contains("stage=route_ready"));
+        assertFalse(PhoneConnectionJournal.tailText(1600).contains("event=ROUTE_READY, mono_ms=20"));
         String startup = PhoneConnectionJournal.startupText();
         assertTrue(startup.contains("stage=process_application_create"));
-        assertTrue(startup.contains("stage=route_ready"));
+        assertTrue(startup.contains("event=ROUTE_READY, mono_ms=20"));
         assertTrue(startup.contains("omitted_middle="));
         assertFalse(startup.contains("private-token"));
         assertFalse(startup.contains("12:34:56:78:90:AB"));
@@ -81,7 +81,7 @@ public class PhoneStartupExportTest {
             assertTrue(exported.contains("startup_pending=true"));
         } finally { release.countDown(); producer.shutdownNow(); }
         flush();
-        String persisted = Files.readString(file().toPath());
+        String persisted = new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8);
         assertFalse(persisted.contains("before-clear-secret"));
         assertTrue(persisted.contains("after-clear-evidence"));
         assertTrue(PhoneConnectionJournal.writerState().contains("startup_pending=false"));
@@ -91,7 +91,7 @@ public class PhoneStartupExportTest {
         String previous = header("aa-bb", 2)
                 + record("aa-bb", 1, "old-version-process-start") + '\n'
                 + record("aa-bb", 2, "old-version-ready") + '\n';
-        Files.writeString(file().toPath(), previous + "unfinished-private-tail");
+        Files.write(file().toPath(), (previous + "unfinished-private-tail").getBytes(StandardCharsets.UTF_8));
         allowDiskHistory();
         String exported = PhoneConnectionJournal.startupText();
         assertTrue(exported.contains("old-version-process-start"));
@@ -100,14 +100,14 @@ public class PhoneStartupExportTest {
         assertFalse(PhoneConnectionJournal.writerState().contains("startup_partial_tail_bytes_observed=0,"));
         PhoneConnectionJournal.append("ancs-startup", "new-version-process-start");
         flush();
-        String persisted = Files.readString(file().toPath());
+        String persisted = new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8);
         assertTrue(persisted.contains("old-version-process-start"));
         assertTrue(persisted.contains("new-version-process-start"));
         assertFalse(persisted.contains("unfinished-private-tail"));
     }
 
     @Test public void clearDuringDiskReadCannotResurrectPreviousProcessInExport() throws Exception {
-        Files.writeString(file().toPath(), header("aa-bb", 1) + record("aa-bb", 1, "old-generation-evidence") + '\n');
+        Files.write(file().toPath(), (header("aa-bb", 1) + record("aa-bb", 1, "old-generation-evidence") + '\n').getBytes(StandardCharsets.UTF_8));
         allowDiskHistory();
         CountDownLatch reading = new CountDownLatch(1), release = new CountDownLatch(1);
         Context wrapper = new ContextWrapper(context) {
@@ -149,15 +149,36 @@ public class PhoneStartupExportTest {
         PhoneConnectionJournal.initialize(wrapper);
         try {
             PhoneConnectionJournal.append("ancs-startup", "old-active-writer-evidence");
+            requestSnapshot();
             assertTrue(writing.await(3, TimeUnit.SECONDS));
             PhoneConnectionJournal.clear();
             PhoneConnectionJournal.append("ancs-startup", "new-after-active-clear");
             release.countDown();
             flush();
-            assertFalse(Files.readString(file().toPath()).contains("old-active-writer-evidence"));
-            assertTrue(Files.readString(file().toPath()).contains("new-after-active-clear"));
+            assertFalse(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8).contains("old-active-writer-evidence"));
+            assertTrue(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8).contains("new-after-active-clear"));
             assertFalse(PhoneConnectionJournal.writerState().contains("startup_stale_writes_discarded=0,"));
         } finally { release.countDown(); PhoneConnectionJournal.initialize(context); }
+    }
+
+    @Test public void shortProcessPersistsAtOneAndThreeSecondsThenFirstReadyIsUrgentOnce() throws Exception {
+        PhoneConnectionJournal.append("ancs-startup", "event=APPLICATION_CREATED, short-first");
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1000));
+        writer().schedule(() -> {}, 1100, TimeUnit.MILLISECONDS).get(5, TimeUnit.SECONDS);
+        assertTrue(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8).contains("short-first"));
+        PhoneConnectionJournal.append("ancs-startup", "event=RECEIVER_RUNNING, short-second");
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(2000));
+        writer().schedule(() -> {}, 2100, TimeUnit.MILLISECONDS).get(5, TimeUnit.SECONDS);
+        assertTrue(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8).contains("short-second"));
+        assertTrue(PhoneConnectionJournal.writerState().contains("startup_automatic_attempts=2,"));
+        PhoneConnectionJournal.append("ancs-startup", "event=ROUTE_READY, before-early-reboot");
+        awaitPersisted();
+        assertTrue(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8).contains("before-early-reboot"));
+        assertTrue(PhoneConnectionJournal.writerState().contains("startup_automatic_attempts=3,"));
+        for (int i = 0; i < 100; i++) PhoneConnectionJournal.append("ancs-startup", "event=ROUTE_READY, repeated=" + i);
+        writer().submit(() -> {}).get(3, TimeUnit.SECONDS);
+        assertTrue(PhoneConnectionJournal.writerState().contains("startup_automatic_attempts=3,"));
+        assertTrue(PhoneConnectionJournal.writerState().contains("startup_pending=true"));
     }
 
     private File file() { return new File(context.getFilesDir(), "diagnostics/phone-connection-startup.log"); }
@@ -169,7 +190,30 @@ public class PhoneStartupExportTest {
         Field field = PhoneConnectionJournal.class.getDeclaredField("STARTUP_WRITER");
         field.setAccessible(true); return (ScheduledExecutorService) field.get(null);
     }
-    private static void flush() throws Exception { writer().schedule(() -> {}, 1100, TimeUnit.MILLISECONDS).get(5, TimeUnit.SECONDS); }
+    private static void flush() throws Exception {
+        requestSnapshot();
+        awaitPersisted();
+    }
+    private static void requestSnapshot() throws Exception {
+        // Exercise the actual serialized persistence adapter independently of its finite timer policy.
+        // Pure policy tests cover the seven automatic deadlines; separate integration tests below
+        // verify real early deadlines/first READY without this forced test-only flush.
+        Field field = PhoneConnectionJournal.class.getDeclaredField("STARTUP_POLICY");
+        field.setAccessible(true);
+        Field lockField = PhoneConnectionJournal.class.getDeclaredField("LOCK");
+        lockField.setAccessible(true);
+        synchronized (lockField.get(null)) { ((PhoneStartupWritePolicy) field.get(null)).clear(); }
+        java.lang.reflect.Method schedule = PhoneConnectionJournal.class.getDeclaredMethod("scheduleStartupWrite");
+        schedule.setAccessible(true); schedule.invoke(null);
+    }
+    private static void awaitPersisted() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        do {
+            writer().schedule(() -> {}, 10, TimeUnit.MILLISECONDS).get(5, TimeUnit.SECONDS);
+            if (PhoneConnectionJournal.writerState().contains("startup_pending=false")) return;
+        } while (System.nanoTime() < deadline);
+        fail("startup persistence did not complete: " + PhoneConnectionJournal.writerState());
+    }
     private static void await(CountDownLatch latch) {
         try { latch.await(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }

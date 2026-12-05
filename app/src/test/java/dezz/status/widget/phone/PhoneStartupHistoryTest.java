@@ -85,4 +85,36 @@ public class PhoneStartupHistoryTest {
             fail("negative duration");
         } catch (IllegalArgumentException expected) { }
     }
+    @Test public void startupRecordCapPreservesFramingEvenForLongComponentAndMarksTruncation() {
+        String huge = new String(new char[2000]).replace('\0', '\u754c');
+        String input = line("aa-bb", 1, huge, huge);
+        String bounded = PhoneStartupHistory.boundedRecord(input);
+        assertTrue(bounded.length() <= 768);
+        assertTrue(bounded.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 768 * 3);
+        assertTrue(bounded.contains("startup_truncated_chars="));
+        assertEquals(1, PhoneJournalRecords.merge(Collections.singletonList(bounded), Collections.emptyList(), 1).lines.size());
+    }
+    @Test public void outOfOrderProducerTimestampCannotMoveLastObservedBackwards() {
+        PhoneStartupHistory history = new PhoneStartupHistory("aa-bb", 0);
+        history.add("session", line("aa-bb", 1, "session", "first"), 100);
+        history.add("ancs-startup", line("aa-bb", 2, "ancs-startup", "later enqueue"), 50);
+        assertEquals(100, history.snapshot().lastMs);
+    }
+    @Test public void firstReadyIsPinnedWithinMilestoneBudgetAcrossLater96EventTraceAndRoutineBurst() {
+        PhoneStartupHistory history = new PhoneStartupHistory("aa-bb", 0);
+        int sequence = 0;
+        for (int i = 0; i < 200; i++) history.add("routine", line("aa-bb", ++sequence, "routine", "before"), sequence);
+        for (int i = 1; i <= 96; i++) {
+            String message = i == 20 ? "event=ROUTE_READY, first-ready-proof" : "event=CONTROLLER_RECONFIGURE, index=" + i;
+            history.add("ancs-startup", line("aa-bb", ++sequence, "ancs-startup", message), sequence);
+        }
+        for (int i = 0; i < 1000; i++) history.add("routine", line("aa-bb", ++sequence, "routine", "after"), sequence);
+        history.closeWindow();
+        PhoneStartupHistory.Snapshot snapshot = history.snapshot();
+        assertTrue(snapshot.lines.toString().contains("first-ready-proof"));
+        assertTrue(snapshot.lines.size() <= 256);
+        assertEquals(32, snapshot.milestoneEvictions);
+        history.clear();
+        assertFalse(history.snapshot().lines.toString().contains("first-ready-proof"));
+    }
 }
