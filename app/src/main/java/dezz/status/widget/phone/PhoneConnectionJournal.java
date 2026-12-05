@@ -444,7 +444,7 @@ public final class PhoneConnectionJournal {
             File file = startupFile();
             if (file == null) throw new IOException("startup_context_unavailable");
             File directory = file.getParentFile();
-            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("startup_directory_failed");
+            ensureJournalDirectory(directory, "startup_directory_failed");
             temporary = new File(directory, "phone-connection-startup.next");
             try (FileOutputStream output = new FileOutputStream(temporary, false)) {
                 for (PhoneStartupHistory.Snapshot snapshot : snapshots) {
@@ -613,7 +613,7 @@ public final class PhoneConnectionJournal {
         File temporary = new File(file.getParentFile(), "phone-connection-incidents.next");
         try {
             File directory = file.getParentFile();
-            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("incident_directory_failed");
+            ensureJournalDirectory(directory, "incident_directory_failed");
             try (FileOutputStream output = new FileOutputStream(temporary, false)) {
                 for (PhoneIncidentBuffer.Snapshot snapshot : snapshots) {
                     JSONObject json = new JSONObject().put("schema", 1).put("id", snapshot.id)
@@ -707,7 +707,7 @@ public final class PhoneConnectionJournal {
         FileOutputStream output = null;
         try {
             File directory = file.getParentFile();
-            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("journal_directory_failed");
+            ensureJournalDirectory(directory, "journal_directory_failed");
             for (JournalWriteQueue.Operation operation : operations) {
                 if (operation.resetBefore) {
                     if (output != null) {
@@ -745,6 +745,13 @@ public final class PhoneConnectionJournal {
         if (context == null) return null;
         File directory = new File(context.getFilesDir(), "diagnostics");
         return new File(directory, "phone-connection.log");
+    }
+
+    private static void ensureJournalDirectory(File directory, String reason) throws IOException {
+        // Independent phone writers may both observe an absent directory. A losing mkdirs()
+        // returns false even when the other writer has already created the correct directory.
+        if (!CompleteJournalFile.ensureDirectory(directory))
+            throw new IOException(reason);
     }
 
     @NonNull

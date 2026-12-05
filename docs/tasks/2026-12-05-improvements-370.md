@@ -105,3 +105,57 @@ Release notes трёхприложений подготовлены; APK/PUBLISH
 [Независимыйreviewэкспорта](2026-12-05-export-review-370.md) PASS: повтор15JUnit
 иactualadapter/schedule, firstREADYburst/onefuture/clear. Rootпроверилфинальную
 политикуwriter иотсутствиерасширениялимитов.
+
+## Третий CI — два отказа и дополнительная ошибка записи
+
+Source `495f54281363c912ff9f97cb33ecad80d746f151`, tree
+`b6ebb2e0b1f8a6a1d884f83befdb8a59c6feb2ef` независимо сверены с remote.
+Orchestrator `4a2d3e8c7df2c380f90008b48ecf55e4d3bf1a7b`,
+CI [47507229130](https://github.com/AGKulikov/Status/actions/runs/47507229130)
+прошёл compilation и запустил 2804 Android-теста: 2 failures, 0 errors/skips.
+Root независимо пересчитал XML. SHA-256 архива test reports:
+`51da89d1076694f95ec52c0736b0ed9fccb869b9e2e8fa4283258ad563afa63b`.
+Python и APK gates этим запуском не пройдены; подпись и выпуск не начаты.
+
+Оба отказа в `PhoneStartupExportTest`: запись на первой контрольной точке и
+подготовка теста частичной предыдущей сессии. Выявлены две отдельные причины:
+
+- Robolectric сбрасывает часы и context между тестами, но сохраняет static
+  journal/executors. Обычный `clear()` намеренно не создаёт новый процесс и
+  не восстанавливает израсходованный бюджет startup. Fixture должен явно
+  изолировать процесс; производственная семантика clear не меняется.
+- Независимый actual-class replay воспроизвёл реальную гонку создания общей
+  папки тремя writers: 85 из 300 новых каталогов дали ошибку startup и pending.
+  После отрицательного `mkdirs()` необходимо повторно проверить `isDirectory()`:
+  папку мог уже успешно создать соседний поток. Сам XML CI содержит только
+  счётчики и не доказывает, что каждый его отказ записи вызван этой гонкой.
+
+До нового exact-source CI требуются исправление всех трёх directory guards,
+детерминированная проверка гонки и независимый review изоляции fixtures.
+Проваленные проверки не отключаются и не заменяются одним host replay.
+
+Root дополнительно проверил остальных владельцев общей `files/diagnostics`:
+тот же guard присутствует в `DiagnosticJournal` и `ActionRecorder`. Все пять
+writer paths переводятся на один проверяемый `CompleteJournalFile.ensureDirectory`.
+Существующие каталог, очередь, privacy, opt-in, формат и политика restore прежние.
+Перед правкой просмотрены все 8 результатов поиска ActionRecorder/регистратор/
+«запись действий» по реестру, включая S047/S106/S167/S169/S172/S173, и backup
+контракт. Применяются прежние DIAG-001…004 и ограничение фонового IO; автоматический
+запуск регистратора не добавляется. Новый каталог или настройка не вводятся.
+
+Четвёртая фиксация: общий helper и все пять callers просмотрены root и независимым
+reviewer. 24 pure JUnit и локальные 7 Robolectric-сценариев без ZIP прошли;
+последние используют настоящий PhoneJournal, но не всё Android-приложение.
+Root отдельно повторил actual-class race harness: 300 новых каталогов,
+0 startup/incident/ordinary write failures, 0 оставшихся pending. На точном
+старом source 495f5428 тот же harness дал 35/62/37 ошибок трёх writers,
+35 startup pending; частота гонки зависит от планировщика и не является
+измерением KX11. Production clear и бюджет 8 попыток не изменены.
+Storage inventory 101, settings 48/253/3017, requirements 24/449 и diff check PASS.
+Нужен полный exact-source CI; предыдущие два Android failures сохраняются в истории.
+
+Дополнительный локальный Robolectric с настоящим `DiagnosticBundle`: старые
+6 сценариев воспроизвели один отказ startup budget (строка 173, в CI раньше
+сработала строка 168); исправленные 8 сценариев прошли, включая ZIP/hash/privacy.
+Нерелевантные диагностические collaborators в этом harness заменены stubs;
+второй CI отказ pending здесь не воспроизведён. Полный CI по-прежнему обязателен.

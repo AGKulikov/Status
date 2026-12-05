@@ -418,7 +418,7 @@ public final class ActionRecorder {
         Context context = appContext;
         if (context == null) return null;
         File directory = new File(context.getFilesDir(), "diagnostics");
-        return directory.isDirectory() || directory.mkdirs() ? directory : null;
+        return CompleteJournalFile.ensureDirectory(directory) ? directory : null;
     }
 
     @Nullable

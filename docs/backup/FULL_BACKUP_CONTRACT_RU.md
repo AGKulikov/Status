@@ -1,5 +1,16 @@
 # Полная личная копия Natro: контракт реализации
 
+### Review 05.12.2026 — общая папка диагностических writers / 3.7.0
+
+Повторно просмотрены `PhoneConnectionJournal`, `DiagnosticJournal`,
+`ActionRecorder` и `CompleteJournalFile`. Общий helper принимает уже созданную
+соседним потоком папку после отрицательного `mkdirs()`; реальная невозможность
+создания и обычный файл вместо папки остаются отказом. Все пять writer paths
+используют прежнюю `files/diagnostics`. Новых owners, roots, настроек, defaults,
+форматов или adapters нет. Правила включения диагностической истории в backup
+и её восстановления прежние; static fingerprints этих четырёх owners обновлены
+после проверки diff. Исправление гонки не подтверждает полный FIELD restore.
+
 ### Review 01.12.2026 — 3.6.2 / целостность диагностики
 
 Пересмотрены BackupPreferences, BackupDefaultsMigration, PhoneConnectionJournal,

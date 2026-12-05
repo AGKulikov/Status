@@ -33,7 +33,7 @@ PRODUCTION.append("app/src/main/java/dezz/status/widget/diagnostics/CompleteJour
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--android-json-jar", required=True, type=Path)
-    parser.add_argument("--mode", choices=("schedule", "overhead", "all"), default="all")
+    parser.add_argument("--mode", choices=("schedule", "overhead", "directory-race", "all"), default="all")
     args = parser.parse_args()
     jar = args.android_json_jar.resolve(strict=True)
     print("json_dependency_sha256=" + hashlib.sha256(jar.read_bytes()).hexdigest(), flush=True)
@@ -49,10 +49,10 @@ def main():
             sources.append(str(target))
         sources.extend(str(ROOT / name) for name in PRODUCTION)
         sources.extend(str(ROOT / "tools/tests/java" / f"PhoneStartup{kind}Replay.java")
-                       for kind in ("Schedule", "Overhead"))
+                       for kind in ("Schedule", "Overhead", "DirectoryRace"))
         compiler = [shutil.which("javac")] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
         subprocess.run([*compiler, "-cp", str(jar), "-d", str(work), *sources], check=True)
-        for mode, kind in (("schedule", "Schedule"), ("overhead", "Overhead")):
+        for mode, kind in (("schedule", "Schedule"), ("overhead", "Overhead"), ("directory-race", "DirectoryRace")):
             if args.mode not in (mode, "all"):
                 continue
             subprocess.run(["java", "-cp", f"{work}:{jar}",

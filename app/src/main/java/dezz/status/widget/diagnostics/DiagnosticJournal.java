@@ -514,7 +514,7 @@ public final class DiagnosticJournal {
         Context context = appContext;
         if (context == null) return null;
         File directory = new File(context.getFilesDir(), "diagnostics");
-        if (!directory.isDirectory() && !directory.mkdirs()) return null;
+        if (!CompleteJournalFile.ensureDirectory(directory)) return null;
         return new File(directory, processFile("journal"));
     }
 

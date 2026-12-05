@@ -438,7 +438,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/ActionRecorder.java": {
-      "sha256": "10466fc1172869d595204dc65dbbd308732972bb9cb6dee0f414138131b55aad",
+      "sha256": "c3ff831cb6f4cb172705cd8cb57fd3cc6fd29627774c7ce73a3155d4d739d109",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "4cb439a7d59d5ba7d73ff0cd165577d0c705ce24a961eee84fb69a381bdf23b4",
+      "sha256": "814fa882f0302e33fcb1b644f5c9b274ec9f0ebad63038fe1e328fff73356f2f",
       "access_kinds": [
         "files"
       ]
@@ -602,7 +602,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java": {
-      "sha256": "f5cd411f400ec322c6c8fa8ed1b2450a3524f52571071e43fe0dcd8c6b693d0e",
+      "sha256": "69f252c618a1ba8d052103b115049f55759d427e63a1d3b53d67a27609a0f45c",
       "access_kinds": [
         "files"
       ]
@@ -831,7 +831,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/CompleteJournalFile.java": {
-      "sha256": "faf3754779492037da1113e69ed3ab29052616d532459096aefa1b6be364826d",
+      "sha256": "651f4d6aff39310ebeebcc718b6a211485b492fae76ac51c10f953fa9f440889",
       "access_kinds": [
         "files"
       ]

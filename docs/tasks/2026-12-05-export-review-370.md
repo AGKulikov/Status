@@ -46,5 +46,56 @@ first-ready-before.log / first-ready-after.log. Independently reran the tracked
 `tools/benchmark_phone_startup.py --android-json-jar <android-json.jar> --mode schedule`:
 PASS; source hashes were emitted alongside the result. Author's reproducible fixture
 and tests remain the committed source of validation; private diagnostic records
-were not copied to this report. No remaining source-review blocker found. CI3, APK,
-PUBLISH and FIELD remain the root release gates.
+were not copied to this report. That review preceded CI3; its follow-up is below.
+
+## CI3 follow-up: shared fixture state and a real directory race
+
+CI3 at495f5428 compiled the Android sources and ran2804 tests with two failures in
+PhoneStartupExportTest. The first failed to persist `short-first`; the second failed
+in the setup flush with startup_pending=true. The failure state retained counters
+from earlier incident/journal tests, so the supposedly fresh startup fixture was
+sharing process statics, delayed executors and an older monotonic-clock anchor.
+Production clear intentionally preserves the expired startup window and the finite
+automatic-write budget; resetting those rules in production would hide this error.
+
+Independent reproduction also confirmed a production bug: three phone writers
+can observe an absent diagnostics directory concurrently. The losing mkdirs()
+returns false after another writer successfully creates it. The old guard treated
+that valid directory as unavailable storage. A300-directory replay of the actual
+adapter first observed85 startup failures and85 pending snapshots. The committed
+synthetic replay, recompiled against exact495f5428, independently reproduced35
+startup,62 incident and37 ordinary failure rounds out of300; all35 startup failures
+remained pending. The frequency is scheduling-dependent. CI3 did not log the
+individual IOException reason, so this proves a real defect without claiming that
+every CI3 failure had precisely this cause.
+
+The final shared CompleteJournalFile.ensureDirectory helper rechecks isDirectory()
+after a losing mkdirs(). Reviewed all five shared-directory writers: the three
+phone paths, DiagnosticJournal and ActionRecorder. The helper still rejects a
+genuine failure and an existing regular file. The startup policy, write bounds,
+generation checks and production clear behavior are unchanged.
+
+The test fixture now disarms and invalidates the previous timer, cancels its future,
+drains all three writer executors, and only then resets the test startup anchor,
+history and one-shot budget. A regression expires the old window and consumes READY,
+proves production clear cannot reopen it, then verifies the isolated fixture can
+persist its own first READY. No existing assertion was removed.
+
+Independent final-source validation:
+
+- `tools/benchmark_phone_startup.py --android-json-jar <android-json.jar> --mode directory-race`
+  PASS:300 fresh directories,0 startup/incident/ordinary failures,0 pending snapshots.
+  The tracked PhoneStartupDirectoryRaceReplay uses synthetic clear records only.
+- The same tool in schedule mode PASS:1s/3s early persistence, immediate first READY,
+  repeated READY admission bound, one queued future, clear during active I/O and
+  pending acknowledgement. Source and dependency hashes accompany both runs.
+- Deterministic shared-helper tests exercise a concurrent mkdir winner, a real
+  failure and a regular file; the pure history/policy/helper suite is recorded in
+  verification370/export-review/shared-helper-pure-tests.log.
+- The release agent reports7 non-ZIP actual Robolectric methods passing locally,
+  including fresh-process fixture reset; full Android CI remains a separate gate.
+
+Evidence: verification370/export-review/directory-race-before-replay.log,
+directory-race-after-shared-helper.log and schedule-after-directory-fix.log.
+No remaining source-review blocker found for this correction. CI4, APK, PUBLISH
+and FIELD remain root release gates; host timings do not establish vehicle latency.

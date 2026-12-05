@@ -67,4 +67,20 @@ public class CompleteJournalFileTest {
         assertEquals(Collections.singletonList("valid"), result.lines);
         assertEquals(bytes.length - 6, result.windowSkippedBytes);
     }
+    @Test public void concurrentCreatorWinningMkdirRaceStillProvidesValidDirectory() {
+        File race = new File("synthetic-race") {
+            private boolean exists;
+            @Override public boolean isDirectory() { return exists; }
+            @Override public boolean mkdirs() { exists = true; return false; }
+        };
+        assertTrue(CompleteJournalFile.ensureDirectory(race));
+    }
+    @Test public void genuineDirectoryFailureAndExistingRegularFileAreRejected() throws Exception {
+        File failure = new File("synthetic-failure") {
+            @Override public boolean isDirectory() { return false; }
+            @Override public boolean mkdirs() { return false; }
+        };
+        assertFalse(CompleteJournalFile.ensureDirectory(failure));
+        assertFalse(CompleteJournalFile.ensureDirectory(temporary.newFile()));
+    }
 }

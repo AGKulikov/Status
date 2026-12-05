@@ -31,6 +31,7 @@ public class PhoneStartupExportTest {
     private Context context;
     @Before public void prepare() throws Exception {
         context = RuntimeEnvironment.getApplication();
+        isolateStartupProcess();
         PhoneConnectionJournal.initialize(context);
         PhoneConnectionJournal.clear();
         flush();
@@ -39,6 +40,67 @@ public class PhoneStartupExportTest {
         PhoneConnectionJournal.initialize(context);
         PhoneConnectionJournal.clear();
         flush();
+        stopStartupFixture();
+    }
+
+    /** Robolectric resets clocks/Context but keeps application statics and Java executors. */
+    private static void stopStartupFixture() throws Exception {
+        Object lock = field("LOCK").get(null);
+        synchronized (lock) {
+            Object policy = field("STARTUP_POLICY").get(null);
+            instanceField(policy, "armed").setBoolean(policy, false);
+            instanceField(policy, "readyPending").setBoolean(policy, false);
+            instanceField(policy, "clearPending").setBoolean(policy, false);
+            Object history = field("STARTUP").get(null);
+            instanceField(history, "closed").setBoolean(history, true);
+            Field ticket = field("startupScheduleGeneration");
+            ticket.setLong(null, ticket.getLong(null) + 1);
+            Field generation = field("clearGeneration");
+            generation.setLong(null, generation.getLong(null) + 1);
+            java.util.concurrent.Future<?> future = (java.util.concurrent.Future<?>) field("startupFuture").get(null);
+            if (future != null) future.cancel(false);
+            field("startupFuture").set(null, null);
+            field("startupWriteScheduled").setBoolean(null, false);
+        }
+        for (String name : new String[]{"STARTUP_WRITER", "WRITER", "INCIDENT_WRITER"})
+            ((ExecutorService) field(name).get(null)).submit(() -> {}).get(5, TimeUnit.SECONDS);
+    }
+
+    private static void isolateStartupProcess() throws Exception {
+        stopStartupFixture();
+        synchronized (field("LOCK").get(null)) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            PhoneStartupHistory history = (PhoneStartupHistory) field("STARTUP").get(null);
+            history.clear();
+            instanceField(history, "startedMs").setLong(history, now);
+            instanceField(history, "lastMs").setLong(history, now);
+            instanceField(history, "closed").setBoolean(history, false);
+            instanceField(history, "cleared").setBoolean(history, false);
+            Object policy = field("STARTUP_POLICY").get(null);
+            instanceField(policy, "startedMs").setLong(policy, now);
+            instanceField(policy, "nextCheckpoint").setInt(policy, 0);
+            instanceField(policy, "automaticAttempts").setInt(policy, 0);
+            instanceField(policy, "readyRequested").setBoolean(policy, false);
+            field("startupRevision").setLong(null, 0);
+            field("startupWrittenRevision").setLong(null, 0);
+            field("startupWriterRunning").setBoolean(null, false);
+            field("loaded").setBoolean(null, false);
+            for (Field counter : PhoneConnectionJournal.class.getDeclaredFields()) {
+                if (counter.getName().startsWith("startup") && counter.getType() == java.util.concurrent.atomic.AtomicLong.class) {
+                    counter.setAccessible(true);
+                    ((java.util.concurrent.atomic.AtomicLong) counter.get(null)).set(0);
+                }
+            }
+        }
+    }
+
+    private static Field field(String name) throws Exception {
+        Field result = PhoneConnectionJournal.class.getDeclaredField(name);
+        result.setAccessible(true); return result;
+    }
+    private static Field instanceField(Object owner, String name) throws Exception {
+        Field result = owner.getClass().getDeclaredField(name);
+        result.setAccessible(true); return result;
     }
 
     @Test public void startupAndReadySurviveOrdinaryTailEvictionAndExportHasHashAndLimits() throws Exception {
@@ -179,6 +241,48 @@ public class PhoneStartupExportTest {
         writer().submit(() -> {}).get(3, TimeUnit.SECONDS);
         assertTrue(PhoneConnectionJournal.writerState().contains("startup_automatic_attempts=3,"));
         assertTrue(PhoneConnectionJournal.writerState().contains("startup_pending=true"));
+    }
+
+    @Test public void directoryRaceAcceptsAnotherWriterWinnerButStillReportsActualFailure() throws Exception {
+        java.lang.reflect.Method ensure = PhoneConnectionJournal.class.getDeclaredMethod("ensureJournalDirectory", File.class, String.class);
+        ensure.setAccessible(true);
+        File concurrentWinner = new File("synthetic-directory") {
+            private boolean createdByOtherWriter;
+            @Override public boolean isDirectory() { return createdByOtherWriter; }
+            @Override public boolean mkdirs() { createdByOtherWriter = true; return false; }
+        };
+        ensure.invoke(null, concurrentWinner, "must-not-fail-race");
+        assertTrue(concurrentWinner.isDirectory());
+        File realFailure = new File("synthetic-failure") {
+            @Override public boolean isDirectory() { return false; }
+            @Override public boolean mkdirs() { return false; }
+        };
+        try { ensure.invoke(null, realFailure, "real-directory-failure"); fail("real failure was ignored"); }
+        catch (java.lang.reflect.InvocationTargetException expected) {
+            assertTrue(expected.getCause() instanceof java.io.IOException);
+            assertEquals("real-directory-failure", expected.getCause().getMessage());
+        }
+    }
+
+    @Test public void fixtureResetsPriorExpiredWindowAndSpentReadyBudgetWithoutChangingProductionClear() throws Exception {
+        PhoneConnectionJournal.append("ancs-startup", "event=ROUTE_READY, previous-process");
+        awaitPersisted();
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(121000));
+        PhoneConnectionJournal.append("routine", "close-previous-window");
+        flush();
+        PhoneConnectionJournal.clear();
+        flush();
+        PhoneConnectionJournal.append("ancs-startup", "production-clear-does-not-reopen");
+        assertFalse(PhoneConnectionJournal.startupText().contains("production-clear-does-not-reopen"));
+
+        isolateStartupProcess();
+        PhoneConnectionJournal.initialize(context);
+        PhoneConnectionJournal.clear();
+        flush();
+        PhoneConnectionJournal.append("ancs-startup", "event=ROUTE_READY, isolated-new-process");
+        awaitPersisted();
+        assertTrue(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8).contains("isolated-new-process"));
+        assertTrue(PhoneConnectionJournal.writerState().contains("startup_automatic_attempts=1,"));
     }
 
     private File file() { return new File(context.getFilesDir(), "diagnostics/phone-connection-startup.log"); }

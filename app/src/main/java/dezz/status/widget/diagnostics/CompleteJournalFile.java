@@ -19,6 +19,11 @@ public final class CompleteJournalFile {
     private static final int REPAIR_SCAN_BYTES = 65_536;
     private CompleteJournalFile() {}
 
+    /** mkdirs may lose a race to another journal writer that created the same directory. */
+    public static boolean ensureDirectory(File directory) {
+        return directory.isDirectory() || directory.mkdirs() || directory.isDirectory();
+    }
+
     public static final class ReadResult {
         public final List<String> lines = new ArrayList<>();
         public long windowSkippedBytes, partialTailBytes, malformedRecords, overlongRecords, evictedLines;
