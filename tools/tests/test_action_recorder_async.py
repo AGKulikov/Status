@@ -99,7 +99,7 @@ class ActionRecorderAsyncTest(unittest.TestCase):
             file.write_text(source)
             files.append(str(file))
         src = ROOT / "app/src/main/java/dezz/status/widget/diagnostics"
-        files += [str(src / name) for name in ("ActionRecorder.java", "BoundedUtf8Tail.java", "DiagnosticWriteQueue.java", "DiagnosticFileSnapshot.java")]
+        files += [str(src / name) for name in ("ActionRecorder.java", "BoundedUtf8Tail.java", "DiagnosticWriteQueue.java", "DiagnosticFileSnapshot.java", "CompleteJournalFile.java")]
         result = subprocess.run(["java", "com.sun.tools.javac.Main", "-d", str(cls.path), *files], capture_output=True, text=True)
         if result.returncode: raise AssertionError(result.stderr)
 

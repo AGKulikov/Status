@@ -159,3 +159,30 @@ Storage inventory 101, settings 48/253/3017, requirements 24/449 и diff check P
 сработала строка 168); исправленные 8 сценариев прошли, включая ZIP/hash/privacy.
 Нерелевантные диагностические collaborators в этом harness заменены stubs;
 второй CI отказ pending здесь не воспроизведён. Полный CI по-прежнему обязателен.
+
+## Четвёртый CI — Android PASS, переносимые тесты требуют актуализации
+
+Runtime `d2b096033c8692606829e5f9ae405f5a899d3751`, tree
+`2009a589c5175152267cabb94797d37338c89f56`; orchestrator
+`e882ecfa279a0235ad506da3c7cfda2f0340f1a4` независимо сверены root.
+CI [47508606603](https://github.com/AGKulikov/Status/actions/runs/47508606603):
+Android compilation, 2808 тестов и assemble PASS, 0 failures/errors/skips.
+Root независимо пересчитал 531 XML; startup export 8/8, CompleteJournalFile 9/9,
+defaults migration 67/67. Artifact SHA-256:
+`f889423bf689d4d5afed40f6e683f72f8c013f4095c211fb5e1fe9840e391f2b`.
+
+Следующий Python-блок: 394 tests, 3 failures, 1 error. Recorder fixture не
+компилировал добавленный настоящий `CompleteJournalFile`; тест текущего
+Navigator producer ожидал прежний format2 вместо format3. Исправляются только
+fixtures/expectations с сохранением проверки исторического APK369/format2.
+Production code, подпись и версии не меняются. Новый full CI необходим;
+APK не подписаны и не выпущены. Все отрицательные попытки сохранены в
+[машиночитаемом отчёте](../releases/3.7.0/failed-ci-attempts.json).
+
+Перед пятой фиксацией выполнен весь переносимый набор с тем же org.json
+20240303 и закреплённой исторической workflow fixture, что в CI: 396 tests,
+0 failures/errors/skips; 108 Java policy/source cases PASS. Недостающие два
+recorder-теста теперь исполняются; в CI4 ошибка setUpClass не дала их запустить.
+Root проверил diff: только зависимости и точные ожидания тестов. Current
+producer требует format3 с CPU/probe, исторический APK369 по-прежнему format2,
+его отрицательный тест теперь явно отвергает format3. Runtime неизменён.

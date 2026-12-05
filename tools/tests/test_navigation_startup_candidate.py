@@ -221,7 +221,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
 
     def test_369_rejects_absent_or_wrong_compiled_diagnostic_identity(self):
-        for prefix in ("", "v=1;mod=3.6.8;format=2;role=", "v=1;mod=3.6.9;role="):
+        for prefix in ("", "v=1;mod=3.6.8;format=2;role=", "v=1;mod=3.6.9;format=3;role=", "v=1;mod=3.6.9;role="):
             with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
                 pack.verify_build_identity(dex_fixture([], (prefix,)), "3.6.9")
         pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.6.9;format=2;role=",)), "3.6.9")
