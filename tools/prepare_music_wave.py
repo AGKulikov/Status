@@ -5,7 +5,7 @@ from pathlib import Path
 from patch_music_manifest import chunks
 BASE='61be448f22cf3852a4a0ea12452b0e07adec60337dde5b8c1d423d459f1bbe9e'
 def identity(data, previous=3, target=4):
-    if (previous,target) not in ((3,4),(4,5),(4,6),(4,7)):raise ValueError("Unreviewed Music version transition")
+    if (previous,target) not in ((3,4),(4,5),(4,6),(4,7),(4,8)):raise ValueError("Unreviewed Music version transition")
     old=('2026.10.2 #169gpr Natro '+str(previous)).encode('utf-16le')
     if data.count(old)!=1:raise ValueError('Unexpected manifest identity')
     data=data.replace(old,('2026.10.2 #169gpr Natro '+str(target)).encode('utf-16le'))

@@ -8,6 +8,7 @@ final class NavigatorStartupClock {
         long elapsedRealtime();
     }
     interface StackCapture { StackTraceElement[] capture(); }
+    interface StateCapture { Thread.State capture(); }
     static final class Reading {
         final long elapsed, uptime;
         Reading(long elapsed, long uptime) { this.elapsed = elapsed; this.uptime = uptime; }
@@ -22,9 +23,15 @@ final class NavigatorStartupClock {
     }
 
     static String sample(NavigatorStartupTrace trace, Source clock, StackCapture capture) {
+        return sample(trace, clock, capture, () -> null);
+    }
+    static String sample(NavigatorStartupTrace trace, Source clock, StackCapture capture, StateCapture state) {
+        long before = clock.elapsedRealtime();
+        Thread.State observed = state.capture();
         StackTraceElement[] stack = capture.capture();
         Reading at = read(clock);
         // trace.sample uses the fresh time: a slow capture cannot bypass the 20s lifetime.
-        return trace.sample(at.elapsed, at.uptime, stack);
+        return trace.sample(at.elapsed, at.uptime, stack, before,
+                at.elapsed - before, observed == null ? -1 : observed.ordinal());
     }
 }

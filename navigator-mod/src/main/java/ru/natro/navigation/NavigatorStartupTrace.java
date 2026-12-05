@@ -7,17 +7,17 @@ import java.util.List;
 /** Pure bounded formatter/state. No contexts, settings, file access, Binder or vendor classes. */
 final class NavigatorStartupTrace {
     static final long LIFETIME_MS = 20_000L;
-    static final int MAX_BYTES = 12 * 1024, MAX_FRAMES = 32, MAX_STACK_CHARS = 1400;
+    static final int MAX_BYTES = 12 * 1024, MAX_FRAMES = 32, MAX_STACK_CHARS = 1280;
     static final long[] SAMPLE_AT_MS = {2_000, 5_000, 8_000, 12_000, 18_000};
     static final long[] REPLAY_AT_MS = {8_000, 20_000};
     // Provider bursts used to spend the entire allowance before the useful main-stack samples.
     // Each sample has a separate worst-case ASCII allowance; terminal is never starved.
-    private static final int MAX_SAMPLE_BYTES = 1900, MAX_TERMINAL_BYTES = 512;
+    private static final int MAX_SAMPLE_BYTES = 1900, MAX_TERMINAL_BYTES = 576;
     private static final int MAX_MARKER_BYTES = MAX_BYTES
             - SAMPLE_AT_MS.length * MAX_SAMPLE_BYTES - MAX_TERMINAL_BYTES;
     // The first activity enter, completion (success OR failure), and main checkpoint each own
     // one bounded slot. A provider burst may spend only the space left after outstanding slots.
-    private static final int MILESTONE_BYTES = 512;
+    private static final int MILESTONE_BYTES = 576;
     final long started;
     final String role;
     private final int pid;
@@ -40,9 +40,12 @@ final class NavigatorStartupTrace {
     }
     synchronized boolean active(long now) { return !closed && now - started < LIFETIME_MS; }
     synchronized void span(long now, int slot, int event) {
+        span(now, slot, event, -1);
+    }
+    synchronized void span(long now, int slot, int event, long cpu) {
         if (!active(now)) return;
-        if (event == 0) spans.begin(slot, now - started);
-        else if (event == 1 || event == 2) spans.end(slot, now - started, event == 2);
+        if (event == 0) spans.begin(slot, now - started, cpu);
+        else if (event == 1 || event == 2) spans.end(slot, now - started, event == 2, cpu);
     }
     synchronized long nextSampleAt() {
         return started + (sample < SAMPLE_AT_MS.length ? SAMPLE_AT_MS[sample] : LIFETIME_MS);
@@ -54,11 +57,24 @@ final class NavigatorStartupTrace {
         if (sequence >= 128 && (milestone(phase) & reservedMilestones & ~milestones) == 0) {
             drop(phase); return null;
         }
-        return line(now, uptime, phase, 0, "none", false, true);
+        return line(now, uptime, phase, 0, "none", false, true, "none");
     }
     synchronized String sample(long now, long uptime, StackTraceElement[] stack) {
+        return sample(now, uptime, stack, now, 0, -1);
+    }
+    synchronized String sample(long now, long uptime, StackTraceElement[] stack,
+                               long captureStart, long captureMs, int threadState) {
         if (!active(now) || sample >= SAMPLE_AT_MS.length || now < nextSampleAt()) return null;
-        sample++;
+        if (captureStart < started || captureStart > now || captureMs < 0
+                || captureMs != now - captureStart || threadState < -1 || threadState > 5) return null;
+        long scheduled = nextSampleAt();
+        if (captureStart < scheduled) return null;
+        // A delayed worker consumes overdue slots with one capture, not a burst of repeated
+        // safepoints. Keep the original due time so the scheduler delay remains observable.
+        do { sample++; } while (sample < SAMPLE_AT_MS.length
+                && started + SAMPLE_AT_MS[sample] <= now);
+        String probe = (scheduled - started) + ":" + (captureStart - scheduled)
+                + ":" + captureMs + ":" + threadState;
         StringBuilder frames = new StringBuilder();
         int count = 0;
         if (stack != null) for (StackTraceElement frame : stack) {
@@ -71,13 +87,13 @@ final class NavigatorStartupTrace {
             frames.append(text); count++;
         }
         return line(now, uptime, "main_stack", count, frames.length() == 0 ? "none" : frames.toString(),
-                stack != null && count < stack.length, false);
+                stack != null && count < stack.length, false, probe);
     }
     synchronized String finish(long now, long uptime, String reason) {
         if (closed) return null;
         closed = true;
         // Reserved capacity guarantees a terminal record even when component markers fill the cap.
-        return line(now, uptime, reason, 0, "none", dropped > 0, false);
+        return line(now, uptime, reason, 0, "none", dropped > 0, false, "none");
     }
     synchronized long nextReplayAt() {
         return replay < REPLAY_AT_MS.length ? started + REPLAY_AT_MS[replay] : Long.MAX_VALUE;
@@ -104,13 +120,14 @@ final class NavigatorStartupTrace {
             providerDropped = Math.min(999999, providerDropped + 1);
     }
     private String line(long now, long uptime, String phase, int count, String stack, boolean truncated,
-                        boolean marker) {
-        String result = "v=1;mod=" + NavigatorStartupBuildIdentity.VERSION + ";format=2;role=" + role + ";pid=" + pid + ";elapsed=" + now
+                        boolean marker, String probe) {
+        String result = "v=1;mod=" + NavigatorStartupBuildIdentity.VERSION + ";format=3;role=" + role + ";pid=" + pid + ";elapsed=" + now
                 + ";uptime=" + uptime + ";start=" + started + ";seq=" + (++sequence)
                 + ";phase=" + phase + ";component=" + component + ";sample=" + sample
                 + ";count=" + count + ";truncated=" + (truncated ? 1 : 0)
                 + ";dropped=" + dropped + ";provider_dropped=" + providerDropped
-                + ";spans=" + spans.wire(now - started) + ";frames=" + stack;
+                + ";spans=" + spans.wire(now - started) + ";cpu=" + spans.cpuWire(now - started)
+                + ";probe=" + probe + ";frames=" + stack;
         int limit = closed ? MAX_BYTES : MAX_BYTES - MAX_TERMINAL_BYTES;
         int slot = marker ? milestone(phase) & reservedMilestones & ~milestones : 0;
         int reserved = Integer.bitCount(reservedMilestones & ~(milestones | slot)) * MILESTONE_BYTES;

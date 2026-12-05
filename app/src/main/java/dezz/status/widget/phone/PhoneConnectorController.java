@@ -365,6 +365,7 @@ public final class PhoneConnectorController {
         this.liveActivityPush.setReadinessListener(carRemote::setLiveActivityProviderReady);
         PhoneConnectionJournal.initialize(this.context);
         PhoneConnectionJournal.append("controller", "контроллер создан; foreground owner готов");
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.CONTROLLER_CREATED);
     }
 
     /**
@@ -372,6 +373,7 @@ public final class PhoneConnectorController {
      * generation; callbacks retained by Android from the previous GATT session become no-ops.
      */
     public void reconfigure() {
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.CONTROLLER_RECONFIGURE);
         liveActivityPush.credentialsChanged();
         carRemote.setLiveActivityProviderReady(liveActivityPush.isReady());
         Config next = Config.from(prefs);
@@ -422,7 +424,19 @@ public final class PhoneConnectorController {
             worker = new Handler(thread.getLooper());
             long packageReplaceQuietMs = next.transportNeeded()
                     ? PackageReplaceBleRecoveryGate.remainingQuietMillis(context) : 0L;
-            Runnable start = () -> runIfCurrent(token, () -> startSession(token, next));
+            final long queuedAt = SystemClock.elapsedRealtime();
+            AncsStartupDiagnostics.mark(AncsStartupTrace.Event.SESSION_QUEUED,
+                    queuedAt, packageReplaceQuietMs, token);
+            Runnable start = () -> {
+                if (!isCurrent(token)) {
+                    AncsStartupDiagnostics.mark(AncsStartupTrace.Event.SESSION_CANCELLED,
+                            queuedAt, packageReplaceQuietMs, token);
+                    return;
+                }
+                AncsStartupDiagnostics.mark(AncsStartupTrace.Event.SESSION_STARTED,
+                        queuedAt, packageReplaceQuietMs, token);
+                runIfCurrent(token, () -> startSession(token, next));
+            };
             if (packageReplaceQuietMs > 0L) {
                 worker.postDelayed(start, packageReplaceQuietMs);
                 PhoneConnectionJournal.append("controller",
@@ -1873,6 +1887,14 @@ public final class PhoneConnectorController {
         IphoneTransportLifecycle lifecycle = status.lifecycle;
         ancsRecoveryRoute = status.recoveryState;
         boolean ready = v2ReadinessGate.onRouteLifecycle(status.epoch, lifecycle);
+        if (lifecycle == IphoneTransportLifecycle.READY) {
+            AncsStartupDiagnostics.mark(AncsStartupTrace.Event.ROUTE_READY,
+                    -1L, 0L, token);
+        }
+        if (ready && !ancsReady) {
+            AncsStartupDiagnostics.mark(AncsStartupTrace.Event.DELIVERY_READY,
+                    -1L, 0L, token);
+        }
         if (lifecycle == IphoneTransportLifecycle.READY || ready != ancsReady) {
             appendAncsDiagnostic("ancs-readiness", v2ReadinessGate.diagnosticState(status.epoch));
         }

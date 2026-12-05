@@ -43,7 +43,7 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     public volatile int calls;public volatile boolean closed;public Bundle args;public String id;
     public Bundle call(String m,String id,Bundle args)throws RemoteException {this.args=args;this.id=id;calls++;Bundle b=new Bundle();b.put("accepted",true);return b;}
     public void close(){closed=true;}}''',
-   'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static void infoAsync(String c,String m){}}',
+   'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
    'dezz/status/widget/launcher/MediaResumeCommand.java':'''package dezz.status.widget.launcher; public class MediaResumeCommand {
     static volatile int plays;static class DispatchTrace{String result="SESSION_COMMAND",detail="test";}
     static DispatchTrace playBrowserSession(android.content.Context c,android.media.session.MediaSession.Token t,String p){plays++;return new DispatchTrace();}}''',
@@ -96,6 +96,24 @@ public class Replay {
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,progress);
      check(NatroMusicBootstrap.blocksColdPlay(),"progress is not readiness");
      callback(context.resolver.client);await(()->MediaResumeCommand.plays==1);break;
+    case "source_timing":
+     req=request(1);context.resolver.acquire=()->SystemClock.now=2000;invoke(req,"prepare");
+     check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("acquisition_ms=2000"),"provider acquisition timing");
+     Bundle timing=new Bundle();timing.put("id",context.resolver.client.id);timing.put("stage","native_bound");
+     timing.putLong("source_elapsed_ms",2500);timing.putLong("preparation_age_ms",500);timing.putLong("phase_ms",350);SystemClock.now=2800;
+     ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,timing);
+     String timingLog=dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString();
+     check(timingLog.contains("callback_delay_ms=300") && timingLog.contains("phase_ms=350"),"source phase separate from delivery");
+     check(MediaResumeCommand.plays==0 && NatroMusicBootstrap.blocksColdPlay(),"timing is not permission to play");
+     timing.putLong("source_elapsed_ms",3000);
+     ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,timing);
+     check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("remote_timing=invalid"),"future clock rejected");break;
+    case "partial_timing":
+     req=request(1);invoke(req,"prepare");Bundle partial=new Bundle();partial.put("id",context.resolver.client.id);partial.put("stage","native_bound");
+     partial.putLong("source_elapsed_ms",0);
+     ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,partial);
+     check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("remote_timing=invalid"),"missing duration is not measured zero");
+     check(NatroMusicBootstrap.blocksColdPlay(),"partial diagnostics do not grant readiness");break;
     case "missing_token":
      req=request(1);invoke(req,"prepare");Bundle missing=new Bundle();missing.put("id",context.resolver.client.id);
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34201,missing);
@@ -125,6 +143,6 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['cold','expired','manual','late','duplicate','progress','missing_token','retry','limit','blocked']:
+  for case in ['cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)

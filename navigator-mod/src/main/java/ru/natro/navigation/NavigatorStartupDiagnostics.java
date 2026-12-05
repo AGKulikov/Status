@@ -41,7 +41,10 @@ final class NavigatorStartupDiagnostics {
     static void span(int slot, int event) {
         // Factory already owns initialization. A late hook cannot create a second session/worker.
         NavigatorStartupTrace current = trace;
-        if (current != null) current.span(SystemClock.elapsedRealtime(), slot, event);
+        if (current != null) {
+            long cpu = SystemClock.currentThreadTimeMillis();
+            current.span(SystemClock.elapsedRealtime(), slot, event, cpu);
+        }
     }
 
     private static synchronized NavigatorStartupTrace getOrStart() {
@@ -80,7 +83,7 @@ final class NavigatorStartupDiagnostics {
                 long now = SystemClock.elapsedRealtime();
                 if (current.active(now) && now >= current.nextSampleAt()) {
                     // Cross-thread stack capture is performed only here, never in the factory.
-                    emit(NavigatorStartupClock.sample(current, CLOCK, main::getStackTrace));
+                    emit(NavigatorStartupClock.sample(current, CLOCK, main::getStackTrace, main::getState));
                     now = SystemClock.elapsedRealtime();
                 }
                 if (now - current.started >= NavigatorStartupTrace.LIFETIME_MS) finish("watch_complete");

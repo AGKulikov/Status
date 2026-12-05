@@ -1449,9 +1449,10 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     private JournalExport prepareConnectionJournalExport() {
         String tail = PhoneConnectionJournal.tailText(1_600);
         String incidents = PhoneConnectionJournal.incidentText();
-        // Read counters only after both sources, so this export includes its own read failures.
+        String startup = PhoneConnectionJournal.startupText();
+        // Read counters after all sources, so this export includes its own read failures.
         String state = PhoneConnectionJournal.writerState();
-        String text = tail + "\n\n" + state + "\n\n" + incidents;
+        String text = tail + "\n\n" + state + "\n\n" + incidents + "\n\n" + startup;
         if (text.isEmpty()) {
             return new JournalExport(null, "", "Журнал подключения пуст");
         }

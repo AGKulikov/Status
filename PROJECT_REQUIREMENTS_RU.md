@@ -7094,3 +7094,31 @@ coldWINDOWED17.211/16.573с; ROUTE_INACTIVE, physicalpixelsunknown.
 ANCS/NOTIF/NATRO031/MUSIC/NAV/MAP/CARD/DIAG: FIELD PARTIAL, без отмен прежних
 отказов/гейтов. [Checkpoint](docs/tasks/2026-12-05-field-369-review.md).
 Код/APK неизменны; дальнейшие задержки/recovery/fullrestore остаютсяOPEN.
+
+
+## 05.12.2026 — продолжить исправления запуска и диагностики, кандидат3.7.0
+
+USER «Давай, исправляй все» относится к оставшимся задержкам FIELD3.6.9 и
+обсуждённой точечной диагностике. Применяются прежние ANCS/NOTIF/NATRO031,
+MUSIC-BOOT-MOD342/MUSIC-WAVE-DIAG/NAV/MAP/CARD/DIAG/REL/BASE и backup правила.
+[План до реализации](docs/tasks/2026-12-05-improvements-370.md) уточняет
+сохранность начала запуска/перехода версии, причины ожиданий/очереди, CPU и
+монотонные метки; bounded async/privacy/opt-in/clear продолжают действовать.
+Снимки стека Navigator уже существуют; их дополнение не означает новую
+реализацию с нуля или доказанное ускорение vendor init. Ни отсутствие sample,
+ни прозрачный readback не доказывают отсутствие видимой карты.
+
+Ничего из функциональных/аппаратных критериев не отменяется; новых canonical ID
+нет. Кандидат Natro3.7.0/code208021403, Navigator3.7.0/code739564647,
+Music8/code24026529; previous369/Music7, Helper71/подпись/доступы/данные прежние.
+Изменения persistent runtime полей требуют backup review; defaults335…402→403
+рассматриваются отдельно. SOURCE/TEST/APK/PUBLISH/FIELD OPEN до доказательств.
+
+Реализация кандидата3.7.0: SOURCE и профильные локальныеTEST PASS;
+[разбор](docs/diagnostics/STARTUP_FIXES_3_7_0_2026_12_05_RU.md) фиксирует
+повторный ANCS cooldown, Music lazylookup и postlookupdeadline, normalpriority
+толькоSprut uncachedKDF, NavCPU/samplercoalescing и отдельныйstartup export.
+Непроверенныйearlyprewarm не включён; coldNav~17с не объявлен устранённым.
+Прежниеfunctional/privacy/storage/route/ATT/PLAY gates сохранены; fullCI/APK/
+PUBLISH ещё OPEN.8storageownersreview,101inventory; defaults403/physicalrestore
+проверяются раздельно. НовыхканоническихID и отмен требований нет.

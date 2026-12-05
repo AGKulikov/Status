@@ -62,16 +62,18 @@ final class NatroMusicBootstrap {
             ResultReceiver callback=new ResultReceiver(MAIN){
                 @Override protected void onReceiveResult(int code,Bundle data){
                     if(!allowed() || data==null || !id.equals(data.getString("id")))return;
-                    if(code==34200){journal("remote_"+data.getString("stage"));return;}
-                    if(code!=34201){finish("remote_"+data.getString("stage"));return;}
+                    if(code==34200){journal(remoteStage(data));return;}
+                    if(code!=34201){finish(remoteStage(data));return;}
                     if(delivered)return;
                     try {
                         MediaSession.Token token=data.getParcelable("token");
                         if(token==null){finish("missing_token");return;}
                         delivered=true;
+                        journal(remoteStage(data));
+                        final long queuedAt=SystemClock.elapsedRealtime();
                         IPC.execute(()->{
                             if(!allowed()){finish("cancelled_before_play");return;}
-                            journal("before_play,"+MediaAutoResumeWifi.snapshot(context));
+                            journal("before_play, dispatch_queue_ms="+(SystemClock.elapsedRealtime()-queuedAt)+","+MediaAutoResumeWifi.snapshot(context));
                             MediaResumeCommand.DispatchTrace trace=MediaAutoResumeController.guardedBrowserDispatch(
                                     context,Request.this::allowed,()->MediaResumeCommand.playBrowserSession(context,token,"ru.yandex.music"));
                             finish(trace==null?"play_cancelled":"play_"+trace.result+":"+trace.detail);
@@ -84,10 +86,12 @@ final class NatroMusicBootstrap {
             try {
                 callback.writeToParcel(parcel,0);parcel.setDataPosition(0);
                 journal("acquire_started,"+MediaAutoResumeWifi.snapshot(context));
+                long acquisitionAt=SystemClock.elapsedRealtime();
                 client=context.getContentResolver().acquireUnstableContentProviderClient(Uri.parse("content://"+AUTHORITY));
+                long acquiredAt=SystemClock.elapsedRealtime();
                 if(!allowed()){finish("cancelled_after_acquire");return;}
                 if(client==null){finish("provider_unavailable");return;}
-                journal("acquired");
+                journal("acquired, acquisition_ms="+(acquiredAt-acquisitionAt));
                 // Provider acquisition includes cold Application startup. Start its short
                 // preparation budget only now; never extend the overall request/boot permit.
                 Bundle args=new Bundle();args.putLong("deadline",Math.min(deadline,SystemClock.elapsedRealtime()+15000));
@@ -95,11 +99,26 @@ final class NatroMusicBootstrap {
                 args.putBoolean("cold_boot_wave_v1",SystemClock.elapsedRealtime()<=120000);
                 args.putParcelable("callback",ResultReceiver.CREATOR.createFromParcel(parcel));
                 journal("prepare,"+MediaAutoResumeWifi.snapshot(context));
+                long callAt=SystemClock.elapsedRealtime();
                 Bundle response=client.call("prepare_v1",id,args);
                 if(response==null || !response.getBoolean("accepted"))finish("prepare_rejected");
-                else journal("prepare_accepted");
+                else journal("prepare_accepted, call_ms="+(SystemClock.elapsedRealtime()-callAt));
             }catch(RemoteException | RuntimeException e){finish("prepare_"+e.getClass().getSimpleName());}
             finally{parcel.recycle();if(client!=null)client.close();}
+        }
+        String remoteStage(Bundle data) {
+            String stage="remote_"+data.getString("stage");
+            // Same-kernel monotonic clocks; old Music versions omit these optional fields.
+            if(!data.containsKey("source_elapsed_ms"))return stage+", remote_timing=unavailable";
+            if(!data.containsKey("preparation_age_ms") || !data.containsKey("phase_ms"))
+                return stage+", remote_timing=invalid";
+            long now=SystemClock.elapsedRealtime(), source=data.getLong("source_elapsed_ms");
+            long age=data.getLong("preparation_age_ms"), phase=data.getLong("phase_ms");
+            if(source<started || source>now || now-source>60000 || age<0 || age>60000 || phase<0 || phase>60000)
+                return stage+", remote_timing=invalid";
+            return stage+", source_elapsed_ms="+source+", preparation_age_ms="+age
+                    +", phase_ms="+phase+", phase_scope=previous_reported_stage_or_request"
+                    +", callback_delay_ms="+(now-source);
         }
         void journal(String stage){DiagnosticJournal.infoAsync("music-bootstrap","request="+id+", attempt="+attempt+", elapsed_ms="+(SystemClock.elapsedRealtime()-started)+", stage="+stage);}
         synchronized void finish(String reason){if(!active)return;active=false;journal(reason);}

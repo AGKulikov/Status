@@ -249,7 +249,11 @@ public class SprutAuthenticationSocketTest {
         SprutAuthAttempt attempt = (SprutAuthAttempt) field(controller, "authAttempt");
         SprutCloudChallenge dialogue = (SprutCloudChallenge) field(controller, "authDialogue");
         CountDownLatch queued = new CountDownLatch(1);
-        set(attempt, "sink", (Consumer<String>) line -> { if (line.contains("stage=proof_queued")) queued.countDown(); });
+        List<String> phases = new java.util.concurrent.CopyOnWriteArrayList<>();
+        set(attempt, "sink", (Consumer<String>) line -> {
+            phases.add(line);
+            if (line.contains("stage=proof_queued")) queued.countDown();
+        });
         allowChallenge.countDown();
         assertTrue(queued.await(5, TimeUnit.SECONDS));
         assertEquals(0, attempt.proofs());
@@ -264,6 +268,32 @@ public class SprutAuthenticationSocketTest {
         worker.submit(() -> {}).get(3, TimeUnit.SECONDS);
         assertEquals(0, attempt.proofs());
         assertEquals(2, totalRequests.get());
+        assertFalse(phases.stream().anyMatch(line -> line.contains("stage=proof_priority")));
+    }
+
+    @Test public void controllerRecordsOneDerivationScopeAndCacheHitOnGuardRetry() throws Exception {
+        holdChallenge = true;
+        unsafeCount = 1;
+        CompletableFuture<String> result = authenticate();
+        SprutAuthAttempt attempt = (SprutAuthAttempt) field(controller, "authAttempt");
+        List<String> phases = new java.util.concurrent.CopyOnWriteArrayList<>();
+        set(attempt, "sink", (Consumer<String>) phases::add);
+        allowChallenge.countDown();
+        assertEquals("fixture-token", result.get(5, TimeUnit.SECONDS));
+        assertEquals(1, phases.stream().filter(line -> line.contains("stage=proof_priority")
+                && line.contains("phase=begin")).count());
+        assertEquals(1, phases.stream().filter(line -> line.contains("stage=proof_priority")
+                && line.contains("phase=end")).count());
+        assertTrue(phases.stream().anyMatch(line -> line.contains("stage=proof_key,")
+                && line.contains("key_cache_hit=true")));
+        assertTrue(phases.stream().anyMatch(line -> line.contains("stage=proof_derive_generate,")
+                && line.contains("thread_cpu_ms=") && line.contains("non_cpu_cause=unknown")));
+        assertTrue(phases.stream().anyMatch(line -> line.contains("controller_monitor_wait_ms=")));
+        assertTrue(phases.stream().anyMatch(line -> line.contains("stage=proof_monitor,")
+                && line.contains("phase=key_lookup")));
+        assertEquals(1, proofRequests.get());
+        assertFalse(phases.toString().contains(PASSWORD));
+        assertFalse(phases.toString().contains(EMAIL));
     }
 
     @Test public void closingAfterProofBeforeSendDiscardsItAndDoesNotRestart() throws Exception {

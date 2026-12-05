@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare Music7 from exact Music4: queue observations and one bounded authenticated coldboot grace before offline creation."""
+"""Prepare Music8 from exact Music4: queue observations and one bounded authenticated coldboot grace before offline creation."""
 import argparse
 import hashlib
 import json
@@ -35,18 +35,18 @@ def main():
         subprocess.run(['java','-cp',cp,'PatchMusicColdStart',str(before),str(after),str(a.bridge)],check=True)
         patches['classes3.dex']=after.read_bytes()
         patches['classes7.dex']=bridge
-        patches['AndroidManifest.xml']=identity(src.read('AndroidManifest.xml'),4,7)
+        patches['AndroidManifest.xml']=identity(src.read('AndroidManifest.xml'),4,8)
         changed={};unchanged=0
-        with zipfile.ZipFile(a.out/'Music-Natro7-UNSIGNED.apk','w') as dst:
+        with zipfile.ZipFile(a.out/'Music-Natro8-UNSIGNED.apk','w') as dst:
             for info in src.infolist():
                 if info.filename.startswith('META-INF/') and info.filename.endswith(('.RSA','.SF','.MF','.DSA','.EC')):continue
                 old=src.read(info);data=patches.get(info.filename,old)
                 if data!=old:changed[info.filename]=hashlib.sha256(data).hexdigest()
                 else:unchanged+=1
                 dst.writestr(info,data)
-    if set(changed)!=CHANGED:raise ValueError('Unexpected Music7 payload changes')
-    report={'previous_sha256':BASE,'previousVersionCode':24026525,'versionCode':24026528,
-            'versionName':'2026.10.2 #169gpr Natro 7','changed':changed,'unchanged_entries':unchanged,
+    if set(changed)!=CHANGED:raise ValueError('Unexpected Music8 payload changes')
+    report={'previous_sha256':BASE,'previousVersionCode':24026525,'versionCode':24026529,
+            'versionName':'2026.10.2 #169gpr Natro 8','changed':changed,'unchanged_entries':unchanged,
             'bridgeAbiVerified':True,'legacyHooksUnchanged':True,'nativeBodyRestorationVerified':True,
             'diagnosticHooks':{'classes5.dex':'native availability enum + committed queue result','classes6.dex':'completed online creation result'},
             'coldStartPolicyRestorationVerified':True,'coldStartPolicy':'one authenticated coldboot grace 5000ms max, only current VALIDATED network',

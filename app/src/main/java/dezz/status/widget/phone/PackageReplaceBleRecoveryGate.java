@@ -4,8 +4,10 @@ package dezz.status.widget.phone;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Gives the OEM Bluetooth stack a short cleanup window after an in-place APK replacement.
@@ -20,44 +22,135 @@ public final class PackageReplaceBleRecoveryGate {
     private static final long MAX_VALID_MARK_AGE_MS = 60_000L;
     private static final String PREFS = "phone_package_replace_recovery";
     private static final String KEY_MARK_ELAPSED = "markElapsed";
+    private static final String KEY_PACKAGE_UPDATED = "packageUpdated";
+    private static final String KEY_BOOT_COUNT = "bootCount";
     private static volatile long inProcessMarkElapsed = Long.MIN_VALUE;
+    private static final AtomicLong RECEIVER_MARK = new AtomicLong(Long.MIN_VALUE);
+    private static long resolvedReceiverMark = Long.MIN_VALUE;
     private static boolean packageChecked;
+    private static long packageUpdated = -1L;
+    private static int bootCount = -1;
+    private static boolean recentPackageReplacement;
+    private static boolean packageProbeFailed;
 
     private PackageReplaceBleRecoveryGate() {
     }
 
     /** Called directly at the {@code MY_PACKAGE_REPLACED} receiver boundary. */
-    public static synchronized void mark(@NonNull Context context) {
+    public static void mark(@NonNull Context context) {
         long now = SystemClock.elapsedRealtime();
         // The replacement broadcast can arrive after the new process already started.
         // Do not extend the early startup barrier with a delayed duplicate broadcast.
-        if (inProcessMarkElapsed != Long.MIN_VALUE && now >= inProcessMarkElapsed
-                && now - inProcessMarkElapsed <= MAX_VALID_MARK_AGE_MS) return;
-        inProcessMarkElapsed = now;
-        state(context).edit().putLong(KEY_MARK_ELAPSED, now).apply();
-        PhoneConnectionJournal.append("controller",
-                "package-replace BLE cleanup window armed for " + QUIET_MS + " ms");
+        for (;;) {
+            long pending = RECEIVER_MARK.get();
+            if (isRecentMark(inProcessMarkElapsed, now) || isRecentMark(pending, now)) return;
+            if (RECEIVER_MARK.compareAndSet(pending, now)) break;
+        }
+        // Receiver MAIN never waits on the worker monitor or calls PackageManager/Settings/prefs.
+        // Losing this RAM-only boundary before the phone worker runs safely loses reuse as well.
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.CLEANUP_BOUNDARY_RECEIVED,
+                now, QUIET_MS, 0L);
+    }
+
+    private static boolean isRecentMark(long mark, long now) {
+        return mark != Long.MIN_VALUE && now >= mark
+                && now - mark <= MAX_VALID_MARK_AGE_MS;
+    }
+
+    /** Called only from the serialized phone startup worker, never the receiver MAIN. */
+    private static void resolveMark(@NonNull Context context, long boundary) {
+        if (isRecentMark(inProcessMarkElapsed, boundary)) return;
+        long selected = boundary;
+        try {
+            SharedPreferences saved = state(context);
+            selected = selectMark(saved.getLong(KEY_MARK_ELAPSED, Long.MIN_VALUE),
+                    saved.getLong(KEY_PACKAGE_UPDATED, -1L), saved.getInt(KEY_BOOT_COUNT, -1),
+                    boundary, packageUpdated, bootCount);
+        } catch (RuntimeException unavailable) {
+            // An unreadable/missing checkpoint never grants an earlier BLE start.
+        }
+        inProcessMarkElapsed = selected;
+        try {
+            state(context).edit().putLong(KEY_MARK_ELAPSED, selected)
+                    .putLong(KEY_PACKAGE_UPDATED, packageUpdated)
+                    .putInt(KEY_BOOT_COUNT, bootCount).apply();
+        } catch (RuntimeException unavailable) {
+            // Keep the complete in-process barrier; the next process will safely wait again.
+        }
+        long now = SystemClock.elapsedRealtime();
+        try {
+            PhoneConnectionJournal.append("controller",
+                    "package-replace BLE cleanup window " + (selected == boundary ? "armed" : "inherited")
+                            + "; remaining_ms=" + remainingQuietMillis(selected, now)
+                            + ", original_window_ms=" + QUIET_MS
+                            + ", mark_age_ms=" + Math.max(0L, now - selected)
+                            + ", identity_known=" + (packageUpdated > 0L && bootCount >= 0));
+        } catch (RuntimeException unavailable) {
+            // The optional journal cannot reject an otherwise valid startup barrier.
+        }
+        AncsStartupDiagnostics.mark(selected == boundary
+                ? AncsStartupTrace.Event.CLEANUP_WINDOW_ARMED
+                : AncsStartupTrace.Event.CLEANUP_WINDOW_INHERITED,
+                -1L, remainingQuietMillis(selected, now), 0L);
     }
 
     /** Returns only a bounded same-kernel delay; stale marks can never freeze startup. */
     public static synchronized long remainingQuietMillis(@NonNull Context context) {
+        boolean firstProbe = !packageChecked;
+        readPackageIdentity(context);
+        long receiverBoundary = RECEIVER_MARK.get();
+        if (receiverBoundary != Long.MIN_VALUE && receiverBoundary != resolvedReceiverMark) {
+            resolveMark(context, receiverBoundary);
+            resolvedReceiverMark = receiverBoundary;
+        } else if (firstProbe && (recentPackageReplacement || packageProbeFailed)) {
+            resolveMark(context, SystemClock.elapsedRealtime());
+        }
+        return remainingQuietMillis(inProcessMarkElapsed, SystemClock.elapsedRealtime());
+    }
+
+    private static void readPackageIdentity(@NonNull Context context) {
         if (!packageChecked) {
             packageChecked = true;
             try {
                 android.content.pm.PackageInfo info = context.getPackageManager()
                         .getPackageInfo(context.getPackageName(), 0);
-                if (recentReplacement(info.firstInstallTime, info.lastUpdateTime,
-                        System.currentTimeMillis())) mark(context);
+                packageUpdated = info.lastUpdateTime;
+                packageProbeFailed = info.firstInstallTime <= 0L || packageUpdated <= 0L;
+                recentPackageReplacement = recentReplacement(info.firstInstallTime,
+                        info.lastUpdateTime, System.currentTimeMillis());
             } catch (android.content.pm.PackageManager.NameNotFoundException
                      | RuntimeException failure) {
-                PhoneConnectionJournal.append("controller", "package replacement probe failed: "
-                        + failure.getClass().getSimpleName());
+                packageProbeFailed = true;
+                try {
+                    PhoneConnectionJournal.append("controller", "package replacement probe failed: "
+                            + failure.getClass().getSimpleName());
+                } catch (RuntimeException unavailable) {
+                    // Keep the conservative full window even without its diagnostic sink.
+                }
+            }
+            try {
+                bootCount = Settings.Global.getInt(context.getContentResolver(),
+                        Settings.Global.BOOT_COUNT, -1);
+            } catch (RuntimeException unavailable) {
+                bootCount = -1;
             }
         }
-        long now = SystemClock.elapsedRealtime();
-        long persisted = state(context).getLong(KEY_MARK_ELAPSED, Long.MIN_VALUE);
-        return Math.max(remainingQuietMillis(persisted, now),
-                remainingQuietMillis(inProcessMarkElapsed, now));
+    }
+
+    /**
+     * A process killed while this gate is still closed cannot have started gated GATT work.
+     * Reuse only that unfinished window for the exact same installation and kernel boot.
+     * An expired window may have admitted a GATT owner, so a new process gets the full cleanup.
+     * Legacy, restored, missing or unreadable identity is deliberately not proof for reuse.
+     */
+    static long selectMark(long savedMark, long savedPackage, int savedBoot,
+                           long now, long currentPackage, int currentBoot) {
+        if (currentPackage <= 0L || currentBoot < 0
+                || savedPackage != currentPackage || savedBoot != currentBoot
+                || savedMark < 0L || now < savedMark || now - savedMark >= QUIET_MS) {
+            return now;
+        }
+        return savedMark;
     }
 
     static boolean recentReplacement(long firstInstall, long updated, long now) {

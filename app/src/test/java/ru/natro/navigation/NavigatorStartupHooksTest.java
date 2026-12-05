@@ -30,6 +30,7 @@ public class NavigatorStartupHooksTest {
             ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(400));NavigatorStartupHooks.mapThrow();
             String record=trace.finish(SystemClock.elapsedRealtime(),SystemClock.uptimeMillis(),"bridge_connected");
             assertTrue(record,record.contains("spans=2:0:1000|2:100:700|3:1000:1400"));
+            assertTrue("main hooks provide CPU instead of unknown",record.matches(".*;cpu=[0-9]+\\|[0-9]+\\|[0-9]+;.*"));
             assertSame(trace,field.get(null));
         } finally {field.set(null,previous);}
     }

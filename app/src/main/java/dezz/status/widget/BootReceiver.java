@@ -21,6 +21,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.concurrent.ArrayBlockingQueue;
@@ -37,6 +38,8 @@ import dezz.status.widget.launcher.MediaAutoResumeController;
 import dezz.status.widget.shade.SystemShadeService;
 import dezz.status.widget.phone.PackageReplaceBleRecoveryGate;
 import dezz.status.widget.phone.PhoneConnectionJournal;
+import dezz.status.widget.phone.AncsStartupDiagnostics;
+import dezz.status.widget.phone.AncsStartupTrace;
 
 public class BootReceiver extends BroadcastReceiver {
     private static final String TAG = "BootReceiver";
@@ -71,6 +74,8 @@ public class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        final long receivedAt = SystemClock.elapsedRealtime();
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.RECEIVER_QUEUED);
         Context app = context.getApplicationContext();
         if (app == null) app = context;
         Context receiverContext = app;
@@ -81,6 +86,7 @@ public class BootReceiver extends BroadcastReceiver {
         String receivedAction = received == null || received.getAction() == null
                 ? "" : received.getAction();
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(receivedAction)) {
+            AncsStartupDiagnostics.mark(AncsStartupTrace.Event.PACKAGE_REPLACED_RECEIVED);
             // Record this before admitting the new foreground host. The UI may appear immediately,
             // while only its BLE/GATT transport waits for the killed process registration to drain.
             PackageReplaceBleRecoveryGate.mark(receiverContext);
@@ -95,12 +101,16 @@ public class BootReceiver extends BroadcastReceiver {
         try {
             STARTUP_LANE.execute(() -> {
                 try {
+                    AncsStartupDiagnostics.mark(AncsStartupTrace.Event.RECEIVER_RUNNING,
+                            receivedAt, 0L, 0L);
                     handleReceive(receiverContext, received);
                 } finally {
                     pending.finish();
                 }
             });
         } catch (RejectedExecutionException rejected) {
+            AncsStartupDiagnostics.mark(AncsStartupTrace.Event.RECEIVER_REJECTED,
+                    receivedAt, 0L, 0L);
             // Never run coordinator commits on BroadcastReceiver's main thread as an overflow
             // fallback. Completing the token avoids an ANR; the action in logcat makes a rare
             // saturated boot burst diagnosable, while coordinator alarms retain durable phases.
@@ -130,6 +140,8 @@ public class BootReceiver extends BroadcastReceiver {
             boolean completed = false;
             try {
                 if (phase == StartupWorkCoordinator.PHASE_INTEGRATION_HOST) {
+                    AncsStartupDiagnostics.mark(AncsStartupTrace.Event.HOST_PHASE_RECEIVED,
+                            -1L, 0L, generation);
                     StartupPerformanceTrace.mark("host_phase_received");
                     StartupWorkCoordinator.openInitializationBarrierForHost(
                             context, generation);

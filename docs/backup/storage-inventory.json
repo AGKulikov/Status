@@ -277,7 +277,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "e5ac0e84e7360aed25d5f6a28694b045335424e9d311fc9181a5807aa3881ceb",
+      "sha256": "bd9dbc0b78f480f65b2650befed09da76ad99c78c9c8b694ffc3f1e3e9512563",
       "access_kinds": [
         "files"
       ]
@@ -334,7 +334,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/StatusWidgetApplication.java": {
-      "sha256": "01d846d5acca9d6f4d639cda6787fbece0d457150d413cff8ea70a41809c8621",
+      "sha256": "7bee5274e37db2732b745708306a91ec0ce28db756eeb8b3811ab57a26f46f5f",
       "access_kinds": [
         "files"
       ]
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "299af51e80f3963cc0f62de890f89d11ecfe54951ad392b96051de5cf145f643",
+      "sha256": "a673ef8500a911b7547aa139c34867d9b75299cf010804e4484fea10c3bdc8fa",
       "access_kinds": [
         "files"
       ]
@@ -462,7 +462,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java": {
-      "sha256": "17ceb4e0e719eff45561f84d01a81b6f3c85ae0dcf7d8ee1e44073e45da1cd18",
+      "sha256": "c112bf5b7994fda5e21c17271f277b83c02b7d3ffbba096395166ee3c3c358c2",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "14543c2c2c11550e2576b87ee1eae896d85c106df270c9e13329fbb99ac20969",
+      "sha256": "4cb439a7d59d5ba7d73ff0cd165577d0c705ce24a961eee84fb69a381bdf23b4",
       "access_kinds": [
         "files"
       ]
@@ -510,7 +510,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/launcher/MediaAutoResumeController.java": {
-      "sha256": "8f00109d104ccf1b8517694dbdbb6a5c5f08a6cc49c098c82fdb8ce87c63eb01",
+      "sha256": "da219db10761258bc9b2643b9e09fab7cef1040866ffe61573ea55dc09a396a5",
       "access_kinds": [
         "preferences"
       ]
@@ -590,7 +590,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PackageReplaceBleRecoveryGate.java": {
-      "sha256": "f3def613fe11a1e7ce21416c9c4f062b1d446f6affaa37952d01f384af9c319d",
+      "sha256": "2cafa2c4236431ecc1e328dcff93320bf7e26bbea22004b0c8d08f2b17a398df",
       "access_kinds": [
         "preferences"
       ]
@@ -602,7 +602,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java": {
-      "sha256": "77e6e445a85e8a852dcfce2533d8e23b990b6abb878af634dc5b6d6e928d6ce9",
+      "sha256": "8a5ff69db6da6877008acdf78c6a9000a32188020aef397d94bc695fc9386571",
       "access_kinds": [
         "files"
       ]

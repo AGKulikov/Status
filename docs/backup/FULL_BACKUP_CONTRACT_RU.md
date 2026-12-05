@@ -1494,3 +1494,37 @@ owners обновлены; полный Android CI и физический archi
 
 Итог369: CI47396753156 подтвердил66migrationtests; inventory101/2reviewedowners,
 новыхroots/defaults нет. Физический archive/power-loss/restore FIELD OPEN.
+
+
+### 05.12.2026 — кандидат3.7.0: runtime checkpoint, startup history и граница403
+
+Root рассматривает diff8существующих storage owners: StatusWidgetApplication,
+PhoneConnectorSettingsActivity, BackupDefaultsMigration, DiagnosticBundle,
+DiagnosticJournal, MediaAutoResumeController, PackageReplaceBleRecoveryGate и
+PhoneConnectionJournal. Fingerprints обновляются только после финального diff.
+
+Defaults335…402→403 при прежних типах, materialize и explicit/effective/unknown
+правилах; same403 не создаёт absentXML,334/404 и schema mismatch отклоняются.
+Новых user settings/defaults и storage roots нет. PackageReplaceBleRecoveryGate
+добавляет packageUpdated(long)/bootCount(int) в прежнийDE
+phone_package_replace_recovery; неизвестная identity не разрешает reuse.
+BackupStorage уже переносит это namespace в restored-history и удаляет из
+активных prefs, поэтому импорт не активирует старый cooldown. Receiverboundary
+вRAM; PM/Settings/preferences выполняются на существующем worker.
+
+Новые phone-connection-startup.log и transient.next находятся в прежней
+files/diagnostics группе с архивнойполитикой, не выполняются послеrestore.
+Только ужеотфильтрованные строки,4sessions×256records за120с; запись coalesced,
+предыдущие данные читаются фоновойзаписью/экспортом. Clear generation защищает
+живойэкспорт, pre-rename stale discard и немедленное продолжение сброса;
+очистка диска асинхронна, гибель до ack не гарантирует durable clear.
+TXT/ZIP/manifest включают историю и счётчикипропусков/ошибок/pending. Updater
+добавлен в существующий operations.log без изменения privacy/opt-in/rotation.
+
+Остальные изменённые owners добавляют только timing/provenance вызовы, форматы
+пользовательских настроек и backup adapters прежние. Полный restore/powerloss
+наKX11 остаётся OPEN; inventory и локальный actualarchive replay не заменяютFIELD.
+
+Финальныйdiff8owners рассмотрен; fingerprint101owners обновлён без новых/удалённых.
+Root actual archive/auth/path/JSON/restore-interruption replay и releaseversion tests:
+2/2 PASS, без skips. Новая403 Android migration проверяется полнымCI.

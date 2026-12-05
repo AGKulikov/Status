@@ -4,6 +4,32 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class NavigatorStartupSpansTest {
+    @Test public void inclusiveCpuDoesNotConfuseMainThreadWithWorkerOrInventWaitingCause() {
+        NavigatorStartupSpans spans=new NavigatorStartupSpans();
+        spans.begin(0,100,1000);spans.begin(1,200,1010);
+        spans.end(1,2000,false,1110);spans.end(0,5000,false,1200);
+        spans.begin(2,5100,1200);spans.end(2,9000,true,1400);
+        assertEquals("200|100|200",spans.cpuWire(9000));
+        assertEquals("-1|100|-1",spans.cpuWire(4999));
+        spans.begin(0,10000,2000);spans.end(0,11000,false,2100);
+        assertEquals("200|100|200",spans.cpuWire(12000));
+    }
+    @Test public void unavailableRegressingAndImpossibleCpuRetainValidWallInterval() {
+        NavigatorStartupSpans spans=new NavigatorStartupSpans();
+        spans.begin(0,100);spans.end(0,200,false,10);
+        spans.begin(1,100,1000);spans.end(1,200,false,900);
+        spans.begin(2,100,1000);spans.end(2,200,false,1200);
+        assertEquals("-1|-1|-1",spans.cpuWire(200));
+        assertEquals("2:100:200|2:100:200|2:100:200",spans.wire(200));
+    }
+    @Test public void recursiveCpuClosesOnOuterReturnAndZeroIsMeasuredNotUnknown() {
+        NavigatorStartupSpans spans=new NavigatorStartupSpans();
+        spans.begin(0,100,1000);spans.begin(0,150,1020);spans.end(0,200,false,1050);
+        assertEquals("-1|-1|-1",spans.cpuWire(200));
+        spans.end(0,300,false,1100);
+        spans.begin(1,100,1000);spans.end(1,200,false,1000);
+        assertEquals("100|0|-1",spans.cpuWire(300));
+    }
     @Test public void firstInclusiveCallsKeepNestedNativeDurationAndOriginalFailure() {
         NavigatorStartupSpans spans=new NavigatorStartupSpans();
         assertEquals("0:0:0|0:0:0|0:0:0",spans.wire(0));

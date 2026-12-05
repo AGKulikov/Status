@@ -11,7 +11,7 @@ public class NavigatorStartupMilestoneBudgetTest {
         long start=1_000_000_000_000_000L;
         NavigatorStartupTrace trace=new NavigatorStartupTrace(start,"main",Integer.MAX_VALUE);
         for(int slot=0;slot<3;slot++) {
-            trace.span(start+10000,slot,0);trace.span(start+19998,slot,1);
+            trace.span(start+10000,slot,0,1);trace.span(start+19998,slot,1,9999);
         }
         String name="a"+new String(new char[191]).replace('\0','b');
         List<String> records=new ArrayList<>();
@@ -21,16 +21,17 @@ public class NavigatorStartupMilestoneBudgetTest {
         }
         for(String phase:new String[]{"activity_enter","activity_constructed","main_checkpoint"}) {
             String record=trace.marker(start+19999,start+19999,phase,name);
-            assertNotNull(phase,record);assertTrue(record.length()<=512);records.add(record);
+            assertNotNull(phase,record);assertTrue(record.length()<=576);records.add(record);
         }
         StackTraceElement[] stack=new StackTraceElement[32];
         for(int i=0;i<32;i++)stack[i]=new StackTraceElement(name,"load",null,Integer.MAX_VALUE);
-        for(int i=0;i<5;i++) {
-            String record=trace.sample(start+19999,start+19999,stack);
-            assertNotNull(record);assertTrue(record.length()<=1900);records.add(record);
-        }
+        String sample=trace.sample(start+19999,start+19999,stack);
+        assertNotNull(sample);assertTrue(sample.length()<=1900);records.add(sample);
+        assertTrue(sample.contains("cpu=9998|9998|9998"));
+        assertTrue(sample.contains("sample=5;"));
+        for(int i=0;i<4;i++) assertNull(trace.sample(start+19999,start+19999,stack));
         String terminal=trace.finish(start+20000,start+20000,"watch_complete");
-        assertNotNull(terminal);assertTrue(terminal.length()<=512);records.add(terminal);
+        assertNotNull(terminal);assertTrue(terminal.length()<=576);records.add(terminal);
         int bytes=records.stream().mapToInt(String::length).sum();
         assertTrue("unique "+bytes,bytes<=12*1024);
         assertTrue("two replay worst case",3*bytes<=36*1024);
@@ -90,7 +91,7 @@ public class NavigatorStartupMilestoneBudgetTest {
             }
         }
         String terminal=trace.finish(start+20000,start+20000,"watch_complete");
-        assertNotNull(terminal);assertTrue("terminal reserve",terminal.length()<=512);
+        assertNotNull(terminal);assertTrue("terminal reserve",terminal.length()<=576);
         assertEquals(providerDrops,counter(terminal,"provider_dropped"));
         assertEquals(allDrops,counter(terminal,"dropped"));
         retained.add(terminal);
@@ -128,7 +129,7 @@ public class NavigatorStartupMilestoneBudgetTest {
         String terminal=trace.finish(5,5,"bridge_connected");
         assertEquals(999999,counter(terminal,"provider_dropped"));
         assertEquals(999999,counter(terminal,"dropped"));
-        assertTrue(terminal.length()<=512);
+        assertTrue(terminal.length()<=576);
     }
 
     private static int counter(String line,String key) {

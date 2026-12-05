@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [05.12.2026 — причины задержек и кандидат3.7.0](diagnostics/STARTUP_FIXES_3_7_0_2026_12_05_RU.md): повторный ANCS cooldown, lazy Music lookup, приоритет Sprut KDF и измерение Nav; FIELD ускорения открыт.
+
 - [05.12.2026 — FIELD3.6.9](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md): warmANCS безreboot,2coldONLINE Music,3SprutONLINE, Navformat2 принят; recoveryветки не испытаны, coldstartup~17с.
 
 - [04.12.2026 — FIELD3.6.8 и исправление вывода об ANCS](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md): post-update GATT133 без READY, два успешных coldboot, Music applied OFFLINE; [работа3.6.9](tasks/2026-12-04-improvements-369.md).

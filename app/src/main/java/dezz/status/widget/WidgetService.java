@@ -143,6 +143,8 @@ import dezz.status.widget.shade.SystemShadeService;
 import dezz.status.widget.phone.PhoneAppIconStore;
 import dezz.status.widget.phone.PhoneBluetoothIndicatorPolicy;
 import dezz.status.widget.phone.PhoneConnectorController;
+import dezz.status.widget.phone.AncsStartupDiagnostics;
+import dezz.status.widget.phone.AncsStartupTrace;
 import dezz.status.widget.phone.PhoneLowBatteryAlertPolicy;
 import dezz.status.widget.phone.PhoneNotificationAutomation;
 import dezz.status.widget.phone.PhoneNotificationDeferralPolicy;
@@ -1195,6 +1197,7 @@ public class WidgetService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.SERVICE_CREATED);
         destroyed = false;
 
         // startForegroundService() gives us only a few seconds. Promote immediately, before
@@ -1202,6 +1205,7 @@ public class WidgetService extends Service {
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, createNotification());
         StartupPerformanceTrace.mark("widget_foreground_promoted");
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.FOREGROUND_PROMOTED);
         NavigationHudEndpointService.startOptionalHudSpeedBootstrap(this);
 
     }
@@ -1212,6 +1216,7 @@ public class WidgetService extends Service {
      */
     private void initializeRuntime() {
         if (runtimeInitialized || destroyed) return;
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.RUNTIME_ADMITTED);
         runtimeInitialized = true;
         startupStateOwnerToken = STARTUP_STATE_OWNER.incrementAndGet();
 
@@ -1647,6 +1652,7 @@ public class WidgetService extends Service {
         @NonNull final Runnable publication;
         @NonNull final Runnable cleanup;
         private boolean published;
+        long publicationQueuedAtElapsed = -1L;
 
         PreparedInitialIntegrationStage(int stage, @NonNull String name, boolean succeeded,
                                         @NonNull Runnable publication,
@@ -1720,8 +1726,13 @@ public class WidgetService extends Service {
     private void submitInitialIntegrationWorkerStage(int stage) {
         initialIntegrationWorkerInFlight = true;
         final long ownerToken = startupStateOwnerToken;
+        final long queuedAt = SystemClock.elapsedRealtime();
+        if (stage == 1) AncsStartupDiagnostics.mark(AncsStartupTrace.Event.PHONE_STAGE_QUEUED,
+                queuedAt, 0L, ownerToken);
         try {
             startupStateWorker.execute(() -> {
+                if (stage == 1) AncsStartupDiagnostics.mark(
+                        AncsStartupTrace.Event.PHONE_STAGE_RUNNING, queuedAt, 0L, ownerToken);
                 PreparedInitialIntegrationStage workerResult;
                 try {
                     workerResult = prepareInitialIntegrationWorkerStage(stage);
@@ -1732,6 +1743,8 @@ public class WidgetService extends Service {
                             stage, "integration stage " + stage, failure);
                 }
                 final PreparedInitialIntegrationStage prepared = workerResult;
+                if (stage == 1) AncsStartupDiagnostics.mark(
+                        AncsStartupTrace.Event.PHONE_STAGE_PREPARED, -1L, 0L, ownerToken);
                 if (!ownsStartupState(ownerToken)) {
                     discardPreparedInitialIntegrationStage(prepared);
                     return;
@@ -1748,6 +1761,7 @@ public class WidgetService extends Service {
                     }
                     return;
                 }
+                prepared.publicationQueuedAtElapsed = SystemClock.elapsedRealtime();
                 mainHandler.post(() -> completeInitialIntegrationWorkerStage(
                         ownerToken, stage, prepared));
             });
@@ -1787,8 +1801,14 @@ public class WidgetService extends Service {
             }
             return;
         }
+        if (stage == 1) AncsStartupDiagnostics.mark(
+                AncsStartupTrace.Event.PHONE_STAGE_PUBLICATION_RUNNING,
+                prepared.publicationQueuedAtElapsed, 0L, ownerToken);
         boolean stageSucceeded = prepared.succeeded
                 && runIntegrationStep(prepared.name + " publication", prepared::publish);
+        if (stage == 1 && stageSucceeded) AncsStartupDiagnostics.mark(
+                AncsStartupTrace.Event.PHONE_STAGE_PUBLISHED,
+                -1L, 0L, ownerToken);
         if (!stageSucceeded) discardPreparedInitialIntegrationStage(prepared);
         advanceInitialIntegrationStage(stageSucceeded);
     }
@@ -2178,8 +2198,13 @@ public class WidgetService extends Service {
         startupStateBarrierInFlight = true;
         initialIntegrationStage = 1;
         final long ownerToken = startupStateOwnerToken;
+        final long queuedAt = SystemClock.elapsedRealtime();
+        AncsStartupDiagnostics.mark(AncsStartupTrace.Event.FRESHNESS_QUEUED,
+                queuedAt, 0L, ownerToken);
         try {
             startupStateWorker.execute(() -> {
+                AncsStartupDiagnostics.mark(AncsStartupTrace.Event.FRESHNESS_RUNNING,
+                        queuedAt, 0L, ownerToken);
                 List<HaBrickConfig> loadedMainBricks = Collections.emptyList();
                 String loadedMainJson = "[]";
                 try {
@@ -2199,12 +2224,17 @@ public class WidgetService extends Service {
                 List<HaBrickConfig> immutableMainBricks = Collections.unmodifiableList(
                         new ArrayList<>(loadedMainBricks));
                 String immutableMainJson = loadedMainJson;
+                final long completionQueuedAt = SystemClock.elapsedRealtime();
+                AncsStartupDiagnostics.mark(AncsStartupTrace.Event.FRESHNESS_WORK_FINISHED,
+                        -1L, 0L, ownerToken);
                 mainHandler.post(() -> {
                     startupStateBarrierInFlight = false;
                     if (destroyed || !initialIntegrationStartupInProgress) return;
                     configuredMainBricks = immutableMainBricks;
                     configuredMainBricksJson = immutableMainJson;
                     StartupPerformanceTrace.mark("cached_state_ready");
+                    AncsStartupDiagnostics.mark(AncsStartupTrace.Event.FRESHNESS_COMPLETION,
+                            completionQueuedAt, 0L, ownerToken);
                     if (automaticRuntimeParked || automaticLifecycleQuiet) return;
                     mainHandler.post(initialIntegrationStageRunner);
                 });

@@ -13,6 +13,49 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28,application=Application.class)
 public class BackupDefaultsMigrationTest {
+    @Test public void restores369AndOlderDefaultsOn370WithoutMutatingRejectedSnapshots() throws Exception {
+        Map<String,Object> defaults = new LinkedHashMap<>();
+        defaults.put("missing-old-default", 7);
+        defaults.put("explicit-user-choice", false);
+        for (int source = 208021335; source <= 208021402; source++) {
+            JSONObject metadata = new JSONObject().put("sourceVersionCode", source)
+                    .put("defaultsSchema", source).put("declaredMainDefaults", BackupPreferencesXml.encode(defaults));
+            File snapshot = new File(RuntimeEnvironment.getApplication().getCacheDir(), "370-" + source);
+            File main = BackupFiles.child(snapshot, "de_prefs/example_preferences.xml");
+            Map<String,Object> expected = new LinkedHashMap<>();
+            expected.put("explicit-user-choice", true);
+            expected.put("unknown-key", "preserved");
+            expected.put("unknown-long", Long.MAX_VALUE);
+            BackupPreferencesXml.write(main, expected);
+            BackupDefaultsMigration.materialize(snapshot, "example", metadata, 208021403);
+            expected.put("missing-old-default", 7);
+            assertEquals("source " + source, expected, BackupPreferencesXml.read(main));
+        }
+        JSONObject sameMetadata = new JSONObject().put("sourceVersionCode", 208021403)
+                .put("defaultsSchema", 208021403).put("declaredMainDefaults", BackupPreferencesXml.encode(defaults));
+        File sameSnapshot = new File(RuntimeEnvironment.getApplication().getCacheDir(), "370-same");
+        File sameMain = BackupFiles.child(sameSnapshot, "de_prefs/example_preferences.xml");
+        BackupDefaultsMigration.materialize(sameSnapshot, "example", sameMetadata, 208021403);
+        assertFalse("same version must not create an absent XML", sameMain.exists());
+        File invalidSnapshot = new File(RuntimeEnvironment.getApplication().getCacheDir(), "370-rejected");
+        File invalidMain = BackupFiles.child(invalidSnapshot, "de_prefs/example_preferences.xml");
+        Map<String,Object> unchanged = Collections.singletonMap("keep", Long.MAX_VALUE);
+        BackupPreferencesXml.write(invalidMain, unchanged);
+        byte[] before = java.nio.file.Files.readAllBytes(invalidMain.toPath());
+        for (int source : new int[]{208021334, 208021404}) {
+            JSONObject metadata = new JSONObject().put("sourceVersionCode", source)
+                    .put("defaultsSchema", source).put("declaredMainDefaults", BackupPreferencesXml.encode(defaults));
+            try { BackupDefaultsMigration.materialize(invalidSnapshot, "example", metadata, 208021403); fail(); }
+            catch (IOException expected) { }
+            assertArrayEquals(before, java.nio.file.Files.readAllBytes(invalidMain.toPath()));
+        }
+        JSONObject mismatch = new JSONObject().put("sourceVersionCode", 208021400)
+                .put("defaultsSchema", 208021399).put("declaredMainDefaults", BackupPreferencesXml.encode(defaults));
+        try { BackupDefaultsMigration.materialize(invalidSnapshot, "example", mismatch, 208021403); fail(); }
+        catch (IOException expected) { }
+        assertArrayEquals(before, java.nio.file.Files.readAllBytes(invalidMain.toPath()));
+    }
+
     @Test public void restores368AndOlderDefaultsOn369WithoutMutatingRejectedSnapshots() throws Exception {
         Map<String,Object> defaults = new LinkedHashMap<>();
         defaults.put("missing-old-default", 7);

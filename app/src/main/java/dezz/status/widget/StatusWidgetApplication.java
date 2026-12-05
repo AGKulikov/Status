@@ -62,7 +62,11 @@ public class StatusWidgetApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        final long applicationEnteredAt = android.os.SystemClock.elapsedRealtime();
         if (!dezz.status.widget.backup.BackupMaintenance.prepareApplication(this)) return;
+        if (!AppProcessPolicy.isHudProcess()) {
+            dezz.status.widget.phone.AncsStartupDiagnostics.processCreated(applicationEnteredAt);
+        }
         runtimeStartupAllowed = true;
         hudProcess = AppProcessPolicy.isHudProcess();
         StartupPerformanceTrace.beginProcess(AppProcessPolicy.currentProcessLabel());

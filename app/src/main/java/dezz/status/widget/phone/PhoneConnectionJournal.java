@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
@@ -73,6 +75,21 @@ public final class PhoneConnectionJournal {
     private static final JournalWriteQueue WRITE_QUEUE = new JournalWriteQueue(
             MAX_LINES, WRITER::execute, PhoneConnectionJournal::writeOperations);
     private static final PhoneIncidentBuffer INCIDENTS = new PhoneIncidentBuffer();
+    private static final PhoneStartupHistory STARTUP = new PhoneStartupHistory(SESSION, SystemClock.elapsedRealtime());
+    private static final ScheduledExecutorService STARTUP_WRITER = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "NatroPhoneStartup");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static boolean startupWriteScheduled;
+    private static long startupRevision, startupWrittenRevision;
+    private static final AtomicLong startupWriteFailures = new AtomicLong();
+    private static final AtomicLong startupReadFailures = new AtomicLong();
+    private static final AtomicLong startupPartialTailBytes = new AtomicLong();
+    private static final AtomicLong startupInvalidRecords = new AtomicLong();
+    private static final AtomicLong startupReadEvictions = new AtomicLong();
+    private static final AtomicLong startupStaleWrites = new AtomicLong();
+    private static final AtomicLong startupSessionRotations = new AtomicLong();
     private static final ExecutorService INCIDENT_WRITER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "NatroPhoneIncident");
         thread.setDaemon(true);
@@ -121,6 +138,7 @@ public final class PhoneConnectionJournal {
             + ", merge_duplicate_records_observed=" + mergeDuplicateRecords.get()
             + ", merge_conflicting_records_observed=" + mergeConflictingRecords.get()
             + ", " + incidentWriterState()
+            + ", " + startupWriterState()
             + ", controller={" + AncsControllerDiagnostics.processState() + "}"
             + ", delivery={" + PhoneDeliveryDiagnostics.qualityState() + "}"
             + ", export_source=merged_memory_and_disk, limit_lines=" + MAX_LINES; }
@@ -141,19 +159,26 @@ public final class PhoneConnectionJournal {
         if (opened) append("session", "новый процесс Natro; Android=" + Build.VERSION.SDK_INT
                 + "; version=" + BuildConfig.VERSION_NAME + "; versionCode=" + BuildConfig.VERSION_CODE
                 + "; журнал сохраняет каждую смену reducer/effect");
+        // Early application/receiver milestones may precede initialize and have no disk context.
+        scheduleStartupWrite();
     }
 
     public static void append(@NonNull String component, @NonNull String message) {
+        long elapsedMs = SystemClock.elapsedRealtime();
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
                 .format(new Date());
         String line = time + "  [s=" + SESSION + " #" + SEQUENCE.incrementAndGet()
-                + " elapsed_ms=" + SystemClock.elapsedRealtime() + "]  [" + sanitize(component) + "]  " + sanitize(message);
+                + " elapsed_ms=" + elapsedMs + "]  [" + sanitize(component) + "]  " + sanitize(message);
+        boolean startupChanged;
         synchronized (LOCK) {
             addLocked(line);
             revision++;
+            startupChanged = STARTUP.add(component, line, elapsedMs);
+            if (startupChanged) startupRevision++;
             // Enqueue atomically with the memory update and clear marker; no file IO here.
             WRITE_QUEUE.append(line);
         }
+        if (startupChanged) scheduleStartupWrite();
         // Share only already-filtered connection states, never raw notification/protocol content.
         dezz.status.widget.diagnostics.CausalDiagnostics.observe("phone-state", "component=" + sanitize(component) + ", " + sanitize(message));
     }
@@ -206,11 +231,216 @@ public final class PhoneConnectionJournal {
             historyClearedInProcess = true;
             clearGeneration++;
             INCIDENTS.clear();
+            STARTUP.clear();
+            startupRevision++;
             incidentRevision++;
             revision++;
             WRITE_QUEUE.resetAndAppend(line);
         }
         scheduleIncidentWrite();
+        scheduleStartupWrite();
+    }
+
+    /** Separate early-process evidence survives the ordinary 1,600-line rolling tail. */
+    @NonNull public static String startupText() {
+        boolean ignoreDisk;
+        long readingGeneration;
+        PhoneStartupHistory.Snapshot live;
+        synchronized (LOCK) {
+            ignoreDisk = historyClearedInProcess;
+            readingGeneration = clearGeneration;
+            live = STARTUP.snapshot();
+        }
+        List<PhoneStartupHistory.Snapshot> saved = ignoreDisk ? new ArrayList<>() : readStartupFile();
+        synchronized (LOCK) {
+            if (readingGeneration != clearGeneration) {
+                saved.clear();
+                live = STARTUP.snapshot();
+            }
+        }
+        List<PhoneStartupHistory.Snapshot> merged = PhoneStartupHistory.merge(saved, live);
+        StringBuilder text = new StringBuilder("ANCS startup context; bounded historical samples, not a complete event stream.\n")
+                .append("Last 4 process sessions; first 64 + last 128 + reserved 64 session/ancs-startup milestones within first 120000 ms.\n")
+                .append("Older sessions rotate; pre-3.7.0 history cannot be reconstructed. Missing events and physical effects remain unknown.\n")
+                .append("Pending snapshots may lose up to the coalescing interval or more on blocked/failed storage; process clocks differ across reboots.\n")
+                .append("Clear is asynchronous: startup_pending=true does not acknowledge durable deletion; process death before completion may leave older disk history.\n")
+                .append(startupWriterState()).append('\n');
+        for (PhoneStartupHistory.Snapshot snapshot : merged) {
+            text.append("\nBEGIN startup_session=").append(snapshot.session)
+                    .append(" started_elapsed_ms=").append(snapshot.startedMs)
+                    .append(" last_observed_elapsed_ms=").append(snapshot.lastMs)
+                    .append(" observed=").append(snapshot.observed)
+                    .append(" retained=").append(snapshot.lines.size())
+                    .append(" omitted_middle=").append(snapshot.omitted())
+                    .append(" milestone_evicted=").append(snapshot.milestoneEvictions)
+                    .append(" window_closed=").append(snapshot.closed)
+                    .append(" cleared_in_process=").append(snapshot.cleared).append('\n');
+            for (String line : snapshot.lines) text.append(line).append('\n');
+            text.append("END startup_session=").append(snapshot.session).append('\n');
+        }
+        return text.toString();
+    }
+
+    private static String startupWriterState() {
+        synchronized (LOCK) {
+            PhoneStartupHistory.Snapshot live = STARTUP.snapshot();
+            return "startup_pending=" + (startupRevision != startupWrittenRevision)
+                    + ", startup_writer_scheduled=" + startupWriteScheduled
+                    + ", startup_write_failures=" + startupWriteFailures.get()
+                    + ", startup_read_failures=" + startupReadFailures.get()
+                    + ", startup_partial_tail_bytes_observed=" + startupPartialTailBytes.get()
+                    + ", startup_invalid_records_observed=" + startupInvalidRecords.get()
+                    + ", startup_read_evictions_observed=" + startupReadEvictions.get()
+                    + ", startup_stale_writes_discarded=" + startupStaleWrites.get()
+                    + ", startup_sessions_rotated_current_process=" + startupSessionRotations.get()
+                    + ", startup_current_omitted=" + live.omitted()
+                    + ", startup_coalesce_ms=1000, startup_max_sessions=4, startup_max_lines_per_session=256";
+        }
+    }
+
+    private static void scheduleStartupWrite() {
+        scheduleStartupWrite(1_000);
+    }
+
+    private static void scheduleStartupWrite(long delayMs) {
+        synchronized (LOCK) {
+            if (startupWriteScheduled || startupRevision == startupWrittenRevision) return;
+            startupWriteScheduled = true;
+        }
+        try { STARTUP_WRITER.schedule(PhoneConnectionJournal::drainStartup, delayMs, TimeUnit.MILLISECONDS); }
+        catch (RuntimeException unavailable) {
+            startupWriteFailures.incrementAndGet();
+            synchronized (LOCK) { startupWriteScheduled = false; }
+        }
+    }
+
+    /** One coalesced snapshot per interval, no queued task or file write for each BLE callback. */
+    private static void drainStartup() {
+        long writingRevision;
+        long writingGeneration;
+        boolean ignoreDisk;
+        PhoneStartupHistory.Snapshot live;
+        synchronized (LOCK) {
+            writingRevision = startupRevision;
+            writingGeneration = clearGeneration;
+            ignoreDisk = historyClearedInProcess;
+            live = STARTUP.snapshot();
+        }
+        boolean saved = false;
+        try {
+            List<PhoneStartupHistory.Snapshot> old = ignoreDisk ? new ArrayList<>() : readStartupFile();
+            List<PhoneStartupHistory.Snapshot> merged = PhoneStartupHistory.merge(old, live);
+            saved = writeStartupFile(merged, writingGeneration);
+            if (saved) {
+                java.util.HashSet<String> sessionIds = new java.util.HashSet<>();
+                for (PhoneStartupHistory.Snapshot snapshot : old) sessionIds.add(snapshot.session);
+                sessionIds.add(live.session);
+                startupSessionRotations.addAndGet(Math.max(0, sessionIds.size() - merged.size()));
+            }
+        } catch (RuntimeException unavailable) { startupWriteFailures.incrementAndGet(); }
+        boolean changed;
+        boolean clearedWhileWriting;
+        synchronized (LOCK) {
+            if (saved) startupWrittenRevision = writingRevision;
+            startupWriteScheduled = false;
+            changed = writingRevision != startupRevision;
+            clearedWhileWriting = writingGeneration != clearGeneration;
+        }
+        // A failed disk does not spin forever; the next new record/initialize retries it.
+        if (changed) scheduleStartupWrite(clearedWhileWriting ? 0 : 1_000);
+    }
+
+    private static File startupFile() {
+        File ordinary = journalFile();
+        return ordinary == null ? null : new File(ordinary.getParentFile(), "phone-connection-startup.log");
+    }
+
+    private static List<PhoneStartupHistory.Snapshot> readStartupFile() {
+        List<PhoneStartupHistory.Snapshot> result = new ArrayList<>();
+        try {
+            File file = startupFile();
+            if (file == null || !file.isFile()) return result;
+            if (file.length() > 8_000_000L) throw new IOException("startup_read_limit");
+            CompleteJournalFile.ReadResult read = CompleteJournalFile.readComplete(file,
+                    PhoneStartupHistory.MAX_SESSIONS * (PhoneStartupHistory.MAX_LINES + 1));
+            startupPartialTailBytes.addAndGet(read.partialTailBytes);
+            startupInvalidRecords.addAndGet(read.malformedRecords + read.overlongRecords);
+            startupReadEvictions.addAndGet(read.evictedLines + (read.windowSkippedBytes > 0 ? 1 : 0));
+            JSONObject header = null;
+            List<String> lines = new ArrayList<>();
+            for (String line : read.lines) {
+                if (line.startsWith("{")) {
+                    if (header != null) addStartupSnapshot(result, header, lines);
+                    lines = new ArrayList<>(); header = null;
+                    try { header = new JSONObject(line); }
+                    catch (JSONException malformed) { startupInvalidRecords.incrementAndGet(); }
+                } else if (header != null && lines.size() < PhoneStartupHistory.MAX_LINES) {
+                    String safe = sanitize(line);
+                    String session = header.optString("session", "");
+                    PhoneJournalRecords.MergeResult validated = PhoneJournalRecords.merge(
+                            Collections.singletonList(safe), Collections.emptyList(), 1);
+                    if (validated.lines.size() == 1 && safe.contains("  [s=" + session + " #")) lines.add(safe);
+                    else startupInvalidRecords.incrementAndGet();
+                } else startupInvalidRecords.incrementAndGet();
+            }
+            if (header != null) addStartupSnapshot(result, header, lines);
+        } catch (IOException | RuntimeException unavailable) { startupReadFailures.incrementAndGet(); }
+        return result;
+    }
+
+    private static void addStartupSnapshot(List<PhoneStartupHistory.Snapshot> result,
+                                           JSONObject header, List<String> lines) {
+        try {
+            if (header.getInt("startup_schema") != 1) throw new JSONException("unsupported_startup_schema");
+            List<String> complete = PhoneJournalRecords.merge(lines, Collections.emptyList(), PhoneStartupHistory.MAX_LINES).lines;
+            int expected = header.getInt("retained");
+            if (expected < 0 || expected > PhoneStartupHistory.MAX_LINES) throw new JSONException("startup_retained_limit");
+            if (expected != complete.size()) startupInvalidRecords.incrementAndGet();
+            result.add(new PhoneStartupHistory.Snapshot(header.getString("session"),
+                    header.getLong("started_ms"), header.getLong("last_ms"), header.getLong("observed"),
+                    header.getLong("milestone_evicted"), header.getBoolean("closed"), header.getBoolean("cleared"), complete));
+            while (result.size() > PhoneStartupHistory.MAX_SESSIONS) {
+                result.remove(0); startupReadEvictions.incrementAndGet();
+            }
+        } catch (JSONException | RuntimeException malformed) { startupInvalidRecords.incrementAndGet(); }
+    }
+
+    private static boolean writeStartupFile(List<PhoneStartupHistory.Snapshot> snapshots, long writingGeneration) {
+        File temporary = null;
+        try {
+            File file = startupFile();
+            if (file == null) throw new IOException("startup_context_unavailable");
+            File directory = file.getParentFile();
+            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("startup_directory_failed");
+            temporary = new File(directory, "phone-connection-startup.next");
+            try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+                for (PhoneStartupHistory.Snapshot snapshot : snapshots) {
+                    JSONObject header = new JSONObject().put("startup_schema", 1).put("session", snapshot.session)
+                            .put("started_ms", snapshot.startedMs).put("last_ms", snapshot.lastMs)
+                            .put("observed", snapshot.observed).put("milestone_evicted", snapshot.milestoneEvictions)
+                            .put("closed", snapshot.closed).put("cleared", snapshot.cleared).put("retained", snapshot.lines.size());
+                    output.write((header + "\n").getBytes(StandardCharsets.UTF_8));
+                    for (String line : snapshot.lines) output.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+                output.flush();
+            }
+            // Do not wait for filesystem IO under the producer lock. Clear remains asynchronous;
+            // a generation change here discards the obsolete temporary file before publication.
+            synchronized (LOCK) {
+                if (writingGeneration != clearGeneration) {
+                    startupStaleWrites.incrementAndGet();
+                    // Deletion happens outside LOCK in the finally clause.
+                    return false;
+                }
+            }
+            if (!temporary.renameTo(file)) throw new IOException("startup_replace_failed");
+            return true;
+        } catch (IOException | JSONException | RuntimeException unavailable) {
+            startupWriteFailures.incrementAndGet();
+            return false;
+        } finally {
+            if (temporary != null) temporary.delete();
+        }
     }
 
     /** Freeze the already-redacted pre-failure history. No disk, Binder or Bluetooth read. */

@@ -80,12 +80,14 @@ class NativeMusicReplayTest(unittest.TestCase):
                   public static final int SIGNATURE_MATCH=0,COMPONENT_ENABLED_STATE_DEFAULT=0,COMPONENT_ENABLED_STATE_ENABLED=1;
                   public static class NameNotFoundException extends Exception {}
                   public final HashMap<ComponentName,ServiceInfo> services=new HashMap<>();
+                  public int lookups,queries;public long lookupMs;
                   public String[] getPackagesForUid(int u){return new String[]{"ru.natro.statuswidget"};}
                   public int checkSignatures(String a,String b){return SIGNATURE_MATCH;}
                   public int getComponentEnabledSetting(ComponentName c){return COMPONENT_ENABLED_STATE_DEFAULT;}
                   public ServiceInfo getServiceInfo(ComponentName c,int f)throws NameNotFoundException {
+                    lookups++;android.os.SystemClock.now+=lookupMs;
                     if(!services.containsKey(c))throw new NameNotFoundException(); return services.get(c);}
-                  public List<ResolveInfo> queryIntentServices(Intent i,int f){return Collections.emptyList();}
+                  public List<ResolveInfo> queryIntentServices(Intent i,int f){queries++;return Collections.emptyList();}
                 }''',
             'android/content/Context.java': '''package android.content; import android.content.pm.*; import java.util.*;
                 public class Context {
@@ -128,6 +130,7 @@ public class NativeReplay {
  static Context context=new Context(); static Looper player=new Looper(); static Handler playerHandler=new Handler(player);
  static int ready,closed; static MediaSession.Token token;
  static List<String> stages=new ArrayList<>(); static BootstrapProvider.Connection connection;
+ static Map<String,Bundle> timings=new HashMap<>(); static long receivedAt;
  static ComponentName service=new ComponentName("ru.yandex.music","com.yandex.music.shared.media.session.session.Media3LibraryService");
  static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
  static void mainIdle(){Looper.getMainLooper().idle();}
@@ -140,11 +143,12 @@ public class NativeReplay {
    connection=provider.new Connection(context,"test",15000,new ResultReceiver(null){
      protected void onReceiveResult(int code,Bundle data){
        check("test".equals(data.getString("id")),"request identity");
-       if(code==34200)stages.add(data.getString("stage"));
+       if(code==34200){stages.add(data.getString("stage"));timings.put(data.getString("stage"),data);}
        if(code==34201){ready++;token=data.getParcelable("token");check(token!=null,"null token");}
        if(code==34202)closed++;
-     }});
+     }},receivedAt);
    connection.progressEnabled=true;connection.start();
+   if(closed!=0)return connection;
    check(context.intents.size()==1,"one initial bind");
    check("androidx.media3.session.MediaSessionService".equals(context.intents.get(0).getAction()),"native bind action");
    context.connect(0);return connection;
@@ -158,6 +162,34 @@ public class NativeReplay {
  }
  public static void main(String[] args)throws Exception {
    switch(args[0]){
+     case "lazy_first":
+       begin();check(context.pm.lookups==1 && context.pm.queries==0,"first eligible endpoint skips unused discovery");
+       connection.retryBeforeToken("fixture");advance(500);
+       check(context.pm.lookups==4 && context.pm.queries==1,"retry retains complete endpoint discovery");break;
+     case "disabled_first":
+       ServiceInfo disabled=new ServiceInfo();disabled.packageName=service.getPackageName();disabled.name=service.getClassName();disabled.enabled=false;
+       context.pm.services.put(service,disabled);
+       ComponentName alternate=new ComponentName("ru.yandex.music","com.yandex.music.shared.media.session.session.Media3SessionService");
+       ServiceInfo enabled=new ServiceInfo();enabled.packageName=alternate.getPackageName();enabled.name=alternate.getClassName();context.pm.services.put(alternate,enabled);
+       check(BootstrapProvider.resolveEndpoints(context.pm,true).get(0).equals(alternate),"disabled first never selected");
+       check(context.pm.lookups==2 && context.pm.queries==0,"second endpoint avoids unused scan");begin();break;
+     case "empty_lookup":
+       check(BootstrapProvider.resolveEndpoints(context.pm,true).isEmpty(),"missing explicit endpoints use generic discovery");
+       check(context.pm.lookups==3 && context.pm.queries==1,"empty lookup retains generic fallback");begin();break;
+     case "source_timing":
+       receivedAt=100;SystemClock.now=400;context.pm.lookupMs=50;install();begin();
+       check(timings.get("endpoint_lookup").getLong("preparation_age_ms")==300,"main handoff age");
+       check(timings.get("endpoint_lookup_complete").getLong("phase_ms")==50,"lookup duration isolated");
+       check(timings.get("native_bind:"+service.getClassName()).getLong("phase_ms")==0,"lookup not attributed to bind");
+       SystemClock.now=700;ack();attach();check(ready==1,"timing never changes readiness");
+       check(timings.get("native_looper_ready").getLong("phase_ms")==250,"looper acknowledgement timing");break;
+     case "expired_lookup":
+       context.pm.lookupMs=15000;begin();
+       check(context.intents.isEmpty() && closed==1 && ready==0,"expired PackageManager lookup cannot bind or deliver");break;
+     case "bounded_progress":
+       begin();for(int i=0;i<100;i++)connection.progress("native_session_wait");
+       check(stages.size()==32,"bounded diagnostic callback count");
+       connection.close("timeout");check(closed==1,"terminal callback survives progress budget");break;
      case "deferred":
        begin();check("native_session_wait".equals(connection.nativeStage),"await async initialization");
        install();advance(100);check(ready==0 && connection.nativeProbePending,"wait for native looper");
@@ -238,7 +270,8 @@ public class NativeReplay {
     def test_native_lifecycle(self):
         cases = ['deferred', 'absent', 'blocked_looper', 'cancel', 'released',
                  'replaced', 'generation', 'attach_timeout', 'attach_replaced',
-                 'stopped_looper', 'attach_rejected', 'ambiguous']
+                 'stopped_looper', 'attach_rejected', 'ambiguous', 'lazy_first',
+                 'disabled_first', 'empty_lookup', 'source_timing', 'expired_lookup', 'bounded_progress']
         for case in cases:
             with self.subTest(case=case):
                 result = subprocess.run(

@@ -17,6 +17,7 @@ public final class BootstrapProvider extends ContentProvider {
     private Connection current;
     @Override public boolean onCreate() { return true; }
     @Override public Bundle call(String method, String id, Bundle data) {
+        final long receivedAt=SystemClock.elapsedRealtime();
         Context context = getContext();
         if (!authorized(context, Binder.getCallingUid())) throw new SecurityException("Natro signature required");
         Bundle answer = new Bundle(); answer.putInt("protocol", 1);
@@ -29,7 +30,7 @@ public final class BootstrapProvider extends ContentProvider {
         main.post(() -> {
             if (SystemClock.elapsedRealtime() >= deadline) return;
             if (current != null) current.close("superseded");
-            current = new Connection(context, id, deadline, callback);
+            current = new Connection(context, id, deadline, callback, receivedAt);
             current.progressEnabled=data.getBoolean("progress_v2");
             current.start();
         });
@@ -46,13 +47,21 @@ public final class BootstrapProvider extends ContentProvider {
     }
     /** Own-UID discovery: named native endpoints first; no external-caller permission filter. */
     static List<ComponentName> resolveEndpoints(PackageManager pm) {
+        return resolveEndpoints(pm,false);
+    }
+    static List<ComponentName> resolveEndpoints(PackageManager pm,boolean firstOnly) {
         LinkedHashSet<ComponentName> endpoints=new LinkedHashSet<>();
         for(String name:new String[]{
             "com.yandex.music.shared.media.session.session.Media3LibraryService",
             "com.yandex.music.shared.media.session.session.Media3SessionService",
             "ru.yandex.music.common.media.mediabrowser.MusicBrowserService"}) {
             ComponentName component=new ComponentName(PLAYER,name);
-            try { if(eligible(pm,pm.getServiceInfo(component,0)))endpoints.add(component); }
+            try { if(eligible(pm,pm.getServiceInfo(component,0))) {
+                endpoints.add(component);
+                // The first attempt always chooses this endpoint. Do not wait for unrelated
+                // package queries before binding it; retries retain the full fallback order.
+                if(firstOnly)return new ArrayList<>(endpoints);
+            } }
             catch(PackageManager.NameNotFoundException ignored){}
         }
         List<ResolveInfo> found=pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService").setPackage(PLAYER),0);
@@ -75,15 +84,27 @@ public final class BootstrapProvider extends ContentProvider {
         ComponentName nativeComponent;
         String nativeStage="not_started";
         int generation, failures; String endpointEvidence="not_queried";
+        final long receivedAt;
+        long previousStageAt;
+        int progressCount;
         Connection(Context c, String id, long deadline, ResultReceiver callback) {
+            this(c,id,deadline,callback,SystemClock.elapsedRealtime());
+        }
+        Connection(Context c,String id,long deadline,ResultReceiver callback,long receivedAt) {
             context=c;this.id=id;this.deadline=deadline;this.callback=callback;
+            this.receivedAt=receivedAt;previousStageAt=receivedAt;
         }
         void start() {
             if (closed) return;
             if (SystemClock.elapsedRealtime() >= deadline) { close("endpoint_timeout:"+endpointEvidence); return; }
             try {
-                List<ComponentName> endpoints=resolveEndpoints(context.getPackageManager());
+                progress("endpoint_lookup");
+                List<ComponentName> endpoints=resolveEndpoints(context.getPackageManager(),failures==0);
                 endpointEvidence="count="+endpoints.size()+",candidates="+endpoints;
+                progress("endpoint_lookup_complete");
+                // PackageManager may block. Its return does not renew the original permit.
+                if(closed)return;
+                if(SystemClock.elapsedRealtime()>=deadline) { close("endpoint_timeout:"+endpointEvidence); return; }
                 if(endpoints.isEmpty()){main.postDelayed(this::start,250);return;}
                 ComponentName selected=endpoints.get(failures % endpoints.size());
                 final int attempt=++generation;
@@ -109,9 +130,22 @@ public final class BootstrapProvider extends ContentProvider {
         }
         void progress(String stage) {
             nativeStage=stage;
-            if(!progressEnabled || closed) return;
+            if(!progressEnabled || closed || progressCount++>=32) return;
             Bundle result=new Bundle(); result.putString("id",id); result.putString("stage",stage);
+            timing(result);
             result.putInt("protocol",1); callback.send(34200,result);
+        }
+        void timing(Bundle result) {
+            long now=SystemClock.elapsedRealtime();
+            result.putLong("source_elapsed_ms",now);
+            result.putLong("preparation_age_ms",boundedDuration(now,receivedAt));
+            // Once progress is capped, the next terminal/ready phase spans the unreported
+            // interval. This is time since the last reported boundary, not an unseen stage.
+            result.putLong("phase_ms",boundedDuration(now,previousStageAt));
+            previousStageAt=now;
+        }
+        long boundedDuration(long now,long start) {
+            return now<start?-1:Math.min(60000,now-start);
         }
         void bindNative(ComponentName selected,int attempt) {
             nativeComponent=selected;
@@ -205,6 +239,7 @@ public final class BootstrapProvider extends ContentProvider {
                 close("invalid_or_late_token"); return;
             }
             Bundle result=new Bundle();result.putString("id",id);result.putString("stage","ready");
+            timing(result);
             result.putInt("protocol",1);result.putParcelable("token",token);
             delivered=true; callback.send(34201,result);
             main.postDelayed(()->close("lease_complete"),60000);
@@ -234,6 +269,7 @@ public final class BootstrapProvider extends ContentProvider {
             unbindNative();
             if(current==this)current=null;
             Bundle result=new Bundle();result.putString("id",id);result.putString("stage",reason);
+            timing(result);
             result.putInt("protocol",1);callback.send(34202,result);
         }
     }

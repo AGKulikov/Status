@@ -474,7 +474,7 @@ public final class DiagnosticJournal {
                 || "launcher-navigation".equals(component) || "navigator-launch".equals(component)
                 || "navigator-window".equals(component) || "navigator-startup".equals(component)
                 || "maneuver-consumer".equals(component)
-                || "ancs-lifecycle".equals(component) || "runtime".equals(component)
+                || "ancs-lifecycle".equals(component) || "runtime".equals(component) || "updater".equals(component)
                 || "startup".equals(component) || "spruthub.state".equals(component)
                 || "spruthub.recovery".equals(component) || "spruthub.transport".equals(component)
                 || "spruthub.session".equals(component);

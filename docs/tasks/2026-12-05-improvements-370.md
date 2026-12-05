@@ -1,0 +1,58 @@
+# Доработки запуска и диагностики после FIELD3.6.9 — кандидат3.7.0
+
+USER «Давай, исправляй все» после обсуждения оставшихся задержек и пробелов журнала.
+База release/natro-3.6.9 `29c6a737bbf6d6161edd7a5dccc3d6ea42ebf8c9` сверена через
+connector remote ref; рабочая копия исходно чистая, создана release/natro-3.7.0.
+requirements check24/449 PASS, revision232e9c415afdf3b6. Прочитаны AGENTS,
+COMMON/CURRENT/routing/UPDATING, предыдущий FIELD checkpoint, DIAG S106/S300/S302,
+backup контракт (основные правила и относящиеся поправки), S122/S318.
+Root поиск DIAG/экспорт/журнал/хвост/диагности: все139sections просмотрены;
+исторические QNX/автомобильные команды не относятся к изменению retention.
+Поиск defaults/REL003/006:43sections просмотрены; действуют прежние REL/backup.
+Профильные исполнители записывают своё чтение и критерии до правок.
+
+| Требования и связи | Состав / критерии | Статус |
+|---|---|---|
+| ANCS001…015, NOTIF, DIAG, GATE061/096 | устранить повторное ожидание только при доказанном same-install/same-boot; полное окно безопасности, sole owner, ATT/teardown/bond сохранены; измерять старт | SOURCE/TEST/APK/FIELD OPEN |
+| MUSIC-BOOT-MOD342/MUSIC-WAVE-DIAG | убрать подтверждённые лишние ожидания подготовки; прежние wifi/configured-delay/PLAY ownership/offline guards | SOURCE/TEST/APK/FIELD OPEN |
+| NATRO031/DIAG | разделить auth queue/wall/CPU; обоснованные оптимизации без смены протокола, TLS/command/route guards | SOURCE/TEST/APK/FIELD OPEN |
+| NAV019/020/021, MAP/CARD, DIAG | bounded startup CPU/sample lateness; legacy wire совместимость, карты/readback unknown не missing | SOURCE/TEST/APK/FIELD OPEN; vendor startup root cause OPEN |
+| DIAG001…004/008/009 | bounded startup/update retention сверх обычного tail, opt-in/privacy/async/clear-generation/partial flags | SOURCE/TEST/APK OPEN; loss-on-power-failure FIELD OPEN |
+| REL001…017, BASE004/006, UPDATE349 | exact-source fullCI, stable signer/v2/v3/API28, payload/native metadata/previous install-over, public updater readback | SOURCE/TEST/APK/PUBLISH OPEN |
+| Backup / defaults |335…402→403, same403;334/404/schema mismatch rejected; explicit/effective/unknown сохраняются; новые runtime keys reviewed | SOURCE/TEST OPEN; full restore FIELD OPEN |
+
+Номера: Natro3.7.0/code208021403, Navigator3.7.0/code739564647,
+Music8/code24026529 при фактической правке. Previous369/Music7; Helper71,
+подпись/пакеты/права/пользовательские настройки сохраняются. Новых canonical IDs
+и отмен правил нет. Текущий выпущенный комплект369 не подменяется кандидатом.
+Исходный FIELD: [разбор](../diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md).
+
+Уточнение после source review: Navigator уже снимает bounded main-thread stacks
+на2/5/8/12/18с. Новый состав должен дополнять недостающие CPU/самоизмерение sampler,
+а не выдавать существующие снимки за новую функцию. Vendor native/XML init нельзя
+переносить только по факту длительности. Оптимизации не равны гарантии ускорения
+на KX11; все незакрытые FIELD отказы сохраняются.
+
+## SOURCE freeze и review
+
+[Исследование причин и ограничений](../diagnostics/STARTUP_FIXES_3_7_0_2026_12_05_RU.md).
+Профильные checkpoints: [ANCS](2026-12-05-ancs-370.md),
+[Music](2026-12-05-music-370.md), [Sprut](2026-12-05-sprut-370.md),
+[Navigator](2026-12-05-nav-370.md), [export](2026-12-05-export-370.md),
+[release](2026-12-05-release-370.md).
+
+Root просмотрел runtime diffs. Независимые reviews ANCS gate и Music PASS.
+ANCS lookup/Settings/prefs сreceivermain перенесены на existingcontrollerworker;
+только sameinstall/sameboot window<8с наследуется. Music prewarm не включён,
+lazylookup сохраняетfallback и повторно проверяетdeadline передbind. Sprut
+exactnice10→0 толькоuncachedKDF иfinallyrestore. Navigator overdue sampling
+coalesced, vendorinit/route/cards неизменны; missing/readbackunknown прежние.
+Exportclear остаётсяasync сgenerationfence/pending; IO внеproducerlock, stale
+pre-rename snapshot отбрасывается. Actualclear приprocessdeath доack не гарантируется.
+
+Локальныепроверки профильныхисполнителей PASS, результаты не суммируются
+с будущимполнымCI. Root actualbackupcore/version2/2 PASS безskips;
+review8storageowners,101total, новыхowners/roots/settings/defaults нет.
+335…402→403 migration testcase добавлен, AndroidCI OPEN. requirements24/449
+и diffcheck PASS. SOURCE/targetedTEST PASS по всемстрокамплана в указанном
+составе; fullTEST/APK/PUBLISH OPEN. FIELDspeed/fullrestore/activecard OPEN.

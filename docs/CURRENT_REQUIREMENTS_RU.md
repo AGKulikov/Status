@@ -241,3 +241,12 @@ Sprut pending DNS recovery и Nav diagnostic version исправляются в
 не испытаны; grace включилась, но onlineуспевал<5с. ColdNav16.573…17.211с
 доWINDOWED; diagnosticversionfix подтверждён. FIELD PARTIAL; active route,
 пиксели, длительная стабильность и причины задержекOPEN. Runtime/APK прежние.
+
+
+## 05.12.2026 — продолжить доработки3.7.0
+
+[Рабочий состав](tasks/2026-12-05-improvements-370.md): ANCS startup,
+Music preparation, Sprut auth, Navigator phase CPU/sample quality и bounded
+startup/export retention. USER разрешил исправления; SOURCE/TEST/APK/PUBLISH
+нового кандидата OPEN, последний выпущенный комплект369. Прежние условия
+подписи, хранения, радиополитики, отображения и FIELD остаются в силе.

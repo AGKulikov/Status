@@ -618,6 +618,7 @@ public final class MediaAutoResumeController {
             long observedAt = SystemClock.elapsedRealtime();
             PhoneConnectionJournal.append("media-auto-resume",
                     "trace event=playing_observed, target=" + target
+                            + ", evidence=playback_observation, wave_mode=unknown, applied_queue_relation=unproven"
                             + ", sinceCaptureMs=" + elapsedSince(state,
                             KEY_CAPTURE_ELAPSED, observedAt)
                             + ", sincePlanAnchorMs=" + elapsedSince(state,

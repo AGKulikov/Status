@@ -1,4 +1,4 @@
-"""Music6 rebuilds from pinned Music4 while installing over Music5; identity-only binary XML change."""
+"""Music8 rebuilds from pinned Music4 while installing over Music7; identity-only binary XML change."""
 import struct
 import sys
 import unittest
@@ -39,10 +39,18 @@ class MusicProvenanceIdentity(unittest.TestCase):
         node=list(chunks(after))[1][1]
         self.assertEqual(struct.unpack_from('<I',node,52)[0],24026528)
 
+    def test_music8_packaging_identity_and_version_only_diff(self):
+        before=fixture();after=identity(before,4,8)
+        self.assertEqual(len(before),len(after))
+        chunks_before=list(chunks(before));chunks_after=list(chunks(after))
+        self.assertEqual(chunks_before[0][1].replace('Natro 4'.encode('utf-16le'),'Natro 8'.encode('utf-16le')),chunks_after[0][1])
+        node=bytearray(chunks_before[1][1]);struct.pack_into('<I',node,52,24026529)
+        self.assertEqual(bytes(node),chunks_after[1][1])
+
     def test_unknown_baseline_and_double_upgrade_fail_closed(self):
         for data in (fixture(24026526),fixture(name='2026.10.2 #169gpr Natro 5'),identity(fixture(),4,6)):
             with self.assertRaises(ValueError):identity(data,4,6)
-        for pair in ((5,6),(4,8),(4,4)):
+        for pair in ((5,6),(4,9),(4,4)):
             with self.assertRaises(ValueError):identity(fixture(),*pair)
 
 

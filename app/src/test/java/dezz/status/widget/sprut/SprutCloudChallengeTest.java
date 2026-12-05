@@ -112,7 +112,8 @@ public final class SprutCloudChallengeTest {
                 observed.add(stage + ":" + hit);
         try (SprutCloudChallenge dialogue = new SprutCloudChallenge("timing-secret")) {
             String first = dialogue.sign(data.toString(), System::nanoTime, observer);
-            assertEquals(java.util.List.of("parse:false", "derive:false", "key:false", "sign:false"), observed);
+            assertEquals(java.util.List.of("parse:false", "derive_init:false", "derive_generate:false",
+                    "derive:false", "key:false", "sign:false"), observed);
             observed.clear();
             assertEquals(first, dialogue.sign(data.toString(), System::nanoTime, observer));
             assertEquals(java.util.List.of("parse:false", "key:true", "sign:false"), observed);
@@ -187,7 +188,7 @@ public final class SprutCloudChallengeTest {
         assertTrue(metrics.contains("64:2:1:cost_changed"));
         assertTrue(metrics.contains("64:2:1:salt_changed"));
         assertEquals(0, legacyTimingCalls.get());
-        assertEquals(15, durations.size());
+        assertEquals(21, durations.size());
         for (long[] duration : durations) assertTrue(duration[0] > duration[1]);
         assertFalse(metrics.toString().contains("private-password"));
         assertFalse(metrics.toString().contains(data.getString("rootSalt")));
@@ -210,7 +211,7 @@ public final class SprutCloudChallengeTest {
                     dialogue.sign(data.toString(), System::nanoTime,
                             () -> { throw new UnsupportedOperationException(); }, observer));
         }
-        assertEquals(java.util.List.of(-1L, -1L, -1L, -1L), cpuTimes);
+        assertEquals(java.util.List.of(-1L, -1L, -1L, -1L, -1L, -1L), cpuTimes);
     }
 
     @Test public void diagnosticErrorsCannotFailAuthenticationOrChangeTheProof() throws Exception {
@@ -236,7 +237,7 @@ public final class SprutCloudChallengeTest {
                         () -> { throw new AssertionError("cpu clock failure"); }, observer));
             }
         }
-        assertEquals(7, timings.get()); // Four first-derivation stages, then three cache-hit stages.
+        assertEquals(9, timings.get()); // Six first-derivation stages, then three cache-hit stages.
         assertEquals(2, parameters.get());
     }
 

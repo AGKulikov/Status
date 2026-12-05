@@ -615,10 +615,13 @@ public final class SprutHubController {
         attempt.record("proof_queued", "");
         return CompletableFuture.supplyAsync(() -> {
                     final long started = SystemClock.elapsedRealtime();
+                    final long startedCpu = SprutAuthWork.cpu(Debug::threadCpuTimeNanos);
                     try {
-                        requireAuthenticationCurrent(current, attempt);
+                        long admissionWait = requireAuthenticationCurrent(current, attempt);
                         attempt.beginProof();
-                        attempt.record("proof_started", "queue_wait_ms=" + (started - queuedAt));
+                        attempt.record("proof_started", "queue_wait_ms=" + Math.max(0L, started - queuedAt)
+                                + ", controller_monitor_wait_ms=" + admissionWait
+                                + ", executor=controller");
                         String proof = dialogue.sign(challengeData, System::nanoTime,
                                 Debug::threadCpuTimeNanos, new SprutCloudChallenge.TimingObserver() {
                                     @Override public void onTiming(String phase, long duration, boolean hit) {
@@ -627,7 +630,8 @@ public final class SprutHubController {
                                     @Override public void onWorkTiming(String phase, long duration,
                                                                        long cpuMs, boolean hit) {
                                         attempt.record("proof_" + phase, "duration_ms=" + duration
-                                                + ", cpu_ms=" + cpuMs + ", key_cache_hit=" + hit);
+                                                + ", cpu_ms=" + cpuMs + ", key_cache_hit=" + hit
+                                                + ", " + SprutAuthWork.timing(duration, cpuMs));
                                     }
                                     @Override public void onChallenge(boolean previous, boolean changed) {
                                         attempt.observeChallenge(previous, changed);
@@ -638,12 +642,23 @@ public final class SprutHubController {
                                                 + ", iterations=" + iterations + ", parallelism=" + parallelism
                                                 + ", cache_reason=" + reason);
                                     }
-                                });
+                                    @Override public void onMonitorWait(String phase, long waitMs) {
+                                        attempt.record("proof_monitor", "phase=" + phase
+                                                + ", monitor_wait_ms=" + waitMs);
+                                    }
+                                }, work -> SprutAuthWork.derive(work, new SprutAuthWork.Priority() {
+                                    public int get() { return Process.getThreadPriority(Process.myTid()); }
+                                    public void set(int value) { Process.setThreadPriority(value); }
+                                }, "spruthub-controller".equals(Thread.currentThread().getName()),
+                                metadata -> attempt.record("proof_priority", metadata)));
                         // In-flight Argon2 cannot be interrupted safely; its result is discarded
                         // after a closed socket, changed settings or the independent deadline.
-                        requireAuthenticationCurrent(current, attempt);
-                        attempt.record("proof_ready", "compute_ms="
-                                + (SystemClock.elapsedRealtime() - started));
+                        long publishWait = requireAuthenticationCurrent(current, attempt);
+                        long computeMs = SystemClock.elapsedRealtime() - started;
+                        long computeCpuMs = SprutAuthWork.cpuMillis(Debug::threadCpuTimeNanos, startedCpu);
+                        attempt.record("proof_ready", "compute_ms=" + computeMs
+                                + ", controller_monitor_wait_ms=" + publishWait
+                                + ", " + SprutAuthWork.timing(computeMs, computeCpuMs));
                         return proof;
                     } catch (IOException failure) {
                         throw new CompletionException(failure);
@@ -702,13 +717,16 @@ public final class SprutHubController {
         }
     }
 
-    private void requireAuthenticationCurrent(SprutHubRpcClient current, SprutAuthAttempt attempt)
+    private long requireAuthenticationCurrent(SprutHubRpcClient current, SprutAuthAttempt attempt)
             throws IOException {
+        long waiting = SystemClock.elapsedRealtime();
         synchronized (lock) {
+            long wait = Math.max(0L, SystemClock.elapsedRealtime() - waiting);
             attempt.requireActive();
             if (!isCurrent(current, attempt.generation) || authAttempt != attempt || !current.isOpen()) {
                 throw new IOException("Superseded Sprut.hub authentication");
             }
+            return wait;
         }
     }
 

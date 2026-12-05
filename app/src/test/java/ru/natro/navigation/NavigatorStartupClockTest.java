@@ -23,10 +23,10 @@ public class NavigatorStartupClockTest {
         String record = NavigatorStartupClock.sample(trace, clock, () -> {
             clock.order.append("stack;"); clock.now += 27; return STACK;
         });
-        assertEquals("stack;uptime;elapsed;", clock.order.toString());
+        assertEquals("elapsed;stack;uptime;elapsed;", clock.order.toString());
         assertNotNull(record);
-        assertTrue(record.contains("mod="+NavigatorStartupBuildIdentity.VERSION+";format=2;"));
-        assertTrue(record.contains("elapsed=2028;uptime=2027;"));
+        assertTrue(record.contains("mod="+NavigatorStartupBuildIdentity.VERSION+";format=3;"));
+        assertTrue(record.contains("elapsed=2029;uptime=2028;"));
         assertNotNull(decode(record));
         assertArrayEquals(new String[]{record}, trace.replay(8000));
         assertNotNull(decode(trace.replay(20000)[0]));
@@ -58,6 +58,31 @@ public class NavigatorStartupClockTest {
         assertNotNull(decode(terminal));
         assertArrayEquals(new String[]{terminal},trace.replay(at.elapsed));
         assertFalse(trace.hasReplay());
+    }
+
+    @Test public void lateWorkerReportsQueueDelaySeparatelyFromProbeAndConsumesMissedSlots() throws Exception {
+        NavigatorStartupTrace trace=new NavigatorStartupTrace(0,"main",71);
+        Clock clock=new Clock(7000);
+        String record=NavigatorStartupClock.sample(trace,clock,()->{clock.now+=1000;return STACK;},
+                ()->Thread.State.RUNNABLE);
+        assertNotNull(decode(record));
+        assertTrue(record.contains("sample=3;"));
+        assertTrue(record.contains("probe=2000:5000:1002:1;"));
+        assertEquals(12000,trace.nextSampleAt());
+        assertNull(trace.sample(8003,8003,STACK));
+        String next=trace.sample(12000,12000,STACK);
+        assertNotNull(decode(next));assertTrue(next.contains("probe=12000:0:0:-1;"));
+    }
+
+    @Test public void terminalRaceWhileCapturingCannotReopenSampler() throws Exception {
+        NavigatorStartupTrace trace=new NavigatorStartupTrace(0,"main",71);
+        Clock clock=new Clock(2000);
+        String[] terminal={null};
+        assertNull(NavigatorStartupClock.sample(trace,clock,()->{
+            terminal[0]=trace.finish(2001,2001,"bridge_connected");return STACK;
+        }));
+        assertNotNull(decode(terminal[0]));
+        assertArrayEquals(terminal,trace.replay(8000));
     }
 
     private static Object decode(String record) throws Exception {
