@@ -7079,3 +7079,18 @@ format2 подтверждены SOURCE/TEST. Music7 bounded cold grace<=5extra 
 устранением внешнего DNS/backend fault; explicit offline/native cancellation
 сохранены. Defaults335…401→402 проверены66migration tests;101owner/2reviewed diff.
 Vendorstartup не ускорен; warm reconnect/online race/active route/full restore FIELD OPEN.
+
+
+## 05.12.2026 — FIELD3.6.9: положительные короткие запуски, recovery ещё не испытан
+
+[Архив и разбор](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md):
+после обновленияANCS READY безreboot, CONNECTING3.163с, от первого нового
+процесса20.451с; дваcold4.429/4.095с без133. Раннийscan не вызван. Music7
+дваждыappliedONLINE, grace включилась, но online851/1482мс успевал в прежние5с.
+Sprut246devicesONLINE3.977/8.226/8.883с, новыйoccupiedbudget replay не вызван;
+keywall5.301с остаётся. Navformat2/module369/rejected0 подтверждены,
+coldWINDOWED17.211/16.573с; ROUTE_INACTIVE, physicalpixelsunknown.
+НовыхNatrocrash/ANRнет; старые133/offline дообновлений не приписываются369.
+ANCS/NOTIF/NATRO031/MUSIC/NAV/MAP/CARD/DIAG: FIELD PARTIAL, без отмен прежних
+отказов/гейтов. [Checkpoint](docs/tasks/2026-12-05-field-369-review.md).
+Код/APK неизменны; дальнейшие задержки/recovery/fullrestore остаютсяOPEN.

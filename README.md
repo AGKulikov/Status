@@ -32,6 +32,11 @@ creation race ограниченные дополнительные0…5с в к
 не доказанное устранение внешней BLE/backend причины. Vendor startup не ускорен;
 active-route карты/таблички, длительная стабильность и полный restore FIELD OPEN.
 
+[FIELD05.12: новые логи3.6.9](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md):
+ANCS после обновления и дваcoldboot успешны, Music дваждыприменилаONLINE;
+Sprut подключился во всех3сеансах. Это короткие положительные наблюдения,
+не испытание ранее падавших recoveryветок. ColdNav~17с и startupзадержки остаются.
+
 ## Рабочая ветка
 
 `release/natro-3.6.9`; [состав и результаты](docs/tasks/2026-12-04-improvements-369.md).

@@ -232,3 +232,12 @@ Sprut pending DNS recovery и Nav diagnostic version исправляются в
 [Выпуск](releases/3.6.9/README_RU.md) опубликован: SOURCE/TEST/APK/PUBLISH PASS.
 [Кандидат выше](tasks/2026-12-04-improvements-369.md) завершён до автоматических
 гейтов. Vendor startup не ускорен; BLE/network root causes и FIELD OPEN.
+
+## FIELD05.12.2026 — 3.6.9
+
+[Разбор](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md): warmANCS
+подключился безreboot (20.451с от первого процесса,3.163с actualconnect),
+2coldREADY/2coldONLINE Music,3SprutONLINE. Recoverybranch/occupiedDNSbudget
+не испытаны; grace включилась, но onlineуспевал<5с. ColdNav16.573…17.211с
+доWINDOWED; diagnosticversionfix подтверждён. FIELD PARTIAL; active route,
+пиксели, длительная стабильность и причины задержекOPEN. Runtime/APK прежние.

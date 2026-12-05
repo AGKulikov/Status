@@ -2244,6 +2244,13 @@
       "evidence": "docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md",
       "status": "FIELD PARTIAL; recovery/startup/active-route OPEN",
       "finding": "User correction confirmed: post-update silent GATT/133 never READY before shutdown, unlike two later cold successes. Native Music applied OFFLINE confirmed; no inference of internet absence. Vehicle commands unchanged."
+    },
+    {
+      "date": "2026-12-05",
+      "scope": "Natro3.6.9 first field logs",
+      "evidence": "docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md",
+      "status": "FIELD PARTIAL; recovery/long stability/active route OPEN",
+      "finding": "Warm ANCS connected without reboot and two cold sessions first-attempt READY. Music applied ONLINE twice before old5s cutoff; grace causality unproven. Sprut246devicesONLINE three sessions; occupied-budget branch not exercised. Navformat2 accepted, coldWINDOWED about17s. No new vehicle commands or physical pixel proof."
     }
   ]
 }

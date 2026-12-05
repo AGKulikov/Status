@@ -3236,3 +3236,12 @@ startup/active-card FIELD. Новых vehicle IDs/команд и физичес
 Комплект3.6.9/Music7 опубликован: [протокол](docs/releases/3.6.9/README_RU.md),
 runtime327ededa,CI47396753156,publisher47399414037. SOURCE/TEST/APK/PUBLISH PASS,
 FIELD остаётсяOPEN; новые vehicle IDs/маршруты и физические результаты не заявлены.
+
+## 05.12.2026 — FIELD3.6.9
+
+[Новый разбор](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md):
+KX11 Android9, warmANCS подключился безreboot,2coldREADY,Music2appliedONLINE,
+Sprut3ONLINE/246devices. Новыеrecoveryветки не испытаны, причинностьgrace
+не доказана (online<5с). Navформат2 принят, coldstartup~17с остаётся.
+Старые133/offline/ANR отделены от369; новыйinputservice lifecycle не равен
+Natrocrash. Новыхvehicle IDs/команд и подтверждённых физических пикселей нет.
