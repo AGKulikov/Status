@@ -1,0 +1,14 @@
+{
+  "publisherRunId": 47511195606,
+  "publisherCommit": "8c92e0a44f7377690144000304694beac2cc2c27",
+  "artifactId": 15928623777,
+  "artifactSha256": "bbfe2438b1bcf992181ad2dbd1b091f5e4b1a779a4bf75c58a668cff22b14c3d",
+  "artifactSize": 1243,
+  "crcVerified": true,
+  "files": {
+    "publisher-run-verification.json": "b846ad4f40bf6e92e41dbb8de08209173de1be168f98d1d10d8af185b659c677",
+    "publisher-actions-artifacts.json": "a83334f1cfe8f28cd26868c909cb4c105c9ee98677c7e951a46f51e39f1b784f",
+    "job-145646608690.log": "ee0d84c3d4a3a63794f78c02213e4f9174ee735fa562ffa0ed533682acdb83f2",
+    "publisher-public-channel-verification.json": "e8c0f737343d5d1437cdaaff0e581e20274e1ac05e9ca8a1f4b5c945e9146610"
+  }
+}

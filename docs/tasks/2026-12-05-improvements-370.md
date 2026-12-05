@@ -1,5 +1,9 @@
 # Доработки запуска и диагностики после FIELD3.6.9 — кандидат3.7.0
 
+Текущий итог: **SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN**.
+[Протокол выпуска](../releases/3.7.0/README_RU.md). Ниже сохранена история
+подготовки; её прежние OPEN и промежуточные числа не подменяют итог выпуска.
+
 USER «Давай, исправляй все» после обсуждения оставшихся задержек и пробелов журнала.
 База release/natro-3.6.9 `29c6a737bbf6d6161edd7a5dccc3d6ea42ebf8c9` сверена через
 connector remote ref; рабочая копия исходно чистая, создана release/natro-3.7.0.
@@ -186,3 +190,26 @@ recorder-теста теперь исполняются; в CI4 ошибка set
 Root проверил diff: только зависимости и точные ожидания тестов. Current
 producer требует format3 с CPU/probe, исторический APK369 по-прежнему format2,
 его отрицательный тест теперь явно отвергает format3. Runtime неизменён.
+
+## Итог: комплект опубликован
+
+SOURCE / TEST / APK / PUBLISH PASS в следующем составе:
+runtime `6f799e88de3f76c0784b44651eed49e029e97502`, tree
+`178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05`;
+CI47509787384/orchestrator8a165498 — 2808 Android / 396 Python,
+0 failures/errors/skips. Root пересчитал 531 XML, проверил три Actions архива
+и provenance всех кандидатов. Реальные подписанные APK проверены независимо:
+stable signer/v2/v3/exactAPI28, zipalign, SDK/permissions/labels, предыдущие
+pins и versionCode+1, signed/CI payload, Music manifest/classes7-only.
+Полный publisher47511195606/8c92e0a4 SUCCESS; отдельный root anonymous readback
+13:54:11 МСК подтвердил latest, оба тега на runtime6f799e88, все три заново
+скачанных APK, manifests/reports и выбор updater.
+
+[Протокол](../releases/3.7.0/README_RU.md),
+[приёмка по всем группам плана](../releases/3.7.0/acceptance-summary.md).
+Исторические OPEN подготовки не являются текущим статусом SOURCE/TEST/APK/PUBLISH.
+FIELD остаётся OPEN по исходным критериям: post-update/cold-start скорость,
+BLE/network стабильность и причины, online Музыки, vendor Nav~17с, активная
+карточка и полный restore/power-loss. Новые APK не закрывают их автоматически.
+Четыре проваленные CI попытки, новая mkdir гонка и пределы диагностики сохранены;
+ни один тест или критерий не отключён. Дальнейший commit отчётов не меняет APK.

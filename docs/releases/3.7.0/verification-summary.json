@@ -1,0 +1,40 @@
+{
+  "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+  "sourceTree": "178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05",
+  "orchestratorCommit": "8a165498af6ab612763024212c8668d091f5e8f2",
+  "buildRunId": 47509787384,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/47509787384",
+  "androidTests": {
+    "tests": 2808,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 396,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonEvidenceSha256": "46ab960611a362d0ad82cbf1f5f0988bd026f4948bf4455f7cad9a701687a8cf",
+  "releaseApks": [
+    "Natro-3.7.0-signed.apk",
+    "Navigator-30.3.0-Natro-3.7.0-signed.apk",
+    "Yandex-Music-2026.10.2-Natro-8-signed.apk"
+  ],
+  "natroSignedSha256": "f2e1c25bc819aa73a56eac366473fd2695d40f57040868b7a5805b2219b06d2d",
+  "navigatorSignedSha256": "4a78c13a864b212c0c1befa1a9ed4077b90390bee674f5e0e17afd552a2135ae",
+  "musicSignedSha256": "fe64ddcc2a77e8d4f9771a96ffdb3d7b4cc1d13432722b4c354da46e83438dd7",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "helperVersion": 71,
+  "helperChanged": false,
+  "navigatorChanged": true,
+  "releaseComposition": "Natro, Navigator and Music",
+  "musicVersion": 8,
+  "musicChanged": true,
+  "installOverMusicVersion": 7,
+  "natroBuildStagedIndependently": true,
+  "installOverNatroVersion": "3.6.9",
+  "installOverNavigatorVersion": "30.3.0 Natro 3.6.9",
+  "physicalKx11Verification": "pending"
+}

@@ -1,0 +1,136 @@
+{
+  "id": 47509787384,
+  "run_number": 5,
+  "run_attempt": 1,
+  "head_sha": "8a165498af6ab612763024212c8668d091f5e8f2",
+  "head_branch": "ci/natro-3.7.0",
+  "event": "push",
+  "path": ".github/workflows/build-natro-3.7.0.yml",
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/AGKulikov/Status/actions/runs/47509787384",
+  "created_at": "2026-12-05T10:31:14Z",
+  "updated_at": "2026-12-05T10:40:34Z",
+  "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+  "sourceTree": "178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05",
+  "jobs": [
+    {
+      "id": 145642199405,
+      "name": "candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47509787384,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Read the build request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Verify the release branch and source tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Check out the exact application source",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Run actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Install the Android build tools",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Download the signed Android 9 updater test fixture",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Test the application and build its unsigned release APK",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Stage the standalone Natro candidate and test results",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Build the Navigator bridge and stage its update",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10
+        },
+        {
+          "name": "Build and stage Music 8 startup bridge",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        },
+        {
+          "name": "Retain unsigned APKs, manifests and Android test XML for offline signing",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12
+        },
+        {
+          "name": "Retain the exact SDK tools",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
+        },
+        {
+          "name": "Retain test reports and build logs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14
+        },
+        {
+          "name": "Post Run actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26
+        },
+        {
+          "name": "Post Check out the exact application source",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27
+        },
+        {
+          "name": "Post Read the build request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 28
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 29
+        }
+      ]
+    }
+  ]
+}

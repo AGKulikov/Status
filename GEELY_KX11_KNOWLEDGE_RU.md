@@ -3255,3 +3255,14 @@ Natrocrash. Новыхvehicle IDs/команд и подтверждённых �
 неразрешённым; sampler дополняется CPU и собственной задержкой, прозрачный
 readback не означает отсутствия карты. Новых команд/ID/значений автомобиля нет.
 SOURCE/локальные TEST отдельно от полного CI/APK и реального ускорения FIELD.
+
+### Итог 05.12.2026 — 3.7.0 опубликована
+
+[Протокол](docs/releases/3.7.0/README_RU.md): runtime6f799e88,
+CI47509787384 (2808 Android / 396 Python, без ошибок и пропусков),
+publisher47511195606 и независимый public readback PASS. Опубликованы
+ANCS same-install/same-boot cooldown, Music lookup/deadline, Sprut KDF priority,
+Nav CPU/probe diagnostics и bounded startup history; исправлена гонка общей
+папки диагностических writers. SOURCE/TEST/APK/PUBLISH подтверждены отдельно.
+Новых vehicle ID/команд/маршрутов нет; реальные скорости, vendor startup,
+активная карточка, пиксели и полный restore на KX11 остаются FIELD OPEN.

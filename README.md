@@ -5,44 +5,40 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.6.9 от04.12.2026**, Navigator30.3.0 Natro3.6.9 и Music7.
-[Скачать комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.6.9) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.6.9) ·
-[Протокол](docs/releases/3.6.9/README_RU.md).
+**3.7.0 от 05.12.2026**, Navigator 30.3.0 Natro 3.7.0 и Music 8.
+[Скачать комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.0) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.0) ·
+[Протокол](docs/releases/3.7.0/README_RU.md).
 
-Runtime `327ededa8189f2ef9800d7f7ea83a691c3fc1f09`.
-[CI47396753156](https://github.com/AGKulikov/Status/actions/runs/47396753156):
-2755Android/383Python,0failures/errors/skipped; root пересчитал525XML.
-[Publisher47399414037](https://github.com/AGKulikov/Status/actions/runs/47399414037)
-SUCCESS. Stable single signer/v2/v3/exactAPI28 signature, zipalign16KiB,
-package/version и SDK metadata относительно368/Music6 проверены напрямую.
-Helper71 и HUD Speed Bridge прежние. Установка на KX11 отдельно от metadata.
+Runtime `6f799e88de3f76c0784b44651eed49e029e97502`.
+[CI47509787384](https://github.com/AGKulikov/Status/actions/runs/47509787384):
+2808 Android / 396 Python, 0 failures/errors/skipped; root пересчитал 531 XML.
+[Publisher47511195606](https://github.com/AGKulikov/Status/actions/runs/47511195606)
+SUCCESS. Прежний один signer, v2/v3, exactAPI28, zipalign 16 KiB, package/version,
+SDK, разрешения, названия и metadata install-over относительно 369/Music7
+проверены на APK. Независимое скачивание из публичного канала также PASS.
+Helper 71 и HUD Speed Bridge прежние; физическая установка на KX11 проверяется отдельно.
 
-ANCS начинает exact enrolled presence scan после первого полного8с молчащего
-GATT, сохраняя sole owner/таймауты/3повтора/teardown. Sprut сохраняет повторную
-проверку смены сети, пока занят process DNS budget: max20extra/500ms, только
-неоткрытый unresolved socket. Navigator получает номер диагностического мода
-из сборки, format2 не привязан к release version. Music7 даёт первой native
-creation race ограниченные дополнительные0…5с в коротком cold preparation
-окне при текущей VALIDATED сети; explicit offline-only путь сохранён.
+ANCS наследует остаток ещё закрытого окна Bluetooth той же установки/загрузки,
+вместо повторных 8 секунд. Музыка пропускает ненужные запросы сервисов и не
+начинает bind после deadline; прежние fallback, Wi-Fi, PLAY ownership и cold
+grace сохранены. Sprut получает обычный приоритет только на некэшированное
+вычисление ключа авторизации. Исправлена гонка общей папки пяти writers;
+startup история сохраняет четыре сессии максимум в восьми автоматических
+попытках. Navigator format3 добавляет CPU/queue/sampler измерения, сохраняя лимиты.
 
-[FIELD3.6.8](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_8_2026_12_04_RU.md)
-подтвердил post-update silent/133 отказ несмотря на дваcoldREADY, appliedOFFLINE
-и vendor startup~16с. Раннее восстановление и cold grace — ограниченные меры,
-не доказанное устранение внешней BLE/backend причины. Vendor startup не ускорен;
-active-route карты/таблички, длительная стабильность и полный restore FIELD OPEN.
-
-[FIELD05.12: новые логи3.6.9](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md):
-ANCS после обновления и дваcoldboot успешны, Music дваждыприменилаONLINE;
-Sprut подключился во всех3сеансах. Это короткие положительные наблюдения,
-не испытание ранее падавших recoveryветок. ColdNav~17с и startupзадержки остаются.
+[FIELD 3.6.9](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md)
+подтвердил короткие успешные ANCS/Music/Sprut сеансы, но не испытал прежние
+recovery отказы. Устранение внутренней загрузки Навигатора около 17 секунд
+не подтверждено. Ускорение на автомобиле, активный маршрут/синяя табличка,
+длительная стабильность и полный backup/restore остаются FIELD OPEN.
 
 ## Рабочая ветка
 
 `release/natro-3.7.0`; [состав текущей работы](docs/tasks/2026-12-05-improvements-370.md).
-Кандидат ещё не выпущен; выше указан последний проверенный комплект3.6.9.
-Теги закреплены на runtime327ededa; дальнейшие docs commits не меняют APK.
-[Предыдущая3.6.8](docs/releases/3.6.8/README_RU.md) и её CI history сохранены.
+Комплект опубликован; теги закреплены на runtime6f799e88.
+Дальнейшие commits документации и средств проверки не меняют APK.
+[Предыдущая 3.6.9](docs/releases/3.6.9/README_RU.md) и история CI сохранены.
 
 ## Состав проекта
 

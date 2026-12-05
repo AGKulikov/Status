@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "package": "ru.yandex.music",
+  "versionCode": 24026529,
+  "versionName": "2026.10.2 #169gpr Natro 8",
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "sha256": "fe64ddcc2a77e8d4f9771a96ffdb3d7b4cc1d13432722b4c354da46e83438dd7",
+  "size": 70347577,
+  "url": "https://github.com/AGKulikov/Status/releases/download/natro-music-v8/Yandex-Music-2026.10.2-Natro-8-signed.apk"
+}

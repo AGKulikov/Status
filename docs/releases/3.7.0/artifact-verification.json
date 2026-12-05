@@ -1,0 +1,42 @@
+{
+  "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+  "sourceTree": "178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05",
+  "orchestratorCommit": "8a165498af6ab612763024212c8668d091f5e8f2",
+  "ciRunId": 47509787384,
+  "artifacts": [
+    {
+      "id": 15929165230,
+      "name": "Natro-3.7.0-signing-tools-5",
+      "expectedSha256": "4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+      "actualSha256": "4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+      "bytes": 23987605,
+      "actionsRun": 47509787384,
+      "archiveCrcVerified": true,
+      "archivePathsVerified": true,
+      "extractedDirectory": "signing-tools"
+    },
+    {
+      "id": 15928706391,
+      "name": "Natro-3.7.0-test-reports-5",
+      "expectedSha256": "6104738562581e36a95f946791b8638963b28b43758e9b8906450654a785cf51",
+      "actualSha256": "6104738562581e36a95f946791b8638963b28b43758e9b8906450654a785cf51",
+      "bytes": 1222427,
+      "actionsRun": 47509787384,
+      "archiveCrcVerified": true,
+      "archivePathsVerified": true,
+      "extractedDirectory": "test-reports"
+    },
+    {
+      "id": 15928327582,
+      "name": "Natro-3.7.0-offline-signing-5",
+      "expectedSha256": "3cd54467dcd8a32914a9102d778a8a8d0316addbc65e1ea0665c3346c296c118",
+      "actualSha256": "3cd54467dcd8a32914a9102d778a8a8d0316addbc65e1ea0665c3346c296c118",
+      "bytes": 208394079,
+      "actionsRun": 47509787384,
+      "archiveCrcVerified": true,
+      "archivePathsVerified": true,
+      "extractedDirectory": "offline-signing"
+    }
+  ],
+  "jobLogSha256": "7b600f4f99ca8a64cfc3d5bb97988bca09a73f84c1ca9fa38db85070bc7ed0cc"
+}

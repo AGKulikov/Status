@@ -1,5 +1,9 @@
 # Independent export review — 3.7.0
 
+Текущий итог: **SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN**.
+[Протокол выпуска](../releases/3.7.0/README_RU.md). Ниже сохранена история
+подготовки; её прежние OPEN и промежуточные числа не подменяют итог выпуска.
+
 Reviewed the follow-up to CI2 and the startup-history I/O amplification finding,
 against base8c9678d and the uncommitted shared production changes. Existing
 DIAG001…004/008/009, ANCS006 and backup/privacy/REL requirements remain unchanged.
@@ -99,3 +103,13 @@ Evidence: verification370/export-review/directory-race-before-replay.log,
 directory-race-after-shared-helper.log and schedule-after-directory-fix.log.
 No remaining source-review blocker found for this correction. CI4, APK, PUBLISH
 and FIELD remain root release gates; host timings do not establish vehicle latency.
+
+
+## Завершение выпуска 05.12.2026
+
+SOURCE/TEST/APK/PUBLISH PASS: runtime6f799e88, CI47509787384
+(2808 Android / 396 Python, без ошибок и пропусков), publisher47511195606.
+Root независимо проверил XML, реальные APK и публичное скачивание всех трёх
+приложений. [Протокол](../releases/3.7.0/README_RU.md) и
+[матрица приёмки](../releases/3.7.0/acceptance-summary.md) уточняют прежние OPEN
+подготовки. Аппаратные критерии и ограничения этого исследования остаются FIELD OPEN.

@@ -2258,6 +2258,16 @@
       "evidence": "docs/diagnostics/STARTUP_FIXES_3_7_0_2026_12_05_RU.md",
       "status": "SOURCE and targeted tests; fullCI/APK/PUBLISH pending; FIELD open",
       "finding": "Repeated ANCS8s cooldown across same-update process restart, redundant Music endpoint discovery and background-priority Sprut KDF identified. Candidate preserves gates and adds bounded startup export/CPU/sampler timing. Vendor Navigator cold startup cause unresolved; no new vehicle commands."
+    },
+    {
+      "date": "2026-12-05",
+      "scope": "Natro/Nav3.7.0 and Music8 verified release; existing vehicle questions retain their field status",
+      "evidence": "docs/releases/3.7.0/README_RU.md",
+      "status": "SOURCE TEST APK PUBLISH PASS; vehicle latency, active route and restore FIELD OPEN",
+      "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+      "buildRunId": 47509787384,
+      "publishRunId": 47511195606,
+      "finding": "ANCS unfinished same-update cooldown, Music lookup/deadline, temporary normal-priority Sprut KDF and bounded startup retention published. Shared diagnostic directory race fixed. Independent public APK readback passed. No new vehicle commands, physical pixel proof or claim that roughly17s Navigator startup is resolved."
     }
   ]
 }

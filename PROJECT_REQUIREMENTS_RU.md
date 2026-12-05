@@ -7135,3 +7135,29 @@ Robolectric fixtures отдельно изолируют статическое 
 Дополнительно пересмотрены 4 storage owners (10 различных за весь выпуск),
 инвентарь прежний — 101; roots/settings/defaults/schema не расширялись.
 Полный повторный CI, APK/PUBLISH и FIELD ещё OPEN; требования не ослаблены.
+
+## 05.12.2026 — итог выпуска 3.7.0
+
+Применены прежние ANCS/NOTIF/NATRO-031/MUSIC-BOOT-MOD342/MUSIC-WAVE-DIAG,
+NAV/MAP/CARD/DIAG/REL/BASE и backup критерии. Новых canonical ID и отмен нет.
+SOURCE/TEST/APK/PUBLISH PASS: runtime `6f799e88de3f76c0784b44651eed49e029e97502`,
+tree `178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05`, CI47509787384 — 2808 Android
+и 396 Python, 0 failures/errors/skips. Root пересчитал 531 XML и проверил архивы
+Actions, подпись/API28/SDK/permissions/labels/install-over и CI payload всех APK.
+Publisher47511195606 SUCCESS; Music8 проверена публично до Natro latest.
+Отдельный root readback 13:54:11 МСК снова скачал все три APK, подтвердил source
+tags, выбор updater, размеры, SHA и прежний сертификат. [Протокол](docs/releases/3.7.0/README_RU.md),
+[матрица приёмки](docs/releases/3.7.0/acceptance-summary.md).
+
+Natro3.7.0/code208021403, Navigator3.7.0/code739564647 и Music8/code24026529
+обновляют369/Music7; Helper71 без изменений. ANCS не начинает заново то же
+незавершённое окно, Music прекращает просроченный lookup до bind, Sprut меняет
+приоритет только на uncached KDF. Startup export ограничен четырьмя сессиями,
+7 checkpoints + first READY и8automatic attempts; пять writers используют
+race-safe directory check. Проверены 67 migration tests и 10 различных storage
+owners при прежнем инвентаре101. Данные, roots/defaults/settings/schema сохраняются.
+
+FIELD не закрыт: ускорение/стабильность на KX11, системные BLE/network причины,
+внутренняя загрузка Навигатора около17с, активный маршрут/синяя табличка,
+physical install и полный backup/power-loss restore. Сохранены отрицательные
+полевые результаты и четыре неудачные CI попытки; ни одна проверка не отключена.

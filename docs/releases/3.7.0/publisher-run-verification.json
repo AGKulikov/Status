@@ -1,0 +1,128 @@
+{
+  "id": 47511195606,
+  "html_url": "https://github.com/AGKulikov/Status/actions/runs/47511195606",
+  "name": "Publish verified Natro and Navigator 3.7.0 with Music 8",
+  "event": "push",
+  "head_branch": "ci/natro-3.7.0",
+  "head_sha": "8c92e0a44f7377690144000304694beac2cc2c27",
+  "status": "completed",
+  "conclusion": "success",
+  "run_number": 1,
+  "created_at": "2026-12-05T10:47:53Z",
+  "updated_at": "2026-12-05T10:51:33Z",
+  "run_started_at": "2026-12-05T10:47:53Z",
+  "jobs": [
+    {
+      "id": 145646608690,
+      "name": "publish",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47511195606,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Verify the completed build, source tree and artifact archives",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Check out the verified application sources",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Download the signed Navigator baseline",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Restore three signed APKs and verify all manifests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Retain the three verified APKs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Publish checked Music 8 without replacing Natro latest",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Read Music 8 publicly before making Natro latest",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10
+        },
+        {
+          "name": "Publish the checked draft at the verified source tag",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        },
+        {
+          "name": "Download all three published APKs as the Android update client",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12
+        },
+        {
+          "name": "Retain the public channel readback",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
+        },
+        {
+          "name": "Post Check out the verified application sources",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 24
+        },
+        {
+          "name": "Post Run actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25
+        },
+        {
+          "name": "Post Run actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27
+        }
+      ]
+    }
+  ]
+}
