@@ -1,0 +1,208 @@
+{
+  "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+  "sourceTree": "178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05",
+  "orchestratorCommit": "8a165498af6ab612763024212c8668d091f5e8f2",
+  "ciRunId": "47509787384",
+  "ciConclusion": "success",
+  "method": "Root independent Actions metadata readback, SHA256/size/CRC of all three artifacts, direct XML recount and full Python log result",
+  "android": {
+    "tests": 2808,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": 531
+  },
+  "python": {
+    "tests": 396,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "selectedSuites": {
+    "ru.natro.navigation.NavigatorStartupSpansTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupTimelineTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupTraceTest": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.PhoneStartupWritePolicyTest": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupCpuProbeTest": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupEventTest": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.CompleteJournalFileTest": {
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupHooksTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutAuthenticationSocketTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutAuthAttemptTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupRejectionsTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.PhoneStartupExportTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.PhoneStartupHistoryTest": {
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.AncsStartupTraceTest": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupReplayIntegrationTest": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupClockTest": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupCaptureBudgetTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.backup.BackupDefaultsMigrationTest": {
+      "tests": 67,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupPhaseTimingsTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.diagnostics.NavigatorStartupDeduplicatorTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.sprut.SprutAuthWorkTest": {
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ru.natro.navigation.NavigatorStartupMilestoneBudgetTest": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "dezz.status.widget.phone.PackageReplaceBleRecoveryGateTest": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "artifactVerification": [
+    {
+      "name": "signing-tools",
+      "sha256": "4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+      "size": 23987605,
+      "crcVerified": true
+    },
+    {
+      "name": "test-reports",
+      "sha256": "6104738562581e36a95f946791b8638963b28b43758e9b8906450654a785cf51",
+      "size": 1222427,
+      "crcVerified": true
+    },
+    {
+      "name": "offline-signing",
+      "sha256": "3cd54467dcd8a32914a9102d778a8a8d0316addbc65e1ea0665c3346c296c118",
+      "size": 208394079,
+      "crcVerified": true
+    }
+  ],
+  "jobLogSha256": "7b600f4f99ca8a64cfc3d5bb97988bca09a73f84c1ca9fa38db85070bc7ed0cc",
+  "candidateProvenance": [
+    {
+      "file": "candidate.json",
+      "sourceTreeRunVerified": true,
+      "unsignedSha256Verified": "fb1a4888894ad216555c4966e862c4625d2b2c6624b8c5031f8a7ac5faafef78",
+      "orchestratorBinding": "metadata plus Actions run"
+    },
+    {
+      "file": "navigator-candidate.json",
+      "sourceTreeRunVerified": true,
+      "unsignedSha256Verified": "17b1484ff38b95138162f01e4b7ffc76bf7377292e1ccceff92bb99aeef9f5c5",
+      "orchestratorBinding": "Actions run and artifact"
+    },
+    {
+      "file": "music-candidate.json",
+      "sourceTreeRunVerified": true,
+      "unsignedSha256Verified": "25591f4c910134dec7e40fdc1750e196f17023741652ff0bce18aac4a3614a56",
+      "orchestratorBinding": "metadata plus Actions run"
+    }
+  ]
+}

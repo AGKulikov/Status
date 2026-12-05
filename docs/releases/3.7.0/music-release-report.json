@@ -1,0 +1,45 @@
+{
+  "apk": "Yandex-Music-2026.10.2-Natro-8-signed.apk",
+  "sha256": "fe64ddcc2a77e8d4f9771a96ffdb3d7b4cc1d13432722b4c354da46e83438dd7",
+  "size": 70347577,
+  "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+  "sourceTree": "178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05",
+  "ciRun": "47509787384",
+  "packagingBaselineSha256": "0498083df0b1bafee4e4c13c155daa140110a47f00115849c8b00149344d7813",
+  "previousSha256": "bb64e1c6ff7a82c23e9c42577ae490c2c6cacf607a33ad018d67da9ee2d848eb",
+  "previousVersionCode": 24026528,
+  "versionCode": 24026529,
+  "dexSha256": "9e2ec93bebf619efe4b8f8600cd269f48c8bb97d9676f708c8b9ca76fcad625f",
+  "nativeDexHashes": {
+    "classes3.dex": "e9ad34880e30142a7057bbb1bb9825b21500859199a9c8076c668910218a5878",
+    "classes5.dex": "3b47b4f07e7a4986401452ad5920d7e131967607b0caa3a5bb2e78be693ce594",
+    "classes6.dex": "60a91f6b5b4441acefb26129fdd5ddff901a4743c27bfc207b244671cfb0a721"
+  },
+  "versionName": "2026.10.2 #169gpr Natro 8",
+  "previousVersionName": "2026.10.2 #169gpr Natro 7",
+  "unsignedSha256": "25591f4c910134dec7e40fdc1750e196f17023741652ff0bce18aac4a3614a56",
+  "legacyHooksUnchanged": true,
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "signatureV2": true,
+  "signatureV3": true,
+  "exactApi28": true,
+  "zipalign16KiB": true,
+  "changedFromPrevious": [
+    "AndroidManifest.xml",
+    "classes7.dex"
+  ],
+  "changedFromPackagingBaseline": [
+    "AndroidManifest.xml",
+    "classes3.dex",
+    "classes5.dex",
+    "classes6.dex",
+    "classes7.dex"
+  ],
+  "unchangedPayloadEntries": 4725,
+  "nativeBodyRestorationVerified": true,
+  "bridgeAbiVerified": true,
+  "coldStartPolicyRestorationVerified": true,
+  "manifestSemanticsOnlyVersionChanged": true,
+  "installOverNatro7MetadataVerified": true,
+  "physicalKx11Verification": "pending"
+}

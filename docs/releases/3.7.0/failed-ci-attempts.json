@@ -1,0 +1,80 @@
+{
+  "scope": "Failed pre-release attempts preserved; no test skipped or gate waived. Successful final CI is reported separately.",
+  "attempts": [
+    {
+      "runId": 47505739422,
+      "jobId": 145629485399,
+      "sourceCommit": "1b2a808437f77298915a1fc56fab0e7449a8ddf0",
+      "sourceTree": "2f1574c6c0914f8be039ec7f44028d38715aad9a",
+      "orchestratorCommit": "191b62d16490248abd3a68eef2580ff7b1026967",
+      "failure": "Settings editor inventory was stale after export code moved method locations. Reviewed and regenerated without settings/form changes.",
+      "androidTestsExecuted": false,
+      "conclusion": "failure",
+      "url": "https://github.com/AGKulikov/Status/actions/runs/47505739422",
+      "jobLogSha256": "854a7080e7ecffb6f0fe1ff30a96bfbe290eec16fe586926a3ba25b75e786b02",
+      "apkIssued": false
+    },
+    {
+      "runId": 47505932642,
+      "jobId": 145630084227,
+      "sourceCommit": "8c9678d54e21b4a9aaf8b56753f5a2959d34c6bf",
+      "sourceTree": "b49cc927a2abe1ec1bd29d1132a1daffe7fe75e3",
+      "orchestratorCommit": "536f6e6fb557899d1bb094da091269eee7e64277",
+      "failure": "New export test used six Files.readString/writeString calls unavailable in Android test compile classpath. Replaced with UTF-8 readAllBytes/Files.write; assertions preserved.",
+      "androidTestsExecuted": false,
+      "conclusion": "failure",
+      "url": "https://github.com/AGKulikov/Status/actions/runs/47505932642",
+      "jobLogSha256": "e002559898c4f08474f644cfdbaa23e8d441d4cb1826ab4a1834ecef944a7475",
+      "apkIssued": false
+    },
+    {
+      "runId": 47507229130,
+      "jobId": 145634163809,
+      "sourceCommit": "495f54281363c912ff9f97cb33ecad80d746f151",
+      "sourceTree": "b6ebb2e0b1f8a6a1d884f83befdb8a59c6feb2ef",
+      "orchestratorCommit": "4a2d3e8c7df2c380f90008b48ecf55e4d3bf1a7b",
+      "failure": "PhoneStartupExportTest failed early persistence and setup pending check. Review identified test lifetime isolation and independently reproduced real concurrent mkdir race. Exact cause of each CI disk failure cannot be determined from counters alone.",
+      "androidTestsExecuted": true,
+      "android": {
+        "tests": 2804,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      },
+      "testReportsArtifactId": 15927631527,
+      "testReportsArtifactSha256": "51da89d1076694f95ec52c0736b0ed9fccb869b9e2e8fa4283258ad563afa63b",
+      "conclusion": "failure",
+      "url": "https://github.com/AGKulikov/Status/actions/runs/47507229130",
+      "jobLogSha256": "35ebbe1bb77d1a7d3b8ac7eaab27ef35d7d8ee65e9ff3f3f69bbb43757c7d80c",
+      "apkIssued": false
+    },
+    {
+      "runId": 47508606603,
+      "jobId": 145638480775,
+      "sourceCommit": "d2b096033c8692606829e5f9ae405f5a899d3751",
+      "sourceTree": "2009a589c5175152267cabb94797d37338c89f56",
+      "orchestratorCommit": "e882ecfa279a0235ad506da3c7cfda2f0340f1a4",
+      "conclusion": "failure",
+      "url": "https://github.com/AGKulikov/Status/actions/runs/47508606603",
+      "jobLogSha256": "3ce4c7b942f1408780f886d87e084ad1b05642f005f3914787e9293e9c2da871",
+      "androidTestsExecuted": true,
+      "android": {
+        "suites": 531,
+        "tests": 2808,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "python": {
+        "tests": 394,
+        "failures": 3,
+        "errors": 1,
+        "skipped": 0
+      },
+      "testReportsArtifactId": 15927679454,
+      "testReportsArtifactSha256": "f889423bf689d4d5afed40f6e683f72f8c013f4095c211fb5e1fe9840e391f2b",
+      "failure": "Python recorder fixture omitted new actual CompleteJournalFile compile dependency; generated current Navigator trace test expected obsolete format2 instead of actual format3. Android compilation, 2808 tests and assemble passed; full CI did not pass.",
+      "apkIssued": false
+    }
+  ]
+}

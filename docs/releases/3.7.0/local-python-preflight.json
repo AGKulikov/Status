@@ -1,0 +1,7 @@
+{
+  "tests": 396,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "scope": "Full tools/tests on reviewed working tree before freeze5; same historicalworkflow fixture and org.json20240303 asCI"
+}

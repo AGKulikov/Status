@@ -1,0 +1,59 @@
+[
+  {
+    "id": 15929165230,
+    "name": "Natro-3.7.0-signing-tools-5",
+    "size_in_bytes": 23987605,
+    "url": "https://api.github.com/repos/AGKulikov/Status/actions/artifacts/15929165230",
+    "archive_download_url": "https://api.github.com/repos/AGKulikov/Status/actions/artifacts/15929165230/zip",
+    "expired": false,
+    "created_at": "2026-12-05T10:40:25Z",
+    "expires_at": "2026-12-19T10:40:22Z",
+    "updated_at": "2026-12-05T10:40:25Z",
+    "digest": "sha256:4ebc133bdd2c6d5cbf3c68a34f73ab8ed745cbcf3d4b7b40fbaf7b095b289f7b",
+    "workflow_run": {
+      "id": 47509787384,
+      "repository_id": 1303460130,
+      "head_repository_id": 1303460130,
+      "head_branch": "ci/natro-3.7.0",
+      "head_sha": "8a165498af6ab612763024212c8668d091f5e8f2"
+    }
+  },
+  {
+    "id": 15928706391,
+    "name": "Natro-3.7.0-test-reports-5",
+    "size_in_bytes": 1222427,
+    "url": "https://api.github.com/repos/AGKulikov/Status/actions/artifacts/15928706391",
+    "archive_download_url": "https://api.github.com/repos/AGKulikov/Status/actions/artifacts/15928706391/zip",
+    "expired": false,
+    "created_at": "2026-12-05T10:40:27Z",
+    "expires_at": "2026-12-19T10:40:25Z",
+    "updated_at": "2026-12-05T10:40:27Z",
+    "digest": "sha256:6104738562581e36a95f946791b8638963b28b43758e9b8906450654a785cf51",
+    "workflow_run": {
+      "id": 47509787384,
+      "repository_id": 1303460130,
+      "head_repository_id": 1303460130,
+      "head_branch": "ci/natro-3.7.0",
+      "head_sha": "8a165498af6ab612763024212c8668d091f5e8f2"
+    }
+  },
+  {
+    "id": 15928327582,
+    "name": "Natro-3.7.0-offline-signing-5",
+    "size_in_bytes": 208394079,
+    "url": "https://api.github.com/repos/AGKulikov/Status/actions/artifacts/15928327582",
+    "archive_download_url": "https://api.github.com/repos/AGKulikov/Status/actions/artifacts/15928327582/zip",
+    "expired": false,
+    "created_at": "2026-12-05T10:40:22Z",
+    "expires_at": "2026-12-19T10:40:14Z",
+    "updated_at": "2026-12-05T10:40:22Z",
+    "digest": "sha256:3cd54467dcd8a32914a9102d778a8a8d0316addbc65e1ea0665c3346c296c118",
+    "workflow_run": {
+      "id": 47509787384,
+      "repository_id": 1303460130,
+      "head_repository_id": 1303460130,
+      "head_branch": "ci/natro-3.7.0",
+      "head_sha": "8a165498af6ab612763024212c8668d091f5e8f2"
+    }
+  }
+]

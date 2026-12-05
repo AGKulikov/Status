@@ -1,0 +1,81 @@
+{
+  "sourceCommit": "6f799e88de3f76c0784b44651eed49e029e97502",
+  "sourceTree": "178e07d069aecf6f4dc2fb8c66c4d1b5207e6a05",
+  "ciRunId": "47509787384",
+  "checkedAtUtc": "2026-12-05T10:46:15.604011+00:00",
+  "method": "Independent direct tool invocation, pinned previous APKs, CRC/duplicate checks, signed versus CI payload equality, SDK/permission/version checks and actual update manifests",
+  "scriptSha256": "2dc7f0448e6265ee2651a002af909a054374586ad7de6b0cc62ce1af9b2d5909",
+  "apks": [
+    {
+      "file": "Natro-3.7.0-signed.apk",
+      "sha256": "f2e1c25bc819aa73a56eac366473fd2695d40f57040868b7a5805b2219b06d2d",
+      "size": 30653170,
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021403,
+      "versionName": "3.7.0",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 28,
+        "targetSdkVersion": 28
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 1519,
+      "previousSha256": "5e0855040c5e1af0268c1bc1c2ade1e59eca6d2e05d8156b65220f66f9eb45c7"
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-3.7.0-signed.apk",
+      "sha256": "4a78c13a864b212c0c1befa1a9ed4077b90390bee674f5e0e17afd552a2135ae",
+      "size": 156444266,
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564647,
+      "versionName": "30.3.0 Natro 3.7.0",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 26,
+        "targetSdkVersion": 29
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 17227,
+      "previousSha256": "6b3d4ccccce9b0719b2177f9f7b78492b7250308b78c039d2687757e5b3193d7"
+    },
+    {
+      "file": "Yandex-Music-2026.10.2-Natro-8-signed.apk",
+      "sha256": "fe64ddcc2a77e8d4f9771a96ffdb3d7b4cc1d13432722b4c354da46e83438dd7",
+      "size": 70347577,
+      "package": "ru.yandex.music",
+      "versionCode": 24026529,
+      "versionName": "2026.10.2 #169gpr Natro 8",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 28,
+        "targetSdkVersion": 36
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 4727,
+      "previousSha256": "bb64e1c6ff7a82c23e9c42577ae490c2c6cacf607a33ad018d67da9ee2d848eb",
+      "changedFromPrevious": [
+        "AndroidManifest.xml",
+        "classes7.dex"
+      ]
+    }
+  ],
+  "physicalKx11Verification": "pending"
+}
