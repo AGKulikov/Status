@@ -56,3 +56,14 @@ review8storageowners,101total, новыхowners/roots/settings/defaults нет.
 335…402→403 migration testcase добавлен, AndroidCI OPEN. requirements24/449
 и diffcheck PASS. SOURCE/targetedTEST PASS по всемстрокамплана в указанном
 составе; fullTEST/APK/PUBLISH OPEN. FIELDspeed/fullrestore/activecard OPEN.
+
+## Первый CI — исправление индекса настроек
+
+Runtime1b2a808437f77298915a1fc56fab0e7449a8ddf0/tree2f1574c6c0914f8be039ec7f44028d38715aad9a
+опубликован и независимо перечитан root. Orchestrator191b62d16490248abd3a68eef2580ff7b1026967,
+CI47505739422 остановился до Android/Python tests: stale editor-inventory.json.
+Причина — расширение TXTexport PhoneConnectorSettingsActivity сдвинуло строки
+нижерасположенных методов и fingerprint. Root проверил diff: толькоlineoffsets+SHA,
+48editors/253forms/3017labels прежние, asset catalog не изменён. Индекс
+перегенерирован штатным auditor; --check PASS, backup101 и requirements24/449 PASS.
+Тесты первого запуска не считаются пройденными; нужен новый exact-source fullCI.
