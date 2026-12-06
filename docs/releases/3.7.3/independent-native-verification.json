@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "checkedAtUtc": "2026-12-06T17:58:31.626570+00:00",
+  "sourceCommit": "57d9b57c3e939b7bd46e00c0e3ee10e4aba64457",
+  "sourceTree": "57311630e7051f0a77f8e8160290de0ce18cd765",
+  "ciRunId": "47681056169",
+  "navigatorSha256": "6a7870db31a7a56ecc17cc86acbd39bda52783a1ae00e7f3e35bd5faeff92834",
+  "bridgeSha256": "3c8bb3a955c2d05fa4e6659c5035ed1a01359659e0eb53ee7454d4dd2e22e440",
+  "bridgeIdenticalToCi": true,
+  "compiledBuildIdentity": "v=1;mod=3.7.3;format=3;role=",
+  "routeEventApiDeclarationCount": 32,
+  "routeEventApiCheckerSha256": "b0a56d5fa541cda60c6ec9edec1ed21a469987c36a8fda8c9100d79763030708",
+  "actualBridgeMethodBodies": [
+    {
+      "class": "Lru/natro/navigation/StockManeuverCommands;",
+      "requiredBodies": [
+        "onManeuver",
+        "onLanes",
+        "onSigns",
+        "onFollowingSigns",
+        "snapshotForDestinations",
+        "diagnostic",
+        "reset"
+      ]
+    },
+    {
+      "class": "Lru/natro/navigation/PrimaryTurnObserver;",
+      "requiredBodies": [
+        "match",
+        "sceneStillCurrent",
+        "start"
+      ]
+    },
+    {
+      "class": "Lru/natro/navigation/MapCompositionDiagnostics;",
+      "requiredBodies": [
+        "record",
+        "hash"
+      ]
+    },
+    {
+      "class": "Lru/natro/navigation/HudMapRenderer;",
+      "requiredBodies": [
+        "updateProtectedAreas"
+      ]
+    },
+    {
+      "class": "Lru/natro/navigation/MapOverlayPlacementCoordinator;",
+      "requiredBodies": [
+        "setProtectedAreas",
+        "beginLayout"
+      ]
+    }
+  ],
+  "method": "Direct APK DEX inspection; validates declarations and method body presence, not physical runtime effects",
+  "reviewHarnessCorrection": "Initial ad-hoc body-presence assertion incorrectly expected MapCompositionDiagnostics.report; corrected to record/hash after reading the unchanged source. No APK or production change.",
+  "physicalKx11Verification": "pending"
+}

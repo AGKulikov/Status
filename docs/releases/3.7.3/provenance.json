@@ -1,0 +1,59 @@
+{
+  "sourceCommit": "57d9b57c3e939b7bd46e00c0e3ee10e4aba64457",
+  "sourceTree": "57311630e7051f0a77f8e8160290de0ce18cd765",
+  "orchestratorCommit": "f230e920c569f28caaaf94781912b2098c76acce",
+  "orchestratorTree": "4af3ea1c06b78155e72671c70f1ab23ede631d8f",
+  "ciRunId": "47681056169",
+  "ciRunNumber": 1,
+  "ciRunUrl": "https://github.com/AGKulikov/Status/actions/runs/47681056169",
+  "ciStatus": "completed",
+  "ciStartedAt": "2026-12-06T17:45:37Z",
+  "expectedAndroidXmlFiles": 534,
+  "expectedAndroidTests": {
+    "tests": 2840,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "expectedPythonTests": {
+    "tests": 466,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "physicalKx11Verification": "pending",
+  "ciConclusion": "success",
+  "signing": "PASS",
+  "independentApkReview": "PASS",
+  "publisherCommit": "4f971de4a83523392a29034d0e65b782027d6f91",
+  "publisherTree": "25f780126a61d2792570dc4327f08aa56f0d560a",
+  "publisherRunId": 47682372543,
+  "publisherStatus": "completed",
+  "publisherConclusion": "success",
+  "releaseId": 471411619,
+  "releaseTag": "natro-v3.7.3",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.3",
+  "publishedAt": "2026-12-06T18:01:30Z",
+  "independentPublicReadback": "PASS",
+  "publicSourceArchiveVerification": "PASS",
+  "completedAt": "2026-12-06T18:05:40.543543+00:00",
+  "status": "COMPLETE",
+  "publicArtifacts": {
+    "natro": {
+      "eligibleManifests": 47,
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.3/Natro-3.7.3-signed.apk",
+      "bytes": 30665458,
+      "sha256": "293fc654ecdc680bbd7a5d113eff92cc407f97415c85fda4054d8ac99a05f26d",
+      "versionCode": 208021406,
+      "versionName": "3.7.3"
+    },
+    "navigator": {
+      "eligibleManifests": 19,
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.3/Navigator-30.3.0-Natro-3.7.3-signed.apk",
+      "bytes": 156460650,
+      "sha256": "6a7870db31a7a56ecc17cc86acbd39bda52783a1ae00e7f3e35bd5faeff92834",
+      "versionCode": 739564650,
+      "versionName": "30.3.0 Natro 3.7.3"
+    }
+  }
+}

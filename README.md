@@ -5,39 +5,40 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.2 от 06.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.2.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.2) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.2) ·
-[Протокол](docs/releases/3.7.2/README_RU.md).
+**3.7.3 от 06.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.3.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.3) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.3) ·
+[Протокол](docs/releases/3.7.3/README_RU.md).
 
-Runtime `dfc94a7b4da30d9a8e5d2dec2ddf6763c261767c`, tree
-`e48c640589af5ff030f76162c4439e159bcb1612`.
-[CI47673337191](https://github.com/AGKulikov/Status/actions/runs/47673337191):
-2818 Android / 454 Python, 0 failures/errors/skips; пересчитаны 532 XML.
-[Publisher47674797134](https://github.com/AGKulikov/Status/actions/runs/47674797134)
-SUCCESS. Подпись/API28/v2/v3/zipalign, версии/пакеты/labels, embedded source,
-CI payload/native boundary и 11 actual DEX composition checks PASS.
-[Анонимный public readback](docs/releases/3.7.2/independent-public-channel-verification.json)
-подтвердил updater, хэши/размеры и подпись обоих APK.
+Runtime `57d9b57c3e939b7bd46e00c0e3ee10e4aba64457`, tree
+`57311630e7051f0a77f8e8160290de0ce18cd765`.
+[CI47681056169](https://github.com/AGKulikov/Status/actions/runs/47681056169):
+2840 Android / 466 Python,0failures/errors/skips;534XML пересчитаны независимо.
+Подпись/API28/v2/v3/zipalign, package/version/labels, embedded source, CI payload/
+native boundary и11actual DEX pair checks PASS.
+[Publisher47682372543](https://github.com/AGKulikov/Status/actions/runs/47682372543)
+SUCCESS; выпуск опубликован в21:01МСК.
+[Независимое анонимное скачивание](docs/releases/3.7.3/independent-public-channel-verification.json)
+подтвердило actual APK/updater47/19; public inventory/source archive exact tree PASS.
 
-Основная синяя карточка остаётся на HUD и приборке при готовой подсказке
-у поворота, если данные актуальны и элемент включён. Подсказка у поворота
-показывается дополнительно, когда готова и помещается; размещение учитывает
-фактически рисуемую основную карточку. Свежесть/identity/epoch, штатные ресурсы,
-пользовательская геометрия и отключение сохраняются. Обновляются обе программы.
-Music 8, Helper 71 и HUD Speed Bridge не изменены.
+Исправлены выбор готового источника манёвра, восстановление после ошибки чтения,
+воспроизведённое рассогласование проекции с кадром карты и ложное препятствие
+под прозрачной иконкой. Отдельная стрелка приборки использует допустимый штатный
+знак; расширена ограниченная диагностика и исправлена ранняя очередь журнала телефона.
+Основная карточка остаётся при актуальных данных и включённом элементе,
+подсказка у поворота дополнительна. Обновляются обе программы.
+Music8, Helper71 и HUD Speed Bridge не изменены.
 
-SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Постоянство карточки и актуальные метры,
-физическая геометрия,30мин стабильности, установка и полный backup/restore
-требуют проверки на автомобиле. Самостоятельная потеря source/owner и устранение
-crash/ANR этим выпуском не объявляются закрытыми; прежние FIELD сохраняются.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Reset без следующей
+полной native команды и прежние40/86с ожидания не объявлены устранёнными.
+Реальные pixels/метры/геометрия обоих дисплеев,30мин, установка и backup/restore
+требуют автомобиля. Helper не был запущен: ANCS с работающим Helper не проверен.
 
 ## Рабочая ветка
 
-Кандидат: `release/natro-3.7.3`; [scope и критерии](docs/tasks/2026-12-06-source-recovery-373.md).
-SOURCE implemented / READY_FOR_FREEZE; targeted TEST PARTIAL, полный TEST/APK/PUBLISH/FIELD OPEN. Опубликованный комплект пока3.7.2;
-[матрица приёмки](docs/releases/3.7.2/acceptance-summary.md).
-[Предыдущий комплект3.7.1](docs/releases/3.7.1/README_RU.md) и прежние результаты
+`release/natro-3.7.3`; [scope и критерии](docs/tasks/2026-12-06-source-recovery-373.md),
+[матрица приёмки](docs/releases/3.7.3/acceptance-summary.md).
+[Предыдущий комплект3.7.2](docs/releases/3.7.2/README_RU.md) и прежние результаты
 сохранены; docs commits после runtime не меняют проверенные APK.
 
 ## Состав проекта

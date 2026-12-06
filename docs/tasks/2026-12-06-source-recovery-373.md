@@ -174,3 +174,48 @@ Production не меняется. Полный повторный Python, exact-
 выпуска и FIELD OPEN; targeted retry не закрывает полный TEST. Следующий source
 commit для fixture/docs будет указан после публикации, initial public source выше
 остаётся provenance первой попытки.
+
+## Exact public source, CI и подписанная пара
+
+Final public source `57d9b57c3e939b7bd46e00c0e3ee10e4aba64457`, tree
+`57311630e7051f0a77f8e8160290de0ce18cd765` совпал с local followup
+`9b229ef87d4ae9737f04830748b4008ad9240d1f`. Полный local Python retry466PASS,
+0failures/errors/skips; initial466/1failure выше сохранён. Android production/tests
+не менялись; local2840/534XML PASS. SOURCE PASS.
+
+CI47681056169/attempt1 SUCCESS: exact source,2840Android/534XML и466Python,
+0failures/errors/skips. Orchestrator f230e920c569f28caaaf94781912b2098c76acce /
+tree4af3ea1c06b78155e72671c70f1ab23ede631d8f.
+[CI review](../releases/3.7.3/independent-ci-artifact-review.json) и
+[независимый повторный пересчёт](../releases/3.7.3/independent-ci-verification.json).
+TEST PASS заменяет прежние full TEST/CI OPEN, не FIELD.
+
+[APK verification](../releases/3.7.3/independent-apk-verification.json),
+[native DEX/API review](../releases/3.7.3/independent-native-verification.json) и
+[summary](../releases/3.7.3/verification-summary.json): APK PASS.
+Natro SHA256293fc654ecdc680bbd7a5d113eff92cc407f97415c85fda4054d8ac99a05f26d,
+Navigator6a7870db31a7a56ecc17cc86acbd39bda52783a1ae00e7f3e35bd5faeff92834.
+Прежний signer/API28/v2/v3/zipalign, exact payload/native boundary,32API declarations,
+11actual signed DEX pair paths и explicit pairRequired PASS. Один ad-hoc native
+review harness ожидал report вместо record/hash: исправлен только harness после
+чтения неизменённых source/APK, receipt сохраняет это.
+
+Publisher4f971de4a83523392a29034d0e65b782027d6f91/tree25f780126a61d2792570dc4327f08aa56f0d560a,
+run47682372543: PUBLISH ожидает actual metadata и независимый anonymous readback.
+FIELD остаётся OPEN, включая reset без нового setter,40/86с source gaps,
+физическую композицию/метры/30мин и ANCS с работающим Helper.
+
+## Выпуск и независимое чтение публичных файлов
+
+Publisher47682372543 SUCCESS; release471411619/tag natro-v3.7.3 опубликован
+06.12.2026 в21:01МСК, tag/latest57d9b57.
+[Publisher receipt](../releases/3.7.3/publisher-public-channel-verification.json)
+и [повторный anonymous readback](../releases/3.7.3/independent-public-channel-verification.json)
+в21:05:40МСК подтвердили actual APK bytes/hash/package/version/cert/API28/v2/v3
+и updater47/19, targets совпадают. [Inventory](../releases/3.7.3/independent-public-inventory-verification.json):
+14assets/13checksums, sourcearchive4983blobs/modes exacttree. PUBLISH PASS.
+
+Итог SOURCE/TEST/APK/PUBLISH PASS заменяет прежние подготовительные OPEN выше;
+FIELD остаётся OPEN. [Provenance](../releases/3.7.3/provenance.json) связывает
+source/CI/signed/publisher/readback. Этот docs closeout подготовлен отдельно от
+замороженного runtime; его Git publication/readback выполняются root отдельно.

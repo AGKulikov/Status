@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "3a092718d7474981752a0adf0542b27fbae996d44598536e32828765c366177d",
+  "ledger_sha256": "a71dedaaf70ceee6952881c0e638853e714ac0edaa15d7bed215ff61b8a1d74d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5118,9 +5118,19 @@
     {
       "key": "S327",
       "start": 7397,
-      "end": 7458,
+      "end": 7460,
       "level": 2,
       "title": "06.12.2026 — продолжить доработки после FIELD 3.7.2, кандидат 3.7.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S328",
+      "start": 7461,
+      "end": 7495,
+      "level": 2,
+      "title": "06.12.2026 — итог SOURCE/TEST/APK/PUBLISH 3.7.3",
       "parents": [
         "S000"
       ]

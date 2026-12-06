@@ -7456,3 +7456,40 @@ Source-level порядок shared placement и app collector/publisher/draw rou
 Ранние SOURCE/review OPEN выше относятся к подготовке и заменены этим итогом.
 Targeted TEST PARTIAL; полный exact-source TEST/CI/APK/PUBLISH/FIELD OPEN.
 Reset без новой полной native команды и40/86с FIELD gaps не объявлены закрытыми.
+
+
+## 06.12.2026 — итог SOURCE/TEST/APK/PUBLISH 3.7.3
+
+Результат существующего scope CARD/MAP/CLUSTER/DIAG/REL/BASE/SETUI и связанных
+gates; новых ID/замены постоянной main-card policy нет.
+[Протокол](docs/releases/3.7.3/README_RU.md),
+[checkpoint](docs/tasks/2026-12-06-source-recovery-373.md),
+[матрица](docs/releases/3.7.3/acceptance-summary.md).
+Public runtime57d9b57c3e939b7bd46e00c0e3ee10e4aba64457 /
+tree57311630e7051f0a77f8e8160290de0ce18cd765; source и независимый review PASS.
+Исправлены reproduced pending-owner/sticky-invalid, projection/GPU capture,
+painted-only footprint и live original-only arrow, pre-init phone journal;
+добавлена bounded source/composition/composite telemetry. Guards/MAP-040/
+fixed points/settings/epoch и editor preview/LANES сохраняются.
+
+TEST PASS: CI47681056169/attempt1 на exact tree,2840Android/534XML и466Python,
+0failures/errors/skips. Initial local466/1failure на2ad8fdb1/tree57425395 сохранён:
+только replay fixture dependency исправлена без production/assertions change,
+isolated1/full retry466/CI466 PASS. Targeted наборы не суммируются.
+APK PASS: stable signed Natro293fc654ecdc680bbd7a5d113eff92cc407f97415c85fda4054d8ac99a05f26d
+и Navigator6a7870db31a7a56ecc17cc86acbd39bda52783a1ae00e7f3e35bd5faeff92834.
+Package/version/labels/cert/API28/v2/v3/zipalign/embedded source/CI payload/
+native boundary,32API declarations и11actual pair checks независимо PASS.
+
+Publisher47682372543 SUCCESS, source57d9b57/release471411619,21:01МСК.
+Publisher anonymous updater47/19 и exact APK download PASS; inventory14assets/
+13checksum entries и sourcearchive4983file blobs/modes exacttree PASS.
+Повторный independent anonymous download21:05:40МСК подтвердил exact signed
+APK/cert/API28/v2/v3/version/updater47/19 и совпал с publisher targets.
+PUBLISH PASS; source archive SHA256
+2a60d542cbb912d9900a6b31b6bd0ffa3d0dc0c75e61b332b1371079aeb5cdc0,50654233bytes.
+[Final provenance](docs/releases/3.7.3/provenance.json) связывает reviewed receipts
+в документационном пакете; remote readback самого пакета проверяется отдельно.
+FIELD OPEN: reset без новой полной native команды, прежние40/86с gaps, pixels/
+метры/плотная композиция/30мин, установка и restore. Helper не запускался/не
+открывался: ANCS с работающим Helper не проверен,133 не объявлен исправленным.
