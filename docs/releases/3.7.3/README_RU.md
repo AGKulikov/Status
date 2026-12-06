@@ -1,7 +1,7 @@
 # Natro / Navigator 3.7.3 — кандидат
 
-06.12.2026: SOURCE implemented / READY_FOR_FREEZE; targeted TEST PARTIAL.
-Полный exact-source TEST / CI / APK / PUBLISH / FIELD OPEN.
+06.12.2026: SOURCE implemented / опубликован; полный local TEST PARTIAL.
+Повторный полный Python / exact-source CI / APK / PUBLISH выпуска / FIELD OPEN.
 Целевая пара: Natro 3.7.3 / 208021406 и Navigator 30.3.0 Natro 3.7.3 / 739564650.
 Music8, Helper71 и HUD Speed Bridge без изменений. Последний опубликованный
 комплект — [3.7.2](../3.7.2/README_RU.md); эта запись не является новым выпуском.
@@ -25,7 +25,8 @@ invalid после единичной ошибки decode: восстановл�
 Узкая дополнительная правка live NAV_MANEUVER_ARROW устраняет semantic fallback
 и недопустимую подмену недоступных commands старым bitmap; editor preview прежний.
 Baseline17/3FAIL сохранён; пять новых cases PASS, final app36 и независимый
-review PASS. Весь исходный состав готов к freeze/commit.
+review PASS. Production состав зафиксирован и опубликован; отдельная
+fixture/docs поправка после первого полного прогона готова к следующему commit.
 
 Ранняя очередь phone journal теперь ожидает initialize; диагностика ошибки
 сохраняет operation/class/elapsed без содержимого и путей. Native Bluetooth,
@@ -43,10 +44,10 @@ MAP-040, точные геоточки, пользовательская гео�
 
 | Этап | Статус |
 |---|---|
-| SOURCE | Implemented / READY_FOR_FREEZE; независимый review PASS. Exact public commit/tree ожидаются |
-| TEST | PARTIAL: core24, observer/composition35, cluster diagnostics/footprint/arrow36, health/migration88, release preparation проверки PASS; наборы не складываются. Полный exact-source CI OPEN |
+| SOURCE | Независимый review PASS; public `2ad8fdb1d1c46a9f2fd57c8be8ffb11aee126ce3`, tree `57425395dbf81de3deb723e55d1df3b60a4444b7`. Следующий fixture/docs commit ожидается |
+| TEST | Local PARTIAL: Android2840/0failures/errors/skips PASS; Navigator javac/D8+7static PASS. Python466/1failure/0errors/0skips; fixture-only isolated retry1PASS, полный повторный Python/CI OPEN |
 | APK | OPEN; будущая пара требует стабильной подписи, API28/v2/v3/zipalign, labels, versions, source/payload/native boundary и actual IPC проверки |
-| PUBLISH | OPEN; source/tag, publisher и anonymous readback ещё не выполнены |
+| PUBLISH | Выпуск OPEN; исходники опубликованы, release tag/publisher/anonymous readback ещё не выполнены |
 | FIELD | OPEN; поведение обоих дисплеев, метры, плотные развязки/масштабы, 30 минут, установка и restore отдельно |
 
 Backup ceiling405→406:70 focused migration tests PASS; explicit/effective/unknown
@@ -57,3 +58,9 @@ normalize; fixture исправлен без изменения renderer, ито
 Native API не предоставляет безопасного полного getter: reset без следующей
 полной команды остаётся OPEN. Устранение всех source gaps около40/86с, причины
 внешних ANCS отказов и отсутствие физических пересечений не заявляются.
+
+Первая полная Python-попытка не скомпилировала replay fixture после добавления
+composite telemetry: отсутствовал compositeCommandLayout. Подключены реальный
+ManeuverCardLayoutState и javac dependency; production и assertions не менялись.
+Изолированный retry1PASS не подменяет полный повторный прогон. Неудачная попытка
+сохранена в [checkpoint](../../tasks/2026-12-06-source-recovery-373.md).

@@ -1,8 +1,10 @@
 # Приёмка кандидата 3.7.3
 
 Источник статуса — [checkpoint](../../tasks/2026-12-06-source-recovery-373.md).
-SOURCE implemented / READY_FOR_FREEZE; targeted TEST PARTIAL; полный TEST/CI/APK/PUBLISH/FIELD OPEN. Exact commit/tree/CI появятся
-после source freeze и проверки. Частичные наборы не складываются с полными.
+SOURCE implemented / опубликован: `2ad8fdb1d1c46a9f2fd57c8be8ffb11aee126ce3`,
+tree `57425395dbf81de3deb723e55d1df3b60a4444b7`. Local TEST PARTIAL:
+Android2840 PASS, Python466/1failure; fixture-only retry1PASS, full retry/CI OPEN.
+APK/PUBLISH выпуска/FIELD OPEN. Частичные наборы не складываются с полными.
 
 | Требования / gates | SOURCE / TEST до freeze | Оставшийся критерий |
 |---|---|---|
@@ -14,7 +16,7 @@ SOURCE implemented / READY_FOR_FREEZE; targeted TEST PARTIAL; полный TEST/
 | ANCS-003/006/013/015; GATE-061/096 | Только phone journal observability; transport/radio/sole owner/ATT/teardown и Helper71 прежние | Пользователь Helper не запускал/не открывал; ANCS с работающим Helper не проверен,133 не объявлен исправленным |
 | GATE-007/058/060 | Targeted regressions PASS; полный CI OPEN | 30 минут с/без маршрута и 3 возврата из фона FIELD |
 | BASE-004/006; SETUI-004; backup | Contract прежний;70migration PASS,335…405→406/same406/reject334/407/schema; inventory101 PASS | Полный restore/power-loss FIELD |
-| REL-001…017 |48 staging/startup,29+6 отрицательных release checks и32 actual previous-APK API declarations PASS | Exact public source/full CI/signed pair/API28/payload/readback OPEN; физическая установка FIELD |
+| REL-001…017 |48 staging/startup,29+6 отрицательных release checks и32 actual previous-APK API declarations PASS | Initial exact public source PASS; full CI/signed pair/API28/payload/readback OPEN; физическая установка FIELD |
 
 Новых canonical ID и отмен действующих правил нет. Предыдущие отрицательные
 результаты сохраняются. Для каждого реализованного health изменения отдельные
@@ -25,3 +27,9 @@ static state; после исправления изоляции весь focuse
 Первый composite набор27 содержал один неверный fixture dispatch для штатно
 нормализованного route summary; fixture исправлен,3actual journal cases добавлены,
 итог30 PASS. Renderer policy ради теста не менялась.
+
+Первый полный Android2840/0failures/errors/skips и Navigator javac/D8+7static PASS.
+Python466/1failure/0errors/0skips: отсутствовало поле compositeCommandLayout в
+Cluster replay fixture. Fixture-only fix использует реальный ManeuverCardLayoutState,
+сохраняет assertions и production; isolated1PASS. Полный повторный Python и CI
+не выполнены; первоначальная ошибка и её исходное дерево сохранены в checkpoint.

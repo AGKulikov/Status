@@ -155,3 +155,22 @@ view+7diagnostics+3journal+9state; прежние31/30 относятся к б�
 reset без новой native команды не объявлен исправленным. Новые изменения
 после source freeze требуют отдельной проверки; документационный closeout
 продолжится по фактическим release receipts.
+
+## Первый полный прогон после публикации исходников
+
+Public source `2ad8fdb1d1c46a9f2fd57c8be8ffb11aee126ce3`, tree
+`57425395dbf81de3deb723e55d1df3b60a4444b7` побайтно совпал с frozen local
+`8397649f92be0d4bbb2b6ef772ec4525935c72dd`. Исходники опубликованы; это не APK-релиз.
+Первый полный Android:2840 tests,0failures/errors/skips PASS. Navigator javac/D8
+и7static gates PASS. Первый полный Python:466tests/1failure/0errors/0skips;
+`test_persistent_card_areas` не скомпилировал Cluster fixture без добавленного
+`compositeCommandLayout`. Неудачная попытка сохранена, не подменяется успехом.
+
+Исправлен только fixture: import/instance и javac dependency реального
+ManeuverCardLayoutState (4insertions/1deletion); все прежние assertions сохранены.
+Изолированный test1/1 PASS, exit0; SHA256 fixture
+`c71b78ca1ba0f0f6dd9f4fe14b4635d23049131107557ea346cb691238f808ff`.
+Production не меняется. Полный повторный Python, exact-source CI, APK/PUBLISH
+выпуска и FIELD OPEN; targeted retry не закрывает полный TEST. Следующий source
+commit для fixture/docs будет указан после публикации, initial public source выше
+остаётся provenance первой попытки.

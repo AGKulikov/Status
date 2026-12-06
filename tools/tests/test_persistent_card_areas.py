@@ -19,6 +19,7 @@ class PersistentCardAreasTest(unittest.TestCase):
             "private void drawNavigationManeuverDetails(", "private void drawNavigationInfo("))
         replay = r'''import java.util.*;
 import dezz.status.widget.navigation.MapProtectedAreasCollector;
+import dezz.status.widget.navigation.ManeuverCardLayoutState;
 class CardReplay {
  @interface NonNull {} @interface Nullable {}
  static class RectF {float left,top,right,bottom;RectF(){}RectF(float l,float t,float r,float b){set(l,t,r,b);}RectF(RectF r){set(r);}
@@ -70,6 +71,7 @@ class CardReplay {
  HUD_METHODS
  }
  static class Cluster extends Base {boolean editorMode;Card commandCard=new Card();Object navigationGeometry;Image navigationManeuverImage;
+  ManeuverCardLayoutState compositeCommandLayout=new ManeuverCardLayoutState();
   RectF rect=new RectF(),routeBarRect=new RectF();boolean isMaximumManeuverPreview(Object e){return false;}
   boolean option(InstrumentElementConfig e,String key,boolean d){return e.options.optBoolean(key,d);}
   void drawNavigationTextFit(Object...v){}void drawSourceBitmap(Object...v){}void drawNavigationMetric(Object...v){canvas.draws++;}
@@ -114,7 +116,8 @@ class CardReplay {
             file = Path(temporary) / "CardReplay.java"
             file.write_text(replay)
             compile = subprocess.run(["java", "com.sun.tools.javac.Main", "-d", temporary, str(file),
-                str(JAVA / "navigation/MapProtectedAreasCollector.java")], capture_output=True, text=True)
+                str(JAVA / "navigation/MapProtectedAreasCollector.java"),
+                str(JAVA / "navigation/ManeuverCardLayoutState.java")], capture_output=True, text=True)
             self.assertEqual(compile.returncode, 0, compile.stderr)
             run = subprocess.run(["java", "-cp", temporary, "CardReplay"], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
