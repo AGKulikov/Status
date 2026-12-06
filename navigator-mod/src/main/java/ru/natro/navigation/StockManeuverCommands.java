@@ -3,6 +3,7 @@ package ru.natro.navigation;
 
 import android.app.Activity;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -22,6 +23,7 @@ public final class StockManeuverCommands {
     private static final String UI = "ru.yandex.yandexnavi.ui.guidance.context.";
     private static final WeakHashMap<View, State> STATES = new WeakHashMap<>();
     private static long generation, revision, epoch;
+    static final long COMMAND_FRESH_MS = 1500;
     private static Runnable changed;
     private StockManeuverCommands() {}
 
@@ -29,6 +31,7 @@ public final class StockManeuverCommands {
         final long generation = ++StockManeuverCommands.generation;
         final WeakReference<Object> presenter;
         long revision;
+        long maneuverUpdatedAtMs = -1, maneuverRevision;
         boolean valid = true, maneuverReceived;
         boolean unboundManeuver;
         String maneuverIdentity = "";
@@ -39,6 +42,9 @@ public final class StockManeuverCommands {
 
     static void listen(Runnable listener) { changed = listener; }
     static void reset(long routeEpoch) { epoch = routeEpoch; STATES.clear(); }
+    static void changed() {
+        try { if (changed != null) changed.run(); } catch (Throwable ignored) {}
+    }
 
     private static State state(Object owner) throws Exception {
         if (Looper.myLooper() != Looper.getMainLooper() || !(owner instanceof View)
@@ -66,7 +72,7 @@ public final class StockManeuverCommands {
         } catch (Throwable ignored) {
             STATES.remove(owner);
         } finally {
-            try { if (changed != null) changed.run(); } catch (Throwable ignored) {}
+            changed();
         }
     }
 
@@ -100,23 +106,37 @@ public final class StockManeuverCommands {
             value.auxiliary = next;
             value.maneuverReceived = true;
             value.unboundManeuver = true;
+            value.maneuverUpdatedAtMs = SystemClock.elapsedRealtime();
+            value.maneuverRevision = value.revision;
         });
     }
 
-    /** Native map balloon commands are recorded per view and frozen with its rendered texture. */
+    /** Native commands belong to one original view. Texture and live-card snapshots are separate. */
     static final class MapCard {
         private String distance = "", unit = "", road = "", image = "";
         private JSONArray laneItems = new JSONArray(), signItems = new JSONArray();
         private boolean screenSaver;
+        private long revision, distanceRevision, distanceUpdatedAtMs = -1;
 
-        void observe(String name, Object[] args, Object view) {
+        synchronized boolean observe(String name, Object[] args, Object view) {
+            if (!name.equals("setDistance") && !name.equals("setNextRoadName")
+                    && !name.equals("setManeuverImage") && !name.equals("setItems")
+                    && !name.equals("setDirectionSignItems") && !name.equals("setScreenSaverModeEnabled")) return false;
+            revision = ++StockManeuverCommands.revision;
             try {
                 switch (name) {
                     case "setDistance":
+                        distance = unit = "";
+                        distanceUpdatedAtMs = -1;
                         distance = bounded(args[0]);
                         unit = bounded(args[1]);
+                        if (!distance.isEmpty()) {
+                            distanceUpdatedAtMs = SystemClock.elapsedRealtime();
+                            distanceRevision = revision;
+                        }
                         break;
                     case "setNextRoadName":
+                        road = null;
                         road = bounded(args[0]);
                         break;
                     case "setManeuverImage":
@@ -139,16 +159,21 @@ public final class StockManeuverCommands {
             } catch (Exception invalid) {
                 // Keep malformed layers unavailable until a subsequent valid command replaces them.
             }
+            return true;
         }
+
+        synchronized long revision() { return revision; }
+        synchronized long distanceUpdatedAtMs() { return distanceUpdatedAtMs; }
+        synchronized long distanceRevision() { return distanceRevision; }
 
         private static Object container(Object view) throws Exception {
             try { return call(view, "getContainer"); }
             catch (NoSuchMethodException standalone) { return view; }
         }
 
-        String freeze(Object view, boolean combined) {
+        synchronized String freeze(Object view, boolean combined) {
             try {
-                if (distance.isEmpty() || signItems == null || laneItems == null
+                if (distance.isEmpty() || road == null || signItems == null || laneItems == null
                         || (combined ? laneItems.length() == 0 : image.isEmpty())) return "";
                 JSONArray measured = combined ? geometry(
                         (ViewGroup) call(container(view), "getLaneItemsView"), laneItems, true) : new JSONArray();
@@ -171,6 +196,41 @@ public final class StockManeuverCommands {
                     .put("maneuverIdentity", identity).put("source", "route_balloon")
                     .put("auxiliary", new JSONObject()).toString();
         } catch (Exception invalid) { return ""; }
+    }
+
+    static String mapCard(String payload, long revision, long epoch, String identity,
+                          long updatedAtMs, long nowMs, long commandRevision) {
+        try {
+            return timing(new JSONObject(mapCard(payload, revision, epoch, identity)),
+                    updatedAtMs, nowMs, commandRevision).toString();
+        } catch (Exception invalid) { return ""; }
+    }
+
+    static boolean sameManeuverImage(String first, String second) {
+        try {
+            return new JSONObject(first).getJSONObject("main").getString("image")
+                    .equals(new JSONObject(second).getJSONObject("main").getString("image"));
+        } catch (Exception invalid) { return false; }
+    }
+
+    /** Both candidates have already passed their own owner/identity checks. A late screenshot
+     * or older hidden command must not roll back the more recent complete native command. */
+    static String freshest(String fixed, String map) {
+        if (map == null || map.isEmpty()) return fixed;
+        try {
+            JSONObject primary = new JSONObject(fixed), route = new JSONObject(map);
+            if (!primary.optBoolean("visible", false)) return map;
+            long routeAt = route.optLong("sourceUpdatedAtElapsedMs", -1);
+            long primaryAt = primary.optLong("sourceUpdatedAtElapsedMs", -1);
+            if (routeAt != primaryAt) return routeAt > primaryAt ? map : fixed;
+            return route.optLong("sourceCommandRevision", -1) >= primary.optLong("sourceCommandRevision", -1) ? map : fixed;
+        } catch (Exception invalid) { return fixed; }
+    }
+
+    private static JSONObject timing(JSONObject card, long updatedAtMs, long nowMs, long commandRevision) throws Exception {
+        return card.put("sourceUpdatedAtElapsedMs", updatedAtMs)
+                .put("sourceCommandRevision", commandRevision)
+                .put("sourceAgeMs", Math.max(0, nowMs - updatedAtMs));
     }
 
     /** One route-epoch snapshot; unavailable command data is explicit, never legacy fallback. */
@@ -214,13 +274,18 @@ public final class StockManeuverCommands {
             boolean destination = maneuverIdentity != null;
             if (destination) {
                 if (maneuverIdentity.isEmpty()) return hidden(routeEpoch, "MANEUVER_PENDING");
+                long age = SystemClock.elapsedRealtime() - selected.maneuverUpdatedAtMs;
+                if (!primaryVisible && (selected.maneuverUpdatedAtMs < 0 || age < 0 || age > COMMAND_FRESH_MS))
+                    return hidden(routeEpoch, "COMMAND_STALE");
                 if (selected.unboundManeuver) {
                     selected.maneuverIdentity = maneuverIdentity;
                     selected.unboundManeuver = false;
                 }
                 if (!maneuverIdentity.equals(selected.maneuverIdentity)) return hidden(routeEpoch, "MANEUVER_CHANGED");
             } else if (!primaryVisible) return hidden(routeEpoch, "PRIMARY_HIDDEN");
-            JSONObject result = new JSONObject().put("schema", 1).put("routeEpoch", epoch)
+            JSONObject result = timing(new JSONObject(), selected.maneuverUpdatedAtMs,
+                    SystemClock.elapsedRealtime(), selected.maneuverRevision)
+                    .put("schema", 1).put("routeEpoch", epoch).put("source", "fixed_command")
                     .put("generation", selected.generation).put("revision", selected.revision)
                     .put("visible", true).put("package", "ru.yandex.yandexnavi")
                     .put("versionCode", 739564630)

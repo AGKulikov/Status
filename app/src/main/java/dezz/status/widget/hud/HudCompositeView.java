@@ -20,6 +20,7 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.navigation.NavigationHudEndpointService;
 import dezz.status.widget.navigation.MapEdgeFade;
 import dezz.status.widget.navigation.MapStartupDiagnostics;
+import dezz.status.widget.navigation.MapProtectedAreasPublisher;
 
 /**
  * One HUD view tree: a producer-owned map Surface below Natro's independently placed widgets.
@@ -46,6 +47,7 @@ final class HudCompositeView extends FrameLayout
     private long firstFrameWaitStarted;
     private final MapEdgeFade mapEdgeFade = new MapEdgeFade();
     private final RectF edgeBounds = new RectF();
+    private final MapProtectedAreasPublisher protectedAreas = new MapProtectedAreasPublisher();
 
     HudCompositeView(@NonNull Context context,
                      @NonNull HudPanelConfig config,
@@ -70,14 +72,29 @@ final class HudCompositeView extends FrameLayout
                 oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left <= 1 || bottom - top <= 1) return;
             publishLaidOutSurface();
+            invalidateCanvasGeometry();
         });
         addView(mapTexture, new LayoutParams(1, 1));
 
         canvas = new HudCanvasView(context, config, data, false, null, localHudViewport);
+        canvas.setProtectedAreasListener((areas, count, left, top, right, bottom) -> {
+            HudElementConfig map = activeMap;
+            if (map == null || leasedSurface == null) return;
+            float edge = map.options.optBoolean("edgeBlurEnabled", false)
+                    && map.options.optInt("edgeBlurStrengthPercent", 100) > 0
+                    ? Math.max(0, map.options.optInt("edgeBlurSizePx", 24)) : 0f;
+            protectedAreas.publish(this, canvas, mapTexture, leasedSurface, false,
+                    leasedWidth, leasedHeight,
+                    HudTransientVisibility.visible(map, config, false, runtimeData.volumeVisible()),
+                    Math.max(0, map.options.optInt("cornerRadiusPx", 0)), edge, 0f, 0f, 0f,
+                    areas, count, left, top, right, bottom);
+        });
         addView(canvas, new LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         reconcileMapElement();
     }
+
+    private void invalidateCanvasGeometry() { if (canvas != null) canvas.invalidate(); }
 
     void updateConfig(@NonNull HudPanelConfig next) {
         config = next;
@@ -122,6 +139,7 @@ final class HudCompositeView extends FrameLayout
 
     @Override protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        invalidateCanvasGeometry();
         tracePresentation();
     }
 
@@ -230,6 +248,7 @@ final class HudCompositeView extends FrameLayout
                 if (!awaitingFirstMapFrame || leasedSurface != presentationSurface || leasedTexture != texture || activeMap == null || leasedSurface == null || !leasedSurface.isValid()) return;
                 awaitingFirstMapFrame = false;
                 mapTexture.setAlpha(desiredMapAlpha);
+                invalidateCanvasGeometry();
                 tracePresentation();
                 DiagnosticJournal.infoAsync("hud-map", "HUD surface updated; presentation enabled, opacity="
                         + desiredMapAlpha + ", first_update_wait_ms="

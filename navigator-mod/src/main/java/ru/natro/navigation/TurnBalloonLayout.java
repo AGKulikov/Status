@@ -36,7 +36,9 @@ final class TurnBalloonLayout {
 
     boolean sameImage(TurnBalloonLayout other) {
         return other != null && width == other.width && height == other.height
-                && side.equals(other.side);
+                && side.equals(other.side) && variant == other.variant
+                && left == other.left && top == other.top && right == other.right && bottom == other.bottom
+                && tipX == other.tipX && tipY == other.tipY;
     }
 
     static float fitScale(float width, float height, int viewportWidth, int viewportHeight,

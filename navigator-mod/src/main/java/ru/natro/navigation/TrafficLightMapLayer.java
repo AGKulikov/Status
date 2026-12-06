@@ -51,21 +51,140 @@ final class TrafficLightMapLayer {
     private long renderedVisualFingerprint = Long.MIN_VALUE;
     private boolean expiryPosted;
     private String stockFailure = "";
+    private long routeEpoch = Long.MIN_VALUE;
+    private Runnable placementInvalidationListener;
+    private Runnable displayedLightsListener;
+    private boolean displayedNotificationPosted;
+
+    void setPlacementInvalidationListener(Runnable listener) {
+        placementInvalidationListener = listener;
+    }
+
+    void setDisplayedLightsListener(Runnable listener) {
+        displayedLightsListener = listener;
+    }
+
+    long displayedLightsRouteEpoch() { return routeEpoch; }
+
+    long displayedLightsSampleElapsedMs() {
+        long oldest = Long.MAX_VALUE;
+        long now = SystemClock.elapsedRealtime();
+        for (Marker marker : markers) {
+            if (isDisplayedCurrent(marker, now)) oldest = Math.min(oldest, marker.displayedSampleElapsedMs);
+        }
+        return oldest == Long.MAX_VALUE ? 0L : oldest;
+    }
+
+    /** Only uploaded, committed, fresh replacements may suppress ordinary route pins. */
+    List<NavigatorStatePublisher.TrafficLightFrame> getDisplayedLights() {
+        ArrayList<NavigatorStatePublisher.TrafficLightFrame> result = new ArrayList<>();
+        long now = SystemClock.elapsedRealtime();
+        for (Marker marker : markers) {
+            if (isDisplayedCurrent(marker, now)) result.add(marker.displayedLight);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private boolean isDisplayedCurrent(Marker marker, long now) {
+        return map != null && enabled && latestRouteActive && marker.placemark != null
+                && marker.displayedEpoch == routeEpoch && fresh(latestSampleElapsedMs, now)
+                && fresh(marker.displayedSampleElapsedMs, now)
+                && containsPhase(latest, marker.displayedLight);
+    }
+
+    private static boolean fresh(long sample, long now) {
+        return sample > 0L && now >= sample && now - sample < FRESH_MS;
+    }
+
+    private static boolean sameIdentity(NavigatorStatePublisher.TrafficLightFrame a,
+                                        NavigatorStatePublisher.TrafficLightFrame b) {
+        return a != null && b != null && a.id.equals(b.id)
+                && Double.compare(a.latitude, b.latitude) == 0
+                && Double.compare(a.longitude, b.longitude) == 0
+                && a.routeSegmentIndex == b.routeSegmentIndex
+                && Double.compare(a.routeSegmentPosition, b.routeSegmentPosition) == 0;
+    }
+
+    private static boolean sameVisual(NavigatorStatePublisher.TrafficLightFrame a,
+                                      NavigatorStatePublisher.TrafficLightFrame b) {
+        return samePhase(a, b) && a.secondsLeft == b.secondsLeft;
+    }
+
+    private static boolean samePhase(NavigatorStatePublisher.TrafficLightFrame a,
+                                     NavigatorStatePublisher.TrafficLightFrame b) {
+        return sameIdentity(a, b) && a.signal.equals(b.signal)
+                && a.sectionType.equals(b.sectionType) && a.arrow.equals(b.arrow);
+    }
+
+    private static boolean containsPhase(List<NavigatorStatePublisher.TrafficLightFrame> values,
+                                            NavigatorStatePublisher.TrafficLightFrame light) {
+        for (NavigatorStatePublisher.TrafficLightFrame current : values) {
+            if (samePhase(current, light)) return true;
+        }
+        return false;
+    }
+
+    private void requestRender() {
+        withdrawInvalidImages();
+        if (placementInvalidationListener != null) placementInvalidationListener.run();
+        else { render(); commitReadyImages(); }
+    }
+
+    /** Revocation is immediate even when placement is deferred. This only removes invalid
+     * images: a new ready candidate still requires the owner's complete placement pass. */
+    private void withdrawInvalidImages() {
+        long now = SystemClock.elapsedRealtime();
+        boolean changed = false;
+        for (Marker marker : markers) {
+            boolean removed = false;
+            if (marker.placemark != null && !isDisplayedCurrent(marker, now)) {
+                clearImageReservation(marker.displayedLight, ":displayed");
+                removePlacemark(marker.placemark);
+                marker.placemark = null;
+                marker.displayedLight = null;
+                marker.displayedFootprint = null;
+                marker.displayedView = marker.displayedProvider = marker.displayedStyle = null;
+                changed = removed = true;
+            }
+            if (marker.pendingPlacemark != null && !isPendingCurrent(marker, now)) {
+                clearImageReservation(marker.pendingLight, ":pending");
+                clearImageReservation(marker.pendingLight, ":candidate");
+                removePlacemark(marker.pendingPlacemark);
+                marker.pendingPlacemark = null;
+                marker.pendingLight = null;
+                marker.pendingReady = false;
+                marker.imageCallback = null;
+                marker.imageGeneration++;
+                removed = true;
+            }
+            // Disable/re-enable can happen before a placement pass. No removed image may be
+            // mistaken for an already rendered fingerprint when this source becomes usable.
+            if (removed && marker.placemark == null && marker.pendingPlacemark == null)
+                renderedVisualFingerprint = Long.MIN_VALUE;
+        }
+        if (changed) notifyDisplayedLightsChanged();
+    }
+
+    private void clearImageReservation(NavigatorStatePublisher.TrafficLightFrame light, String suffix) {
+        if (light != null) placementCoordinator.clearReservation(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS,
+                reservationKey(light) + suffix);
+    }
+
+    private void notifyDisplayedLightsChanged() {
+        if (displayedLightsListener == null || displayedNotificationPosted) return;
+        displayedNotificationPosted = main.post(() -> {
+            displayedNotificationPosted = false;
+            if (displayedLightsListener != null) displayedLightsListener.run();
+        });
+    }
 
     private final Runnable expire = new Runnable() {
         @Override public void run() {
             expiryPosted = false;
             if (latestSampleElapsedMs <= 0L) return;
-            long remaining = FRESH_MS
-                    - (SystemClock.elapsedRealtime() - latestSampleElapsedMs);
-            if (remaining > 0L) {
-                expiryPosted = main.postDelayed(this, remaining);
-                return;
-            }
-            latest = Collections.emptyList();
-            latestSampleElapsedMs = 0L;
-            latestVisualFingerprint = Long.MIN_VALUE;
-            render();
+            discardExpiredSource();
+            requestRender();
+            scheduleExpiryIfNeeded();
         }
     };
 
@@ -86,7 +205,7 @@ final class TrafficLightMapLayer {
         map = nextMap;
         discardExpiredSource();
         scheduleExpiryIfNeeded();
-        render();
+        requestRender();
     }
 
     void detachMap() {
@@ -111,7 +230,6 @@ final class TrafficLightMapLayer {
         scalePercent = nextScale;
         cardColor = normalizedCardColor;
         zIndex = nextZ;
-        MapObjectLayerFactory.setZIndex(collection, nextZ);
         if (presentationChanged) renderedVisualFingerprint = Long.MIN_VALUE;
         if (!enabled) {
             main.removeCallbacks(expire);
@@ -120,17 +238,26 @@ final class TrafficLightMapLayer {
             discardExpiredSource();
             scheduleExpiryIfNeeded();
         }
-        render();
+        requestRender();
     }
 
-    void update(boolean routeActive, long sampleElapsedMs,
+    void update(long nextRouteEpoch, boolean routeActive, long sampleElapsedMs,
                 List<NavigatorStatePublisher.TrafficLightFrame> values) {
-        if (routeActive == latestRouteActive
+        if (nextRouteEpoch < routeEpoch) return;
+        boolean epochChanged = nextRouteEpoch != routeEpoch;
+        if (!epochChanged && routeActive && sampleElapsedMs > 0L
+                && sampleElapsedMs < latestSampleElapsedMs) return;
+        if (epochChanged) {
+            routeEpoch = nextRouteEpoch;
+            latestVisualFingerprint = Long.MIN_VALUE;
+            renderedStructureFingerprint = Long.MIN_VALUE;
+        }
+        if (!epochChanged && routeActive == latestRouteActive
                 && sampleElapsedMs == latestSampleElapsedMs && values == latest) return;
         latestRouteActive = routeActive;
         long now = SystemClock.elapsedRealtime();
         boolean fresh = routeActive && sampleElapsedMs > 0L
-                && now >= sampleElapsedMs && now - sampleElapsedMs <= FRESH_MS;
+                && now >= sampleElapsedMs && now - sampleElapsedMs < FRESH_MS;
         latest = fresh && values != null ? values : Collections.emptyList();
         if (fresh) {
             latestSampleElapsedMs = sampleElapsedMs;
@@ -141,9 +268,20 @@ final class TrafficLightMapLayer {
             expiryPosted = false;
         }
         long fingerprint = visualFingerprint(latest);
-        if (fingerprint == latestVisualFingerprint) return;
+        // An identical current sample renews evidence without reuploading a texture.
+        for (Marker marker : markers) for (NavigatorStatePublisher.TrafficLightFrame light : latest) {
+            if (marker.displayedEpoch == routeEpoch && sameVisual(marker.displayedLight, light))
+                marker.displayedSampleElapsedMs = latestSampleElapsedMs;
+            if (marker.pendingEpoch == routeEpoch && sameVisual(marker.pendingLight, light))
+                marker.pendingSampleElapsedMs = latestSampleElapsedMs;
+        }
+        withdrawInvalidImages();
+        if (fingerprint == latestVisualFingerprint) {
+            notifyDisplayedLightsChanged();
+            return;
+        }
         latestVisualFingerprint = fingerprint;
-        if (enabled && map != null) render();
+        requestRender();
     }
 
     void clearData() {
@@ -153,41 +291,91 @@ final class TrafficLightMapLayer {
         latestRouteActive = false;
         latestSampleElapsedMs = 0L;
         latestVisualFingerprint = Long.MIN_VALUE;
-        render();
+        requestRender();
+    }
+
+    /** Seed before primary/lane cards: an upload must not make its old visible body disappear. */
+    void reserveRetainedPlacements() {
+        placementCoordinator.clearOwner(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS);
+        long now = SystemClock.elapsedRealtime();
+        for (Marker marker : markers) reserveRetainedPlacement(marker, now);
+    }
+
+    private void reserveRetainedPlacement(Marker marker, long now) {
+        if (isPendingCurrent(marker, now)) {
+            MapOverlayPlacementCoordinator.Footprint footprint = selectedFootprint(marker);
+            if (footprint != null) {
+                NavigatorStatePublisher.TrafficLightFrame light = marker.pendingLight;
+                placementCoordinator.reserveExact(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS,
+                        reservationKey(light) + ":pending", light.latitude, light.longitude, footprint);
+            }
+        }
+        if (isDisplayedCurrent(marker, now) && marker.displayedFootprint != null) {
+            NavigatorStatePublisher.TrafficLightFrame light = marker.displayedLight;
+            placementCoordinator.reserveExact(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS,
+                    reservationKey(light) + ":displayed", light.latitude, light.longitude, marker.displayedFootprint);
+        }
+    }
+
+    private static String reservationKey(NavigatorStatePublisher.TrafficLightFrame light) {
+        return light.id + ":" + light.routeSegmentIndex + ":" + light.routeSegmentPosition
+                + ":" + light.latitude + ":" + light.longitude;
+    }
+
+    private boolean isPendingCurrent(Marker marker, long now) {
+        return map != null && enabled && latestRouteActive && marker.pendingPlacemark != null
+                && marker.pendingEpoch == routeEpoch && fresh(latestSampleElapsedMs, now)
+                && fresh(marker.pendingSampleElapsedMs, now) && containsPhase(latest, marker.pendingLight);
     }
 
     /** Repositions only when another side becomes materially better after a camera move. */
     void relayout() {
-        placementCoordinator.clearOwner(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS);
+        render();
+        commitReadyImages();
+        reserveRetainedPlacements();
         if (!enabled || !latestRouteActive || visibleScratch.isEmpty()
                 || markers.size() != visibleScratch.size()) return;
         boolean changed = false;
         for (int index = 0; index < visibleScratch.size(); index++) {
             NavigatorStatePublisher.TrafficLightFrame light = visibleScratch.get(index);
             Marker marker = markers.get(index);
+            if (marker.placemark == null && marker.pendingPlacemark == null) continue;
             MapOverlayPlacementCoordinator.Placement next = reservePlacement(
                     light, marker.placement, marker.footprints);
             if (!next.sameSlot(marker.placement)) changed = true;
         }
-        if (!changed) return;
-        try {
+        if (changed) try {
             applyOriginalYandexViews(visibleScratch);
         } catch (Throwable failure) {
             Log.w(TAG, "Traffic-light balloons could not be repositioned", failure);
         }
+        // Failed candidates are not obstacles. Keep only real displayed/pending native bodies.
+        reserveRetainedPlacements();
+    }
+
+    private static MapOverlayPlacementCoordinator.Footprint selectedFootprint(Marker marker) {
+        for (MapOverlayPlacementCoordinator.Footprint footprint : marker.footprints) {
+            if (marker.placement != null && marker.placement.legName.equals(footprint.legName)) return footprint;
+        }
+        return null;
     }
 
     private void scheduleExpiryIfNeeded() {
         if (!enabled || map == null || latestSampleElapsedMs <= 0L || expiryPosted) return;
-        long age = SystemClock.elapsedRealtime() - latestSampleElapsedMs;
-        if (age < 0L || age > FRESH_MS) return;
-        expiryPosted = main.postDelayed(expire, Math.max(1L, FRESH_MS - age));
+        long now = SystemClock.elapsedRealtime();
+        long deadline = latestSampleElapsedMs + FRESH_MS;
+        if (!fresh(latestSampleElapsedMs, now)) return;
+        for (Marker marker : markers) {
+            if (marker.placemark != null && fresh(marker.displayedSampleElapsedMs, now))
+                deadline = Math.min(deadline, marker.displayedSampleElapsedMs + FRESH_MS);
+        }
+        expiryPosted = main.postDelayed(expire, Math.max(1L, deadline - now));
     }
 
     private void discardExpiredSource() {
         if (latestSampleElapsedMs <= 0L) return;
         long age = SystemClock.elapsedRealtime() - latestSampleElapsedMs;
-        if (age >= 0L && age <= FRESH_MS) return;
+        if (age >= 0L && age < FRESH_MS) return;
         latest = Collections.emptyList();
         latestSampleElapsedMs = 0L;
         latestVisualFingerprint = Long.MIN_VALUE;
@@ -195,6 +383,7 @@ final class TrafficLightMapLayer {
 
     private void render() {
         if (map == null) return;
+        MapObjectLayerFactory.setZIndex(collection, zIndex);
         if (!enabled || !latestRouteActive || latest.isEmpty()) {
             clearVisual();
             return;
@@ -215,9 +404,11 @@ final class TrafficLightMapLayer {
                 renderedVisualFingerprint = visual;
             }
         } catch (Throwable failure) {
-            // A guessed fallback could show a wrong phase to the driver. Hide instead.
+            // A failed upload cannot displace a still-fresh image from this route identity.
+            // Invalid/expired images are removed by commitReadyImages; ordinary pins then return.
             Log.w(TAG, "Original Yandex traffic-light renderer failed", failure);
-            clearVisual();
+            renderedVisualFingerprint = Long.MIN_VALUE;
+            commitReadyImages();
         }
     }
 
@@ -244,19 +435,30 @@ final class TrafficLightMapLayer {
                     MapObjectLayerFactory.IGNORE, zIndex);
             collection = currentCollection;
         }
-        invoke(currentCollection, "clear", new Class<?>[0]);
+        ArrayList<Marker> previous = new ArrayList<>(markers);
         markers.clear();
+        for (NavigatorStatePublisher.TrafficLightFrame light : values) {
+            Marker retained = null;
+            for (Marker marker : previous) {
+                if (marker.sourceEpoch == routeEpoch && sameIdentity(marker.sourceLight, light)) {
+                    retained = marker;
+                    break;
+                }
+            }
+            if (retained == null) retained = new Marker();
+            else previous.remove(retained);
+            retained.sourceLight = light;
+            retained.sourceEpoch = routeEpoch;
+            markers.add(retained);
+        }
+        for (Marker removed : previous) {
+            removed.imageGeneration++;
+            removePlacemark(removed.placemark);
+            removePlacemark(removed.pendingPlacemark);
+        }
+        if (!previous.isEmpty()) notifyDisplayedLightsChanged();
         renderedStructureFingerprint = Long.MIN_VALUE;
         renderedVisualFingerprint = Long.MIN_VALUE;
-        Class<?> pointClass = Class.forName("com.yandex.mapkit.geometry.Point");
-        for (NavigatorStatePublisher.TrafficLightFrame light : values) {
-            Object point = pointClass.getConstructor(double.class, double.class)
-                    .newInstance(light.latitude, light.longitude);
-            Object placemark = invoke(currentCollection, "addEmptyPlacemark",
-                    new Class<?>[]{pointClass}, point);
-            MapObjectLayerFactory.hideUntilTextured(placemark);
-            markers.add(new Marker(placemark));
-        }
         applyOriginalYandexViews(values);
         renderedStructureFingerprint = structure;
         renderedVisualFingerprint = visual;
@@ -285,8 +487,7 @@ final class TrafficLightMapLayer {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void applyStockYandexViews(
             List<NavigatorStatePublisher.TrafficLightFrame> values) throws Exception {
-        placementCoordinator.clearOwner(
-                MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS);
+        reserveRetainedPlacements();
         Class<?> viewClass = Class.forName(
                 "ru.yandex.yandexnavi.ui.traffic.TrafficLightViewImpl");
         Class<?> signalClass = Class.forName(
@@ -345,13 +546,13 @@ final class TrafficLightMapLayer {
             invoke(style, "setVisible", new Class<?>[]{Boolean.class}, Boolean.TRUE);
             invoke(style, "setZIndex", new Class<?>[]{Float.class}, Float.valueOf(zIndex));
             // createTexture/getAnchor already describe the complete stock body AND leg.
-            applyBalloonIcon(marker, provider, style);
-            invoke(marker.placemark, "setVisible", new Class<?>[]{boolean.class}, true);
+            applyBalloonIcon(marker, light, provider, style);
             marker.view = view;
             marker.imageProvider = provider;
             marker.iconStyle = style;
             marker.placement = placement;
             marker.footprints = footprints;
+            reserveRetainedPlacement(marker, SystemClock.elapsedRealtime());
             reportGeometry(marker, light, "stock", anchorX, anchorY);
         }
     }
@@ -359,8 +560,7 @@ final class TrafficLightMapLayer {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void applyCompactFallbackViews(
             List<NavigatorStatePublisher.TrafficLightFrame> values) throws Exception {
-        placementCoordinator.clearOwner(
-                MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS);
+        reserveRetainedPlacements();
         Class<?> providerClass = Class.forName("com.yandex.runtime.image.ImageProvider");
         Class<?> styleClass = Class.forName("com.yandex.mapkit.map.IconStyle");
         Class<?> rotationClass = Class.forName("com.yandex.mapkit.map.RotationType");
@@ -390,13 +590,13 @@ final class TrafficLightMapLayer {
             invoke(style, "setFlat", new Class<?>[]{Boolean.class}, Boolean.FALSE);
             invoke(style, "setVisible", new Class<?>[]{Boolean.class}, Boolean.TRUE);
             invoke(style, "setZIndex", new Class<?>[]{Float.class}, Float.valueOf(zIndex));
-            applyBalloonIcon(marker, provider, style);
-            invoke(marker.placemark, "setVisible", new Class<?>[]{boolean.class}, true);
+            applyBalloonIcon(marker, light, provider, style);
             marker.view = bitmap;
             marker.imageProvider = provider;
             marker.iconStyle = style;
             marker.placement = placement;
             marker.footprints = footprints;
+            reserveRetainedPlacement(marker, SystemClock.elapsedRealtime());
             reportGeometry(marker, light, "compact", texture.anchor.x, texture.anchor.y);
         }
     }
@@ -424,12 +624,87 @@ final class TrafficLightMapLayer {
     }
 
     /** One texture, one anchor, one scale, including the pointer. */
-    private void applyBalloonIcon(Marker marker, Object bodyProvider, Object bodyStyle)
+    private void applyBalloonIcon(Marker marker, NavigatorStatePublisher.TrafficLightFrame light,
+                                  Object bodyProvider, Object bodyStyle)
             throws Exception {
-        Class<?> providerClass = Class.forName("com.yandex.runtime.image.ImageProvider");
-        Class<?> styleClass = Class.forName("com.yandex.mapkit.map.IconStyle");
-        invoke(marker.placemark, "setIcon", new Class<?>[]{providerClass, styleClass},
-                bodyProvider, bodyStyle);
+        removePlacemark(marker.pendingPlacemark);
+        marker.pendingPlacemark = null;
+        marker.pendingReady = false;
+        marker.imageCallback = null;
+        long generation = ++marker.imageGeneration;
+        Class<?> pointClass = Class.forName("com.yandex.mapkit.geometry.Point");
+        Object point = pointClass.getConstructor(double.class, double.class)
+                .newInstance(light.latitude, light.longitude);
+        Object candidate = invoke(collection, "addEmptyPlacemark", new Class<?>[]{pointClass}, point);
+        Object requestMap = map;
+        try {
+            MapObjectLayerFactory.hideUntilTextured(candidate);
+            marker.pendingPlacemark = candidate;
+            marker.pendingLight = light;
+            marker.pendingEpoch = routeEpoch;
+            marker.pendingSampleElapsedMs = latestSampleElapsedMs;
+            marker.imageCallback = PlacemarkImageBinding.load(candidate, bodyProvider, bodyStyle,
+                    () -> main.post(() -> {
+                        if (map != requestMap || marker.imageGeneration != generation
+                                || marker.pendingPlacemark != candidate || !markers.contains(marker)) return;
+                        marker.pendingReady = true;
+                        // Publishing and the ordinary/live handoff happen in the owner's layout pass.
+                        requestRender();
+                    }));
+        } catch (Exception failure) {
+            removePlacemark(candidate);
+            marker.pendingPlacemark = null;
+            marker.pendingLight = null;
+            marker.imageCallback = null;
+            marker.imageGeneration++;
+            notifyDisplayedLightsChanged();
+            throw failure;
+        }
+    }
+
+    private void commitReadyImages() {
+        withdrawInvalidImages();
+        boolean changed = false;
+        for (Marker marker : markers) {
+            if (marker.pendingPlacemark == null) continue;
+            if (!marker.pendingReady) continue;
+            try {
+                invoke(marker.pendingPlacemark, "setVisible", new Class<?>[]{boolean.class}, true);
+                removePlacemark(marker.placemark);
+                marker.placemark = marker.pendingPlacemark;
+                marker.displayedLight = marker.pendingLight;
+                marker.displayedEpoch = marker.pendingEpoch;
+                marker.displayedSampleElapsedMs = marker.pendingSampleElapsedMs;
+                marker.displayedView = marker.view;
+                marker.displayedProvider = marker.imageProvider;
+                marker.displayedStyle = marker.iconStyle;
+                marker.displayedFootprint = selectedFootprint(marker);
+                marker.pendingPlacemark = null;
+                marker.pendingLight = null;
+                marker.pendingReady = false;
+                marker.imageCallback = null;
+                changed = true;
+            } catch (Exception failure) {
+                removePlacemark(marker.pendingPlacemark);
+                marker.pendingPlacemark = null;
+                marker.pendingLight = null;
+                marker.imageCallback = null;
+                marker.imageGeneration++;
+                Log.w(TAG, "Uploaded traffic-light image could not be committed", failure);
+            }
+        }
+        if (changed) notifyDisplayedLightsChanged();
+        scheduleExpiryIfNeeded();
+    }
+
+    private void removePlacemark(Object placemark) {
+        if (placemark == null) return;
+        try { invoke(placemark, "setVisible", new Class<?>[]{boolean.class}, false); }
+        catch (Throwable invalidated) { /* Map destruction also removes the native object. */ }
+        try {
+            if (collection != null) invoke(collection, "remove",
+                    new Class<?>[]{Class.forName("com.yandex.mapkit.map.MapObject")}, placemark);
+        } catch (Throwable invalidated) { /* Collection clear is the final cleanup. */ }
     }
 
 
@@ -508,13 +783,27 @@ final class TrafficLightMapLayer {
                 estimatedHeight = Math.max(estimatedHeight, footprint.height);
             }
         }
-        // Right is only a deterministic tie-breaker. Projected route/viewport/collisions decide.
-        boolean preferRight = true;
-        return placementCoordinator.reserve(
-                MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS, light.id,
-                light.latitude, light.longitude,
-                estimatedWidth, estimatedHeight, preferRight,
-                light.routeSegmentIndex, light.routeSegmentPosition, previous, footprints, true);
+        // A signal may reuse its own old/pending slot, but not a neighbouring live signal's.
+        String key = reservationKey(light);
+        for (String suffix : new String[]{":candidate", ":pending", ":displayed"}) {
+            placementCoordinator.clearReservation(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS,
+                    key + suffix);
+        }
+        MapOverlayPlacementCoordinator.Placement selected;
+        try {
+            // Right is only a deterministic tie-breaker. Projected route/viewport/collisions decide.
+            selected = placementCoordinator.reserve(
+                    MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS, key + ":candidate",
+                    light.latitude, light.longitude,
+                    estimatedWidth, estimatedHeight, true,
+                    light.routeSegmentIndex, light.routeSegmentPosition, previous, footprints, true);
+        } finally {
+            long now = SystemClock.elapsedRealtime();
+            for (Marker marker : markers) {
+                if (sameIdentity(marker.sourceLight, light)) reserveRetainedPlacement(marker, now);
+            }
+        }
+        return selected;
     }
 
     /** Uses the actual TrafficLightViewImpl bitmap and anchor for every stock leg. */
@@ -699,7 +988,10 @@ final class TrafficLightMapLayer {
             try { invoke(collection, "clear", new Class<?>[0]); }
             catch (Throwable ignored) {}
         }
+        boolean hadMarkers = !markers.isEmpty();
+        for (Marker marker : markers) marker.imageGeneration++;
         markers.clear();
+        if (hadMarkers) notifyDisplayedLightsChanged();
         renderedStructureFingerprint = Long.MIN_VALUE;
         renderedVisualFingerprint = Long.MIN_VALUE;
     }
@@ -746,7 +1038,17 @@ final class TrafficLightMapLayer {
     }
 
     private static final class Marker {
-        final Object placemark;
+        Object placemark;
+        Object pendingPlacemark;
+        Object imageCallback;
+        long imageGeneration;
+        boolean pendingReady;
+        NavigatorStatePublisher.TrafficLightFrame displayedLight, pendingLight, sourceLight;
+        long sourceEpoch = Long.MIN_VALUE;
+        Object displayedView, displayedProvider, displayedStyle;
+        MapOverlayPlacementCoordinator.Footprint displayedFootprint;
+        long displayedEpoch = Long.MIN_VALUE, pendingEpoch = Long.MIN_VALUE;
+        long displayedSampleElapsedMs, pendingSampleElapsedMs;
         Object view;
         Object imageProvider;
         Object iconStyle;
@@ -754,9 +1056,6 @@ final class TrafficLightMapLayer {
         MapOverlayPlacementCoordinator.Placement placement;
         List<MapOverlayPlacementCoordinator.Footprint> footprints = Collections.emptyList();
 
-        Marker(Object placemark) {
-            this.placemark = placemark;
-        }
     }
 
     private static final class FallbackTexture {

@@ -8,11 +8,22 @@ from test_navigation_event_visibility import SOURCES as BASE, ROOT
 
 SOURCES = {k:v for k,v in BASE.items() if not k.endswith('VisibilityReplay.java')}
 SOURCES.update({
+'android/os/Looper.java': 'package android.os; public class Looper {public static Looper getMainLooper(){return new Looper();}}',
+'android/os/Handler.java': 'package android.os; public class Handler {public Handler(Looper l){}public boolean post(Runnable r){r.run();return true;}}',
+'android/graphics/Bitmap.java': 'package android.graphics; public class Bitmap {public int getWidth(){return 40;}public int getHeight(){return 40;}}',
+'android/graphics/RectF.java': '''package android.graphics; public class RectF {
+ public float left,top,right,bottom;public RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
+ public RectF(RectF r){this(r.left,r.top,r.right,r.bottom);}public void inset(float x,float y){left+=x;right-=x;top+=y;bottom-=y;}}''',
+'com/yandex/mapkit/geometry/Point.java': '''package com.yandex.mapkit.geometry;public class Point {
+ public final double latitude,longitude;public Point(double a,double b){latitude=a;longitude=b;}
+ public double getLatitude(){return latitude;}public double getLongitude(){return longitude;}}''',
+'com/yandex/mapkit/map/Callback.java': 'package com.yandex.mapkit.map; public interface Callback {void onTaskFinished();}',
 'ru/natro/navigation/MapSublayerOrder.java': 'package ru.natro.navigation; final class MapSublayerOrder {static final String ROUTE_EVENTS="ru.natro.navigation.route_events";}',
 'ru/natro/navigation/NavigationMapProfile.java': '''package ru.natro.navigation;
 final class NavigationMapProfile {static float layerZ(int p){return p;}}''',
 'com/yandex/runtime/image/ImageProvider.java': '''package com.yandex.runtime.image;
-public class ImageProvider {public final String tag; public ImageProvider(String tag){this.tag=tag;}public String getId(){return tag;}}''',
+public class ImageProvider {public final String tag; public ImageProvider(String tag){this.tag=tag;}public String getId(){return tag;}
+ public android.graphics.Bitmap getImage(){return new android.graphics.Bitmap();}}''',
 'com/yandex/mapkit/road_events/EventTag.java': '''package com.yandex.mapkit.road_events;
 public enum EventTag {SPEED_CONTROL,LANE_CONTROL,ROAD_MARKING_CONTROL,TRAFFIC_CONTROL,NO_STOPPING_CONTROL,CROSS_ROAD_CONTROL,MOBILE_CONTROL}''',
 'com/yandex/mapkit/ConflictResolutionMode.java': '''package com.yandex.mapkit;
@@ -43,10 +54,13 @@ import com.yandex.runtime.image.ImageProvider;
 public class RoutePinsReplay {
  public static class Pin {
   ImageProvider image;Point point;float scale;List<?> function;
+  static boolean delayed; com.yandex.mapkit.map.Callback callback;
   boolean visible=true;
   public void setVisible(boolean value){if(value && image==null)throw new AssertionError("default pin exposed");visible=value;}
   public void setGeometry(Point p){point=p;}
   public void setIcon(ImageProvider image,IconStyle style){this.image=image;scale=style.scale;}
+  public void setIcon(ImageProvider image,IconStyle style,com.yandex.mapkit.map.Callback callback){
+   this.image=image;scale=style.scale;this.callback=callback;if(!delayed)callback.onTaskFinished();}
   public void setScaleFunction(List<?> f){function=f;}
  }
  public static class Collection {
@@ -59,7 +73,11 @@ public class RoutePinsReplay {
  public static class MapObject {
   final Collection collection=new Collection();
   public Collection addMapObjectLayer(String id){return collection;}
+  public Camera getCameraPosition(){return new Camera();}
  }
+ public static class Camera {public float getZoom(){return 15f;}}
+ public static class Screen {float x,y;Screen(float x,float y){this.x=x;this.y=y;}public float getX(){return x;}public float getY(){return y;}}
+ public static class Window {public Screen worldToScreen(Point p){return new Screen((float)(200+(p.latitude-55)*100),100);}}
  public static class Stock {
   final List<List<?>> tags=new ArrayList<>();boolean rejected;String selectedImageId;
   public boolean provideStyle(RoadEventStylingProperties p,boolean night,float scale,RoadEventStyle style){
@@ -134,6 +152,25 @@ public class RoutePinsReplay {
   check(RouteRoadEventMapLayer.selectedCameraImageId(stock,tags).equals("resource:456"));
   stock.rejected=true;check(RouteRoadEventMapLayer.selectedCameraImageId(stock,tags)==null);
  }
+ static void readyNativeBoundsProtectBalloonsAndStaleUploadsCannotReturn() throws Exception {
+  MapObject map=new MapObject();Stock stock=new Stock();RouteRoadEventMapLayer layer=new RouteRoadEventMapLayer("HUD");
+  layer.setPlacementInvalidationListener(()->{});
+  Map<String,String> modes=new HashMap<>();modes.put("ACCIDENT","ALWAYS");
+  layer.attach(map,stock);layer.configure(modes,true,false,false,150,100,20);
+  Pin.delayed=true;layer.render(Collections.singletonList(events("ACCIDENT").get(0)));
+  Pin pin=map.collection.pins.get(0);check(!pin.visible);
+  MapOverlayPlacementCoordinator c=new MapOverlayPlacementCoordinator();c.attach(new Window(),400,200);
+  MapOverlayPlacementCoordinator.Footprint body=new MapOverlayPlacementCoordinator.Footprint("FIXED",10,10,0,0);
+  layer.relayout(c);check(c.reserveExactIfClear("turn","test",55,37,body));c.clearOwner("turn");
+  pin.callback.onTaskFinished();check(!pin.visible);layer.relayout(c);check(pin.visible);
+  check(!c.reserveExactIfClear("turn","test",55,37,body));
+  // At zoom15 the native 40px icon scales by 1.5 * .75 to 45px, anchor .5.
+  check(!c.reserveExactIfClear("turn","edge",55.25,37,body));
+  check(c.reserveExactIfClear("turn","outside",55.35,37,body));
+  layer.render(Collections.singletonList(events("ACCIDENT").get(0)));
+  Pin stale=map.collection.pins.get(0);layer.detach();stale.callback.onTaskFinished();check(!stale.visible);
+  layer.relayout(c);check(c.reserveExactIfClear("turn","released",55,37,body));
+ }
  public static void main(String[] args)throws Exception{RoutePinsReplay.class.getDeclaredMethod(args[0]).invoke(null);}
 }'''
 })
@@ -145,7 +182,8 @@ class RouteEventMapLayerTest(unittest.TestCase):
    path=cls.path/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(source);files.append(str(path))
   src=ROOT/'navigator-mod/src/main/java/ru/natro/navigation'
   files += [str(src/name) for name in ('RouteRoadEventMapLayer.java','RoadEventRouteSynchronizer.java',
-   'RoadEventVisibility.java','RouteCameraPolicy.java','ReflectMethods.java','MapObjectLayerFactory.java')]
+   'RoadEventVisibility.java','RouteCameraPolicy.java','ReflectMethods.java','MapObjectLayerFactory.java',
+   'MapOverlayPlacementCoordinator.java','PlacemarkImageBinding.java')]
   result=subprocess.run(['java','com.sun.tools.javac.Main','-d',str(cls.path),*files],capture_output=True,text=True)
   if result.returncode: raise AssertionError(result.stderr)
  @classmethod
@@ -156,3 +194,4 @@ class RouteEventMapLayerTest(unittest.TestCase):
  def test_camera_replacement_and_stock_failure(self):self.replay('cameraReplacementAndUnavailableStockNeverInventArtwork')
  def test_camera_alias_and_independent_police_accidents(self):self.replay('cameraPoliceAliasDoesNotSurviveOrHideIndependentEvents')
  def test_ordinary_pin_choice_preserves_composite(self):self.replay('ordinaryPinChoiceDoesNotEraseCompositeControls')
+ def test_ready_geometry_and_stale_upload(self):self.replay('readyNativeBoundsProtectBalloonsAndStaleUploadsCannotReturn')

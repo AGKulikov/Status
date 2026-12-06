@@ -12,6 +12,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = {
+ 'android/os/SystemClock.java': '''package android.os; public class SystemClock {
+ public static long now=10000; public static long elapsedRealtime(){return now;}}
+''',
  'android/os/Looper.java': '''package android.os; public class Looper {
  static Looper main=new Looper();public static Looper myLooper(){return main;}public static Looper getMainLooper(){return main;}}
 ''',

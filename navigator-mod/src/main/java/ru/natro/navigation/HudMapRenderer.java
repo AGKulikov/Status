@@ -126,6 +126,24 @@ final class HudMapRenderer {
     private long appliedLayerOrderFingerprint = Long.MIN_VALUE;
     private long lastLayerOrderApplyElapsedMs;
     private long lastOverlayLayoutElapsedMs;
+    private final android.os.Handler placementHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean placementPosted;
+    private boolean placementRunning;
+    private boolean placementDirty;
+    private long protectedAreasRevision = Long.MIN_VALUE;
+    private long protectedAreasGeneration = -1L;
+    private int protectedAreasWidth, protectedAreasHeight;
+    private float[] protectedViewport, protectedRects;
+    private Object placementCameraListener;
+    private java.lang.ref.WeakReference<Object> placementCameraListenerReference;
+    private Object destinationPoint;
+    private boolean destinationReady;
+    private Object destinationImageCallback;
+    private final Runnable placementPass = () -> {
+        placementPosted = false;
+        if (!placementDirty || mapWindow == null) return;
+        relayoutOverlays(true);
+    };
     private NavigationMapProfile profile = new NavigationMapProfile();
 
     HudMapRenderer(Context context, FailureReporter reporter) {
@@ -154,6 +172,28 @@ final class HudMapRenderer {
                 overlayPlacement);
         roadEventRouteSynchronizer = new RoadEventRouteSynchronizer();
         routeRoadEventMapLayer = new RouteRoadEventMapLayer(displayName);
+        routeRoadEventMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
+        laneGuidanceMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
+        trafficLightMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
+        trafficLightMapLayer.setDisplayedLightsListener(() -> {
+            syncDisplayedTrafficLights();
+            requestOverlayLayout();
+        });
+        cameraDirectionMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
+        alternativeRouteMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
+    }
+
+    void updateProtectedAreas(long surfaceGeneration, long revision, int frameWidth, int frameHeight,
+                              float[] viewport, float[] rects) {
+        if (surfaceGeneration != generation || frameWidth != width || frameHeight != height
+                || (protectedAreasGeneration == surfaceGeneration && revision < protectedAreasRevision)) return;
+        protectedAreasRevision = revision;
+        protectedAreasGeneration = surfaceGeneration;
+        protectedAreasWidth = frameWidth; protectedAreasHeight = frameHeight;
+        protectedViewport = viewport == null ? null : viewport.clone();
+        protectedRects = rects == null ? null : rects.clone();
+        overlayPlacement.setProtectedAreas(protectedViewport, protectedRects);
+        requestOverlayLayout();
     }
 
     void applyConfiguration(String raw) {
@@ -257,11 +297,12 @@ final class HudMapRenderer {
         if (routeVisibilityChanged) {
             applyRoadEventVisibility();
         }
-        trafficLightMapLayer.update(frame.routeActive,
+        trafficLightMapLayer.update(routeEpoch, frame.routeActive,
                 frame.trafficLightsSampleElapsedMs, frame.trafficLights);
+        syncDisplayedTrafficLights();
         routeTrafficLightMapLayer.updateNavigationState(frame.routeActive,
                 frame.routeProgressValid, frame.routeSegmentIndex,
-                frame.routeSegmentPosition, frame.trafficLights);
+                frame.routeSegmentPosition);
         cameraDirectionMapLayer.update(frame.routeActive,
                 frame.cameraDirectionsSampleElapsedMs, frame.cameraDirections);
         speedBumpMapLayer.updateNavigationState(frame.routeActive,
@@ -416,6 +457,7 @@ final class HudMapRenderer {
             Object nextMapWindow = invoke(nextOffscreen, "getMapWindow", new Class<?>[0]);
             mapWindow = nextMapWindow;
             map = invoke(nextMapWindow, "getMap", new Class<?>[0]);
+            bindPlacementCameraListener();
             // Set the initial clear appearance before optional layers start producing content.
             // applyProfile below reasserts it, but must not be the first background request.
             applyMapBackground(map, currentNightMode(), profile.roadsOnly);
@@ -423,6 +465,9 @@ final class HudMapRenderer {
             traceStartup(startupStage, startupStarted);
             reportMapReady("loading");
             overlayPlacement.attach(nextMapWindow, width, height);
+            if (protectedAreasGeneration == generation && protectedAreasWidth == width && protectedAreasHeight == height) {
+                overlayPlacement.setProtectedAreas(protectedViewport, protectedRects);
+            }
             overlayPlacement.updateRoute(activeRouteEpoch, activeRoute);
             syncOverlayNavigationState();
             trafficLightMapLayer.attach(map);
@@ -723,6 +768,7 @@ final class HudMapRenderer {
             }
             AppliedCamera actual = readAppliedCamera(currentMap);
             lastAppliedCamera = actual == null ? next : actual;
+            requestOverlayLayout();
         } catch (Throwable failure) {
             Log.w(TAG, "HUD camera synchronization failed", failure);
         }
@@ -914,6 +960,9 @@ final class HudMapRenderer {
             }
             routePolyline = null;
             routeDestinationPlacemark = null;
+            destinationPoint = null;
+            destinationReady = false;
+            destinationImageCallback = null;
             Object route = activeRoute;
             if (route == null || (!profile.showRoute && !profile.showDestination)) return;
             // Keep the route geometry immutable for its whole epoch. MapKit documents
@@ -996,10 +1045,16 @@ final class HudMapRenderer {
             destinationIconBitmap = bitmap;
             destinationImageProvider = provider;
         }
-        invoke(placemark, "setIcon", new Class<?>[]{providerClass, styleClass},
-                provider, style);
-        invoke(placemark, "setVisible", new Class<?>[]{boolean.class}, true);
         routeDestinationPlacemark = placemark;
+        destinationPoint = point;
+        destinationReady = false;
+        Object ownerMap = map;
+        destinationImageCallback = PlacemarkImageBinding.load(placemark, provider, style, () ->
+                placementHandler.post(() -> {
+                    if (map != ownerMap || routeDestinationPlacemark != placemark) return;
+                    destinationReady = true;
+                    requestOverlayLayout();
+                }));
     }
 
     /** Compact neutral endpoint pin, readable on both day and night map styles. */
@@ -1225,6 +1280,21 @@ final class HudMapRenderer {
             } catch (Throwable ignored) {}
         }
         mapLoadedListener = null;
+        placementHandler.removeCallbacks(placementPass);
+        placementPosted = false;
+        placementDirty = false;
+        if (releaseSurface) {
+            protectedAreasRevision = Long.MIN_VALUE;
+            protectedAreasGeneration = -1L;
+            protectedViewport = null; protectedRects = null;
+        }
+        if (map != null && placementCameraListener != null) {
+            try { invoke(map, "removeCameraListener", new Class<?>[]{java.lang.ref.WeakReference.class},
+                    placementCameraListenerReference); }
+            catch (Throwable ignored) {}
+        }
+        placementCameraListener = null;
+        placementCameraListenerReference = null;
         Object currentMapWindow = mapWindow;
         Object currentRuntimeSurface = runtimeSurface;
         Surface currentSurface = surface;
@@ -1265,6 +1335,9 @@ final class HudMapRenderer {
         destinationCollection = null;
         routePolyline = null;
         routeDestinationPlacemark = null;
+        destinationPoint = null;
+        destinationReady = false;
+        destinationImageCallback = null;
         routeColorScratch.clear();
         renderedRouteSegmentIndex = 0;
         renderedRouteSegmentPosition = Double.NaN;
@@ -1284,20 +1357,83 @@ final class HudMapRenderer {
     /** Re-evaluates collisions after camera movement without redrawing unchanged textures. */
     private void relayoutOverlays(boolean force) {
         if (mapWindow == null) return;
+        if (!force || placementRunning) { requestOverlayLayout(); return; }
+        placementHandler.removeCallbacks(placementPass);
+        placementPosted = false;
+        placementDirty = false;
         long now = android.os.SystemClock.elapsedRealtime();
-        if (!force && now - lastOverlayLayoutElapsedMs < 200L) return;
         lastOverlayLayoutElapsedMs = now;
+        placementRunning = true;
+        try {
         overlayPlacement.beginLayout();
+        syncDisplayedTrafficLights();
         // Cameras are immovable point objects and reserve first. Movable lane/traffic balloons
         // choose a free side around them; a collision may never push a camera off the route.
         cameraDirectionMapLayer.relayout();
+        reserveDestination();
+        routeRoadEventMapLayer.relayout(overlayPlacement);
         speedBumpMapLayer.relayout();
         routeTrafficLightMapLayer.relayout();
+        // A live sign remains a real obstacle while a new GPU image is pending.
+        trafficLightMapLayer.reserveRetainedPlacements();
         laneGuidanceMapLayer.relayout();
         trafficLightMapLayer.relayout();
-        // Alternatives are optional context and are placed last, preferably 300 m along their
+        syncDisplayedTrafficLights();
+        routeTrafficLightMapLayer.relayout();
+        // Alternatives are optional context and are placed last, preferably 100 m along their
         // own distinct branch. Bounded nearer anchors preserve the required objects above.
         alternativeRouteMapLayer.relayout();
+        applySublayerOrder();
+        } finally {
+            placementRunning = false;
+            if (placementDirty) requestOverlayLayout();
+        }
+    }
+
+    private void requestOverlayLayout() {
+        placementDirty = true;
+        if (mapWindow == null || placementPosted) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        long delay = Math.max(0L, 200L - Math.max(0L, now - lastOverlayLayoutElapsedMs));
+        placementPosted = true;
+        placementHandler.postDelayed(placementPass, delay);
+    }
+
+    private void bindPlacementCameraListener() {
+        try {
+            Class<?> type = Class.forName("com.yandex.mapkit.map.CameraListener");
+            Object ownerMap = map;
+            placementCameraListener = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),
+                    new Class<?>[]{type}, (proxy, method, args) -> {
+                        if ("onCameraPositionChanged".equals(method.getName()) && map == ownerMap) requestOverlayLayout();
+                        if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+                        if ("equals".equals(method.getName())) return proxy == args[0];
+                        return null;
+                    });
+            // Navigator 30.3 exposes WeakReference in the native Map ABI. Retain both the
+            // proxy and the exact wrapper for the lifetime of this destination MapWindow.
+            placementCameraListenerReference = new java.lang.ref.WeakReference<>(placementCameraListener);
+            invoke(map, "addCameraListener", new Class<?>[]{java.lang.ref.WeakReference.class}, placementCameraListenerReference);
+        } catch (Throwable unavailable) {
+            placementCameraListener = null;
+            placementCameraListenerReference = null;
+        }
+    }
+
+    private void syncDisplayedTrafficLights() {
+        routeTrafficLightMapLayer.setDisplayedLights(trafficLightMapLayer.displayedLightsRouteEpoch(),
+                trafficLightMapLayer.displayedLightsSampleElapsedMs(), trafficLightMapLayer.getDisplayedLights());
+    }
+
+    private void reserveDestination() {
+        if (!destinationReady || destinationPoint == null || destinationIconBitmap == null) return;
+        try {
+            double lat = ((Number) invoke(destinationPoint, "getLatitude", new Class<?>[0])).doubleValue();
+            double lon = ((Number) invoke(destinationPoint, "getLongitude", new Class<?>[0])).doubleValue();
+            overlayPlacement.reserveFixed("destination", "destination", lat, lon,
+                    destinationIconBitmap.getWidth(), destinationIconBitmap.getHeight(), .5f, .96f);
+            invoke(routeDestinationPlacemark, "setVisible", new Class<?>[]{boolean.class}, true);
+        } catch (Exception unavailable) { /* Native endpoint remains at its exact route point. */ }
     }
 
     /** Keeps cursor protection in the same physical pixel space as MapCursorStyler. */

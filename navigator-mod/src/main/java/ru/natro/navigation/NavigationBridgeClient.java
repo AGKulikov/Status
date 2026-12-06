@@ -55,6 +55,7 @@ final class NavigationBridgeClient {
     private static final int MSG_MANEUVER_ARTWORK = 20;
     private static final int MSG_HUD_MAP_READY = 21;
     private static final int MSG_CLUSTER_MAP_READY = 22;
+    private static final int MSG_MAP_PROTECTED_AREAS = 23;
 
     private static final long CAP_NAVIGATION_SNAPSHOT = 1L;
     private static final long CAP_ROUTE_GEOMETRY = 1L << 1;
@@ -71,6 +72,7 @@ final class NavigationBridgeClient {
     private static final long CAP_MANEUVER_ARTWORK = 1L << 14;
     private static final long CAP_MANEUVER_COMMANDS = 1L << 15;
     private static final long CAP_MAP_CONTENT_READY = 1L << 16;
+    private static final long CAP_MAP_PROTECTED_AREAS = 1L << 17;
 
     private static final String KEY_PROTOCOL_VERSION = "protocol_version";
     private static final String KEY_SESSION_ID = "session_id";
@@ -359,6 +361,9 @@ final class NavigationBridgeClient {
                     clusterMapRenderer.updateExternalCameras(raw);
                 }
                 break;
+            case MSG_MAP_PROTECTED_AREAS:
+                if (sessionMatches(message.getData())) applyProtectedAreas(message.getData());
+                break;
             case MSG_HEARTBEAT:
                 sendHello();
                 break;
@@ -388,7 +393,7 @@ final class NavigationBridgeClient {
                         | CAP_CLUSTER_DIRECT_SURFACE
                         | CAP_EXTERNAL_INSTRUMENT_LAUNCHER
                         | CAP_EXTERNAL_CAMERA_OVERLAY
-                        | CAP_MANEUVER_COMMANDS | CAP_MAP_CONTENT_READY);
+                        | CAP_MANEUVER_COMMANDS | CAP_MAP_CONTENT_READY | CAP_MAP_PROTECTED_AREAS);
         Message hello = Message.obtain(null, MSG_HELLO);
         hello.replyTo = callbacks;
         hello.setData(data);
@@ -462,6 +467,24 @@ final class NavigationBridgeClient {
         }
         retryMs = MIN_RETRY_MS;
         start();
+    }
+
+    private void applyProtectedAreas(Bundle data) {
+        try {
+            float[] viewport = data.getFloatArray("map_viewport");
+            float[] rects = data.getFloatArray("map_protected_rects");
+            if (viewport == null || viewport.length != 7 || rects == null
+                    || rects.length > 64 * 4 || rects.length % 4 != 0) return;
+            for (float value : viewport) if (!Float.isFinite(value)) return;
+            for (float value : rects) if (!Float.isFinite(value)) return;
+            HudMapRenderer renderer = data.getBoolean("map_cluster", false)
+                    ? clusterMapRenderer : hudMapRenderer;
+            renderer.updateProtectedAreas(data.getLong(KEY_SURFACE_GENERATION, -1L),
+                    data.getLong("sequence", -1L), data.getInt(KEY_SURFACE_WIDTH, 0),
+                    data.getInt(KEY_SURFACE_HEIGHT, 0), viewport, rects);
+        } catch (RuntimeException malformedFrame) {
+            // An authenticated but malformed geometry frame cannot affect either live surface.
+        }
     }
 
     private void attachHudSurface(Bundle data) {

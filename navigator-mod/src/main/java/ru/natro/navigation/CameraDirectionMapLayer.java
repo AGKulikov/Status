@@ -107,6 +107,14 @@ final class CameraDirectionMapLayer {
     private long latestVisualFingerprint = Long.MIN_VALUE;
     private long renderedFingerprint = Long.MIN_VALUE;
     private boolean expiryPosted;
+    private Runnable placementInvalidationListener;
+
+    void setPlacementInvalidationListener(Runnable listener) { placementInvalidationListener = listener; }
+
+    private void requestPlacement() {
+        if (placementInvalidationListener != null) placementInvalidationListener.run();
+        else { render(); relayout(); }
+    }
 
     private final Runnable expire = new Runnable() {
         @Override public void run() {
@@ -249,9 +257,15 @@ final class CameraDirectionMapLayer {
 
     /** Keeps every camera centred while refreshing its fixed collision reservation. */
     void relayout() {
+        render();
         placementCoordinator.clearOwner(MapOverlayPlacementCoordinator.OWNER_CAMERAS);
         for (CameraSign sign : cameraSigns) {
             try {
+                if (!sign.active || !sign.textureReady || !placementCoordinator.isPointInsideViewport(
+                        sign.camera.latitude, sign.camera.longitude)) {
+                    setAtomicVisibility(sign, false);
+                    continue;
+                }
                 MapOverlayPlacementCoordinator.Placement next = reservePlacement(
                         sign.camera, sign.bitmapWidth, sign.bitmapHeight);
                 if (!next.sameSlot(sign.placement)) {
@@ -314,9 +328,16 @@ final class CameraDirectionMapLayer {
         long fingerprint = visualFingerprint(visibleScratch);
         boolean dataChanged = fingerprint != latestVisualFingerprint;
         latestVisualFingerprint = fingerprint;
+        // Releasing inventory must remove its old signs before ordinary native pins return.
+        // This only withdraws/reconciles fixed objects; movable placement remains in the pass.
         // Presentation-only edits (sign size, sector geometry/colour/opacity and z-order)
         // deliberately invalidate the rendered fingerprint without changing camera data.
-        if (map != null && (dataChanged || renderedFingerprint != fingerprint)) render();
+        if (map != null && (dataChanged || renderedFingerprint != fingerprint)) {
+            if (ownershipChanged && !inventory) {
+                render();
+                if (placementInvalidationListener != null) requestPlacement();
+            } else requestPlacement();
+        }
         if (ownershipChanged && !inventory && inventoryListener != null) inventoryListener.run();
     }
 
@@ -435,7 +456,6 @@ final class CameraDirectionMapLayer {
                 }
                 if (sign != null && sign.revision == markerRevision(camera)) {
                     previous.remove(sign);
-                    sign.placement = reservePlacement(camera, sign.bitmapWidth, sign.bitmapHeight);
                     applyAtomicVisibility(sign);
                     continue;
                 }
@@ -476,6 +496,7 @@ final class CameraDirectionMapLayer {
 
     private void removeSign(CameraSign sign) {
         sign.active = false;
+        placementCoordinator.clearReservation(MapOverlayPlacementCoordinator.OWNER_CAMERAS, sign.key);
         cameraSigns.remove(sign);
         setAtomicVisibility(sign, false);
         removeObject(signCollection, sign.placemark);
@@ -567,8 +588,9 @@ final class CameraDirectionMapLayer {
         Class<?> rotationClass = Class.forName("com.yandex.mapkit.map.RotationType");
         Object noRotation = Enum.valueOf((Class<? extends Enum>) rotationClass, "NO_ROTATION");
         Object style = styleClass.getConstructor().newInstance();
-        MapOverlayPlacementCoordinator.Placement placement = reservePlacement(
-                camera, displayWidth, displayHeight);
+        // Uploading images are not visible obstacles. Their exact centre never changes.
+        MapOverlayPlacementCoordinator.Placement placement =
+                new MapOverlayPlacementCoordinator.Placement(.5f, .5f, "CENTER");
         invoke(style, "setAnchor", new Class<?>[]{PointF.class},
                 new PointF(placement.anchorX, placement.anchorY));
         invoke(style, "setRotationType", new Class<?>[]{rotationClass}, noRotation);
@@ -598,8 +620,7 @@ final class CameraDirectionMapLayer {
                     main.post(() -> {
                         if (!sign.active || map != ownerMap || !cameraSigns.contains(sign)) return;
                         sign.textureReady = true;
-                        try { applyAtomicVisibility(sign); }
-                        catch (Throwable failure) { setAtomicVisibility(sign, false); }
+                        requestPlacement();
                     }));
         } catch (Exception failure) {
             removeSign(sign);
@@ -630,7 +651,7 @@ final class CameraDirectionMapLayer {
         // a speed-only and a composite sign must share the exact source coordinate on the route.
         // Other movable balloons still receive this centred footprint as a collision reservation.
         return placementCoordinator.reserveCentered(
-                MapOverlayPlacementCoordinator.OWNER_CAMERAS, camera.id,
+                MapOverlayPlacementCoordinator.OWNER_CAMERAS, cameraKey(camera),
                 camera.latitude, camera.longitude,
                 bitmapWidth, bitmapHeight);
     }

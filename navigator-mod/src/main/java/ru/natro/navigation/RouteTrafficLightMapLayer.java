@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.PointF;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.lang.reflect.Method;
@@ -40,6 +41,8 @@ final class RouteTrafficLightMapLayer {
     private List<RouteLight> routeLights = Collections.emptyList();
     private List<NavigatorStatePublisher.TrafficLightFrame> liveLights =
             Collections.emptyList();
+    private long liveLightsEpoch = Long.MIN_VALUE;
+    private long liveLightsSampleElapsedMs;
     private boolean routeActive;
     private boolean routeProgressValid;
     private int routeSegmentIndex;
@@ -98,25 +101,29 @@ final class RouteTrafficLightMapLayer {
         render();
     }
 
-    /** Live Windshield cards suppress the matching plain route pin in the same frame. */
+    /** Source navigation alone never hides a pin: suppression requires uploaded live images. */
     void updateNavigationState(boolean nextRouteActive, boolean progressValid,
-                               int segmentIndex, double segmentPosition,
-                               List<NavigatorStatePublisher.TrafficLightFrame> nextLiveLights) {
+                               int segmentIndex, double segmentPosition) {
         int nextSegmentIndex = Math.max(0, segmentIndex);
         double nextSegmentPosition = Math.max(0d, Math.min(1d, segmentPosition));
-        List<NavigatorStatePublisher.TrafficLightFrame> safeLive = nextRouteActive
-                && nextLiveLights != null ? nextLiveLights : Collections.emptyList();
         boolean changed = routeActive != nextRouteActive
                 || routeProgressValid != progressValid
                 || routeSegmentIndex != nextSegmentIndex
-                || Double.compare(routeSegmentPosition, nextSegmentPosition) != 0
-                || liveLights != safeLive;
+                || Double.compare(routeSegmentPosition, nextSegmentPosition) != 0;
         routeActive = nextRouteActive;
         routeProgressValid = progressValid;
         routeSegmentIndex = nextSegmentIndex;
         routeSegmentPosition = nextSegmentPosition;
-        liveLights = safeLive;
         if (changed) updateVisibility();
+    }
+
+    void setDisplayedLights(long epoch, long sampledAt,
+                            List<NavigatorStatePublisher.TrafficLightFrame> readyLights) {
+        liveLightsEpoch = epoch;
+        liveLightsSampleElapsedMs = sampledAt;
+        liveLights = epoch == routeEpoch && readyLights != null
+                ? readyLights : Collections.emptyList();
+        updateVisibility();
     }
 
     void clearData() {
@@ -286,6 +293,9 @@ final class RouteTrafficLightMapLayer {
     }
 
     private boolean hasMatchingLiveLight(RouteLight routeLight) {
+        long now = SystemClock.elapsedRealtime();
+        if (liveLightsEpoch != routeEpoch || liveLightsSampleElapsedMs <= 0L
+                || now < liveLightsSampleElapsedMs || now - liveLightsSampleElapsedMs >= 3_000L) return false;
         for (NavigatorStatePublisher.TrafficLightFrame live : liveLights) {
             if (live == null) continue;
             if (live.routeSegmentIndex >= 0) {

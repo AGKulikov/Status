@@ -36,10 +36,20 @@ class StockTurnTexturesTest(unittest.TestCase):
                     Object createLaneBalloonView();
                 }
             """,
+            "ru.natro.navigation.PrimaryTurnSample": """
+                class PrimaryTurnSample {static final long FRESH_MS=1500;
+                 long routeEpoch,sampledAt; StockTurnTextures.Texture texture;String maneuverIdentity(){return "";}}
+            """,
             "ru.natro.navigation.StockManeuverCommands": """
-                final class StockManeuverCommands {static class MapCard {
-                    String text="";void observe(String name,Object[] args,Object view){
-                      if(name.equals("setDistance"))text=args[0]+" "+args[1];}
+                final class StockManeuverCommands {
+                  static final long COMMAND_FRESH_MS=1500;static void changed(){}
+                  static String mapCard(String p,long r,long e,String i,long u,long n,long c){return p;}
+                  static String freshest(String a,String b){return b;}
+                  static boolean sameManeuverImage(String a,String b){return true;}
+                  static class MapCard {
+                    String text="";boolean observe(String name,Object[] args,Object view){
+                      if(name.equals("setDistance"))text=args[0]+" "+args[1];return true;}
+                    long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}
                     String freeze(Object view,boolean combined){return text;}
                 }}""",
             "ru.yandex.yandexnavi.ui.guidance.context.ManeuverBalloonViewImpl": """

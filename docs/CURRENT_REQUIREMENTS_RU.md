@@ -1,6 +1,6 @@
 # Действующие уточнения требований Natro
 
-Редакция 05.12.2026. Опубликованы Natro/Navigator 3.7.0 и Music8,
+Редакция 06.12.2026. Опубликованы Natro/Navigator 3.7.0 и Music8,
 runtime6f799e88de3f76c0784b44651eed49e029e97502. SOURCE/TEST/APK/PUBLISH PASS,
 CI2808Android/396Python,0errors/skips; [протокол](releases/3.7.0/README_RU.md).
 Прежние FIELD отказы и исторические OPEN checkpoints ниже сохраняются;
@@ -16,6 +16,7 @@ CI2808Android/396Python,0errors/skips; [протокол](releases/3.7.0/README_
 
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
+| Кандидат3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; поздние retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние command guards сохраняются. | [Checkpoint](tasks/2026-12-06-map-placement-fixes-371.md). SOURCE implemented/frozen, commit pending; partial TEST PASS, общий прогон требует повтора. APK/PUBLISH/FIELD OPEN; опубликованная3.7.0 не заменена |
 | Выпуск, REL-003/004/005/007/010 | Natro3.7.0/code208021403, Navigator3.7.0/code739564647, Music8/code24026529. | SOURCE/TEST/APK/PUBLISH PASS; CI2808/396,0errors/skips; publisher47511195606, три updater readback. [Протокол](releases/3.7.0/README_RU.md). FIELD OPEN |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
 | Совместимость пары, REL-002/003/017 | Stable signer, exactAPI28 подпись, SDK/permissions/labels и install-over metadata относительно369/Music7 PASS. | [Прямые APK checks](releases/3.7.0/independent-apk-verification.json). Physical install FIELD OPEN |
@@ -269,3 +270,14 @@ READY, максимум8automatic attempts, generation fence/privacy/partial fla
 Прежние SOURCE/TEST результаты не стираются; четыре неудачные CI попытки сохранены.
 Ускорение на KX11, внутренний Nav startup около17с, активная табличка и полный
 backup/restore остаются FIELD OPEN; новых canonical IDs и отмен требований нет.
+
+Актуальный SOURCE371 реализован, final F5 review/freeze pending. Sprut guard
+прошёл независимый review и50/50 focused tests: captured owner всех связанных
+future sinks, сохранение late history и правильный opt-out/opt-in. Общий final
+TEST, точное дерево, APK/PUBLISH/FIELD ещё открыты; старые счётчики не суммируются.
+
+SOURCE371 final freeze: F5 и Sprut прошли независимый review; F5 targeted17,
+geometry4 и Sprut50 PASS, native API32 declarations PASS. Planned blink bounds
+и stable pre/post-handoff metrics guard сохранены отдельно от фактической фазы
+рисования. SOURCE implemented/frozen, commit/tree и final full TEST ожидаются;
+частичные наборы не суммируются. APK/PUBLISH/FIELD OPEN.

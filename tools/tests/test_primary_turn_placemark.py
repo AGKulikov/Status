@@ -19,7 +19,9 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
             "android.os.SystemClock": "public class SystemClock {public static long now=1000; public static long elapsedRealtime(){return now;}}",
             "com.yandex.mapkit.map.Callback": "public interface Callback {void onTaskFinished();}",
             "android.graphics.RectF": """public class RectF { public float left,top,right,bottom;
-              public RectF(float a,float b,float c,float d){left=a;top=b;right=c;bottom=d;} }""",
+              public RectF(float a,float b,float c,float d){left=a;top=b;right=c;bottom=d;}
+              public RectF(RectF r){this(r.left,r.top,r.right,r.bottom);}
+              public void inset(float x,float y){left+=x;top+=y;right-=x;bottom-=y;} }""",
             "android.graphics.PointF": """public class PointF {
               public final float x,y; public PointF(float x,float y){this.x=x;this.y=y;}
             }""",
@@ -56,10 +58,53 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                 Pin pin; int creations; java.util.List<Pin> pins=new java.util.ArrayList<>();
                 public Pin addEmptyPlacemark(Point p){creations++;pin=new Pin();pin.point=p;pins.add(pin);return pin;}
                 public void remove(MapObject p){pins.remove(p);if(pin==p)pin=null;}
+                public static final class Screen {
+                  final float x,y; Screen(float x,float y){this.x=x;this.y=y;}
+                  public float getX(){return x;} public float getY(){return y;}
+                }
+                public static final class Window {
+                  float x=300,y=120; boolean available=true;
+                  public Screen worldToScreen(Point p){return available?new Screen(x+(float)((p.y-37)*1000),y+(float)((p.x-55)*1000)):null;}
+                }
+                static void frame(PrimaryTurnPlacemark p, RecordingMap m, MapOverlayPlacementCoordinator c,
+                                  PrimaryTurnSample s,int scale,LaneGuidanceAppearance style)throws Exception {
+                  c.beginLayout();p.show(m,s,scale,5f,c,style,()->{});p.reserve(c);
+                }
+                @SuppressWarnings("unchecked")
+                static java.util.List<?> reservations(MapOverlayPlacementCoordinator c)throws Exception {
+                  java.lang.reflect.Field f=c.getClass().getDeclaredField("reservations");f.setAccessible(true);
+                  return (java.util.List<?>)f.get(c);
+                }
+                static java.util.List<android.graphics.RectF> primaryBounds(MapOverlayPlacementCoordinator c)throws Exception {
+                  java.util.List<android.graphics.RectF> result=new java.util.ArrayList<>();
+                  for(Object r:reservations(c)) {
+                    java.lang.reflect.Field owner=r.getClass().getDeclaredField("owner");owner.setAccessible(true);
+                    java.lang.reflect.Field bounds=r.getClass().getDeclaredField("bounds");bounds.setAccessible(true);
+                    if(owner.get(r).equals("primary_turn"))result.add((android.graphics.RectF)bounds.get(r));
+                  }
+                  return result;
+                }
+                static PrimaryTurnSample revision(PrimaryTurnSample prior,boolean artwork) {
+                  PrimaryTurnSample s=new PrimaryTurnSample();s.texture.source=prior.texture.source;
+                  s.texture.combined=prior.texture.combined;
+                  if(artwork)s.texture.artwork=new CombinedLaneArtwork();
+                  return s;
+                }
+                static void obstruction(MapOverlayPlacementCoordinator c,android.graphics.RectF r) {
+                  // Reserve an exact observed rectangle at the same world point, with a matching
+                  // screen-space body. This is a different owner's immutable obstacle.
+                  float left=r.left+8,top=r.top+8,right=r.right-8,bottom=r.bottom-8;
+                  c.reserveExact("camera","block",55,37,new MapOverlayPlacementCoordinator.Footprint(
+                    "FIXED",728,190,300f/728,120f/190,new android.graphics.RectF(left,top,right,bottom)));
+                }
                 public static void main(String[] args)throws Exception{
-                  RecordingMap map=new RecordingMap();
-                  MapOverlayPlacementCoordinator c=new MapOverlayPlacementCoordinator();
-                  PrimaryTurnPlacemark p=new PrimaryTurnPlacemark(); PrimaryTurnSample s=new PrimaryTurnSample();
+                  RecordingMap map=new RecordingMap();Window window=new Window();
+                  MapOverlayPlacementCoordinator c=new MapOverlayPlacementCoordinator();c.attach(window,728,190);
+                  PrimaryTurnPlacemark p=new PrimaryTurnPlacemark();PrimaryTurnSample s=new PrimaryTurnSample();
+                  // Equal texture dimensions alone do not describe the same body/leader image.
+                  TurnBalloonLayout wide=new TurnBalloonLayout(100,50,8,"LEFT_CENTER",0);
+                  TurnBalloonLayout longerLeader=new TurnBalloonLayout(84,50,8,"LEFT_CENTER",1);
+                  check(wide.width==longerLeader.width && !wide.sameImage(longerLeader));
                   NavigatorStatePublisher.LaneGuidanceFrame lane=new NavigatorStatePublisher.LaneGuidanceFrame();
                   check(PrimaryTurnPlacemark.isCurrent(s,4,true,2000,1500));
                   check(!PrimaryTurnPlacemark.isCurrent(s,4,true,2500,1500));
@@ -67,69 +112,132 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                   check(!PrimaryTurnPlacemark.isCurrent(s,4,false,2000,1500));
                   check(!PrimaryTurnPlacemark.isCurrent(s,4,true,999,1500));
                   check(!PrimaryTurnPlacemark.isCurrent(null,4,true,2000,1500));
-                  LaneGuidanceAppearance style = new LaneGuidanceAppearance();
-                  p.show(map,s,125,5f,c,style,()->{});
+                  LaneGuidanceAppearance style=new LaneGuidanceAppearance();
+                  frame(p,map,c,s,125,style);
+                  check(!map.pin.visible && !p.replacesCard(s,c)); // Even a synchronous upload waits for a new pass.
+                  check(primaryBounds(c).size()==1);
+                  check(!c.reserveExactIfClear("alternative","probe",55,37,
+                    new MapOverlayPlacementCoordinator.Footprint("FIXED",225,113,.15f,.85f)));
+                  frame(p,map,c,s,125,style);
                   check(map.pin.visible && map.pin.point.x==55 && map.pin.point.y==37);
                   check(map.pin.image.bitmap==s.texture.bitmap && map.pin.style.scale==1.25f);
                   check(map.pin.style.anchor.x==.15f && map.pin.style.anchor.y==.85f);
-                  check(c.width==225 && c.height==113 && p.replaces(lane));
-                  check(p.replacesCard(s,c));
-                  c.onScreen=false;check(!p.replacesCard(s,c));c.onScreen=true;
+                  android.graphics.RectF raw=primaryBounds(c).get(0);
+                  check(close(raw.right-raw.left,225+16) && close(raw.bottom-raw.top,113+16));
+                  check(p.replaces(lane) && p.replacesCard(s,c));
+                  window.available=false;check(!p.replacesCard(s,c));window.available=true;
                   lane.routeSegmentIndex=6;lane.routeSegmentPosition=0;check(p.replaces(lane));
                   lane.routeSegmentIndex=8;check(!p.replaces(lane));
                   lane.routeSegmentIndex=5;lane.routeSegmentPosition=1;lane.latitude+=.0001;
                   check(!p.replaces(lane));lane.latitude=55;lane.routeSegmentPosition=Double.NaN;
                   check(!p.replaces(lane));lane.routeSegmentPosition=1;
-                  s=new PrimaryTurnSample();s.texture.combined=false;p.show(map,s,90,5f,c,style,()->{});
-                  check(!p.replaces(lane) && map.creations==2 && map.pin.style.scale==.9f);
 
-                  // A replacement stays hidden until its asynchronous upload completes.
-                  Pin old=map.pin;Pin.immediate=false;
-                  s=new PrimaryTurnSample();s.texture.combined=false;s.texture.artwork=new CombinedLaneArtwork();
-                  p.show(map,s,125,5f,c,style,()->{});Pin replacement=map.pin;
+                  // F6: a raw texture wholly inside the viewport still cannot cover a fixed sign.
+                  c.beginLayout();obstruction(c,raw);p.show(map,s,125,5f,c,style,()->{});p.reserve(c);
+                  check(map.pins.isEmpty() && !p.replacesCard(s,c) && primaryBounds(c).isEmpty());
+                  c.beginLayout();p.show(map,s,125,5f,c,style,()->{});Pin rawLoading=map.pin;
+                  check(!rawLoading.visible);frame(p,map,c,s,125,style);check(rawLoading.visible);
+
+                  // F2/F7: body (not full bitmap padding) is retained through upload and re-layout.
+                  Pin old=rawLoading;Pin.immediate=false;
+                  s=revision(s,true);
+                  frame(p,map,c,s,125,style);Pin replacement=map.pin;
                   check(old.visible && !replacement.visible && map.pins.size()==2);
-                  check(replacement.style.scale==1f && replacement.image.bitmap.getWidth()==123);
-                  replacement.loaded.onTaskFinished();
+                  check(primaryBounds(c).size()==2);
+                  frame(p,map,c,s,125,style);
+                  check(map.pin==replacement && primaryBounds(c).size()==2);
+                  replacement.loaded.onTaskFinished();check(!replacement.visible && old.visible);
+                  frame(p,map,c,s,125,style);
                   check(replacement.visible && !old.visible && map.pins.size()==1);
-                  check(c.width==123 && c.height==56);
-                  // Distance revisions arriving faster than GPU completion cannot starve the first
-                  // replacement. Completing its callback still produces a visible bounded image.
-                  PrimaryTurnSample update=new PrimaryTurnSample();update.texture.artwork=new CombinedLaneArtwork();update.texture.combined=false;
-                  update.texture.source=s.texture.source;
-                  p.show(map,update,125,5f,c,style,()->{});Pin inFlight=map.pin;
+                  android.graphics.RectF body=primaryBounds(c).get(0);
+                  check(close(body.right-body.left,Math.round(90*1.25f)+16));
+                  check(close(body.bottom-body.top,Math.round(45*1.25f)+16));
+                  frame(p,map,c,s,125,style);check(primaryBounds(c).size()==1);
+
+                  // Metre revisions cannot cancel a still-current upload or renew different pixels.
+                  PrimaryTurnSample update=revision(s,true);frame(p,map,c,update,125,style);Pin inFlight=map.pin;
+                  PrimaryTurnSample newest=update;
                   for(int i=0;i<10;i++){
-                    PrimaryTurnSample newer=new PrimaryTurnSample();newer.texture.artwork=new CombinedLaneArtwork();newer.texture.combined=false;
-                    newer.texture.source=s.texture.source;
-                    p.show(map,newer,125,5f,c,style,()->{});
+                    newest=revision(s,true);frame(p,map,c,newest,125,style);
                     check(map.pin==inFlight && !inFlight.visible && replacement.visible);
+                    check(primaryBounds(c).size()==2);
                   }
-                  inFlight.loaded.onTaskFinished();check(inFlight.visible && !replacement.visible);
-                  replacement=inFlight;s=update;
-                  // One destination may still have the turn outside its viewport. It keeps a
-                  // complete fixed card; the other destination can attach to the same turn.
-                  c.onScreen=false;
-                  int before=map.creations;
-                  p.show(map,s,125,5f,c,style,()->{});
-                  check(map.pins.isEmpty() && map.creations==before && !replacement.visible);
-                  check(!p.replacesCard(s,c) && !p.replaces(lane));
-                  c.onScreen=true;
-                  LaneGuidanceAppearance other=new LaneGuidanceAppearance();
-                  p.show(map,s,125,5f,c,other,()->{});Pin changed=map.pin;
-                  check(!changed.visible && !p.replacesCard(s,c));
-                  // Superseded callback cannot swap a stale sign after route cleanup.
-                  p.clear(map,c);changed.loaded.onTaskFinished();
-                  check(map.pins.isEmpty() && !changed.visible && !p.replaces(lane));
-                  // A queued upload that outlives its evidence cannot show a stale sign.
-                  p.show(map,s,125,5f,c,style,()->{});Pin expired=map.pin;
+                  inFlight.loaded.onTaskFinished();check(!inFlight.visible && replacement.visible);
+                  frame(p,map,c,newest,125,style);check(inFlight.visible && !replacement.visible);
+                  check(map.pin!=inFlight && !map.pin.visible); // Latest revision loads without blanking the bounded predecessor.
+                  Pin latest=map.pin;latest.loaded.onTaskFinished();frame(p,map,c,newest,125,style);
+                  check(latest.visible && !inFlight.visible);s=newest;
+
+                  // F7: an obstacle arriving after upload starts is rechecked before publication.
+                  p.clear(map,c);s=new PrimaryTurnSample();
+                  frame(p,map,c,s,125,style);Pin blocked=map.pin;raw=primaryBounds(c).get(0);
+                  blocked.loaded.onTaskFinished();check(!blocked.visible);
+                  c.beginLayout();obstruction(c,raw);p.show(map,s,125,5f,c,style,()->{});p.reserve(c);
+                  check(!blocked.visible && map.pins.isEmpty() && !p.replacesCard(s,c));
+                  // A late callback and a changed route identity must not resurrect the removed pin.
+                  blocked.loaded.onTaskFinished();check(map.pins.isEmpty());
+                  frame(p,map,c,s,125,style);Pin previousRoute=map.pin;
+                  PrimaryTurnSample nextRoute=revision(s,false);nextRoute.routeEpoch=5;
+                  frame(p,map,c,nextRoute,125,style);Pin next=map.pin;
+                  previousRoute.loaded.onTaskFinished();check(!previousRoute.visible && !next.visible);
+                  p.clear(map,c);next.loaded.onTaskFinished();check(map.pins.isEmpty());
+
+                  // A same-id source for another route segment/action is not the old maneuver.
+                  s=new PrimaryTurnSample();frame(p,map,c,s,125,style);Pin wrongIdentity=map.pin;
+                  PrimaryTurnSample changedIdentity=revision(s,false);changedIdentity.turn.routeSegmentIndex++;
+                  frame(p,map,c,changedIdentity,125,style);wrongIdentity.loaded.onTaskFinished();
+                  check(!wrongIdentity.visible && !p.replacesCard(changedIdentity,c));p.clear(map,c);
+
+                  // Unknown/outside projection and expired evidence never authorize a handoff.
+                  s=new PrimaryTurnSample();frame(p,map,c,s,125,style);Pin offscreen=map.pin;
+                  window.available=false;offscreen.loaded.onTaskFinished();frame(p,map,c,s,125,style);
+                  check(map.pins.isEmpty() && !p.replacesCard(s,c));window.available=true;
+                  frame(p,map,c,s,125,style);Pin expired=map.pin;
+                  // Newer metre pixels do not refresh the timestamp of the in-flight bitmap.
+                  android.os.SystemClock.now=2400;
+                  PrimaryTurnSample recent=revision(s,false);recent.sampledAt=2400;
+                  frame(p,map,c,recent,125,style);check(map.pin==expired);
                   android.os.SystemClock.now=3000;expired.loaded.onTaskFinished();
-                  check(map.pins.isEmpty() && !expired.visible);
-                  p.clear(map,c);check(map.pin==null && !p.replaces(lane));
+                  check(map.pins.isEmpty() && primaryBounds(c).isEmpty() && !expired.visible);
+                  p.clear(map,c);check(!p.replaces(lane));
+
+                  // Data withdrawal is immediate while a shared pass is deferred. It performs
+                  // no new placement, preserves valid metre revisions, and disarms late uploads.
+                  android.os.SystemClock.now=1000;s=new PrimaryTurnSample();
+                  frame(p,map,c,s,125,style);map.pin.loaded.onTaskFinished();frame(p,map,c,s,125,style);
+                  Pin visibleBefore=map.pin;PrimaryTurnSample meter=revision(s,false);
+                  frame(p,map,c,meter,125,style);Pin pendingBefore=map.pin;
+                  p.withdrawInvalid(map,meter,c);
+                  check(visibleBefore.visible && !pendingBefore.visible && map.pins.size()==2);
+                  check(p.nextEvidenceExpiryElapsedMs()==2500);
+                  PrimaryTurnSample invalidated=revision(meter,false);invalidated.routeEpoch++;
+                  p.withdrawInvalid(map,invalidated,c);
+                  check(!visibleBefore.visible && !pendingBefore.visible && map.pins.isEmpty() && primaryBounds(c).isEmpty());
+                  pendingBefore.loaded.onTaskFinished();check(map.pins.isEmpty());
+                  frame(p,map,c,s,125,style);Pin identityPending=map.pin;
+                  changedIdentity=revision(s,false);changedIdentity.turn.action="left";
+                  p.withdrawInvalid(map,changedIdentity,c);identityPending.loaded.onTaskFinished();
+                  check(map.pins.isEmpty() && primaryBounds(c).isEmpty());
+                  frame(p,map,c,s,125,style);map.pin.loaded.onTaskFinished();frame(p,map,c,s,125,style);
+                  Pin expiredVisible=map.pin;android.os.SystemClock.now=2600;
+                  p.withdrawInvalid(map,s,c);check(!expiredVisible.visible && map.pins.isEmpty());
+                  android.os.SystemClock.now=1000;s=new PrimaryTurnSample();
+                  frame(p,map,c,s,125,style);map.pin.loaded.onTaskFinished();frame(p,map,c,s,125,style);
+                  expiredVisible=map.pin;android.os.SystemClock.now=2000;meter=revision(s,false);meter.sampledAt=2000;
+                  frame(p,map,c,meter,125,style);pendingBefore=map.pin;
+                  check(p.nextEvidenceExpiryElapsedMs()==2500);
+                  android.os.SystemClock.now=2600;p.withdrawInvalid(map,meter,c);
+                  check(!expiredVisible.visible && !pendingBefore.visible && map.pins.size()==1
+                    && p.nextEvidenceExpiryElapsedMs()==3500);
+                  pendingBefore.loaded.onTaskFinished();check(!pendingBefore.visible);
+                  frame(p,map,c,meter,125,style);check(pendingBefore.visible);
                 }
+                static boolean close(float a,float b){return Math.abs(a-b)<.01f;}
                 static void check(boolean condition){if(!condition)throw new AssertionError();}
               }
               class NavigatorStatePublisher {
                 static class RouteTurnFrame {
-                  String id="turn"; double latitude=55,longitude=37,routeSegmentPosition=1;
+                  String id="turn",action="right"; double latitude=55,longitude=37,routeSegmentPosition=1;
                   int routeSegmentIndex=5; boolean hasContent(){return true;}
                 }
                 static class LaneGuidanceFrame extends RouteTurnFrame {}
@@ -153,22 +261,6 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
               class MapObjectLayerFactory {
                 static void hideUntilTextured(Object pin){((RecordingMap.Pin)pin).setVisible(false);}
               }
-              class MapOverlayPlacementCoordinator {
-                int width,height; boolean onScreen=true,screenReserved=false,failProjection=false;
-                int viewportWidth(){return 728;} int viewportHeight(){return 190;}
-                boolean isBitmapInsideViewport(double lat,double lon,int w,int h,float ax,float ay){return onScreen;}
-                String lastOptionalFailure(){return onScreen?"none":"anchor_outside_viewport";}
-                boolean isBodyInsideViewport(double la,double lo,float a,float b,float c,float d,float e,float f){return onScreen;}
-                void reserveScreen(String owner,String key,android.graphics.RectF b){screenReserved=true;}
-                static String[] placementLegNames(){return new String[]{"LEFT_CENTER","RIGHT_CENTER","TOP_CENTER","BOTTOM_CENTER","TOP_LEFT","TOP_RIGHT","BOTTOM_LEFT","BOTTOM_RIGHT"};}
-                static class Placement {String legName;int variant;Placement(float x,float y,String s){this(x,y,s,0);} Placement(float x,float y,String s,int v){legName=s;variant=v;}}
-                static class Footprint {Footprint(String s,int w,int h,float x,float y,android.graphics.RectF r,int variant){}}
-                Placement reserveIfClear(String o,String k,double lat,double lon,int w,int h,boolean right,int si,double sp,Placement previous,java.util.List<Footprint> f){return onScreen?new Placement(0,.5f,"LEFT_CENTER"):null;}
-                void clearOwner(String name){}
-                void reserveFixed(String owner,String key,double lat,double lon,int w,int h,float x,float y){
-                  width=w;height=h;
-                }
-              }
             """,
         }
         with tempfile.TemporaryDirectory() as working:
@@ -180,5 +272,6 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                 destination.write_text(f"package {package};\n{body}")
                 paths.append(str(destination))
             subprocess.run(["java", "com.sun.tools.javac.Main", "-d", str(root), *paths, str(SOURCE / "ReflectMethods.java"),
-                            str(SOURCE / "PrimaryTurnPlacemark.java"), str(SOURCE / "TurnBalloonLayout.java")], check=True)
+                            str(SOURCE / "PrimaryTurnPlacemark.java"), str(SOURCE / "TurnBalloonLayout.java"),
+                            str(SOURCE / "MapOverlayPlacementCoordinator.java")], check=True)
             subprocess.run(["java", "-cp", str(root), "ru.natro.navigation.RecordingMap"], check=True)

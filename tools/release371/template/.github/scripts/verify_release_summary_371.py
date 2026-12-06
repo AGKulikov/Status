@@ -1,0 +1,138 @@
+"""Bind the public 3.7.1 summary to the already verified release and CI evidence."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+COUNTS = ("tests", "failures", "errors", "skipped")
+CERT = "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+PAIR_CHECKS = ("natroContractFields", "natroCapabilityGate", "natroMessageSend",
+               "natroGeometryKeys", "natroPublicationPath", "natroDrawCollectors",
+               "navigatorContractFields", "navigatorCapabilityAdvertisement",
+               "navigatorMessageDispatch", "navigatorGeometryApply", "navigatorCoordinatorReserve")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def expected_summary(candidate_dir, release_dir, source, tree, orchestrator, run):
+    candidate = read(candidate_dir / "candidate.json")
+    natro = read(release_dir / "release-report.json")
+    navigator = read(release_dir / "navigator-release-report.json")
+    provenance = dict(sourceCommit=source, sourceTree=tree, ciRunId=str(run))
+    for record in (candidate, natro, navigator):
+        require(all(record.get(key) == value for key, value in provenance.items()), "Wrong summary source/run")
+    require(candidate.get("orchestratorCommit") == natro.get("orchestratorCommit") == orchestrator,
+            "Wrong build orchestration")
+    android = dict.fromkeys(COUNTS, 0)
+    suites = {}
+    for path in (candidate_dir / "test-results").glob("TEST-*.xml"):
+        suite = ET.parse(path).getroot()
+        counts = {key: int(suite.attrib.get(key, 0)) for key in COUNTS}
+        require(suite.attrib["name"] not in suites, "Duplicate test suite")
+        suites[suite.attrib["name"]] = counts
+        for key in COUNTS:
+            android[key] += counts[key]
+    require(android == candidate["unitTests"] == natro["unitTests"] and android["tests"] > 0
+            and not any(android[key] for key in COUNTS[1:]), "Wrong Android test evidence")
+    python_path = candidate_dir / "python-test-result.json"
+    python = read(python_path)
+    require(all(python.get(key) == value for key, value in provenance.items())
+            and python.get("orchestratorCommit") == orchestrator, "Wrong Python provenance")
+    python_counts = {key: python[key] for key in COUNTS}
+    require(all(type(value) is int and value >= 0 for value in python_counts.values())
+            and python_counts["tests"] > 0 and not any(python_counts[key] for key in COUNTS[1:]),
+            "Python tests did not all pass")
+    require((natro["versionName"], natro["versionCode"], natro["signedApk"]) ==
+            ("3.7.1", 208021404, "Natro-3.7.1-signed.apk"), "Wrong Natro version")
+    require((navigator["versionName"], navigator["versionCode"], navigator["apk"]) ==
+            ("30.3.0 Natro 3.7.1", 739564648, "Navigator-30.3.0-Natro-3.7.1-signed.apk"),
+            "Wrong Navigator version")
+    require(natro["certificateSha256"] == navigator["certificateSha256"] == CERT, "Wrong stable signer")
+    require(natro["previous"]["versionName"] == "3.7.0"
+            and navigator["previousVersionName"] == "30.3.0 Natro 3.7.0", "Wrong install-over target")
+    require(natro["previous"]["versionCode"] == 208021403
+            and natro["previous"]["sha256"] == "f2e1c25bc819aa73a56eac366473fd2695d40f57040868b7a5805b2219b06d2d"
+            and navigator["previousVersionCode"] == 739564647
+            and navigator["previousSha256"] == "4a78c13a864b212c0c1befa1a9ed4077b90390bee674f5e0e17afd552a2135ae",
+            "Wrong pinned previous APKs")
+    require(candidate.get("helperChanged") is False and natro.get("helperChanged") is False
+            and candidate.get("standalone") is True, "Wrong release composition")
+    require(natro.get("physicalKx11Verification") == navigator.get("physicalKx11Verification") == "pending",
+            "Physical verification cannot be inferred from CI")
+    for report in (natro, navigator):
+        require(all(report.get(key) is True for key in
+                    ("signatureV2", "signatureV3", "zipalign16KiB", "installOverMetadataVerified")),
+                "Missing signature, alignment or install-over evidence")
+    require(natro.get("signerCount") == 1 and navigator.get("exactApi28") is True,
+            "Missing single-signer/API28 evidence")
+    pair_proofs = []
+    for directory, natro_sha, navigator_sha in (
+            (candidate_dir, candidate.get("unsignedSha256"), navigator.get("unsignedSha256")),
+            (release_dir, natro["signedSha256"], navigator["sha256"])):
+        path = directory / "map-protected-pair-verification.json"
+        pair = read(path)
+        require(pair.get("schema") == 1 and pair.get("capabilityBit") == 17
+                and pair.get("capabilityValue") == 131072 and pair.get("message") == 23,
+                "Wrong protected-area IPC version")
+        require(natro_sha and navigator_sha and pair.get("natroSha256") == natro_sha
+                and pair.get("navigatorSha256") == navigator_sha, "Wrong protected-area APK pair")
+        require(all(pair.get("checks", {}).get(key) is True for key in PAIR_CHECKS)
+                and isinstance(pair.get("verifiedPaths"), list) and pair["verifiedPaths"]
+                and pair.get("physicalKx11Verification") == "pending", "Incomplete actual DEX pair evidence")
+        pair_proofs.append((pair, hashlib.sha256(path.read_bytes()).hexdigest()))
+    require(pair_proofs[0][0]["verifiedPaths"] == pair_proofs[1][0]["verifiedPaths"],
+            "Protected-area call paths differ after signing")
+    result = dict(sourceCommit=source, sourceTree=tree, orchestratorCommit=orchestrator,
+                  buildRunId=int(run), buildRunUrl=f"https://github.com/AGKulikov/Status/actions/runs/{run}",
+                  androidTests=android, pythonTests=python_counts,
+                  pythonEvidenceSha256=hashlib.sha256(python_path.read_bytes()).hexdigest(),
+                  releaseApks=[natro["signedApk"], navigator["apk"]],
+                  natroSignedSha256=natro["signedSha256"], navigatorSignedSha256=navigator["sha256"],
+                  stableSigner=CERT, helperVersion=71, helperChanged=False, navigatorChanged=True,
+                  releaseComposition="Natro and Navigator", musicVersion=8, musicChanged=False, natroBuildStagedIndependently=True,
+                  installOverNatroVersion="3.7.0", installOverNavigatorVersion="30.3.0 Natro 3.7.0",
+                  protectedAreasIpc=dict(capabilityBit=17, capabilityValue=131072, message=23,
+                      actualDexPairVerified=True, unsignedEvidenceSha256=pair_proofs[0][1],
+                      signedEvidenceSha256=pair_proofs[1][1]),
+                  physicalKx11Verification="pending")
+    return result, suites
+
+
+def verify_summary(summary, expected, suites):
+    for key, value in expected.items():
+        require(summary.get(key) == value, "Verification summary mismatch: " + key)
+    seen = set()
+    for item in summary.get("regressionSuites", []):
+        name = item["name"]
+        require(name not in seen and name in suites and
+                {key: item[key] for key in COUNTS} == suites[name], "Wrong regression suite: " + name)
+        seen.add(name)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("candidate", "release", "summary"):
+        parser.add_argument("--" + key, required=True, type=Path)
+    for key in ("source", "tree", "orchestrator", "run"):
+        parser.add_argument("--" + key, required=True)
+    parser.add_argument("--write", action="store_true", help="Create a new summary from actual evidence")
+    args = parser.parse_args()
+    expected, suites = expected_summary(args.candidate, args.release, args.source, args.tree,
+                                       args.orchestrator, args.run)
+    if args.write:
+        with args.summary.open("x", encoding="utf-8") as stream:
+            stream.write(json.dumps(expected, indent=2) + "\n")
+    verify_summary(read(args.summary), expected, suites)
+    print("Release summary matches verified CI and APK reports")
+
+
+if __name__ == "__main__":
+    main()

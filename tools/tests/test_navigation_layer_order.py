@@ -28,6 +28,7 @@ final class NavigationMapProfile {
     boolean manualLayerPrioritiesEnabled;
     int routeLight = 20;
     int eventPriority = 40;
+    int lanePriority = 80;
     int effectiveCameraPriority() { return 30; }
     int effectiveRoadEventPriority() { return eventPriority; }
     int effectiveAlternativeRoutePriority() { return 45; }
@@ -37,7 +38,7 @@ final class NavigationMapProfile {
     int effectiveTrafficLightPriority() { return 70; }
     int effectiveRouteTrafficLightPriority() { return routeLight; }
     int effectiveSpeedBumpPriority() { return 55; }
-    int effectiveLanePriority() { return 80; }
+    int effectiveLanePriority() { return lanePriority; }
     int effectiveCursorPriority() { return 60; }
 }
 ''',
@@ -75,7 +76,8 @@ public final class LayerOrderReplay {
                 "manual_guidance_my_location_placemark" + P, "navi_guidance_balloons" + P,
                 "arrival_points_destination_points_layer" + P);
         Collections.addAll(map.manager.layers, MapSublayerOrder.DESTINATION + P,
-                MapSublayerOrder.LANE_GUIDANCE + P, MapSublayerOrder.TRAFFIC_LIGHTS + P,
+                MapSublayerOrder.LANE_GUIDANCE + P, MapSublayerOrder.PRIMARY_TURN + P,
+                MapSublayerOrder.TRAFFIC_LIGHTS + P,
                 MapSublayerOrder.CURSOR + P, MapSublayerOrder.ROUTE_TRAFFIC_LIGHTS + P,
                 MapSublayerOrder.SPEED_BUMPS + P, MapSublayerOrder.CAMERA_SIGNS + P,
                 MapSublayerOrder.ROUTE_EVENTS + P,
@@ -106,7 +108,7 @@ public final class LayerOrderReplay {
         for (String name : new String[]{MapSublayerOrder.ROUTE_EVENTS, MapSublayerOrder.CAMERA_SIGNS, MapSublayerOrder.SPEED_BUMPS,
                 MapSublayerOrder.CURSOR, MapSublayerOrder.TRAFFIC_LIGHTS,
                 MapSublayerOrder.ALTERNATIVE_CALLOUTS, MapSublayerOrder.LANE_GUIDANCE,
-                MapSublayerOrder.DESTINATION}) {
+                MapSublayerOrder.PRIMARY_TURN, MapSublayerOrder.DESTINATION}) {
             below(map, ordinary, name + P);
         }
         int label = Math.max(map.manager.layers.indexOf("map" + P),
@@ -189,6 +191,32 @@ public final class LayerOrderReplay {
         below(cluster,MapSublayerOrder.ROUTE_EVENTS+P,MapSublayerOrder.CAMERA_SIGNS+P);
         applyAndCheck(hud,automatic);
     }
+    void primaryTurnUsesExactFeatureAndLanePriority() throws Exception {
+        MapFixture hud = map(false), cluster = map(false);
+        NavigationMapProfile profile = new NavigationMapProfile();
+        // The native root may be created only after the first ready full-turn texture.
+        hud.manager.layers.remove(MapSublayerOrder.PRIMARY_TURN + P);
+        hud.manager.layers.add(1, MapSublayerOrder.PRIMARY_TURN + G);
+        MapSublayerOrder.apply(hud, profile);
+        hud.manager.layers.add(MapSublayerOrder.PRIMARY_TURN + P);
+        applyAndCheck(hud, profile);
+        below(hud, MapSublayerOrder.LANE_GUIDANCE + P, MapSublayerOrder.PRIMARY_TURN + P);
+        below(hud, MapSublayerOrder.PRIMARY_TURN + P, MapSublayerOrder.DESTINATION + P);
+        if (hud.manager.layers.indexOf(MapSublayerOrder.PRIMARY_TURN + G) != 1)
+            throw new AssertionError("Primary ground feature moved");
+        profile.manualLayerPrioritiesEnabled = true;
+        profile.lanePriority = 95;
+        MapSublayerOrder.apply(hud, profile);
+        below(hud, MapSublayerOrder.DESTINATION + P, MapSublayerOrder.LANE_GUIDANCE + P);
+        below(hud, MapSublayerOrder.LANE_GUIDANCE + P, MapSublayerOrder.PRIMARY_TURN + P);
+        profile.lanePriority = 25;
+        MapSublayerOrder.apply(hud, profile);
+        below(hud, MapSublayerOrder.PRIMARY_TURN + P, MapSublayerOrder.CAMERA_SIGNS + P);
+        applyAndCheck(cluster, new NavigationMapProfile());
+        profile.manualLayerPrioritiesEnabled = false;
+        applyAndCheck(hud, profile);
+        below(hud, MapSublayerOrder.TRAFFIC_LIGHTS + P, MapSublayerOrder.PRIMARY_TURN + P);
+    }
     public static void main(String[] args) throws Exception {
         LayerOrderReplay.class.getDeclaredMethod(args[0]).invoke(new LayerOrderReplay());
     }
@@ -232,7 +260,8 @@ class NavigationLayerOrderTest(unittest.TestCase):
 for case in ("automaticBothStockAndIndependentMaps", "labelOrderDoesNotDependOnFirstExistingId",
              "missingOptionalAnchorsAndLabels", "lateCreationAndFeatureAwareLookup",
              "standardManualOrderIsAlsoLow", "manualOverrideIsIndependentForTwoMaps",
-             "exactRouteEventsFollowAutomaticAndManualEventPriority"):
+             "exactRouteEventsFollowAutomaticAndManualEventPriority",
+             "primaryTurnUsesExactFeatureAndLanePriority"):
     setattr(NavigationLayerOrderTest, "test_" + case, lambda self, name=case: self.replay(name))
 
 if __name__ == "__main__":

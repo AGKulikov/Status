@@ -21,6 +21,8 @@ public final class CausalDiagnostics {
     private static final String SESSION = Integer.toHexString(Process.myPid()) + "-"
             + Long.toHexString(SystemClock.elapsedRealtime());
     private static final ThreadLocal<Span> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<ObservationScope> OBSERVATION_OWNER = new ThreadLocal<>();
+    private static final LinkedHashMap<String, ObservationOwner> OBSERVATION_OWNERS = new LinkedHashMap<>();
     private static final LinkedHashMap<String, Span> PENDING = new LinkedHashMap<>();
     private static final LinkedHashMap<String, Observation> STATES = new LinkedHashMap<>();
     private static final ArrayDeque<Observation> RECENT = new ArrayDeque<>();
@@ -42,6 +44,62 @@ public final class CausalDiagnostics {
 
     public static String session() { return SESSION; }
     public static Span current() { Span span = ACTIVE.get(); return span == null ? NONE : span; }
+
+    /** A diagnostic lease only: claiming or retiring it never changes a transport or an action. */
+    public static ObservationOwner observationOwner(String component) {
+        return new ObservationOwner(safe(component, 64));
+    }
+
+    public static final class ObservationOwner {
+        private final String component;
+        private final long id = IDS.incrementAndGet();
+        private boolean retired;
+
+        private ObservationOwner(String component) { this.component = component; }
+
+        public void activate() {
+            synchronized (LOCK) {
+                if (retired) return;
+                OBSERVATION_OWNERS.remove(component);
+                if (OBSERVATION_OWNERS.size() == MAX_STATES)
+                    OBSERVATION_OWNERS.remove(OBSERVATION_OWNERS.keySet().iterator().next());
+                OBSERVATION_OWNERS.put(component, this);
+            }
+        }
+
+        public void retire(String detail) {
+            String text = safe(detail, 500);
+            synchronized (LOCK) {
+                if (retired) return;
+                boolean current = OBSERVATION_OWNERS.get(component) == this;
+                retired = true;
+                if (current) OBSERVATION_OWNERS.remove(component);
+                if (DiagnosticJournal.isEnabled()) recordObservation(component,
+                        "diagnostic_owner=" + id + ", owner_current=" + current + ", " + text,
+                        current, SystemClock.uptimeMillis());
+            }
+        }
+
+        /** Keep the journal event, but let the atomic observer decide current state versus history. */
+        public void run(Runnable action) {
+            if (DiagnosticJournal.recordingState() == DiagnosticJournal.RecordingState.DISABLED) return;
+            ObservationScope previous = OBSERVATION_OWNER.get();
+            OBSERVATION_OWNER.set(new ObservationScope(this, epoch));
+            try { action.run(); }
+            finally {
+                if (previous == null) OBSERVATION_OWNER.remove();
+                else OBSERVATION_OWNER.set(previous);
+            }
+        }
+    }
+
+    private static final class ObservationScope {
+        final ObservationOwner owner;
+        final long generation;
+        ObservationScope(ObservationOwner owner, long generation) {
+            this.owner = owner; this.generation = generation;
+        }
+    }
 
     public static Span begin(String component, String detail, long overdueMs) {
         if (!DiagnosticJournal.isEnabled()) return NONE;
@@ -134,8 +192,14 @@ public final class CausalDiagnostics {
     }
 
     /** Only bounded, already emitted state is sampled. No Binder, shell or vehicle getters. */
-    static void journalEvent(String component, String message) {
-        if (component.equals("causal") || component.startsWith("incident")) return;
+    static boolean observationScopeCurrent(String component) {
+        ObservationScope scope = OBSERVATION_OWNER.get();
+        return scope == null || !scope.owner.component.equals(component) || scope.generation == epoch;
+    }
+
+    static boolean journalEvent(String component, String message) {
+        if (!observationScopeCurrent(component)) return false;
+        if (component.equals("causal") || component.startsWith("incident")) return true;
         if (component.startsWith("vehicle-buttons") || component.startsWith("button-action")
                 || component.startsWith("instrument") || component.startsWith("dim")
                 || component.startsWith("media-") || component.startsWith("steering-media")
@@ -143,6 +207,7 @@ public final class CausalDiagnostics {
                 || component.startsWith("phone-state") || component.startsWith("hud")
                 || component.startsWith("watchdog") || component.startsWith("spruthub.session")
                 || component.startsWith("scenario") || component.equals("runtime")) observe(component, message);
+        return true;
     }
 
     public static void observe(String component, String message) {
@@ -150,12 +215,29 @@ public final class CausalDiagnostics {
         long now = SystemClock.uptimeMillis();
         String name = safe(component, 64), text = safe(message, 600);
         synchronized (LOCK) {
+            if (!DiagnosticJournal.isEnabled()) return;
+            ObservationScope scope = OBSERVATION_OWNER.get();
+            ObservationOwner scoped = scope != null && scope.owner.component.equals(name) ? scope.owner : null;
+            if (scoped != null && scope.generation != epoch) return;
+            ObservationOwner current = OBSERVATION_OWNERS.get(name);
+            boolean ownsState = scoped == null || !scoped.retired
+                    && current == scoped;
+            ObservationOwner source = scoped == null ? current : scoped;
+            if (source != null) text = "diagnostic_owner=" + source.id
+                    + ", owner_current=" + ownsState + ", " + text;
+            recordObservation(name, text, ownsState, now);
+        }
+    }
+
+    /** Caller holds LOCK; current-owner validation and replacing the summary are one operation. */
+    private static void recordObservation(String name, String text, boolean current, long now) {
+        if (current) {
             STATES.remove(name);
             if (STATES.size() == MAX_STATES) STATES.remove(STATES.keySet().iterator().next());
             STATES.put(name, new Observation(now, text));
-            if (RECENT.size() == MAX_RECENT) RECENT.removeFirst();
-            RECENT.addLast(new Observation(now, name + " " + safe(text, 280)));
         }
+        if (RECENT.size() == MAX_RECENT) RECENT.removeFirst();
+        RECENT.addLast(new Observation(now, name + " " + safe(text, 280)));
     }
 
     /** Invoked on the existing watchdog worker, never on MAIN or a control/input lane. */
@@ -259,7 +341,11 @@ public final class CausalDiagnostics {
             try { SystemProcessDiagnostics.enabled(); } catch (Throwable ignored) { }
             return;
         }
-        synchronized (LOCK) { epoch++; PENDING.clear(); STATES.clear(); RECENT.clear(); }
+        synchronized (LOCK) {
+            epoch++; PENDING.clear(); STATES.clear(); RECENT.clear();
+            // Identity-only leases survive opt-out; a still-live connection can report fresh
+            // events after opt-in. Each in-flight sink scope carries the invalidated epoch.
+        }
         CAPTURE.getQueue().clear();
         SystemProcessDiagnostics.disabled();
         MusicWaveDiagnostics.disabled();

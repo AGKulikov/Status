@@ -20,6 +20,7 @@ final class LaneGuidanceMapLayer {
 
     private final Context context;
     private final MapOverlayPlacementCoordinator placementCoordinator;
+    private Runnable placementInvalidationListener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Object map;
     private Object collection;
@@ -28,7 +29,11 @@ final class LaneGuidanceMapLayer {
     private final PrimaryTurnPlacemark turnPlacemark = new PrimaryTurnPlacemark();
     private PrimaryTurnSample turnSample;
     private boolean showRouteTurns;
-    private final Runnable expireTurn = () -> { turnSample = null; render(); };
+    private final Runnable expireTurn = () -> {
+        if (turnSample != null && !PrimaryTurnPlacemark.isCurrent(turnSample, turnSample.routeEpoch,
+                true, SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)) turnSample = null;
+        render();
+    };
     private Object placemark;
     private Object iconStyle;
     private Object imageProvider;
@@ -46,10 +51,13 @@ final class LaneGuidanceMapLayer {
     private int effectiveScalePercent = 100;
     private float zIndex = NavigationMapProfile.layerZ(80);
     private boolean latestRouteActive;
+    private long latestRouteEpoch = -1L;
     private NavigatorStatePublisher.LaneGuidanceFrame latest;
     private long latestSampleElapsedMs;
     private long latestFingerprint = Long.MIN_VALUE;
     private long renderedFingerprint = Long.MIN_VALUE;
+    private long visibleLaneFingerprint = Long.MIN_VALUE;
+    private long visibleLaneRouteEpoch = -1L;
     private boolean expiryPosted;
     private MapOverlayPlacementCoordinator.Placement placement;
 
@@ -79,6 +87,11 @@ final class LaneGuidanceMapLayer {
         Context app = context.getApplicationContext();
         this.context = app == null ? context : app;
         this.placementCoordinator = placementCoordinator;
+    }
+
+    void setPlacementInvalidationListener(Runnable listener) {
+        placementInvalidationListener = listener;
+        if (map != null) render();
     }
 
     void attach(Object nextMap) {
@@ -119,7 +132,6 @@ final class LaneGuidanceMapLayer {
         nightMode = nextNightMode;
         placeOnRight = nextPlaceOnRight;
         zIndex = nextZ;
-        MapObjectLayerFactory.setZIndex(collection, nextZ);
         if (presentationChanged) {
             iconStyle = null;
             renderedFingerprint = Long.MIN_VALUE;
@@ -139,14 +151,15 @@ final class LaneGuidanceMapLayer {
         long now = SystemClock.elapsedRealtime();
         if (!PrimaryTurnPlacemark.isCurrent(proof, routeEpoch, routeActive, now, PrimaryTurnSample.FRESH_MS)) proof = null;
         boolean turnChanged = turnSample != proof;
+        boolean routeChanged = latestRouteEpoch != routeEpoch || latestRouteActive != routeActive;
         if (turnChanged) {
             main.removeCallbacks(expireTurn);
             turnSample = proof;
-            if (proof != null) main.postDelayed(expireTurn, PrimaryTurnSample.FRESH_MS - (now - proof.sampledAt));
         }
-        if (!turnChanged && routeActive == latestRouteActive && sampleElapsedMs == latestSampleElapsedMs
+        if (!turnChanged && !routeChanged && sampleElapsedMs == latestSampleElapsedMs
                 && frame == latest) return;
         latestRouteActive = routeActive;
+        latestRouteEpoch = routeEpoch;
         boolean fresh = routeActive && sampleElapsedMs > 0L && now >= sampleElapsedMs
                 && now - sampleElapsedMs <= FRESH_MS
                 && frame != null && frame.hasContent();
@@ -160,7 +173,7 @@ final class LaneGuidanceMapLayer {
             expiryPosted = false;
         }
         long fingerprint = fingerprint(latest);
-        if (!turnChanged && fingerprint == latestFingerprint) return;
+        if (!turnChanged && !routeChanged && fingerprint == latestFingerprint) return;
         latestFingerprint = fingerprint;
         if (map != null) render();
     }
@@ -179,10 +192,14 @@ final class LaneGuidanceMapLayer {
 
     /** Participates in the shared lane/light/camera collision pass after a camera move. */
     void relayout() {
+        if (map == null) return;
+        discardExpiredSource();
+        MapObjectLayerFactory.setZIndex(collection, zIndex);
         // Viewport visibility is local to this map, not to the primary Navigator.
         // Re-evaluate the full card before laying out neighbouring lane signs.
         renderTurn();
         turnPlacemark.reserve(placementCoordinator);
+        renderLane();
         placementCoordinator.clearOwner(MapOverlayPlacementCoordinator.OWNER_LANES);
         NavigatorStatePublisher.LaneGuidanceFrame frame = latest;
         if (!enabled || !latestRouteActive || frame == null || !frame.hasContent()
@@ -231,6 +248,15 @@ final class LaneGuidanceMapLayer {
         expiryPosted = main.postDelayed(expire, Math.max(1L, FRESH_MS - age));
     }
 
+    private void scheduleTurnExpiryIfNeeded() {
+        main.removeCallbacks(expireTurn);
+        long next = turnSample == null ? Long.MAX_VALUE : turnSample.sampledAt + PrimaryTurnSample.FRESH_MS;
+        long imageExpiry = turnPlacemark.nextEvidenceExpiryElapsedMs();
+        if (imageExpiry > 0L) next = Math.min(next, imageExpiry);
+        if (next != Long.MAX_VALUE)
+            main.postDelayed(expireTurn, Math.max(1L, next - SystemClock.elapsedRealtime()));
+    }
+
     private void discardExpiredSource() {
         if (latestSampleElapsedMs <= 0L) return;
         long age = SystemClock.elapsedRealtime() - latestSampleElapsedMs;
@@ -242,8 +268,28 @@ final class LaneGuidanceMapLayer {
 
     private void render() {
         if (map == null) return;
+        discardExpiredSource();
+        withdrawInvalidVisuals();
+        scheduleTurnExpiryIfNeeded();
+        if (placementInvalidationListener != null) {
+            // Updates and GPU callbacks only invalidate the renderer's complete shared pass.
+            // A partial pass would use stale projections or publish into an unreserved slot.
+            placementInvalidationListener.run();
+            return;
+        }
+        MapObjectLayerFactory.setZIndex(collection, zIndex);
         renderTurn();
         renderLane();
+    }
+
+    private void withdrawInvalidVisuals() {
+        PrimaryTurnSample current = turnSample;
+        if (!latestRouteActive || current == null
+                || !(current.texture.combined ? enabled : showRouteTurns)) current = null;
+        turnPlacemark.withdrawInvalid(turnCollection, current, placementCoordinator);
+        if (!enabled || !latestRouteActive || latest == null || !latest.hasContent()
+                || visibleLaneRouteEpoch != latestRouteEpoch || visibleLaneFingerprint != latestFingerprint)
+            clearVisual();
     }
 
     private void renderTurn() {
@@ -261,9 +307,7 @@ final class LaneGuidanceMapLayer {
             try {
                 turnPlacemark.show(ensureTurnCollection(), proof, effectiveScalePercent, zIndex,
                         placementCoordinator, appearance, () -> {
-                            renderTurn();
-                            renderLane();
-                            reportTurn("source_current");
+                            render();
                         });
                 turnVisible = true;
             } catch (Exception failure) {
@@ -297,6 +341,8 @@ final class LaneGuidanceMapLayer {
                     .newInstance(frame.latitude, frame.longitude);
             invoke(currentPlacemark, "setGeometry", new Class<?>[]{pointClass}, point);
             invoke(currentPlacemark, "setVisible", new Class<?>[]{boolean.class}, true);
+            visibleLaneFingerprint = latestFingerprint;
+            visibleLaneRouteEpoch = latestRouteEpoch;
         } catch (Throwable failure) {
             // Do not draw guessed arrows: if the stock renderer is unavailable, hiding the item is
             // safer than presenting incorrect lane information to the driver.
@@ -328,7 +374,7 @@ final class LaneGuidanceMapLayer {
 
     private Object ensureTurnCollection() throws Exception {
         if (turnCollection == null) turnCollection = MapObjectLayerFactory.create(map,
-                MapSublayerOrder.LANE_GUIDANCE + "_primary", MapObjectLayerFactory.IGNORE, zIndex);
+                MapSublayerOrder.PRIMARY_TURN, MapObjectLayerFactory.IGNORE, zIndex);
         // Placement is already resolved against the destination's full footprints. Native
         // label collision must not silently cull the only replacement after the fixed card hides.
         MapObjectLayerFactory.setZIndex(turnCollection, zIndex);
@@ -518,6 +564,8 @@ final class LaneGuidanceMapLayer {
         iconHeight = 0;
         placement = null;
         renderedFingerprint = Long.MIN_VALUE;
+        visibleLaneFingerprint = Long.MIN_VALUE;
+        visibleLaneRouteEpoch = -1L;
     }
 
     private static long fingerprint(NavigatorStatePublisher.LaneGuidanceFrame frame) {

@@ -997,7 +997,7 @@ public final class NavigationHudV2ContractTest {
         assertTrue(mapProfile.contains("showSpeedBumps"));
         assertTrue(mapProfile.contains("showRouteTurns"));
         assertTrue(mapProfile.contains("showLaneGuidance"));
-        assertTrue(renderer.contains("trafficLightMapLayer.update(frame.routeActive"));
+        assertTrue(renderer.contains("trafficLightMapLayer.update(routeEpoch, frame.routeActive"));
         assertTrue(renderer.contains("trafficLightMapLayer.apply(profile.showTrafficLights, night,"));
         assertTrue(renderer.contains("profile.effectiveTrafficLightPriority()"));
         assertTrue(renderer.contains("speedBumpMapLayer.updateRoute(routeEpoch, drivingRoute)"));
@@ -1028,16 +1028,17 @@ public final class NavigationHudV2ContractTest {
         assertFalse(trafficLights.contains("addCollection"));
         assertTrue(trafficLights.contains("addEmptyPlacemark"));
         assertTrue(trafficLights.contains("FRESH_MS = 3_000L"));
-        assertTrue(trafficLights.contains("if (fingerprint == latestVisualFingerprint) return"));
+        assertTrue(trafficLights.contains("if (fingerprint == latestVisualFingerprint) {\n"
+                + "            notifyDisplayedLightsChanged();\n            return;"));
         assertTrue(trafficLights.contains("ImageProvider"));
-        assertTrue(trafficLights.contains("setIcon"));
+        assertTrue(trafficLights.contains("PlacemarkImageBinding"));
         assertFalse(trafficLights.contains("ViewProvider"));
         assertTrue(trafficLights.contains("TrafficLightViewImpl"));
         assertTrue(trafficLights.contains("applyCompactFallbackViews"));
         assertTrue(trafficLights.contains("compactTrafficLightBitmap"));
         assertFalse(trafficLights.contains("useCompositeIcon"));
         assertFalse(trafficLights.contains("traffic-light-connector"));
-        assertTrue(trafficLights.contains("applyBalloonIcon(marker, provider, style)"));
+        assertTrue(trafficLights.contains("applyBalloonIcon(marker, light, provider, style)"));
         assertFalse(trafficLights.contains("ConnectorTexture.OVERSAMPLE"));
         assertTrue(trafficLights.contains("BalloonPath.create(body, bodyRadius"));
         assertTrue(trafficLights.contains("profile.trafficLightCardColor")

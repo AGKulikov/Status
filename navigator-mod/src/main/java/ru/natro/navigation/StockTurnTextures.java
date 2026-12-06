@@ -19,6 +19,8 @@ public final class StockTurnTextures {
     private static final int MAX_TEXTURES = 8;
     private static final int MAX_PIXELS = 512 * 1024;
     private static final ArrayList<Capture> captures = new ArrayList<>();
+    private static final ArrayList<Source> sources = new ArrayList<>();
+    private static final ArrayList<Binding> bindings = new ArrayList<>();
     private static long sequence;
 
     static final class Texture {
@@ -59,6 +61,34 @@ public final class StockTurnTextures {
         }
     }
 
+    private static final class Source {
+        final WeakReference<Object> window, view;
+        WeakReference<Object> owner = new WeakReference<>(null);
+        final boolean combined;
+        final StockManeuverCommands.MapCard commands = new StockManeuverCommands.MapCard();
+
+        Source(WeakReference<Object> window, Object view, boolean combined) {
+            this.window = window;
+            this.view = new WeakReference<>(view);
+            this.combined = combined;
+        }
+        boolean alive() { return window.get() != null && view.get() != null && owner.get() != null; }
+    }
+
+    private static final class Binding {
+        final Source source;
+        final long epoch;
+        final String identity;
+        Texture proof;
+        long proofAtMs;
+
+        Binding(Source source, long epoch, String identity) {
+            this.source = source;
+            this.epoch = epoch;
+            this.identity = identity;
+        }
+    }
+
     /** Called at the reviewed NaviGuidanceLayerFactory callsite, with its real window and factory. */
     public static Object wrapFactory(Object mapWindow, Object delegate) {
         if (mapWindow == null || delegate == null) return delegate;
@@ -85,10 +115,10 @@ public final class StockTurnTextures {
         Class<?> point = anchorMethod.getReturnType();
         Method x = point.getMethod("getX"), y = point.getMethod("getY");
         Method image = api.getMethod("createTexture").getReturnType().getMethod("getImage");
-        Object source = new Object();
-        StockManeuverCommands.MapCard card = new StockManeuverCommands.MapCard();
-        return forward(api, view, (method, provider, owner, args) -> {
-            if (args != null) card.observe(method.getName(), args, view);
+        Source source = new Source(window, view, combined);
+        StockManeuverCommands.MapCard card = source.commands;
+        Object proxy = forward(api, view, (method, provider, owner, args) -> {
+            if (args != null && card.observe(method.getName(), args, view)) StockManeuverCommands.changed();
             if (method.getName().equals("createTexture") && window.get() != null) {
                 // The pinned createTexture() allocates a new ARGB bitmap, draws it once and returns
                 // ImageProvider.fromBitmap. Read the matching normalized anchor after that layout.
@@ -112,6 +142,94 @@ public final class StockTurnTextures {
             }
             return provider;
         });
+        source.owner = new WeakReference<>(proxy);
+        register(source);
+        return proxy;
+    }
+
+    private static synchronized void register(Source source) {
+        pruneSources();
+        // Rewrapping the same original owner must not preserve a previous proxy's binding.
+        for (Iterator<Source> it = sources.iterator(); it.hasNext();) {
+            Source old = it.next();
+            if (old.view.get() == source.view.get() && old.window.get() == source.window.get()) it.remove();
+        }
+        if (sources.size() == MAX_TEXTURES) sources.remove(0);
+        sources.add(source);
+        pruneSources();
+    }
+
+    private static void pruneSources() {
+        for (Iterator<Source> it = sources.iterator(); it.hasNext();) if (!it.next().alive()) it.remove();
+        for (Iterator<Binding> it = bindings.iterator(); it.hasNext();)
+            if (!sources.contains(it.next().source)) it.remove();
+    }
+
+    /** A pixel match establishes the native owner/turn association, not a recurring data gate.
+     * The native API has no route identity: an unbound/replaced view can never be selected merely
+     * because its distance looks plausible. Once bound, all commands from that same owner are
+     * read together until route/turn/window/owner changes. No destination viewport participates. */
+    static synchronized String currentCard(Object window, long epoch, boolean active, String identity,
+                                           PrimaryTurnSample verified, long nowMs) {
+        pruneSources();
+        for (Iterator<Binding> it = bindings.iterator(); it.hasNext();) {
+            Binding value = it.next();
+            if (value.source.window.get() != window) continue;
+            if (!active || identity == null || identity.isEmpty() || value.epoch != epoch
+                    || !value.identity.equals(identity)) it.remove();
+        }
+        if (window == null || !active || identity == null || identity.isEmpty()) return "";
+        if (verified != null && verified.routeEpoch == epoch && identity.equals(verified.maneuverIdentity())
+                && verified.sampledAt > 0 && nowMs >= verified.sampledAt
+                && nowMs - verified.sampledAt < PrimaryTurnSample.FRESH_MS
+                && verified.texture.source instanceof Source && !verified.texture.card.isEmpty()) {
+            Source candidate = (Source) verified.texture.source;
+            if (sources.contains(candidate) && candidate.window.get() == window) {
+                Binding current = null;
+                for (Binding value : bindings) if (value.source == candidate) { current = value; break; }
+                if (current == null) {
+                    current = new Binding(candidate, epoch, identity);
+                    bindings.add(current);
+                }
+                if (verified.sampledAt >= current.proofAtMs) {
+                    current.proof = verified.texture;
+                    current.proofAtMs = verified.sampledAt;
+                }
+            }
+        }
+        // Standalone and combined native views may overlap during a handoff. A newer pixel
+        // observation of the older view does not make its old distance a newer command.
+        String selected = "";
+        for (Binding current : bindings) {
+            if (current.source.window.get() != window || current.epoch != epoch || !current.identity.equals(identity)) continue;
+            String candidate = boundCard(current, nowMs);
+            if (!candidate.isEmpty()) selected = selected.isEmpty() ? candidate
+                    : StockManeuverCommands.freshest(selected, candidate);
+        }
+        return selected;
+    }
+
+    private static String boundCard(Binding current, long nowMs) {
+        Source source = current.source;
+        synchronized (source.commands) {
+            String payload = source.commands.freeze(source.view.get(), source.combined);
+            if (payload.isEmpty()) return "";
+            // A different main arrow may mean that native code recycled the view for another
+            // turn before route progress caught up. Text/lanes/signs may change on this turn;
+            // a changed maneuver image needs another exact source association.
+            if (current.proof == null || !StockManeuverCommands.sameManeuverImage(payload, current.proof.card)) return "";
+            long updatedAtMs = source.commands.distanceUpdatedAtMs();
+            long age = nowMs - updatedAtMs;
+            boolean commandFresh = updatedAtMs >= 0 && age >= 0 && age <= StockManeuverCommands.COMMAND_FRESH_MS;
+            // A stationary distance may not cause another setter. A fresh match of this exact
+            // unchanged payload still proves what Navigator displays, without changing its age.
+            boolean displayed = current.proof != null && nowMs >= current.proofAtMs
+                    && nowMs - current.proofAtMs <= StockManeuverCommands.COMMAND_FRESH_MS
+                    && payload.equals(current.proof.card);
+            if (!commandFresh && !displayed) return "";
+            return StockManeuverCommands.mapCard(payload, source.commands.revision(), current.epoch, current.identity,
+                    updatedAtMs, nowMs, source.commands.distanceRevision());
+        }
     }
 
     private interface Observation {
@@ -179,6 +297,11 @@ public final class StockTurnTextures {
             Capture c = it.next();
             if (c.window.get() == null || c.window.get() == primaryMapWindow || c.view.get() == null) it.remove();
         }
+        for (Iterator<Source> it = sources.iterator(); it.hasNext();) {
+            Source source = it.next();
+            if (!source.alive() || source.window.get() == primaryMapWindow) it.remove();
+        }
+        pruneSources();
     }
 
     private StockTurnTextures() {}

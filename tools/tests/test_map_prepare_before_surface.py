@@ -33,13 +33,16 @@ class MapPrepareBeforeSurfaceTests(unittest.TestCase):
                 }""",
             "com/yandex/mapkit/map/MapWindow.java": """package com.yandex.mapkit.map;
                 public class MapWindow {
-                  public final Map map=new Map(); public int frames; public boolean firstNight,firstTransparent;
+                  public final Map map=new Map(); public int frames;
+                  public boolean firstNight,firstTransparent,firstProtected;public float firstRectLeft;
                   public Map getMap(){return map;}
                   public void addSurface(com.yandex.runtime.view.Surface s){
                     frames++;firstNight=map.night;firstTransparent=map.transparent;
+                    firstProtected=map.protectedApplied;firstRectLeft=map.rectLeft;
                   }
                   public static class Map {
-                    public boolean night,transparent; public static boolean rejectNight,rejectTransparency;
+                    public boolean night,transparent,protectedApplied;public float rectLeft;
+                    public static boolean rejectNight,rejectTransparency;
                     public void setNightModeEnabled(boolean v){if(rejectNight)throw new IllegalStateException();night=v;}
                     public void setTransparentBackgroundEnabled(boolean v){if(rejectTransparency)throw new IllegalStateException();transparent=v;}
                   }
@@ -48,15 +51,26 @@ class MapPrepareBeforeSurfaceTests(unittest.TestCase):
 public class Replay {
  static class Profile { boolean enabled=true,nightMode,roadsOnly,automaticDayNight; }
  static class Layer {
-  void attach(Object o){} void attach(Object o,int w,int h){} void updateRoute(long e,Object r){}
+  com.yandex.mapkit.map.MapWindow window;
+  void attach(Object o){}
+  void attach(Object o,int w,int h){
+   window=(com.yandex.mapkit.map.MapWindow)o;window.map.protectedApplied=false;
+  }
+  void setProtectedAreas(float[] viewport,float[] rects){
+   if(window!=null){window.map.protectedApplied=true;window.map.rectLeft=rects[0];}
+  }
+  void updateRoute(long e,Object r){}
  }
  static class Log { static void i(String t,String s){} static void w(String t,String s,Throwable e){} static void e(String t,String s,Throwable e){} }
  static class NavigationBridgeClient { static void reportDiagnostic(String s){} }
  static class Reporter { int failures;void onSurfaceLost(long g,String d){failures++;} }
  Surface surface=new Surface(); Profile profile=new Profile(); Reporter reporter=new Reporter();
  int width=800,height=480;long generation=1,activeRouteEpoch=1;
+ long protectedAreasGeneration=-1,protectedAreasRevision=Long.MIN_VALUE;
+ int protectedAreasWidth,protectedAreasHeight;float[] protectedViewport,protectedRects;
  Object mapWindow,map,offscreenMapWindow,runtimeSurface,trafficLayer,activeRoute;
- boolean runtimeSurfaceAttached,mapConfigured;String TAG="test",displayName="cluster",profileSection="clusterMap";
+ boolean runtimeSurfaceAttached,mapConfigured,cameraObserverBound;
+ String TAG="test",displayName="cluster",profileSection="clusterMap";
  Layer overlayPlacement=new Layer(),trafficLightMapLayer=new Layer(),routeTrafficLightMapLayer=new Layer(),
   cameraDirectionMapLayer=new Layer(),speedBumpMapLayer=new Layer(),laneGuidanceMapLayer=new Layer(),
   alternativeRouteMapLayer=new Layer(),cursorStyler=new Layer();
@@ -64,6 +78,9 @@ public class Replay {
  void reportMapReady(String observation){observations.add(observation);} void syncOverlayNavigationState(){}
  Object createOptionalLayer(Object a,Class<?> b,Class<?> c,Object d,String e){return null;}
  void createRoadEventsLayer(Object a,Class<?> b,Class<?> c,Object d){}
+ void bindPlacementCameraListener(){cameraObserverBound=mapWindow!=null&&map!=null;}
+ void requestOverlayLayout(){}
+ PROTECTED_METHOD
  void applyProfile(){applyMapBackground(map,currentNightMode(),profile.roadsOnly);}
  NIGHT_METHOD
  void observeMapLoading(){check(runtimeSurfaceAttached,"observer must not gate attachment");}
@@ -87,6 +104,12 @@ public class Replay {
    r.profileSection=target;r.profile.automaticDayNight=automatic;
    if(scenario.equals("invalid"))r.surface.valid=false;
    if(scenario.equals("disabled"))r.profile.enabled=false;
+   if(scenario.equals("earlyMask")){
+    float[] rects={12,20,40,60};
+    r.updateProtectedAreas(1,7,800,480,new float[]{0,0,800,480,20,0,0},rects);
+    rects[0]=99;
+    check(r.mapWindow==null,"composition intentionally precedes native window creation");
+   }
    r.startRenderer();
    check(r.reporter.failures==0,"optional appearance must not fail attachment");
    if(scenario.equals("invalid")||scenario.equals("disabled")){
@@ -95,15 +118,21 @@ public class Replay {
    }
    com.yandex.mapkit.map.MapWindow window=(com.yandex.mapkit.map.MapWindow)r.mapWindow;
    check(window.frames==1,"attach exactly once");
+   check(r.cameraObserverBound,"camera listener must bind to the newly created map");
    check(r.observations.equals(java.util.Arrays.asList("loading","surface_attached")),
     "attachment evidence must not claim loaded content");
    check(window.firstNight==!scenario.equals("nightFailure"),"first buffer always night on "+target);
    check(window.firstTransparent==(transparent&&!scenario.equals("transparencyFailure")),"first buffer transparency");
+   if(scenario.equals("earlyMask")){
+    check(window.firstProtected&&window.firstRectLeft==12,
+     "cached composition must survive coordinator attach and precede first published buffer");
+   }
    r.startRenderer();check(window.frames==1,"reconcile must not attach twice");
    check(r.observations.size()==2,"reconcile must not report a second attachment");
   }
  }
 }'''.replace("START_METHOD", method(renderer, "private void startRenderer()"))
+                .replace("PROTECTED_METHOD", method(renderer, "void updateProtectedAreas("))
                 .replace("NIGHT_METHOD", method(renderer, "private boolean currentNightMode()"))
                 .replace("TRACE_METHOD", method(renderer, "private void traceStartup("))
                 .replace("BACKGROUND_METHOD", method(renderer, "private void applyMapBackground(")),
@@ -141,3 +170,6 @@ public class Replay {
 
     def test_disabled_map(self):
         self.replay("disabled")
+
+    def test_early_composition_survives_window_creation_before_first_buffer(self):
+        self.replay("earlyMask")

@@ -48,6 +48,16 @@ final class AlternativeRouteMapLayer {
     private long lastInputPaletteVersion = Long.MIN_VALUE;
     private long lastReflectedScanUptimeMs = Long.MIN_VALUE;
     private final Set<String> reportedBuildFailures = new HashSet<>();
+    private Runnable placementInvalidationListener;
+    private boolean renderDirty = true;
+
+    void setPlacementInvalidationListener(Runnable listener) { placementInvalidationListener = listener; }
+
+    private void requestRender() {
+        renderDirty = true;
+        if (placementInvalidationListener != null) placementInvalidationListener.run();
+        else { renderDirty = false; render(); }
+    }
 
     AlternativeRouteMapLayer(Context context, MapOverlayPlacementCoordinator placement) {
         Context app = context.getApplicationContext();
@@ -60,7 +70,7 @@ final class AlternativeRouteMapLayer {
         if (map == nextMap) return;
         detachMap();
         map = nextMap;
-        render();
+        requestRender();
     }
 
     void detachMap() {
@@ -75,6 +85,7 @@ final class AlternativeRouteMapLayer {
         if (nextProfile == null) return;
         long nextAppearance = appearanceFingerprint(nextProfile);
         profile = nextProfile;
+        if (!profile.showAlternativeRoutes) clearVisual();
         MapObjectLayerFactory.setZIndex(polylineCollection,
                 NavigationMapProfile.layerZ(profile.effectiveAlternativeRoutePriority()));
         MapObjectLayerFactory.setZIndex(calloutCollection,
@@ -82,7 +93,7 @@ final class AlternativeRouteMapLayer {
         if (nextAppearance != appearanceFingerprint || nightMode != nextNight) {
             nightMode = nextNight;
             appearanceFingerprint = nextAppearance;
-            render();
+            requestRender();
         } else if (!profile.showAlternativeRoutes) {
             clearVisual();
         }
@@ -92,6 +103,8 @@ final class AlternativeRouteMapLayer {
         if (nextRouteEpoch < routeEpoch) return;
         List<?> input = nextAlternatives == null ? Collections.emptyList() : nextAlternatives;
         String nextActiveRouteId = routeId(nextActiveRoute);
+        if (nextRouteEpoch != routeEpoch || nextActiveRoute == null
+                || !nextActiveRouteId.equals(lastInputActiveRouteId)) clearVisual();
         long nextPaletteVersion = StockAlternativePalette.version();
         long now = SystemClock.uptimeMillis();
         if (nextRouteEpoch == routeEpoch
@@ -119,10 +132,11 @@ final class AlternativeRouteMapLayer {
         if (nextFingerprint == dataFingerprint) return;
         dataFingerprint = nextFingerprint;
         reportedBuildFailures.clear();
-        render();
+        requestRender();
     }
 
     void clearData() {
+        clearVisual();
         activeRoute = null;
         alternatives = Collections.emptyList();
         lastInputAlternatives = null;
@@ -131,11 +145,12 @@ final class AlternativeRouteMapLayer {
         lastInputPaletteVersion = Long.MIN_VALUE;
         lastReflectedScanUptimeMs = Long.MIN_VALUE;
         dataFingerprint = Long.MIN_VALUE;
-        render();
+        requestRender();
     }
 
     /** Called last: required route guidance and safety signs retain every contested slot. */
     void relayout() {
+        if (renderDirty) { renderDirty = false; render(); }
         placement.clearOwner(OWNER);
         if (!profile.showAlternativeRoutes || activeRoute == null || markers.isEmpty()) return;
         for (Marker marker : markers) {

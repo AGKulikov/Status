@@ -16,7 +16,12 @@ final class HudDriveModeBanner {
     private final Paint.FontMetrics metrics = new Paint.FontMetrics();
     private final RectF pill = new RectF();
 
+    void collectProtectedBounds(dezz.status.widget.navigation.MapProtectedAreasCollector collector) {
+        if (!pill.isEmpty()) collector.add(pill.left, pill.top, pill.right, pill.bottom);
+    }
+
     void draw(Canvas canvas, RectF viewport, String label, float density, float scaledDensity) {
+        pill.setEmpty();
         if (label.isEmpty() || viewport.isEmpty()) return;
         // MConfig: 10sp bold black, white rounded pill, 10dp horizontal / 0dp vertical padding.
         text.setTextSize(10f * scaledDensity);

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.instrument;
 
+import dezz.status.widget.navigation.MapProtectedAreasPublisher;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -54,6 +56,7 @@ public final class InstrumentPanelView extends FrameLayout
     @NonNull private String lastWaitReason = "";
     /** Wait for a surface update, without depending on complete MapKit tile loading. */
     private float desiredMapAlpha = 1f;
+    private final MapProtectedAreasPublisher protectedAreas = new MapProtectedAreasPublisher();
     private boolean awaitingFirstMapFrame = true;
     private long firstFrameWaitStarted;
     @Nullable private String cachedMapProfileRaw;
@@ -86,19 +89,39 @@ public final class InstrumentPanelView extends FrameLayout
                 if (width <= 1 || height <= 1) return;
                 if (leasePublished && (width != publishedWidth || height != publishedHeight)) {
                     replaceLeaseIfReady();
+                    invalidateProtectedGeometry();
                     return;
                 }
                 publishLeaseIfReady();
+                invalidateProtectedGeometry();
             });
             mapTexture = texture;
             mapView = texture;
         }
         addView(mapView);
         instruments = new InstrumentClusterView(context, config, editorMode, editorListener);
+        if (!editorMode) instruments.setProtectedAreasListener((areas, count, left, top, right, bottom) -> {
+            InstrumentElementConfig map = firstMap();
+            if (map == null || mapSurface == null) return;
+            float edge = map.options.optBoolean("edgeBlurEnabled", false)
+                    && map.options.optInt("edgeBlurStrengthPercent", 100) > 0
+                    ? Math.max(0, map.options.optInt("edgeBlurSizePx", 24)) : 0f;
+            float vignette = map.options.optBoolean("fadeEdges", true) && map.opacityPercent > 0
+                    ? Math.max(.04f, Math.min(.35f, map.options.optInt("fadePercent", 16) / 100f)) : 0f;
+            float horizontal = mapView.getWidth() * vignette;
+            float vertical = mapView.getHeight() * vignette;
+            protectedAreas.publish(this, instruments, mapView, mapSurface, true,
+                    publishedWidth, publishedHeight, map.enabled && clusterMapEnabled,
+                    0f, edge, horizontal, vertical,
+                    map.options.optBoolean("bottomFadeEnabled", true) ? vertical : 0f,
+                    areas, count, left, top, right, bottom);
+        });
         addView(instruments, new LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         updateConfig(config);
     }
+
+    private void invalidateProtectedGeometry() { if (instruments != null) instruments.invalidate(); }
 
     @NonNull
     public InstrumentClusterView instruments() {
@@ -189,6 +212,7 @@ public final class InstrumentPanelView extends FrameLayout
 
     @Override protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        invalidateProtectedGeometry();
         windowVisible = visibility == VISIBLE;
         tracePresentation();
         if (windowVisible) replaceLeaseIfReady();
@@ -252,6 +276,7 @@ public final class InstrumentPanelView extends FrameLayout
                 if (!awaitingFirstMapFrame || mapSurface != presentationSurface || ownedTexture != surfaceTexture || !attached || !leasePublished || mapSurface == null || !mapSurface.isValid()) return;
                 awaitingFirstMapFrame = false;
                 mapView.setAlpha(desiredMapAlpha);
+                invalidateProtectedGeometry();
                 tracePresentation();
                 removeCallbacks(coldLeaseRetry);
                 DiagnosticJournal.infoAsync("cluster-map", "cluster surface updated; presentation enabled, opacity="

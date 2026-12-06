@@ -60,11 +60,12 @@ class ClusterColdLeaseTest(unittest.TestCase):
   TextureView mapTexture=new TextureView(),mapView=mapTexture;
   Surface mapSurface,publishedSurface;SurfaceTexture ownedTexture;
   Store panelStore=new Store();boolean attached=true,leasePublished,clusterMapEnabled=true,awaitingFirstMapFrame=true;
-  int publishedWidth,publishedHeight,coldLeaseRetryCount,posts,requests,invalidates;
+  int publishedWidth,publishedHeight,coldLeaseRetryCount,posts,requests,invalidates,geometryInvalidations;
   long lastGeometryRecovery,firstFrameWaitStarted;float desiredMapAlpha=.7f;
   final Runnable coldLeaseRetry=this::retryColdLease;
   void postDelayed(Runnable r,long delay){posts++;}void removeCallbacks(Runnable r){}
   void requestLayout(){requests++;}void invalidate(){invalidates++;}
+  void invalidateProtectedGeometry(){geometryInvalidations++;}
   void tracePresentation(){}
   void logColdWait(String reason){}Object getContext(){return this;}Resources getResources(){return new Resources();}
   int getWidth(){return 1000;}int getHeight(){return 500;}
@@ -76,6 +77,7 @@ class ClusterColdLeaseTest(unittest.TestCase):
  static void missedInitialCallbackAndLateCallbackPreserveExactSurface(){
   Panel p=new Panel();p.publishLeaseIfReady();Surface first=p.mapSurface;
   check(p.hasLiveLease());p.onSurfaceTextureUpdated(p.ownedTexture);check(p.mapView.alpha==.7f);
+  check(p.geometryInvalidations==1);
   int publications=NavigationHudEndpointService.publications;
   p.onSurfaceTextureAvailable(p.ownedTexture,800,400);
   check(p.mapSurface==first&&first.valid&&p.hasLiveLease());
@@ -98,6 +100,7 @@ class ClusterColdLeaseTest(unittest.TestCase):
   p.onSurfaceTextureAvailable(oldTexture,800,400);p.onSurfaceTextureSizeChanged(oldTexture,1,1);
   p.onSurfaceTextureDestroyed(oldTexture);p.onSurfaceTextureUpdated(oldTexture);
   check(current.valid&&p.hasLiveLease()&&p.awaitingFirstMapFrame);
+  check(p.geometryInvalidations==0);
   check(NavigationHudEndpointService.publications==pubs&&NavigationHudEndpointService.revocations==revokes);
  }
  static void disabledOrDetachedPanelDoesNotResurrect(){

@@ -19,6 +19,51 @@ final class RouteRoadEventMapLayer implements RoadEventRouteSynchronizer.Sink {
     private int scalePercent = 100, cameraScalePercent = 100;
     private float zIndex;
     private final List<Object> images = new ArrayList<>();
+    private final List<ReadyEvent> readyEvents = new ArrayList<>();
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable placementInvalidationListener;
+
+    void setPlacementInvalidationListener(Runnable listener) { placementInvalidationListener = listener; }
+
+    /** Native events keep their exact point and stock collision policy, but known bodies protect balloons. */
+    void relayout(MapOverlayPlacementCoordinator coordinator) {
+        coordinator.clearOwner("route_events");
+        float zoom = 0f;
+        try { zoom = ((Number) invoke(invoke(map, "getCameraPosition", new Class<?>[0]), "getZoom", new Class<?>[0])).floatValue(); }
+        catch (Exception unavailable) { return; }
+        for (ReadyEvent event : readyEvents) {
+            if (!event.ready) continue;
+            try {
+                invoke(event.placemark, "setVisible", new Class<?>[]{boolean.class}, true);
+                float factor = event.scale * zoomScale(event.zoomFunction, zoom);
+                if (!Float.isFinite(factor) || factor <= 0f || event.width <= 0 || event.height <= 0) continue;
+                double lat = ((Number) invoke(event.point, "getLatitude", new Class<?>[0])).doubleValue();
+                double lon = ((Number) invoke(event.point, "getLongitude", new Class<?>[0])).doubleValue();
+                coordinator.reserveFixed("route_events", event.key, lat, lon,
+                        Math.max(1, Math.round(event.width * factor)), Math.max(1, Math.round(event.height * factor)),
+                        event.anchor.x, event.anchor.y);
+            } catch (Exception unavailable) { /* Native provider remains responsible for unknown geometry. */ }
+        }
+    }
+
+    private static float zoomScale(List<?> function, float zoom) throws Exception {
+        if (function.isEmpty()) return 1f;
+        float previousZoom = Float.NaN, previousScale = Float.NaN;
+        for (Object point : function) {
+            float z, scale;
+            if (point instanceof PointF) { z = ((PointF) point).x; scale = ((PointF) point).y; }
+            else {
+                z = ((Number) invoke(point, "getZoom", new Class<?>[0])).floatValue();
+                scale = ((Number) invoke(point, "getScale", new Class<?>[0])).floatValue();
+            }
+            if (zoom <= z) {
+                if (!Float.isFinite(previousZoom) || z <= previousZoom) return scale;
+                return previousScale + (scale - previousScale) * (zoom - previousZoom) / (z - previousZoom);
+            }
+            previousZoom = z; previousScale = scale;
+        }
+        return previousScale;
+    }
 
     RouteRoadEventMapLayer(String displayName) { this.displayName = displayName; }
 
@@ -80,13 +125,31 @@ final class RouteRoadEventMapLayer implements RoadEventRouteSynchronizer.Sink {
                     scale = cameraScalePercent; break;
                 }
                 invoke(icon, "setScale", new Class<?>[]{Float.class}, Float.valueOf(scale / 100f));
-                invoke(placemark, "setIcon", new Class<?>[]{Class.forName(
-                        "com.yandex.runtime.image.ImageProvider"), iconClass}, style.image, icon);
                 images.add(style.image);
                 if (!style.zoomFunction.isEmpty()) {
                     invoke(placemark, "setScaleFunction", new Class<?>[]{List.class}, style.zoomFunction);
                 }
-                invoke(placemark, "setVisible", new Class<?>[]{boolean.class}, true);
+                ReadyEvent ready = new ReadyEvent();
+                ready.key = Integer.toString(readyEvents.size());
+                ready.point = event.point; ready.placemark = placemark;
+                ready.anchor = style.anchor == null ? new PointF(.5f, .5f) : style.anchor;
+                ready.scale = scale / 100f; ready.zoomFunction = style.zoomFunction;
+                try {
+                    Object bitmap = invoke(style.image, "getImage", new Class<?>[0]);
+                    if (bitmap instanceof android.graphics.Bitmap) {
+                        ready.width = ((android.graphics.Bitmap) bitmap).getWidth();
+                        ready.height = ((android.graphics.Bitmap) bitmap).getHeight();
+                    }
+                } catch (Exception imageUnavailable) { /* Do not invent a footprint for an opaque provider. */ }
+                readyEvents.add(ready);
+                Object ownerMap = map;
+                ready.callback = PlacemarkImageBinding.load(placemark, style.image, icon, () -> main.post(() -> {
+                    if (map != ownerMap || !readyEvents.contains(ready)) return;
+                    ready.ready = true;
+                    if (placementInvalidationListener != null) placementInvalidationListener.run();
+                    else try { invoke(placemark, "setVisible", new Class<?>[]{boolean.class}, true); }
+                    catch (Exception visibilityFailure) { ready.ready = false; }
+                }));
                 submitted++;
                 for (Object tag : tags) {
                     String name = String.valueOf(tag);
@@ -105,6 +168,7 @@ final class RouteRoadEventMapLayer implements RoadEventRouteSynchronizer.Sink {
         report("source=" + next.size() + ", submitted=" + submitted + ", hidden=" + hidden
                 + ", camera_replacements=" + replaced + ", unavailable=" + unavailable
                 + ", first_failure=" + firstFailure + ", submitted_tags=" + submittedTags);
+        if (placementInvalidationListener != null) placementInvalidationListener.run();
     }
 
     private Style stockStyle(List<?> tags) throws Exception {
@@ -157,6 +221,7 @@ final class RouteRoadEventMapLayer implements RoadEventRouteSynchronizer.Sink {
             try { invoke(collection, "clear", new Class<?>[0]); } catch (Exception ignored) {}
         }
         images.clear();
+        readyEvents.clear();
     }
     private void report(String text) {
         NavigationBridgeClient.reportDiagnostic("route-events display=" + displayName + ", " + text);
@@ -185,6 +250,15 @@ final class RouteRoadEventMapLayer implements RoadEventRouteSynchronizer.Sink {
                 default: throw new UnsupportedOperationException(method.getName());
             }
         }
+    }
+    private static final class ReadyEvent {
+        String key;
+        Object point, placemark, callback;
+        PointF anchor;
+        int width, height;
+        float scale;
+        List<?> zoomFunction;
+        boolean ready;
     }
     private static Object invoke(Object target, String name, Class<?>[] types, Object... args) throws Exception {
         return ReflectMethods.publicMethod(target.getClass(), name, types).invoke(target, args);

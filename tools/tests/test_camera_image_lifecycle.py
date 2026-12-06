@@ -36,9 +36,10 @@ public class CameraReplay {
  static class Main {final ArrayDeque<Runnable> queue=new ArrayDeque<>();boolean post(Runnable r){queue.add(r);return true;}void drain(){while(!queue.isEmpty())queue.remove().run();}}
  static class MapSublayerOrder {static final String CAMERA_SIGNS="signs",CAMERA_SECTORS="sectors";}
  static class MapOverlayPlacementCoordinator {
-  static final String OWNER_CAMERAS="camera";boolean inside=true;
-  static class Placement {float anchorX=.5f,anchorY=.5f;boolean sameSlot(Placement p){return true;}}
-  void clearOwner(String s){}boolean isPointInsideViewport(double a,double b){return inside;}
+  static final String OWNER_CAMERAS="camera";boolean inside=true;Set<String> occupied=new HashSet<>();
+  static class Placement {float anchorX=.5f,anchorY=.5f;Placement(){}Placement(float x,float y,String n){anchorX=x;anchorY=y;}boolean sameSlot(Placement p){return true;}}
+  void clearOwner(String s){occupied.clear();}void clearReservation(String owner,String key){occupied.remove(key);}
+  boolean isPointInsideViewport(double a,double b){return inside;}
  }
  static class MapObjectLayerFactory {
   static final int IGNORE=0;
@@ -69,13 +70,13 @@ public class CameraReplay {
  final Main main=new Main();final MapOverlayPlacementCoordinator placementCoordinator=new MapOverlayPlacementCoordinator();
  final ArrayList<CameraSign> cameraSigns=new ArrayList<>();final ArrayList<CameraMarker> visibleScratch=new ArrayList<>();
  Object map=new MapFixture(),signCollection,sectorCollection;long presentationRevision,latestVisualFingerprint,renderedFingerprint=Long.MIN_VALUE;float zIndex=20;
- boolean rejectBitmap;
+ boolean rejectBitmap;Runnable placementInvalidationListener;
  int cameraDisplayDiameter(){return 40;}
  Bitmap createCameraBitmap(CameraMarker c,int d){if(rejectBitmap&&c.id.equals("a"))throw new IllegalStateException("raster failed");return new Bitmap();}
- MapOverlayPlacementCoordinator.Placement reservePlacement(CameraMarker c,int w,int h){return new MapOverlayPlacementCoordinator.Placement();}
+ MapOverlayPlacementCoordinator.Placement reservePlacement(CameraMarker c,int w,int h){placementCoordinator.occupied.add(cameraKey(c));return new MapOverlayPlacementCoordinator.Placement();}
  Object addSector(Object target,double a,double b,double direction){Visual v=new Visual();((CollectionFixture)target).values.add(v);return v;}
  METHODS
- void update(CameraMarker... cameras){visibleScratch.clear();visibleScratch.addAll(Arrays.asList(cameras));latestVisualFingerprint=visualFingerprint(visibleScratch);render();}
+ void update(CameraMarker... cameras){visibleScratch.clear();visibleScratch.addAll(Arrays.asList(cameras));latestVisualFingerprint=visualFingerprint(visibleScratch);requestPlacement();}
  CameraSign sign(String id){for(CameraSign s:cameraSigns)if(s.camera.id.equals(id))return s;throw new AssertionError("missing "+id);}
  void ready(CameraSign s){((Pin)s.placemark).callback.onTaskFinished();main.drain();}
  static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
@@ -84,15 +85,19 @@ public class CameraReplay {
   CameraReplay r=new CameraReplay();MapFixture map=(MapFixture)r.map;
   r.update(new CameraMarker("a",60),new CameraMarker("b",40));
   CameraSign a=r.sign("a"),b=r.sign("b");visible(a,false);visible(b,false);
+  check(r.placementCoordinator.occupied.isEmpty(),"pending cameras cannot reserve invisible obstacles");
   r.update(new CameraMarker("a",60),new CameraMarker("b",40));
   check(map.signs.creations==2&&r.sign("a")==a&&r.sign("b")==b,"unchanged neighbours retained");
   r.ready(a);r.ready(b);visible(a,true);visible(b,true);
+  check(r.placementCoordinator.occupied.size()==2,"ready cameras reserve both exact points");
   r.update(new CameraMarker("a",80),new CameraMarker("b",40));
   check(r.sign("b")==b&&((Pin)b.placemark).uploads==1,"one change must not reupload neighbour");visible(b,true);
   check(((Visual)a.placemark).removed,"old sign removed");r.ready(a);check(!((Visual)a.placemark).visible,"late callback fenced");
   CameraSign replacement=r.sign("a");visible(replacement,false);r.ready(replacement);visible(replacement,true);
   r.placementCoordinator.inside=false;r.relayout();visible(b,false);visible(replacement,false);
+  check(r.placementCoordinator.occupied.isEmpty(),"offscreen cameras release all reservations");
   r.placementCoordinator.inside=true;r.relayout();visible(b,true);check(((Pin)b.placemark).uploads==1,"relayout no reupload");
+  check(r.placementCoordinator.occupied.size()==2,"reentering viewport restores ready reservations");
   r.rejectBitmap=true;r.update(new CameraMarker("a",90),new CameraMarker("b",40));
   check(r.cameraSigns.size()==1&&r.sign("b")==b,"failed image leaves no default pin");visible(b,true);
   r.rejectBitmap=false;Pin.sync=true;r.update(new CameraMarker("a",90),new CameraMarker("b",40));r.main.drain();
@@ -115,7 +120,7 @@ class CameraImageLifecycleTest(unittest.TestCase):
                       'private void removeSign(', 'private static void removeObject(', 'private static boolean hasDirections(',
                       'private CameraSign addSign(', 'private void applyAtomicVisibility(', 'private static void setAtomicVisibility(',
                       'private void clearVisual()', 'private static long visualFingerprint(', 'private static long mix(',
-                      'private static Object invoke(', 'private static final class CameraSign', 'void relayout()')
+                      'private static Object invoke(', 'private static final class CameraSign', 'void relayout()', 'private void requestPlacement()')
         replay = REPLAY.replace('METHODS', '\n'.join(method(source, s) for s in signatures))
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp); files = []

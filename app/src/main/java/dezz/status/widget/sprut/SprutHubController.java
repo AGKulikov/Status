@@ -529,7 +529,7 @@ public final class SprutHubController {
             dialogue = new SprutCloudChallenge(password);
             attempt = new SprutAuthAttempt(activeConnectionId, generation,
                     SystemClock::elapsedRealtime,
-                    message -> DiagnosticJournal.info("spruthub.session", message), dialogue::close);
+                    current.diagnosticSink(), dialogue::close);
             authDialogue = dialogue;
             authAttempt = attempt;
         }
@@ -811,6 +811,7 @@ public final class SprutHubController {
     private CompletableFuture<Void> selectHub(@NonNull SprutHubRpcClient current,
                                               @NonNull String token) {
         JSONObject hubList = object("hub", object("list", new JSONObject()));
+        final java.util.function.Consumer<String> diagnostics = current.diagnosticSink(DiagnosticJournal.Level.WARN);
         return current.call(hubList).handle((response, failure) -> {
             String configured = prefs.sprutHubSerial.get().trim();
             if (failure != null) {
@@ -837,8 +838,7 @@ public final class SprutHubController {
             if (selected != null) {
                 selectedSerial = firstNonBlank(SprutHubSelection.serialOf(selected), configured);
                 if (!configured.isEmpty() && selected != configuredRow) {
-                    DiagnosticJournal.warn("spruthub.session",
-                            "saved hub route is stale; using the account's only online hub "
+                    diagnostics.accept("saved hub route is stale; using the account's only online hub "
                                     + maskedSerial(selectedSerial) + " for this session");
                     updateState(State.AUTHENTICATING,
                             "saved hub route is stale; using the only online hub");
@@ -877,12 +877,12 @@ public final class SprutHubController {
     @NonNull
     private CompletableFuture<JSONObject> registerClientInfoBestEffort(
             @NonNull SprutHubRpcClient current) {
+        final java.util.function.Consumer<String> diagnostics = current.diagnosticSink(DiagnosticJournal.Level.WARN);
         return current.registerClientInfo().handle((value, failure) -> {
             if (failure == null) return value;
             // clientInfo is advisory on older/newer relays. The routed room/accessory requests
             // below are authoritative and provide the real compatibility verdict.
-            DiagnosticJournal.warn("spruthub.session",
-                    "server.clientInfo was unavailable; continuing with routed snapshot: "
+            diagnostics.accept("server.clientInfo was unavailable; continuing with routed snapshot: "
                             + safeMessage(unwrap(failure)));
             return new JSONObject();
         });
@@ -905,7 +905,7 @@ public final class SprutHubController {
             final int expectedHubRevision = hubRevision;
             final SprutPhaseTrace trace = new SprutPhaseTrace(expectedGeneration,
                     expectedSnapshotEpoch, SystemClock::elapsedRealtime,
-                    message -> DiagnosticJournal.info("spruthub.session", message));
+                    current.diagnosticSink());
             trace.mark("requested", "");
             synchronized (catalogLock) {
                 loadingSnapshotEpoch = expectedSnapshotEpoch;
@@ -996,7 +996,7 @@ public final class SprutHubController {
                         // on the bounded cache worker, after live authority has been published.
                         final SprutPhaseTrace cacheTrace = new SprutPhaseTrace(expectedGeneration,
                                 expectedSnapshotEpoch, SystemClock::elapsedRealtime,
-                                message -> DiagnosticJournal.info("spruthub.session", message),
+                                current.diagnosticSink(),
                                 SprutPhaseTrace.Scope.CACHE);
                         cacheTrace.mark("queued", "persisted=false");
                         catalogStore.saveLater(expectedCatalogSession, new SprutCatalogSnapshot(

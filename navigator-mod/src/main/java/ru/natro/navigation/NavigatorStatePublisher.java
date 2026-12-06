@@ -1152,13 +1152,12 @@ final class NavigatorStatePublisher {
         // Observe the pinned command identity even on frames presented by the map turn.
         String card = StockManeuverCommands.snapshotForDestinations(
                 activityReference.get(), routeEpoch, routeActive, manoeuvre.identity);
-        if (PrimaryTurnPlacemark.isCurrent(turnProof, routeEpoch, routeActive,
-                SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)
-                && manoeuvre.identity.equals(turnProof.maneuverIdentity()) && !turnProof.texture.card.isEmpty()) {
-            String captured = StockManeuverCommands.mapCard(turnProof.texture.card, turnProof.texture.revision,
-                    routeEpoch, manoeuvre.identity);
-            if (!captured.isEmpty()) card = captured;
-        }
+        long commandNow = SystemClock.elapsedRealtime();
+        // A pixel proof establishes which native owner belongs to this turn. Subsequent commands
+        // from that owner do not wait for another texture or for either destination's viewport.
+        String captured = StockTurnTextures.currentCard(primaryWindow, routeEpoch, routeActive,
+                manoeuvre.identity, turnProof, commandNow);
+        card = StockManeuverCommands.freshest(card, captured);
         JSONObject result = new JSONObject()
                 .put("schema", 1)
                 .put("sequence", snapshotSequence)

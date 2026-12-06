@@ -15,7 +15,10 @@ REQUIRED = {
         ('setZoomScaleFunction','(Ljava/util/List;)V')},
     'Lr74/c;': {('<init>', '(Landroid/content/Context;)V'),
         ('provideStyle', '('+P+'road_events_layer/RoadEventStylingProperties;ZF'+P+'road_events_layer/RoadEventStyle;)Z')},
-    P+'map/Map;': {('addMapObjectLayer','(Ljava/lang/String;)'+P+'map/RootMapObjectCollection;')},
+    P+'map/Map;': {('addMapObjectLayer','(Ljava/lang/String;)'+P+'map/RootMapObjectCollection;'),
+        ('addCameraListener','(Ljava/lang/ref/WeakReference;)V'),
+        ('removeCameraListener','(Ljava/lang/ref/WeakReference;)V')},
+    P+'map/CameraListener;': {('onCameraPositionChanged','('+P+'map/Map;'+P+'map/CameraPosition;'+P+'map/CameraUpdateReason;Z)V')},
     P+'map/MapObjectCollection;': {('addEmptyPlacemark','('+P+'geometry/Point;)'+P+'map/PlacemarkMapObject;')},
     P+'map/BaseMapObjectCollection;': {('clear','()V'), ('remove','('+P+'map/MapObject;)V')},
     P+'map/RootMapObjectCollection;': {('setConflictResolutionMode','('+P+'ConflictResolutionMode;)V')},
@@ -44,8 +47,8 @@ def verify(path):
         row=found.get(name,{})
         actual={(m['name'],m['signature']) for m in row.get('methods',[]) if m['access'] & 1}
         for method in sorted(required-actual): failures.append(name+' '+str(method))
-        if name.endswith(('RoadEventStylingProperties;','RoadEventStyle;')) and not row.get('access',0)&0x200:
-            failures.append(name+' must be an interface for stock-style adaptation')
+        if name.endswith(('RoadEventStylingProperties;','RoadEventStyle;','CameraListener;')) and not row.get('access',0)&0x200:
+            failures.append(name+' must be an interface for native listener/style adaptation')
     if failures: raise SystemExit('Missing actual Navigator API: '+str(failures))
     print('Actual Navigator route-event API verified: '+str(sum(map(len,REQUIRED.values())))+' declarations')
 if __name__ == '__main__': verify(sys.argv[1])

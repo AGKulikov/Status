@@ -28,6 +28,7 @@ final class MapSublayerOrder {
     static final String ROUTE_TRAFFIC_LIGHTS = "ru.natro.navigation.route_traffic_lights";
     static final String TRAFFIC_LIGHTS = "ru.natro.navigation.traffic_lights";
     static final String LANE_GUIDANCE = "ru.natro.navigation.lane_guidance";
+    static final String PRIMARY_TURN = LANE_GUIDANCE + "_primary";
     static final String CURSOR = "ru.natro.navigation.cursor";
 
     private static final String STOCK_ROUTE_POLYLINE = "navi_route_polyline_layer";
@@ -145,6 +146,7 @@ final class MapSublayerOrder {
         guidance.add(ref(ALTERNATIVE_CALLOUTS, PLACEMARKS));
         guidance.add(ref(TRAFFIC_LIGHTS, PLACEMARKS));
         guidance.add(ref(LANE_GUIDANCE, PLACEMARKS));
+        guidance.add(ref(PRIMARY_TURN, PLACEMARKS));
         LayerRef lastGuidance = placeSequence(manager, guidance, guidanceAnchor, null);
 
         LayerRef destinationAnchor = firstExisting(manager,
@@ -176,8 +178,10 @@ final class MapSublayerOrder {
                 profile.effectiveTrafficLightPriority(), 5));
         custom.add(new LayerRef(LANE_GUIDANCE, PLACEMARKS,
                 profile.effectiveLanePriority(), 6));
+        custom.add(new LayerRef(PRIMARY_TURN, PLACEMARKS,
+                profile.effectiveLanePriority(), 7));
         custom.add(new LayerRef(DESTINATION, PLACEMARKS,
-                profile.effectiveDestinationPriority(), 7));
+                profile.effectiveDestinationPriority(), 8));
         sort(custom);
 
         LayerRef base = placemarkFloor(manager, mapBase, traffic);

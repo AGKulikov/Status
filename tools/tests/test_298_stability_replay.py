@@ -103,7 +103,7 @@ public class BranchReplay {
         # An exception between native placemark allocation and setIcon must leave no default pin.
         events = (ROOT / "navigator-mod/src/main/java/ru/natro/navigation/RouteRoadEventMapLayer.java").read_text()
         hidden = events.index("hideUntilTextured(placemark)")
-        textured = events.index('invoke(placemark, "setIcon"')
+        textured = events.index('PlacemarkImageBinding.load(placemark, style.image, icon')
         visible = events.index('invoke(placemark, "setVisible"')
         self.assertLess(hidden, textured)
         self.assertLess(textured, visible)

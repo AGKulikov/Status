@@ -41,6 +41,8 @@ PREVIOUS_368_SHA = "0ead073b18c8b8933f4eda763e21000213ff88923ee1724a59d9f19b803d
 
 PREVIOUS_369_SHA = "6b3d4ccccce9b0719b2177f9f7b78492b7250308b78c039d2687757e5b3193d7"
 
+PREVIOUS_370_SHA = "4a78c13a864b212c0c1befa1a9ed4077b90390bee674f5e0e17afd552a2135ae"
+
 def release_options(version="3.6.3"):
     """Keep the historical 3.6.3 default; future releases require explicit review."""
     if version == "3.6.3":
@@ -101,6 +103,14 @@ def release_options(version="3.6.3"):
                     signed="Navigator-30.3.0-Natro-3.7.0-signed.apk",
                     previous_name="30.3.0 Natro 3.6.9", previous_code=739564646,
                     previous_sha=PREVIOUS_369_SHA)
+    if version == "3.7.1":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564648, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.7.1"),
+                    unsigned="Navigator-30.3.0-Natro-3.7.1-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.7.1-signed.apk",
+                    previous_name="30.3.0 Natro 3.7.0", previous_code=739564647,
+                    previous_sha=PREVIOUS_370_SHA)
     raise ValueError("Navigator release has not been reviewed: " + str(version))
 
 
@@ -170,8 +180,8 @@ def provenance(args):
 def verify_build_identity(bridge, version):
     # The compile-time identity is folded into the bounded wire prefix by javac.
     # Older released formats remain verifiable by their original exact-source rules.
-    if version in ("3.6.9", "3.7.0"):
-        wire_format = "3" if version == "3.7.0" else "2"
+    if version in ("3.6.9", "3.7.0", "3.7.1"):
+        wire_format = "2" if version == "3.6.9" else "3"
         expected = ("v=1;mod=" + version + ";format=" + wire_format + ";role=").encode("ascii")
         if expected not in bridge:
             raise ValueError("Navigator compiled startup identity differs from packaging version")
@@ -198,7 +208,7 @@ def process(args):
     verify_build_identity(bridge, options["version"])
     replacements = {MANIFEST: replacement, "classes19.dex": bridge}
     native_boundary = None
-    if options["version"] in ("3.6.7", "3.6.8", "3.6.9", "3.7.0"):
+    if options["version"] in ("3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1"):
         definitions = dex_class_definitions(bridge)
         for required in ("Lru/natro/navigation/NavigatorStartupHooks;", "Lru/natro/navigation/NavigatorStartupSpans;"):
             if required not in definitions:
@@ -303,9 +313,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8", "3.6.9", "3.7.0"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned previous signed APK, required for every 3.6.4–3.7.0 action")
+                             help="Pinned previous signed APK, required for every 3.6.4–3.7.1 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

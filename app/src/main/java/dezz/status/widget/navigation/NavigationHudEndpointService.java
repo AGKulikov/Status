@@ -22,6 +22,8 @@ import androidx.annotation.Nullable;
 
 import org.json.JSONException;
 
+import java.util.Arrays;
+
 import dezz.status.widget.Preferences;
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.instrument.InstrumentPanelStore;
@@ -56,6 +58,12 @@ public final class NavigationHudEndpointService extends Service {
     private static volatile boolean clusterProjectionEnabled;
     @Nullable private static volatile String publishedConfigurationJson;
     private static long nextSurfaceGeneration;
+    private boolean protectedAreasSendPosted;
+    private final Runnable sendLatestProtectedAreas = () -> {
+        protectedAreasSendPosted = false;
+        sendProtectedAreas(false);
+        sendProtectedAreas(true);
+    };
     private static final long HOST_CAPABILITIES =
             NavigationBridgeContract.CAP_NATRO_CONFIGURATION_HOST
                     | NavigationBridgeContract.CAP_NATRO_NAVIGATION_STATE_SINK
@@ -260,6 +268,52 @@ public final class NavigationHudEndpointService extends Service {
         return next.generation;
     }
 
+    /** Runtime-only drawn geometry; copies only changed frames and coalesces Binder traffic. */
+    public static void publishMapProtectedAreas(@NonNull Surface surface, boolean cluster,
+            int width, int height, float[] viewport, float[] rects, int count) {
+        if (viewport == null || viewport.length != 7 || rects == null || count < 0
+                || count > MapProtectedAreasCollector.MAX_RECTS || rects.length < count * 4) return;
+        for (float value : viewport) if (!Float.isFinite(value)) return;
+        for (int i = 0; i < count * 4; i++) if (!Float.isFinite(rects[i])) return;
+        synchronized (SURFACE_LOCK) {
+            SurfaceLease lease = cluster ? publishedClusterSurface : publishedSurface;
+            if (lease == null || lease.surface != surface || lease.width != width
+                    || lease.height != height || !surface.isValid()) return;
+            boolean same = Arrays.equals(lease.protectedViewport, viewport)
+                    && lease.protectedRects != null && lease.protectedRects.length == count * 4;
+            for (int i = 0; same && i < count * 4; i++) same = lease.protectedRects[i] == rects[i];
+            if (same) return;
+            lease.protectedViewport = viewport.clone();
+            lease.protectedRects = Arrays.copyOf(rects, count * 4);
+            lease.protectedRevision++;
+        }
+        NavigationHudEndpointService current = instance;
+        if (current == null || current.protectedAreasSendPosted) return;
+        current.protectedAreasSendPosted = true;
+        current.handler.postDelayed(current.sendLatestProtectedAreas, 80L);
+    }
+
+    private void sendProtectedAreas(boolean cluster) {
+        Client current = client;
+        if (current == null || (current.capabilities
+                & NavigationBridgeContract.CAP_MAP_PROTECTED_AREAS) == 0L) return;
+        Bundle data = new Bundle();
+        synchronized (SURFACE_LOCK) {
+            SurfaceLease lease = cluster ? publishedClusterSurface : publishedSurface;
+            if (lease == null || !lease.dispatched || lease.protectedViewport == null
+                    || !lease.surface.isValid()) return;
+            data.putLong(NavigationBridgeContract.KEY_SURFACE_GENERATION, lease.generation);
+            data.putInt(NavigationBridgeContract.KEY_SURFACE_WIDTH, lease.width);
+            data.putInt(NavigationBridgeContract.KEY_SURFACE_HEIGHT, lease.height);
+            data.putLong(NavigationBridgeContract.KEY_SEQUENCE, lease.protectedRevision);
+            data.putFloatArray(NavigationBridgeContract.KEY_MAP_VIEWPORT, lease.protectedViewport);
+            data.putFloatArray(NavigationBridgeContract.KEY_MAP_PROTECTED_RECTS, lease.protectedRects);
+        }
+        data.putString(NavigationBridgeContract.KEY_SESSION_ID, current.sessionId);
+        data.putBoolean(NavigationBridgeContract.KEY_MAP_CLUSTER, cluster);
+        send(current.messenger, NavigationBridgeContract.MSG_MAP_PROTECTED_AREAS, data);
+    }
+
     /** Revokes exactly the lease backed by this TextureView Surface before its owner releases it. */
     public static void revokeHudSurface(@NonNull Surface surface) {
         final long generation;
@@ -438,6 +492,8 @@ public final class NavigationHudEndpointService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(finishOptionalHudSpeedBootstrap);
+        handler.removeCallbacks(sendLatestProtectedAreas);
+        protectedAreasSendPosted = false;
         optionalHudSpeedBootstrapStartId = 0;
         clusterEndpointStartId = 0;
         if (instance == this) instance = null;
@@ -498,6 +554,7 @@ public final class NavigationHudEndpointService extends Service {
             generation = lease.generation;
             MapStartupDiagnostics.readiness(cluster, generation, observation);
         }
+        sendProtectedAreas(cluster);
         DiagnosticJournal.info(cluster ? "cluster-map" : "hud-map",
                 "MapKit readiness ACK received; generation=" + generation
                         + ", readiness_ack=" + MapReadinessEvidence.normalize(observation)
@@ -860,6 +917,9 @@ public final class NavigationHudEndpointService extends Service {
                     || !current.surface.isValid()) return;
             recovered = new SurfaceLease(current.surface, current.width, current.height,
                     current.dpi, ++nextSurfaceGeneration, current.primer);
+            recovered.protectedViewport = current.protectedViewport;
+            recovered.protectedRects = current.protectedRects;
+            recovered.protectedRevision = current.protectedRevision;
             publishedClusterSurface = recovered;
             MapStartupDiagnostics.begin(true, recovered.surface, recovered.generation,
                     recovered.width, recovered.height, recovered.dpi);
@@ -922,6 +982,7 @@ public final class NavigationHudEndpointService extends Service {
                 MapStartupDiagnostics.dispatch(false, lease.generation, sent);
             }
         }
+        sendProtectedAreas(false);
         DiagnosticJournal.info("hud-map",
                 "HUD surface lease IPC; sent=" + sent + ", generation=" + lease.generation
                         + ", size=" + width + "x" + height);
@@ -963,6 +1024,7 @@ public final class NavigationHudEndpointService extends Service {
                 MapStartupDiagnostics.dispatch(true, lease.generation, sent);
             }
         }
+        sendProtectedAreas(true);
         DiagnosticJournal.info("cluster-map",
                 "instrument-cluster surface lease IPC; sent=" + sent + ", generation="
                         + lease.generation + ", size=" + width + "x" + height);
@@ -1103,6 +1165,9 @@ public final class NavigationHudEndpointService extends Service {
         final MapSurfacePrimer primer;
         boolean contentReady;
         boolean dispatched;
+        float[] protectedViewport;
+        float[] protectedRects;
+        long protectedRevision;
 
         SurfaceLease(@NonNull Surface surface, int width, int height,
                      int dpi, long generation, MapSurfacePrimer primer) {

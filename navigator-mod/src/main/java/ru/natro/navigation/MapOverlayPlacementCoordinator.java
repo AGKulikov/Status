@@ -75,6 +75,29 @@ final class MapOverlayPlacementCoordinator {
     private float[][] projectedRoutePoints;
     private String diagnosticProfile = "unknown";
     private String optionalFailure = "none";
+    private final ArrayList<RectF> protectedAreas = new ArrayList<>();
+    private float[] viewportMask;
+
+    /** Runtime app composition, in this MapWindow's physical pixels; no settings are changed. */
+    void setProtectedAreas(float[] viewport, float[] rectangles) {
+        viewportMask = null;
+        if (viewport != null && viewport.length == 7) {
+            boolean finite = true;
+            for (float value : viewport) finite &= Float.isFinite(value);
+            // An explicit empty clip means the TextureView is hidden/not yet visible. It is
+            // different from a legacy sender supplying no composition information at all.
+            if (finite && viewport[2] >= viewport[0] && viewport[3] >= viewport[1]) {
+                viewportMask = viewport.clone();
+            }
+        }
+        protectedAreas.clear();
+        if (rectangles == null) return;
+        for (int i = 0; i + 3 < Math.min(rectangles.length, 256); i += 4) {
+            float l = rectangles[i], t = rectangles[i + 1], r = rectangles[i + 2], b = rectangles[i + 3];
+            if (Float.isFinite(l) && Float.isFinite(t) && Float.isFinite(r) && Float.isFinite(b)
+                    && r > l && b > t) protectedAreas.add(new RectF(l, t, r, b));
+        }
+    }
 
     void setDiagnosticProfile(String profile) { diagnosticProfile = profile; }
     String diagnosticContext() { return "profile=" + diagnosticProfile + ", viewport=" + viewportWidth + "x" + viewportHeight; }
@@ -88,6 +111,8 @@ final class MapOverlayPlacementCoordinator {
         viewportHeight = Math.max(1, height);
         reservations.clear();
         projectedRoutePoints = null;
+        protectedAreas.clear();
+        viewportMask = null;
     }
 
     void detach() {
@@ -96,6 +121,8 @@ final class MapOverlayPlacementCoordinator {
         viewportWidth = 0;
         viewportHeight = 0;
         projectedRoutePoints = null;
+        protectedAreas.clear();
+        viewportMask = null;
     }
 
     /** Caches immutable route coordinates once per route epoch; no MapKit object is retained. */
@@ -149,6 +176,9 @@ final class MapOverlayPlacementCoordinator {
         reservations.clear();
         projectedRoutePoints = routePoints.isEmpty()
                 ? null : new float[routePoints.size()][];
+        for (int i = 0; i < protectedAreas.size(); i++) {
+            reservations.add(new Reservation("app_overlay", Integer.toString(i), new RectF(protectedAreas.get(i))));
+        }
         if (cursorFootprintPx <= 0 || !validCoordinate(vehicleLatitude, vehicleLongitude)) return;
         float[] screen = projectOrNull(vehicleLatitude, vehicleLongitude);
         if (screen == null) return;
@@ -162,6 +192,50 @@ final class MapOverlayPlacementCoordinator {
         for (int index = reservations.size() - 1; index >= 0; index--) {
             if (owner.equals(reservations.get(index).owner)) reservations.remove(index);
         }
+    }
+
+    void clearReservation(String owner, String key) {
+        for (int i = reservations.size() - 1; i >= 0; i--) {
+            Reservation item = reservations.get(i);
+            if (owner.equals(item.owner) && key.equals(item.key)) reservations.remove(i);
+        }
+    }
+
+    /** Retain exactly the body used during selection, including while its texture is uploading. */
+    void reserveExact(String owner, String key, double latitude, double longitude, Footprint footprint) {
+        clearReservation(owner, key);
+        RectF body = exactBody(latitude, longitude, footprint);
+        if (body == null) return;
+        body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
+        reservations.add(new Reservation(owner, key, body));
+    }
+
+    /** A primary card may overlap its own old/pending revisions, never another object's body. */
+    boolean reserveExactIfClear(String owner, String key, double latitude, double longitude, Footprint footprint) {
+        clearReservation(owner, key);
+        RectF body = exactBody(latitude, longitude, footprint);
+        float[] point = projectOrNull(latitude, longitude);
+        optionalFailure = "projection";
+        if (body == null || point == null) return false;
+        optionalFailure = "anchor_outside_viewport";
+        if (point[0] < 0f || point[1] < 0f || point[0] >= viewportWidth || point[1] >= viewportHeight) return false;
+        optionalFailure = "body_clipped";
+        if (!insideSafeViewport(body)) return false;
+        String obstacle = overlappingOwner(body, owner);
+        optionalFailure = "occupied;owner:" + obstacle;
+        if (obstacle != null) return false;
+        optionalFailure = "none";
+        body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
+        reservations.add(new Reservation(owner, key, body));
+        return true;
+    }
+
+    private RectF exactBody(double latitude, double longitude, Footprint footprint) {
+        if (footprint == null || !footprint.isUsable()) return null;
+        float[] point = projectOrNull(latitude, longitude);
+        if (point == null) return null;
+        return footprint.collisionBounds(rect(point[0], point[1], footprint.width, footprint.height,
+                new Candidate(footprint.anchorX, footprint.anchorY, footprint.legName)));
     }
 
     Placement reserve(String owner, String key, double latitude, double longitude,
@@ -251,6 +325,15 @@ final class MapOverlayPlacementCoordinator {
                              int bitmapWidth, int bitmapHeight, boolean preferRight,
                              int routeSegmentIndex, double routeSegmentPosition,
                              Placement previous, List<Footprint> footprints) {
+        return reserveIfClear(owner, key, latitude, longitude, bitmapWidth, bitmapHeight,
+                preferRight, routeSegmentIndex, routeSegmentPosition, previous, footprints, false);
+    }
+
+    Placement reserveIfClear(String owner, String key, double latitude, double longitude,
+                             int bitmapWidth, int bitmapHeight, boolean preferRight,
+                             int routeSegmentIndex, double routeSegmentPosition,
+                             Placement previous, List<Footprint> footprints, boolean ignoreOwner) {
+        clearReservation(owner, key);
         float[] screen = projectOrNull(latitude, longitude);
         optionalFailure = "projection";
         if (screen == null) return null;
@@ -278,11 +361,11 @@ final class MapOverlayPlacementCoordinator {
                 // Transparent padding and a thin leader may touch an edge; the opaque body
                 // must fit, and its real geographic anchor must remain visible (checked above).
                 if (!insideSafeViewport(body)) { clipped++; continue; }
-                String obstacle = overlappingOwner(body);
+                String obstacle = overlappingOwner(body, ignoreOwner ? owner : null);
                 if (obstacle != null) { occupiedCount++; blockingOwner = obstacle; continue; }
                 int variant = footprint == null ? 0 : footprint.variant;
                 double score = score(body, candidate, index, previous, screen,
-                        latitude, longitude, routeSegmentIndex, routeSegmentPosition);
+                        latitude, longitude, routeSegmentIndex, routeSegmentPosition, ignoreOwner ? owner : null);
                 score += variant * 10000d;
                 if (previous != null && candidate.legName.equals(previous.legName)
                         && variant != previous.variant) score += SLOT_CHANGE_PENALTY;
@@ -305,11 +388,13 @@ final class MapOverlayPlacementCoordinator {
     /** Reserves an immovable placemark whose visual centre must remain on its map coordinate. */
     Placement reserveCentered(String owner, String key, double latitude, double longitude,
                               int bitmapWidth, int bitmapHeight) {
+        clearReservation(owner, key);
         float[] screen = projectOrNull(latitude, longitude);
         int safeWidth = Math.max(1, bitmapWidth);
         int safeHeight = Math.max(1, bitmapHeight);
         Candidate centered = CENTER;
-        if (screen == null) {
+        if (screen == null || screen[0] < 0f || screen[1] < 0f
+                || screen[0] > viewportWidth || screen[1] > viewportHeight) {
             return new Placement(centered.anchorX, centered.anchorY, centered.legName);
         }
         RectF occupied = rect(screen[0], screen[1], safeWidth, safeHeight, centered);
@@ -321,6 +406,7 @@ final class MapOverlayPlacementCoordinator {
     /** Reserves a fixed pin footprint while its tail remains on the exact route coordinate. */
     Placement reserveFixed(String owner, String key, double latitude, double longitude,
                            int bitmapWidth, int bitmapHeight, float anchorX, float anchorY) {
+        clearReservation(owner, key);
         float safeAnchorX = Math.max(0f, Math.min(1f, anchorX));
         float safeAnchorY = Math.max(0f, Math.min(1f, anchorY));
         Candidate fixed = new Candidate(safeAnchorX, safeAnchorY, "FIXED");
@@ -411,16 +497,26 @@ final class MapOverlayPlacementCoordinator {
                          Placement previous, float[] sourceScreen,
                          double latitude, double longitude, int routeSegmentIndex,
                          double routeSegmentPosition) {
-        float safeLeft = VIEWPORT_MARGIN_PX;
-        float safeTop = VIEWPORT_MARGIN_PX;
-        float safeRight = Math.max(safeLeft, viewportWidth - VIEWPORT_MARGIN_PX);
-        float safeBottom = Math.max(safeTop, viewportHeight - VIEWPORT_MARGIN_PX);
+        return score(bounds, candidate, preferenceIndex, previous, sourceScreen, latitude,
+                longitude, routeSegmentIndex, routeSegmentPosition, null);
+    }
+
+    private double score(RectF bounds, Candidate candidate, int preferenceIndex,
+                         Placement previous, float[] sourceScreen,
+                         double latitude, double longitude, int routeSegmentIndex,
+                         double routeSegmentPosition, String ignoredOwner) {
+        float safeLeft = safeLeft();
+        float safeTop = safeTop();
+        float safeRight = safeRight();
+        float safeBottom = safeBottom();
         double outside = Math.max(0f, safeLeft - bounds.left)
                 + Math.max(0f, bounds.right - safeRight)
                 + Math.max(0f, safeTop - bounds.top)
                 + Math.max(0f, bounds.bottom - safeBottom);
+        if (!insideSafeViewport(bounds) && outside == 0d) outside = VIEWPORT_MARGIN_PX;
         double overlap = 0d;
         for (Reservation reservation : reservations) {
+            if (reservation.owner.equals(ignoredOwner)) continue;
             overlap += overlapArea(bounds, reservation.bounds);
         }
         double routeOcclusion = routeOcclusion(bounds, sourceScreen,
@@ -619,10 +715,26 @@ final class MapOverlayPlacementCoordinator {
     }
 
     private boolean insideSafeViewport(RectF bounds) {
-        return bounds.left >= VIEWPORT_MARGIN_PX
-                && bounds.top >= VIEWPORT_MARGIN_PX
-                && bounds.right <= viewportWidth - VIEWPORT_MARGIN_PX
-                && bounds.bottom <= viewportHeight - VIEWPORT_MARGIN_PX;
+        return bounds.left >= safeLeft() && bounds.top >= safeTop()
+                && bounds.right <= safeRight() && bounds.bottom <= safeBottom()
+                && insideRoundedMask(bounds.left, bounds.top) && insideRoundedMask(bounds.right, bounds.top)
+                && insideRoundedMask(bounds.left, bounds.bottom) && insideRoundedMask(bounds.right, bounds.bottom);
+    }
+
+    private float safeLeft() { return VIEWPORT_MARGIN_PX + (viewportMask == null ? 0f : Math.max(Math.max(0f, viewportMask[0]), Math.max(0f, viewportMask[5]))); }
+    private float safeTop() { return VIEWPORT_MARGIN_PX + (viewportMask == null ? 0f : Math.max(Math.max(0f, viewportMask[1]), Math.max(0f, viewportMask[6]))); }
+    private float safeRight() { return (viewportMask == null ? viewportWidth : Math.min(viewportMask[2], viewportWidth - Math.max(0f, viewportMask[5]))) - VIEWPORT_MARGIN_PX; }
+    private float safeBottom() { return (viewportMask == null ? viewportHeight : Math.min(viewportMask[3], viewportHeight - Math.max(0f, viewportMask[6]))) - VIEWPORT_MARGIN_PX; }
+
+    private boolean insideRoundedMask(float x, float y) {
+        if (viewportMask == null) return true;
+        // Rounding/fade belong to the original TextureView, not to a new rounded rectangle
+        // invented at the parent's clipping edge. Clipping and the original mask intersect.
+        float l = 0f, t = 0f, r = viewportWidth, b = viewportHeight;
+        float radius = Math.max(0f, Math.min(viewportMask[4], Math.min(r - l, b - t) / 2f));
+        float cx = Math.max(l + radius, Math.min(r - radius, x));
+        float cy = Math.max(t + radius, Math.min(b - radius, y));
+        return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius;
     }
 
     private boolean overlapsReservation(RectF bounds) {
@@ -630,7 +742,12 @@ final class MapOverlayPlacementCoordinator {
     }
 
     private String overlappingOwner(RectF bounds) {
+        return overlappingOwner(bounds, null);
+    }
+
+    private String overlappingOwner(RectF bounds, String ignoredOwner) {
         for (Reservation reservation : reservations) {
+            if (reservation.owner.equals(ignoredOwner)) continue;
             if (overlapArea(bounds, reservation.bounds) > 0d) return reservation.owner;
         }
         return null;

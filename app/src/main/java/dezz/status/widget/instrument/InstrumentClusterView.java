@@ -27,6 +27,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import dezz.status.widget.navigation.MapProtectedAreasCollector;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -66,6 +67,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     private static final float GAUGE_START_DEGREES = 135f;
     private static final float GAUGE_SWEEP_DEGREES = 270f;
     private static final long NAVIGATION_FRESH_MS = 2_500L;
+    private final MapProtectedAreasCollector protectedAreas = new MapProtectedAreasCollector();
+    public void setProtectedAreasListener(MapProtectedAreasCollector.Listener listener) {
+        protectedAreas.setListener(listener);
+    }
+    private void protectDrawnBounds(RectF bounds, int alpha) {
+        if (!editorMode && alpha > 0)
+            protectedAreas.add(bounds.left, bounds.top, bounds.right, bounds.bottom);
+    }
     private static final Typeface MONO_REGULAR = Typeface.create(
             Typeface.MONOSPACE, Typeface.NORMAL);
     private static final Typeface MONO_BOLD = Typeface.create(
@@ -612,10 +621,12 @@ public final class InstrumentClusterView extends View implements Choreographer.F
 
     @Override protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        protectedAreas.begin(0f, 0f, getWidth(), getHeight());
         boolean sized = getWidth() > 0 && getHeight() > 0;
         commandLayout.beginDraw(sized, SystemClock.elapsedRealtime());
         if (!sized) {
             recordCommandLayout();
+            protectedAreas.finish();
             return;
         }
         if (staticLayerDirty || staticLayer == null
@@ -649,11 +660,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             canvas.clipRect(drawBounds);
             if (element.type == InstrumentElementType.NAV_MANEUVER_CARD) commandLayout.dispatch();
             drawDynamicElement(canvas, runtime, drawBounds);
+            if (!element.type.usesNavigationState())
+                protectDrawnBounds(drawBounds, element.opacityPercent);
             canvas.restoreToCount(save);
         }
         commandLayout.completeDraw();
         recordCommandLayout();
         if (editorMode) drawEditor(canvas);
+        protectedAreas.finish();
     }
 
     private void rebuildStaticLayer() {
@@ -1350,11 +1364,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         switch (element.type) {
             case NAV_MANEUVER_ARROW:
                 if (commandCard.enabled && commandCardRenderer().available(commandCard)) {
+                    protectDrawnBounds(bounds, alpha);
                     commandCardRenderer().drawMain(canvas, commandCard, bounds, alpha);
                 } else if (navigationManeuverImage != null
                         && !navigationManeuverImage.isRecycled()) {
+                    protectDrawnBounds(bounds, alpha);
                     drawSourceBitmap(canvas, navigationManeuverImage, bounds, alpha);
                 } else if (hasManeuverAction(snapshot.maneuverType)) {
+                    protectDrawnBounds(bounds, alpha);
                     drawSemanticManeuver(canvas, snapshot.maneuverType, bounds,
                             withAlpha(element.style.primaryColor, alpha));
                 }
@@ -1373,6 +1390,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             case NAV_LANE_DISTANCE: value = navigation.laneDistance; break;
             case NAV_SPEED:
                 if (Double.isFinite(navigation.speedKmh)) {
+                    protectDrawnBounds(bounds, alpha);
                     drawDigital(canvas, runtime, bounds, (float) navigation.speedKmh,
                             "км/ч", 0);
                 }
@@ -1398,7 +1416,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             default:
                 return;
         }
-        if (!value.trim().isEmpty()) drawStyledText(canvas, runtime, bounds, value, .52f);
+        if (!value.trim().isEmpty()) {
+            protectDrawnBounds(bounds, alpha);
+            drawStyledText(canvas, runtime, bounds, value, .52f);
+        }
     }
 
     @NonNull
@@ -1420,6 +1441,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                                       int alpha) {
         List<HudNavigationState.Lane> lanes = navigation.laneItems;
         if (lanes.isEmpty()) return;
+        protectDrawnBounds(bounds, alpha);
         int count = Math.min(8, lanes.size());
         float laneWidth = bounds.width() / count;
         for (int index = 0; index < count; index++) {
@@ -1447,6 +1469,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                                            @NonNull RuntimeElement runtime,
                                            @NonNull RectF bounds, int limit, int alpha) {
         if (limit <= 0) return;
+        protectDrawnBounds(bounds, alpha);
         float radius = Math.min(bounds.width(), bounds.height()) * .43f;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(withAlpha(Color.WHITE, alpha));
@@ -1472,6 +1495,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                                               int alpha) {
         List<HudNavigationState.TrafficLight> lights = navigation.trafficLights;
         if (lights.isEmpty()) return;
+        protectDrawnBounds(bounds, alpha);
         int count = Math.min(4, lights.size());
         float cellHeight = bounds.height() / count;
         for (int index = 0; index < count; index++) {
@@ -1515,6 +1539,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 || runtime.navigationArrival.isEmpty()
                 || runtime.navigationDuration.isEmpty())) return;
         int alpha = Math.round(255f * element.opacityPercent / 100f);
+        // Only the direct command card participates in map handoff. A legacy information panel
+        // and the standalone route summary remain independent mandatory overlays.
+        if (element.type == InstrumentElementType.NAVIGATION_ROUTE_SUMMARY || !commandCard.enabled
+                || !option(element, "showManeuverDetails", true)) protectDrawnBounds(bounds, alpha);
         if (option(element, "showFace", true)) {
             int faceColor = navigationColor(element.options.optString(
                     "faceColor", "#FF15171B"), 0xFF15171B);
@@ -1584,6 +1612,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 iconTarget = scaleAroundCenter(iconTarget, iconScale, iconArea);
                 drawSourceBitmap(canvas, navigationManeuverImage, iconTarget, alpha);
             }
+            protectDrawnBounds(iconArea, alpha);
             metricsArea.left = Math.min(metricsArea.right,
                     iconArea.right + Math.max(0,
                             element.options.optInt("maneuverIconGapPx", 10)));
@@ -1616,6 +1645,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
 
         int metricCount = (showDistance ? 1 : 0) + (showEta ? 1 : 0)
                 + (showDuration ? 1 : 0);
+        protectNavigationMetrics(valuesArea, metricsArea,
+                commandCard.enabled && option(element, "showManeuverDetails", true),
+                showProgress, routeBarRect.top,
+                Math.max(0f, element.options.optInt("progressBarTopGapPx", 9)), metricCount, alpha);
         if (metricCount > 0 && !valuesArea.isEmpty()) {
             float metricGap = Math.max(0f, element.options.optInt("metricGapPx", 10));
             float totalGap = metricGap * Math.max(0, metricCount - 1);
@@ -1651,6 +1684,23 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (showProgress) {
             drawNavigationRouteProgress(canvas, runtime, routeBarRect, alpha, element);
         }
+    }
+
+    /** The handoff must fit the mandatory metrics after the own card collapses as well.
+     * Expanded metrics contain their current compact area, so this union is independent of the
+     * card's visible bit. It never changes widget drawing or reserves the surrounding card padding.
+     */
+    private void protectNavigationMetrics(RectF valuesArea, RectF metricsArea,
+            boolean ownHandoff, boolean showProgress, float progressTop, float progressGap,
+            int metricCount, int alpha) {
+        if (editorMode || alpha <= 0 || metricCount <= 0) return;
+        if (!ownHandoff) {
+            protectDrawnBounds(valuesArea, alpha);
+            return;
+        }
+        float bottom = showProgress ? Math.max(metricsArea.top, progressTop - progressGap)
+                : metricsArea.bottom;
+        protectedAreas.add(metricsArea.left, metricsArea.top, metricsArea.right, bottom);
     }
 
     /**
@@ -1992,6 +2042,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (!available && !editorMode) return;
         InstrumentElementConfig element = runtime.config;
         int alpha = Math.round(255f * element.opacityPercent / 100f);
+        protectDrawnBounds(bounds, alpha);
         if (option(element, "showFace", true)) {
             int faceColor = navigationColor(element.options.optString(
                     "faceColor", "#F21B1F24"), 0xF21B1F24);
@@ -2052,6 +2103,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                                              @NonNull RectF bounds, int alpha,
                                              @NonNull InstrumentElementConfig element) {
         if (bounds.isEmpty()) return;
+        protectDrawnBounds(bounds, alpha);
         routeBarRect.set(bounds);
         float radius = Math.min(routeBarRect.height() * .5f, Math.max(0f,
                 element.options.optInt("progressBarCornerRadiusPx", 7)));

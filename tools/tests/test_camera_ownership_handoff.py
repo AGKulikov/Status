@@ -23,6 +23,7 @@ public class CameraHandoffReplay {
   final List<Object> latestYandex=new ArrayList<>(),visibleScratch=new ArrayList<>();
   final List<String> calls=new ArrayList<>();
   boolean ordinaryVisible=true,unifiedVisible;
+  boolean deferred;Runnable queued,placementInvalidationListener;
   Object map=new Object();
   Runnable inventoryListener=()->{
    calls.add("ordinary:"+!hasRouteInventory());
@@ -37,6 +38,7 @@ public class CameraHandoffReplay {
    check(!(ordinaryVisible&&unifiedVisible));
    renderedFingerprint=visualFingerprint(visibleScratch);
   }
+  void requestPlacement(){if(deferred)queued=this::render;else render();}
   METHODS
  }
  static void check(boolean value){if(!value)throw new AssertionError();}
@@ -59,6 +61,13 @@ public class CameraHandoffReplay {
   layer.yandexEnabled=false;check(!layer.hasRouteInventory());
   layer.yandexEnabled=true;layer.latestRouteActive=false;check(!layer.hasRouteInventory());
  }
+ static void deferredReleaseWithdrawsOldSignsBeforeNativeFallback(){
+  Layer layer=new Layer();layer.latestYandex.add(new Object());layer.refreshFingerprintAndRender();
+  check(layer.unifiedVisible&&!layer.ordinaryVisible);
+  layer.deferred=true;layer.placementInvalidationListener=()->{};layer.latestYandexSampleElapsedMs=0;layer.refreshFingerprintAndRender();
+  check(!layer.unifiedVisible&&layer.ordinaryVisible);
+  layer.queued.run();check(!layer.unifiedVisible&&layer.ordinaryVisible);
+ }
  public static void main(String[] args)throws Exception{CameraHandoffReplay.class.getDeclaredMethod(args[0]).invoke(null);}
 }'''.replace("METHODS", methods)
         file = cls.path / "CameraHandoffReplay.java"
@@ -75,3 +84,4 @@ public class CameraHandoffReplay {
     def test_no_overlap_at_takeover_or_release(self): self.replay("takeoverNeverCreatesTwoPinsAndReleaseClearsFirst")
     def test_authoritative_empty_ahead(self): self.replay("emptyAheadInventoryDoesNotResurrectPassedCameras")
     def test_inactive_and_future_inventory(self): self.replay("disabledEndedOrFutureInventoryIsNotAuthoritative")
+    def test_deferred_release_is_atomic(self): self.replay("deferredReleaseWithdrawsOldSignsBeforeNativeFallback")

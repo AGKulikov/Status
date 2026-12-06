@@ -260,9 +260,9 @@ public final class DiagnosticJournal {
     public static void record(@NonNull Level level, @NonNull String component,
                               @NonNull String message) {
         if (!enabled) { recordEarly(level, component, message); return; }
-        CausalDiagnostics.journalEvent(component, message);
+        if (!CausalDiagnostics.journalEvent(component, message)) return;
         synchronized (LOCK) {
-            if (!enabled) return;
+            if (!enabled || !CausalDiagnostics.observationScopeCurrent(component)) return;
             enqueueLocked(level, component, message,
                     System.currentTimeMillis(), SystemClock.elapsedRealtime());
         }

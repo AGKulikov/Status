@@ -111,6 +111,52 @@ public class CausalDiagnosticsTest {
         assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/incidents.log"),256000).text.contains("pin-this-failure"));
         assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/operations.log"),256000).text.contains("example.Provider.onCreate:9"));
     }
+    @Test public void retiredObservationOwnerCannotReplaceNewStateOrReclaimIt() {
+        CausalDiagnostics.ObservationOwner old=CausalDiagnostics.observationOwner("spruthub.session");old.activate();
+        old.run(()->DiagnosticJournal.info("spruthub.session","stage=connecting_old"));
+        CausalDiagnostics.ObservationOwner next=CausalDiagnostics.observationOwner("spruthub.session");next.activate();
+        next.run(()->DiagnosticJournal.info("spruthub.session","stage=online_new"));
+        old.retire("stage=closed_old");old.activate();
+        old.run(()->DiagnosticJournal.info("spruthub.session","stage=failed_old"));
+        String snapshot=CausalDiagnostics.snapshot();
+        String state=Arrays.stream(snapshot.split("\n")).filter(line->line.startsWith("STATE spruthub.session ")).findFirst().orElse("");
+        assertTrue(state,state.contains("stage=online_new"));
+        assertTrue(snapshot,snapshot.contains("stage=failed_old"));
+        next.retire("stage=closed_current");
+        state=Arrays.stream(CausalDiagnostics.snapshot().split("\n")).filter(line->line.startsWith("STATE spruthub.session ")).findFirst().orElse("");
+        assertTrue(state,state.contains("stage=closed_current"));
+    }
+    @Test public void observationScopeRestoresThreadAndOptOutFencesInFlightSink() throws Exception {
+        CausalDiagnostics.ObservationOwner old=CausalDiagnostics.observationOwner("spruthub.session");old.activate();
+        old.retire("stage=retired");
+        old.run(()->DiagnosticJournal.info("spruthub.session","stage=historical"));
+        DiagnosticJournal.info("spruthub.session","stage=unscoped_current");
+        String state=Arrays.stream(CausalDiagnostics.snapshot().split("\n")).filter(line->line.startsWith("STATE spruthub.session ")).findFirst().orElse("");
+        assertTrue(state,state.contains("stage=unscoped_current"));
+        CausalDiagnostics.ObservationOwner active=CausalDiagnostics.observationOwner("spruthub.session");active.activate();
+        CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
+        ExecutorService worker=Executors.newSingleThreadExecutor();
+        try {
+            Future<?> pending=worker.submit(()->active.run(()->{
+                entered.countDown();
+                try { if(!release.await(3,TimeUnit.SECONDS))throw new AssertionError("fixture timeout"); }
+                catch(InterruptedException failure){throw new AssertionError(failure);}
+                DiagnosticJournal.info("spruthub.session","stage=obsolete_inflight");
+            }));
+            assertTrue(entered.await(3,TimeUnit.SECONDS));
+            DiagnosticJournal.setEnabled(context,false);
+            active.run(()->fail("disabled scope executed"));
+            DiagnosticJournal.setEnabled(context,true);MainThreadWatchdog.setEnabled(false);
+            release.countDown();pending.get(3,TimeUnit.SECONDS);
+            assertTrue(DiagnosticJournal.awaitPendingWrites());
+            assertFalse(CausalDiagnostics.snapshot().contains("stage=obsolete_inflight"));
+            assertFalse(DiagnosticJournal.tailText(1000).contains("stage=obsolete_inflight"));
+            active.run(()->DiagnosticJournal.info("spruthub.session","stage=fresh_same_connection"));
+            assertTrue(CausalDiagnostics.snapshot().contains("stage=fresh_same_connection"));
+            active.retire("stage=closed_after_toggle");
+            assertTrue(CausalDiagnostics.snapshot().contains("stage=closed_after_toggle"));
+        } finally {release.countDown();worker.shutdownNow();}
+    }
     private static String read(ZipFile zip,String name)throws Exception{try(InputStream in=zip.getInputStream(zip.getEntry(name));ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[]b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");}}
     private static int count(String s,String token){return s.split(java.util.regex.Pattern.quote(token),-1).length-1;}
 }

@@ -7161,3 +7161,60 @@ FIELD не закрыт: ускорение/стабильность на KX11, 
 внутренняя загрузка Навигатора около17с, активный маршрут/синяя табличка,
 physical install и полный backup/power-loss restore. Сохранены отрицательные
 полевые результаты и четыре неудачные CI попытки; ни одна проверка не отключена.
+
+## 06.12.2026 — технический scope кандидата 3.7.1
+
+Ветка release/natro-3.7.1 продолжает опубликованную базу792fa54. Применяются
+существующие MAP-017/020/032/033/034/037/038/040/051/054/055/060/062/063/064/
+066/067/070/071, CARD-011/017/018/019/020/026, NATRO-031,
+DIAG-001/003/004/009, REL/BASE/SETUI и GATE-019/020/026/058/060/063/099/109.
+Новых canonical ID и отмен прежних ограничений нет.
+[Checkpoint](docs/tasks/2026-12-06-map-placement-fixes-371.md) связывает scope,
+критерии и частичные доказательства; [протокол](docs/releases/3.7.1/README_RU.md)
+сохраняет отдельные SOURCE/TEST/APK/PUBLISH/FIELD состояния.
+
+Полный primary root участвует в порядке слоёв. Selection и reservation используют
+одну геометрию; raw/pending uploads проходят current-owner/identity/epoch/age и
+shared-pass проверки. Непоказанная камера не блокирует место, валидный светофор
+не удаляется из-за collision. Native события/финиш и ещё показанные live footprints
+участвуют в общем проходе до optional alternatives. Composition IPC передаёт
+защищённые области, clip/fade и stable mandatory metrics в пикселях конкретного
+Surface, без изменения пользовательских настроек. Свежесть полной native команды
+отделена от viewport назначения; old-source callback не откатывает новую команду.
+Текущая диагностическая сводка Sprut отделяет owner от поздней retired history,
+не меняя RPC/TLS/crypto/DNS/retry и не повторяя управляющие команды.
+
+Target Natro3.7.1/code208021404 и Navigator3.7.1/code739564648; Music8/Helper71
+прежние. Backup ceiling404 добавляется при прежних defaults/materialize/types,
+explicit/unknown/effective значениях;335…403→404, same404 и reject334/405/schema
+mismatch покрыты отдельной матрицей без удаления старых тестов. Runtime masks,
+upload slots и диагностические owners не становятся переносимым рабочим состоянием.
+
+SOURCE IN PROGRESS: focused Sprut/speed-limit проверки и final review ещё идут.
+Промежуточный Python431 PASS; Android2809 получил один отказ старой source assertion,
+повтор требует окончательного согласования контракта; migration68/68 PASS.
+Статические inventory101/settings48/253/3017/requirements24/449 PASS относятся к
+проверенному промежуточному дереву. Они не закрывают full TEST/APK/PUBLISH/FIELD.
+Последняя опубликованная пара3.7.0 сохраняет свой прежний статус; новая публикация
+требует exact source tree, проверки установочных файлов и независимого readback.
+
+06.12, уточнение готовности SOURCE: реализация выполнена, final review F5 и
+runtime freeze ещё ожидаются. Sprut current/history independently reviewed;
+focused50/50 PASS. Captured owner для auth/snapshot/cache и WARN futures
+защищает current summary от старого completion. Identity-only lease переживает
+opt-out, старый in-flight scope блокируется, свежие same-client события после
+opt-in разрешены. Рабочие RPC/TLS/crypto/retry/команды и archive policy прежние.
+Полный final TEST и exact commit/tree ещё не получены;431 и50 не суммируются.
+Новых canonical ID нет; APK/PUBLISH/FIELD остаются OPEN.
+
+06.12, SOURCE final freeze: реализация завершена и независимо пересмотрена.
+F5 targeted17 и root geometry4 PASS; planned bounds валидных blink элементов
+сохраняются в off-фазе при реальном мигании; исключаются только действительно
+неотрисовываемые состояния. Dim standalone arrow при hideWhenInactive=false
+и непрозрачные speed-limit circle/ring защищаются независимо от text alpha.
+Pre/post-handoff mandatory metrics имеют стабильный future guard; layout и
+пользовательские настройки не меняются. Sprut50/50 и peer review PASS; pinned
+native API32 declarations PASS, включая WeakReference listener lifecycle.
+SOURCE implemented/frozen, pending commit; final full TEST и точный commit/tree
+ещё не зафиксированы. Наборы пересекаются и не суммируются. Новых canonical ID
+нет; APK/PUBLISH/FIELD остаются OPEN, опубликованный комплект3.7.0 прежний.

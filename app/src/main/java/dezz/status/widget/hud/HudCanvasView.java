@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import dezz.status.widget.automation.AutomationState;
+import dezz.status.widget.navigation.MapProtectedAreasCollector;
 import dezz.status.widget.launcher.HorizontalGroupLayout;
 import dezz.status.widget.launcher.LauncherMediaController;
 import dezz.status.widget.navigation.StockManeuverCardState;
@@ -58,6 +59,15 @@ public final class HudCanvasView extends View {
     @NonNull private final Paint.FontMetrics textFontMetrics = new Paint.FontMetrics();
     @NonNull private final Path path = new Path();
     private final HudDriveModeBanner driveModeBanner = new HudDriveModeBanner();
+    private final MapProtectedAreasCollector protectedAreas = new MapProtectedAreasCollector();
+    private boolean drawingOwnManeuverCard;
+    void setProtectedAreasListener(MapProtectedAreasCollector.Listener listener) {
+        protectedAreas.setListener(listener);
+    }
+    private void protectDrawnBounds(RectF bounds) {
+        if (!editor && !drawingOwnManeuverCard && config.globalBrightness > 0)
+            protectedAreas.add(bounds.left, bounds.top, bounds.right, bounds.bottom);
+    }
     private final dezz.status.widget.navigation.MapEdgeFade editorMapEdgeFade =
             new dezz.status.widget.navigation.MapEdgeFade();
     @NonNull private HudPanelConfig config;
@@ -309,10 +319,13 @@ public final class HudCanvasView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         Geometry geometry = geometry();
-        if (geometry.safeClip.isEmpty()) return;
+        protectedAreas.begin(geometry.safeClip.left, geometry.safeClip.top,
+                geometry.safeClip.right, geometry.safeClip.bottom);
+        if (geometry.safeClip.isEmpty()) { protectedAreas.finish(); return; }
         int safety = canvas.save();
         if (!canvas.clipRect(geometry.safeClip)) {
             canvas.restoreToCount(safety);
+            protectedAreas.finish();
             return;
         }
         drawPanelBackground(canvas, geometry);
@@ -330,7 +343,11 @@ public final class HudCanvasView extends View {
             if (item.type == HudElementType.NAV_COMBINED) {
                 bounds = maneuverCardDrawBounds(item, bounds, geometry);
             }
+            // The pinned card must never obstruct its own handoff, including nested artwork.
+            // Backdrops clip the map out; only actual foreground draw paths register footprints.
+            drawingOwnManeuverCard = item.type == HudElementType.NAV_COMBINED;
             drawElement(canvas, item, bounds, geometry.scale, geometry);
+            drawingOwnManeuverCard = false;
             if ((item.type == HudElementType.TURN_SIGNALS
                     || item.type == HudElementType.TURN_SIGNAL_LEFT
                     || item.type == HudElementType.TURN_SIGNAL_RIGHT
@@ -344,6 +361,7 @@ public final class HudCanvasView extends View {
             android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
             driveModeBanner.draw(canvas, geometry.safeClip, data.driveModeNotificationText(),
                     metrics.density, metrics.scaledDensity);
+            if (config.globalBrightness > 0) driveModeBanner.collectProtectedBounds(protectedAreas);
         }
         if (layer >= 0) canvas.restoreToCount(layer);
         if (editor && config.showGrid) drawGrid(canvas, geometry);
@@ -352,6 +370,7 @@ public final class HudCanvasView extends View {
             if (selected != null) drawSelection(canvas, bounds(selected, geometry));
         }
         canvas.restoreToCount(safety);
+        protectedAreas.finish();
         if (animated || config.snowMode) scheduleAnimationWake();
         else cancelAnimationWake();
     }
@@ -377,7 +396,20 @@ public final class HudCanvasView extends View {
                         visibility, editor);
             } catch (Throwable ignored) { /* No diagnostic failure can affect selection. */ }
         }
+        if (visibility == Visibility.BLINK_OFF) protectBlinkOffBounds(item);
         return visibility == Visibility.ELIGIBLE;
+    }
+
+    /** A valid warning keeps its planned footprint during the invisible animation phase. */
+    private void protectBlinkOffBounds(HudElementConfig item) {
+        AutomationState automation = data.automation(item);
+        int color = warningColor(item, parseColor(automation.color,
+                config.syncElementColors ? config.globalTextColor : item.textColor, Color.WHITE));
+        int brightnessAlpha = Math.round(255f * item.brightness / 100f);
+        int alpha = Math.round(Color.alpha(color) * brightnessAlpha / 255f);
+        String value = data.textFor(item);
+        if (alpha > 0 && value != null && !value.trim().isEmpty())
+            protectDrawnBounds(bounds(item, geometry()));
     }
 
     /** Same ordered guards as shouldDraw; retain the first actual rejection without re-evaluation. */
@@ -506,12 +538,14 @@ public final class HudCanvasView extends View {
                 drawBitmap(canvas, data.media() == null ? null : data.media().artwork, bounds);
                 return;
             case MEDIA_VOLUME:
+                if (Color.alpha(textColor) > 0) protectDrawnBounds(bounds);
                 drawVolume(canvas, item, bounds, textColor, scale);
                 return;
             case NAV_MANEUVER_ARROW:
                 drawManeuver(canvas, item, bounds, textColor);
                 return;
             case NAV_LANES:
+                if (Color.alpha(textColor) > 0) protectDrawnBounds(bounds);
                 drawLanes(canvas, item, bounds, textColor);
                 return;
             case NAV_SPEED_LIMIT:
@@ -524,28 +558,18 @@ public final class HudCanvasView extends View {
                 drawTrafficJamForecast(canvas, item, bounds, textColor, scale);
                 return;
             case NAV_TRIP_PROGRESS:
+                protectDrawnBounds(bounds);
                 drawProgress(canvas, item, bounds, textColor, scale);
                 return;
             case NAV_JAM_PROGRESS:
+                protectDrawnBounds(bounds);
                 drawJamProgress(canvas, item, bounds, textColor, scale);
                 return;
             case NAV_ROUTE_GRAPHIC:
                 drawRouteGraphic(canvas, item, bounds);
                 return;
             case TURN_SIGNALS:
-                float side = Math.min(bounds.height(), bounds.width() / 2f);
-                float top = bounds.centerY() - side / 2f;
-                long now = SystemClock.uptimeMillis();
-                boolean blink = item.options.optBoolean("animated", true);
-                int frequency = item.options.optInt("blinkFrequencyMs", 500);
-                if (HudTurnSignals.visible(data.turnSignalActive(true), editor, blink, now, frequency)) {
-                    drawTurnSignalShape(canvas, new RectF(bounds.left, top,
-                            bounds.left + side, top + side), textColor, true);
-                }
-                if (HudTurnSignals.visible(data.turnSignalActive(false), editor, blink, now, frequency)) {
-                    drawTurnSignalShape(canvas, new RectF(bounds.right - side, top,
-                            bounds.right, top + side), textColor, false);
-                }
+                drawTurnSignals(canvas, item, bounds, textColor);
                 return;
             case TURN_SIGNAL_LEFT:
                 drawTurnSignal(canvas, item, bounds, textColor, true);
@@ -554,9 +578,11 @@ public final class HudCanvasView extends View {
                 drawTurnSignal(canvas, item, bounds, textColor, false);
                 return;
             case HIGH_BEAM:
+                if (Color.alpha(textColor) > 0) protectDrawnBounds(bounds);
                 drawHighBeam(canvas, bounds, textColor);
                 return;
             case AUTO_HOLD:
+                protectDrawnBounds(bounds);
                 drawAutoHold(canvas, bounds, textColor, scale);
                 return;
             case NAV_COMBINED:
@@ -654,6 +680,8 @@ public final class HudCanvasView extends View {
     private void drawManeuver(Canvas canvas, HudElementConfig item, RectF bounds, int color) {
         HudNavigationState nav = navigationFor(item);
         if (nav != null && nav.stockCard.enabled) {
+            if (Color.alpha(color) > 0 && commandCardRenderer().available(nav.stockCard))
+                protectDrawnBounds(bounds);
             commandCardRenderer().drawMain(canvas, nav.stockCard, bounds, Color.alpha(color));
             return;
         }
@@ -1113,11 +1141,13 @@ public final class HudCanvasView extends View {
             paint.clearShadowLayer();
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(withAlpha(card, alpha));
+            if (alpha > 0) protectDrawnBounds(bounds);
             canvas.drawRoundRect(bounds, radius, radius, paint);
             float borderWidth = Math.max(0f,
                     item.options.optInt("cardBorderWidthPx", 0) * scale);
             if (borderWidth > 0f) {
                 int border = optionColor(item, "cardBorderColor", 0x00000000);
+                if (Color.alpha(border) > 0 && item.brightness > 0) protectDrawnBounds(bounds);
                 RectF borderBounds = inset(bounds, borderWidth * .5f);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(borderWidth);
@@ -1335,11 +1365,13 @@ public final class HudCanvasView extends View {
         if (item.options.optBoolean("showCardBackground", true)) {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(withAlpha(card, cardAlpha));
+            if (cardAlpha > 0) protectDrawnBounds(bounds);
             canvas.drawRoundRect(bounds, radius, radius, paint);
             float borderWidth = Math.max(0f,
                     item.options.optInt("cardBorderWidthPx", 0) * scale);
             if (borderWidth > 0f) {
                 int border = optionColor(item, "cardBorderColor", 0x00000000);
+                if (Color.alpha(border) > 0 && item.brightness > 0) protectDrawnBounds(bounds);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(borderWidth);
                 paint.setColor(withAlpha(border, Math.round(
@@ -1360,6 +1392,7 @@ public final class HudCanvasView extends View {
         String arrival = nav == null ? (editor ? "20:29" : "") : nav.arrival;
         String duration = nav == null ? (editor ? "12 мин" : "") : nav.duration;
         if (!editor && (distance.isEmpty() || arrival.isEmpty() || duration.isEmpty())) return;
+        protectDrawnBounds(content);
 
         float barHeight = Math.min(content.height() * .28f, Math.max(2f,
                 item.options.optInt("progressBarHeightPx", 8) * scale));
@@ -1588,6 +1621,9 @@ public final class HudCanvasView extends View {
                 && current > limit + item.options.optInt("overspeedDelta", 10);
         boolean blinkOff = overspeed && item.options.optBoolean("overspeedBlink", true)
                 && (SystemClock.uptimeMillis() / 500L) % 2L == 0L;
+        // The sign's ring is opaque independently of text color. Its planned footprint also
+        // survives the blink-off phase after source/visibility guards have passed.
+        protectDrawnBounds(bounds);
         if (blinkOff) return;
         float radius = Math.min(bounds.width(), bounds.height()) * .43f;
         paint.setStyle(Paint.Style.FILL);
@@ -1606,6 +1642,7 @@ public final class HudCanvasView extends View {
     private void drawTrafficLights(Canvas canvas, HudElementConfig item, RectF bounds,
                                    int fallbackColor, float scale) {
         if (!dezz.status.widget.adb.AdbLocalActions.trafficLightsEnabled) return;
+        protectDrawnBounds(bounds);
         HudNavigationState nav = data.navigation();
         List<HudNavigationState.TrafficLight> lights =
                 nav == null ? Collections.emptyList() : nav.trafficLights;
@@ -1808,6 +1845,7 @@ public final class HudCanvasView extends View {
         if (nav == null || nav.trafficRuns.isEmpty()) return;
         int maximum = nav.trafficRuns.get(nav.trafficRuns.size() - 1).to;
         if (maximum <= 0) return;
+        protectDrawnBounds(bounds);
         float stroke = Math.max(4f, Math.min(bounds.width(), bounds.height()) * .11f);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(stroke);
@@ -1833,8 +1871,29 @@ public final class HudCanvasView extends View {
         return item == null ? fallback : optionColor(item, key, fallback);
     }
 
+    private void drawTurnSignals(Canvas canvas, HudElementConfig item, RectF bounds, int color) {
+        float side = Math.min(bounds.height(), bounds.width() / 2f);
+        float top = bounds.centerY() - side / 2f;
+        long now = SystemClock.uptimeMillis();
+        boolean blink = item.options.optBoolean("animated", true);
+        int frequency = item.options.optInt("blinkFrequencyMs", 500);
+        boolean leftActive = data.turnSignalActive(true), rightActive = data.turnSignalActive(false);
+        RectF left = new RectF(bounds.left, top, bounds.left + side, top + side);
+        RectF right = new RectF(bounds.right - side, top, bounds.right, top + side);
+        if (leftActive && Color.alpha(color) > 0) protectDrawnBounds(left);
+        if (rightActive && Color.alpha(color) > 0) protectDrawnBounds(right);
+        if (HudTurnSignals.visible(leftActive, editor, blink, now, frequency))
+            drawTurnSignalShape(canvas, left, color, true);
+        if (HudTurnSignals.visible(rightActive, editor, blink, now, frequency))
+            drawTurnSignalShape(canvas, right, color, false);
+    }
+
     private void drawTurnSignal(Canvas canvas, HudElementConfig item, RectF bounds,
                                 int color, boolean left) {
+        // Inactive standalone arrows still paint their configured dim state unless the earlier
+        // visibility guard hides them. Active arrows reserve the same bounds across blink phases.
+        if (Color.alpha(data.active(item) ? color : withAlpha(color, 65)) > 0)
+            protectDrawnBounds(bounds);
         if (!data.active(item)) {
             paint.setColor(withAlpha(color, 65));
         } else if (item.options.optBoolean("animated", true)) {
@@ -1901,6 +1960,8 @@ public final class HudCanvasView extends View {
 
     private void drawText(Canvas canvas, HudElementConfig item, String value, RectF bounds,
                           int color, float scale) {
+        if (value != null && !value.trim().isEmpty() && Color.alpha(color) > 0)
+            protectDrawnBounds(bounds);
         float size = Math.max(8f, item.fontSizeSp * scale);
         Layout.Alignment alignment = "LEFT".equals(item.alignment)
                 ? Layout.Alignment.ALIGN_NORMAL : "RIGHT".equals(item.alignment)
@@ -2054,6 +2115,7 @@ public final class HudCanvasView extends View {
         if (bitmap == null || bitmap.isRecycled()) return;
         Rect source = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
         RectF target = fitCenter(source.width(), source.height(), bounds);
+        protectDrawnBounds(target);
         paint.setAlpha(255);
         paint.setFilterBitmap(true);
         canvas.drawBitmap(bitmap, source, target, paint);

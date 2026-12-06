@@ -65,6 +65,8 @@ public class MapVisibilityReplay {
   TextureView mapTexture=new TextureView(); Surface leasedSurface=new Surface();
   SurfaceTexture leasedTexture=mapTexture.surface; Object activeMap=new Object();
   long firstFrameWaitStarted; boolean awaitingFirstMapFrame=true; float desiredMapAlpha=.72f;
+  int geometryInvalidations;
+  void invalidateCanvasGeometry(){geometryInvalidations++;}
   void tracePresentation(){}
   HUD_METHODS
  }
@@ -77,6 +79,8 @@ public class MapVisibilityReplay {
   Object coldLeaseRetry=new Object();
   void removeCallbacks(Object callback){}
   void logColdWait(String reason){}
+  int geometryInvalidations;
+  void invalidateProtectedGeometry(){geometryInvalidations++;}
   void tracePresentation(){}
   CLUSTER_METHODS
  }
@@ -107,6 +111,7 @@ public class MapVisibilityReplay {
   c.onSurfaceTextureUpdated(c.mapTexture.surface);
   check(!h.awaitingFirstMapFrame && h.mapTexture.alpha==.72f);
   check(!c.awaitingFirstMapFrame && c.mapView.alpha==.43f);
+  check(h.geometryInvalidations==1 && c.geometryInvalidations==1);
  }
  static void staleAndRevokedSurfacesCannotRevealReplacement(){
   Hud h=new Hud();Cluster c=new Cluster();SurfaceTexture stale=new SurfaceTexture();
@@ -123,6 +128,7 @@ public class MapVisibilityReplay {
   check(h.mapTexture.alpha==.72f && c.mapView.alpha==0);
   for(int i=0;i<100;i++)h.onSurfaceTextureUpdated(h.leasedTexture);
   check(h.mapTexture.alpha==.72f && h.mapTexture.writes==1);
+  check(h.geometryInvalidations==1);
   c.onSurfaceTextureUpdated(c.mapTexture.surface);check(c.mapView.alpha==.43f);
  }
  static void recreateRequiresCurrentUpdateButNeverTileCompletion(){

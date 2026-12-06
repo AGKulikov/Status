@@ -23,6 +23,7 @@ final class SprutTransportTrace {
     private final Supplier<RecordingState> recordingState;
     private final Supplier<String> network;
     private final Consumer<String> sink;
+    private Consumer<Runnable> observationScope = Runnable::run;
     private long started = -1, lastDnsEnd = -1, dnsContinuation = -1;
     private int dnsAttempts, events, samples, suppressed, failures;
     private boolean terminal;
@@ -37,6 +38,9 @@ final class SprutTransportTrace {
         this.network = network;
         this.sink = sink;
     }
+
+    /** Installed before connect; the scope classifies diagnostics without controlling transport. */
+    synchronized void setObservationScope(Consumer<Runnable> scope) { observationScope = scope; }
 
     synchronized void enqueued() {
         // Preserve the attempt origin even if opt-in changes while this connection is pending.
@@ -138,11 +142,12 @@ final class SprutTransportTrace {
                 networkMetadata = ", network_state=not_sampled_budget";
             }
             events++;
-            sink.accept("scope=transport, generation=" + generation + ", connection_id=" + connection
+            String message = "scope=transport, generation=" + generation + ", connection_id=" + connection
                     + ", stage=" + stage + ", elapsed_ms=" + (started < 0 ? -1 : Math.max(0, now - started))
                     + ", recording_state=" + (state == RecordingState.PENDING ? "pending" : "enabled")
                     + ", suppressed=" + suppressed + ", diagnostic_failures=" + failures
-                    + (details.isEmpty() ? "" : ", " + details) + networkMetadata);
+                    + (details.isEmpty() ? "" : ", " + details) + networkMetadata;
+            observationScope.accept(() -> sink.accept(message));
         } catch (Throwable ignored) { failures++; }
     }
 

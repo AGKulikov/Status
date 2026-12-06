@@ -170,7 +170,7 @@ STUBS.update({
     "androidx/core/content/ContextCompat.java":"package androidx.core.content;import android.content.*;public class ContextCompat{public static int RECEIVER_NOT_EXPORTED=1;public static void registerReceiver(Context c,BroadcastReceiver b,IntentFilter f,int flag){}}",
     "dezz/status/widget/AppProcessPolicy.java":"package dezz.status.widget;public class AppProcessPolicy{public static boolean isHudProcess(){return false;}}",
     "dezz/status/widget/diagnostics/MainThreadWatchdog.java":"package dezz.status.widget.diagnostics;public class MainThreadWatchdog{public static void setEnabled(boolean b){}}",
-    "dezz/status/widget/diagnostics/CausalDiagnostics.java":'package dezz.status.widget.diagnostics;public class CausalDiagnostics{public static void debugChanged(boolean b){}public static void journalEvent(String a,String b){}public static String session(){return "fixture";}public static String snapshot(){return "sample";}}',
+    "dezz/status/widget/diagnostics/CausalDiagnostics.java":'package dezz.status.widget.diagnostics;public class CausalDiagnostics{public static void debugChanged(boolean b){}public static boolean journalEvent(String a,String b){return true;}public static boolean observationScopeCurrent(String a){return true;}public static String session(){return "fixture";}public static String snapshot(){return "sample";}}',
 })
 
 

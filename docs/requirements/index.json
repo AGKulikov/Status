@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "03a77e7b88e37ebb626fa8ac963f26bc79c974cb244b1f6e7eb5327e3db0122a",
+  "ledger_sha256": "9680a90be647cd7ba73eeabb5720f6eaa593f21715f3561719bf091aedf4a042",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5058,9 +5058,19 @@
     {
       "key": "S321",
       "start": 7139,
-      "end": 7163,
+      "end": 7164,
       "level": 2,
       "title": "05.12.2026 — итог выпуска 3.7.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S322",
+      "start": 7165,
+      "end": 7220,
+      "level": 2,
+      "title": "06.12.2026 — технический scope кандидата 3.7.1",
       "parents": [
         "S000"
       ]

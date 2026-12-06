@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import dezz.status.widget.diagnostics.DiagnosticJournal;
+import dezz.status.widget.diagnostics.CausalDiagnostics;
 import okhttp3.Dns;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -70,6 +71,7 @@ public final class SprutHubRpcClient implements Closeable {
 
     private final OkHttpClient http;
     private final SprutTransportTrace transportTrace;
+    @Nullable private final CausalDiagnostics.ObservationOwner diagnosticOwner;
     private final SprutDnsRecovery dnsRecovery;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
@@ -123,6 +125,12 @@ public final class SprutHubRpcClient implements Closeable {
                      @NonNull Listener listener, @NonNull SprutTransportTrace transportTrace,
                      @NonNull SprutDnsRecovery dnsRecovery, @NonNull Dns resolver) {
         this.transportTrace = transportTrace;
+        CausalDiagnostics.ObservationOwner owner = null;
+        try {
+            owner = CausalDiagnostics.observationOwner("spruthub.session");
+            transportTrace.setObservationScope(owner::run);
+        } catch (Throwable unavailable) { /* Diagnostics must never prevent a connection. */ }
+        this.diagnosticOwner = owner;
         this.dnsRecovery = dnsRecovery;
         this.url = normalizeUrl(url);
         diagnosticEndpoint = diagnosticEndpoint(this.url);
@@ -152,6 +160,7 @@ public final class SprutHubRpcClient implements Closeable {
             Request request = buildWebSocketRequest(url, envelopeMode);
             DiagnosticJournal.info("spruthub.transport",
                     "opening " + diagnosticEndpoint + "; mode=" + envelopeMode);
+            diagnosticOwnership(true, "");
             transportTrace.enqueued();
             socket = http.newWebSocket(request, new SocketListener());
         }
@@ -175,6 +184,7 @@ public final class SprutHubRpcClient implements Closeable {
             abandoned = socket;
             stopped = true;
             socket = null; // Fence a late onOpen/onFailure before relinquishing this lock.
+            diagnosticOwnership(false, "dns_retired");
         }
         try {
             abandoned.cancel();
@@ -337,6 +347,7 @@ public final class SprutHubRpcClient implements Closeable {
             active = socket;
             socket = null;
             open = false;
+            diagnosticOwnership(false, "disconnected");
         }
         if (active != null) active.close(1000, "reconnect");
         failPending(new IOException("Sprut.hub socket closed"));
@@ -351,9 +362,34 @@ public final class SprutHubRpcClient implements Closeable {
             active = socket;
             socket = null;
             open = false;
+            diagnosticOwnership(false, "closed");
         }
         if (active != null) active.close(1000, "closed");
         closeResources();
+    }
+
+    /** Capture this client's lease when registering a future, not when that future completes. */
+    java.util.function.Consumer<String> diagnosticSink() {
+        return diagnosticSink(DiagnosticJournal.Level.INFO);
+    }
+
+    java.util.function.Consumer<String> diagnosticSink(DiagnosticJournal.Level level) {
+        final CausalDiagnostics.ObservationOwner owner = diagnosticOwner;
+        return message -> {
+            try {
+                Runnable emit = () -> DiagnosticJournal.record(level, "spruthub.session", message);
+                if (owner == null) emit.run();
+                else owner.run(emit);
+            } catch (Throwable unavailable) { /* Observation cannot change authentication/catalog results. */ }
+        };
+    }
+
+    private void diagnosticOwnership(boolean active, String outcome) {
+        try {
+            if (diagnosticOwner == null) return;
+            if (active) diagnosticOwner.activate();
+            else diagnosticOwner.retire("scope=transport, stage=" + outcome);
+        } catch (Throwable unavailable) { /* Observation cannot change socket ownership. */ }
     }
 
     private void closeResources() {
