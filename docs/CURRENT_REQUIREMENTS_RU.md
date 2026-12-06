@@ -331,3 +331,13 @@ PASS.3.7.2 опубликована в19:46МСК, заменила371 в public
 Повторный372 anonymous readback19:50:30МСК и public inventory PASS: обеAPK/
 подписи/версии/updater46/18 и source archive exact tree.
 [Итоговые доказательства](releases/3.7.2/provenance.json); FIELD остаётся OPEN.
+
+
+## 06.12.2026 — FIELD 3.7.2: частичное подтверждение
+
+[Разбор](diagnostics/PRIMARY_CARD_FIELD_3_7_2_2026_12_06_RU.md): destination-hide
+не наблюдается, основной HUD ACCEPTED/SUBMITTED при map readiness; source gaps
+после reset около40/86с и собственные потери map proof остаются. Физическое
+сравнение с основным Navigator UNKNOWN, cluster draw/30мин OPEN. FIELD PARTIAL;
+SOURCE/TEST/APK/PUBLISH выпущенной372 не изменены, нового кода/настроек/APK нет.
+[Checkpoint](tasks/2026-12-06-field-372-review.md) сохраняет границы и следующий шаг.

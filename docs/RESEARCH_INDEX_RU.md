@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [06.12.2026 — FIELD3.7.2: постоянная основная карточка и оставшиеся source gaps](diagnostics/PRIMARY_CARD_FIELD_3_7_2_2026_12_06_RU.md): destination-hide в текущем сеансе не наблюдается; после route reset ожидания около 40/86 с, собственные потери map proof и физическое сравнение OPEN. [Checkpoint](tasks/2026-12-06-field-372-review.md); runtime/APK прежние, FIELD PARTIAL.
+
 - [05.12.2026 — причины задержек и исправления 3.7.0](diagnostics/STARTUP_FIXES_3_7_0_2026_12_05_RU.md): повторный ANCS cooldown, lazy Music lookup, приоритет Sprut KDF и измерение Nav; [выпуск проверен](releases/3.7.0/README_RU.md), FIELD ускорения открыт.
 
 - [05.12.2026 — FIELD3.6.9](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md): warmANCS безreboot,2coldONLINE Music,3SprutONLINE, Navformat2 принят; recoveryветки не испытаны, coldstartup~17с.

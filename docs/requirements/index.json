@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f396b465caab5b2a843037c296fbbc87a01a7a17ba617ae620225423c3e145fa",
+  "ledger_sha256": "6c8ac0818b07160ffbf50c546b8d9b75308ba3d45e08811c5d47a0204f693d0b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5098,9 +5098,19 @@
     {
       "key": "S325",
       "start": 7337,
-      "end": 7375,
+      "end": 7377,
       "level": 2,
       "title": "06.12.2026 — итог SOURCE/TEST/APK/PUBLISH 3.7.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S326",
+      "start": 7378,
+      "end": 7394,
+      "level": 2,
+      "title": "06.12.2026 — FIELD 3.7.2: основной HUD принят, source gaps открыты",
       "parents": [
         "S000"
       ]

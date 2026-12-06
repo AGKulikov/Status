@@ -7373,3 +7373,22 @@ Public inventory372:14assets/13SHA256SUMS; source archive
 скачанные APK, точные hashes/sizes/versions, cert/API28/v2/v3 и updater46/18.
 [Final provenance](docs/releases/3.7.2/provenance.json) связывает public source,
 CI, signed pair, publisher, independent readback и inventory; FIELD остаётся OPEN.
+
+
+## 06.12.2026 — FIELD 3.7.2: основной HUD принят, source gaps открыты
+
+[Отчёт](docs/diagnostics/PRIMARY_CARD_FIELD_3_7_2_2026_12_06_RU.md) и
+[checkpoint](docs/tasks/2026-12-06-field-372-review.md) уточняют CARD-017/018/019/020/026,
+MAP-033/054, NAV-019/020/021, NATRO-031, DIAG и связанные GATE-058/060.
+Новых ID, замены политики и runtime/settings/APK нет; прежний выпуск372 сохранён.
+В текущем сеансе нет destination/source-hidden, HUD принимает и подаёт карточку
+при изменениях map readiness. После route reset остаются source gaps около40/86с;
+собственные потери proof у поворотной карточки и cluster physical draw OPEN.
+Пользователь не отслеживал состояние карточки основного Navigator в этот момент:
+сравнение UNKNOWN. Event-only повторное получение full command и primary proof
+требуют дальнейшей проверки; потеря callback как причина не доказана. Старый
+манёвр через reset не сохраняется. FIELD PARTIAL; физические/30мин gates OPEN.
+Warm Navigator/Sprut и применение app mask наблюдаются; новой crash/ANR нет в
+сохранённых данных. ANCS не READY, текущий Music mode неизвестен. Старые сеансы
+отделены; частные журналы/provenance не публикуются. Это результат исследования,
+а не аппаратная приёмка, исправление или новый выпуск.
