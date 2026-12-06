@@ -7332,3 +7332,44 @@ Readiness cycles и actual paint masks проверяются раздельны
 непустой видимой road row: один unitColor при скрытой/пустой дороге не создаёт
 фантомный obstacle. Целевой набор F5 остаётся18PASS. Полный TEST/APK/PUBLISH372
 и FIELD OPEN; новых требований и ослабления source/visibility guards нет.
+
+
+## 06.12.2026 — итог SOURCE/TEST/APK/PUBLISH 3.7.2
+
+Результат выполнения существующей поправки CARD-026 и её CARD/MAP/REL/BASE/SETUI
+зависимостей; новых canonical ID и отмен source/epoch/identity/ресурсов нет.
+Public source dfc94a7b4da30d9a8e5d2dec2ddf6763c261767c, tree
+e48c640589af5ff030f76162c4439e159bcb1612 точно совпал с reviewed local c46fdbd.
+SOURCE PASS. [Протокол](docs/releases/3.7.2/README_RU.md),
+[checkpoint](docs/tasks/2026-12-06-primary-card-persistent-372.md),
+[пообластная матрица](docs/releases/3.7.2/acceptance-summary.md).
+
+TEST PASS: CI47673337191/attempt1 на exact public tree,2818Android/532XML
+и454Python,0failures/errors/skips. Проверены CI archive hashes и11actual unsigned
+DEX pair checks; candidate явно требует Navigator372/code739564649. Прежние
+частичные core16/F5 18/Android10+7+69 не суммируются с полными тестами.
+APK PASS: подписанная пара независимо проверена. Natro SHA256
+245a5927c2ebff5adaaa49b96c7952ed4cc38e58b4961e8d9e4566b7b754ad04,
+Navigator SHA256 e57c3c00cd349bda4f6ed1d7fa0acab5b4dff5d81fa4f0270896ff7aab83a0eb.
+Package/version,88+102labels, SDK/permissions, один прежний signer, v2/v3/API28/
+zipalign16KiB, embedded source dfc94a7b/CI payload/native boundary и11signed DEX
+pair checks PASS. Publisher47674797134 SUCCESS, release471357100/source dfc94a7b
+опубликован06.12.2026 в19:46МСК. Анонимный readback подтвердил обе APK hashes/sizes/
+cert/API28/v2/v3; updater выбрал Natro372 среди46 и Navigator372 среди18 manifests.
+PUBLISH PASS:372 заменил371 в public latest. FIELD OPEN.
+
+Основная карточка сохраняется при map readiness и legacy destination flags,
+если source актуален и элемент включён. Painted card areas обоих экранов
+защищены; current metrics заменяют handoff future guard, прозрачные поля не
+блокируют карту. Source/owner loss, длительная стабильность, реальные pixels/
+метры, установка и full backup/restore не объявлены принятыми.
+
+Public inventory372:14assets/13SHA256SUMS; source archive
+3e6ccf666648637beda2611c29e5f48c9f4530d3e3aad7165f1f740354d1582d,50589285bytes,
+все4954file blobs/modes совпали с exact tree e48c640. Неизменяемые release assets
+сохранены; source/CI/publisher имеют отдельные идентичности в протоколе.
+
+Повторный независимый anonymous download372 в19:50:30МСК подтвердил фактически
+скачанные APK, точные hashes/sizes/versions, cert/API28/v2/v3 и updater46/18.
+[Final provenance](docs/releases/3.7.2/provenance.json) связывает public source,
+CI, signed pair, publisher, independent readback и inventory; FIELD остаётся OPEN.

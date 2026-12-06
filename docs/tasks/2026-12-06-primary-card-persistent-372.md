@@ -3,14 +3,16 @@
 06.12.2026. Ветка `release/natro-3.7.2` от
 `cff90e78a37c6290159e6168b11e3979a8f23be9`; remote `release/natro-3.7.1`
 сверен с этой базой. Проверенный runtime предыдущей пары — e2e830aa.
-Последний опубликованный комплект — [3.7.1](../releases/3.7.1/README_RU.md).
-Кандидат: Natro3.7.2/code208021405 и Navigator30.3.0 Natro3.7.2/code739564649.
+Опубликована3.7.2; предыдущая [3.7.1](../releases/3.7.1/README_RU.md) сохранена.
+Состав: Natro3.7.2/code208021405 и Navigator30.3.0 Natro3.7.2/code739564649.
 Music8, Helper71 и HUD Speed Bridge не меняются.
 
 Прямое решение пользователя записано в реестр до production изменений.
-SOURCE реализован локально, независимый итоговый review PASS; commit/tree
-ещё ожидаются. Полный TEST/APK/PUBLISH372 OPEN, FIELD OPEN.
-[Протокол кандидата](../releases/3.7.2/README_RU.md). Прежние успешные проверки371
+SOURCE опубликован, TEST PASS: public commit
+`dfc94a7b4da30d9a8e5d2dec2ddf6763c261767c`, tree
+`e48c640589af5ff030f76162c4439e159bcb1612`; CI47673337191/attempt1 SUCCESS,
+2818Android/532XML и454Python,0failures/errors/skips. APK/PUBLISH PASS; FIELD OPEN.
+[Протокол выпуска](../releases/3.7.2/README_RU.md). Прежние успешные проверки371
 не считаются проверками372 и не закрывают новое требование.
 
 ## Прочитанное и граница изменения
@@ -62,10 +64,10 @@ ready/unready: основная карточка не схлопывается �
 
 | Уровень | Статус / следующий шаг |
 |---|---|
-| SOURCE | Producer/parser и protected areas реализованы локально, независимый cross-review PASS; exact source commit/tree ожидаются |
-| TEST | Targeted PASS: core Python16, F5 Python18, Android StockCard10/Diagnostics7/Backup69. Полный372 CI OPEN; частичные наборы не суммируются |
-| APK | OPEN: фактические версии, package/label, stable signer/API28/v2/v3/zipalign, payload/native boundary и совместимость пары |
-| PUBLISH | OPEN: опубликованный exact source, CI artifacts, signed release и independent public readback |
+| SOURCE | PASS: independent review и public dfc94a7b/e48c640, exact remote tree проверен |
+| TEST | PASS: CI47673337191,2818Android/532XML и454Python,0failures/errors/skips; частичные наборы ниже не суммируются |
+| APK | PASS: actual package/version/88+102labels, stable signer/API28/v2/v3/zipalign, embedded source, CI payload/native boundary и11signed pair checks |
+| PUBLISH | PASS: source dfc94a7b, publisher47674797134 SUCCESS, анонимный public readback exact APK/updater |
 | FIELD | OPEN: постоянство основной карточки, актуальные метры, геометрия обеих карт,30мин стабильности, установка и физический backup/restore |
 
 Новая политика снимает только подавление по готовности map card. Потеря источника
@@ -75,7 +77,7 @@ ready/unready: основная карточка не схлопывается �
 scope не заявляется.
 
 
-## Промежуточные целевые проверки перед source commit
+## История промежуточных целевых проверок перед source commit
 
 Producer/parser:16 Python PASS; StockManeuverCardState10 и диагностика7 Android
 PASS. Проверяются циклы готовности, legacy destination flags и сохранение source/
@@ -86,3 +88,24 @@ blink1, composition4, visibility recovery7, cold lease5. Paint replay удерж
 Backup69 Android PASS с compatibility ceiling405. Новые persistent prefs/roots/
 defaults не добавлены. Полный exact-source CI, actual APK/signing/public readback
 и FIELD остаются OPEN. Final source review PASS; runtime commit/tree ещё не присвоены.
+
+
+## SOURCE и полный TEST — 06.12.2026
+
+Public dfc94a7b/tree e48c640 точно совпал с local frozen c46fdbd.
+CI47673337191/attempt1 SUCCESS; [проверенный отчёт](../releases/3.7.2/independent-ci-artifact-review.json)
+подтверждает2818Android/532XML и454Python,0failures/errors/skips,
+11unsigned actual DEX pair checks и explicit pairRequired для Navigator372.
+[Матрица по scope](../releases/3.7.2/acceptance-summary.md) закрывает SOURCE/TEST;
+подписанные APK и publisher/readback проверены отдельно; FIELD остаётся OPEN.
+
+APK372 PASS: [независимый report](../releases/3.7.2/independent-apk-verification.json)
+подтверждает Natro245a5927…ad04 и Navigator e57c3c00…a0eb, прежний cert/API28/v2/v3/
+zipalign, labels/SDK/permissions, exact embedded source/CI payload/native boundary
+и11real DEX checks пары. Publisher47674797134/readback PASS; физическая установка FIELD OPEN.
+
+Повторный [independent anonymous readback](../releases/3.7.2/independent-public-channel-verification.json)
+в19:50:30МСК подтвердил actual APK hashes/sizes/versions/cert/API28/v2/v3,
+latest/source tag и updater46/18. [Public inventory](../releases/3.7.2/independent-public-inventory-verification.json)
+сверил14assets/13checksums и все4954 source file blobs/modes с tree e48c640.
+SOURCE/TEST/APK/PUBLISH PASS; аппаратный FIELD и физический restore OPEN.

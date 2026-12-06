@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "6ef83abec13f3f7deaff5a766befe5d71595fb6c14902d56e60dcb15ed1275a3",
+  "ledger_sha256": "f396b465caab5b2a843037c296fbbc87a01a7a17ba617ae620225423c3e145fa",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5088,9 +5088,19 @@
     {
       "key": "S324",
       "start": 7271,
-      "end": 7334,
+      "end": 7336,
       "level": 2,
       "title": "06.12.2026 — CARD-026: основная карточка остаётся при подсказке у поворота",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S325",
+      "start": 7337,
+      "end": 7375,
+      "level": 2,
+      "title": "06.12.2026 — итог SOURCE/TEST/APK/PUBLISH 3.7.2",
       "parents": [
         "S000"
       ]

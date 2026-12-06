@@ -5,46 +5,39 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.1 от06.12.2026**, Natro и Navigator30.3.0 Natro3.7.1.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.1) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.1) ·
-[Протокол](docs/releases/3.7.1/README_RU.md).
+**3.7.2 от 06.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.2.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.2) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.2) ·
+[Протокол](docs/releases/3.7.2/README_RU.md).
 
-Runtime `e2e830aafb97b7af17cec8dc6d91dfd7cca32296`, tree
-`f103d9de2eca0b5b78d61d5e4f428bcc955102aa`.
-[CI47663166309](https://github.com/AGKulikov/Status/actions/runs/47663166309):
-2816 Android / 452 Python,0failures/errors/skips; независимый пересчёт532 XML.
-[Publisher47665010593](https://github.com/AGKulikov/Status/actions/runs/47665010593)
-SUCCESS. Stable signer, v2/v3/exactAPI28/zipalign, package/version/SDK/permissions,
-CI payload/native boundary и11actual DEX composition checks PASS.
-[Анонимный public readback](docs/releases/3.7.1/publisher-public-channel-verification.json)
-подтвердил выбор updater, размеры/хэши и подпись обоих APK.
+Runtime `dfc94a7b4da30d9a8e5d2dec2ddf6763c261767c`, tree
+`e48c640589af5ff030f76162c4439e159bcb1612`.
+[CI47673337191](https://github.com/AGKulikov/Status/actions/runs/47673337191):
+2818 Android / 454 Python, 0 failures/errors/skips; пересчитаны 532 XML.
+[Publisher47674797134](https://github.com/AGKulikov/Status/actions/runs/47674797134)
+SUCCESS. Подпись/API28/v2/v3/zipalign, версии/пакеты/labels, embedded source,
+CI payload/native boundary и 11 actual DEX composition checks PASS.
+[Анонимный public readback](docs/releases/3.7.2/independent-public-channel-verification.json)
+подтвердил updater, хэши/размеры и подпись обоих APK.
 
-Синяя карточка обновляет native данные после распознавания текущего манёвра,
-не дожидаясь входа поворота в viewport назначения. Общий проход размещения
-учитывает видимые объекты, готовность загрузки и занятые виджетами области.
-Сохранены planned blink bounds, стабильное место показателей при handoff и
-пользовательская компоновка. Sprut отделяет поздние события прежнего соединения
-от текущей диагностической сводки. Для новых правил обновляются обе программы.
-Music8, Helper71 и HUD Speed Bridge не изменены.
+Основная синяя карточка остаётся на HUD и приборке при готовой подсказке
+у поворота, если данные актуальны и элемент включён. Подсказка у поворота
+показывается дополнительно, когда готова и помещается; размещение учитывает
+фактически рисуемую основную карточку. Свежесть/identity/epoch, штатные ресурсы,
+пользовательская геометрия и отключение сохраняются. Обновляются обе программы.
+Music 8, Helper 71 и HUD Speed Bridge не изменены.
 
-SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Реальные пиксели/метры, handoff,
-установка, длительная стабильность и полный backup/power-loss/restore требуют
-проверки на автомобиле. Устранение внутреннего startup Navigator около17с и
-сетевых задержек не заявляется; прежние отрицательные FIELD сохраняются.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Постоянство карточки и актуальные метры,
+физическая геометрия,30мин стабильности, установка и полный backup/restore
+требуют проверки на автомобиле. Самостоятельная потеря source/owner и устранение
+crash/ANR этим выпуском не объявляются закрытыми; прежние FIELD сохраняются.
 
 ## Рабочая ветка
 
-`release/natro-3.7.2` — кандидат постоянного показа основной карточки рядом с
-подсказкой у поворота и учёта её области при размещении карты.
-[Scope/критерии](docs/tasks/2026-12-06-primary-card-persistent-372.md) ·
-[Протокол кандидата](docs/releases/3.7.2/README_RU.md). SOURCE в работе;
-итоговый TEST/APK/PUBLISH372 и FIELD OPEN. Последний опубликованный выпуск3.7.1.
-
-`release/natro-3.7.1`; [scope и критерии](docs/tasks/2026-12-06-map-placement-fixes-371.md),
-[матрица приёмки](docs/releases/3.7.1/acceptance-summary.md).
-[Предыдущий комплект3.7.0](docs/releases/3.7.0/README_RU.md) и прежние результаты
-сохранены; документационные commits после runtime не меняют проверенные APK.
+`release/natro-3.7.2`; [scope и критерии](docs/tasks/2026-12-06-primary-card-persistent-372.md),
+[матрица приёмки](docs/releases/3.7.2/acceptance-summary.md).
+[Предыдущий комплект3.7.1](docs/releases/3.7.1/README_RU.md) и прежние результаты
+сохранены; docs commits после runtime не меняют проверенные APK.
 
 ## Состав проекта
 

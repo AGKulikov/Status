@@ -1,8 +1,8 @@
 # Действующие уточнения требований Natro
 
-Редакция06.12.2026. Опубликованы Natro/Navigator3.7.1; Music8/Helper71 прежние.
-Runtime e2e830aafb97b7af17cec8dc6d91dfd7cca32296. SOURCE/TEST/APK/PUBLISH PASS,
-CI2816Android/452Python,0failures/errors/skips; [протокол](releases/3.7.1/README_RU.md).
+Редакция06.12.2026. Опубликованы Natro/Navigator3.7.2; Music8/Helper71 прежние.
+Runtime dfc94a7b4da30d9a8e5d2dec2ddf6763c261767c. SOURCE/TEST/APK/PUBLISH PASS,
+CI2818Android/454Python,0failures/errors/skips; [протокол](releases/3.7.2/README_RU.md).
 Прежние FIELD отказы и исторические OPEN checkpoints ниже сохраняются;
 новый выпуск не означает аппаратной приёмки.449канонических требований.
 
@@ -17,12 +17,12 @@ CI2816Android/452Python,0failures/errors/skips; [протокол](releases/3.7.
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
 | Выпуск3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние guards сохраняются. | [Матрица](releases/3.7.1/acceptance-summary.md). SOURCE/TEST/APK PASS: public e2e830aa/tree f103d9d, CI2816/452 без ошибок/пропусков; stable signed pair проверена. Publisher47665010593/public readback PASS; FIELD OPEN |
-| Выпуск, REL-003/004/005/007/010 | Natro3.7.1/code208021404, Navigator3.7.1/code739564648; Music8/code24026529 иHelper71 unchanged. | SOURCE/TEST/APK/PUBLISH PASS; CI2816/452,0failures/errors/skips; publisher47665010593 ианонимный readback пары. [Протокол](releases/3.7.1/README_RU.md). FIELD OPEN |
+| Выпуск, REL-003/004/005/007/010 | Natro3.7.2/code208021405, Navigator3.7.2/code739564649; Music8/Helper71 unchanged. | SOURCE/TEST/APK/PUBLISH PASS; CI2818/454,0failures/errors/skips; publisher47674797134 и анонимный readback пары. [Протокол](releases/3.7.2/README_RU.md). FIELD OPEN |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Stable signer, exactAPI28/v2/v3/zipalign, labels/SDK/permissions иinstall-over metadata относительно370 PASS; фактические11DEX checks нового IPC bit17/message23. | [Прямые APK checks](releases/3.7.1/independent-apk-verification.json). Обновляются обе программы; physical install FIELD OPEN |
-| BASE-004/006 | Navigator packaging358, previous370; Music8 в371 не меняется. | Pinned SHA, exact source/ABI/native restoration [371](releases/3.7.1/README_RU.md); первоначальная3030/739564630 база прежняя |
-| CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [кандидат372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH OPEN, FIELD OPEN |
-| CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE IN PROGRESS, итоговый TEST/APK/PUBLISH и FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
+| Совместимость пары, REL-002/003/017 | Stable signer, exactAPI28/v2/v3/zipalign,88+102labels/SDK/permissions и install-over metadata относительно371 PASS;11actual DEX checks bit17/message23, explicit pairRequired=true. | [Прямые APK checks](releases/3.7.2/independent-apk-verification.json). Обновляются обе программы; physical install FIELD OPEN |
+| BASE-004/006 | Navigator packaging358, previous371; Music8 в372 не меняется. | Pinned SHA, exact source/ABI/native restoration [372](releases/3.7.2/README_RU.md); первоначальная3030/739564630 база прежняя |
+| CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [выпуск372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH PASS: public dfc94a7b, CI2818/454; FIELD OPEN |
+| CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
 | UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |
 | FILES-001…004 | Сохраняются менеджер, Диск и уточнения отбора «Недавних»19.11. Старые «полный CI/APK ожидаются» относятся к подготовке 3.4.0/3.5.0. | [3.4.0](releases/3.4.0/README_RU.md), [3.5.0](releases/3.5.0/README_RU.md); отсутствие полевой проверки логина/передачи/восстановления не закрыто |
@@ -34,7 +34,7 @@ CI2816Android/452Python,0failures/errors/skips; [протокол](releases/3.7.
 | ANCS-003/006/013/015, первый FIELD 3.6.2 | Новый 133 → три повтора прежнего объекта → delivery за 36,334 с. В предыдущем boot свежий CONNECTING ошибочно признан молчащим через 20 мс; action журнала неточен. | [Разбор 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md). Дефекты исправлены в опубликованной[3.6.3](releases/3.6.3/README_RU.md); последующий[FIELD3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md) сохраняет задержки и открытые GATE-061/096 |
 | CLUSTER / крылья, QNX | Сохранить отдельно исследовательские выводы, работу сборщика и физический результат на приборке. Старый успешный сбор не доказывает независимое скрытие крыльев. | [База знаний](../GEELY_KX11_KNOWLEDGE_RU.md), [индекс исследований](RESEARCH_INDEX_RU.md); аппаратные вопросы не закрывались этой ревизией |
 | DRIVE-001/002 | Круиз/лимитер остаются исследовательской задачей; неподтверждённые команды не становятся разрешёнными из-за возраста записи. | Постоянный критерий DRIVE-002 сохранён |
-| Backup / defaults | Выпуск371:335…403→404/same404, прежние effective/explicit/unknown сохраняются; новыхroots/settings/schema нет. | 68migrationtests PASS, inventory101 и3 изменённых storage owners reviewed. SOURCE/TEST/APK/PUBLISH371 PASS; full restore FIELD OPEN |
+| Backup / defaults | Выпуск372:335…404→405/same405, прежние effective/explicit/unknown сохраняются; новыхroots/settings/schema нет. | 69migrationtests PASS. SOURCE/TEST/APK/PUBLISH372 PASS; full restore FIELD OPEN |
 
 ## Что нельзя считать актуальным поручением
 
@@ -316,3 +316,18 @@ Backup69 PASS; полный exact-source CI/APK/PUBLISH и FIELD OPEN. Paint и 
 Итоговый независимый review372 producer/parser/F5 PASS; SOURCE реализован и
 готов к commit/tree. Полный TEST/APK/PUBLISH372 и FIELD OPEN; targeted counts
 выше не заменяют окончательный CI.
+
+
+## 06.12.2026 — SOURCE/TEST/APK/PUBLISH 3.7.2 подтверждены
+
+[Протокол372](releases/3.7.2/README_RU.md): SOURCE/TEST/APK/PUBLISH PASS, public
+dfc94a7b4da30d9a8e5d2dec2ddf6763c261767c/tree e48c640589af5ff030f76162c4439e159bcb1612.
+CI47673337191/attempt1 SUCCESS:2818Android/532XML и454Python,0failures/errors/skips.
+Прежние короткие372 SOURCE OPEN/IN PROGRESS относятся к подготовке до freeze и
+заменены этим результатом. APK PASS: exact signed pair независимым report
+подтверждена. Publisher47674797134 SUCCESS; анонимный readback обоих APK/updater
+PASS.3.7.2 опубликована в19:46МСК, заменила371 в public latest. FIELD и physical restore OPEN.
+
+Повторный372 anonymous readback19:50:30МСК и public inventory PASS: обеAPK/
+подписи/версии/updater46/18 и source archive exact tree.
+[Итоговые доказательства](releases/3.7.2/provenance.json); FIELD остаётся OPEN.
