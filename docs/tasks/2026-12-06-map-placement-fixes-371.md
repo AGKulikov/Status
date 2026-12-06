@@ -1,14 +1,17 @@
-# Кандидат 3.7.1: размещение карт и актуальность навигационных данных
+# 3.7.1: размещение карт и актуальность навигационных данных
 
 Технический checkpoint реализации от 06.12.2026. Ветка `release/natro-3.7.1`
 создана от опубликованной базы `792fa54ab92eb2b9f4f1f9acbda991d52c9f69a9`.
-Последний опубликованный комплект остаётся 3.7.0. Целевые версии:
+Опубликованный комплект3.7.1 заменил3.7.0; состав:
 Natro 3.7.1 / 208021404 и Navigator 30.3.0 Natro 3.7.1 / 739564648.
 Music 8, Helper 71 и HUD Speed Bridge в этот выпуск не изменяются.
 
-SOURCE реализован и frozen; commit/tree ещё не зафиксированы. TEST имеет частичные
-локальные результаты; APK, PUBLISH и FIELD OPEN. Итоговый commit/tree, полный
-прогон и проверки установочных файлов добавляются после фиксации исходников.
+Текущий итог06.12: SOURCE/TEST/APK/PUBLISH PASS. Public commit
+`e2e830aafb97b7af17cec8dc6d91dfd7cca32296`, tree
+`f103d9de2eca0b5b78d61d5e4f428bcc955102aa`; CI47663166309:2816Android/452Python,
+0failures/errors/skips. Publisher47665010593/анонимный readback PASS; FIELD OPEN.
+[Матрица закрытия каждого scope](../releases/3.7.1/acceptance-summary.md).
+Исторические промежуточные результаты ниже не являются текущим статусом.
 
 ## Область и обязательные требования
 
@@ -37,7 +40,7 @@ MAP/CARD/NAV/REL/BASE; requirements check: 24 модуля, 449 canonical rows P
 Задержка native startup, скорость на автомобиле и общая FIELD-приёмка не выводятся
 из локальной компиляции или synthetic replay.
 
-## Реализация и частичные доказательства
+## История реализации и промежуточных доказательств
 
 Primary root включён в порядок слоёв. Общий проход объединяет камеры, финиш,
 нативные события, fixed pins, retained live footprints, primary/lanes, live lights
@@ -114,7 +117,7 @@ admission, свежий emit того же живого клиента посл�
 прежние roots/форматы/defaults/restore и требует итогового inventory exact tree.
 Общий final TEST, APK/PUBLISH/FIELD и runtime commit/tree ещё OPEN.
 
-Актуально: SOURCE implemented/frozen, READY_FOR_COMMIT.
+На этапе подготовки: SOURCE implemented/frozen, READY_FOR_COMMIT.
 Окончательные commit/tree и полный TEST пока не зафиксированы.
 
 ## SOURCE freeze перед фиксацией commit
@@ -134,3 +137,25 @@ Sprut50/50 и peer review PASS; native API verifier32 declarations PASS на pin
 Navigator, включая WeakReference camera listener ABI. Наборы пересекаются с
 прежними прогонами и не складываются в итоговый счётчик. Final full TEST и exact
 commit/tree ещё ожидаются; APK/PUBLISH/FIELD OPEN.
+
+
+## Итог SOURCE / TEST / APK / PUBLISH — 06.12.2026
+
+Источник и требования выше сохранены без новых canonical ID.
+[Протокол](../releases/3.7.1/README_RU.md),
+[пообластная матрица](../releases/3.7.1/acceptance-summary.md),
+[CI review](../releases/3.7.1/independent-ci-artifact-review.json) и
+[прямые APK checks](../releases/3.7.1/independent-apk-verification.json)
+заменяют только подготовительные OPEN для SOURCE/TEST/APK/PUBLISH данной3.7.1.
+
+Public source e2e830aa/tree f103d9d совпадает с проверенным local7709e2e.
+CI47663166309 SUCCESS: Android2816/532XML и Python452,0failures/errors/skips.
+Предшествовавший Python443/1error из stale journal fixture сохранён в протоколе;
+исправление не ослабило assertions и не меняло production app/navigator.
+Signed Natro8813a882…eee4e и Navigator52d9be3f…01409 проверены независимыми
+инструментами: stable signer/API28/v2/v3/zipalign, package/version/SDK/permissions,
+CI payload, native boundary и11 actual DEX composition checks PASS.
+
+Publisher47665010593 SUCCESS; [анонимный readback](../releases/3.7.1/publisher-public-channel-verification.json)
+подтвердил latest/updater, обе APK/подписи/hashes. PUBLISH PASS. Физическая геометрия, handoff/native
+метры, стабильность, установка и full backup/restore остаются FIELD OPEN.

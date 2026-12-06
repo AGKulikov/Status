@@ -5,43 +5,40 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.0 от 05.12.2026**, Navigator 30.3.0 Natro 3.7.0 и Music 8.
-[Скачать комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.0) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.0) ·
-[Протокол](docs/releases/3.7.0/README_RU.md).
+**3.7.1 от06.12.2026**, Natro и Navigator30.3.0 Natro3.7.1.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.1) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.1) ·
+[Протокол](docs/releases/3.7.1/README_RU.md).
 
-Runtime `6f799e88de3f76c0784b44651eed49e029e97502`.
-[CI47509787384](https://github.com/AGKulikov/Status/actions/runs/47509787384):
-2808 Android / 396 Python, 0 failures/errors/skipped; root пересчитал 531 XML.
-[Publisher47511195606](https://github.com/AGKulikov/Status/actions/runs/47511195606)
-SUCCESS. Прежний один signer, v2/v3, exactAPI28, zipalign 16 KiB, package/version,
-SDK, разрешения, названия и metadata install-over относительно 369/Music7
-проверены на APK. Независимое скачивание из публичного канала также PASS.
-Helper 71 и HUD Speed Bridge прежние; физическая установка на KX11 проверяется отдельно.
+Runtime `e2e830aafb97b7af17cec8dc6d91dfd7cca32296`, tree
+`f103d9de2eca0b5b78d61d5e4f428bcc955102aa`.
+[CI47663166309](https://github.com/AGKulikov/Status/actions/runs/47663166309):
+2816 Android / 452 Python,0failures/errors/skips; независимый пересчёт532 XML.
+[Publisher47665010593](https://github.com/AGKulikov/Status/actions/runs/47665010593)
+SUCCESS. Stable signer, v2/v3/exactAPI28/zipalign, package/version/SDK/permissions,
+CI payload/native boundary и11actual DEX composition checks PASS.
+[Анонимный public readback](docs/releases/3.7.1/publisher-public-channel-verification.json)
+подтвердил выбор updater, размеры/хэши и подпись обоих APK.
 
-ANCS наследует остаток ещё закрытого окна Bluetooth той же установки/загрузки,
-вместо повторных 8 секунд. Музыка пропускает ненужные запросы сервисов и не
-начинает bind после deadline; прежние fallback, Wi-Fi, PLAY ownership и cold
-grace сохранены. Sprut получает обычный приоритет только на некэшированное
-вычисление ключа авторизации. Исправлена гонка общей папки пяти writers;
-startup история сохраняет четыре сессии максимум в восьми автоматических
-попытках. Navigator format3 добавляет CPU/queue/sampler измерения, сохраняя лимиты.
+Синяя карточка обновляет native данные после распознавания текущего манёвра,
+не дожидаясь входа поворота в viewport назначения. Общий проход размещения
+учитывает видимые объекты, готовность загрузки и занятые виджетами области.
+Сохранены planned blink bounds, стабильное место показателей при handoff и
+пользовательская компоновка. Sprut отделяет поздние события прежнего соединения
+от текущей диагностической сводки. Для новых правил обновляются обе программы.
+Music8, Helper71 и HUD Speed Bridge не изменены.
 
-[FIELD 3.6.9](docs/diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_9_2026_12_05_RU.md)
-подтвердил короткие успешные ANCS/Music/Sprut сеансы, но не испытал прежние
-recovery отказы. Устранение внутренней загрузки Навигатора около 17 секунд
-не подтверждено. Ускорение на автомобиле, активный маршрут/синяя табличка,
-длительная стабильность и полный backup/restore остаются FIELD OPEN.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Реальные пиксели/метры, handoff,
+установка, длительная стабильность и полный backup/power-loss/restore требуют
+проверки на автомобиле. Устранение внутреннего startup Navigator около17с и
+сетевых задержек не заявляется; прежние отрицательные FIELD сохраняются.
 
 ## Рабочая ветка
 
-`release/natro-3.7.1`; [состав кандидата](docs/tasks/2026-12-06-map-placement-fixes-371.md)
-и [технический протокол](docs/releases/3.7.1/README_RU.md). SOURCE реализован и frozen; итоговый commit/tree и общий TEST ещё ожидаются. Изменения охватывают
-размещение карт, свежесть native подсказки, composition IPC и текущую
-диагностическую сводку Sprut. Target Natro208021404 / Navigator739564648;
-Music8 и Helper71 без изменений. Новый APK/PUBLISH/FIELD ещё не подтверждены.
-Последний опубликованный комплект3.7.0 и его runtime6f799e88 остаются текущими.
-[Предыдущая 3.6.9](docs/releases/3.6.9/README_RU.md) и история CI сохранены.
+`release/natro-3.7.1`; [scope и критерии](docs/tasks/2026-12-06-map-placement-fixes-371.md),
+[матрица приёмки](docs/releases/3.7.1/acceptance-summary.md).
+[Предыдущий комплект3.7.0](docs/releases/3.7.0/README_RU.md) и прежние результаты
+сохранены; документационные commits после runtime не меняют проверенные APK.
 
 ## Состав проекта
 

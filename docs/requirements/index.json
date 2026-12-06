@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "9680a90be647cd7ba73eeabb5720f6eaa593f21715f3561719bf091aedf4a042",
+  "ledger_sha256": "89160322bc34dc2b74c776ddac76031446d94a69cde32bcef7524b3f1d91d21c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5068,9 +5068,19 @@
     {
       "key": "S322",
       "start": 7165,
-      "end": 7220,
+      "end": 7222,
       "level": 2,
       "title": "06.12.2026 — технический scope кандидата 3.7.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S323",
+      "start": 7223,
+      "end": 7268,
+      "level": 2,
+      "title": "06.12.2026 — итог source, CI, подписанной пары и публикации 3.7.1",
       "parents": [
         "S000"
       ]

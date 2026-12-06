@@ -1,8 +1,8 @@
 # Действующие уточнения требований Natro
 
-Редакция 06.12.2026. Опубликованы Natro/Navigator 3.7.0 и Music8,
-runtime6f799e88de3f76c0784b44651eed49e029e97502. SOURCE/TEST/APK/PUBLISH PASS,
-CI2808Android/396Python,0errors/skips; [протокол](releases/3.7.0/README_RU.md).
+Редакция06.12.2026. Опубликованы Natro/Navigator3.7.1; Music8/Helper71 прежние.
+Runtime e2e830aafb97b7af17cec8dc6d91dfd7cca32296. SOURCE/TEST/APK/PUBLISH PASS,
+CI2816Android/452Python,0failures/errors/skips; [протокол](releases/3.7.1/README_RU.md).
 Прежние FIELD отказы и исторические OPEN checkpoints ниже сохраняются;
 новый выпуск не означает аппаратной приёмки.449канонических требований.
 
@@ -16,11 +16,11 @@ CI2808Android/396Python,0errors/skips; [протокол](releases/3.7.0/README_
 
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
-| Кандидат3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; поздние retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние command guards сохраняются. | [Checkpoint](tasks/2026-12-06-map-placement-fixes-371.md). SOURCE implemented/frozen, commit pending; partial TEST PASS, общий прогон требует повтора. APK/PUBLISH/FIELD OPEN; опубликованная3.7.0 не заменена |
-| Выпуск, REL-003/004/005/007/010 | Natro3.7.0/code208021403, Navigator3.7.0/code739564647, Music8/code24026529. | SOURCE/TEST/APK/PUBLISH PASS; CI2808/396,0errors/skips; publisher47511195606, три updater readback. [Протокол](releases/3.7.0/README_RU.md). FIELD OPEN |
+| Выпуск3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние guards сохраняются. | [Матрица](releases/3.7.1/acceptance-summary.md). SOURCE/TEST/APK PASS: public e2e830aa/tree f103d9d, CI2816/452 без ошибок/пропусков; stable signed pair проверена. Publisher47665010593/public readback PASS; FIELD OPEN |
+| Выпуск, REL-003/004/005/007/010 | Natro3.7.1/code208021404, Navigator3.7.1/code739564648; Music8/code24026529 иHelper71 unchanged. | SOURCE/TEST/APK/PUBLISH PASS; CI2816/452,0failures/errors/skips; publisher47665010593 ианонимный readback пары. [Протокол](releases/3.7.1/README_RU.md). FIELD OPEN |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Stable signer, exactAPI28 подпись, SDK/permissions/labels и install-over metadata относительно369/Music7 PASS. | [Прямые APK checks](releases/3.7.0/independent-apk-verification.json). Physical install FIELD OPEN |
-| BASE-004/006 | Navigator packaging358, previous369; Music packaging4, previous7. | Pinned SHA, exact source/ABI/native restoration [370](releases/3.7.0/README_RU.md); первоначальная3030/739564630 база прежняя |
+| Совместимость пары, REL-002/003/017 | Stable signer, exactAPI28/v2/v3/zipalign, labels/SDK/permissions иinstall-over metadata относительно370 PASS; фактические11DEX checks нового IPC bit17/message23. | [Прямые APK checks](releases/3.7.1/independent-apk-verification.json). Обновляются обе программы; physical install FIELD OPEN |
+| BASE-004/006 | Navigator packaging358, previous370; Music8 в371 не меняется. | Pinned SHA, exact source/ABI/native restoration [371](releases/3.7.1/README_RU.md); первоначальная3030/739564630 база прежняя |
 | CARD-017/018/019/020, CARD-026 | Безусловное скрытие внешней карточки вслед за главным экраном заменено проверкой готовности подходящей замены отдельно на HUD/приборке. Соседние полосы не подтверждают готовность текущего манёвра. | [Разбор 24.11](NAVIGATOR_TURN_HANDOFF_2026_11_24_RU.md), [код](../navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java). FIELD HUD 26.11 выявил двойную подсказку. [Разбор](HUD_TURN_CARD_2026_11_26_RU.md) |
 | CARD-026, MAP-033/054 | Размеры и размещение учитывают целевой экран; обновление метров не отменяет текущую загрузку. Единственное резервное место для актуальных данных манёвра — существующая основная карточка. Нижний левый угол из реализации 3.5.6/3.5.7 исключён из требуемого поведения. | [PrimaryTurnPlacemark](../navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnPlacemark.java); пара 3.5.8 опубликована, реальная отрисовка требует FIELD |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
@@ -34,7 +34,7 @@ CI2808Android/396Python,0errors/skips; [протокол](releases/3.7.0/README_
 | ANCS-003/006/013/015, первый FIELD 3.6.2 | Новый 133 → три повтора прежнего объекта → delivery за 36,334 с. В предыдущем boot свежий CONNECTING ошибочно признан молчащим через 20 мс; action журнала неточен. | [Разбор 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md). Дефекты исправлены в опубликованной[3.6.3](releases/3.6.3/README_RU.md); последующий[FIELD3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md) сохраняет задержки и открытые GATE-061/096 |
 | CLUSTER / крылья, QNX | Сохранить отдельно исследовательские выводы, работу сборщика и физический результат на приборке. Старый успешный сбор не доказывает независимое скрытие крыльев. | [База знаний](../GEELY_KX11_KNOWLEDGE_RU.md), [индекс исследований](RESEARCH_INDEX_RU.md); аппаратные вопросы не закрывались этой ревизией |
 | DRIVE-001/002 | Круиз/лимитер остаются исследовательской задачей; неподтверждённые команды не становятся разрешёнными из-за возраста записи. | Постоянный критерий DRIVE-002 сохранён |
-| Backup / defaults | Defaults335…402→403, прежние effective/explicit/unknown сохраняются; новыхroots/settings/schema нет. | 67migrationtests PASS,101owner/10различных owners reviewed. Full restore FIELD OPEN |
+| Backup / defaults | Выпуск371:335…403→404/same404, прежние effective/explicit/unknown сохраняются; новыхroots/settings/schema нет. | 68migrationtests PASS, inventory101 и3 изменённых storage owners reviewed. SOURCE/TEST/APK/PUBLISH371 PASS; full restore FIELD OPEN |
 
 ## Что нельзя считать актуальным поручением
 
@@ -271,7 +271,7 @@ READY, максимум8automatic attempts, generation fence/privacy/partial fla
 Ускорение на KX11, внутренний Nav startup около17с, активная табличка и полный
 backup/restore остаются FIELD OPEN; новых canonical IDs и отмен требований нет.
 
-Актуальный SOURCE371 реализован, final F5 review/freeze pending. Sprut guard
+История подготовки371: SOURCE реализован, final F5 review/freeze тогда pending. Sprut guard
 прошёл независимый review и50/50 focused tests: captured owner всех связанных
 future sinks, сохранение late history и правильный opt-out/opt-in. Общий final
 TEST, точное дерево, APK/PUBLISH/FIELD ещё открыты; старые счётчики не суммируются.
@@ -281,3 +281,16 @@ geometry4 и Sprut50 PASS, native API32 declarations PASS. Planned blink bounds
 и stable pre/post-handoff metrics guard сохранены отдельно от фактической фазы
 рисования. SOURCE implemented/frozen, commit/tree и final full TEST ожидаются;
 частичные наборы не суммируются. APK/PUBLISH/FIELD OPEN.
+
+
+## 06.12.2026 — SOURCE/TEST/APK/PUBLISH 3.7.1 подтверждены
+
+[Протокол](releases/3.7.1/README_RU.md) и [матрица](releases/3.7.1/acceptance-summary.md):
+public runtime e2e830aa/tree f103d9d, CI47663166309 SUCCESS,
+2816Android/452Python без ошибок/пропусков. Подписанная пара проверена по прежнему
+cert, API28/v2/v3/zipalign, package/version/permissions/SDK, CI payload/native
+boundary и11 реальным DEX composition checks. Старые промежуточные OPEN/отказы
+подготовки371 выше сохранены как история и не заменяют этот итог.
+Publisher47665010593 SUCCESS; анонимное скачивание обоих APK и updater readback
+PASS.3.7.1 опубликована06.12 в18:11МСК, заменила370 в public latest. FIELD и
+физический backup/restore OPEN. Новых canonical ID нет.

@@ -7218,3 +7218,51 @@ native API32 declarations PASS, включая WeakReference listener lifecycle.
 SOURCE implemented/frozen, pending commit; final full TEST и точный commit/tree
 ещё не зафиксированы. Наборы пересекаются и не суммируются. Новых canonical ID
 нет; APK/PUBLISH/FIELD остаются OPEN, опубликованный комплект3.7.0 прежний.
+
+
+## 06.12.2026 — итог source, CI, подписанной пары и публикации 3.7.1
+
+Результат исполнения существующего scope MAP/CARD/NATRO-031/DIAG/REL/BASE/SETUI
+и GATE-019/020/026/058/060/063/099/109 из предыдущего раздела. Новых canonical ID,
+отмен критериев и новых автомобильных команд нет. Эта запись заменяет только
+подготовительные OPEN для SOURCE/TEST/APK/PUBLISH данной3.7.1; FIELD не закрывается.
+[Checkpoint](docs/tasks/2026-12-06-map-placement-fixes-371.md),
+[матрица по всем областям](docs/releases/3.7.1/acceptance-summary.md),
+[протокол и отчёты](docs/releases/3.7.1/README_RU.md).
+
+SOURCE опубликован: e2e830aafb97b7af17cec8dc6d91dfd7cca32296, tree
+f103d9de2eca0b5b78d61d5e4f428bcc955102aa, точно совпадающий с проверенным local7709e2e.
+CI47663166309/attempt1 SUCCESS: Android2816/532XML и Python452,
+0failures/errors/skips. Первые отказы устаревших assertions/fixtures сохранены
+в истории; проверки не ослаблены, targeted и полные наборы не суммируются.
+
+APK PASS: Natro3.7.1/code208021404 SHA8813a8824c308c934ec19968151fa78cb0548e34b61dcf1f720cc4349a0eee4e;
+Navigator30.3.0 Natro3.7.1/code739564648 SHA52d9be3f428bf813d0dad36017c1b8e0c8480a16fe995cceb3fa29b5b9b01409.
+Независимо подтверждены один прежний signer, v2/v3/exactAPI28/zipalign16KiB,
+package/version/SDK/permissions/install-over metadata, CI payload/native boundary
+и11 фактических DEX checks composition bit17/message23. Music8/Helper71/Bridge
+без изменений; для новых правил требуется обновление обеих программ пары.
+
+Сохранены MAP-040, fixed геоточки, independent HUD/cluster, original arrows,
+отсутствие дополнительной lower-left карточки и пользовательская компоновка.
+Native freshness не зависит от viewport после initial exact binding; собственный
+возраст/owner/epoch ресурса не продлевается повторной упаковкой. Stable future
+metrics и planned blink bounds не меняют фактический рисунок/фазу виджетов.
+Sprut late history отделена от current summary, RPC/TLS/crypto/retry прежние.
+Backup335…403→404 проверен68tests при прежних types/defaults/materialize/unknown;
+нового сохраняемого состояния нет, физический restore не доказан.
+
+Publisher47665010593 SUCCESS; анонимный public readback подтвердил exact APK
+hashes/sizes/signer, latest release471286271 и updater выбор Natro3.7.1 среди45
+иNavigator3.7.1 среди17 подходящих manifests. PUBLISH PASS; выпуск опубликован
+06.12.2026 в18:11МСК и заменил370 в public latest. FIELD OPEN:
+установка, реальные пиксели/метры/handoff, плотная карта, длительная стабильность,
+backup/power-loss. Устранение внутренних startup/network задержек не заявляется.
+
+Финальный независимый public download в18:15:40МСК повторно подтвердил обе APK,
+source tag, updater45/17, hashes/sizes и stableAPI28/v2/v3. Public inventory:
+14assets/13SHA256SUMS, все4931file blobs/modes source archive совпали с f103d9d.
+Отдельный aapt review подтвердил88Natro/102Navigator labels unchanged370.
+Отчёты включены в протокол371. Legacy report-only navigatorPairRequired=false
+не является runtime/updater контрактом совместимости; новыеfeatures требуют
+обе3.7.1 и проверены capability17 gate. Immutable release assets не переписаны.

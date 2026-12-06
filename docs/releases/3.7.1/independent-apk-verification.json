@@ -1,0 +1,94 @@
+{
+  "sourceCommit": "e2e830aafb97b7af17cec8dc6d91dfd7cca32296",
+  "sourceTree": "f103d9de2eca0b5b78d61d5e4f428bcc955102aa",
+  "ciRunId": "47663166309",
+  "checkedAtUtc": "2026-12-06T15:05:26.962998+00:00",
+  "method": "Independent direct tool invocation, pinned previous APKs, CRC/duplicate checks, signed versus CI payload equality, SDK/permission/version checks and actual update manifests",
+  "scriptSha256": "82c83c602e894963fa6a5d0c86031960632ff90522b7642895edc2b1c71cb170",
+  "apks": [
+    {
+      "file": "Natro-3.7.1-signed.apk",
+      "sha256": "8813a8824c308c934ec19968151fa78cb0548e34b61dcf1f720cc4349a0eee4e",
+      "size": 30665458,
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021404,
+      "versionName": "3.7.1",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 28,
+        "targetSdkVersion": 28
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 1519,
+      "previousSha256": "f2e1c25bc819aa73a56eac366473fd2695d40f57040868b7a5805b2219b06d2d"
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-3.7.1-signed.apk",
+      "sha256": "52d9be3f428bf813d0dad36017c1b8e0c8480a16fe995cceb3fa29b5b9b01409",
+      "size": 156456554,
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564648,
+      "versionName": "30.3.0 Natro 3.7.1",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 26,
+        "targetSdkVersion": 29
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 17227,
+      "previousSha256": "4a78c13a864b212c0c1befa1a9ed4077b90390bee674f5e0e17afd552a2135ae",
+      "changedFromPrevious": [
+        "AndroidManifest.xml",
+        "classes19.dex"
+      ]
+    }
+  ],
+  "protectedAreasPair": {
+    "schema": 1,
+    "capabilityBit": 17,
+    "capabilityValue": 131072,
+    "message": 23,
+    "natroSha256": "8813a8824c308c934ec19968151fa78cb0548e34b61dcf1f720cc4349a0eee4e",
+    "navigatorSha256": "52d9be3f428bf813d0dad36017c1b8e0c8480a16fe995cceb3fa29b5b9b01409",
+    "checks": {
+      "natroContractFields": true,
+      "natroCapabilityGate": true,
+      "natroMessageSend": true,
+      "natroGeometryKeys": true,
+      "natroPublicationPath": true,
+      "natroDrawCollectors": true,
+      "navigatorContractFields": true,
+      "navigatorCapabilityAdvertisement": true,
+      "navigatorMessageDispatch": true,
+      "navigatorGeometryApply": true,
+      "navigatorCoordinatorReserve": true
+    },
+    "verifiedPaths": [
+      "HudCanvasView.onDraw -> MapProtectedAreasCollector.begin/finish",
+      "InstrumentClusterView.onDraw -> MapProtectedAreasCollector.begin/finish",
+      "HudCompositeView -> MapProtectedAreasPublisher.publish",
+      "InstrumentPanelView -> MapProtectedAreasPublisher.publish",
+      "MapProtectedAreasPublisher.publish -> NavigationHudEndpointService.publishMapProtectedAreas",
+      "NavigationHudEndpointService.sendProtectedAreas -> send(message=23)",
+      "NavigationBridgeClient.sendHello -> Bundle.putLong(capabilities & 131072)",
+      "NavigationBridgeClient.onMessage(case=23) -> applyProtectedAreas",
+      "NavigationBridgeClient.applyProtectedAreas -> HudMapRenderer.updateProtectedAreas",
+      "HudMapRenderer.updateProtectedAreas -> MapOverlayPlacementCoordinator.setProtectedAreas",
+      "MapOverlayPlacementCoordinator.beginLayout -> app_overlay reservations"
+    ],
+    "physicalKx11Verification": "pending"
+  },
+  "physicalKx11Verification": "pending"
+}
