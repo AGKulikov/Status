@@ -114,7 +114,7 @@ SOURCES.update({
         String root=new JSONObject().put("maneuverIdentity",A).put("maneuverCardJson",live).toString();
         for(boolean hud:new boolean[]{false,true})for(boolean cluster:new boolean[]{false,true}){
          JSONObject routed=json(json(ManeuverDestinationVisibility.apply(root,hud?A:"",cluster?A:"")).getString("maneuverCardJson"));
-         check(routed.getBoolean("hudVisible")==!hud && routed.getBoolean("clusterVisible")==!cluster,"independent destination handoff");
+         check(routed.getBoolean("hudVisible") && routed.getBoolean("clusterVisible"),"fixed card survives either destination readiness");
          check(routed.getJSONObject("main").getString("distance").equals("150"),"destination never chooses source data");
         }
         turn.createTexture();String next=source(proof,proofAt);

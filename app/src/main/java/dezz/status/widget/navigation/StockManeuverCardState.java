@@ -111,8 +111,9 @@ public final class StockManeuverCardState {
             if (destination != null) {
                 if (!destination.equals("hud") && !destination.equals("cluster"))
                     return observed(observer, ParseReason.DESTINATION, epoch, HIDDEN);
-                if (!source.optBoolean(destination + "Visible", true))
-                    return observed(observer, ParseReason.DESTINATION_HIDDEN, epoch, HIDDEN);
+                // Older producers used destination visibility to hand off to the map card.
+                // Keep the current fixed card beside that card; source/route validity above
+                // remains authoritative, and local widget visibility is applied by the renderer.
             }
             return observed(observer, ParseReason.ACCEPTED, epoch, new StockManeuverCardState(source));
         } catch (Exception invalid) { return observed(observer, ParseReason.MALFORMED, epoch, HIDDEN); }

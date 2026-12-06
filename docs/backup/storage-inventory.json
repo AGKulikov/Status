@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "86fb1e04b6710dc505bd4f5e01efe03490a67a748221d69b59272e0f1b23c782",
+      "sha256": "f1cc2b7ffcf8a4c8eaf2e1e49234a16bbb687d4e534676fde1f571d0c1c89465",
       "access_kinds": [
         "files"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "e97da73c932389dc0643896f83600ec07486c8479a21543315f9c04650b8c35a",
+      "sha256": "b14992005bcdea2fd8ce4131e7a6c51208c2a514c9c9a377022e09ebc7194935",
       "access_kinds": [
         "external_resource"
       ]

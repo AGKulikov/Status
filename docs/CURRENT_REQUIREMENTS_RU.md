@@ -21,8 +21,8 @@ CI2816Android/452Python,0failures/errors/skips; [протокол](releases/3.7.
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
 | Совместимость пары, REL-002/003/017 | Stable signer, exactAPI28/v2/v3/zipalign, labels/SDK/permissions иinstall-over metadata относительно370 PASS; фактические11DEX checks нового IPC bit17/message23. | [Прямые APK checks](releases/3.7.1/independent-apk-verification.json). Обновляются обе программы; physical install FIELD OPEN |
 | BASE-004/006 | Navigator packaging358, previous370; Music8 в371 не меняется. | Pinned SHA, exact source/ABI/native restoration [371](releases/3.7.1/README_RU.md); первоначальная3030/739564630 база прежняя |
-| CARD-017/018/019/020, CARD-026 | Безусловное скрытие внешней карточки вслед за главным экраном заменено проверкой готовности подходящей замены отдельно на HUD/приборке. Соседние полосы не подтверждают готовность текущего манёвра. | [Разбор 24.11](NAVIGATOR_TURN_HANDOFF_2026_11_24_RU.md), [код](../navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java). FIELD HUD 26.11 выявил двойную подсказку. [Разбор](HUD_TURN_CARD_2026_11_26_RU.md) |
-| CARD-026, MAP-033/054 | Размеры и размещение учитывают целевой экран; обновление метров не отменяет текущую загрузку. Единственное резервное место для актуальных данных манёвра — существующая основная карточка. Нижний левый угол из реализации 3.5.6/3.5.7 исключён из требуемого поведения. | [PrimaryTurnPlacemark](../navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnPlacemark.java); пара 3.5.8 опубликована, реальная отрисовка требует FIELD |
+| CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [кандидат372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH OPEN, FIELD OPEN |
+| CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE IN PROGRESS, итоговый TEST/APK/PUBLISH и FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
 | UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |
 | FILES-001…004 | Сохраняются менеджер, Диск и уточнения отбора «Недавних»19.11. Старые «полный CI/APK ожидаются» относятся к подготовке 3.4.0/3.5.0. | [3.4.0](releases/3.4.0/README_RU.md), [3.5.0](releases/3.5.0/README_RU.md); отсутствие полевой проверки логина/передачи/восстановления не закрыто |
@@ -294,3 +294,25 @@ boundary и11 реальным DEX composition checks. Старые промеж
 Publisher47665010593 SUCCESS; анонимное скачивание обоих APK и updater readback
 PASS.3.7.1 опубликована06.12 в18:11МСК, заменила370 в public latest. FIELD и
 физический backup/restore OPEN. Новых canonical ID нет.
+
+
+## 06.12.2026 — граница нового постоянного показа основной карточки
+
+[Кандидат372](releases/3.7.2/README_RU.md) заменяет только подавление основной
+карточки готовностью map card. Producer и consumer сохраняют source/schema/
+routeEpoch/identity/resource и пользовательские guards; старые destination flags
+не должны скрывать валидные данные. Protected areas включают фактически рисуемые
+standalone/composite blue details, current metrics; own-card exemption и future
+expanded handoff guard больше не применяются. Auto-size, blink, opaque paint,
+clip/fade, MAP-040 и fixed points сохраняются. SOURCE IN PROGRESS; полный372
+TEST/APK/PUBLISH и FIELD OPEN. Последняя опубликованная пара371 прежняя.
+
+372 перед source commit: SOURCE реализован локально, итоговый review/freeze
+ожидается. Targeted core Python16/F5 Python18 и Android StockCard10/Diagnostics7/
+Backup69 PASS; полный exact-source CI/APK/PUBLISH и FIELD OPEN. Paint и readiness
+проверялись раздельно; аппаратная приёмка и самостоятельные source/owner причины
+не закрываются.
+
+Итоговый независимый review372 producer/parser/F5 PASS; SOURCE реализован и
+готов к commit/tree. Полный TEST/APK/PUBLISH372 и FIELD OPEN; targeted counts
+выше не заменяют окончательный CI.

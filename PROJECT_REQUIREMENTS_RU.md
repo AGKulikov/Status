@@ -7266,3 +7266,69 @@ source tag, updater45/17, hashes/sizes и stableAPI28/v2/v3. Public inventory:
 Отчёты включены в протокол371. Legacy report-only navigatorPairRequired=false
 не является runtime/updater контрактом совместимости; новыеfeatures требуют
 обе3.7.1 и проверены capability17 gate. Immutable release assets не переписаны.
+
+
+## 06.12.2026 — CARD-026: основная карточка остаётся при подсказке у поворота
+
+Новое прямое решение пользователя заменяет только правило взаимного исключения
+основной карточки и готовой подсказки у поворота из уточнений23–26.11 для
+CARD-017/018/019/020/026, MAP-033/054. Основная карточка HUD и приборки остаётся
+видимой при появлении, загрузке, исчезновении и повторном появлении подсказки
+у поворота. Destination readiness больше не управляет видимостью основной
+карточки; старые hudVisible/clusterVisible=false по этой причине игнорируются.
+Подсказка у поворота сохраняет собственные проверки размещения и актуальности.
+
+Это не отменяет пользовательское отключение элемента, отсутствие маршрута,
+проверки routeEpoch/identity/источника, очистку недостоверных или устаревших
+данных и использование штатной графики. Источник данных основной карточки
+продолжает обновляться независимо от видимости поворота на целевой карте.
+Новый нижний левый блок и новые настройки не вводятся. Повторное сообщение
+о переключениях в371 означает отрицательный FIELD для прежнего handoff;
+ранние SOURCE/TEST/APK/PUBLISH результаты371 сохраняются как история.
+
+Кандидат372: Natro208021405 и Navigator739564649, прежняя подпись и данные.
+Связи CARD-011, GATE-035/041/058/060, REL-001…011/013…017, BASE-004/006,
+SETUI-004. Проверки: ready/unready циклы обоих экранов и primaryVisible состояний,
+обновление метров, отказ старого epoch/identity/invalid source, отмена маршрута,
+полный CI и реальные APK/канал. SOURCE/TEST/APK/PUBLISH372 пока OPEN; FIELD OPEN.
+[Checkpoint](docs/tasks/2026-12-06-primary-card-persistent-372.md).
+
+
+06.12.2026, уточнение границ CARD-026 для кандидата372. Замена handoff относится
+только к существующей основной карточке и map card, а не к устранению повторного
+короткого знака полос у той же точки или к native source validity. В уточнении
+02.12 сохраняемый destination visibility guard заменяется лишь в части
+подавления по готовой map card; неизвестное имя destination, source/schema/epoch/
+identity/ресурсы и пользовательское отключение по-прежнему проверяются.
+
+Зависимость F5: реально рисуемая основная карточка, включая standalone и
+composite blue details обоих экранов, входит в protected areas общего placement.
+Старое исключение собственной карточки отменяется для постоянного показа;
+вместо counterfactual expanded metrics handoff guard защищается текущая область
+values/details. Outer bounds нужны при фактическом фоне/обводке, иначе — native
+content после availability/alpha guards; прозрачные поля не становятся blocker.
+Позиции/размеры пользователя, auto-size, blink/opaque paint и clip/fade сохраняются.
+Optional map card уступает защищённой области, не скрывая и не перемещая основную.
+MAP-040 и fixed geographic points не ослабляются. Связи MAP-017/032/034, CARD-025,
+GATE-007/018/019/020/026/028/063/077 дополняют ранее записанные372 gates.
+Семейство CLIP — clipboard, не геометрическое clipping; нового scope CLIP нет.
+
+Проверить actual draw footprint всех вариантов, ready/unready обоих экранов,
+legacy false flags, сохранение invalid source/owner/route guards и live metres.
+[Checkpoint372](docs/tasks/2026-12-06-primary-card-persistent-372.md) и
+[протокол кандидата](docs/releases/3.7.2/README_RU.md) разделяют SOURCE/TEST/APK/
+PUBLISH/FIELD. SOURCE IN PROGRESS; final TEST/APK/PUBLISH372 и FIELD OPEN. Новых
+canonical ID нет. Новое правило не доказывает устранение самостоятельной потери
+источника/владельца и не является заявлением об исправлении crash/ANR.
+
+06.12, кандидату372 перед source commit: producer/parser и F5 реализованы локально;
+core Python16, F5 Python18 и Android StockCard10/Diagnostics7/Backup69 PASS.
+Readiness cycles и actual paint masks проверяются раздельными наборами, не одним
+аппаратным end-to-end тестом; наборы не суммируются. Review/freeze/commit/tree
+ещё ожидаются. Полный exact-source TEST/APK/PUBLISH372 и FIELD OPEN.
+
+06.12, итоговый независимый review372 producer/parser/F5 PASS; SOURCE реализован
+локально и готов к фиксации commit/tree. Actual draw regression дополнен проверкой
+непустой видимой road row: один unitColor при скрытой/пустой дороге не создаёт
+фантомный obstacle. Целевой набор F5 остаётся18PASS. Полный TEST/APK/PUBLISH372
+и FIELD OPEN; новых требований и ослабления source/visibility guards нет.

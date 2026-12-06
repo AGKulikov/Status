@@ -1539,10 +1539,6 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 || runtime.navigationArrival.isEmpty()
                 || runtime.navigationDuration.isEmpty())) return;
         int alpha = Math.round(255f * element.opacityPercent / 100f);
-        // Only the direct command card participates in map handoff. A legacy information panel
-        // and the standalone route summary remain independent mandatory overlays.
-        if (element.type == InstrumentElementType.NAVIGATION_ROUTE_SUMMARY || !commandCard.enabled
-                || !option(element, "showManeuverDetails", true)) protectDrawnBounds(bounds, alpha);
         if (option(element, "showFace", true)) {
             int faceColor = navigationColor(element.options.optString(
                     "faceColor", "#FF15171B"), 0xFF15171B);
@@ -1551,8 +1547,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             float corner = Math.min(Math.min(bounds.width(), bounds.height()) * .5f,
                     Math.max(0f, element.options.optInt("faceCornerRadiusPx", 18)));
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(withAlpha(faceColor, Math.round(
-                    Color.alpha(faceColor) * faceOpacity / 100f * alpha / 255f)));
+            int faceAlpha = Math.round(Color.alpha(faceColor) * faceOpacity / 100f * alpha / 255f);
+            paint.setColor(withAlpha(faceColor, faceAlpha));
+            protectDrawnBounds(bounds, faceAlpha);
             canvas.drawRoundRect(bounds, corner, corner, paint);
             float borderWidth = Math.max(0f,
                     element.options.optInt("faceBorderWidthPx", 0));
@@ -1563,8 +1560,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 rect.inset(borderWidth * .5f, borderWidth * .5f);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(borderWidth);
-                paint.setColor(withAlpha(borderColor, Math.round(
-                        Color.alpha(borderColor) * alpha / 255f)));
+                int borderAlpha = Math.round(Color.alpha(borderColor) * alpha / 255f);
+                paint.setColor(withAlpha(borderColor, borderAlpha));
+                protectDrawnBounds(bounds, borderAlpha);
                 canvas.drawRoundRect(rect, corner, corner, paint);
             }
         }
@@ -1645,10 +1643,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
 
         int metricCount = (showDistance ? 1 : 0) + (showEta ? 1 : 0)
                 + (showDuration ? 1 : 0);
-        protectNavigationMetrics(valuesArea, metricsArea,
-                commandCard.enabled && option(element, "showManeuverDetails", true),
-                showProgress, routeBarRect.top,
-                Math.max(0f, element.options.optInt("progressBarTopGapPx", 9)), metricCount, alpha);
+        protectNavigationMetrics(valuesArea, metricCount, alpha);
         if (metricCount > 0 && !valuesArea.isEmpty()) {
             float metricGap = Math.max(0f, element.options.optInt("metricGapPx", 10));
             float totalGap = metricGap * Math.max(0, metricCount - 1);
@@ -1686,21 +1681,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         }
     }
 
-    /** The handoff must fit the mandatory metrics after the own card collapses as well.
-     * Expanded metrics contain their current compact area, so this union is independent of the
-     * card's visible bit. It never changes widget drawing or reserves the surrounding card padding.
-     */
-    private void protectNavigationMetrics(RectF valuesArea, RectF metricsArea,
-            boolean ownHandoff, boolean showProgress, float progressTop, float progressGap,
-            int metricCount, int alpha) {
-        if (editorMode || alpha <= 0 || metricCount <= 0) return;
-        if (!ownHandoff) {
-            protectDrawnBounds(valuesArea, alpha);
-            return;
-        }
-        float bottom = showProgress ? Math.max(metricsArea.top, progressTop - progressGap)
-                : metricsArea.bottom;
-        protectedAreas.add(metricsArea.left, metricsArea.top, metricsArea.right, bottom);
+    /** Main-card readiness never collapses metrics; protect the actual current layout. */
+    private void protectNavigationMetrics(RectF valuesArea, int metricCount, int alpha) {
+        if (metricCount > 0) protectDrawnBounds(valuesArea, alpha);
     }
 
     /**
@@ -1720,8 +1703,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         paint.setStyle(Paint.Style.FILL);
         int cardBackground = navigationColor(element.options.optString(
                 "maneuverCardColor", "#00000000"), 0);
-        paint.setColor(withAlpha(cardBackground, Math.round(
-                Color.alpha(cardBackground) * alpha / 255f)));
+        int backgroundAlpha = Math.round(Color.alpha(cardBackground) * alpha / 255f);
+        paint.setColor(withAlpha(cardBackground, backgroundAlpha));
+        protectDrawnBounds(bounds, backgroundAlpha);
         canvas.drawRoundRect(bounds, cardRadius, cardRadius, paint);
         float cardBorder = Math.min(Math.max(0,
                         element.options.optInt("maneuverCardBorderWidthPx", 0)),
@@ -1729,8 +1713,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (cardBorder > 0) {
             int borderColor = navigationColor(element.options.optString(
                     "maneuverCardBorderColor", "#00000000"), 0);
-            paint.setColor(withAlpha(borderColor, Math.round(
-                    Color.alpha(borderColor) * alpha / 255f)));
+            int borderAlpha = Math.round(Color.alpha(borderColor) * alpha / 255f);
+            paint.setColor(withAlpha(borderColor, borderAlpha));
+            protectDrawnBounds(bounds, borderAlpha);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(cardBorder);
             RectF outline = new RectF(bounds);
@@ -1742,12 +1727,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (commandCard.enabled && !isMaximumManeuverPreview(element)) {
             int textColor = navigationColor(element.options.optString(
                     "maneuverDetailTextColor", "#FFFFFFFF"), Color.WHITE);
+            if (commandCardRenderer().available(commandCard)) protectDrawnBounds(bounds, alpha);
             commandCardRenderer().draw(canvas, commandCard, bounds, element.options,
                     getResources().getDisplayMetrics().scaledDensity,
                     element.options.optInt("maneuverDetailTextSizeSp", 18), 600,
                     withAlpha(textColor, alpha), withAlpha(textColor, alpha));
             return;
         }
+        if (runtime.hasNavigationManeuverDetails()) protectDrawnBounds(bounds, alpha);
         RectF primary = new RectF(bounds);
         RectF auxiliary = null;
         if (!runtime.navigationAuxiliaryText.isEmpty()) {

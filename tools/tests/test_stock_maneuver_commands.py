@@ -135,14 +135,14 @@ SOURCES = {
   check(map.freeze(owner,true).isEmpty());
   String root=new JSONObject().put("maneuverIdentity","turn-a").put("maneuverCardJson",card.toString()).toString();
   JSONObject routed=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,"turn-b","turn-a")).getString("maneuverCardJson"));
-  check(routed.getBoolean("hudVisible") && !routed.getBoolean("clusterVisible"));
+  check(routed.getBoolean("hudVisible") && routed.getBoolean("clusterVisible"));
  }
- static void destinationsHideIndependentlyOnlyAfterReplacement()throws Exception{
+ static void destinationsKeepFixedCardAlongsideReplacement()throws Exception{
   setup();owner.isViewContentVisible=false;
   String root=new JSONObject().put("maneuverIdentity","turn-a").put("maneuverCardJson",external("turn-a").toString()).toString();
   for(boolean h:new boolean[]{false,true})for(boolean c:new boolean[]{false,true}){
    JSONObject card=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,h?"turn-a":"",c?"turn-a":"")).getString("maneuverCardJson"));
-   check(card.getBoolean("hudVisible")==!h);check(card.getBoolean("clusterVisible")==!c);
+   check(card.getBoolean("hudVisible"));check(card.getBoolean("clusterVisible"));
   }
   JSONObject unrelated=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,"nearby-lanes","later-turn")).getString("maneuverCardJson"));
   check(unrelated.getBoolean("hudVisible") && unrelated.getBoolean("clusterVisible"));
@@ -152,7 +152,21 @@ SOURCES = {
   owner.isViewContentVisible=true;
   root=new JSONObject().put("maneuverIdentity","turn-a").put("maneuverCardJson",external("turn-a").toString()).toString();
   JSONObject card=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,"turn-a","turn-a")).getString("maneuverCardJson"));
-  check(!card.getBoolean("hudVisible") && !card.getBoolean("clusterVisible"));
+  check(card.getBoolean("hudVisible") && card.getBoolean("clusterVisible"));
+  for(boolean primary:new boolean[]{false,true}){
+   owner.isViewContentVisible=primary;
+   for(int step=0;step<20;step++){
+    String distance=Integer.toString(200-step*5);
+    StockManeuverCommands.onManeuver(owner,new Description(),distance,"м",null);
+    ((android.widget.TextView)owner.findViewById(owner.getResources().getIdentifier("text_maneuverballoon_distance","id",""))).text=distance;
+    JSONObject source=external("turn-a");
+    root=new JSONObject().put("maneuverIdentity","turn-a").put("maneuverCardJson",source.toString()).toString();
+    JSONObject repeated=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,
+      step%2==0?"turn-a":"",step%3==0?"turn-a":"")).getString("maneuverCardJson"));
+    check(repeated.getBoolean("visible") && repeated.getBoolean("hudVisible") && repeated.getBoolean("clusterVisible"));
+    check(repeated.getJSONObject("main").getString("distance").equals(distance));
+   }
+  }
   check(ManeuverDestinationVisibility.apply("broken","turn-a","turn-a").equals("broken"));
  }
  static void hiddenReasonsPreserveOwnerRouteAndIdentityGuards()throws Exception{
@@ -199,7 +213,7 @@ class StockManeuverCommandsTest(unittest.TestCase):
     def test_orientation(self): self.replay('ineligibleOrientationCannotHideActiveOwner')
     def test_failure(self): self.replay('sourceWrappersAreNotRetainedAndFaultsDoNotEscape')
     def test_destination_fallback(self): self.replay('destinationKeepsCurrentCommandsDuringPrimaryHide')
-    def test_independent_handoff(self): self.replay('destinationsHideIndependentlyOnlyAfterReplacement')
+    def test_fixed_card_alongside_replacements(self): self.replay('destinationsKeepFixedCardAlongsideReplacement')
 
 
 if __name__ == '__main__': unittest.main()

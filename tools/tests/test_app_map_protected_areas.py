@@ -200,7 +200,7 @@ class BridgeReplay {
             result = subprocess.run(["java", "-cp", temporary, "BridgeReplay"], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_actual_composite_handoff_guard_is_stable_before_hide_show(self):
+    def test_actual_composite_metrics_use_current_layout_without_handoff_padding(self):
         from test_map_visibility_recovery import method
         production = (ROOT / "app/src/main/java/dezz/status/widget/instrument/InstrumentClusterView.java").read_text()
         guard = method(production, "private void protectNavigationMetrics(")
@@ -216,21 +216,20 @@ class HandoffReplay {
  static void check(boolean yes,String why){if(!yes)throw new AssertionError(why);}
  void render(RectF current,boolean own,int count,int alpha){
   protectedAreas.begin(0,0,300,200);
-  protectNavigationMetrics(current,new RectF(20,20,180,180),own,true,170,10,count,alpha);
+  protectNavigationMetrics(current,count,alpha);
   protectedAreas.finish();}
  boolean blocked(float l,float t,float r,float b){for(int i=0;i<frame.length;i+=4)
   if(frame[i]<r&&l<frame[i+2]&&frame[i+1]<b&&t<frame[i+3])return true;return false;}
  public static void main(String[] args){HandoffReplay h=new HandoffReplay();
   RectF shown=new RectF(20,95,180,160),hidden=new RectF(20,20,180,160);
   h.render(shown,true,3,255);float[] before=h.frame;
-  check(Arrays.equals(before,new float[]{20,20,180,160}),"reserve post-handoff mandatory metrics, excluding card padding/progress gap");
-  check(h.blocked(30,40,100,80),"replacement that fits only before metrics expand is rejected before handoff");
-  check(!h.blocked(200,40,250,80)&&!h.blocked(0,0,15,15),"safe replacement and empty outer padding remain free");
-  h.render(hidden,true,3,255);check(Arrays.equals(before,h.frame),"hide does not introduce an obstacle or invalidate accepted placement");
-  h.render(shown,true,3,255);check(Arrays.equals(before,h.frame),"show does not remove obstacle and restart an oscillation");
-  h.render(new RectF(20,175,180,175),true,3,255);
-  check(Arrays.equals(before,h.frame),"future metrics still protected when current compact area is too short to draw");
-  h.render(shown,false,3,255);check(Arrays.equals(h.frame,new float[]{20,95,180,160}),"non-handoff metrics use actual current geometry");
+  check(Arrays.equals(before,new float[]{20,95,180,160}),"protect current metrics instead of counterfactual expanded area");
+  check(h.blocked(30,100,100,140),"current metrics remain mandatory");
+  check(!h.blocked(30,40,100,80)&&!h.blocked(0,0,15,15),"separately protected main card and empty outer padding are not synthesized metrics");
+  h.render(shown,false,3,255);check(Arrays.equals(before,h.frame),"destination ready/unready cannot change current metrics geometry");
+  h.render(shown,true,3,255);check(Arrays.equals(before,h.frame),"repeated ready state does not oscillate metrics mask");
+  h.render(hidden,true,3,255);check(Arrays.equals(h.frame,new float[]{20,20,180,160}),"real changed geometry is still reflected");
+  h.render(new RectF(20,175,180,175),true,3,255);check(h.frame.length==0,"empty current metrics reserve no hypothetical area");
   h.render(shown,true,0,255);check(h.frame.length==0,"disabled metric options reserve no area");
   h.render(shown,true,3,0);check(h.frame.length==0,"transparent metrics reserve no area");
   h.editorMode=true;h.render(shown,true,3,255);check(h.frame.length==0,"editor reserves no live handoff geometry");

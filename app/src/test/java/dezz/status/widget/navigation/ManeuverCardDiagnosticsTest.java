@@ -67,13 +67,12 @@ public final class ManeuverCardDiagnosticsTest {
                 frame().put("hiddenReason", "MANEUVER_CHANGED").toString(), 3, true, "hud");
     }
 
-    @Test public void destinationHandoffIsIndependentAndReleaseNumberIsNotAGate() throws Exception {
+    @Test public void destinationHandoffIsIgnoredAndReleaseNumberIsNotAGate() throws Exception {
         for (String destination : new String[]{"hud", "cluster"}) {
             String other = destination.equals("hud") ? "cluster" : "hud";
             String raw = frame().put("versionCode", Integer.MAX_VALUE)
                     .put(destination + "Visible", false).put(other + "Visible", true).toString();
-            assertSame(StockManeuverCardState.HIDDEN, expect(
-                    StockManeuverCardState.ParseReason.DESTINATION_HIDDEN, raw, 3, true, destination));
+            assertTrue(expect(StockManeuverCardState.ParseReason.ACCEPTED, raw, 3, true, destination).hasMain());
             assertTrue(expect(StockManeuverCardState.ParseReason.ACCEPTED, raw, 3, true, other).hasMain());
         }
     }

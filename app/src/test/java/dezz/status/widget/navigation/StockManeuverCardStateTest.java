@@ -30,15 +30,35 @@ public final class StockManeuverCardStateTest {
         assertTrue(state.hasMain()); assertEquals("context_ra_turn_right", state.image);
         assertEquals("600 м", state.distance); assertEquals("Еринское ш.", state.nextRoad);
     }
-    @Test public void destinationsConsumeOnlyTheirOwnReplacementAcknowledgement() throws Exception {
+    @Test public void legacyDestinationHandoffsCannotHideTheCurrentFixedCard() throws Exception {
         for (boolean hud : new boolean[]{false, true}) for (boolean cluster : new boolean[]{false, true}) {
             String raw = frame().put("hudVisible", hud).put("clusterVisible", cluster).toString();
-            assertEquals(hud, StockManeuverCardState.parse(raw, 3, true, "hud").hasMain());
-            assertEquals(cluster, StockManeuverCardState.parse(raw, 3, true, "cluster").hasMain());
+            assertTrue(StockManeuverCardState.parse(raw, 3, true, "hud").hasMain());
+            assertTrue(StockManeuverCardState.parse(raw, 3, true, "cluster").hasMain());
         }
         assertTrue(StockManeuverCardState.parse(frame().toString(), 3, true, "hud").hasMain());
         assertFalse(StockManeuverCardState.parse(frame().toString(), 4, true, "hud").hasMain());
         assertFalse(StockManeuverCardState.parse(frame().toString(), 3, false, "cluster").hasMain());
+    }
+    @Test public void repeatedDestinationReadinessKeepsFreshFixedCardUntilItsSourceEnds() throws Exception {
+        for (String destination : new String[]{"hud", "cluster"}) {
+            for (boolean primaryVisible : new boolean[]{false, true}) {
+                for (int step = 0; step < 20; step++) {
+                    JSONObject source = frame().put("primaryVisible", primaryVisible)
+                            .put("hudVisible", step % 2 == 0).put("clusterVisible", step % 3 == 0);
+                    source.getJSONObject("main").put("distance", Integer.toString(600 - 10 * step));
+                    StockManeuverCardState state = StockManeuverCardState.parse(source.toString(), 3, true, destination);
+                    assertTrue(state.hasMain());
+                    assertEquals((600 - 10 * step) + " м", state.distance);
+                    assertEquals("context_ra_turn_right", state.image);
+                }
+                JSONObject ended = frame().put("primaryVisible", primaryVisible)
+                        .put("hudVisible", false).put("clusterVisible", false).put("visible", false);
+                assertFalse(StockManeuverCardState.parse(ended.toString(), 3, true, destination).hasMain());
+                ended.put("visible", true).put("routeEpoch", 4);
+                assertFalse(StockManeuverCardState.parse(ended.toString(), 3, true, destination).hasMain());
+            }
+        }
     }
     @Test public void hiddenUnknownAndWrongEpochNeverBecomeLegacy() throws Exception {
         for (JSONObject value : new JSONObject[]{frame().put("visible", false), frame().put("routeEpoch", 4),

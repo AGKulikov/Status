@@ -4,7 +4,7 @@ package ru.natro.navigation;
 import org.json.JSONObject;
 import java.util.function.Consumer;
 
-/** The primary screen's hide is not an acknowledgement from either independent map. */
+/** Keep the current fixed card alongside each independent map replacement. */
 final class ManeuverDestinationVisibility {
     static String apply(String snapshot, String hudReplacement, String clusterReplacement) {
         return apply(snapshot, hudReplacement, clusterReplacement, null);
@@ -28,8 +28,9 @@ final class ManeuverDestinationVisibility {
                 root.put("maneuverCardJson", card.toString());
                 return root.toString();
             }
-            card.put("hudVisible", !hudReady)
-                    .put("clusterVisible", !clusterReady);
+            // Replacement readiness is diagnostic only. A map card never hides the fixed card.
+            card.put("hudVisible", true)
+                    .put("clusterVisible", true);
             root.put("maneuverCardJson", card.toString());
             return root.toString();
         } catch (Exception invalid) {

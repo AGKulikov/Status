@@ -35,6 +35,12 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Реальные пиксели/мет
 
 ## Рабочая ветка
 
+`release/natro-3.7.2` — кандидат постоянного показа основной карточки рядом с
+подсказкой у поворота и учёта её области при размещении карты.
+[Scope/критерии](docs/tasks/2026-12-06-primary-card-persistent-372.md) ·
+[Протокол кандидата](docs/releases/3.7.2/README_RU.md). SOURCE в работе;
+итоговый TEST/APK/PUBLISH372 и FIELD OPEN. Последний опубликованный выпуск3.7.1.
+
 `release/natro-3.7.1`; [scope и критерии](docs/tasks/2026-12-06-map-placement-fixes-371.md),
 [матрица приёмки](docs/releases/3.7.1/acceptance-summary.md).
 [Предыдущий комплект3.7.0](docs/releases/3.7.0/README_RU.md) и прежние результаты

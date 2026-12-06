@@ -60,12 +60,11 @@ public final class HudCanvasView extends View {
     @NonNull private final Path path = new Path();
     private final HudDriveModeBanner driveModeBanner = new HudDriveModeBanner();
     private final MapProtectedAreasCollector protectedAreas = new MapProtectedAreasCollector();
-    private boolean drawingOwnManeuverCard;
     void setProtectedAreasListener(MapProtectedAreasCollector.Listener listener) {
         protectedAreas.setListener(listener);
     }
     private void protectDrawnBounds(RectF bounds) {
-        if (!editor && !drawingOwnManeuverCard && config.globalBrightness > 0)
+        if (!editor && config.globalBrightness > 0)
             protectedAreas.add(bounds.left, bounds.top, bounds.right, bounds.bottom);
     }
     private final dezz.status.widget.navigation.MapEdgeFade editorMapEdgeFade =
@@ -343,11 +342,9 @@ public final class HudCanvasView extends View {
             if (item.type == HudElementType.NAV_COMBINED) {
                 bounds = maneuverCardDrawBounds(item, bounds, geometry);
             }
-            // The pinned card must never obstruct its own handoff, including nested artwork.
-            // Backdrops clip the map out; only actual foreground draw paths register footprints.
-            drawingOwnManeuverCard = item.type == HudElementType.NAV_COMBINED;
+            // Main cards remain visible alongside map callouts and protect their drawn bounds.
+            // Backdrops clip the map out; only foreground draw paths register footprints.
             drawElement(canvas, item, bounds, geometry.scale, geometry);
-            drawingOwnManeuverCard = false;
             if ((item.type == HudElementType.TURN_SIGNALS
                     || item.type == HudElementType.TURN_SIGNAL_LEFT
                     || item.type == HudElementType.TURN_SIGNAL_RIGHT
@@ -921,6 +918,7 @@ public final class HudCanvasView extends View {
             paint.clearShadowLayer();
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(withAlpha(card, alpha));
+            if (alpha > 0) protectDrawnBounds(bounds);
             canvas.drawRoundRect(bounds, radius, radius, paint);
             float borderWidth = Math.min(Math.max(0f,
                     item.options.optInt("cardBorderWidthPx", 0) * scale),
@@ -930,8 +928,9 @@ public final class HudCanvasView extends View {
                 RectF borderBounds = inset(bounds, borderWidth * .5f);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(borderWidth);
-                paint.setColor(withAlpha(border, Math.round(
-                        Color.alpha(border) * item.brightness / 100f)));
+                int borderAlpha = Math.round(Color.alpha(border) * item.brightness / 100f);
+                paint.setColor(withAlpha(border, borderAlpha));
+                if (borderAlpha > 0) protectDrawnBounds(bounds);
                 canvas.drawRoundRect(borderBounds, Math.max(0, radius - borderWidth / 2),
                         Math.max(0, radius - borderWidth / 2), paint);
                 paint.setStyle(Paint.Style.FILL);
@@ -946,6 +945,10 @@ public final class HudCanvasView extends View {
         if (content.isEmpty()) return;
         HudNavigationState nav = commandNav;
         if (nav != null && nav.stockCard.enabled) {
+            boolean roadVisible = !nav.stockCard.nextRoad.isEmpty()
+                    && item.options.optBoolean("showDirection", true);
+            if (Color.alpha(color) > 0 || (roadVisible && Color.alpha(unitColor) > 0))
+                protectDrawnBounds(content);
             commandCardRenderer().draw(canvas, nav.stockCard, content, item.options, scale,
                     item.fontSizeSp, item.fontWeight, color, unitColor);
             return;
@@ -1975,6 +1978,7 @@ public final class HudCanvasView extends View {
                                   float size, Layout.Alignment alignment,
                                   boolean singleLine, int weight) {
         if (value == null || value.isEmpty() || bounds.isEmpty()) return;
+        if (Color.alpha(color) > 0) protectDrawnBounds(bounds);
         textPaint.setColor(color);
         textPaint.setTextSize(Math.max(1f, size));
         textPaint.setTypeface(typeface(weight));
