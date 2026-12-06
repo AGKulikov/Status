@@ -134,6 +134,7 @@ final class HudMapRenderer {
     private long protectedAreasGeneration = -1L;
     private int protectedAreasWidth, protectedAreasHeight;
     private float[] protectedViewport, protectedRects;
+    private final MapCompositionDiagnostics compositionDiagnostics = new MapCompositionDiagnostics();
     private Object placementCameraListener;
     private java.lang.ref.WeakReference<Object> placementCameraListenerReference;
     private Object destinationPoint;
@@ -185,15 +186,26 @@ final class HudMapRenderer {
 
     void updateProtectedAreas(long surfaceGeneration, long revision, int frameWidth, int frameHeight,
                               float[] viewport, float[] rects) {
-        if (surfaceGeneration != generation || frameWidth != width || frameHeight != height
-                || (protectedAreasGeneration == surfaceGeneration && revision < protectedAreasRevision)) return;
-        protectedAreasRevision = revision;
-        protectedAreasGeneration = surfaceGeneration;
-        protectedAreasWidth = frameWidth; protectedAreasHeight = frameHeight;
-        protectedViewport = viewport == null ? null : viewport.clone();
-        protectedRects = rects == null ? null : rects.clone();
-        overlayPlacement.setProtectedAreas(protectedViewport, protectedRects);
-        requestOverlayLayout();
+        String rejection = surfaceGeneration != generation ? "generation_mismatch"
+                : frameWidth != width || frameHeight != height ? "size_mismatch"
+                : protectedAreasGeneration == surfaceGeneration && revision < protectedAreasRevision ? "stale_revision" : null;
+        if (rejection == null) {
+            protectedAreasRevision = revision;
+            protectedAreasGeneration = surfaceGeneration;
+            protectedAreasWidth = frameWidth; protectedAreasHeight = frameHeight;
+            protectedViewport = viewport == null ? null : viewport.clone();
+            protectedRects = rects == null ? null : rects.clone();
+            overlayPlacement.setProtectedAreas(protectedViewport, protectedRects);
+            requestOverlayLayout();
+        }
+        // Messenger failure may synchronously tear down this renderer. Diagnostics must
+        // run after the update and cannot restore a stale mask after that teardown.
+        try {
+            String diagnostic = compositionDiagnostics.record(android.os.SystemClock.elapsedRealtime(), profileSection,
+                    rejection == null ? "accepted" : rejection, surfaceGeneration, revision, frameWidth, frameHeight,
+                    mapWindow != null, viewport, rects);
+            if (diagnostic != null) NavigationBridgeClient.reportDiagnostic(diagnostic);
+        } catch (Throwable ignored) { /* Diagnostic transport never controls composition. */ }
     }
 
     void applyConfiguration(String raw) {

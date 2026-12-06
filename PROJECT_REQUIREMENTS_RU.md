@@ -7392,3 +7392,67 @@ Warm Navigator/Sprut и применение app mask наблюдаются; н
 сохранённых данных. ANCS не READY, текущий Music mode неизвестен. Старые сеансы
 отделены; частные журналы/provenance не публикуются. Это результат исследования,
 а не аппаратная приёмка, исправление или новый выпуск.
+
+
+## 06.12.2026 — продолжить доработки после FIELD 3.7.2, кандидат 3.7.3
+
+Пользователь: «Доделывай все». До реализации записан
+[scope/checkpoint](docs/tasks/2026-12-06-source-recovery-373.md): восстановление
+полного актуального native источника после reset, устойчивость turn proof,
+повторная проверка общей композиции и ограниченная недостающая диагностика.
+Health/ANCS исправления включаются только с конкретным основанием и regression.
+Уточняются существующие CARD/MAP/NAV/ANCS/NATRO/DIAG/REL и связанные gates;
+новых ID нет. Постоянная основная карточка CARD-026, epoch/identity/freshness,
+штатные ресурсы, MAP-040, геоточки и пользовательские настройки сохраняются.
+Кандидат373: Natro208021406, Navigator739564650; Music8/Helper71 прежние.
+SOURCE IN PROGRESS; TEST/CI/APK/PUBLISH/FIELD OPEN. Последняя выпущенная пара372.
+Конкретная причина FIELD задержек не объявляется доказанной до воспроизведения;
+прежние отрицательные результаты и UNKNOWN сравнения экранов не стираются.
+
+Уточнение scope373 до freeze: воспроизведены pending-owner shadow и несовпадение
+проекции с предыдущим GPU-кадром. Исправления сохраняют exact binding/freshness,
+TTL/two absences и route reset; безопасного passive full getter нет, reset без
+новой команды остаётся OPEN. Добавляются bounded source/composition diagnostics
+и раздельные standalone/composite counters приборки, без смены renderer policy.
+Phone journal до initialize терял записи и ошибочно считал disk failure без IO:
+очередь и operation/class/elapsed diagnostics исправлены без новых roots/settings.
+Пользователь уточнил: Helper не был запущен или открыт. Его отсутствие ожидаемо;
+ANCS с работающим Helper не проверен,133 не объявлен исправленным. Helper71 прежний.
+Targeted core24, observer/composition34, cluster diagnostics30 и health/migrationv2 88 PASS; первая
+startup fixture isolation failure сохранена. Inventory101 и release-preparation
+проверки PASS. Финальные review/full CI/APK/PUBLISH/FIELD OPEN; наборы не складываются.
+
+В core дополнительно воспроизведён sticky-invalid после единичной decode ошибки:
+валидность восстанавливается отдельно успешной заменой maneuver+aux/lanes/signs/
+following, не onChanged. Latest full attempt сохраняет приоритет; fallback только
+к already-bound exactcurrent свежему owner при обоих primaryVisible. Четыре
+regression cases FAIL на baseline/PASS на кандидате. Первая composite fixture
+ошибочно ожидала dispatch route summary, где details штатно выключены: fixture
+исправлен без renderer policy change, итог30 PASS. Финальный review ещё OPEN.
+
+Независимый core/observer review PASS. До общего freeze дополнительно разрешено
+исправление MAP-017/033/034/054: пустое прозрачное место иконки composite info
+не должно быть obstacle; baseline FAIL воспроизведён, защищаются actual painted
+background/bitmap bounds без изменения metrics/layout. В новом composition
+reporter устраняется reentrant disconnect до commit маски и изолируется throw.
+Оба финальных regression/review ещё OPEN; это не причины конкретного FIELD эпизода.
+
+До production правки зафиксировано ещё одно узкое исправление существующих
+CARD-013/017, GATE-041/058: отдельный live NAV_MANEUVER_ARROW приборки не должен
+рисовать semantic fallback или брать legacy bitmap при включённых, но недоступных
+актуальных native commands. Применяется прежний original-only контракт как у HUD;
+semantic preview редактора и отдельный LANES не меняются. Исходные требования
+и история проверены, отмены не найдено; новых ID/дизайна/настроек нет. Targeted
+regression и review этой добавки OPEN до общего SOURCE freeze.
+
+Итог373 перед commit: SOURCE implemented / READY_FOR_FREEZE, независимый review
+всех изменённых production slices PASS. Core24, observer/composition35, app36
+и health/migration88 targeted PASS; наборы не складываются. App36 включает
+17actual view+7diagnostics+3journal+9state. Arrow baseline17/3FAIL сохранён;
+live original-only guard и actual aspect-fit protection исправлены, editor preview
+и отдельный LANES прежние. CLUSTER-025/GATE-064 остаются связанными критериями.
+Source-level порядок shared placement и app collector/publisher/draw routing
+сверен; полной исторической инвентаризации/физической приёмки это не означает.
+Ранние SOURCE/review OPEN выше относятся к подготовке и заменены этим итогом.
+Targeted TEST PARTIAL; полный exact-source TEST/CI/APK/PUBLISH/FIELD OPEN.
+Reset без новой полной native команды и40/86с FIELD gaps не объявлены закрытыми.

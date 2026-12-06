@@ -19,6 +19,7 @@ class MapPrepareBeforeSurfaceTests(unittest.TestCase):
         cls.path = Path(cls.temp.name)
         renderer = (ROOT / "navigator-mod/src/main/java/ru/natro/navigation/HudMapRenderer.java").read_text()
         sources = {
+            "MapCompositionDiagnostics.java": (ROOT / "navigator-mod/src/main/java/ru/natro/navigation/MapCompositionDiagnostics.java").read_text().replace("package ru.natro.navigation;", ""),
             "android/os/SystemClock.java": "package android.os; public class SystemClock { public static long elapsedRealtime(){return 1000;} }",
             "android/view/Surface.java": "package android.view; public class Surface { public boolean valid=true; public boolean isValid(){return valid;} }",
             "com/yandex/runtime/view/Surface.java": "package com.yandex.runtime.view; public class Surface {}",
@@ -68,6 +69,7 @@ public class Replay {
  int width=800,height=480;long generation=1,activeRouteEpoch=1;
  long protectedAreasGeneration=-1,protectedAreasRevision=Long.MIN_VALUE;
  int protectedAreasWidth,protectedAreasHeight;float[] protectedViewport,protectedRects;
+ final MapCompositionDiagnostics compositionDiagnostics=new MapCompositionDiagnostics();
  Object mapWindow,map,offscreenMapWindow,runtimeSurface,trafficLayer,activeRoute;
  boolean runtimeSurfaceAttached,mapConfigured,cameraObserverBound;
  String TAG="test",displayName="cluster",profileSection="clusterMap";

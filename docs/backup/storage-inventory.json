@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "f1cc2b7ffcf8a4c8eaf2e1e49234a16bbb687d4e534676fde1f571d0c1c89465",
+      "sha256": "abe85ca5fa68b252df75e4e4f7d52a3baed23d721923d0bd59caf10f8962698a",
       "access_kinds": [
         "files"
       ]
@@ -602,7 +602,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java": {
-      "sha256": "69f252c618a1ba8d052103b115049f55759d427e63a1d3b53d67a27609a0f45c",
+      "sha256": "34f5b09a495fb857a5f13d7b87bffaa63a138e0418e4b261c93b46b41958ae8d",
       "access_kinds": [
         "files"
       ]

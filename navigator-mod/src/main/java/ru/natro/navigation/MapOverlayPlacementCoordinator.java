@@ -100,7 +100,20 @@ final class MapOverlayPlacementCoordinator {
     }
 
     void setDiagnosticProfile(String profile) { diagnosticProfile = profile; }
-    String diagnosticContext() { return "profile=" + diagnosticProfile + ", viewport=" + viewportWidth + "x" + viewportHeight; }
+    String diagnosticContext() {
+        int maskHash = 1;
+        for (RectF rect : protectedAreas) {
+            maskHash = 31 * maskHash + Float.floatToIntBits(rect.left);
+            maskHash = 31 * maskHash + Float.floatToIntBits(rect.top);
+            maskHash = 31 * maskHash + Float.floatToIntBits(rect.right);
+            maskHash = 31 * maskHash + Float.floatToIntBits(rect.bottom);
+        }
+        return "profile=" + diagnosticProfile + ", viewport=" + viewportWidth + "x" + viewportHeight
+                + ", protected_count=" + protectedAreas.size()
+                + ", protected_hash=" + Integer.toHexString(maskHash)
+                + ", clip=" + (viewportMask == null ? "unknown"
+                : viewportMask[2] <= viewportMask[0] || viewportMask[3] <= viewportMask[1] ? "empty" : "bounded");
+    }
     String lastOptionalFailure() { return optionalFailure; }
     int viewportWidth() { return viewportWidth; }
     int viewportHeight() { return viewportHeight; }

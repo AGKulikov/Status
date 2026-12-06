@@ -64,6 +64,10 @@ class MapLayoutSchedulingTest(unittest.TestCase):
         event_fields = method(events, "private static final class ReadyEvent")
         source = r'''import java.util.*;
 public class MapLayoutSchedulingReplay {
+ static class NavigationBridgeClient {
+  static Runnable callback;static boolean fail;
+  static void reportDiagnostic(String s){if(callback!=null)callback.run();if(fail)throw new IllegalStateException("diagnostic failure");}
+ }
  static class android {static class os {
   static class SystemClock {static long now;static long elapsedRealtime(){return now;}}
   static class Looper {static Object getMainLooper(){return null;}}
@@ -147,6 +151,8 @@ public class MapLayoutSchedulingReplay {
   long generation=4,protectedAreasRevision=Long.MIN_VALUE,protectedAreasGeneration=-1;
   int width=400,height=200,protectedAreasWidth,protectedAreasHeight;
   float[] protectedViewport,protectedRects;
+  String profileSection="hudMap";
+  final MapCompositionDiagnostics compositionDiagnostics=new MapCompositionDiagnostics();
   long lastOverlayLayoutElapsedMs,lastLayerOrderApplyElapsedMs,appliedLayerOrderFingerprint;
   int appliedMaximumFps,renderedRouteSegmentIndex,renderedRouteSegmentCount;
   double renderedRouteSegmentPosition;
@@ -298,6 +304,22 @@ public class MapLayoutSchedulingReplay {
   check(r.placementCameraListener==null && r.placementCameraListenerReference==null,"detach releases both listener owners");
   callback.onCameraPositionChanged();check(r.placementHandler.size()==0,"late detached listener cannot schedule work");
  }
+ static void compositionDiagnosticsCannotRestoreDetachedMaskOrRejectValidGeometry(){
+  Renderer r=renderer();NavigationBridgeClient.callback=()->r.stopRenderer(true);
+  r.updateProtectedAreas(4,10,400,200,new float[]{0,0,400,200,0,0,0},new float[]{10,20,30,40});
+  check(r.generation==-1 && r.mapWindow==null,"diagnostic transport synchronously detached renderer");
+  check(r.protectedAreasGeneration==-1 && r.protectedRects==null && r.protectedViewport==null,
+    "accepted geometry must not be restored after diagnostic disconnect");
+  check(r.placementHandler.size()==0,"disconnect cancels previously scheduled placement");
+  NavigationBridgeClient.callback=null;NavigationBridgeClient.fail=true;
+  Renderer next=renderer();
+  next.updateProtectedAreas(4,20,400,200,new float[]{0,0,400,200,0,0,0},new float[]{10,20,30,40});
+  check(next.protectedAreasGeneration==4 && next.protectedAreasRevision==20 && next.protectedRects[0]==10,
+    "a pure telemetry exception cannot reject valid geometry");
+  check(next.placementHandler.size()==1,"accepted geometry still schedules shared layout");
+  next.updateProtectedAreas(3,30,400,200,null,null);
+  check(next.protectedAreasGeneration==4 && next.protectedAreasRevision==20,"rejected telemetry exception cannot replace mask");
+ }
  public static void main(String[]args)throws Exception {
   MapLayoutSchedulingReplay.class.getDeclaredMethod(args[0]).invoke(null);
  }
@@ -317,12 +339,14 @@ public class MapLayoutSchedulingReplay {
             source = source.replace(placeholder, actual)
         file = cls.folder / "MapLayoutSchedulingReplay.java"
         file.write_text(source)
+        diagnostics = cls.folder / "MapCompositionDiagnostics.java"
+        diagnostics.write_text((JAVA / diagnostics.name).read_text().replace("package ru.natro.navigation;", ""))
         listener = cls.folder / "com/yandex/mapkit/map/CameraListener.java"
         listener.parent.mkdir(parents=True)
         listener.write_text("package com.yandex.mapkit.map; public interface CameraListener {"
                             "void onCameraPositionChanged();}")
         compiler = [shutil.which("javac")] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
-        result = subprocess.run([*compiler, "-d", str(cls.folder), str(file), str(listener)],
+        result = subprocess.run([*compiler, "-d", str(cls.folder), str(file), str(listener), str(diagnostics)],
                                 capture_output=True, text=True)
         if result.returncode:
             raise AssertionError(result.stderr)
@@ -365,3 +389,6 @@ public class MapLayoutSchedulingReplay {
 
     def test_actual_camera_listener_weak_reference_abi_and_teardown(self):
         self.replay("cameraListenerUsesActualWeakReferenceAbiAndExactRemoval")
+
+    def test_diagnostic_reentrant_disconnect_and_failure_cannot_mutate_geometry(self):
+        self.replay("compositionDiagnosticsCannotRestoreDetachedMaskOrRejectValidGeometry")

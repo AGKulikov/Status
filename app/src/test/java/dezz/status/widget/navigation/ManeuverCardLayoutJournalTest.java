@@ -50,11 +50,13 @@ public class ManeuverCardLayoutJournalTest {
             assertEquals(emitted.length, keys.length);
             assertEquals(emitted.length, suppressed.length);
             assertEquals(emitted.length, times.length);
-            emitted[slot] = false;
-            keys[slot] = suppressed[slot] = 0;
-            times[slot] = 0L;
-            assertFalse(emitted[slot]);
-            assertEquals(0, suppressed[slot]);
+            for (int layoutSlot : new int[]{slot, ManeuverCardDiagnosticGate.CLUSTER_COMPOSITE_LAYOUT_SLOT}) {
+                emitted[layoutSlot] = false;
+                keys[layoutSlot] = suppressed[layoutSlot] = 0;
+                times[layoutSlot] = 0L;
+                assertFalse(emitted[layoutSlot]);
+                assertEquals(0, suppressed[layoutSlot]);
+            }
         }
     }
 
@@ -71,9 +73,13 @@ public class ManeuverCardLayoutJournalTest {
     }
 
     private List<String> entries() {
+        return entries("LAYOUT");
+    }
+
+    private List<String> entries(String stage) {
         assertTrue(DiagnosticJournal.awaitPendingWrites());
         return DiagnosticJournal.read().stream()
-                .filter(e -> e.component.equals("maneuver-consumer") && e.message.contains("stage=LAYOUT"))
+                .filter(e -> e.component.equals("maneuver-consumer") && e.message.contains("stage=" + stage))
                 .map(e -> e.message).collect(Collectors.toList());
     }
 
@@ -116,5 +122,43 @@ public class ManeuverCardLayoutJournalTest {
         assertEquals(1, entries().size());
         assertTrue(entries().get(0).contains("editor=1"));
         assertTrue(entries().get(0).contains("last_pass=NONE"));
+    }
+
+    @Test public void compositeJournalHasIndependentBudgetOptInAndFinitePrivacySafeEvidence() {
+        ManeuverCardLayoutState composite = new ManeuverCardLayoutState();
+        composite.setLayout(2, 1);
+        composite.beginDraw(true, android.os.SystemClock.elapsedRealtime());
+        composite.visit(true, false);
+        composite.visit(false, false);
+        composite.contentAvailable();
+        composite.dispatch(false);
+        composite.completeDraw();
+        ManeuverCardDiagnostics.clusterCompositeLayout(composite, true, true, true, false);
+        assertTrue(entries("COMPOSITE_LAYOUT").isEmpty());
+        enable();
+        ManeuverCardDiagnostics.clusterCompositeLayout(null, true, true, true, false);
+        assertTrue(entries("COMPOSITE_LAYOUT").isEmpty());
+        ManeuverCardDiagnostics.clusterCompositeLayout(composite, true, true, true, false);
+        ManeuverCardLayoutState standalone = new ManeuverCardLayoutState();
+        standalone.setLayout(0, 0);
+        ManeuverCardDiagnostics.clusterLayout(standalone, true, true, true, false);
+        assertEquals(1, entries().size());
+        for (int i = 0; i < 1000; i++)
+            ManeuverCardDiagnostics.clusterCompositeLayout(composite, true, true, true, false);
+        List<String> records = entries("COMPOSITE_LAYOUT");
+        assertEquals(1, records.size());
+        String text = records.get(0);
+        assertTrue(text, text.contains("containers=2plus enabled_details=1"));
+        assertTrue(text, text.contains("last_visited=2plus last_content_available=1 last_details_dispatched=1"));
+        assertTrue(text, text.contains("last_alpha_positive_dispatches=0"));
+        assertTrue(text, text.contains("render_completion=unverified physical_pixels=unverified"));
+        assertTrue(text.length() < 640);
+        assertFalse(text.contains("maneuverIdentity"));
+        assertFalse(text.contains("private-composite-id"));
+        assertFalse(text.contains("\""));
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30));
+        ManeuverCardDiagnostics.clusterCompositeLayout(composite, true, true, true, false);
+        assertEquals(2, entries("COMPOSITE_LAYOUT").size());
+        assertTrue(entries("COMPOSITE_LAYOUT").get(1).contains("suppressed=1000"));
     }
 }

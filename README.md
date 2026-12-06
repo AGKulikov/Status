@@ -34,7 +34,8 @@ crash/ANR этим выпуском не объявляются закрытым
 
 ## Рабочая ветка
 
-`release/natro-3.7.2`; [scope и критерии](docs/tasks/2026-12-06-primary-card-persistent-372.md),
+Кандидат: `release/natro-3.7.3`; [scope и критерии](docs/tasks/2026-12-06-source-recovery-373.md).
+SOURCE implemented / READY_FOR_FREEZE; targeted TEST PARTIAL, полный TEST/APK/PUBLISH/FIELD OPEN. Опубликованный комплект пока3.7.2;
 [матрица приёмки](docs/releases/3.7.2/acceptance-summary.md).
 [Предыдущий комплект3.7.1](docs/releases/3.7.1/README_RU.md) и прежние результаты
 сохранены; docs commits после runtime не меняют проверенные APK.

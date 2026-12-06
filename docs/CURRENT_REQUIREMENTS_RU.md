@@ -341,3 +341,33 @@ PASS.3.7.2 опубликована в19:46МСК, заменила371 в public
 сравнение с основным Navigator UNKNOWN, cluster draw/30мин OPEN. FIELD PARTIAL;
 SOURCE/TEST/APK/PUBLISH выпущенной372 не изменены, нового кода/настроек/APK нет.
 [Checkpoint](tasks/2026-12-06-field-372-review.md) сохраняет границы и следующий шаг.
+
+
+## 06.12.2026 — разрешены доработки 3.7.3
+
+[Checkpoint373](tasks/2026-12-06-source-recovery-373.md) до production edits:
+source/owner reacquisition после reset, turn proof stability, полная композиция
+и ограниченная диагностика; health fixes только по конкретному основанию.
+Постоянный показ валидной основной карточки, freshness/identity/epoch и MAP-040
+не ослабляются. SOURCE IN PROGRESS; TEST/APK/PUBLISH/FIELD OPEN. Выпущенная372
+прежняя; новые версии406/650 являются кандидатами, Music8/Helper71 unchanged.
+
+373 промежуточно: pending-owner shadow/GPU projection mismatch воспроизведены;
+ограниченные исправления и source/composition diagnostics проходят review.
+Targeted core24/observer-composition34/cluster diagnostics30 и health-migration88 PASS; не суммировать.
+Первый startup fixture isolation failure сохранён. Reset без новой полной native
+команды OPEN;40/86с source gaps не объявлены полностью устранёнными. Пользователь
+Helper не запускал/не открывал: ANCS с работающим Helper не проверен.133 не
+объявлен исправленным; transport/radio/Helper71 прежние. Full CI/APK/PUBLISH/FIELD OPEN.
+
+До freeze373 дополнительно исправляется прежнее нарушение CARD-013/017:
+live отдельная стрелка приборки использует только допустимый штатный знак, без
+semantic/недопустимого legacy fallback. Preview редактора и LANES прежние;
+GATE-041/058, targeted/review добавки OPEN. Это parity с HUD, не новый дизайн.
+
+373 перед commit: SOURCE implemented / READY_FOR_FREEZE, независимый review PASS.
+Targeted core24/nav35/app36/health-migration88 PASS без суммирования. Прежние
+короткие SOURCE/review OPEN выше относятся к подготовке и заменены этим итогом.
+Live original-only arrow и painted footprint исправлены; editor preview/LANES
+и main-card policy прежние. Полный exact-source TEST/CI/APK/PUBLISH/FIELD OPEN.
+Reset без новой native команды не закрыт; Helper71/Music8 не изменены.

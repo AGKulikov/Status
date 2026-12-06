@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.7.3", "3.6.40", "", None):
+        for version in ("3.7.4", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -280,6 +280,20 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                          ("30.3.0 Natro 3.7.1", 739564648))
         self.assertEqual(record["previousSha256"],
                          "52d9be3f428bf813d0dad36017c1b8e0c8480a16fe995cceb3fa29b5b9b01409")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
+
+    def test_373_requires_current_bridge_identity_and_exact_published_previous(self):
+        for prefix in ("", "v=1;mod=3.7.2;format=3;role=", "v=1;mod=3.7.3;format=2;role="):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                pack.verify_build_identity(dex_fixture([], (prefix,)), "3.7.3")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.7.3;format=3;role=",)), "3.7.3")
+        record = pack.provenance(self.args(version="3.7.3"))
+        self.assertEqual((record["versionName"], record["versionCode"]),
+                         ("30.3.0 Natro 3.7.3", 739564650))
+        self.assertEqual((record["previousVersionName"], record["previousVersionCode"]),
+                         ("30.3.0 Natro 3.7.2", 739564649))
+        self.assertEqual(record["previousSha256"],
+                         "e57c3c00cd349bda4f6ed1d7fa0acab5b4dff5d81fa4f0270896ff7aab83a0eb")
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
 
     def test_364_manifest_keeps_the_existing_provider_and_factory_boundary(self):

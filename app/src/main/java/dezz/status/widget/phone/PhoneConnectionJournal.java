@@ -75,7 +75,7 @@ public final class PhoneConnectionJournal {
         return thread;
     });
     private static final JournalWriteQueue WRITE_QUEUE = new JournalWriteQueue(
-            MAX_LINES, WRITER::execute, PhoneConnectionJournal::writeOperations);
+            MAX_LINES, WRITER::execute, PhoneConnectionJournal::writeOperations, false);
     private static final PhoneIncidentBuffer INCIDENTS = new PhoneIncidentBuffer();
     private static final long STARTUP_STARTED_MS = SystemClock.elapsedRealtime();
     private static final PhoneStartupHistory STARTUP = new PhoneStartupHistory(SESSION, STARTUP_STARTED_MS);
@@ -126,7 +126,11 @@ public final class PhoneConnectionJournal {
     private static final AtomicLong mergeDuplicateRecords = new AtomicLong();
     private static final AtomicLong mergeConflictingRecords = new AtomicLong();
     private static final AtomicLong diskFailures = new AtomicLong();
+    private static final AtomicLong writeContextUnavailable = new AtomicLong();
+    private static volatile String lastDiskFailure = "none";
     public static String writerState() { return WRITE_QUEUE.state() + ", disk_failures=" + diskFailures.get()
+            + ", write_context_unavailable=" + writeContextUnavailable.get()
+            + ", disk_last_failure={" + lastDiskFailure + "}"
             + ", memory_evicted=" + memoryEvictions.get() + ", compactions=" + compactions.get()
             + ", compacted_lines=" + compactedLines.get()
             + ", repaired_tail_bytes=" + repairedTailBytes.get()
@@ -158,6 +162,8 @@ public final class PhoneConnectionJournal {
         }
         // Persistent history is loaded only when the user opens or exports diagnostics. Reading
         // 1,600 lines from cold flash here delayed both the boot receiver and ANCS by seconds.
+        // Early app/receiver records must not drain into a sink with no file context.
+        WRITE_QUEUE.start();
         if (opened) append("session", "новый процесс Natro; Android=" + Build.VERSION.SDK_INT
                 + "; version=" + BuildConfig.VERSION_NAME + "; versionCode=" + BuildConfig.VERSION_CODE
                 + "; журнал сохраняет каждую смену reducer/effect");
@@ -648,7 +654,7 @@ public final class PhoneConnectionJournal {
     private static List<String> readLines(@NonNull File file) {
         try { return readCompleteLines(file).lines; }
         catch (IOException | RuntimeException unavailable) {
-            diskFailures.incrementAndGet();
+            recordDiskFailure("read", unavailable);
             return new ArrayList<>();
         }
     }
@@ -672,7 +678,9 @@ public final class PhoneConnectionJournal {
     private static void rewriteFileFromDisk(@NonNull File file) {
         CompleteJournalFile.ReadResult read;
         try { read = readCompleteLines(file); }
-        catch (IOException | RuntimeException unavailable) { diskFailures.incrementAndGet(); return; }
+        catch (IOException | RuntimeException unavailable) {
+            recordDiskFailure("compact_read", unavailable); return;
+        }
         List<String> retained = mergeRecords(read.lines, Collections.emptyList(), MAX_LINES).lines;
         long discarded = read.evictedLines + Math.max(0, read.lines.size() - retained.size());
         File temporary = new File(file.getParentFile(), "phone-connection.next");
@@ -692,8 +700,8 @@ public final class PhoneConnectionJournal {
             }
             compactions.incrementAndGet();
             compactedLines.addAndGet(discarded);
-        } catch (IOException ignored) {
-            diskFailures.incrementAndGet();
+        } catch (IOException | RuntimeException unavailable) {
+            recordDiskFailure("compact_write", unavailable);
             //noinspection ResultOfMethodCallIgnored
             temporary.delete();
         }
@@ -701,42 +709,66 @@ public final class PhoneConnectionJournal {
 
     private static void writeOperations(@NonNull List<JournalWriteQueue.Operation> operations) {
         if (operations.isEmpty()) return;
-        File file = journalFile();
-        if (file == null) { diskFailures.incrementAndGet(); return; }
-
+        File file = null;
         FileOutputStream output = null;
+        String stage = "resolve_path";
         try {
+            file = journalFile();
+            // Defensive invariant accounting, distinct from an actual storage failure.
+            if (file == null) { writeContextUnavailable.incrementAndGet(); return; }
+            stage = "create_directory";
             File directory = file.getParentFile();
             ensureJournalDirectory(directory, "journal_directory_failed");
             for (JournalWriteQueue.Operation operation : operations) {
                 if (operation.resetBefore) {
                     if (output != null) {
+                        stage = "flush_before_reset";
                         output.flush();
+                        stage = "close_before_reset";
                         output.close();
                         output = null;
                     }
+                    stage = "reset";
                     if (file.exists() && !file.delete()) throw new IOException("journal_clear_failed");
                 }
                 if (output == null) {
+                    stage = "repair_tail";
                     try { repairedTailBytes.addAndGet(CompleteJournalFile.repairTail(file)); }
                     catch (IOException failedRepair) { tailRepairFailures.incrementAndGet(); throw failedRepair; }
+                    stage = "append_open";
                     output = new FileOutputStream(file, true);
                 }
+                stage = "append_write";
                 output.write((operation.line + "\n").getBytes(StandardCharsets.UTF_8));
             }
+            stage = "append_flush";
             if (output != null) output.flush();
-        } catch (IOException ignored) {
-            diskFailures.incrementAndGet();
+        } catch (IOException | RuntimeException unavailable) {
+            recordDiskFailure(stage, unavailable);
         } finally {
             if (output != null) {
                 try {
                     output.close();
-                } catch (IOException ignored) {
-            diskFailures.incrementAndGet();
+                } catch (IOException | RuntimeException unavailable) {
+                    recordDiskFailure("append_close", unavailable);
                 }
             }
         }
-        if (file.length() >= COMPACT_AT_BYTES) rewriteFileFromDisk(file);
+        try {
+            if (file != null && file.length() >= COMPACT_AT_BYTES) rewriteFileFromDisk(file);
+        } catch (RuntimeException unavailable) {
+            recordDiskFailure("compact_stat", unavailable);
+        }
+    }
+
+    private static void recordDiskFailure(String operation, Exception failure) {
+        diskFailures.incrementAndGet();
+        // Fixed operation tags and bounded class name only: exception text can contain paths,
+        // credentials or notification data. Keep one RAM observation, never log recursively.
+        String type = failure.getClass().getSimpleName();
+        if (type.length() > 80) type = type.substring(0, 80);
+        lastDiskFailure = "operation=" + operation + ", type=" + type
+                + ", elapsed_ms=" + SystemClock.elapsedRealtime();
     }
 
     private static File journalFile() {

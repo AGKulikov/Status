@@ -10,6 +10,7 @@ public final class ManeuverCardLayoutState {
     int visited;
     int eligible;
     int dispatched;
+    int alphaPositiveDispatched;
     private int visitedEnabled;
     Pass pass = Pass.NONE;
     long drawElapsed = -1L;
@@ -24,7 +25,7 @@ public final class ManeuverCardLayoutState {
     /** A new configuration, surface size or attachment must not inherit an earlier draw. */
     public void clearTraversal() {
         pass = Pass.NONE;
-        visited = visitedEnabled = eligible = dispatched = 0;
+        visited = visitedEnabled = eligible = dispatched = alphaPositiveDispatched = 0;
         drawElapsed = -1L;
     }
 
@@ -43,6 +44,15 @@ public final class ManeuverCardLayoutState {
     /** The existing view dispatch was reached; this is not renderer completion or pixels. */
     public void dispatch() { dispatched = increment(dispatched); }
 
+    /** Called only after the existing content/geometry guards, without probing resources again. */
+    public void contentAvailable() { eligible = increment(eligible); }
+
+    /** Input alpha, not evidence of renderer completion or physical pixels. */
+    public void dispatch(boolean alphaPositive) {
+        dispatch();
+        if (alphaPositive) alphaPositiveDispatched = increment(alphaPositiveDispatched);
+    }
+
     public void completeDraw() {
         pass = Pass.COMPLETE;
         // Reflect in-place enabled edits as well as setConfig, using the existing draw traversal.
@@ -54,7 +64,8 @@ public final class ManeuverCardLayoutState {
         return configured | (enabled << 2) | (visited << 4) | (eligible << 6)
                 | (dispatched << 8) | (pass.ordinal() << 10)
                 | (attached ? 1 << 12 : 0) | (windowVisible ? 1 << 13 : 0)
-                | (sized ? 1 << 14 : 0) | (editor ? 1 << 15 : 0);
+                | (sized ? 1 << 14 : 0) | (editor ? 1 << 15 : 0)
+                | (alphaPositiveDispatched << 16);
     }
 
     long drawAge(long elapsed) {

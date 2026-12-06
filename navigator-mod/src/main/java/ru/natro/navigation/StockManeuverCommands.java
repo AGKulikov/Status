@@ -23,16 +23,31 @@ public final class StockManeuverCommands {
     private static final String UI = "ru.yandex.yandexnavi.ui.guidance.context.";
     private static final WeakHashMap<View, State> STATES = new WeakHashMap<>();
     private static long generation, revision, epoch;
+    private static long fullAttempts, fullSuccesses, lastAttemptAtMs = -1, lastSuccessAtMs = -1;
+    private static long resetSerial, attemptsAtReset, successesAtReset, resetAtMs = -1;
+    private static long clearedCommandAgeMs = -1;
+    private static int clearedOwners, clearedComplete;
+    private static long selectedGeneration, selectedAttempt, selectedCommandAtMs = -1;
+    private static int eligibleOwners, pendingOwners, completeOwners;
+    private static int selectedInvalidFields;
+    private static boolean pendingCompetitor;
+    private static String selectionReason = "UNOBSERVED";
+    private static String selectedPrimaryVisible = "UNKNOWN";
+    private static String lastDiagnosticKey = "";
+    private static long lastDiagnosticAtMs = -1;
     static final long COMMAND_FRESH_MS = 1500;
     private static Runnable changed;
+    private static final int INVALID_MANEUVER = 1, INVALID_LANES = 2,
+            INVALID_SIGNS = 4, INVALID_FOLLOWING_SIGNS = 8;
     private StockManeuverCommands() {}
 
     private static final class State {
         final long generation = ++StockManeuverCommands.generation;
         final WeakReference<Object> presenter;
         long revision;
-        long maneuverUpdatedAtMs = -1, maneuverRevision;
-        boolean valid = true, maneuverReceived;
+        long maneuverUpdatedAtMs = -1, maneuverRevision, maneuverAttemptRevision;
+        int invalidFields;
+        boolean maneuverReceived;
         boolean unboundManeuver;
         String maneuverIdentity = "";
         JSONObject maneuver = new JSONObject(), auxiliary = new JSONObject();
@@ -41,7 +56,24 @@ public final class StockManeuverCommands {
     }
 
     static void listen(Runnable listener) { changed = listener; }
-    static void reset(long routeEpoch) { epoch = routeEpoch; STATES.clear(); }
+    static void reset(long routeEpoch) {
+        resetAtMs = SystemClock.elapsedRealtime();
+        resetSerial++;
+        clearedOwners = STATES.size();
+        clearedComplete = 0;
+        long newestCommandAtMs = -1;
+        for (State value : STATES.values()) {
+            if (value.maneuverReceived) {
+                clearedComplete++;
+                newestCommandAtMs = Math.max(newestCommandAtMs, value.maneuverUpdatedAtMs);
+            }
+        }
+        clearedCommandAgeMs = age(resetAtMs, newestCommandAtMs);
+        attemptsAtReset = fullAttempts;
+        successesAtReset = fullSuccesses;
+        epoch = routeEpoch;
+        STATES.clear();
+    }
     static void changed() {
         try { if (changed != null) changed.run(); } catch (Throwable ignored) {}
     }
@@ -63,11 +95,16 @@ public final class StockManeuverCommands {
 
     /** Hook exceptions must never escape into Navigator's original command handler. */
     private interface Read { void run(State value) throws Exception; }
-    private static void observe(Object owner, Read read) {
+    private static void observe(Object owner, int field, Read read) {
         try {
             State value = state(owner);
             if (value != null) {
-                try { read.run(value); } catch (Throwable unavailable) { value.valid = false; }
+                try {
+                    read.run(value);
+                    // Every content parser replaces its field atomically. A good maneuver does
+                    // not prove that previously malformed lanes or signs have recovered.
+                    value.invalidFields &= ~field;
+                } catch (Throwable unavailable) { value.invalidFields |= field; }
             }
         } catch (Throwable ignored) {
             STATES.remove(owner);
@@ -76,19 +113,24 @@ public final class StockManeuverCommands {
         }
     }
 
-    public static void onChanged(Object owner) { observe(owner, value -> {}); }
+    public static void onChanged(Object owner) { observe(owner, 0, value -> {}); }
     public static void onLanes(Object owner, Object items) {
-        observe(owner, value -> value.lanes = lanes(items));
+        observe(owner, INVALID_LANES, value -> value.lanes = lanes(items));
     }
     public static void onSigns(Object owner, Object items) {
-        observe(owner, value -> value.signs = signs((View) owner, items));
+        observe(owner, INVALID_SIGNS, value -> value.signs = signs((View) owner, items));
     }
     public static void onFollowingSigns(Object owner, Object items) {
-        observe(owner, value -> value.followingSigns = signs((View) owner, items));
+        observe(owner, INVALID_FOLLOWING_SIGNS, value -> value.followingSigns = signs((View) owner, items));
     }
     public static void onManeuver(Object owner, Object description, String distance,
                                   String unit, Object auxiliary) {
-        observe(owner, value -> {
+        observe(owner, INVALID_MANEUVER, value -> {
+            // Failed complete commands must also supersede older owners. A layout/sign update
+            // cannot become the authoritative maneuver simply by having a later revision.
+            value.maneuverAttemptRevision = value.revision;
+            fullAttempts++;
+            lastAttemptAtMs = SystemClock.elapsedRealtime();
             JSONObject maneuver = new JSONObject().put("distance", bounded(distance))
                     .put("unit", bounded(unit));
             Object regular = call(description, "getRegularManeuver");
@@ -108,6 +150,8 @@ public final class StockManeuverCommands {
             value.unboundManeuver = true;
             value.maneuverUpdatedAtMs = SystemClock.elapsedRealtime();
             value.maneuverRevision = value.revision;
+            fullSuccesses++;
+            lastSuccessAtMs = value.maneuverUpdatedAtMs;
         });
     }
 
@@ -238,8 +282,7 @@ public final class StockManeuverCommands {
         return snapshot(activity, routeEpoch, active, null);
     }
 
-    /** Content stays usable when the primary map moves its card onto the route. Each destination
-     * decides visibility after its own texture is ready. A new maneuver needs a new native command;
+    /** Content stays usable when the primary map moves its card onto the route. A new maneuver needs a new native command;
      * merely receiving another route snapshot cannot rebind old arrows to the next turn. */
     static String snapshotForDestinations(Activity activity, long routeEpoch, boolean active,
                                           String maneuverIdentity) {
@@ -248,6 +291,12 @@ public final class StockManeuverCommands {
 
     private static String snapshot(Activity activity, long routeEpoch, boolean active,
                                    String maneuverIdentity) {
+        selectedGeneration = selectedAttempt = 0;
+        selectedCommandAtMs = -1;
+        eligibleOwners = pendingOwners = completeOwners = 0;
+        selectedInvalidFields = 0;
+        selectedPrimaryVisible = "UNKNOWN";
+        pendingCompetitor = false;
         try {
             if (!active) return hidden(routeEpoch, "ROUTE_INACTIVE");
             if (routeEpoch != epoch) return hidden(routeEpoch, "ROUTE_EPOCH");
@@ -256,33 +305,58 @@ public final class StockManeuverCommands {
             View root = activity.getWindow().getDecorView();
             View owner = null;
             State selected = null;
+            long latestPendingRevision = 0;
             for (Map.Entry<View, State> entry : STATES.entrySet()) {
                 View view = entry.getKey();
                 State value = entry.getValue();
                 if (view != null && belongs(view, root)
                         && Boolean.TRUE.equals(call(view, "getCanBeVisible"))
-                        && value.presenter.get() == call(view, "getPresenter")
-                        && (selected == null || value.revision > selected.revision)) {
-                    owner = view; selected = value;
+                        && value.presenter.get() == call(view, "getPresenter")) {
+                    eligibleOwners++;
+                    if (value.maneuverAttemptRevision == 0) {
+                        pendingOwners++;
+                        latestPendingRevision = Math.max(latestPendingRevision, value.revision);
+                    }
+                    if (value.invalidFields == 0 && value.maneuverReceived) completeOwners++;
+                    if (selected == null || value.maneuverAttemptRevision > selected.maneuverAttemptRevision
+                            || (value.maneuverAttemptRevision == selected.maneuverAttemptRevision
+                            && value.revision > selected.revision)) {
+                        owner = view; selected = value;
+                    }
                 }
             }
             if (selected == null) return hidden(routeEpoch, "OWNER_ABSENT");
-            if (!selected.valid) return hidden(routeEpoch, "COMMAND_INVALID");
+            selectedGeneration = selected.generation;
+            selectedAttempt = selected.maneuverAttemptRevision;
+            selectedCommandAtMs = selected.maneuverUpdatedAtMs;
+            selectedInvalidFields = selected.invalidFields;
+            pendingCompetitor = latestPendingRevision > selected.maneuverAttemptRevision;
+            try {
+                selectedPrimaryVisible = Boolean.TRUE.equals(field(owner, "isViewContentVisible"))
+                        && owner.getVisibility() == View.VISIBLE && owner.getAlpha() > .01f ? "VISIBLE" : "HIDDEN";
+            } catch (Throwable unavailable) { /* Diagnostic-only: retain UNKNOWN. */ }
+            if (selected.invalidFields != 0) return hidden(routeEpoch, "COMMAND_INVALID");
             if (!selected.maneuverReceived) return hidden(routeEpoch, "COMMAND_PENDING");
             boolean primaryVisible = Boolean.TRUE.equals(field(owner, "isViewContentVisible"))
                     && owner.getVisibility() == View.VISIBLE && owner.getAlpha() > .01f;
             boolean destination = maneuverIdentity != null;
             if (destination) {
                 if (maneuverIdentity.isEmpty()) return hidden(routeEpoch, "MANEUVER_PENDING");
+                // A different, newer owner without a command is not proof that an old unbound
+                // command belongs to this turn. Only an already bound, fresh source may bridge it.
+                if (pendingCompetitor && selected.unboundManeuver)
+                    return hidden(routeEpoch, "COMMAND_PENDING");
                 long age = SystemClock.elapsedRealtime() - selected.maneuverUpdatedAtMs;
-                if (!primaryVisible && (selected.maneuverUpdatedAtMs < 0 || age < 0 || age > COMMAND_FRESH_MS))
+                if ((!primaryVisible || pendingCompetitor)
+                        && (selected.maneuverUpdatedAtMs < 0 || age < 0 || age > COMMAND_FRESH_MS))
                     return hidden(routeEpoch, "COMMAND_STALE");
                 if (selected.unboundManeuver) {
                     selected.maneuverIdentity = maneuverIdentity;
                     selected.unboundManeuver = false;
                 }
                 if (!maneuverIdentity.equals(selected.maneuverIdentity)) return hidden(routeEpoch, "MANEUVER_CHANGED");
-            } else if (!primaryVisible) return hidden(routeEpoch, "PRIMARY_HIDDEN");
+            } else if (pendingCompetitor) return hidden(routeEpoch, "COMMAND_PENDING");
+            else if (!primaryVisible) return hidden(routeEpoch, "PRIMARY_HIDDEN");
             JSONObject result = timing(new JSONObject(), selected.maneuverUpdatedAtMs,
                     SystemClock.elapsedRealtime(), selected.maneuverRevision)
                     .put("schema", 1).put("routeEpoch", epoch).put("source", "fixed_command")
@@ -323,14 +397,50 @@ public final class StockManeuverCommands {
             if (upcoming && aux.length() > 0) aux.put("prefix", text(owner, "next_upcoming_then_text", destination));
             result.put("auxiliary", aux);
             String json = result.toString();
-            return json.length() <= 32768 ? json : hidden(routeEpoch, "PAYLOAD_LIMIT");
+            if (json.length() > 32768) return hidden(routeEpoch, "PAYLOAD_LIMIT");
+            selectionReason = "ACCEPTED";
+            return json;
         } catch (Throwable unavailable) { return hidden(routeEpoch, "SOURCE_UNAVAILABLE"); }
     }
 
     private static String hidden(long routeEpoch, String reason) {
+        selectionReason = reason;
         // Only fixed literals from the branches above; never route IDs, text or exception detail.
         return "{\"schema\":1,\"visible\":false,\"hiddenReason\":\"" + reason
                 + "\",\"routeEpoch\":" + routeEpoch + "}";
+    }
+
+    /** Fixed-source chronology is sampled before map fallback, so an accepted map card cannot
+     * conceal a pending fixed owner. No native content, route IDs, or object strings are logged. */
+    static String diagnostic(long nowMs) {
+        String key = epoch + ":" + resetSerial + ":" + selectedGeneration + ":" + selectionReason
+                + ":" + eligibleOwners + ":" + pendingOwners + ":" + pendingCompetitor
+                + ":" + selectedInvalidFields + ":" + selectedPrimaryVisible
+                + ":" + (fullAttempts > attemptsAtReset) + ":" + (fullSuccesses > successesAtReset);
+        long elapsed = lastDiagnosticAtMs < 0 ? Long.MAX_VALUE : nowMs - lastDiagnosticAtMs;
+        if (elapsed >= 0 && (elapsed < 1000 || (key.equals(lastDiagnosticKey) && elapsed < 30000)))
+            return "";
+        lastDiagnosticKey = key;
+        lastDiagnosticAtMs = nowMs;
+        return "maneuver-fixed source reason=" + selectionReason + ", epoch=" + epoch
+                + ", reset=" + resetSerial + ", resetAgeMs=" + age(nowMs, resetAtMs)
+                + ", clearedOwners=" + clearedOwners + ", clearedComplete=" + clearedComplete
+                + ", clearedCommandAgeMs=" + clearedCommandAgeMs
+                + ", fullAttempts=" + fullAttempts + ", fullSuccesses=" + fullSuccesses
+                + ", attemptsSinceReset=" + (fullAttempts - attemptsAtReset)
+                + ", successesSinceReset=" + (fullSuccesses - successesAtReset)
+                + ", attemptAgeMs=" + age(nowMs, lastAttemptAtMs)
+                + ", successAgeMs=" + age(nowMs, lastSuccessAtMs)
+                + ", owners=" + STATES.size() + ", eligible=" + eligibleOwners
+                + ", pending=" + pendingOwners + ", complete=" + completeOwners
+                + ", selected=" + selectedGeneration + ", selectedAttempt=" + selectedAttempt
+                + ", selectedCommandAgeMs=" + age(nowMs, selectedCommandAtMs)
+                + ", invalidFields=" + selectedInvalidFields + ", primaryVisible=" + selectedPrimaryVisible
+                + ", pendingCompetitor=" + pendingCompetitor;
+    }
+
+    private static long age(long nowMs, long eventAtMs) {
+        return eventAtMs < 0 || nowMs < eventAtMs ? -1 : nowMs - eventAtMs;
     }
     private static JSONObject auxiliary(Object source) throws Exception {
         JSONObject result = new JSONObject();

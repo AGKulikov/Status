@@ -130,4 +130,28 @@ public class ManeuverCardLayoutStateTest {
         assertEquals(1, gate.admit(slot, state.key(true, false, true, false), 32000));
         assertNotEquals(state.key(true, true, true, false), state.key(true, true, true, true));
     }
+
+    @Test public void compositeContentAndPositiveAlphaHaveIndependentBoundedEvidence() {
+        ManeuverCardLayoutState state = new ManeuverCardLayoutState();
+        state.setLayout(1, 1);
+        state.beginDraw(true, 100);
+        state.visit(true, false);
+        int missing = state.key(true, true, true, false);
+        state.contentAvailable();
+        state.dispatch(false);
+        int transparent = state.key(true, true, true, false);
+        assertNotEquals(missing, transparent);
+        state.dispatch(true);
+        assertNotEquals(transparent, state.key(true, true, true, false));
+        for (int i = 0; i < 10000; i++) { state.contentAvailable(); state.dispatch(true); }
+        assertEquals(2, state.eligible);
+        assertEquals(2, state.alphaPositiveDispatched);
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        assertEquals(0, gate.admit(ManeuverCardDiagnosticGate.CLUSTER_LAYOUT_SLOT, missing, 0));
+        assertEquals(0, gate.admit(ManeuverCardDiagnosticGate.CLUSTER_COMPOSITE_LAYOUT_SLOT, missing, 0));
+        assertEquals(-1, gate.admit(ManeuverCardDiagnosticGate.CLUSTER_COMPOSITE_LAYOUT_SLOT, transparent, 1));
+        assertEquals(1, gate.admit(ManeuverCardDiagnosticGate.CLUSTER_COMPOSITE_LAYOUT_SLOT, transparent, 2000));
+        state.clearTraversal();
+        assertEquals(0, state.alphaPositiveDispatched);
+    }
 }

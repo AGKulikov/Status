@@ -56,6 +56,11 @@ final class PrimaryTurnObserver {
     private PrimaryTurnSample latest;
     private int consecutiveMisses;
     private ObservedScene scene;
+    // Projection history is not visible-source proof and never supplies a command binding.
+    private ObservedScene precedingProjection;
+    private long precedingProjectionAt;
+    private long lastProofLog = Long.MIN_VALUE;
+    private int proofSamples, proofMatches, proofPrecedingMatches, proofMismatches, proofUnavailable;
     private List<RouteTurnFrame> currentTurns = Collections.emptyList();
     private String lastReason = "";
     private Runnable timeout;
@@ -83,6 +88,7 @@ final class PrimaryTurnObserver {
         discard("route_or_window_reset");
         pending = false;
         scene = null;
+        precedingProjection = null;
         primaryView = null;
         window = null;
         epoch = -1;
@@ -112,6 +118,7 @@ final class PrimaryTurnObserver {
         if (latest != null && !bindingStillCurrent()) discard("binding_changed");
         if (currentTurns.isEmpty() || !view.isShown() || !view.isAttachedToWindow() || secure(view)) {
             discard(currentTurns.isEmpty() ? "no_upcoming_turn" : "primary_not_visible");
+            precedingProjection = null;
             if (pending) { generation++; pending = false; cancelTimeout(); }
             MAIN.removeCallbacks(refresh);
             return null;
@@ -174,7 +181,8 @@ final class PrimaryTurnObserver {
         final StockTurnTextures.Texture texture;
         final PointF point;
         final Rect bounds;
-        int dx, dy;
+        int dx, dy, precedingDx, precedingDy;
+        boolean matchedPreceding;
         Trial(RouteTurnFrame turn, StockTurnTextures.Texture texture, PointF point) {
             this.turn = turn;
             this.texture = texture;
@@ -229,6 +237,7 @@ final class PrimaryTurnObserver {
         long bufferGeneration;
         boolean projectionVerified = true;
         boolean failed, ambiguous, revisionsChanged;
+        int trialCount, precedingTrials, cropPixels;
         final List<StockTurnTextures.Texture> textures;
         final List<RouteTurnFrame> turns;
         final ArrayList<PointF> points = new ArrayList<>();
@@ -366,6 +375,9 @@ final class PrimaryTurnObserver {
         ArrayList<Tile> tiles = new ArrayList<>();
         int count = 0;
         ObservedScene next = new ObservedScene(source, width, height, textures, currentTurns);
+        ObservedScene precedingScene = precedingProjection != null && capturedAt >= precedingProjectionAt
+                && capturedAt - precedingProjectionAt <= CAPTURE_MS
+                && sceneStillCurrent(precedingProjection, false, true) ? precedingProjection : null;
         for (RouteTurnFrame turn : currentTurns) {
             PointF point = project(window, turn);
             next.points.add(point);
@@ -374,13 +386,33 @@ final class PrimaryTurnObserver {
                 if ((!texture.combined && turn.action.equals("LANE_SITE")) || texture.bitmap.isRecycled())
                     continue;
                 Trial trial = new Trial(turn, texture, point);
+                // PixelCopy reads the latest queued GPU buffer, which can precede the
+                // projection measured at request time. Include the preceding completed
+                // camera segment, bounded by the same capture margin. This is another
+                // exact pixel measurement, not a grace period for an old proof.
+                if (precedingScene != null) for (int i = 0; i < precedingScene.turns.size(); i++) {
+                    if (!samePosition(turn, precedingScene.turns.get(i))) continue;
+                    PointF preceding = precedingScene.points.get(i);
+                    if (preceding != null) {
+                        int x = Math.round(preceding.x) - Math.round(point.x);
+                        int y = Math.round(preceding.y) - Math.round(point.y);
+                        if (Math.abs(x) <= MAX_CAPTURE_MOTION && Math.abs(y) <= MAX_CAPTURE_MOTION) {
+                            trial.precedingDx = x;
+                            trial.precedingDy = y;
+                        }
+                    }
+                    break;
+                }
                 if (!viewport.contains(trial.bounds)) continue;
                 if (++count > 64 || !addTrial(tiles, viewport, trial)) {
                     discard("capture_budget"); reason("turn sample exceeded budget"); return;
                 }
+                if (trial.precedingDx != 0 || trial.precedingDy != 0) next.precedingTrials++;
             }
         }
         if (tiles.isEmpty()) { discard("no_on_screen_source"); reason("no on-screen source"); return; }
+        next.trialCount = count;
+        for (Tile tile : tiles) next.cropPixels += (int) area(tile.crop);
         Surface surface;
         boolean owned = false;
         if (source instanceof SurfaceView) {
@@ -525,10 +557,18 @@ final class PrimaryTurnObserver {
     private static boolean matchesMotion(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
             int w, int h, Trial trial, Rect crop) {
         if (Math.abs(trial.dx) > MAX_CAPTURE_MOTION || Math.abs(trial.dy) > MAX_CAPTURE_MOTION) return false;
-        int minX = Math.min(0, trial.dx), maxX = Math.max(0, trial.dx);
-        int minY = Math.min(0, trial.dy), maxY = Math.max(0, trial.dy);
-        // PixelCopy can sample anywhere between request and callback. Search only
-        // the measured sweep, at native resolution; test every competing route point.
+        if (matchesSweep(pattern, pixels, w, h, trial, crop, trial.dx, trial.dy)) return true;
+        trial.matchedPreceding = (trial.precedingDx != 0 || trial.precedingDy != 0)
+                && matchesSweep(pattern, pixels, w, h, trial, crop, trial.precedingDx, trial.precedingDy);
+        return trial.matchedPreceding;
+    }
+
+    private static boolean matchesSweep(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
+            int w, int h, Trial trial, Rect crop, int dx, int dy) {
+        int minX = Math.min(0, dx), maxX = Math.max(0, dx);
+        int minY = Math.min(0, dy), maxY = Math.max(0, dy);
+        // At most two measured segments, never a full +/-24px search. Every competing
+        // route point participates, including the preceding GPU projection segment.
         // The matcher's +/-2 tolerance covers each four-pixel step without gaps.
         for (int y = minY; ; y = Math.min(y + 4, maxY)) {
             for (int x = minX; ; x = Math.min(x + 4, maxX)) {
@@ -549,6 +589,14 @@ final class PrimaryTurnObserver {
         // already has a route position and can move on screen until its original expiry.
         boolean captureCurrent = captured.projectionVerified && sceneStillCurrent(captured, false, true);
         captured.revisionsChanged |= !sameSources(captured.textures, StockTurnTextures.forWindow(window), false);
+        if (captureCurrent && !captured.failed && !captured.ambiguous && !captured.revisionsChanged
+                && SystemClock.elapsedRealtime() - at <= CAPTURE_MS) {
+            // A completed mismatch still measures camera geometry. Retaining it can help
+            // the next capture acquire a moving source for the first time, but only a
+            // unique positive pixel match below may create or refresh PrimaryTurnSample.
+            precedingProjection = captured;
+            precedingProjectionAt = at;
+        } else if (!captureCurrent || captured.ambiguous) precedingProjection = null;
         boolean retainDuringTransition = latest != null
                 && SystemClock.elapsedRealtime() - latest.sampledAt < PrimaryTurnSample.FRESH_MS
                 && primaryView.isShown() && primaryView.isAttachedToWindow() && !secure(primaryView)
@@ -568,11 +616,39 @@ final class PrimaryTurnObserver {
             discard("two_confirmed_absences");
         }
         if (latest == null) scene = null;
+        reportProof(captured, captureCurrent, hit, at);
         reason(latest == null ? "no unique visible turn" : latest.sampledAt == at
                 ? "native turn confirmed" : "previous confirmation retained");
         MAIN.removeCallbacks(refresh);
         MAIN.post(refresh);
         MAIN.postDelayed(refresh, INTERVAL_MS + 5);
+    }
+
+    private void reportProof(ObservedScene captured, boolean current, Trial hit, long at) {
+        long now = SystemClock.elapsedRealtime();
+        String outcome = !current ? "projection_changed" : captured.failed ? "copy_or_match_failed"
+                : captured.ambiguous ? "ambiguous" : now - at > CAPTURE_MS ? "capture_expired"
+                : hit != null ? hit.matchedPreceding ? "matched_preceding" : "matched"
+                : captured.revisionsChanged ? "revision_changed" : "pixel_mismatch";
+        proofSamples++;
+        if (outcome.equals("matched") || outcome.equals("matched_preceding")) {
+            proofMatches++;
+            if (hit.matchedPreceding) proofPrecedingMatches++;
+        } else if (outcome.equals("pixel_mismatch")) proofMismatches++;
+        else proofUnavailable++;
+        if (lastProofLog != Long.MIN_VALUE && now >= lastProofLog && now - lastProofLog < 2000) return;
+        lastProofLog = now;
+        try { NavigationBridgeClient.reportDiagnostic("turn-proof outcome=" + outcome
+                + "; epoch=" + epoch + "; samples=" + proofSamples + "; matched=" + proofMatches
+                + "; matched_preceding=" + proofPrecedingMatches + "; mismatched=" + proofMismatches
+                + "; unavailable=" + proofUnavailable + "; trials=" + captured.trialCount
+                + "; preceding_trials=" + captured.precedingTrials + "; crop_pixels=" + captured.cropPixels
+                + "; viewport=" + captured.width + "x" + captured.height
+                + "; capture_ms=" + Math.max(0, now - at) + "; retained=" + (latest != null)
+                + "; proof_age_ms=" + (latest == null ? -1 : Math.max(0, now - latest.sampledAt))
+                + "; physical_display=unknown");
+        } catch (Throwable ignored) { /* Proof and retry scheduling never depend on telemetry. */ }
+        proofSamples = proofMatches = proofPrecedingMatches = proofMismatches = proofUnavailable = 0;
     }
 
     private void discard(String cause) {

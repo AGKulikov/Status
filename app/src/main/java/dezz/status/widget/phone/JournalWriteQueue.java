@@ -31,16 +31,34 @@ final class JournalWriteQueue {
     @NonNull private final Scheduler scheduler;
     @NonNull private final Sink sink;
     @NonNull private final ArrayDeque<Operation> pending = new ArrayDeque<>();
+    private boolean started;
     private boolean drainScheduled;
     private long droppedCount, clearedCount, scheduleErrors, sinkErrors;
     synchronized String state() { return "pending=" + pending.size() + ", dropped=" + droppedCount
-            + ", cleared=" + clearedCount + ", schedule_errors=" + scheduleErrors + ", sink_errors=" + sinkErrors; }
+            + ", cleared=" + clearedCount + ", schedule_errors=" + scheduleErrors + ", sink_errors=" + sinkErrors
+            + ", started=" + started; }
 
     JournalWriteQueue(int maximumPending, @NonNull Scheduler scheduler,
                       @NonNull Sink sink) {
+        this(maximumPending, scheduler, sink, true);
+    }
+
+    JournalWriteQueue(int maximumPending, @NonNull Scheduler scheduler,
+                      @NonNull Sink sink, boolean started) {
         this.maximumPending = Math.max(1, maximumPending);
         this.scheduler = scheduler;
         this.sink = sink;
+        this.started = started;
+    }
+
+    /** Retain bounded early records until the sink has its required context. */
+    void start() {
+        boolean schedule;
+        synchronized (this) {
+            started = true;
+            schedule = markDrainScheduledLocked();
+        }
+        if (schedule) scheduleDrain();
     }
 
     void append(@NonNull String line) {
@@ -75,7 +93,7 @@ final class JournalWriteQueue {
     }
 
     private boolean markDrainScheduledLocked() {
-        if (drainScheduled) return false;
+        if (!started || drainScheduled || pending.isEmpty()) return false;
         drainScheduled = true;
         return true;
     }

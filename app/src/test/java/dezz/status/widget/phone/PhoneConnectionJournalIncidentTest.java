@@ -163,6 +163,25 @@ public class PhoneConnectionJournalIncidentTest {
         }
     }
 
+    @Test public void ordinaryStorageFailureKeepsBoundedSafeCauseAndWriterRecovers() throws Exception {
+        String before = PhoneConnectionJournal.writerState();
+        PhoneConnectionJournal.initialize(unavailableStorage());
+        try {
+            PhoneConnectionJournal.append("ancs", "storage-failure-evidence");
+            flush();
+            String failed = PhoneConnectionJournal.writerState();
+            assertCounterIncrement("disk_failures", before, failed);
+            assertTrue(failed, failed.contains("disk_last_failure={operation=resolve_path, type=IllegalStateException, elapsed_ms="));
+            assertFalse(failed.contains("fixture-storage"));
+            assertEquals(counter(before, "sink_errors"), counter(failed, "sink_errors"));
+            assertTrue(failed, failed.contains("pending=0,"));
+        } finally { PhoneConnectionJournal.initialize(context); }
+        PhoneConnectionJournal.append("ancs", "ordinary-storage-recovered");
+        flush();
+        String saved = new String(Files.readAllBytes(phoneFile().toPath()), StandardCharsets.UTF_8);
+        assertTrue(saved.contains("ordinary-storage-recovered"));
+    }
+
     @Test public void ordinaryWriterRepairsTornPreviousProcessTailBeforeAppend() throws Exception {
         File file = phoneFile();
         String previous = "2026-12-01 18:00:00.000  [s=aa-bb #1 elapsed_ms=1]  [session]  saved-process\n";

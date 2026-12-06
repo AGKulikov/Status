@@ -184,6 +184,120 @@ SOURCES = {
   setup();owner.isViewContentVisible=false;check(read().getString("hiddenReason").equals("PRIMARY_HIDDEN"));
   check(external("turn-a").getBoolean("visible"));
  }
+ static ContextManeuverView additionalOwner(){ContextManeuverView next=new ContextManeuverView();
+  activity.window.root.add(next);return next;}
+ static void pendingOwnerKeepsOnlyFreshAlreadyBoundCommand()throws Exception{
+  for(boolean visible:new boolean[]{true,false}){
+   setup();owner.isViewContentVisible=visible;long original=external("turn-a").getLong("generation");
+   ContextManeuverView next=additionalOwner();StockManeuverCommands.onChanged(next);
+   // Even an invalid lane-only owner has not supplied a replacement maneuver.
+   StockManeuverCommands.onLanes(next,java.util.Collections.singletonList(new Object()));
+   check(external("turn-a").getLong("generation")==original);
+   check(external("turn-b").getString("hiddenReason").equals("MANEUVER_CHANGED"));
+   android.os.SystemClock.now+=1501;
+   check(external("turn-a").getString("hiddenReason").equals("COMMAND_STALE"));
+  }
+ }
+ static void pendingOwnerCannotRebindOldUnboundCommand()throws Exception{
+  setup();ContextManeuverView next=additionalOwner();StockManeuverCommands.onChanged(next);
+  check(external("next-turn").getString("hiddenReason").equals("COMMAND_PENDING"));
+  check(!read().getBoolean("visible")); // No identity-bearing legacy fallback either.
+  send(next);check(external("next-turn").getBoolean("visible"));
+  long current=external("next-turn").getLong("generation");
+  // A presenter replacement does not inherit that owner's complete command.
+  next.presenter=new Object();StockManeuverCommands.onChanged(next);
+  check(!external("next-turn").getBoolean("visible"));
+  send(next);check(external("next-turn").getLong("generation")>current);
+ }
+ static void latestFullCommandIgnoresOlderOwnerLayoutEvents()throws Exception{
+  setup();long older=external("turn-a").getLong("generation");
+  ContextManeuverView next=additionalOwner();send(next);
+  long newer=external("turn-b").getLong("generation");check(newer>older);
+  StockManeuverCommands.onChanged(owner);StockManeuverCommands.onLanes(owner,java.util.Collections.emptyList());
+  check(external("turn-b").getLong("generation")==newer);
+  check(external("turn-a").getString("hiddenReason").equals("MANEUVER_CHANGED"));
+  next.parent=null; // A detached owner cannot remain authoritative.
+  check(external("turn-b").getString("hiddenReason").equals("MANEUVER_CHANGED"));
+  check(external("turn-a").getLong("generation")==older);
+  activity=new Activity();check(external("turn-a").getString("hiddenReason").equals("OWNER_ABSENT"));
+ }
+ static void newestInvalidOrStaleFullCommandCannotFallBack()throws Exception{
+  setup();check(external("turn-a").getBoolean("visible"));
+  ContextManeuverView next=additionalOwner();
+  StockManeuverCommands.onManeuver(next,new Object(),"private-distance","",null);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  StockManeuverCommands.onChanged(owner);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  setup();check(external("turn-a").getBoolean("visible"));next=additionalOwner();send(next);
+  check(external("turn-a").getBoolean("visible"));next.isViewContentVisible=false;
+  android.os.SystemClock.now+=1501;StockManeuverCommands.onChanged(owner);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_STALE"));
+ }
+ static void resetNeverReplaysCommandsOrPendingOwners()throws Exception{
+  setup();check(external("turn-a").getBoolean("visible"));ContextManeuverView next=additionalOwner();
+  StockManeuverCommands.onChanged(next);check(external("turn-a").getBoolean("visible"));
+  StockManeuverCommands.reset(4);
+  check(new JSONObject(StockManeuverCommands.snapshotForDestinations(activity,4,true,"turn-b"))
+   .getString("hiddenReason").equals("OWNER_ABSENT"));
+  StockManeuverCommands.onChanged(owner);
+  check(new JSONObject(StockManeuverCommands.snapshotForDestinations(activity,4,true,"turn-b"))
+   .getString("hiddenReason").equals("COMMAND_PENDING"));
+  send(owner);
+  check(new JSONObject(StockManeuverCommands.snapshotForDestinations(activity,4,true,"turn-b")).getBoolean("visible"));
+  check(!new JSONObject(StockManeuverCommands.snapshotForDestinations(activity,4,false,"turn-b")).getBoolean("visible"));
+  check(!external("turn-a").getBoolean("visible"));
+ }
+ static void fixedSourceChronologyIsBoundedAndSurvivesMapFallback()throws Exception{
+  setup();check(external("private-turn").getBoolean("visible"));
+  String first=StockManeuverCommands.diagnostic(android.os.SystemClock.now);
+  check(first.contains("reason=ACCEPTED") && first.contains("attemptsSinceReset=1")
+   && first.contains("successesSinceReset=1"));
+  check(StockManeuverCommands.diagnostic(android.os.SystemClock.now+1).isEmpty());
+  android.os.SystemClock.now+=500;StockManeuverCommands.reset(4);
+  StockManeuverCommands.onChanged(owner);
+  String fixed=StockManeuverCommands.snapshotForDestinations(activity,4,true,"private-turn-new");
+  String map=new JSONObject().put("visible",true).put("source","route_balloon").toString();
+  check(StockManeuverCommands.freshest(fixed,map).equals(map));
+  check(StockManeuverCommands.diagnostic(android.os.SystemClock.now).isEmpty());
+  android.os.SystemClock.now+=500;
+  String reset=StockManeuverCommands.diagnostic(android.os.SystemClock.now);
+  check(reset.contains("reason=COMMAND_PENDING") && reset.contains("clearedComplete=1")
+   && reset.contains("clearedCommandAgeMs=500") && reset.contains("attemptsSinceReset=0")
+   && reset.contains("primaryVisible=VISIBLE"));
+  StockManeuverCommands.onManeuver(owner,new Object(),"private-distance","",null);
+  StockManeuverCommands.snapshotForDestinations(activity,4,true,"private-turn-new");
+  android.os.SystemClock.now+=1000;String invalid=StockManeuverCommands.diagnostic(android.os.SystemClock.now);
+  check(invalid.contains("reason=COMMAND_INVALID") && invalid.contains("attemptsSinceReset=1")
+   && invalid.contains("successesSinceReset=0") && !invalid.contains("private") && invalid.length()<1000);
+  check(StockManeuverCommands.diagnostic(android.os.SystemClock.now+29999).isEmpty());
+  check(!StockManeuverCommands.diagnostic(android.os.SystemClock.now+30000).isEmpty());
+ }
+ static void completeCommandRecoversItsOwnDecodeFailure()throws Exception{
+  setup();check(external("turn-a").getBoolean("visible"));
+  ContextManeuverView next=additionalOwner();
+  StockManeuverCommands.onManeuver(next,new Object(),"300","м",null);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  StockManeuverCommands.onChanged(next);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  send(next);long recovered=external("turn-a").getLong("generation");
+  StockManeuverCommands.onChanged(owner);
+  check(external("turn-a").getLong("generation")==recovered);
+ }
+ static void eachMalformedFieldRequiresItsOwnSuccessfulReplacement()throws Exception{
+  setup();check(external("turn-a").getBoolean("visible"));
+  java.util.List<?> bad=java.util.Collections.singletonList(new Object());
+  StockManeuverCommands.onLanes(owner,bad);StockManeuverCommands.onSigns(owner,bad);
+  StockManeuverCommands.onFollowingSigns(owner,bad);send(owner);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  StockManeuverCommands.onChanged(owner);
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  StockManeuverCommands.onLanes(owner,java.util.Collections.emptyList());
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  StockManeuverCommands.onSigns(owner,java.util.Collections.emptyList());
+  check(external("turn-a").getString("hiddenReason").equals("COMMAND_INVALID"));
+  StockManeuverCommands.onFollowingSigns(owner,java.util.Collections.emptyList());
+  check(external("turn-a").getBoolean("visible"));
+ }
  public static void main(String[] args)throws Exception{CommandsReplay.class.getDeclaredMethod(args[0]).invoke(null);}}
 '''
 }
@@ -214,6 +328,14 @@ class StockManeuverCommandsTest(unittest.TestCase):
     def test_failure(self): self.replay('sourceWrappersAreNotRetainedAndFaultsDoNotEscape')
     def test_destination_fallback(self): self.replay('destinationKeepsCurrentCommandsDuringPrimaryHide')
     def test_fixed_card_alongside_replacements(self): self.replay('destinationsKeepFixedCardAlongsideReplacement')
+    def test_pending_owner_fresh_bound_command(self): self.replay('pendingOwnerKeepsOnlyFreshAlreadyBoundCommand')
+    def test_pending_owner_cannot_bind_old_unbound_command(self): self.replay('pendingOwnerCannotRebindOldUnboundCommand')
+    def test_full_command_priority_over_layout(self): self.replay('latestFullCommandIgnoresOlderOwnerLayoutEvents')
+    def test_new_invalid_or_stale_command_blocks_old_owner(self): self.replay('newestInvalidOrStaleFullCommandCannotFallBack')
+    def test_reset_pending_and_complete_owners(self): self.replay('resetNeverReplaysCommandsOrPendingOwners')
+    def test_fixed_source_chronology(self): self.replay('fixedSourceChronologyIsBoundedAndSurvivesMapFallback')
+    def test_full_command_recovers_its_decode_failure(self): self.replay('completeCommandRecoversItsOwnDecodeFailure')
+    def test_each_invalid_field_requires_its_own_replacement(self): self.replay('eachMalformedFieldRequiresItsOwnSuccessfulReplacement')
 
 
 if __name__ == '__main__': unittest.main()

@@ -102,12 +102,12 @@ public final class ManeuverCardDiagnosticsTest {
 
     @Test public void destinationsAndStagesHaveIndependentFixedSlots() {
         ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
-        for (int slot = 0; slot < 9; slot++) assertEquals(0, gate.admit(slot, 1, 1000));
-        for (int slot = 0; slot < 9; slot++) assertEquals(-1, gate.admit(slot, 2, 1001));
+        for (int slot = 0; slot < 10; slot++) assertEquals(0, gate.admit(slot, 1, 1000));
+        for (int slot = 0; slot < 10; slot++) assertEquals(-1, gate.admit(slot, 2, 1001));
         assertEquals(-1, gate.admit(-1, 1, 1000));
-        assertEquals(-1, gate.admit(9, 1, 1000));
+        assertEquals(-1, gate.admit(10, 1, 1000));
         assertEquals(-1, gate.admit(Integer.MAX_VALUE, 1, 1000));
-        for (int slot = 0; slot < 9; slot++) assertEquals(1, gate.admit(slot, 2, 3000));
+        for (int slot = 0; slot < 10; slot++) assertEquals(1, gate.admit(slot, 2, 3000));
     }
 
     @Test public void clockResetCannotPermanentlySuppressEvidence() {

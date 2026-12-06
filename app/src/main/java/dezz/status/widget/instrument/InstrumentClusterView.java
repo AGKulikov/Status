@@ -166,6 +166,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     @Nullable private HudNavigationState independentNavigationState;
     private StockManeuverCardState commandCard = StockManeuverCardState.LEGACY;
     private final ManeuverCardLayoutState commandLayout = new ManeuverCardLayoutState();
+    private final ManeuverCardLayoutState compositeCommandLayout = new ManeuverCardLayoutState();
     /** Diagnostic only: never participates in freshness, parsing or drawing decisions. */
     @Nullable private ManeuverCardDiagnostics.SnapshotRejection commandSnapshotRejection =
             ManeuverCardDiagnostics.SnapshotRejection.SNAPSHOT_ABSENT;
@@ -204,14 +205,22 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         runtimeElements.clear();
         int cardCount = 0;
         int enabledCardCount = 0;
+        int compositeCount = 0;
+        int enabledCompositeCount = 0;
         for (InstrumentElementConfig element : config.elements) {
             runtimeElements.add(new RuntimeElement(element));
             if (element.type == InstrumentElementType.NAV_MANEUVER_CARD) {
                 cardCount = Math.min(2, cardCount + 1);
                 if (element.enabled) enabledCardCount = Math.min(2, enabledCardCount + 1);
             }
+            if (hasCompositeManeuverDetails(element)) {
+                compositeCount = Math.min(2, compositeCount + 1);
+                if (element.enabled && option(element, "showManeuverDetails", true))
+                    enabledCompositeCount = Math.min(2, enabledCompositeCount + 1);
+            }
         }
         commandLayout.setLayout(cardCount, enabledCardCount);
+        compositeCommandLayout.setLayout(compositeCount, enabledCompositeCount);
         if (telemetryAcquired) {
             telemetry.updateMetrics(telemetryListener, config.telemetryMetricIds());
         }
@@ -229,6 +238,13 @@ public final class InstrumentClusterView extends View implements Choreographer.F
     private void recordCommandLayout() {
         ManeuverCardDiagnostics.clusterLayout(commandLayout, attached, windowVisible,
                 getWidth() > 0 && getHeight() > 0, editorMode);
+        ManeuverCardDiagnostics.clusterCompositeLayout(compositeCommandLayout, attached, windowVisible,
+                getWidth() > 0 && getHeight() > 0, editorMode);
+    }
+
+    private static boolean hasCompositeManeuverDetails(InstrumentElementConfig element) {
+        return element.type == InstrumentElementType.NAVIGATION_INFO
+                || element.type == InstrumentElementType.NAVIGATION_ROUTE_SUMMARY;
     }
 
     /** Keeps the route card on the same user-selected congestion palette as the cluster map. */
@@ -401,6 +417,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         attached = true;
         windowVisible = getWindowVisibility() == VISIBLE;
         commandLayout.clearTraversal();
+        compositeCommandLayout.clearTraversal();
         updateRenderingState();
     }
 
@@ -408,6 +425,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         attached = false;
         windowVisible = false;
         commandLayout.clearTraversal();
+        compositeCommandLayout.clearTraversal();
         updateRenderingState();
         recycleStaticLayer();
         super.onDetachedFromWindow();
@@ -417,6 +435,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         super.onWindowVisibilityChanged(visibility);
         windowVisible = visibility == VISIBLE;
         commandLayout.clearTraversal();
+        compositeCommandLayout.clearTraversal();
         updateRenderingState();
     }
 
@@ -424,6 +443,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         staticLayerDirty = true;
         commandLayout.clearTraversal();
+        compositeCommandLayout.clearTraversal();
         recordCommandLayout();
     }
 
@@ -623,7 +643,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         super.onDraw(canvas);
         protectedAreas.begin(0f, 0f, getWidth(), getHeight());
         boolean sized = getWidth() > 0 && getHeight() > 0;
-        commandLayout.beginDraw(sized, SystemClock.elapsedRealtime());
+        long drawElapsed = SystemClock.elapsedRealtime();
+        commandLayout.beginDraw(sized, drawElapsed);
+        compositeCommandLayout.beginDraw(sized, drawElapsed);
         if (!sized) {
             recordCommandLayout();
             protectedAreas.finish();
@@ -652,6 +674,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 ManeuverCardDiagnostics.visibility(ManeuverCardDiagnostics.Target.CLUSTER, commandCard,
                         visibility, editorMode);
             }
+            if (hasCompositeManeuverDetails(element)) {
+                compositeCommandLayout.visit(element.enabled
+                        && option(element, "showManeuverDetails", true), false);
+            }
             if (!element.enabled || element.type == InstrumentElementType.NAV_MAP) continue;
             bounds(element, rect);
             RectF drawBounds = element.type == InstrumentElementType.NAV_MANEUVER_CARD
@@ -665,6 +691,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             canvas.restoreToCount(save);
         }
         commandLayout.completeDraw();
+        compositeCommandLayout.completeDraw();
         recordCommandLayout();
         if (editorMode) drawEditor(canvas);
         protectedAreas.finish();
@@ -1363,14 +1390,16 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         String value = "";
         switch (element.type) {
             case NAV_MANEUVER_ARROW:
-                if (commandCard.enabled && commandCardRenderer().available(commandCard)) {
-                    protectDrawnBounds(bounds, alpha);
-                    commandCardRenderer().drawMain(canvas, commandCard, bounds, alpha);
+                if (commandCard.enabled) {
+                    if (commandCardRenderer().available(commandCard)) {
+                        protectDrawnBounds(bounds, alpha);
+                        commandCardRenderer().drawMain(canvas, commandCard, bounds, alpha);
+                    }
                 } else if (navigationManeuverImage != null
                         && !navigationManeuverImage.isRecycled()) {
-                    protectDrawnBounds(bounds, alpha);
-                    drawSourceBitmap(canvas, navigationManeuverImage, bounds, alpha);
-                } else if (hasManeuverAction(snapshot.maneuverType)) {
+                    drawSourceBitmap(canvas, navigationManeuverImage, bounds, alpha, true);
+                } else if (editorMode && hasManeuverAction(snapshot.maneuverType)) {
+                    // Live arrows require current native resources or identity-keyed artwork.
                     protectDrawnBounds(bounds, alpha);
                     drawSemanticManeuver(canvas, snapshot.maneuverType, bounds,
                             withAlpha(element.style.primaryColor, alpha));
@@ -1595,9 +1624,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             float iconCorner = Math.min(Math.min(iconArea.width(), iconArea.height()) * .5f,
                     Math.max(0f, element.options.optInt("maneuverIconCornerRadiusPx", 12)));
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(withAlpha(iconBackground, Math.round(
-                    Color.alpha(iconBackground) * iconBackgroundOpacity / 100f
-                            * alpha / 255f)));
+            int iconBackgroundAlpha = Math.round(Color.alpha(iconBackground)
+                    * iconBackgroundOpacity / 100f * alpha / 255f);
+            paint.setColor(withAlpha(iconBackground, iconBackgroundAlpha));
+            protectDrawnBounds(iconArea, iconBackgroundAlpha);
             canvas.drawRoundRect(iconArea, iconCorner, iconCorner, paint);
             if (sourceIconAvailable) {
                 RectF iconTarget = insetSides(iconArea,
@@ -1608,9 +1638,8 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 float iconScale = Math.max(25, Math.min(250,
                         element.options.optInt("maneuverIconScalePercent", 100))) / 100f;
                 iconTarget = scaleAroundCenter(iconTarget, iconScale, iconArea);
-                drawSourceBitmap(canvas, navigationManeuverImage, iconTarget, alpha);
+                drawSourceBitmap(canvas, navigationManeuverImage, iconTarget, alpha, true);
             }
-            protectDrawnBounds(iconArea, alpha);
             metricsArea.left = Math.min(metricsArea.right,
                     iconArea.right + Math.max(0,
                             element.options.optInt("maneuverIconGapPx", 10)));
@@ -1626,6 +1655,8 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                     Math.max(18f, metricsArea.height() * detailsFraction));
             RectF detailsArea = new RectF(metricsArea.left, metricsArea.top,
                     metricsArea.right, metricsArea.top + detailsHeight);
+            compositeCommandLayout.contentAvailable();
+            compositeCommandLayout.dispatch(alpha > 0);
             drawNavigationManeuverDetails(canvas, runtime, detailsArea, element, alpha);
             valuesArea.top = Math.min(valuesArea.bottom, detailsArea.bottom + Math.max(0f,
                     element.options.optInt("maneuverDetailsGapPx", 4)));
@@ -2164,6 +2195,11 @@ public final class InstrumentClusterView extends View implements Choreographer.F
 
     private void drawSourceBitmap(@NonNull Canvas canvas, @NonNull Bitmap bitmap,
                                   @NonNull RectF bounds, int alpha) {
+        drawSourceBitmap(canvas, bitmap, bounds, alpha, false);
+    }
+
+    private void drawSourceBitmap(@NonNull Canvas canvas, @NonNull Bitmap bitmap,
+                                  @NonNull RectF bounds, int alpha, boolean protectTarget) {
         if (bounds.isEmpty() || bitmap.isRecycled()
                 || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return;
         float scale = Math.min(bounds.width() / bitmap.getWidth(),
@@ -2174,6 +2210,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 bounds.centerY() - height * .5f,
                 bounds.centerX() + width * .5f,
                 bounds.centerY() + height * .5f);
+        if (protectTarget) protectDrawnBounds(target, alpha);
         paint.setAlpha(alpha);
         paint.setFilterBitmap(true);
         canvas.drawBitmap(bitmap, null, target, paint);

@@ -173,7 +173,8 @@ fixture('android.util.Log','public class Log {public static int d(String t,Strin
 fixture('ru.natro.navigation.NavigationBridgeClient', '''
 final class NavigationBridgeClient {
     static final java.util.List<String> diagnostics=new java.util.ArrayList<>();
-    static void reportDiagnostic(String detail){diagnostics.add(detail);}
+    static boolean failProof;
+    static void reportDiagnostic(String detail){if(failProof&&detail.startsWith("turn-proof "))throw new IllegalStateException("diagnostic failure");diagnostics.add(detail);}
 }''')
 fixture('com.yandex.mapkit.geometry.Point','public class Point {public final double latitude,longitude;public Point(double a,double b){latitude=a;longitude=b;}}')
 fixture('ru.natro.navigation.NavigatorStatePublisher','''
@@ -408,6 +409,67 @@ public class PrimaryTurnReplay {
                 check(s.sampledAt==SystemClock.now,"motion proof timestamp actually renewed");
             }
             break;
+        case "queued_projection_lag":
+            poll();complete(0);check(poll()!=null,"initial exact native binding");
+            for(int i=0;i<20;i++){
+                advance(350);
+                Arrays.fill(screen.pixels,0);paint(second,original);
+                window.dx=(i%4+1)*5;
+                poll();complete(0);s=poll();
+                check(s!=null && s.turn==second,"queued GPU image remains visible during camera lag "+i);
+                check(s.sampledAt==SystemClock.now,"lagged pixels positively remeasured, never extend old proof "+i);
+            }
+            Arrays.fill(screen.pixels,0);advance(350);poll();complete(0);
+            check(poll()!=null,"one actual blank capture retains existing bounded grace");
+            advance(350);poll();complete(0);check(poll()==null,"two actual absences still withdraw lagged binding");
+            check(NavigationBridgeClient.diagnostics.stream().anyMatch(v->v.startsWith("turn-proof ")
+                &&v.contains("outcome=matched_preceding")&&v.contains("physical_display=unknown")),
+                "bounded proof telemetry identifies newly matched queued pixels without physical-display claim");
+            break;
+        case "proof_diagnostic_failure":
+            NavigationBridgeClient.failProof=true;poll();complete(0);s=poll();
+            check(s!=null && s.turn==second,"telemetry failure cannot discard exact pixels or suppress refresh");
+            advance(350);Arrays.fill(screen.pixels,0);poll();complete(0);
+            advance(350);poll();complete(0);check(poll()==null,"real disappearance remains observable without diagnostics");
+            break;
+        case "initial_projection_lag":
+        case "initial_projection_expired":
+        case "initial_projection_owner_changed":
+        case "initial_projection_ambiguity":
+            if(which.equals("initial_projection_ambiguity"))turns=Arrays.asList(second,turn(12,120,32));
+            window.dx=5;poll();complete(0);check(poll()==null,"first lagged frame cannot invent a binding");
+            Arrays.fill(screen.pixels,0);paint(second,original);
+            window.dx=which.equals("initial_projection_ambiguity")?-11:10;
+            if(which.equals("initial_projection_owner_changed"))select(texture(2));
+            advance(which.equals("initial_projection_expired")?901:350);poll();complete(0);s=poll();
+            if(which.equals("initial_projection_lag"))
+                check(s!=null && s.turn==second && s.sampledAt==SystemClock.now,
+                    "fresh geometry from unmatched capture enables a new positive acquisition");
+            else check(s==null,"geometry-only history cannot bypass lifetime/source/unique-match guards");
+            break;
+        case "queued_projection_ambiguity":
+            turns=Arrays.asList(second,turn(12,120,32));
+            poll();complete(0);check(poll()!=null,"unique initial exact binding");
+            advance(350);window.dx=-16;poll();complete(0);
+            check(poll()==null,"a preceding projection is checked for every competing turn, not just the winner");
+            break;
+        case "queued_projection_outside_bound":
+        case "queued_projection_expired":
+        case "queued_projection_owner_changed":
+        case "queued_projection_epoch_changed":
+            poll();complete(0);s=poll();check(s!=null,"initial exact binding");
+            advance(which.equals("queued_projection_expired")?PrimaryTurnSample.FRESH_MS:350);
+            window.dx=which.equals("queued_projection_outside_bound")?30:5;
+            poll();
+            if(which.equals("queued_projection_owner_changed"))select(texture(2));
+            if(which.equals("queued_projection_epoch_changed")){epoch++;poll();}
+            complete(0);
+            if(which.equals("queued_projection_outside_bound")){
+                check(poll()==s,"outside trajectory cannot renew proof");
+                advance(350);poll();complete(0);
+            }
+            check(poll()==null,"lag must not authorize excessive motion, expired proof or another owner/epoch");
+            break;
         case "swept_ambiguous":
             turns=Arrays.asList(second,turn(12,120,32));poll();window.dx=-16;complete(0);
             check(poll()==null,"two measured sweeps can explain the same visible pixels; reject");break;
@@ -422,7 +484,8 @@ public class PrimaryTurnReplay {
             poll();complete(0);s=poll();check(s!=null,"baseline confirmed");
             window.dx=6;check(poll()==s,"camera pan must not erase confirmed route position");
             advance(350);poll();window.dx=10;complete(0);
-            check(poll()==s,"in-flight pan retains previous confirmation without renewing it");
+            check(poll()!=null && poll().sampledAt==SystemClock.now,
+                    "the still-visible queued GPU image is positively confirmed along the preceding camera segment");
             SystemClock.now+=PrimaryTurnSample.FRESH_MS;check(poll()==null,"continued misses cannot renew old evidence");break;
         case "wrong_projection":
             poll();window.dx=40;complete(0);check(poll()==null,"camera moved outside bounded capture sweep");break;
@@ -573,5 +636,12 @@ class PrimaryTurnObserverTest(unittest.TestCase):
         for case in ['revision_during_copy','revision_during_worker','gpu_revision_lag',
                      'revision_miss_during_copy','revision_ambiguity','revision_cache_ambiguity',
                      'same_source_same_pixels']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_queued_gpu_projection(self):
+        for case in ['proof_diagnostic_failure','initial_projection_lag','initial_projection_expired','initial_projection_owner_changed','initial_projection_ambiguity',
+                     'queued_projection_lag', 'queued_projection_ambiguity', 'queued_projection_outside_bound',
+                     'queued_projection_expired', 'queued_projection_owner_changed', 'queued_projection_epoch_changed']:
             with self.subTest(case=case):
                 self.run_case(case)

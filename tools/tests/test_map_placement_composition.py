@@ -48,6 +48,11 @@ public class CompositionReplay {
   c.beginLayout();
   c.setProtectedAreas(new float[]{0,0,400,200,50,10,0},new float[]{100,50,180,150});
   c.beginLayout();
+  check(c.diagnosticContext().contains("protected_count=1")&&c.diagnosticContext().contains("clip=bounded"),
+    "placement diagnostics describe the applied mandatory mask");
+  int maskHash=1;for(float value:new float[]{100,50,180,150})maskHash=31*maskHash+Float.floatToIntBits(value);
+  check(c.diagnosticContext().contains("protected_hash="+Integer.toHexString(maskHash)),
+    "placement evidence can be matched to the received geometry fingerprint");
   check(!put(c,"turn","widget",120,80,20,20),"visible app widget blocks card");
   check(!put(c,"turn","fade",8,50,20,20),"fade inset is excluded");
   check(!put(c,"turn","corner",16,6,5,5),"rounded clip excludes card corner");
@@ -55,6 +60,8 @@ public class CompositionReplay {
   c.setProtectedAreas(new float[]{50,0,350,200,30,10,0},new float[0]);c.beginLayout();
   check(put(c,"turn","cropped-parent",56,6,20,20),"parent clipping must not move fade or rounded corners inward");
   c.setProtectedAreas(new float[]{0,0,0,0,30,10,0},new float[0]);c.beginLayout();
+  check(c.diagnosticContext().contains("protected_count=0")&&c.diagnosticContext().contains("clip=empty"),
+    "an empty viewport remains distinguishable from absent composition evidence");
   check(!put(c,"turn","hidden-texture",120,80,20,20),"explicit empty clip cannot authorize a handoff into a hidden map");
   c.setProtectedAreas(new float[]{0,0,400,200,0,0,0},new float[0]);c.beginLayout();
   check(put(c,"turn","former-widget",120,80,20,20),"disappeared widget releases area");

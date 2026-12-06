@@ -1153,6 +1153,8 @@ final class NavigatorStatePublisher {
         String card = StockManeuverCommands.snapshotForDestinations(
                 activityReference.get(), routeEpoch, routeActive, manoeuvre.identity);
         long commandNow = SystemClock.elapsedRealtime();
+        String fixedDiagnostic = StockManeuverCommands.diagnostic(commandNow);
+        if (!fixedDiagnostic.isEmpty()) sink.onDiagnostic(fixedDiagnostic);
         // A pixel proof establishes which native owner belongs to this turn. Subsequent commands
         // from that owner do not wait for another texture or for either destination's viewport.
         String captured = StockTurnTextures.currentCard(primaryWindow, routeEpoch, routeActive,
