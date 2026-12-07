@@ -4,7 +4,9 @@ package dezz.status.widget.update;
 import android.app.Application;
 import android.content.Intent;
 import android.provider.Settings;
+import androidx.core.content.FileProvider;
 import java.io.File;
+import java.util.Map;
 import org.json.JSONObject;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -17,7 +19,18 @@ import static org.junit.Assert.*;
 @Config(sdk=28,application=Application.class)
 public class NatroSelfUpdateIntentTest {
     private Application app;
-    @Before public void setup(){app=RuntimeEnvironment.getApplication();}
+    @Before public void setup(){
+        clearPathStrategyCache();
+        app=RuntimeEnvironment.getApplication();
+    }
+    @After public void cleanup(){clearPathStrategyCache();}
+    private static void clearPathStrategyCache(){
+        // FileProvider keys this static cache only by authority. Robolectric gives each test a
+        // different dataDir under the same authority, unlike an actual single Android process.
+        // Keep real manifest parsing and URI mapping; only discard the preceding test sandbox.
+        Map<?,?> cache=ReflectionHelpers.getStaticField(FileProvider.class,"sCache");
+        synchronized(cache){cache.clear();}
+    }
     private NatroUpdater ready(UpdateTarget target,boolean permission)throws Exception{
         NatroUpdater updater=new NatroUpdater(app,target,Runnable::run){
             @Override void verify(File file,JSONObject manifest){}
