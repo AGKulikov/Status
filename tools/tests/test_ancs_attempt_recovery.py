@@ -21,7 +21,8 @@ class AncsAttemptRecoveryReplay(unittest.TestCase):
             "private void apply(BleRouteTransition", "private void applySelectedPhonePresenceIfPossible()",
             "private boolean currentConnectionAttemptExpired(", "private String connectionRecoverySnapshot(",
             "private static String connectionTransitionDecision(", "private boolean recoverRegisteredSilentGatt(",
-            "private void reassertSameGatt(", "private void handleConnectionState(",
+            "private void reassertSameGatt(", "private void postRejectedReassert(",
+            "private void handleConnectionState(",
             "private boolean owns(BleRouteToken", "private boolean currentEpoch(BleRouteToken",
             "private void armRouteTimer(", "private void cancelRouteTimer(",
             "private void acquireProcessGateAndConnect(", "private void cancelWaitingGattOwner(",
@@ -60,6 +61,8 @@ public class AncsAttemptReplay {
  static class PendingGattOperation {RawOperation type;BleRouteToken routeToken;long startedElapsedMs;}
  static class Transport {
   AndroidCentralRoute.State state;GattOwner owner;boolean selectedPhonePresencePending,closed,ingressFrozen;
+  boolean onWorker=true,throwPlatformDiagnostics,throwError,throwLifecycle;
+  java.util.concurrent.atomic.AtomicLong diagnosticSinkFailures=new java.util.concurrent.atomic.AtomicLong();
   RecoveryPresenceBudgetV2 recoveryPresenceBudget=new RecoveryPresenceBudgetV2();
   Handler main=new Handler();Map<BleRouteToken,Runnable> routeTimers=new HashMap<>();
   PendingGattOperation pendingGatt;Adapter adapter=new Adapter();Object context=new Object(),gattCallback=new Object();
@@ -82,11 +85,13 @@ public class AncsAttemptReplay {
    if(effect.type==BleRouteEffect.Type.STOP_SCAN)scanRunning=false;
   }
   void diagnosticDecision(String event,String reason,String detail){decisions.add(event+":"+reason+":"+detail);}
-  void traceLifecycle(String event,String detail){}
-  void reportPlatformDiagnostic(BleRouteToken t,String detail){platformDiagnostics.add(detail);}
-  void reportError(IphoneTransportErrorV2.Kind k,String detail,boolean retryable){}
+  void traceLifecycle(String event,String detail){if(throwLifecycle){throwLifecycle=false;throw new IllegalStateException("lifecycle fixture");}}
+  void reportPlatformDiagnostic(BleRouteToken t,String detail){if(throwPlatformDiagnostics){throwPlatformDiagnostics=false;throw new IllegalStateException("diagnostic fixture");}platformDiagnostics.add(detail);}
+  void reportError(IphoneTransportErrorV2.Kind k,String detail,boolean retryable){if(throwError){throwError=false;throw new IllegalStateException("error fixture");}}
   void noteCacheSensitiveFailure(GattOwner o,int status,String reason){}
-  void dispatchMain(Runnable r){main.post(r);}
+  // Harness invokes adapter methods on its worker; production dispatchMain runs inline there.
+  // Rejected reasserts must explicitly post after the enclosing transition effects instead.
+  void dispatchMain(Runnable r){if(onWorker)r.run();else main.post(r);}
   void postConnected(BleRouteToken token,boolean success){dispatchMain(()->apply(AndroidCentralRoute.connected(state,token,success)));}
   void rememberCallbackOwner(GattOwner o){}
   boolean radioEnabled(){return adapter.isEnabled();}
@@ -177,7 +182,7 @@ public class AncsAttemptReplay {
   Object blocker=new Object();ProcessGattRegistrationGateV2.release(owner);
   check(ProcessGattRegistrationGateV2.tryAcquire(blocker),"block initial gate");t.acquireProcessGateAndConnect(owner,false);
   t.armRouteTimer(t.state.expected,8_000);
-  SystemClock.now=30_602;ProcessGattRegistrationGateV2.release(blocker);
+  SystemClock.now=30_602;t.onWorker=false;ProcessGattRegistrationGateV2.release(blocker);t.onWorker=true;
   Handler.advance(30_602);
   check(t.state.phase==AndroidCentralRoute.Phase.FAILED&&t.owner==null&&owner.device.nativeCalls==0,"posted stale acquire cannot revive cancelled candidate");
   check(!ProcessGattRegistrationGateV2.acquisitionBlocked(),"cancelled candidate adds neither lease nor drain");
@@ -292,8 +297,86 @@ public class AncsAttemptReplay {
    check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&owner.gatt.connects==3&&t.state.post133Reassertions==1,"failed public call is still one bounded same-owner attempt");
    check(owner.connectionAttempt.snapshot(SystemClock.now).contains("call_result="+(throwing?"exception":"rejected")),"late retry records its actual call outcome");
    check(t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&t.closeRequests==0&&!allocatedReplacement(t),"call failure cannot create or release a native owner");
-   Handler.advance(60_356);
-   check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1&&owner.gatt.connects==3&&!allocatedReplacement(t),"failed call cannot bypass bounded retirement and drain");
+   Handler.advance(52_356);
+   check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1&&owner.gatt.connects==3&&!allocatedReplacement(t),"synchronous rejection requests bounded retirement without an unused8s window");
+   check(t.decisions.stream().anyMatch(v->v.contains("reassert_call_failed:"+(throwing?"exception":"rejected")+":accepted=true, action=retire")),"decision records actual outcome and retirement");
+   check(t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner),"retirement request retains exact lease until teardown");
+   Handler.advance(56_356);
+   check(t.state.phase==AndroidCentralRoute.Phase.FAILED&&!allocatedReplacement(t),"unproven teardown fails closed after ordinary stop deadline");
+  }
+ }
+ static void rejectedRegisteredRetryKeepsThreeAttemptBudget(){
+  Transport t=fresh(1,true);GattOwner owner=t.owner;owner.gatt.accepted=false;
+  t.armRouteTimer(t.state.expected,8_000);Handler.advance(30_602);
+  check(t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION&&owner.registrationProven,"first accepted attempt keeps8s before registration recovery");
+  Handler.advance(31_602);
+  check(owner.gatt.connects==1&&t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION&&t.state.sameOwnerReassertions==1,"first rejected attempt proceeds to original3s pause");
+  Handler.advance(34_601);check(owner.gatt.connects==1,"three-second retry pause is not shortened");
+  Handler.advance(34_602);
+  check(owner.gatt.connects==2&&t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION,"second rejected attempt preserves stack-recovery pause");
+  Handler.advance(39_601);check(owner.gatt.connects==2,"five-second system recovery pause is not shortened");
+  Handler.advance(39_602);
+  check(owner.gatt.connects==3&&t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1,"three actual rejected reasserts precede retirement");
+  check(!t.state.connectionError133&&t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&!allocatedReplacement(t),"rejection invents neither133 nor terminal lease evidence");
+ }
+ static void rejectedUnprovenRetryCannotShortenOwnerProtection(){
+  for(boolean throwing:new boolean[]{false,true}){
+   Transport t=fresh(0,true);GattOwner owner=t.owner;owner.gatt.accepted=false;owner.gatt.throwsConnect=throwing;
+   t.armRouteTimer(t.state.expected,8_000);Handler.advance(30_602);
+   Handler.advance(35_602);
+   check(owner.gatt.connects==1&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&!owner.registrationProven,"unknown registration rejects shortcut");
+   Handler.advance(43_601);
+   check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.closeRequests==0,"unknown native owner retains full protection");
+   Handler.advance(43_602);
+   check(t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION&&t.closeRequests==0&&t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&!allocatedReplacement(t),"unknown rejection cannot close or allocate native owner");
+  }
+ }
+ static void queuedRejectedRetryRechecksOwnerTokenAndProgress(){
+  for(int guard=0;guard<7;guard++){
+   Transport t=fresh(1,true);GattOwner owner=t.owner;
+   SystemClock.now=23_854;t.handleConnectionState(owner.gatt,133,0,23_849);
+   owner.gatt.accepted=false;SystemClock.now=24_854;
+   t.apply(AndroidCentralRoute.sameOwnerReassertElapsed(t.state,t.state.expected));
+   BleRouteToken rejected=t.state.expected;
+   if(guard==0)t.ingressFrozen=true;
+   if(guard==1)t.closed=true;
+   if(guard==2)owner.closing=true;
+   if(guard==3)owner.registrationProven=false;
+   if(guard==4)ProcessGattRegistrationGateV2.radioReset();
+   if(guard==5)t.owner=new GattOwner(rejected);
+   if(guard==6)t.handleConnectionState(owner.gatt,0,2,24_854);
+   AndroidCentralRoute.State expected=t.state;Handler.advance(24_854);
+   check(t.state==expected&&t.closeRequests==0&&!allocatedReplacement(t),"queued rejection rechecks changed guard"+guard);
+   check(t.decisions.stream().noneMatch(v->v.startsWith("reassert_call_failed:")),"ineligible queued rejection is not reported as a new action");
+  }
+  Transport t=fresh(1,true);GattOwner owner=t.owner;owner.registrationProven=true;
+  BleRouteToken old=t.state.expected;
+  t.state=AndroidCentralRoute.registeredConnectionError133(t.state,old).state;
+  t.state=AndroidCentralRoute.sameOwnerReassertElapsed(t.state,t.state.expected).state;
+  owner.connectionAttempt.started(t.state.expected,SystemClock.now,true);
+  t.postRejectedReassert(owner,old,false);Handler.advance(SystemClock.now);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.closeRequests==0,"stale operation cannot fail newer attempt on same owner");
+ }
+ static void diagnosticExceptionCannotChangeActualConnectOutcome(){
+  for(int outcome=0;outcome<3;outcome++){
+   Transport t=fresh(1,true);GattOwner owner=t.owner;
+   SystemClock.now=23_854;t.handleConnectionState(owner.gatt,133,0,23_849);
+   owner.gatt.accepted=outcome==0;owner.gatt.throwsConnect=outcome==2;
+   t.throwPlatformDiagnostics=true;t.throwError=true;t.throwLifecycle=true;
+   SystemClock.now=24_854;
+   t.apply(AndroidCentralRoute.sameOwnerReassertElapsed(t.state,t.state.expected));
+   BleRouteToken attempt=t.state.expected;
+   check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.routeTimers.containsKey(attempt),"full transition installs attempt deadline despite sink failures");
+   String expected=outcome==0?"accepted":outcome==1?"rejected":"exception";
+   check(owner.connectionAttempt.snapshot(SystemClock.now).contains("call_result="+expected),"diagnostic failure cannot misclassify an accepted public call");
+   check(t.diagnosticSinkFailures.get()==(outcome==0?2:3),"passive failures are counted without controlling connection policy");
+   Handler.advance(SystemClock.now);
+   check(t.closeRequests==(outcome==0?0:1),"only actual rejected/exception outcome can request retirement");
+   check(t.owner==owner&&ProcessGattRegistrationGateV2.owns(owner)&&!allocatedReplacement(t),"sink failure cannot establish native release");
+   if(outcome==0){
+    Handler.advance(32_853);check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&t.closeRequests==0,"accepted retry retains its full8s after diagnostic failure");
+    Handler.advance(32_854);check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1,"accepted attempt still reaches its ordinary deadline");
+   }
   }
  }
  static void successStaleOwnerAndRadioResetAreFenced(){
@@ -390,6 +473,18 @@ public class AncsAttemptReplay {
 
     def test_late_133_rejected_and_throwing_retry_preserve_single_owner(self):
         self.replay("late133RejectedOrThrowingRetryStillCannotReplaceOwner")
+
+    def test_rejected_registered_retry_keeps_three_attempt_budget(self):
+        self.replay("rejectedRegisteredRetryKeepsThreeAttemptBudget")
+
+    def test_rejected_unproven_retry_cannot_shorten_owner_protection(self):
+        self.replay("rejectedUnprovenRetryCannotShortenOwnerProtection")
+
+    def test_queued_rejection_rechecks_owner_token_and_progress(self):
+        self.replay("queuedRejectedRetryRechecksOwnerTokenAndProgress")
+
+    def test_diagnostic_exception_cannot_change_actual_connect_outcome(self):
+        self.replay("diagnosticExceptionCannotChangeActualConnectOutcome")
 
     def test_reassert_call_rejection_and_exception(self):
         self.replay("reassertFailureKeepsOwnerAndRecordsOutcome")

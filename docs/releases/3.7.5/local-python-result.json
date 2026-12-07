@@ -1,0 +1,9 @@
+{
+  "kind": "local-pre-freeze",
+  "tests": 520,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "seconds": 171.755,
+  "failedTests": []
+}

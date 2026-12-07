@@ -89,33 +89,143 @@ public final class ManeuverCardDiagnosticsTest {
                 StockManeuverCardState.parse(null, 3, true, "hud", broken));
     }
 
-    @Test public void hotDrawPollingAndChangingReasonsStayBoundedWithHeartbeat() {
+    @Test public void rapidHideAndShowAreAdmittedWithoutTwoSecondGap() {
         ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
-        assertEquals(0, gate.admit(0, 1, 0));
-        for (int time = 1; time < 2000; time++) assertEquals(-1, gate.admit(0, 1 + time % 2, time));
-        assertEquals(1999, gate.admit(0, 2, 2000));
-        assertEquals(-1, gate.admit(0, 2, 31999));
-        assertEquals(1, gate.admit(0, 2, 32000));
-        assertEquals(-1, gate.admit(0, 3, 32001));
-        assertEquals(1, gate.admit(0, 3, 34000));
+        ManeuverCardDiagnosticGate.Receipt visible = gate.admitTransition(0, 1, 1000);
+        ManeuverCardDiagnosticGate.Receipt hidden = gate.admitTransition(0, 2, 1001);
+        ManeuverCardDiagnosticGate.Receipt restored = gate.admitTransition(0, 1, 1002);
+        assertNotNull(visible); assertNotNull(hidden); assertNotNull(restored);
+        assertEquals(1L, visible.sequence);
+        assertEquals(2L, hidden.sequence);
+        assertEquals(3L, restored.sequence);
+        assertEquals(0L, visible.transitionSequence);
+        assertEquals(1L, hidden.transitionSequence);
+        assertEquals(2L, restored.transitionSequence);
+        assertEquals(1001L, hidden.observedElapsedMs);
+        assertEquals(0, restored.suppressedTransitions);
+        assertEquals(-1L, restored.firstSuppressedTransitionMs);
+    }
+
+    @Test public void duplicatePollingRetainsThirtySecondHeartbeat() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        assertNotNull(gate.admitTransition(0, 1, 0));
+        for (int now = 1; now < 30000; now++) assertNull(gate.admitTransition(0, 1, now));
+        ManeuverCardDiagnosticGate.Receipt heartbeat = gate.admitTransition(0, 1, 30000);
+        assertNotNull(heartbeat);
+        assertEquals(30001L, heartbeat.sequence);
+        assertEquals(29999, heartbeat.suppressed);
+        assertEquals(0, heartbeat.suppressedTransitions);
+        assertEquals(0L, heartbeat.transitionSequence);
+        assertEquals(-1L, heartbeat.firstSuppressedTransitionMs);
+        assertEquals(-1L, heartbeat.lastSuppressedTransitionMs);
+    }
+
+    @Test public void floodReturningToLastEmittedStateStillReportsHiddenTransitions() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        for (int now = 0; now < 8; now++) assertNotNull(gate.admitTransition(0, now % 2, now));
+        assertNull(gate.admitTransition(0, 0, 8));
+        assertNull(gate.admitTransition(0, 1, 9)); // Back to the last emitted state.
+        assertNull(gate.admitTransition(0, 1, 1999));
+        ManeuverCardDiagnosticGate.Receipt summary = gate.admitTransition(0, 1, 2000);
+        assertNotNull(summary); // Must not wait for a different key or the 30s heartbeat.
+        assertEquals(12L, summary.sequence);
+        assertEquals(9L, summary.transitionSequence);
+        assertEquals(3, summary.suppressed);
+        assertEquals(2, summary.suppressedTransitions);
+        assertEquals(8L, summary.firstSuppressedTransitionMs);
+        assertEquals(9L, summary.lastSuppressedTransitionMs);
+        assertNull(gate.admitTransition(0, 1, 2001));
+    }
+
+    @Test public void slidingBudgetCannotDoubleAtAnIntervalBoundary() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        for (int now = 0; now < 8; now++) assertNotNull(gate.admitTransition(0, now, now));
+        assertNull(gate.admitTransition(0, 8, 1999));
+        assertNotNull(gate.admitTransition(0, 9, 2000));
+        assertNull(gate.admitTransition(0, 10, 2000)); // The next oldest is only 1999ms old.
+        assertNotNull(gate.admitTransition(0, 11, 2001));
+        assertNull(gate.admitTransition(0, 12, 2001));
+    }
+
+    @Test public void sustainedFloodKeepsBoundedAdmissionAndSummarizesCounts() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        for (int now = 0; now < 8; now++) assertNotNull(gate.admitTransition(0, now % 2, now));
+        for (int n = 0; n < 10000; n++) assertNull(gate.admitTransition(0, n % 2, 10));
+        ManeuverCardDiagnosticGate.Receipt summary = gate.admitTransition(0, 1, 2000);
+        assertNotNull(summary);
+        assertEquals(10000, summary.suppressed);
+        assertEquals(10000, summary.suppressedTransitions);
+        assertEquals(10L, summary.firstSuppressedTransitionMs);
+        assertEquals(10L, summary.lastSuppressedTransitionMs);
+        assertEquals(10009L, summary.sequence);
     }
 
     @Test public void destinationsAndStagesHaveIndependentFixedSlots() {
         ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
-        for (int slot = 0; slot < 10; slot++) assertEquals(0, gate.admit(slot, 1, 1000));
-        for (int slot = 0; slot < 10; slot++) assertEquals(-1, gate.admit(slot, 2, 1001));
-        assertEquals(-1, gate.admit(-1, 1, 1000));
-        assertEquals(-1, gate.admit(10, 1, 1000));
-        assertEquals(-1, gate.admit(Integer.MAX_VALUE, 1, 1000));
-        for (int slot = 0; slot < 10; slot++) assertEquals(1, gate.admit(slot, 2, 3000));
+        for (int i = 0; i < 8; i++) assertNotNull(gate.admitTransition(0, i, 1000));
+        assertNull(gate.admitTransition(0, 8, 1001));
+        for (int slot = 1; slot < 8; slot++) {
+            assertEquals(1L, gate.admitTransition(slot, 1, 1000).sequence);
+            assertEquals(2L, gate.admitTransition(slot, 2, 1001).sequence);
+        }
+        for (int slot = 8; slot < 10; slot++) {
+            assertEquals(0, gate.admit(slot, 1, 1000));
+            assertEquals(-1, gate.admit(slot, 2, 1001));
+            assertEquals(1, gate.admit(slot, 2, 3000));
+        }
     }
 
-    @Test public void clockResetCannotPermanentlySuppressEvidence() {
+    @Test public void invalidSlotsAndNegativeTimeCannotConsumeBudget() {
         ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
-        assertEquals(0, gate.admit(0, 1, 60000));
-        assertEquals(0, gate.admit(0, 1, 1));
-        assertEquals(-1, gate.admit(0, 1, -1));
-        assertEquals(-1, gate.admit(0, 1, 2));
-        assertEquals(1, gate.admit(0, 1, 30001));
+        for (int slot : new int[]{-1, 8, 10, Integer.MAX_VALUE}) {
+            assertNull(gate.admitTransition(slot, 1, 0));
+        }
+        assertNull(gate.admitTransition(0, 1, -1));
+        assertEquals(1L, gate.admitTransition(0, 1, 0).sequence);
+        assertNull(gate.admitTransition(0, 2, -1));
+        assertEquals(2L, gate.admitTransition(0, 2, 1).sequence);
+    }
+
+    @Test public void clockResetIsExplicitAndCannotPermanentlySuppressEvidence() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        assertNotNull(gate.admitTransition(0, 1, 60000));
+        ManeuverCardDiagnosticGate.Receipt reset = gate.admitTransition(0, 1, 1);
+        assertNotNull(reset); assertTrue(reset.clockReset);
+        assertEquals(2L, reset.sequence);
+        assertNull(gate.admitTransition(0, 1, 2));
+        ManeuverCardDiagnosticGate.Receipt heartbeat = gate.admitTransition(0, 1, 30001);
+        assertNotNull(heartbeat); assertFalse(heartbeat.clockReset);
+        assertEquals(1, heartbeat.suppressed);
+    }
+
+    @Test public void repeatedClockResetPreservesPendingCountsAndOccupiedBudget() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        for (int n = 0; n < 8; n++) assertNotNull(gate.admitTransition(0, n % 2, 60000 + n));
+        assertNull(gate.admitTransition(0, 0, 60008));
+        assertNull(gate.admitTransition(0, 1, 1));
+        assertNull(gate.admitTransition(0, 1, 0));
+        assertNull(gate.admitTransition(0, 1, 1999));
+        ManeuverCardDiagnosticGate.Receipt summary = gate.admitTransition(0, 1, 2000);
+        assertNotNull(summary); assertTrue(summary.clockReset);
+        assertEquals(4, summary.suppressed);
+        assertEquals(2, summary.suppressedTransitions);
+        assertEquals(60008L, summary.firstSuppressedTransitionMs);
+        assertEquals(1L, summary.lastSuppressedTransitionMs);
+    }
+
+    @Test public void receiptsRemainAtomicAfterLaterAdmissions() {
+        ManeuverCardDiagnosticGate gate = new ManeuverCardDiagnosticGate();
+        ManeuverCardDiagnosticGate.Receipt first = gate.admitTransition(0, 1, 0);
+        String metadata = first.metadata();
+        assertNull(gate.admitTransition(0, 1, 1));
+        ManeuverCardDiagnosticGate.Receipt next = gate.admitTransition(0, 2, 2);
+        assertEquals(1, next.suppressed);
+        assertEquals(0, first.suppressed);
+        assertEquals(1L, first.sequence);
+        assertEquals(0L, first.observedElapsedMs);
+        assertEquals(metadata, first.metadata());
+        assertTrue(next.metadata().contains(" sequence=3 transition_sequence=1 observed_elapsed_ms=2"));
+        assertTrue(next.metadata().contains(" suppressed=1 suppressed_transitions=0"));
+        assertTrue(next.metadata().contains(" clock_reset_since_emit=false"));
     }
 }

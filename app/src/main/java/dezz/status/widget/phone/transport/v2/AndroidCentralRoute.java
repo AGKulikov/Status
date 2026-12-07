@@ -281,6 +281,19 @@ public final class AndroidCentralRoute {
                         : "Android registered GATT privately but withheld its callback");
     }
 
+    /** A rejected actual retry has no accepted connect window to wait for. */
+    public static BleRouteTransition<State> registeredReassertRejected(
+            State state, BleRouteToken attempt, boolean exception) {
+        if (!expects(state, Phase.CONNECTING, attempt)) {
+            return BleRouteTransition.ignored(state);
+        }
+        // The adapter supplies positive registration and exact process-lease evidence.
+        // Rejection does not prove teardown: use the unchanged retry/retirement budget.
+        return registeredConnectionFailure(state, attempt,
+                exception ? "same-wrapper connect threw synchronously"
+                        : "same-wrapper connect rejected synchronously");
+    }
+
     private static BleRouteTransition<State> registeredConnectionFailure(
             State state, BleRouteToken ownerCallback, String failureDetail) {
         if (!matchesRegisteredConnection(state, ownerCallback)) {
@@ -874,7 +887,7 @@ public final class AndroidCentralRoute {
         return BleRouteTransition.accepted(connecting,
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "reassert timer"),
                 op(BleRouteEffect.Type.REASSERT_SAME_GATT, reconnect,
-                        "same wrapper only; false return is diagnostic, never create replacement"),
+                        "same wrapper only; rejection still requires proven teardown"),
                 BleRouteEffect.deadline(reconnect, CONNECT_TIMEOUT_MS));
     }
 

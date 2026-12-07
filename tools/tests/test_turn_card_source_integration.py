@@ -213,6 +213,29 @@ public class TurnCardIntegrationReplay {
    check(routed.getBoolean("visible")&&routed.getBoolean("hudVisible")&&routed.getBoolean("clusterVisible"),"both main cards remain while neither destination turn is available");
   }
  }
+ void structuralRestoration(boolean ambiguous)throws Exception {
+  prepareHistory();poll();complete();PrimaryTurnSample firstProof=poll();
+  check(firstProof!=null&&!source(firstProof).isEmpty(),"initial exact source proof");
+  nativeView.setNextRoadName("");nativeView.setNextRoadName("Current native road");nativeView.setDistance("70","м");
+  check(source(null).isEmpty()&&source(firstProof).isEmpty(),"semantic restoration alone never reuses old proof");
+  if(ambiguous)paint(first,old);
+  SystemClock.now+=350;Handler.drain();poll();complete();PrimaryTurnSample proof=poll();
+  if(ambiguous){check(proof==null&&source(null).isEmpty(),"restored raw candidate at two route points cannot bind");return;}
+  check(proof!=null&&proof.turn==target&&proof.texture.associationRevision!=firstProof.texture.associationRevision,
+    "original GPU pixels freshly establish restored structural generation at exact current turn");
+  check(distance(source(proof)).equals("70"),"restored structural frame uses fresh native meters, not retained bitmap meters");
+  nativeView.setNextRoadName("Later same-arrow maneuver");nativeView.setDistance("1800","м");nativeView.createTexture();
+  RouteTurnFrame future=new RouteTurnFrame("future","RIGHT",40,176,0,12,0);turns=Arrays.asList(target,future);
+  StockTurnTextures.Texture other=StockTurnTextures.forWindow(window).get(0);paint(future,other);
+  check(source(proof).isEmpty(),"pooled same owner updated for other visible turn cannot feed old turn");
+  nativeView.setNextRoadName("Current native road");nativeView.setDistance("60","м");
+  check(source(null).isEmpty(),"pooled return to current turn requires another pixel measurement");
+  SystemClock.now+=350;Handler.drain();poll();complete();PrimaryTurnSample returned=poll();
+  check(returned!=null&&returned.turn==target&&distance(source(returned)).equals("60"),
+    "pooled owner reacquires original current-turn pixels only after a new unique observation");
+ }
+ void restoredStructureWithFreshPixels()throws Exception {structuralRestoration(false);}
+ void restoredStructureStillRejectsAmbiguity()throws Exception {structuralRestoration(true);}
  void repeatedImageSetterReacquires()throws Exception {redundantStructure(false,false);}
  void repeatedLaneSetterReacquires()throws Exception {redundantStructure(true,false);}
  void rapidImageSetterKeepsLiveCard()throws Exception {redundantStructure(false,true);}
@@ -251,6 +274,12 @@ class TurnCardSourceIntegrationTest(unittest.TestCase):
 
     def replay(self, case):
         subprocess.run(['java', '-cp', self.classpath, 'ru.natro.navigation.TurnCardIntegrationReplay', case], check=True)
+
+    def test_structural_restoration_measures_fresh_pixels(self):
+        self.replay('restoredStructureWithFreshPixels')
+
+    def test_structural_restoration_keeps_neighbor_ambiguity(self):
+        self.replay('restoredStructureStillRejectsAmbiguity')
 
     def test_first_pixel_association_feeds_live_primary_card(self):
         self.replay('initialLagAndLiveCard')

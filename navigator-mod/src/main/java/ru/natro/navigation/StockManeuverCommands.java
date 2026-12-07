@@ -163,6 +163,7 @@ public final class StockManeuverCommands {
         private long revision, distanceRevision, distanceUpdatedAtMs = -1;
         private long associationRevision;
         private String structure = "";
+        private int structuralFields;
 
         synchronized boolean observe(String name, Object[] args, Object view) {
             if (!name.equals("setDistance") && !name.equals("setNextRoadName")
@@ -213,6 +214,8 @@ public final class StockManeuverCommands {
                 if (!structure.equals(next)) {
                     structure = next;
                     associationRevision = revision;
+                    structuralFields |= name.equals("setManeuverImage") ? 1 : name.equals("setNextRoadName") ? 2
+                            : name.equals("setItems") ? 4 : 8;
                 }
             }
             return true;
@@ -230,18 +233,22 @@ public final class StockManeuverCommands {
         synchronized long distanceUpdatedAtMs() { return distanceUpdatedAtMs; }
         synchronized long distanceRevision() { return distanceRevision; }
         synchronized long associationRevision(boolean combined) { return associationRevision; }
+        synchronized String associationKey() { return structure; }
+        synchronized int takeStructuralFields() { int value = structuralFields; structuralFields = 0; return value; }
 
         static final class Frozen {
             final String payload;
             final long associationRevision;
-            Frozen(String payload, long associationRevision) {
+            final String associationKey;
+            Frozen(String payload, long associationRevision, String associationKey) {
                 this.payload = payload;
                 this.associationRevision = associationRevision;
+                this.associationKey = associationKey;
             }
         }
 
         synchronized Frozen snapshot(Object view, boolean combined) {
-            return new Frozen(freeze(view, combined), associationRevision(combined));
+            return new Frozen(freeze(view, combined), associationRevision(combined), structure);
         }
 
         private static Object container(Object view) throws Exception {

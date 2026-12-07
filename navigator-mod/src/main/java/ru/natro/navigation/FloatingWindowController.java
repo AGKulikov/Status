@@ -66,6 +66,7 @@ final class FloatingWindowController {
 
     private final Activity activity;
     private final Window window;
+    private final NavigatorResourceIds resourceIds = new NavigatorResourceIds();
     private final SharedPreferences preferences;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final int originalType;
@@ -481,8 +482,7 @@ final class FloatingWindowController {
     private ViewGroup findControlHost() {
         View content = window.getDecorView().findViewById(android.R.id.content);
         if (content instanceof ViewGroup) return (ViewGroup) content;
-        int rootId = activity.getResources().getIdentifier(
-                "map_activity_root", "id", activity.getPackageName());
+        int rootId = resourceId("map_activity_root");
         View mapRoot = rootId == 0 ? null : activity.findViewById(rootId);
         if (mapRoot instanceof ViewGroup) return (ViewGroup) mapRoot;
         View decor = window.getDecorView();
@@ -716,24 +716,21 @@ final class FloatingWindowController {
             originalContentFitsSystemWindows = fitsSystemWindows(contentRoot);
         }
         if (mapRoot == null) {
-            int mapRootId = activity.getResources().getIdentifier(
-                    "map_activity_root", "id", activity.getPackageName());
+            int mapRootId = resourceId("map_activity_root");
             mapRoot = mapRootId == 0 ? null : activity.findViewById(mapRootId);
             originalMapRootBackground = backgroundOf(mapRoot);
             capturePadding(mapRoot, originalMapRootPadding);
             originalMapRootFitsSystemWindows = fitsSystemWindows(mapRoot);
         }
         if (mapWithControls == null) {
-            int mapViewId = activity.getResources().getIdentifier(
-                    "activity_search_map_view", "id", activity.getPackageName());
+            int mapViewId = resourceId("activity_search_map_view");
             mapWithControls = mapViewId == 0 ? null : activity.findViewById(mapViewId);
             originalMapWithControlsBackground = backgroundOf(mapWithControls);
             capturePadding(mapWithControls, originalMapWithControlsPadding);
             originalMapWithControlsFitsSystemWindows = fitsSystemWindows(mapWithControls);
         }
         if (activityControllerRoot == null) {
-            int controllerRootId = activity.getResources().getIdentifier(
-                    "activity_container_controller", "id", activity.getPackageName());
+            int controllerRootId = resourceId("activity_container_controller");
             activityControllerRoot = controllerRootId == 0
                     ? null : activity.findViewById(controllerRootId);
             capturePadding(activityControllerRoot, originalActivityControllerRootPadding);
@@ -741,8 +738,7 @@ final class FloatingWindowController {
                     fitsSystemWindows(activityControllerRoot);
         }
         if (controlsEngine == null) {
-            int controlsEngineId = activity.getResources().getIdentifier(
-                    "controls_engine_container", "id", activity.getPackageName());
+            int controlsEngineId = resourceId("controls_engine_container");
             controlsEngine = controlsEngineId == 0
                     ? null : activity.findViewById(controlsEngineId);
             capturePadding(controlsEngine, originalControlsEnginePadding);
@@ -761,9 +757,7 @@ final class FloatingWindowController {
             originalControlsInsetHostFitsSystemWindows = fitsSystemWindows(controlsInsetHost);
         }
         if (topNotificationRoot == null) {
-            int notificationId = activity.getResources().getIdentifier(
-                    "maps_activity_top_notification_container", "id",
-                    activity.getPackageName());
+            int notificationId = resourceId("maps_activity_top_notification_container");
             topNotificationRoot = notificationId == 0
                     ? null : activity.findViewById(notificationId);
             capturePadding(topNotificationRoot, originalTopNotificationPadding);
@@ -822,8 +816,7 @@ final class FloatingWindowController {
             }
         }
         if (topNotificationContent == null) {
-            int topNotificationContentId = activity.getResources().getIdentifier(
-                    "top_notification_container", "id", activity.getPackageName());
+            int topNotificationContentId = resourceId("top_notification_container");
             topNotificationContent = topNotificationContentId == 0
                     ? null : activity.findViewById(topNotificationContentId);
             capturePadding(topNotificationContent, originalTopNotificationContentPadding);
@@ -1764,16 +1757,20 @@ final class FloatingWindowController {
     }
 
     private int resourceId(String name) {
-        return activity.getResources().getIdentifier(name, "id", activity.getPackageName());
+        return resourceIdentifier(name, "id");
+    }
+
+    private int resourceIdentifier(String name, String type) {
+        return resourceIds.resolve(activity.getResources(), activity.getPackageName(), type, name);
     }
 
     private int navigatorDimension(String name, int fallbackDp) {
-        int id = activity.getResources().getIdentifier(name, "dimen", activity.getPackageName());
+        int id = resourceIdentifier(name, "dimen");
         return id == 0 ? dp(fallbackDp) : activity.getResources().getDimensionPixelSize(id);
     }
 
     private int navigatorColor(String name, int fallback) {
-        int id = activity.getResources().getIdentifier(name, "color", activity.getPackageName());
+        int id = resourceIdentifier(name, "color");
         if (id == 0) return fallback;
         try {
             return activity.getResources().getColor(id);
@@ -1783,7 +1780,7 @@ final class FloatingWindowController {
     }
 
     private View viewByName(String name) {
-        int id = activity.getResources().getIdentifier(name, "id", activity.getPackageName());
+        int id = resourceId(name);
         return id == 0 ? null : bestLiveViewById(window.getDecorView(), id, null, Integer.MIN_VALUE);
     }
 
@@ -1827,8 +1824,7 @@ final class FloatingWindowController {
     /** Finds the id-less CarGuidance root without confusing it with free-drive speed controls. */
     private View activeGuidanceVisualRoot() {
         int maneuverId = resourceId("contextmaneuverview");
-        int speedGroupId = activity.getResources().getIdentifier(
-                "speed_group", "id", activity.getPackageName());
+        int speedGroupId = resourceId("speed_group");
         if (maneuverId == 0 || speedGroupId == 0) return null;
 
         // speed_group remains visible even when ContextManeuverView is legitimately GONE between

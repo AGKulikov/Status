@@ -209,6 +209,85 @@ SOURCES.update({
         check(distance(source(next,SystemClock.now)).equals("1800"),"new exact source proof restores changed structural content");
         check(distance(source(proof,SystemClock.now)).equals("1800"),"late old-generation proof cannot replace current binding even with the same timestamp");
        }
+       static void restoredStructureNeedsNewPixelAssociation()throws Exception{
+        setup(false);source(proof,proofAt);SystemClock.now+=100;
+        turn.setNextRoadName("");
+        check(source(proof,proofAt).isEmpty(),"intermediate structure immediately revokes old proof");
+        check(StockTurnTextures.forWindow(window).isEmpty(),"other structure cannot borrow old pixels");
+        turn.setNextRoadName("Original road");turn.setDistance("180","м");
+        check(source(null,-1).isEmpty()&&source(proof,SystemClock.now).isEmpty(),"restoring old content never revives old proof");
+        java.util.List<StockTurnTextures.Texture> candidates=StockTurnTextures.forWindow(window);
+        check(candidates.size()==1,"restored structure has bounded raw acquisition candidate without another createTexture");
+        StockTurnTextures.Texture renewed=candidates.get(0);
+        check(renewed.bitmap==proof.bitmap&&renewed.source==proof.source&&renewed.associationRevision!=proof.associationRevision,
+          "original pixels and owner acquire only the new structural generation");
+        check(distance(source(renewed,SystemClock.now)).equals("180"),"new independently observed pixels admit latest native distance");
+        turn.setNextRoadName("Other visible turn");turn.setDistance("1800","м");
+        check(source(renewed,SystemClock.now).isEmpty(),"interleaved other turn cannot use retained proof for nearer turn");
+        check(StockTurnTextures.forWindow(window).isEmpty(),"nearer-turn texture never tagged as other-turn structure");
+        turn.setNextRoadName("Original road");turn.setDistance("170","м");
+        check(source(null,-1).isEmpty(),"return from pooled other turn again requires new pixel association");
+        StockTurnTextures.Texture latest=StockTurnTextures.forWindow(window).get(0);
+        check(distance(source(latest,SystemClock.now)).equals("170"),"fresh exact current-turn proof restores pooled owner");
+       }
+       static void rawReacquisitionExpiryAndOwnerGuards()throws Exception{
+        setup(false);source(proof,proofAt);SystemClock.now+=100;
+        turn.setNextRoadName("");turn.setNextRoadName("Original road");
+        check(StockTurnTextures.forWindow(window).size()==1,"raw retained before expiry");
+        SystemClock.now+=800;turn.setNextRoadName("");turn.setNextRoadName("Original road");
+        check(StockTurnTextures.forWindow(window).size()==1,"repeat change within original retention");
+        SystemClock.now+=101;check(StockTurnTextures.forWindow(window).isEmpty(),"changes never renew raw bitmap retention");
+        setup(false);source(proof,proofAt);turn.setNextRoadName("");turn.setNextRoadName("Original road");
+        wrapped.createManeuverBalloonView();check(StockTurnTextures.forWindow(window).isEmpty(),"rewrapped view clears raw candidates");
+        setup(false);source(proof,proofAt);turn.setNextRoadName("");turn.setNextRoadName("Original road");
+        StockTurnTextures.currentCard(window,4,true,A,null,SystemClock.now);
+        check(StockTurnTextures.forWindow(window).isEmpty(),"route epoch removes retained acquisition from old bound owner");
+        setup(false);source(proof,proofAt);turn.setNextRoadName("");turn.setNextRoadName("Original road");
+        StockTurnTextures.currentCard(window,3,true,B,null,SystemClock.now);
+        check(StockTurnTextures.forWindow(window).isEmpty(),"maneuver identity removes retained acquisition from old owner");
+        setup(false);source(proof,proofAt);turn.setManeuverImage(new ResourceId("INVALID!"));
+        check(source(null,-1).isEmpty()&&StockTurnTextures.forWindow(window).isEmpty(),"malformed decoded content has no usable candidate");
+        turn.setManeuverImage(new ResourceId("context_ra_turn_right"));
+        check(source(proof,SystemClock.now).isEmpty(),"invalid to valid cannot restore old proof");
+        check(StockTurnTextures.forWindow(window).size()==1,"valid exact structure can only reacquire from fresh pixels");
+        StockTurnTextures.clearWindow(window);check(StockTurnTextures.forWindow(window).isEmpty(),"detach clears retained acquisition");
+       }
+       static void boundOwnerSurvivesUnrelatedCapacityPressure()throws Exception{
+        setup(false);source(proof,proofAt);
+        java.util.ArrayList<Object> keep=new java.util.ArrayList<>();
+        Turn retired=null;Object retiredSource=null;
+        for(int i=0;i<12;i++){
+         Factory f=new Factory();BalloonFactory w=(BalloonFactory)StockTurnTextures.wrapFactory(window,f);
+         Turn other=w.createManeuverBalloonView();keep.add(f);keep.add(w);keep.add(other);
+         other.setManeuverImage(new ResourceId("context_ra_turn_left"));other.setNextRoadName("Later road "+i);other.setDistance("900","м");other.createTexture();
+         if(i==0){retired=other;for(StockTurnTextures.Texture t:StockTurnTextures.forWindow(window))if(t.source!=proof.source)retiredSource=t.source;}
+         String live=source(null,-1);check(!live.isEmpty()&&distance(live).equals("200"),"unrelated factory source cannot evict live bound owner "+i);
+         check(StockTurnTextures.forWindow(window).size()<=8,"native candidate count stays bounded");
+        }
+        retired.setDistance("800","м");retired.createTexture();
+        for(StockTurnTextures.Texture t:StockTurnTextures.forWindow(window))check(t.source!=retiredSource,"evicted owner's late texture cannot become orphan source candidate");
+        check(distance(source(null,-1)).equals("200"),"late retired source cannot steal primary binding");
+       }
+       static void selectedOwnerSurvivesAllBoundCapacity()throws Exception{
+        setup(false);source(proof,proofAt);java.util.ArrayList<Object> keep=new java.util.ArrayList<>();
+        for(int i=0;i<7;i++){
+         Factory f=new Factory();BalloonFactory w=(BalloonFactory)StockTurnTextures.wrapFactory(window,f);Turn other=w.createManeuverBalloonView();
+         keep.add(f);keep.add(w);keep.add(other);other.setManeuverImage(new ResourceId("context_ra_turn_right"));other.setNextRoadName("Alternative source "+i);other.setDistance("900","м");other.createTexture();
+         StockTurnTextures.Texture candidate=null;for(StockTurnTextures.Texture t:StockTurnTextures.forWindow(window))candidate=t;
+         check(!source(candidate,SystemClock.now).isEmpty(),"bind overlapping source "+i);
+        }
+        turn.setDistance("150","м");check(distance(source(null,-1)).equals("150"),"oldest registered owner selected by latest actual command");
+        Factory ninthFactory=new Factory();BalloonFactory ninthWrapped=(BalloonFactory)StockTurnTextures.wrapFactory(window,ninthFactory);
+        Turn ninth=ninthWrapped.createManeuverBalloonView();
+        check(distance(source(null,-1)).equals("150"),"all-bound pool never evicts currently selected source");
+        check(StockTurnTextures.forWindow(window).size()==7,"only nonselected capture retired before ninth texture");
+        StockTurnTextures.currentCard(window,3,true,B,null,SystemClock.now);
+        ninth.setManeuverImage(new ResourceId("context_ra_turn_left"));ninth.setNextRoadName("New current turn");ninth.setDistance("80","м");ninth.createTexture();
+        StockTurnTextures.Texture candidate=null;for(StockTurnTextures.Texture t:StockTurnTextures.forWindow(window))candidate=t;
+        check(StockTurnTextures.currentCard(window,3,true,B,null,SystemClock.now).isEmpty(),"new turn cannot inherit any old binding");
+        String replacement=StockTurnTextures.currentCard(window,3,true,B,observed(candidate,SystemClock.now,3,B),SystemClock.now);
+        check(!replacement.isEmpty()&&distance(replacement).equals("80"),"ninth source admitted and can replace primary after exact new-turn proof");
+       }
        static void rejectionDiagnosticsAreBoundedAndSpecific()throws Exception{
         setup(false);source(null,-1);
         String waiting=StockTurnTextures.diagnostic(SystemClock.now);
@@ -258,6 +337,18 @@ class TurnCommandFreshnessTest(unittest.TestCase):
 
     def test_semantic_structure_generation(self):
         self.replay('semanticStructureChangesRequireCurrentProof')
+
+    def test_restored_structure_requires_new_proof(self):
+        self.replay('restoredStructureNeedsNewPixelAssociation')
+
+    def test_raw_reacquisition_lifetime_and_guards(self):
+        self.replay('rawReacquisitionExpiryAndOwnerGuards')
+
+    def test_bound_source_capacity(self):
+        self.replay('boundOwnerSurvivesUnrelatedCapacityPressure')
+
+    def test_selected_source_all_bound_capacity(self):
+        self.replay('selectedOwnerSurvivesAllBoundCapacity')
 
     def test_rejection_diagnostics(self):
         self.replay('rejectionDiagnosticsAreBoundedAndSpecific')

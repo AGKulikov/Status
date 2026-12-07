@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b7b8f601e80562a233677b130448aa372f0faaa88890b263deef7833e4afda64",
+  "ledger_sha256": "07abad5a722c8cefef10b0ff8894ec073efe7912ed9bf9cc696bcc197c004cd6",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5178,9 +5178,29 @@
     {
       "key": "S333",
       "start": 7658,
-      "end": 7704,
+      "end": 7706,
       "level": 2,
       "title": "07.12.2026 — FIELD 3.7.4: ANCS восстановился, первый источник карточки ещё теряется",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S334",
+      "start": 7707,
+      "end": 7740,
+      "level": 2,
+      "title": "07.12.2026 — FIELD 3.7.4: повторные structural reset после привязки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S335",
+      "start": 7741,
+      "end": 7794,
+      "level": 2,
+      "title": "07.12.2026 — исправить выявленные проблемы и подготовить выпуск 3.7.5",
       "parents": [
         "S000"
       ]

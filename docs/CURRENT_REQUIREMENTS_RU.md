@@ -9,13 +9,39 @@ independent artifact/source inventory PASS. [Протокол](releases/3.7.4/RE
 FIELD PARTIAL/OPEN; прежние отказы сохраняются. 449 канонических требований.
 [Новый FIELD 3.7.4](diagnostics/FIELD_3_7_4_2026_12_07_RU.md): долгий первый proof
 карточки остаётся, ANCS после установки сам восстановился с задержкой; новый
-preinstall handoff не испытан. Это не новый runtime и не отмена результатов CI.
+preinstall handoff не испытан. [Продолжение FIELD](diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
+выявило повторные structural reset уже привязанного источника одного манёвра.
+Пользователь подтвердил, что штатная подсказка при этом оставалась видимой.
+Конкретное изменившееся поле неизвестно; это не новый runtime и не отмена CI.
 
 [Состав 3.7.4](tasks/2026-12-07-improvements-374.md): ANCS перед собственной
 установкой и привязка свежего источника карточки независимо от появления поворота
 на HUD/приборке. Первый переход из 3.7.3 ещё использует старый installer path;
 причина native 133 и физическая приёмка открыты. Первая неуспешная CI попытка
 и test-only FileProvider fixture fix сохранены в истории; успешный повтор их не стирает.
+
+## Текущая работа — кандидат 3.7.5
+
+USER разрешил исправления и публикацию. [Состав375](tasks/2026-12-07-improvements-375.md):
+повторные structural reset карточки и initial proof, ANCS recovery, cold startup
+и ограниченная причинная диагностика. Версии408/652 планируются; Music8/Helper71
+прежние. SOURCE реализован/reviewed и готов к freeze; LOCAL TEST PASS;
+CI/APK OPEN; PUBLISH BLOCKED автоматической проверкой
+внешней записи, локальная подготовка продолжается. [Протокол](releases/3.7.5/README_RU.md)
+сохраняет gates; последняя опубликованная пара374 не подменяется кандидатом.
+
+Локально реализованы bounded structural restoration с новым pixel proof,
+защита выбранного owner при cap8, дробный sweep и ограниченный opaque-edge
+prefilter; прежние freshness/identity/ambiguity guards сохранены. CARD43 и
+proof/matcher6 focused tests и финальные независимые reviews PASS. ANCS сокращает
+только synchronous rejection, сохраняя accepted8с;36 focused tests и review PASS.
+Resource-ID cache6 replays, diagnostics23 JUnit и их reviews PASS. Release
+identity/backup source review и inventory101 PASS; Android backup test/fullCI
+ещё OPEN. [Матрица](releases/3.7.5/acceptance-summary.md) содержит границы каждого
+результата. Полный local Python520/520 без ошибок/пропусков и финальный Navigator
+javac+D8 PASS; [evidence](releases/3.7.5/local-verification.md). Focused counts
+не складываются с полным набором. Exact source готов к freeze, CI/APK ещё OPEN.
+FIELD причины всех gaps/native133 и полное cold-start ускорение не заявляются.
 
 ## Приоритет и смысл статусов
 
@@ -34,7 +60,7 @@ preinstall handoff не испытан. Это не новый runtime и не �
 | BASE-004/006 | Navigator packaging358 отделён от previous signed373; Music8/Helper71 в374 не меняются. | Pinned SHA, exact source/native DEX32API [374](releases/3.7.4/README_RU.md); исходная3030/739564630 база прежняя |
 | CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [выпуск372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH PASS: public dfc94a7b, CI2818/454; FIELD OPEN |
 | CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
-| CARD-011/017/018/019/020/026, MAP-033/054 | 3.7.4: история native текстур и семантическая привязка свежих метров; готовая соседняя табличка не скрывает основную. | SOURCE/TEST/APK/PUBLISH PASS; [новый FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md) отрицательный по готовности первого source после reset: около 19 с наблюдаемого ожидания proof. После binding main появляется до HUD replacement. Sampled 2 с не являются длительностью скрытия; physical pixels и mismatch cause OPEN |
+| CARD-011/017/018/019/020/026, MAP-033/054 | 3.7.4: история native текстур и семантическая привязка свежих метров; готовая соседняя табличка не скрывает основную. | SOURCE/TEST/APK/PUBLISH PASS; [новый FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md) отрицательный по готовности первого source после reset: около 19 с наблюдаемого ожидания proof. После binding main появляется до HUD replacement. [Продолжение](diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md): повторные structural reset уже найденного источника, 7 hidden/7 accepted одного LEFT; исходная подсказка видима по USER. Точное поле/первый mismatch/physical timing OPEN; sampled интервалы не равны pixel gaps |
 | ANCS-001/002/003/006/012…015, UPDATE-CENTER-349 | 3.7.4: quiesce/drain admission перед собственным installer; результат установки отделён от onResume/таймера. | SOURCE/TEST/APK/PUBLISH PASS; [FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md): warm delivery за 57,655 с от первого нового процесса / 50,637 с от второго; cold 12,161/10,616 с. 8 с deadline срабатывал, сохраняя зарегистрированный wrapper. Новый preinstall handoff при переходе из 3.7.3 не испытан; native 133 и длительная стабильность OPEN |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
 | UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |

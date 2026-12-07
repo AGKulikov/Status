@@ -52,7 +52,8 @@ class StockTurnTexturesTest(unittest.TestCase):
                       if(name.equals("setDistance"))text=args[0]+" "+args[1];return true;}
                     long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}
                     long associationRevision(boolean combined){return 0;}
-                    static class Frozen {String payload;long associationRevision;Frozen(String p){payload=p;}}
+                    String associationKey(){return "structure";}int takeStructuralFields(){return 0;}
+                    static class Frozen {String payload,associationKey="structure";long associationRevision;Frozen(String p){payload=p;}}
                     Frozen snapshot(Object view,boolean combined){return new Frozen(freeze(view,combined));}
                     String freeze(Object view,boolean combined){return text;}
                 }}""",

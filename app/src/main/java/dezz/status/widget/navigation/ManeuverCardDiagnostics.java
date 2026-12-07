@@ -118,15 +118,16 @@ public final class ManeuverCardDiagnostics {
                     | (state.hasMain() ? 4 : 0);
             // Revision and distance updates deliberately do not defeat deduplication.
             int key = (reasonCode << 8) | ((editor + 1) << 6) | (flags << 4) | stateFlags;
-            int skipped = GATE.admit(target.ordinal() * 4 + stage.ordinal(), key,
+            ManeuverCardDiagnosticGate.Receipt receipt = GATE.admitTransition(
+                    target.ordinal() * 4 + stage.ordinal(), key,
                     SystemClock.elapsedRealtime());
-            if (skipped < 0) return;
+            if (receipt == null) return;
             DiagnosticJournal.info("maneuver-consumer", "target=" + target.name()
                     + " stage=" + stage.name() + " reason=" + reason
                     + " enabled=" + state.enabled + " visible=" + state.visible
                     + " hasMain=" + state.hasMain() + " epoch=" + epoch
                     + " generation=" + state.generation + " revision=" + state.revision
-                    + " editor=" + editor + " flags=" + flags + " suppressed=" + skipped
+                    + " editor=" + editor + " flags=" + flags + receipt.metadata()
                     + " physical_pixels=unverified");
         } catch (Throwable ignored) { /* Diagnostic failure must not change the UI. */ }
     }

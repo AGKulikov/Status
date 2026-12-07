@@ -7702,3 +7702,93 @@ SOURCE — read-only анализ; TEST/APK нового исправления 
 PUBLISH 3.7.4 PASS и runtime bb0e3538 сохраняются; новый FIELD не закрывается старым
 CI. Функциональные правила не заменяются: уточняется только состояние приёмки
 после выпуска. Исходный ledger prefix и прежние отрицательные результаты сохранены.
+
+
+## 07.12.2026 — FIELD 3.7.4: повторные structural reset после привязки
+
+Дополнительный архив SHA-256
+`758b35939b7375f6ff2fa16d59836b5c1906640c3e0097134eaef791c12bc3dc`,11каналов
+bytes/SHA PASS, продолжает прежний boot. [Разбор](docs/diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
+и [checkpoint](docs/tasks/2026-12-07-field-374-extended.md) дополняют CARD-011/017/
+018/019/020/026, MAP-033/054, DIAG и GATE-035/041/058/060; функциональных замен,
+новых canonical ID и runtime/APK нет. Пользователь подтвердил, что штатная
+подсказка оставалась видимой при исчезновениях нашей; точная покадровая привязка
+неизвестна. Это отдельное USER свидетельство, а не результат pixel capture.
+
+Первая привязка после reset снова задержана:около26,93с между поздними PARSE hidden/
+accepted при repeated bindings0; ранний fixed работал, поэтому весь48,5с период
+ожидания нельзя считать пустым экраном. После initial proof main принят раньше
+готовности map replacement. Две поздние matched_history подтверждают частичную
+работу истории, но не устраняют причину первоначальных mismatch.
+
+Новое: после первого принятия одного LEFT сохранены7HUD hidden/7accepted и
+14SOURCE_COMMAND_UNAVAILABLE с bindings1/structural_reset. Путь кода отклоняет
+несовпавшую association generation раньше image/freshness checks: false-флаги
+stale/changed_image не доказывают свежесть и неизменность bitmap. Счётчики
+агрегируют текущий набор sources; их дельта не равна сбросам выбранного owner.
+Конкретное поле/его setter неизвестны; binding_changed тоже проверяет весь
+набор sources. Нельзя безусловно отключать guard или продлевать старые данные.
+
+Текущий ANCS продолжает READY/доставку, Sprut RPC и Music progress положительны;
+новой установки/холодного запуска нет. Прежние ANCS GATE-061/096 и NAV startup
+не закрыты. Новых crash/ANR в сохранённых каналах нет; retention/sampling остаются
+ограничениями. SOURCE/read-only; TEST/APK нового исправления N/A; прежние
+SOURCE/TEST/APK/PUBLISH374 PASS сохраняются, FIELD непрерывности отрицательный/OPEN.
+Следующий шаг — установить field-specific причину структурных ревизий и отдельно
+первый proof, сохранив freshness/owner/route/identity и оригинальную графику.
+
+
+## 07.12.2026 — исправить выявленные проблемы и подготовить выпуск 3.7.5
+
+USER поручил исправить все выявленные проблемы и опубликовать обновление.
+[Состав375](docs/tasks/2026-12-07-improvements-375.md) продолжает существующие
+CARD-011/017/018/019/020/026, MAP-033/054, ANCS-001/002/003/006/012…015,
+UPDATE-CENTER-349, NAV/NATRO-031/DIAG, REL/BASE и связанные аппаратные gates.
+Новых canonical ID и функциональных отмен нет. Рабочая ветка release/natro-3.7.5
+от local docs cb48b48; опубликованный runtime374 bb0e3538 прежний. Отдельное
+USER наблюдение видимой stock подсказки не равно покадровому capture.
+
+CARD: исследовать и устранить воспроизводимые повторные structural resets
+уже найденной связи и отдельную задержку initial proof; сохранить freshness,
+route/owner/identity и запрет чужого/устаревшего знака. ANCS: bounded recovery,
+sole-owner/drain/generation и исходное сопряжение; native133 причина остаётся
+неизвестной. NAV/startup/health: правки только по доказанным собственным дефектам;
+не выдавать новую диагностику за ускорение или аппаратное устранение.
+
+Кандидат Natro3.7.5/208021408, Navigator3.7.5/739564652. Music8/Helper71/HUD Speed
+Bridge прежние, если отдельный доказанный scope не потребует уточнения. Стабильная
+подпись, exact source/CI, actual APK/native boundary, previous374 compatibility,
+полный channel/readback и backup/defaults review обязательны. Прежние отрицательные
+FIELD и неизвестные системные причины сохраняются. [Протокол кандидата](docs/releases/3.7.5/README_RU.md)
+и [матрица](docs/releases/3.7.5/acceptance-summary.md) пока не содержат результатов
+freeze/CI/APK. SOURCE IN PROGRESS; TEST/APK OPEN; PUBLISH BLOCKED автоматической
+проверкой внешней записи несмотря на поручение пользователя, локальная подготовка
+продолжается. Повторный запрос относится к конкретному подготовленному payload;
+обход блокировки другим внешним каналом не выполняется. FIELD OPEN.
+
+Промежуточный SOURCE375: bounded raw restoration требует нового pixel proof;
+selected primary owner защищён при cap8. Дробный sweep3 и opaque-edge prefilter
+устраняют два воспроизводимых software mismatch без изменения pixel tolerance,
+fullscan cap4, identity/route/freshness/ambiguity. CARD43 и proof/matcher6 focused
+tests PASS, финальные независимые reviews ещё идут. Это не доказательство точной
+native/C++ причины всех FIELD374 resets/mismatch; аппаратная CPU цена OPEN.
+ANCS synchronous false/exception при exact owner/registration получает прежний
+bounded failure reducer раньше, accepted8с/drain/lease/budgets сохраняются:
+36 focused tests и независимый review PASS. Startup positive resource-ID cache
+и bounded consumer diagnostics:6replays/23JUnit и reviews PASS, без обещания
+устранить весь cold startup. Version/packaging/defaults review PASS, inventory101
+PASS; Android backup regression/общий TEST/APK ещё OPEN. Подробности и отдельные
+ограничения — в [checkpoint375](docs/tasks/2026-12-07-improvements-375.md).
+Частичные наборы не суммируются с полным CI, SOURCE freeze пока не выполнен.
+
+Заключительный локальный результат375: все профильные независимые reviews PASS,
+включая structural/capacity и дополнительный matcher. Полный Python discovery
+520/520 PASS,0failures/errors/skips,171.755s; final Navigator javac+D8 после всех
+production edits PASS, classes19 SHA256
+`ba5a829acd6fa90cdee29a92a07d22c75a1ac6f5fa0795fbeeec468d210c48dc`.
+[Локальные JSON/log и границы](docs/releases/3.7.5/local-verification.md) сохранены
+до freeze, не названы CI/APK evidence. SOURCE реализован/reviewed и готов к
+фиксации commit/tree. Полный Android CI, backup Robolectric regression, actual
+signed pair и публикация ещё OPEN/BLOCKED; FIELD причины/CPU/restore остаются
+OPEN. Промежуточные failures и отрицательные FIELD сохранены, targeted counts
+не добавлены к520. Фиктивных source SHA/run IDs не создано.

@@ -13,24 +13,31 @@ final class StockTurnPixelMatcher {
         final int width, height;
         private final int[] pixels;
         private final int[] probes;
+        private final int[] edges;
 
-        private Pattern(int width, int height, int[] pixels, int[] probes) {
+        private Pattern(int width, int height, int[] pixels, int[] probes, int[] edges) {
             this.width = width;
             this.height = height;
             this.pixels = pixels;
             this.probes = probes;
+            this.edges = edges;
         }
     }
 
     static Pattern prepare(int[] texture, int width, int height) {
         if (!valid(texture, width, height) || width < 8 || height < 8) return null;
         int opaqueBlocks = 0, details = 0;
+        int first = -1, last = -1, leftmost = -1, rightmost = -1;
         int minX = width, minY = height, maxX = -1, maxY = -1;
         for (int y = 0; y < height - 1; y++) {
             for (int x = 0; x < width - 1; x++) {
                 int p = y * width + x;
                 if (!opaque(texture, p, width)) continue;
                 opaqueBlocks++;
+                if (first < 0) first = p;
+                last = p;
+                if (leftmost < 0 || x < leftmost % width) leftmost = p;
+                if (rightmost < 0 || x >= rightmost % width) rightmost = p;
                 if (!detail(texture, p, width)) continue;
                 details++;
                 minX = Math.min(minX, x);
@@ -52,7 +59,8 @@ final class StockTurnPixelMatcher {
                 }
             }
         }
-        return new Pattern(width, height, texture.clone(), probes);
+        return new Pattern(width, height, texture.clone(), probes,
+                new int[]{first, last, leftmost, rightmost});
     }
 
     static boolean matches(Pattern texture, int[] captured, int width, int height, int left, int top) {
@@ -99,6 +107,13 @@ final class StockTurnPixelMatcher {
     }
 
     private static int probeError(Pattern t, int[] image, int stride, int start, int fx, int fy) {
+        // Interior detail can rank a shifted edge ahead of the correct phase.
+        // These opaque blocks are also required by matchesAll: reject only
+        // impossible alignments, without changing the surviving ranking scores.
+        for (int p : t.edges) {
+            int q = start + (p / t.width) * stride + (p % t.width);
+            if (pixelError(t, p, image[q], fx, fy) < 0) return -1;
+        }
         int sum = 0;
         for (int p : t.probes) {
             int q = start + (p / t.width) * stride + (p % t.width);

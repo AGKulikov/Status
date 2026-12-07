@@ -1,0 +1,5 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/558d0c17c748/natro374-long-review/navigator-mod/src/main/java/ru/natro/navigation/NavigatorBackupBridge.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+ba5a829acd6fa90cdee29a92a07d22c75a1ac6f5fa0795fbeeec468d210c48dc  /workspace/scratch/558d0c17c748/release375-work/final-local-nav/classes19.dex

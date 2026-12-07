@@ -267,6 +267,23 @@ public class PrimaryTurnReplay {
         int x=Math.round(p.x-art.anchorX*b.w),top=Math.round(p.y-art.anchorY*b.h);
         for(int y=0;y<b.h;y++)System.arraycopy(b.pixels,y*b.w,screen.pixels,(top+y)*screen.w+x,b.w);
     }
+    void paintFiltered(RouteTurnFrame t,StockTurnTextures.Texture art,double offsetX,double offsetY){
+        Projected p=window.worldToScreen(new Point(t.latitude,t.longitude));
+        Bitmap b=art.bitmap;
+        int dx=(int)Math.ceil(offsetX),dy=(int)Math.ceil(offsetY);
+        double fx=dx-offsetX,fy=dy-offsetY;
+        int left=Math.round(p.x-art.anchorX*b.w)+dx,top=Math.round(p.y-art.anchorY*b.h)+dy;
+        for(int y=0;y<b.h;y++)for(int x=0;x<b.w;x++){
+            int x1=Math.min(x+1,b.w-1),y1=Math.min(y+1,b.h-1),value=0xff000000;
+            for(int shift=0;shift<=16;shift+=8){
+                double a=(b.pixels[y*b.w+x]>>shift)&255,bv=(b.pixels[y*b.w+x1]>>shift)&255;
+                double c=(b.pixels[y1*b.w+x]>>shift)&255,d=(b.pixels[y1*b.w+x1]>>shift)&255;
+                double upper=a+(bv-a)*fx,lower=c+(d-c)*fx;
+                value|=(int)Math.round(upper+(lower-upper)*fy)<<shift;
+            }
+            screen.pixels[(top+y)*screen.w+left+x]=value;
+        }
+    }
     PrimaryTurnSample poll(){return observer.observe(view,window,epoch,turns,null,frame);}
     PixelCopy.Request last(){return PixelCopy.requests.get(PixelCopy.requests.size()-1);}
     void complete(int status)throws Exception {
@@ -292,6 +309,28 @@ public class PrimaryTurnReplay {
     void run(String which)throws Exception {
         paint(second,original);PrimaryTurnSample s;
         switch(which) {
+        case "initial_subpixel_sweep":
+        case "initial_subpixel_sweep_ambiguity":
+            for(int direction:new int[]{-1,1})for(int axis=0;axis<3;axis++)
+                for(int distance:new int[]{4,24})
+                for(double fraction:new double[]{0.125,0.25,0.375,0.5,0.625,0.75,0.875}){
+                    observer.clear();window.dx=window.dy=0;Arrays.fill(screen.pixels,0xff123456);
+                    // Keep the original four-pixel coverage holes, and also
+                    // exercise both outer ends of the maximum measured sweep.
+                    double offset=distance==4?(direction>0?1+fraction:-3+fraction)
+                            :(direction>0?distance-2+fraction:-distance+fraction);
+                    paintFiltered(second,original,axis==1?0:offset,axis==0?0:offset);
+                    if(which.endsWith("ambiguity"))
+                        paintFiltered(first,original,axis==1?0:offset,axis==0?0:offset);
+                    advance(350);check(poll()==null,"first proof must await exact pixel readback");
+                    window.dx=axis==1?0:direction*distance;window.dy=axis==0?0:direction*distance;
+                    complete(0);s=poll();
+                    if(which.endsWith("ambiguity"))
+                        check(s==null,"subpixel coverage must check every competing route point");
+                    else check(s!=null&&s.turn==second&&s.texture==original&&s.sampledAt==SystemClock.now,
+                            "native subpixel between measured projections must acquire first proof: "+direction+"/"+axis+"/"+distance+"/"+fraction);
+                }
+            break;
         case "surface":
         case "vulkan":
         case "api28":
@@ -676,6 +715,10 @@ class PrimaryTurnObserverTest(unittest.TestCase):
                      'initial_revision_projection_lag','history_trial_budget']:
             with self.subTest(case=case):
                 self.run_case(case)
+
+    def test_initial_subpixel_sweep(self):
+        self.run_case('initial_subpixel_sweep')
+        self.run_case('initial_subpixel_sweep_ambiguity')
 
     def test_async_distance_revision(self):
         for case in ['revision_during_copy','revision_during_worker','gpu_revision_lag',

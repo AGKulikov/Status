@@ -1297,26 +1297,66 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         GattOwner exact = owner;
         exact.connectionAttempt.started(token, SystemClock.elapsedRealtime(), true);
-        traceLifecycle("connect_call_started", "kind=reassert");
         try {
-            boolean accepted = exact.gatt.connect();
-            exact.connectionAttempt.returned(accepted, SystemClock.elapsedRealtime());
-            reportPlatformDiagnostic(token,
-                    "same_wrapper_reassert result=" + accepted + ", "
-                            + exact.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
-            if (!accepted) {
-                reportError(IphoneTransportErrorV2.Kind.GATT,
-                        "same BluetoothGatt.connect() reassert returned false", true);
-            }
-        } catch (RuntimeException error) {
-            exact.connectionAttempt.threw(SystemClock.elapsedRealtime());
-            reportPlatformDiagnostic(token,
-                    "same_wrapper_reassert result=exception, type="
-                            + error.getClass().getSimpleName() + ", "
-                            + exact.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
-            reportError(IphoneTransportErrorV2.Kind.GATT,
-                    "same-owner reassert failed: " + error.getClass().getSimpleName(), true);
+            traceLifecycle("connect_call_started", "kind=reassert");
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
         }
+        boolean accepted = false;
+        RuntimeException failure = null;
+        try {
+            accepted = exact.gatt.connect();
+        } catch (RuntimeException error) {
+            failure = error;
+        }
+        // Only the API call determines its outcome. A diagnostic/listener exception cannot
+        // turn an accepted connect into a rejected call and request premature retirement.
+        if (failure == null) {
+            exact.connectionAttempt.returned(accepted, SystemClock.elapsedRealtime());
+        } else {
+            exact.connectionAttempt.threw(SystemClock.elapsedRealtime());
+        }
+        if (!accepted) postRejectedReassert(exact, token, failure != null);
+        try {
+            reportPlatformDiagnostic(token,
+                    "same_wrapper_reassert result=" + (failure == null ? String.valueOf(accepted)
+                            : "exception, type=" + failure.getClass().getSimpleName()) + ", "
+                            + exact.connectionAttempt.snapshot(SystemClock.elapsedRealtime()));
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
+        if (!accepted) {
+            try {
+                reportError(IphoneTransportErrorV2.Kind.GATT,
+                        failure == null ? "same BluetoothGatt.connect() reassert returned false"
+                                : "same-owner reassert failed: " + failure.getClass().getSimpleName(),
+                        true);
+            } catch (RuntimeException ignored) {
+                diagnosticSinkFailures.incrementAndGet();
+            }
+        }
+    }
+
+    private void postRejectedReassert(GattOwner exact, BleRouteToken token,
+                                       boolean exception) {
+        // Execute after the enclosing transition has installed its effects/deadline. A false
+        // return or exception is an actual call outcome, unlike silence during an accepted call.
+        main.post(() -> {
+            AndroidCentralRoute.State current = state;
+            if (closed || ingressFrozen || owner != exact || exact.gatt == null
+                    || exact.closing || !exact.registrationProven
+                    || !ProcessGattRegistrationGateV2.owns(exact)
+                    || !exact.ownerToken.sameOwner(token)
+                    || !exact.connectionAttempt.startedFor(token)
+                    || current == null || current.phase != AndroidCentralRoute.Phase.CONNECTING
+                    || !token.equals(current.expected)) return;
+            BleRouteTransition<AndroidCentralRoute.State> failed =
+                    AndroidCentralRoute.registeredReassertRejected(current, token, exception);
+            diagnosticDecision("reassert_call_failed", exception ? "exception" : "rejected",
+                    connectionTransitionDecision(failed) + ", "
+                            + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+            if (failed.accepted) apply(failed);
+        });
     }
 
     private void closeGattOwner(BleRouteToken token, String reason) {

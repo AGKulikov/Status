@@ -1,5 +1,20 @@
 # Полная личная копия Natro: контракт реализации
 
+### Review 07.12.2026 — 3.7.5 / defaults, ANCS retry, Navigator resource IDs
+
+Пересмотрены финальные diff трёх существующих owners. BackupDefaultsMigration
+меняет только потолок совместимости407→408; новые regression335…407→408,
+same408,334/409/schema mismatch сохраняют explicit/effective/unknown значения
+и отсутствие мутации при отказе. Старые version-specific тесты не заменены.
+AndroidCentralTransportV2 добавляет только RAM-решение после синхронного
+connect=false/exception и ограниченную диагностику в прежний журнал; GATT owner,
+lease, pending callback не сохраняются и не восстанавливаются из backup.
+FloatingWindowController кеширует только положительные ID ресурсов в RAM
+контроллера (≤64), сбрасывая по Resources/package/configuration; prefs и живые
+View/value lookup прежние. Новых roots/keys/defaults/schema/adapters нет.
+Fingerprints этих трёх owners обновлены после review их diff. Статический
+inventory и CI не являются физической проверкой полной копии/restore KX11.
+
 ### Review 07.12.2026 — передача собственной установки / 3.7.4
 
 Пересмотрен diff `NatroUpdater`: после прежней проверки APK/signature/hash и

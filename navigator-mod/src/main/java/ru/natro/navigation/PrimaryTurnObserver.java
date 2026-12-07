@@ -596,9 +596,11 @@ final class PrimaryTurnObserver {
         int minY = Math.min(0, dy), maxY = Math.max(0, dy);
         // At most two measured segments, never a full +/-24px search. Every competing
         // route point participates, including the preceding GPU projection segment.
-        // The matcher's +/-2 tolerance covers each four-pixel step without gaps.
-        for (int y = minY; ; y = Math.min(y + 4, maxY)) {
-            for (int x = minX; ; x = Math.min(x + 4, maxX)) {
+        // The matcher tests integer shifts -1/0/+1 and positive bilinear phases.
+        // Their asymmetric coverage leaves fractional holes between four-pixel
+        // steps. Three-pixel steps overlap without expanding the measured sweep.
+        for (int y = minY; ; y = Math.min(y + 3, maxY)) {
+            for (int x = minX; ; x = Math.min(x + 3, maxX)) {
                 if (StockTurnPixelMatcher.matches(pattern, pixels, w, h,
                         trial.bounds.left - crop.left + x, trial.bounds.top - crop.top + y)) return true;
                 if (x == maxX) break;

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "c4d3ffc121a0a69ba21094abe2987f889926505c",
-  "scope": "3.6.9 reviewed two existing owners: defaults335..401 to402; ANCS recovery diagnostic action only in storage owner. No new roots/settings/effective defaults/adapters. Static inventory does not certify full runtime or FIELD restore.",
+  "scope": "3.7.5 reviewed three existing owners: defaults335..407 to408, ANCS rejected same-owner retry decision/diagnostics, Navigator resource-ID RAM cache. No new roots/settings/effective defaults/adapters. Static inventory does not certify full runtime or FIELD restore.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "b2371dda3bb33d678583680743028bb6f0ba6a7fc7ee9c85ded3b499befb8ab3",
+      "sha256": "defdcce198e2f71db6bbbc91be67b29bd92d2cd5b43604067deb0a82e90a74e8",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "ca1ce7d84c6d7dbbd5ff9d35c0382d63ada7ecce8fc51c976fb5cb8258b75feb",
+      "sha256": "970d0129519e269afa23a0fe1e8ab1699b15203cf9a93a1422392fdd441c7d96",
       "access_kinds": [
         "keystore"
       ]
@@ -736,7 +736,7 @@
       ]
     },
     "navigator-mod/src/main/java/ru/natro/navigation/FloatingWindowController.java": {
-      "sha256": "57b6f1fb74cf3428153b6a3d7dbb3f8f8d754e8647cdb592bdd2337ab8f40daa",
+      "sha256": "cc012650e6e0a7db7d76f72da5e02dc7e9131e8b9f84db502ef6ad4c249efc4d",
       "access_kinds": [
         "preferences"
       ]

@@ -52,6 +52,36 @@ public final class TurnTextureReplay {
         if (!condition) throw new AssertionError(scenario);
     }
 
+    static void checkOpaqueBoundaryRanking() {
+        final int tw=32, th=24, w=80, h=60, left=20, top=12;
+        int[] source=new int[tw*th], frame=new int[w*h];
+        Arrays.fill(source,0xff234aca);
+        for(int y=3;y<19;y++)for(int x=3;x<29;x++)
+            if(x%6==1||y==7)source[y*tw+x]=0xfff0f2ea;
+        StockTurnPixelMatcher.Pattern pattern=StockTurnPixelMatcher.prepare(source,tw,th);
+        check(pattern!=null,"boundary ranking source is recognizable");
+        Arrays.fill(frame,BG);
+        // Fractional translation +.125 on both axes. Paint from the next pixel,
+        // interpolating at phase .875; include the complete clamped opaque edge.
+        for(int y=0;y<th;y++)for(int x=0;x<tw;x++){
+            int x1=Math.min(x+1,tw-1),y1=Math.min(y+1,th-1),value=0xff000000;
+            for(int shift=0;shift<=16;shift+=8){
+                double a=(source[y*tw+x]>>shift)&255,b=(source[y*tw+x1]>>shift)&255;
+                double c=(source[y1*tw+x]>>shift)&255,d=(source[y1*tw+x1]>>shift)&255;
+                double upper=a+(b-a)*.875,lower=c+(d-c)*.875;
+                value|=(int)Math.round(upper+(lower-upper)*.875)<<shift;
+            }
+            frame[(top+1+y)*w+left+1+x]=value;
+        }
+        // Interior-only best-four ranking selects wrong shifts whose solid
+        // boundary fails. A lower-ranked alignment passes every opaque pixel.
+        check(StockTurnPixelMatcher.matches(pattern,frame,w,h,left,top),
+                "opaque boundary must not let invalid shifts crowd out full-valid alignment");
+        frame[(top+1+12)*w+left+1+16]=0xff010203;
+        check(!StockTurnPixelMatcher.matches(pattern,frame,w,h,left,top),
+                "boundary prefilter still requires unchanged complete content");
+    }
+
     public static void main(String[] args) {
         final int w = 200, h = 64, x = 9, y = 10, other = 95;
         int[] frame = new int[w*h], src = texture(true), lanes = texture(false);
@@ -98,6 +128,7 @@ public final class TurnTextureReplay {
         check(StockTurnPixelMatcher.matches(t,frame,w,h,x,y)
                 && StockTurnPixelMatcher.matches(t,frame,w,h,other,y),
                 "two identical candidates remain ambiguous to caller");
+        checkOpaqueBoundaryRanking();
     }
 }
 '''
