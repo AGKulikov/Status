@@ -1159,6 +1159,8 @@ final class NavigatorStatePublisher {
         // from that owner do not wait for another texture or for either destination's viewport.
         String captured = StockTurnTextures.currentCard(primaryWindow, routeEpoch, routeActive,
                 manoeuvre.identity, turnProof, commandNow);
+        String mapDiagnostic = StockTurnTextures.diagnostic(commandNow);
+        if (!mapDiagnostic.isEmpty()) sink.onDiagnostic(mapDiagnostic);
         card = StockManeuverCommands.freshest(card, captured);
         JSONObject result = new JSONObject()
                 .put("schema", 1)

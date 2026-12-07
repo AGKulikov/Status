@@ -197,12 +197,14 @@ import android.graphics.Bitmap;import java.util.*;
 final class StockTurnTextures {
     static final class Texture {
         final Bitmap bitmap; final Object provider=new Object(); final float anchorX,anchorY;
-        final boolean combined; final long revision; Object source=new Object();
+        final boolean combined; final long revision; long associationRevision; Object source=new Object();
         Texture(Bitmap b,long r){this(b,r,0,0,true);}
         Texture(Bitmap b,long r,float x,float y,boolean c){bitmap=b;revision=r;anchorX=x;anchorY=y;combined=c;}
     }
     static final IdentityHashMap<Object,List<Texture>> byWindow=new IdentityHashMap<>();
     static List<Texture> forWindow(Object key){return byWindow.getOrDefault(key,Collections.emptyList());}
+    static final IdentityHashMap<Object,List<Texture>> recent=new IdentityHashMap<>();
+    static List<Texture> recentForWindow(Object key,long now){return recent.getOrDefault(key,Collections.emptyList());}
 }''')
 fixture('ru.natro.navigation.PrimaryTurnReplay', '''
 import java.util.*;
@@ -348,6 +350,43 @@ public class PrimaryTurnReplay {
                 check(s.texture!=next,"unobserved revision cannot replace captured pixels");
                 Arrays.fill(screen.pixels,0);paint(second,next);
             }
+            break;
+        case "initial_gpu_revision_lag":
+        case "initial_gpu_revision_ambiguity":
+            StockTurnTextures.Texture current=texture(2);current.source=original.source;select(current);
+            StockTurnTextures.recent.put(window,Collections.singletonList(original));
+            if(which.equals("initial_gpu_revision_ambiguity"))paint(first,current);
+            check(stored()==null,"initial acquisition has no previous positive proof");
+            poll();complete(0);s=poll();
+            if(which.equals("initial_gpu_revision_lag"))
+                check(s!=null && s.texture==original && s.sampledAt==SystemClock.now,
+                    "fresh GPU pixels can prove preceding native revision before first match");
+            else check(s==null,"old and new revisions at different turns are ambiguous before first match");
+            break;
+        case "history_trial_budget":
+            ArrayList<RouteTurnFrame> eightTurns=new ArrayList<>();
+            for(int i=0;i<8;i++)eightTurns.add(turn(10+i,16+i*24,32));
+            turns=eightTurns;
+            ArrayList<StockTurnTextures.Texture> eightTextures=new ArrayList<>(),history=new ArrayList<>();
+            for(int i=0;i<8;i++){
+                StockTurnTextures.Texture active=texture(2+i),older=texture(1);
+                older.source=active.source;eightTextures.add(active);history.add(older);
+            }
+            StockTurnTextures.byWindow.put(window,eightTextures);StockTurnTextures.recent.put(window,history);
+            Arrays.fill(screen.pixels,0);poll();check(!PixelCopy.requests.isEmpty(),"history cannot starve original 64-trial scene");
+            complete(0);check(poll()==null,"no pixels do not become proof after fallback");
+            check(NavigationBridgeClient.diagnostics.stream().anyMatch(v->v.contains("history_budget_fallback=true")
+                &&v.contains("trials=64")&&v.contains("historical_trials=0")),"fallback is whole-history, bounded, and visible in diagnostic");
+            break;
+        case "initial_revision_projection_lag":
+            window.dx=5;poll();
+            StockTurnTextures.Texture during=texture(2);during.source=original.source;select(during);
+            complete(0);check(poll()==null,"first projection-lagged capture remains unconfirmed despite revision churn");
+            StockTurnTextures.recent.put(window,Collections.singletonList(original));
+            Arrays.fill(screen.pixels,0);paint(second,original);window.dx=10;
+            advance(350);poll();complete(0);s=poll();
+            check(s!=null && s.texture==original && s.sampledAt==SystemClock.now,
+                "independent geometry survives texture churn and helps first exact old-GPU match");
             break;
         case "gpu_revision_lag":
             poll();complete(0);check(poll()!=null,"initial confirmed turn");
@@ -629,6 +668,12 @@ class PrimaryTurnObserverTest(unittest.TestCase):
                      'surface_swap','buffer_resize','buffer_destroy','texture_buffer_swap',
                      'confirmed_motion','wrong_projection','competitor_moved','ambiguous','adjacent','anchor','lane_site','view_hidden','secure','detached','passed','age',
                      'budget','far_unique','large_budget','hung','outstanding','busy_worker','request_throw','cached_scope','added_alternative','added_texture']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_initial_source_history(self):
+        for case in ['initial_gpu_revision_lag','initial_gpu_revision_ambiguity',
+                     'initial_revision_projection_lag','history_trial_budget']:
             with self.subTest(case=case):
                 self.run_case(case)
 

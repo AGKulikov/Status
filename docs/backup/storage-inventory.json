@@ -222,7 +222,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/update/NatroUpdater.java": {
-      "sha256": "69eb71cb39322e75e20b1e9e4caf17b9d55a79121c8688348b996478acd94b08",
+      "sha256": "eab31a39da507decf4d09071c25f1053e4f20df95a515ac9a871366ef9467b1b",
       "access_kinds": [
         "files"
       ]
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "abe85ca5fa68b252df75e4e4f7d52a3baed23d721923d0bd59caf10f8962698a",
+      "sha256": "b2371dda3bb33d678583680743028bb6f0ba6a7fc7ee9c85ded3b499befb8ab3",
       "access_kinds": [
         "files"
       ]

@@ -245,3 +245,5 @@ patch and synthetic fixture checks PASS; release and physical capture OPEN.
 [Проверка доступа QNX по SSH, 26.11.2026](releases/3.5.8/README_RU.md) — подтверждение серверного и клиентского ключей, граница стендовой проверки и полевой статус.
 
 - [ANCS — история и исправления 01.12.2026](ANCS_HISTORY_2026_12_01_RU.md). Повторяемые сценарии, отрицательные результаты, границы исправлений и FIELD.
+
+- [07.12.2026 — кандидат 3.7.4](tasks/2026-12-07-improvements-374.md): ANCS installer handoff, первичная привязка native карточки и ревизия placement. [ANCS review](tasks/2026-12-07-ancs-review-374.md), [card review](tasks/2026-12-07-card-review-374.md), [health/layout](tasks/2026-12-07-health-layout-374.md). SOURCE/TEST и FIELD разделены; первый переход со старого updater и native причины остаются открытыми.

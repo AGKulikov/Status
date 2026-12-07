@@ -237,7 +237,8 @@ final class PrimaryTurnObserver {
         long bufferGeneration;
         boolean projectionVerified = true;
         boolean failed, ambiguous, revisionsChanged;
-        int trialCount, precedingTrials, cropPixels;
+        int trialCount, precedingTrials, cropPixels, historicalTrials;
+        boolean historyBudgetFallback;
         final List<StockTurnTextures.Texture> textures;
         final List<RouteTurnFrame> turns;
         final ArrayList<PointF> points = new ArrayList<>();
@@ -300,14 +301,15 @@ final class PrimaryTurnObserver {
         for (StockTurnTextures.Texture old : before) {
             boolean found = false;
             for (StockTurnTextures.Texture next : after)
-                if (old.source == next.source && old.combined == next.combined) { found = true; break; }
+                if (sameSource(old, next)) { found = true; break; }
             if (!found) return false;
         }
         return true;
     }
 
     private static boolean sameSource(StockTurnTextures.Texture a, StockTurnTextures.Texture b) {
-        return a.source == b.source && a.combined == b.combined;
+        return a.source == b.source && a.combined == b.combined
+                && a.associationRevision == b.associationRevision;
     }
 
     private static boolean sameMatch(Trial a, Trial b) {
@@ -349,39 +351,17 @@ final class PrimaryTurnObserver {
         return true;
     }
 
-    private void start(long capturedAt) throws Exception {
-        List<StockTurnTextures.Texture> textures = StockTurnTextures.forWindow(window);
-        if (textures.isEmpty()) { discard("no_stock_texture"); reason("awaiting stock texture"); return; }
-        ArrayList<StockTurnTextures.Texture> renderTextures = new ArrayList<>(textures);
-        // createTexture precedes the GPU swap. Re-check the last *observed* image
-        // alongside the new revision, only while the same native source is alive.
-        // This is a new pixel measurement, never an extension of an old timestamp.
-        if (latest != null && !textures.contains(latest.texture) && !latest.texture.bitmap.isRecycled()) {
-            for (StockTurnTextures.Texture texture : textures) {
-                if (sameSource(texture, latest.texture)) {
-                    renderTextures.add(latest.texture);
-                    break;
-                }
-            }
-        }
-        int width = ((Number) get(window, "width")).intValue();
-        int height = ((Number) get(window, "height")).intValue();
-        View source = mapSurface(primaryView);
-        if (source == null) { discard("map_surface_unavailable"); reason("map surface unavailable"); return; }
-        if (width <= 0 || height <= 0 || source.getWidth() != width || source.getHeight() != height) {
-            discard("map_size_changed"); reason("map size changed"); return;
-        }
-        Rect viewport = new Rect(0, 0, width, height);
-        ArrayList<Tile> tiles = new ArrayList<>();
+    private boolean collectTrials(ArrayList<Tile> tiles, Rect viewport,
+            List<StockTurnTextures.Texture> renderTextures, ObservedScene next,
+            ObservedScene precedingScene) throws ReflectiveOperationException {
+        tiles.clear();
+        next.points.clear();
+        next.precedingTrials = next.historicalTrials = next.cropPixels = next.trialCount = 0;
         int count = 0;
-        ObservedScene next = new ObservedScene(source, width, height, textures, currentTurns);
-        ObservedScene precedingScene = precedingProjection != null && capturedAt >= precedingProjectionAt
-                && capturedAt - precedingProjectionAt <= CAPTURE_MS
-                && sceneStillCurrent(precedingProjection, false, true) ? precedingProjection : null;
         for (RouteTurnFrame turn : currentTurns) {
             PointF point = project(window, turn);
             next.points.add(point);
-            if (!inViewport(point, width, height)) continue;
+            if (!inViewport(point, next.width, next.height)) continue;
             for (StockTurnTextures.Texture texture : renderTextures) {
                 if ((!texture.combined && turn.action.equals("LANE_SITE")) || texture.bitmap.isRecycled())
                     continue;
@@ -405,14 +385,61 @@ final class PrimaryTurnObserver {
                 }
                 if (!viewport.contains(trial.bounds)) continue;
                 if (++count > 64 || !addTrial(tiles, viewport, trial)) {
-                    discard("capture_budget"); reason("turn sample exceeded budget"); return;
+                    return false;
                 }
                 if (trial.precedingDx != 0 || trial.precedingDy != 0) next.precedingTrials++;
+                if (!next.textures.contains(texture)) next.historicalTrials++;
+            }
+        }
+        next.trialCount = count;
+        for (Tile tile : tiles) next.cropPixels += (int) area(tile.crop);
+        return true;
+    }
+
+    private void start(long capturedAt) throws Exception {
+        List<StockTurnTextures.Texture> textures = StockTurnTextures.forWindow(window);
+        if (textures.isEmpty()) { discard("no_stock_texture"); reason("awaiting stock texture"); return; }
+        ArrayList<StockTurnTextures.Texture> renderTextures = new ArrayList<>(textures);
+        // First acquisition needs preceding unobserved native revisions too: the GPU
+        // can still show one while the next native distance has already been encoded.
+        for (StockTurnTextures.Texture previous : StockTurnTextures.recentForWindow(window, capturedAt)) {
+            if (!renderTextures.contains(previous)) renderTextures.add(previous);
+        }
+        // createTexture precedes the GPU swap. Re-check the last *observed* image
+        // alongside the new revision, only while the same native source is alive.
+        // This is a new pixel measurement, never an extension of an old timestamp.
+        if (latest != null && !renderTextures.contains(latest.texture) && !latest.texture.bitmap.isRecycled()) {
+            for (StockTurnTextures.Texture texture : textures) {
+                if (sameSource(texture, latest.texture)) {
+                    renderTextures.add(latest.texture);
+                    break;
+                }
+            }
+        }
+        int width = ((Number) get(window, "width")).intValue();
+        int height = ((Number) get(window, "height")).intValue();
+        View source = mapSurface(primaryView);
+        if (source == null) { discard("map_surface_unavailable"); reason("map surface unavailable"); return; }
+        if (width <= 0 || height <= 0 || source.getWidth() != width || source.getHeight() != height) {
+            discard("map_size_changed"); reason("map size changed"); return;
+        }
+        Rect viewport = new Rect(0, 0, width, height);
+        ArrayList<Tile> tiles = new ArrayList<>();
+        ObservedScene next = new ObservedScene(source, width, height, textures, currentTurns);
+        ObservedScene precedingScene = precedingProjection != null && capturedAt >= precedingProjectionAt
+                && capturedAt - precedingProjectionAt <= CAPTURE_MS
+                && sceneStillCurrent(precedingProjection, false, true) ? precedingProjection : null;
+        if (!collectTrials(tiles, viewport, renderTextures, next, precedingScene)) {
+            // Histories are optional acquisition aids. Never let their additional
+            // variants starve a scene the original all-current-source budget covered.
+            // Drop the entire history set, not individual competing source/turns.
+            next.historyBudgetFallback = true;
+            if (renderTextures.size() == textures.size()
+                    || !collectTrials(tiles, viewport, textures, next, precedingScene)) {
+                discard("capture_budget"); reason("turn sample exceeded budget"); return;
             }
         }
         if (tiles.isEmpty()) { discard("no_on_screen_source"); reason("no on-screen source"); return; }
-        next.trialCount = count;
-        for (Tile tile : tiles) next.cropPixels += (int) area(tile.crop);
         Surface surface;
         boolean owned = false;
         if (source instanceof SurfaceView) {
@@ -589,8 +616,9 @@ final class PrimaryTurnObserver {
         // already has a route position and can move on screen until its original expiry.
         boolean captureCurrent = captured.projectionVerified && sceneStillCurrent(captured, false, true);
         captured.revisionsChanged |= !sameSources(captured.textures, StockTurnTextures.forWindow(window), false);
-        if (captureCurrent && !captured.failed && !captured.ambiguous && !captured.revisionsChanged
+        if (captureCurrent && !captured.failed && !captured.ambiguous
                 && SystemClock.elapsedRealtime() - at <= CAPTURE_MS) {
+            // Texture revisions do not invalidate independently checked camera geometry.
             // A completed mismatch still measures camera geometry. Retaining it can help
             // the next capture acquire a moving source for the first time, but only a
             // unique positive pixel match below may create or refresh PrimaryTurnSample.
@@ -643,6 +671,9 @@ final class PrimaryTurnObserver {
                 + "; matched_preceding=" + proofPrecedingMatches + "; mismatched=" + proofMismatches
                 + "; unavailable=" + proofUnavailable + "; trials=" + captured.trialCount
                 + "; preceding_trials=" + captured.precedingTrials + "; crop_pixels=" + captured.cropPixels
+                + "; historical_trials=" + captured.historicalTrials
+                + "; history_budget_fallback=" + captured.historyBudgetFallback
+                + "; matched_history=" + (hit != null && !captured.textures.contains(hit.texture))
                 + "; viewport=" + captured.width + "x" + captured.height
                 + "; capture_ms=" + Math.max(0, now - at) + "; retained=" + (latest != null)
                 + "; proof_age_ms=" + (latest == null ? -1 : Math.max(0, now - latest.sampledAt))

@@ -45,8 +45,10 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Reset без следующей
 
 ## Рабочая ветка
 
-`release/natro-3.7.3`; [scope и критерии](docs/tasks/2026-12-06-source-recovery-373.md),
-[матрица приёмки](docs/releases/3.7.3/acceptance-summary.md).
+`release/natro-3.7.4`; [состав и критерии](docs/tasks/2026-12-07-improvements-374.md).
+Исправляются передача ANCS установщику и первичная привязка источника карточки;
+повторно проверено размещение всех текущих элементов карты. Кандидат ещё не
+опубликован; SOURCE/TEST/CI/APK/PUBLISH отслеживаются отдельно от FIELD.
 [Предыдущий комплект3.7.2](docs/releases/3.7.2/README_RU.md) и прежние результаты
 сохранены; docs commits после runtime не меняют проверенные APK.
 

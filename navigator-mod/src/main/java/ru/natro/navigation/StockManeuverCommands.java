@@ -161,6 +161,8 @@ public final class StockManeuverCommands {
         private JSONArray laneItems = new JSONArray(), signItems = new JSONArray();
         private boolean screenSaver;
         private long revision, distanceRevision, distanceUpdatedAtMs = -1;
+        private long associationRevision;
+        private String structure = "";
 
         synchronized boolean observe(String name, Object[] args, Object view) {
             if (!name.equals("setDistance") && !name.equals("setNextRoadName")
@@ -203,12 +205,44 @@ public final class StockManeuverCommands {
             } catch (Exception invalid) {
                 // Keep malformed layers unavailable until a subsequent valid command replaces them.
             }
+            if (!name.equals("setDistance") && !name.equals("setScreenSaverModeEnabled")) {
+                // Redundant native setters can arrive with every distance update. Only
+                // changed structural content revokes the source association; treating
+                // each identical callback as a new turn can prevent any GPU proof.
+                String next = structuralKey();
+                if (!structure.equals(next)) {
+                    structure = next;
+                    associationRevision = revision;
+                }
+            }
             return true;
+        }
+
+        private String structuralKey() {
+            try {
+                return new JSONObject().put("image", image).put("road", road == null ? JSONObject.NULL : road)
+                        .put("lanes", laneItems == null ? JSONObject.NULL : laneItems)
+                        .put("signs", signItems == null ? JSONObject.NULL : signItems).toString();
+            } catch (Exception invalid) { return "invalid:" + revision; }
         }
 
         synchronized long revision() { return revision; }
         synchronized long distanceUpdatedAtMs() { return distanceUpdatedAtMs; }
         synchronized long distanceRevision() { return distanceRevision; }
+        synchronized long associationRevision(boolean combined) { return associationRevision; }
+
+        static final class Frozen {
+            final String payload;
+            final long associationRevision;
+            Frozen(String payload, long associationRevision) {
+                this.payload = payload;
+                this.associationRevision = associationRevision;
+            }
+        }
+
+        synchronized Frozen snapshot(Object view, boolean combined) {
+            return new Frozen(freeze(view, combined), associationRevision(combined));
+        }
 
         private static Object container(Object view) throws Exception {
             try { return call(view, "getContainer"); }

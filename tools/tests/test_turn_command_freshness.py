@@ -103,9 +103,9 @@ SOURCES.update({
         CommandsReplay.owner.isViewContentVisible=false;CommandsReplay.owner.visibility=8;
         SystemClock.now+=2000;
         final int[] notifications={0};StockManeuverCommands.listen(()->notifications[0]++);
-        turn.setDistance("150","м");turn.setNextRoadName("Updated road");turn.setScreenSaverModeEnabled(true);
+        turn.setDistance("150","м");turn.setNextRoadName("Original road");turn.setScreenSaverModeEnabled(true);
         String live=source(null,-1);JSONObject card=json(live);
-        check(distance(live).equals("150") && card.getJSONObject("main").getString("nextRoad").equals("Updated road"),"live native fields after proof expiration");
+        check(distance(live).equals("150") && card.getJSONObject("main").getString("nextRoad").equals("Original road"),"live native fields after proof expiration");
         check(card.getBoolean("screenSaver") && card.getLong("sourceAgeMs")==0,"current content age");
         check(factory.single.textures==1 && distance(proof.card).equals("200"),"no texture required; old pixels immutable");
         check(notifications[0]==3,"native setters schedule snapshots");
@@ -124,12 +124,16 @@ SOURCES.update({
         setup(true);check(!source(proof,proofAt).isEmpty(),"combined binding");SystemClock.now+=2000;
         turn.setItems(java.util.Arrays.asList(new CommandsReplay.Lane(),new CommandsReplay.Lane(),new CommandsReplay.Lane()));
         turn.setNextRoadName("Second road");turn.setDistance("90","м");
-        JSONObject main=json(source(null,-1)).getJSONObject("main");
+        check(source(null,-1).isEmpty(),"structural lane replacement cannot inherit old association");
+        turn.createTexture();
+        JSONObject main=json(source(StockTurnTextures.forWindow(window).get(0),SystemClock.now)).getJSONObject("main");
         check(main.getJSONArray("lanes").length()==3 && main.getString("distance").equals("90")
-          && main.getString("nextRoad").equals("Second road"),"complete same-owner lanes and text without pixels");
+          && main.getString("nextRoad").equals("Second road"),"complete current-generation lanes and text after exact association");
         turn.setItems(java.util.Collections.singletonList(new Object()));check(source(null,-1).isEmpty(),"incomplete lane command unavailable");
         turn.setItems(java.util.Collections.singletonList(new CommandsReplay.Lane()));
-        check(json(source(null,-1)).getJSONObject("main").getJSONArray("lanes").length()==1,"valid subsequent native command recovers");
+        check(source(null,-1).isEmpty(),"valid structural replacement still requires a new association");
+        turn.createTexture();
+        check(json(source(StockTurnTextures.forWindow(window).get(0),SystemClock.now)).getJSONObject("main").getJSONArray("lanes").length()==1,"valid subsequent native generation recovers");
        }
        static void identityEpochOwnerAndArrowCannotReuseProof()throws Exception{
         setup(false);check(!source(proof,proofAt).isEmpty(),"bound");
@@ -182,7 +186,7 @@ SOURCES.update({
         check(json(selected).getJSONObject("main").getString("nextRoad").equals("Original road"),"single complete source, no field mixing");
         SystemClock.now+=1000;turn.setDistance("140","м");
         check(distance(source(older,SystemClock.now)).equals("140"),"later timestamp of old pixels is not content freshness");
-        SystemClock.now+=2000;combined.setDistance("90","м");combined.setNextRoadName("Current combined road");
+        SystemClock.now+=2000;combined.setDistance("90","м");combined.setNextRoadName("Older combined road");
         selected=source(null,-1);
         check(distance(selected).equals("90") && json(selected).getJSONObject("main").getJSONArray("lanes").length()==2,
           "already bound combined owner can take over on fresh command without new pixels");
@@ -192,6 +196,31 @@ SOURCES.update({
         check(source(null,-1).isEmpty(),"identity transition discarded all old source bindings");
         // A missing current binding also rejects evidence that was already expired at arrival.
         check(source(older,proofAt).isEmpty(),"expired initial source proof cannot associate a view");
+       }
+       static void semanticStructureChangesRequireCurrentProof()throws Exception{
+        setup(false);source(proof,proofAt);SystemClock.now+=100;
+        turn.setManeuverImage(new ResourceId("context_ra_turn_right"));turn.setNextRoadName("Original road");turn.setDistance("180","м");
+        check(distance(source(null,-1)).equals("180"),"redundant structural callbacks preserve live source association");
+        turn.setNextRoadName("Next turn road");turn.setDistance("1800","м");
+        check(source(proof,proofAt).isEmpty(),"same arrow with changed road cannot reuse previous structural proof");
+        turn.createTexture();StockTurnTextures.Texture next=StockTurnTextures.forWindow(window).get(0);
+        check(next.associationRevision!=proof.associationRevision,"changed decoded structure advances native generation");
+        check(StockTurnTextures.recentForWindow(window,SystemClock.now).isEmpty(),"old structural generation never enters acquisition history");
+        check(distance(source(next,SystemClock.now)).equals("1800"),"new exact source proof restores changed structural content");
+        check(distance(source(proof,SystemClock.now)).equals("1800"),"late old-generation proof cannot replace current binding even with the same timestamp");
+       }
+       static void rejectionDiagnosticsAreBoundedAndSpecific()throws Exception{
+        setup(false);source(null,-1);
+        String waiting=StockTurnTextures.diagnostic(SystemClock.now);
+        check(waiting.contains("reason=AWAITING_FIRST_PROOF") && waiting.contains("bindings=0"),"missing initial association is explicit");
+        check(StockTurnTextures.diagnostic(SystemClock.now).isEmpty(),"diagnostic bounded to two seconds");
+        source(proof,proofAt);SystemClock.now+=2000;source(null,-1);
+        String stale=StockTurnTextures.diagnostic(SystemClock.now);
+        check(stale.contains("stale_command=true") && stale.contains("bindings=1"),"stale live commands distinct from absent binding");
+        SystemClock.now+=2000;turn.setManeuverImage(new ResourceId("context_ra_turn_left"));turn.setDistance("70","м");source(null,-1);
+        check(StockTurnTextures.diagnostic(SystemClock.now).contains("structural_reset=true"),"resource setter starts a new generation requiring proof");
+        SystemClock.now+=2000;turn.setDistance("","м");source(null,-1);
+        check(StockTurnTextures.diagnostic(SystemClock.now).contains("invalid_payload=true"),"incomplete native payload explicit");
        }
        public static void main(String[] args)throws Exception{FreshnessReplay.class.getDeclaredMethod(args[0]).invoke(null);}
       }
@@ -226,6 +255,12 @@ class TurnCommandFreshnessTest(unittest.TestCase):
 
     def replay(self, name):
         subprocess.run(['java', '-cp', self.classpath, 'ru.natro.navigation.FreshnessReplay', name], check=True)
+
+    def test_semantic_structure_generation(self):
+        self.replay('semanticStructureChangesRequireCurrentProof')
+
+    def test_rejection_diagnostics(self):
+        self.replay('rejectionDiagnosticsAreBoundedAndSpecific')
 
     def test_live_commands_without_pixels_or_viewport(self):
         self.replay('liveCommandsDoNotWaitForPixelsOrDestination')

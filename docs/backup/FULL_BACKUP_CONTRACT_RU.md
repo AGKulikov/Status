@@ -1,5 +1,29 @@
 # Полная личная копия Natro: контракт реализации
 
+### Review 07.12.2026 — передача собственной установки / 3.7.4
+
+Пересмотрен diff `NatroUpdater`: после прежней проверки APK/signature/hash и
+разрешения установки только цель Natro направляется в закрытую Activity.
+Прежние `cache/updates`, временные файлы, namespaces и правила очистки не меняются.
+Остановка телефонного контроллера, lease, reservation и состояние окна установки
+живут только в процессе; они не сохраняются как настройки и не восстанавливаются
+из личной копии. Нового storage owner/root/default/schema нет. Пересмотрен
+fingerprint NatroUpdater; PhoneConnectorController и новые RAM coordinators не
+добавляют постоянного хранения. Статический inventory и CI не закрывают FIELD
+установки, отмены или полного backup/restore.
+
+
+### Review 07.12.2026 — release defaults / 3.7.4
+
+Diff `BackupDefaultsMigration` меняет только верхнюю совместимую версию
+208021406→208021407. Форматы, ключи, defaults, roots и adapters прежние.
+Добавлена отдельная регрессия переходов 335…406→407, same407 без создания
+отсутствующего XML, сохранения explicit/effective/unknown значений и отказов
+334/408/schema mismatch без мутации. Исторические version-specific тесты
+сохранены. Fingerprint только этого owner пересмотрен после чтения diff;
+тесты и общий inventory фиксируются в release checkpoint. FIELD полной
+копии/восстановления на KX11 остаётся OPEN.
+
 ### Review 05.12.2026 — общая папка диагностических writers / 3.7.0
 
 Повторно просмотрены `PhoneConnectionJournal`, `DiagnosticJournal`,

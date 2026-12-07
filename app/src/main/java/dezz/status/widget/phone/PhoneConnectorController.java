@@ -75,7 +75,8 @@ import dezz.status.widget.phone.liveactivity.LiveActivityPushProtocolV1;
  * outstanding GATT operation. SMS comes only from device-qualified MAP broadcasts or the exact
  * iPhone's ANCS Messages notifications; global inbox providers are intentionally not trusted.</p>
  */
-public final class PhoneConnectorController {
+public final class PhoneConnectorController implements PhoneInstallPauseGate.Participant {
+    private boolean packageInstallPaused;
     private static final String TAG = "PhoneConnector";
     private static final String CONNECTOR_ID = SourceBinding.DEFAULT_CONNECTOR_ID;
 
@@ -383,6 +384,19 @@ public final class PhoneConnectorController {
                 + ", iPhone=" + (next.deviceAddress.isEmpty()
                 ? "не выбран" : maskedAddress(next.deviceAddress)));
         synchronized (lifecycleLock) {
+            if (!PhoneInstallPauseGate.PROCESS.admit(this)) {
+                // Explicit enrollment owns a separately verified teardown path. Do not interrupt
+                // it for an installer; pauseForInstall will refuse that handoff.
+                if (hasUnfencedInstallOwner()) {
+                    packageInstallPaused = true;
+                    return;
+                }
+                packageInstallPaused = true;
+                signature = "";
+                stopLocked("package_install_pending");
+                return;
+            }
+            packageInstallPaused = false;
             if (running && signature.equals(next.signature())) {
                 Handler current = worker;
                 long token = generation;
@@ -452,8 +466,37 @@ public final class PhoneConnectorController {
     public void stop() {
         PhoneConnectionJournal.append("controller", "остановка контроллера запрошена");
         synchronized (lifecycleLock) {
+            packageInstallPaused = false;
+            PhoneInstallPauseGate.PROCESS.remove(this);
             signature = "";
             stopLocked("stopped");
+        }
+    }
+
+    /** The installer fence proves client ownership, not enrollment or experimental server drain. */
+    private boolean hasUnfencedInstallOwner() {
+        return leEnrollmentV2 != null || leEnrollmentActive
+                || config != null && config.experimentalRouteBEnabled;
+    }
+
+    @Override public void pauseForInstall() {
+        synchronized (lifecycleLock) {
+            // A stopped/destroyed controller removed itself while the gate took its snapshot.
+            if (!running || !PhoneInstallPauseGate.PROCESS.paused()) return;
+            if (hasUnfencedInstallOwner()) {
+                throw new IllegalStateException("Сначала завершите настройку подключения iPhone");
+            }
+            packageInstallPaused = true;
+            signature = "";
+            stopLocked("package_install_pending");
+        }
+    }
+
+    @Override public void resumeAfterInstall() {
+        synchronized (lifecycleLock) {
+            if (!packageInstallPaused || PhoneInstallPauseGate.PROCESS.paused()) return;
+            packageInstallPaused = false;
+            reconfigure();
         }
     }
 
@@ -519,7 +562,8 @@ public final class PhoneConnectorController {
     public boolean beginSecureLeEnrollment(@NonNull LeEnrollmentListener callback) {
         Objects.requireNonNull(callback, "callback");
         synchronized (lifecycleLock) {
-            if (!running || config == null || config.deviceAddress.isEmpty()
+            if (!running || PhoneInstallPauseGate.PROCESS.paused()
+                    || config == null || config.deviceAddress.isEmpty()
                     || worker == null || leEnrollmentV2 != null || leEnrollmentActive) {
                 return false;
             }
@@ -533,7 +577,8 @@ public final class PhoneConnectorController {
     private void beginSecureLeEnrollmentOnWorker(
             long token, @NonNull LeEnrollmentListener callback) {
         Config current = config;
-        if (current == null || selectedDevice == null || !hfpConnected
+        if (PhoneInstallPauseGate.PROCESS.paused()
+                || current == null || selectedDevice == null || !hfpConnected
                 || !current.deviceAddress.equalsIgnoreCase(selectedAddress)) {
             mainHandler.post(() -> callback.onState(new AndroidIphoneLeEnrollmentV2.Snapshot(
                     0L, AndroidIphoneLeEnrollmentV2.Phase.FAILED,

@@ -12,9 +12,10 @@ SOURCE = ROOT / "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextur
 class StockTurnTexturesTest(unittest.TestCase):
     def test_original_factory_callbacks_surfaces_and_lifetime(self):
         sources = {
+            "android.os.SystemClock": "public class SystemClock {public static long now=10000;public static long elapsedRealtime(){return now;}}",
             "android.graphics.Bitmap": """public class Bitmap {
-                public int version; public boolean sameAs(Bitmap b){return b!=null && version==b.version;}
-                public int getWidth() {return 132;} public int getHeight() {return 56;}
+                public int version,width=132,height=56; public boolean sameAs(Bitmap b){return b!=null && version==b.version;}
+                public int getWidth() {return width;} public int getHeight() {return height;}
                 public boolean isRecycled() {return false;}
             }""",
             "com.yandex.runtime.image.ImageProvider": """public class ImageProvider {
@@ -50,11 +51,14 @@ class StockTurnTexturesTest(unittest.TestCase):
                     String text="";boolean observe(String name,Object[] args,Object view){
                       if(name.equals("setDistance"))text=args[0]+" "+args[1];return true;}
                     long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}
+                    long associationRevision(boolean combined){return 0;}
+                    static class Frozen {String payload;long associationRevision;Frozen(String p){payload=p;}}
+                    Frozen snapshot(Object view,boolean combined){return new Frozen(freeze(view,combined));}
                     String freeze(Object view,boolean combined){return text;}
                 }}""",
             "ru.yandex.yandexnavi.ui.guidance.context.ManeuverBalloonViewImpl": """
                 public class ManeuverBalloonViewImpl implements com.yandex.navikit.ui.guidance.context.Turn {
-                    public int calls;
+                    public int calls,failAt=4,width=132,height=56;
                     public String distance;
                     public boolean broken;
                     public com.yandex.runtime.image.ImageProvider image;
@@ -65,9 +69,10 @@ class StockTurnTexturesTest(unittest.TestCase):
                         return new com.yandex.mapkit.ScreenPoint();
                     }
                     public com.yandex.runtime.image.ImageProvider createTexture() {
-                        if (calls++==4) throw failure;
+                        if (calls++==failAt) throw failure;
                         image = new com.yandex.runtime.image.ImageProvider();
-                        image.bitmap.version=distance==null?0:distance.hashCode();return image;
+                        image.bitmap.version=distance==null?0:distance.hashCode();
+                        image.bitmap.width=width;image.bitmap.height=height;return image;
                     }
                 }
             """,
@@ -111,19 +116,50 @@ class StockTurnTexturesTest(unittest.TestCase):
                         joint.setDistance("400","м");joint.createTexture();
                         StockTurnTextures.Texture changed=StockTurnTextures.forWindow(primary).get(0);
                         check(changed!=first && changed.source==first.source && changed.card.equals("400 м") && first.card.equals("500 м"),"distance revision preserves native source identity");
+                        check(StockTurnTextures.recentForWindow(primary,10000).size()==1
+                            && StockTurnTextures.recentForWindow(primary,10000).get(0)==first,
+                            "first unobserved revision retained solely as candidate");
+                        check(StockTurnTextures.forWindow(primary).size()==1,"source snapshot remains current only");
+                        check(StockTurnTextures.recentForWindow(other,10000).isEmpty(),"history window isolation");
+                        check(StockTurnTextures.recentForWindow(primary,10901).isEmpty(),"history expires independently of proof");
                         stock.both.broken=true;
                         check(joint.createTexture()==stock.both.image &&
-                              StockTurnTextures.forWindow(primary).isEmpty(),"failed sample preserves original result");
+                              StockTurnTextures.forWindow(primary).isEmpty()
+                              && StockTurnTextures.recentForWindow(primary,10000).isEmpty(),"failed sample clears all preceding candidates and preserves original result");
                         try {joint.createTexture(); throw new AssertionError("original exception lost");}
                         catch(RuntimeException expected){check(expected==stock.both.failure,"original exception identity");}
                         Turn single=wrapped.createManeuverBalloonView();
                         single.createTexture();
                         StockTurnTextures.Texture second=StockTurnTextures.forWindow(primary).get(0);
                         check(!second.combined && second.revision>first.revision && second.artwork!=null && second.source!=first.source,"ordinary maneuver uses same styling with separate source identity");
+                        single.setDistance("90","м");single.createTexture();
+                        check(StockTurnTextures.recentForWindow(primary,10000).size()==1,"replacement remembers preceding source pixels");
+                        Turn rewrapped=wrapped.createManeuverBalloonView();
+                        check(StockTurnTextures.forWindow(primary).isEmpty()
+                            && StockTurnTextures.recentForWindow(primary,10000).isEmpty(),"rewrapped owner relinquishes current and preceding captures");
+                        rewrapped.createTexture();
                         StockTurnTextures.clearWindow(other);
                         check(StockTurnTextures.forWindow(primary).size()==1,"clear only requested window");
+                        stock.single.failAt=-1;
+                        for(int i=0;i<6;i++){rewrapped.setDistance(""+(80-i),"м");rewrapped.createTexture();}
+                        check(StockTurnTextures.recentForWindow(primary,10000).size()==2,"at most two unobserved prior revisions per source");
                         StockTurnTextures.clearWindow(primary);
-                        check(StockTurnTextures.forWindow(primary).isEmpty(),"route/view detach");
+                        check(StockTurnTextures.forWindow(primary).isEmpty()
+                            && StockTurnTextures.recentForWindow(primary,10000).isEmpty(),"route/view detach clears history");
+                        java.util.ArrayList<Turn> retained=new java.util.ArrayList<>();
+                        for(int i=0;i<4;i++){
+                            Factory large=new Factory();large.single.width=512;large.single.height=512;
+                            BalloonFactory largeWrapped=(BalloonFactory)StockTurnTextures.wrapFactory(primary,large);
+                            Turn largeTurn=largeWrapped.createManeuverBalloonView();retained.add(largeTurn);
+                            largeTurn.setDistance("200","м");largeTurn.createTexture();
+                            largeTurn.setDistance("190","м");largeTurn.createTexture();
+                        }
+                        long historyPixels=0;
+                        for(StockTurnTextures.Texture t:StockTurnTextures.recentForWindow(primary,10000))
+                            historyPixels+=(long)t.bitmap.getWidth()*t.bitmap.getHeight();
+                        check(historyPixels==512*1024 && StockTurnTextures.forWindow(primary).size()==4,
+                            "global preceding-pixel cap leaves all current source candidates intact");
+                        check(StockTurnTextures.recentForWindow(primary,9999).isEmpty(),"clock regression cannot retain history");
                     }
                 }""",
         }
