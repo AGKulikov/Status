@@ -1,6 +1,8 @@
 # Natro — карта требований, исследований и открытых вопросов
 
-- [07.12.2026 — FIELD3.7.3: primary hidden → COMMAND_STALE → SOURCE_HIDDEN](diagnostics/PRIMARY_CARD_FIELD_3_7_3_2026_12_07_RU.md): основной HUD снова пропадает; резервный map source подтверждается с задержкой, но может восстановить основную карточку раньше HUD turn readiness. Cold Nav/Sprut/Music рассмотрены отдельно от старых записей; ANCS исключён. [Checkpoint](tasks/2026-12-07-field-373-review.md); код/APK прежние, FIELD по непрерывности отрицательный.
+- [07.12.2026 — ANCS3.7.3: исправление пропуска анализа](diagnostics/ANCS_FIELD_3_7_3_2026_12_07_RU.md): исключение ANCS было ошибкой трактовки ассистента. В том же архиве post-update отказ с двумя133, затем два cold DELIVERY_READY с уведомлениями и Helper telemetry. Причина133 неизвестна; installer quiesce/drain не подтверждается исходным путём. [Checkpoint](tasks/2026-12-07-ancs-373-review.md), код/APK прежние.
+
+- [07.12.2026 — FIELD3.7.3: primary hidden → COMMAND_STALE → SOURCE_HIDDEN](diagnostics/PRIMARY_CARD_FIELD_3_7_3_2026_12_07_RU.md): основной HUD снова пропадает; резервный map source подтверждается с задержкой, но может восстановить основную карточку раньше HUD turn readiness. Cold Nav/Sprut/Music рассмотрены отдельно от старых записей; первоначальный пропуск ANCS исправлен [отдельным разбором](diagnostics/ANCS_FIELD_3_7_3_2026_12_07_RU.md). [Checkpoint](tasks/2026-12-07-field-373-review.md); код/APK прежние, FIELD по непрерывности отрицательный.
 
 - [06.12.2026 — FIELD3.7.2: постоянная основная карточка и оставшиеся source gaps](diagnostics/PRIMARY_CARD_FIELD_3_7_2_2026_12_06_RU.md): destination-hide в текущем сеансе не наблюдается; после route reset ожидания около 40/86 с, собственные потери map proof и физическое сравнение OPEN. [Checkpoint](tasks/2026-12-06-field-372-review.md); runtime/APK прежние, FIELD PARTIAL.
 
