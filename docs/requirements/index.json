@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a71dedaaf70ceee6952881c0e638853e714ac0edaa15d7bed215ff61b8a1d74d",
+  "ledger_sha256": "b7abe72149bb4597c575c88936e95b9243b5599015f071e57668704319a0f554",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5128,9 +5128,19 @@
     {
       "key": "S328",
       "start": 7461,
-      "end": 7495,
+      "end": 7497,
       "level": 2,
       "title": "06.12.2026 — итог SOURCE/TEST/APK/PUBLISH 3.7.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S329",
+      "start": 7498,
+      "end": 7530,
+      "level": 2,
+      "title": "07.12.2026 — FIELD 3.7.3: потеря primary source при переходе к табличке на карте",
       "parents": [
         "S000"
       ]

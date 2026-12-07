@@ -1,6 +1,6 @@
 # Действующие уточнения требований Natro
 
-Редакция06.12.2026. Опубликованы Natro/Navigator3.7.3; Music8/Helper71 прежние.
+Редакция07.12.2026. Опубликованы Natro/Navigator3.7.3; Music8/Helper71 прежние.
 Runtime57d9b57c3e939b7bd46e00c0e3ee10e4aba64457. SOURCE/TEST/APK/PUBLISH PASS,
 CI2840Android/466Python,0failures/errors/skips; [протокол](releases/3.7.3/README_RU.md).
 Publisher SUCCESS; independent readback/updater47/19 и inventory PASS. FIELD OPEN,
@@ -383,3 +383,22 @@ TEST/APK/PUBLISH OPEN выше относятся к подготовке и з�
 Publisher SUCCESS, release471411619 опубликован21:01МСК; independent anonymous
 readback21:05:40МСК/updater47/19 и inventory14assets/13checksums/4983files PASS.
 FIELD40/86с/reset без нового setter/physical/ANCS with Helper OPEN.
+
+
+## 07.12.2026 — FIELD 3.7.3: повторная потеря основной карточки
+
+[Новый разбор](diagnostics/PRIMARY_CARD_FIELD_3_7_3_2026_12_07_RU.md) и
+[checkpoint](tasks/2026-12-07-field-373-review.md) дополняют CARD-026/CARD-017/018,
+MAP-033/054, NAV/DIAG/NATRO; функциональные правила не заменяются. Пользователь
+подтвердил исчезновение основной карточки при переносе подсказки на основную
+карту до появления поворота на HUD. В3.7.3 подтверждена цепочка primaryHidden→
+остановка full setters→COMMAND_STALE после1500мс→SOURCE_HIDDEN. Затем задерживается
+первичное подтверждение резервного map source; owner/invalid дефекты в этих
+эпизодах не наблюдаются. Основная карточка также восстанавливалась раньше HUD
+turn readiness: безусловный viewport gate не доказан. FIELD по непрерывности
+отрицательный, причины задержки pixel proof и новое исправление OPEN.
+
+Предыдущие SOURCE/TEST/APK/PUBLISH373 PASS сохраняются как результаты выпуска,
+не подтверждение устранения этого сценария. Новых production/APK нет. Политика
+постоянной основной карточки и source guards прежние; простое продление TTL
+не является установленным решением. ANCS исключён из разбора по просьбе пользователя.
