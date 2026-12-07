@@ -1,0 +1,113 @@
+{
+  "status": "PASS",
+  "publisherRunId": 47765412885,
+  "publisherJobId": 146449338475,
+  "publisherCommit": "d38d3b5e17044ec1fd3b34ce636182b7f3b714e7",
+  "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "sourceTree": "cec4d6a2a56efe34ebf20821d6566acb8046bdee",
+  "buildRunId": 47762843695,
+  "releaseId": 471901498,
+  "tag": "natro-v3.7.4",
+  "publishedAt": "2026-12-07T06:41:06Z",
+  "publicLatestMetadataVerified": true,
+  "directSourceTagVerified": true,
+  "publicAssetMetadataMatchesArtifactFiles": true,
+  "publicAssetCount": 14,
+  "artifactArchiveDigestsVerifiedBeforeExtraction": true,
+  "artifactHashes": {
+    "Natro-3.7.4-public-channel-verification": "sha256:e858abcdb3a09c43a7c9ac7ada31f887131a58aff8939cce6fe8b88df9b54bd7",
+    "Natro-3.7.4-verified-stable-release": "sha256:1a1a26e039e37933d718d5969ee76d89b2d156f5052c9bb2cb3d884e0a084a42"
+  },
+  "checksumEntriesVerified": 13,
+  "artifactFiles": [
+    {
+      "name": "Natro-3.7.4-signed.apk",
+      "bytes": 30681842,
+      "sha256": "ae059da8338b2865790730d430ea5455c8428acaaeea7236f8938c9ff0ce69bb"
+    },
+    {
+      "name": "Natro-3.7.4-source.tar.gz",
+      "bytes": 50737499,
+      "sha256": "62a2c7a6aeebe14ffc967a605bddb83bb24bf3b6552745ce59295266952b82f7"
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-3.7.4-signed.apk",
+      "bytes": 156464746,
+      "sha256": "55760690d848c6e3f89f0242b1b6d42792e6188e1f7d1de7c5ad1195e2c131f6"
+    },
+    {
+      "name": "README_RU.md",
+      "bytes": 1367,
+      "sha256": "c88e2e66c0820d707460c67c73e701174b3372d2258be3cd7825291868025307"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 1204,
+      "sha256": "d4b4d1d0ed21975bfe90ec405c7d601e86bada703b12f6bad88b757bbdb0589c"
+    },
+    {
+      "name": "map-protected-pair-verification.json",
+      "bytes": 1603,
+      "sha256": "d1bd9780b510ea64316e4ad9cc0aeb6af018dcb051650a932fc39651370d7353"
+    },
+    {
+      "name": "natro-update.json",
+      "bytes": 426,
+      "sha256": "a157228f1feb88fd8971146923d435df96fc2282263efee9aa42e799e7288eb0"
+    },
+    {
+      "name": "navigator-release-notes.md",
+      "bytes": 1719,
+      "sha256": "8fcb8b83291f29b7ad751adf739ddf8da00e63f8bbb98401ca983bffc8e2e81c"
+    },
+    {
+      "name": "navigator-release-report.json",
+      "bytes": 3755,
+      "sha256": "10495f8c110e32e736642960190362968b4025d904fbd1427f3a9e08083d9c30"
+    },
+    {
+      "name": "navigator-signature-verification.txt",
+      "bytes": 2984,
+      "sha256": "1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74"
+    },
+    {
+      "name": "navigator-update.json",
+      "bytes": 456,
+      "sha256": "1ea96961e21889f82241fb2bd15a56f5326a06a85d059a648075f6bf99f0c448"
+    },
+    {
+      "name": "release-report.json",
+      "bytes": 2470,
+      "sha256": "3b372791499f560f117d195ba4e93e59946bb10595acab2f7cbca22d014829c1"
+    },
+    {
+      "name": "signature-verification.txt",
+      "bytes": 2341,
+      "sha256": "64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9"
+    },
+    {
+      "name": "verification-summary.json",
+      "bytes": 1724,
+      "sha256": "93d65f397ee6de6443cc845063ef4cbbebbc76de053177e4ade2950a69c57da3"
+    }
+  ],
+  "localSignedFilesByteMatched": [
+    "Natro-3.7.4-signed.apk",
+    "Navigator-30.3.0-Natro-3.7.4-signed.apk",
+    "map-protected-pair-verification.json",
+    "natro-update.json",
+    "navigator-release-report.json",
+    "navigator-signature-verification.txt",
+    "navigator-update.json",
+    "release-report.json",
+    "signature-verification.txt",
+    "verification-summary.json"
+  ],
+  "publisherReadbackTargets": [
+    "natro",
+    "navigator"
+  ],
+  "publisherReadbackCheckedAt": "2026-12-07T06:41:20.400292+00:00",
+  "verificationScope": "Independent artifact bytes and public metadata comparison; separate independent anonymous APK and source-archive downloads are owned by root and are not asserted by this report",
+  "physicalKx11Verification": "pending"
+}

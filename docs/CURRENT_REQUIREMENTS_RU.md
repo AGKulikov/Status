@@ -1,14 +1,18 @@
 # Действующие уточнения требований Natro
 
-Редакция07.12.2026. Опубликованы Natro/Navigator3.7.3; Music8/Helper71 прежние.
-Runtime57d9b57c3e939b7bd46e00c0e3ee10e4aba64457. SOURCE/TEST/APK/PUBLISH PASS,
-CI2840Android/466Python,0failures/errors/skips; [протокол](releases/3.7.3/README_RU.md).
-Publisher SUCCESS; independent readback/updater47/19 и inventory PASS. FIELD OPEN,
-прежние отказы сохраняются.449канонических требований.
+Редакция 07.12.2026. Опубликованы Natro/Navigator 3.7.4; Music8/Helper71 прежние.
+Runtime `bb0e35382c3ca50f98174095c0b980aa173036db`, tree
+`cec4d6a2a56efe34ebf20821d6566acb8046bdee`. SOURCE/TEST/APK/PUBLISH PASS:
+CI47762843695 — 2865 Android (539 XML) и 502 Python, без ошибок/пропусков.
+Publisher47765412885 SUCCESS, 09:41:06 МСК; public readback/updater48/20,
+independent artifact/source inventory PASS. [Протокол](releases/3.7.4/README_RU.md).
+FIELD OPEN; прежние отказы сохраняются. 449 канонических требований.
 
-Работа 07.12: [кандидат 3.7.4](tasks/2026-12-07-improvements-374.md), ANCS
-перед собственной установкой и первичная привязка свежего источника карточки.
-SOURCE IN PROGRESS; полный TEST/APK/PUBLISH OPEN. Последний выпуск 3.7.3 прежний.
+[Состав 3.7.4](tasks/2026-12-07-improvements-374.md): ANCS перед собственной
+установкой и привязка свежего источника карточки независимо от появления поворота
+на HUD/приборке. Первый переход из 3.7.3 ещё использует старый installer path;
+причина native 133 и физическая приёмка открыты. Первая неуспешная CI попытка
+и test-only FileProvider fixture fix сохранены в истории; успешный повтор их не стирает.
 
 ## Приоритет и смысл статусов
 
@@ -21,12 +25,14 @@ SOURCE IN PROGRESS; полный TEST/APK/PUBLISH OPEN. Последний вы�
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
 | Выпуск3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние guards сохраняются. | [Матрица](releases/3.7.1/acceptance-summary.md). SOURCE/TEST/APK PASS: public e2e830aa/tree f103d9d, CI2816/452 без ошибок/пропусков; stable signed pair проверена. Publisher47665010593/public readback PASS; FIELD OPEN |
-| Выпуск, REL-003/004/005/007/010 | Natro3.7.3/code208021406, Navigator3.7.3/code739564650; Music8/Helper71 прежние. | SOURCE/TEST/APK/PUBLISH PASS; CI2840/466 без ошибок/пропусков; publisher47682372543 и independent readback/updater47/19 PASS. [Протокол](releases/3.7.3/README_RU.md). FIELD OPEN |
+| Выпуск, REL-003/004/005/007/010 | Natro3.7.4/code208021407, Navigator3.7.4/code739564651; Music8/Helper71 прежние. | SOURCE/TEST/APK/PUBLISH PASS; CI2865/502 без ошибок/пропусков; publisher47765412885, public readback/updater48/20 и independent artifact/source inventory PASS. [Протокол](releases/3.7.4/README_RU.md). FIELD OPEN |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Stable signer/exactAPI28/v2/v3/zipalign,88+102labels/SDK/permissions и install-over metadata относительно372 PASS;11actual DEX pair checks, explicit pairRequired=true. | [APK checks](releases/3.7.3/independent-apk-verification.json). Обновляются обе программы; physical install FIELD OPEN |
-| BASE-004/006 | Navigator packaging358 отделён от previous signed372; Music8/Helper71 в373 не меняются. | Pinned SHA, exact source/native DEX32API [373](releases/3.7.3/README_RU.md); исходная3030/739564630 база прежняя |
+| Совместимость пары, REL-002/003/017 | Stable signer/exactAPI28/v2/v3/zipalign, labels/SDK/permissions и install-over metadata относительно373 PASS;11actual DEX pair checks, explicit pairRequired=true. | [APK checks](releases/3.7.4/independent-apk-verification.json), ANCS7classes/18checks и card13gates/32nativeAPI PASS. Обновляются обе программы; physical install FIELD OPEN |
+| BASE-004/006 | Navigator packaging358 отделён от previous signed373; Music8/Helper71 в374 не меняются. | Pinned SHA, exact source/native DEX32API [374](releases/3.7.4/README_RU.md); исходная3030/739564630 база прежняя |
 | CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [выпуск372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH PASS: public dfc94a7b, CI2818/454; FIELD OPEN |
 | CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
+| CARD-011/017/018/019/020/026, MAP-033/054 | 3.7.4: ограниченная история native текстур и семантическая привязка свежих метров основного Navigator независимо от HUD viewport; соседняя табличка не скрывает основную. | [Приёмка](releases/3.7.4/acceptance-summary.md), SOURCE/TEST/APK/PUBLISH PASS. Полностью одинаковый native reuse до Guidance и физические pixels/метры FIELD OPEN |
+| ANCS-001/002/003/006/012…015, UPDATE-CENTER-349 | 3.7.4: ANCS quiesce/drain admission перед собственным installer, возврат по result, без radio reset. | [Приёмка](releases/3.7.4/acceptance-summary.md), SOURCE/TEST/APK/PUBLISH PASS. Первый upgrade из373/внешний installer не исполняют новый preflight; native133 и восстановление без reboot FIELD OPEN |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
 | UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |
 | FILES-001…004 | Сохраняются менеджер, Диск и уточнения отбора «Недавних»19.11. Старые «полный CI/APK ожидаются» относятся к подготовке 3.4.0/3.5.0. | [3.4.0](releases/3.4.0/README_RU.md), [3.5.0](releases/3.5.0/README_RU.md); отсутствие полевой проверки логина/передачи/восстановления не закрыто |
@@ -38,7 +44,7 @@ SOURCE IN PROGRESS; полный TEST/APK/PUBLISH OPEN. Последний вы�
 | ANCS-003/006/013/015, первый FIELD 3.6.2 | Новый 133 → три повтора прежнего объекта → delivery за 36,334 с. В предыдущем boot свежий CONNECTING ошибочно признан молчащим через 20 мс; action журнала неточен. | [Разбор 3.6.2](diagnostics/ANCS_FIELD_3_6_2_2026_12_01_RU.md). Дефекты исправлены в опубликованной[3.6.3](releases/3.6.3/README_RU.md); последующий[FIELD3.6.3](diagnostics/ANCS_NAV_SPRUT_FIELD_3_6_3_2026_12_02_RU.md) сохраняет задержки и открытые GATE-061/096 |
 | CLUSTER / крылья, QNX | Сохранить отдельно исследовательские выводы, работу сборщика и физический результат на приборке. Старый успешный сбор не доказывает независимое скрытие крыльев. | [База знаний](../GEELY_KX11_KNOWLEDGE_RU.md), [индекс исследований](RESEARCH_INDEX_RU.md); аппаратные вопросы не закрывались этой ревизией |
 | DRIVE-001/002 | Круиз/лимитер остаются исследовательской задачей; неподтверждённые команды не становятся разрешёнными из-за возраста записи. | Постоянный критерий DRIVE-002 сохранён |
-| Backup / defaults |373:335…405→406/same406/reject334/407/schema; explicit/effective/unknown сохранены, новых roots/settings/schema нет. |70migration в полном CI PASS, inventory101PASS; full restore FIELD OPEN |
+| Backup / defaults |374:335…406→407/same407/reject334/408/schema; explicit/effective/unknown сохранены, новых roots/settings/schema нет. | Migration suite в полном CI PASS, inventory101PASS; full restore FIELD OPEN |
 
 ## Что нельзя считать актуальным поручением
 

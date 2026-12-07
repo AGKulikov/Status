@@ -50,3 +50,39 @@ S269/S324/S329/S330 прочитаны полностью. Старые огра
 идентификаторы телефона, точное время поездки и ключи не входят в публичный Git.
 SOURCE/TEST/APK/PUBLISH/FIELD подтверждаются отдельно; до фактической публикации
 последним доступным комплектом остаётся 3.7.3.
+
+## Итог исходников и передача в проверку выпуска
+
+ANCS и CARD реализованы, независимо проверены и опубликованы в final source
+`bb0e35382c3ca50f98174095c0b980aa173036db`, tree
+`cec4d6a2a56efe34ebf20821d6566acb8046bdee`; SOURCE PASS. Полный local Python —
+502 PASS. Общая ревизия размещения завершена без дополнительного production
+изменения. [Матрица](../releases/3.7.4/acceptance-summary.md) отдельно учитывает
+ANCS первого перехода, OEM result, native133, текущие метры и неразличимый случай
+полностью одинакового следующего манёвра при отставшей Guidance identity.
+
+Первая CI попытка: 2865 Android tests / 1 FileProvider fixture failure; Python
+не запускался. Fixture-only исправление опубликовано отдельным commit, без
+смены production и ослабления assertions. Повторный CI ожидается; подписи,
+реального APK review и публикации пока нет. Ранние SOURCE OPEN выше заменены
+SOURCE PASS, а TEST/APK/PUBLISH/FIELD остаются отдельно открытыми.
+
+## Проверка exact-source выпуска 3.7.4
+
+Runtime `bb0e35382c3ca50f98174095c0b980aa173036db`, tree
+`cec4d6a2a56efe34ebf20821d6566acb8046bdee`. SOURCE/TEST/APK PASS:
+CI47762843695 SUCCESS; независимо пересчитаны 539 XML / 2865 Android,
+отдельный Python report подтвердил 502 tests, в обоих наборах без ошибок/пропусков.
+Подписанная пара проверена напрямую: exact API28/v2/v3/zipalign, прежний signer,
+package/version/labels/SDK/permissions, CI payload и install-over metadata PASS.
+Первый CI47761905377 и его FileProvider fixture failure остаются историей;
+Python-stage там не выполнялся. [Протокол](../releases/3.7.4/README_RU.md) и
+[приёмка по требованиям](../releases/3.7.4/acceptance-summary.md) объединяют
+доказательства; частичные наборы не прибавляются к общему CI.
+PUBLISH PASS: publisher47765412885 SUCCESS, опубликовано 07.12.2026 в 09:41:06 МСК;
+public readback/updater48/20 и independent artifact/source inventory PASS. FIELD OPEN.
+
+Размещение текущих элементов повторно проверено без изменения пользовательской
+геометрии. Неизвестные причины native 133, cold Navigator startup и async IO
+не объявлены исправленными. Первое обновление из 3.7.3 ещё использует старый
+путь updater; физические метры/пиксели, поездка, установка и restore остаются OPEN.

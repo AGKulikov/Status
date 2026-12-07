@@ -1,0 +1,136 @@
+{
+  "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "apk": "Natro-3.7.4-signed.apk",
+  "sha256": "ae059da8338b2865790730d430ea5455c8428acaaeea7236f8938c9ff0ce69bb",
+  "previousSha256": "293fc654ecdc680bbd7a5d113eff92cc407f97415c85fda4054d8ac99a05f26d",
+  "manifestNonExportedBridge": true,
+  "permissionsUnchanged": true,
+  "embeddedSourceMatches": true,
+  "dexFiles": [
+    {
+      "file": "classes2.dex",
+      "sha256": "c36e7fc5e001c210f4120d910fd9b7a8699ec138b9f72dc08562abe7f306d036"
+    }
+  ],
+  "classDefinitions": {
+    "Ldezz/status/widget/phone/PhoneConnectorController;": "classes2.dex",
+    "Ldezz/status/widget/phone/PhoneInstallPauseGate;": "classes2.dex",
+    "Ldezz/status/widget/phone/transport/v2/android/PackageInstallGattFence;": "classes2.dex",
+    "Ldezz/status/widget/phone/transport/v2/android/ProcessGattRegistrationGateV2;": "classes2.dex",
+    "Ldezz/status/widget/update/NatroInstallActivity$Session;": "classes2.dex",
+    "Ldezz/status/widget/update/NatroInstallActivity;": "classes2.dex",
+    "Ldezz/status/widget/update/NatroUpdater;": "classes2.dex"
+  },
+  "checks": [
+    {
+      "check": "verified updater enters bridge",
+      "method": "Ldezz/status/widget/update/NatroUpdater;installationIntent",
+      "target": "Ldezz/status/widget/update/NatroInstallActivity;.forVerifiedApk:",
+      "pass": true
+    },
+    {
+      "check": "verification precedes bridge",
+      "pass": true
+    },
+    {
+      "check": "host starts owned session",
+      "method": "Ldezz/status/widget/update/NatroInstallActivity;onCreate",
+      "target": "Ldezz/status/widget/update/NatroInstallActivity$Session;.start:",
+      "pass": true
+    },
+    {
+      "check": "explicit result releases session",
+      "method": "Ldezz/status/widget/update/NatroInstallActivity;onActivityResult",
+      "target": "Ldezz/status/widget/update/NatroInstallActivity$Session;.finish:",
+      "pass": true
+    },
+    {
+      "check": "resume cannot release session",
+      "pass": true
+    },
+    {
+      "check": "session closes admission before cleanup",
+      "method": "Ldezz/status/widget/update/NatroInstallActivity$Session;start",
+      "target": "Ldezz/status/widget/phone/PhoneInstallPauseGate;.begin:",
+      "pass": true
+    },
+    {
+      "check": "session uses result-bearing installer",
+      "method": "Ldezz/status/widget/update/NatroInstallActivity$Session;launch",
+      "target": "Ldezz/status/widget/update/NatroInstallActivity;.startActivityForResult:",
+      "pass": true
+    },
+    {
+      "check": "return result extra packaged",
+      "pass": true
+    },
+    {
+      "check": "finish releases exact admission",
+      "method": "Ldezz/status/widget/update/NatroInstallActivity$Session;finish",
+      "target": "Ldezz/status/widget/phone/PhoneInstallPauseGate;.release:",
+      "pass": true
+    },
+    {
+      "check": "finish closes exact drain fence",
+      "method": "Ldezz/status/widget/update/NatroInstallActivity$Session;finish",
+      "target": "Ldezz/status/widget/phone/transport/v2/android/PackageInstallGattFence;.close:",
+      "pass": true
+    },
+    {
+      "check": "fence waits for actual registration gate",
+      "method": "Ldezz/status/widget/phone/transport/v2/android/PackageInstallGattFence;await",
+      "target": "Ldezz/status/widget/phone/transport/v2/android/ProcessGattRegistrationGateV2;.whenFreeForDrain:",
+      "pass": true
+    },
+    {
+      "check": "fence releases exact waiter only",
+      "method": "Ldezz/status/widget/phone/transport/v2/android/PackageInstallGattFence;close",
+      "target": "Ldezz/status/widget/phone/transport/v2/android/ProcessGattRegistrationGateV2;.cancelWaiter:",
+      "pass": true
+    },
+    {
+      "check": "controller registers before start",
+      "method": "Ldezz/status/widget/phone/PhoneConnectorController;reconfigure",
+      "target": "Ldezz/status/widget/phone/PhoneInstallPauseGate;.admit:",
+      "pass": true
+    },
+    {
+      "check": "enrollment and diagnostic server guard",
+      "method": "Ldezz/status/widget/phone/PhoneConnectorController;pauseForInstall",
+      "target": "Ldezz/status/widget/phone/PhoneConnectorController;.hasUnfencedInstallOwner:",
+      "pass": true
+    },
+    {
+      "check": "preflight invokes real stop",
+      "method": "Ldezz/status/widget/phone/PhoneConnectorController;pauseForInstall",
+      "target": "Ldezz/status/widget/phone/PhoneConnectorController;.stopLocked:",
+      "pass": true
+    },
+    {
+      "check": "cancel reapplies current settings",
+      "method": "Ldezz/status/widget/phone/PhoneConnectorController;resumeAfterInstall",
+      "target": "Ldezz/status/widget/phone/PhoneConnectorController;.reconfigure:",
+      "pass": true
+    },
+    {
+      "check": "enrollment cannot begin during handoff",
+      "method": "Ldezz/status/widget/phone/PhoneConnectorController;beginSecureLeEnrollment",
+      "target": "Ldezz/status/widget/phone/PhoneInstallPauseGate;.paused:",
+      "pass": true
+    },
+    {
+      "check": "packaged async cleanup and fence wait",
+      "pass": true
+    }
+  ],
+  "pass": true,
+  "limitations": [
+    "DEX calls and manifest prove packaging, not native Bluetooth release or physical reconnect",
+    "First upgrade from 3.7.3 uses the old installer path",
+    "An external installer or missing OEM result is not covered as successful handoff"
+  ],
+  "physicalKx11Verification": "pending",
+  "scriptSha256": "41cba67add5176aab7c3a9aa1c4c0ed5be0cb5aabec4fab7ea2be62b9cd7e7e8",
+  "checkedAtUtc": "2026-12-07T06:34:59.055833+00:00",
+  "method": "Independent read-only aapt manifest and permissions comparison; dexdump disassembly of actual signed APK class definitions and invocation paths; embedded source revision verification"
+}

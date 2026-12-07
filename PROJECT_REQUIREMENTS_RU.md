@@ -7584,3 +7584,72 @@ Bluetooth сбросом радио/пары. Причина native 133 пока
 Номера кандидатов 208021407/739564651, Music 8 и Helper 71 прежние.
 SOURCE IN PROGRESS; полный TEST/APK/PUBLISH и FIELD OPEN. Последний выпущенный
 комплект 3.7.3 не подменяется кандидатом. Прежние отрицательные результаты сохранены.
+
+
+## 07.12.2026 — выпуск 3.7.4: подтверждённый программный результат, FIELD открыт
+
+Итог разрешённого «Исправляй все» и [состава 3.7.4](docs/tasks/2026-12-07-improvements-374.md).
+Новых canonical ID, изменений пользовательской геометрии и отмен требований нет.
+Этот результат заменяет только прежние SOURCE/TEST/APK/PUBLISH OPEN кандидата;
+отрицательные FIELD 3.7.3 и ограничения GATE-058/060/061/096 сохраняются.
+[Матрица по требованиям](docs/releases/3.7.4/acceptance-summary.md) учитывает
+CARD/MAP/ANCS/UPDATE-CENTER/NAV/NATRO/DIAG/BASE/REL и связанные gates.
+
+SOURCE PASS: public runtime `bb0e35382c3ca50f98174095c0b980aa173036db`, tree
+`cec4d6a2a56efe34ebf20821d6566acb8046bdee`. Production ранее заморожен в
+`3e94b5bc8a02d996a6a024547371b057bc5a5222`; последующий commit меняет только
+FileProvider fixture isolation. Первый CI47761905377: 2865 Android tests,
+1 fixture failure, 0 errors/skips; Python-stage не запускался, 502 local PASS —
+отдельный прогон. Повтор CI47762843695 SUCCESS: независимо пересчитаны 539 XML /
+2865 Android, отдельный report подтвердил 502 Python; оба набора без ошибок и
+пропусков. Успех не стирает первый отказ и не складывает focused tests с общим CI.
+
+APK PASS: Natro3.7.4/code208021407 и Navigator30.3.0 Natro3.7.4/code739564651,
++1 к предыдущей паре. Прежний stable signer, exact API28/v2/v3/zipalign,
+package/labels/SDK/permissions, install-over metadata и CI payload проверены
+непосредственно по signed APK. ANCS7classes/18DEXchecks, card13gates/32nativeAPI
+и11actual protected-area pair checks PASS. Music8/Helper71/HUD Speed Bridge прежние.
+[Протокол и hashes](docs/releases/3.7.4/README_RU.md) сохраняют точные свидетельства.
+
+PUBLISH PASS: publisher47765412885, commit
+`d38d3b5e17044ec1fd3b34ce636182b7f3b714e7`, tree
+`f4ef120e56babcc72342d094c21ce1115ec70818`; release471901498/tag natro-v3.7.4
+указывает на exact runtime. Опубликовано 09:41:06 МСК, draft=false/prerelease=false,
+latest подтверждён. 14 public assets и13SHA256SUMS независимо сверены с artifact
+bytes; анонимный public readback обоих APK/updater48/20 PASS. Независимое анонимное
+скачивание source archive подтвердило все5028files/modes exact tree без лишних
+и пропущенных. Последующие docs commits не меняют runtime/APK/source archive.
+
+CARD-011/017/018/019/020/026, MAP-033/054: основная синяя карточка остаётся и
+получает текущие метры источника на главном Навигаторе независимо от появления
+поворота на HUD/приборке. Дополнительная табличка не является причиной hide.
+Ограниченная история текстур помогает первому точному proof; свежая команда
+берётся из проверенного текущего owner. История не является proof и не продлевает
+TTL. Семантическая смена стрелки/дороги/полос/указателей сбрасывает привязку;
+одинаковые setters и изменения дистанции её сохраняют. Поздний proof старого
+поколения не подменяет новое. Полностью одинаковая структура при native reuse
+до обновления Guidance остаётся неразличимой границей; физическая непрерывность
+и все возможные мерцания не объявлены доказанными.
+
+ANCS-001/002/003/006/012…015, UPDATE-CENTER-349: process-only admission pause,
+реальная остановка controllers и exact drain reservation перед собственным
+installer; max10с preparation/2сdrain, возврат по результату, guards на отмену,
+ошибки, rebind и поздние callbacks. OnResume/таймер не считаются завершением;
+при отсутствующем OEM result reservation сохраняется. Production Route A,
+без сброса радио/пары и смены Helper; enrollment/experimental B не выдаются за
+остановленные. Первый3.7.3→3.7.4 использует старый updater; новый preflight
+действует для последующих встроенных обновлений из3.7.4, внешний installer
+его не исполняет. Native133 и аппаратное восстановление без reboot OPEN.
+
+Общая placement/health ревизия не выявила дополнительного воспроизводимого
+дефекта;55replay/8layer-order PASS, геометрия/настройки/слои прежние. Sprut/Music
+ONLINE не закрывают cold Navigator startup около15с, asyncIO и длительную
+устойчивость. Backup ceiling406→407 сохраняет данные/defaults/unknown и прежние
+101owners, новых roots/schema нет; migration tests PASS. Физические pixels/метры,
+плотные развязки/zoom/tilt,30мин с/без маршрута, ANCS, установка поверх,
+полный backup/restore и power-loss остаются FIELD OPEN. Ключи и частные логи
+в публикацию не включаются; прежний ledger prefix сохранён.
+
+Второй [независимый анонимный public readback](docs/releases/3.7.4/independent-public-channel-verification.json)
+в 09:45:17 МСК повторно подтвердил latest/tag/runtime, updater48/20, SHA/size
+обоих скачанных APK и exact API28/v2/v3/stable signer. FIELD остаётся OPEN.

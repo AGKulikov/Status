@@ -1,0 +1,59 @@
+{
+  "scope": "3.7.4 exact-source CI; local Python is a separate run",
+  "attempts": [
+    {
+      "runId": 47761905377,
+      "runUrl": "https://github.com/AGKulikov/Status/actions/runs/47761905377",
+      "sourceCommit": "3e94b5bc8a02d996a6a024547371b057bc5a5222",
+      "sourceTree": "f31a9781846a308cecd9b7a3d147ef0e6543b533",
+      "orchestratorCommit": "a44ea1e6e7a7bbee470d7a114cbc01734f444e50",
+      "status": "completed",
+      "conclusion": "failure",
+      "androidXmlFiles": 539,
+      "androidTests": {
+        "tests": 2865,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "pythonSuiteExecuted": false,
+      "apkStaged": false,
+      "evidence": "independent-ci-first-failure.json"
+    },
+    {
+      "runId": 47762843695,
+      "runUrl": "https://github.com/AGKulikov/Status/actions/runs/47762843695",
+      "runNumber": 2,
+      "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+      "sourceTree": "cec4d6a2a56efe34ebf20821d6566acb8046bdee",
+      "orchestratorCommit": "af63bb47004ecdd770bf297d90171a9fa4ff06d2",
+      "orchestratorTree": "65eb26d8276c7af9f7e23c9f5092eef0a5569cbf",
+      "status": "completed",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "androidTests": {
+        "tests": 2865,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "pythonTests": {
+        "tests": 502,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "independentArtifactReview": "PASS",
+      "androidXmlFiles": 539,
+      "evidence": "independent-ci-artifact-review.json"
+    }
+  ],
+  "localPython": {
+    "tests": 502,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "separateFromFirstCI": true
+  },
+  "physicalKx11Verification": "pending"
+}

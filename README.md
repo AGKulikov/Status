@@ -5,52 +5,49 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.3 от 06.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.3.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.3) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.3) ·
-[Протокол](docs/releases/3.7.3/README_RU.md).
+**3.7.4 от 07.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.4.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.4) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.4) ·
+[Протокол](docs/releases/3.7.4/README_RU.md).
 
-Runtime `57d9b57c3e939b7bd46e00c0e3ee10e4aba64457`, tree
-`57311630e7051f0a77f8e8160290de0ce18cd765`.
-[CI47681056169](https://github.com/AGKulikov/Status/actions/runs/47681056169):
-2840 Android / 466 Python,0failures/errors/skips;534XML пересчитаны независимо.
-Подпись/API28/v2/v3/zipalign, package/version/labels, embedded source, CI payload/
-native boundary и11actual DEX pair checks PASS.
-[Publisher47682372543](https://github.com/AGKulikov/Status/actions/runs/47682372543)
-SUCCESS; выпуск опубликован в21:01МСК.
-[Независимое анонимное скачивание](docs/releases/3.7.3/independent-public-channel-verification.json)
-подтвердило actual APK/updater47/19; public inventory/source archive exact tree PASS.
+Runtime `bb0e35382c3ca50f98174095c0b980aa173036db`, tree
+`cec4d6a2a56efe34ebf20821d6566acb8046bdee`.
+[CI47762843695](https://github.com/AGKulikov/Status/actions/runs/47762843695):
+2865 Android / 502 Python, без ошибок и пропусков; 539 XML пересчитаны независимо,
+Python подтверждён отдельным report. Первый FileProvider fixture failure сохранён
+в [истории CI](docs/releases/3.7.4/ci-attempts.json); исправлены только тесты.
+Подпись/API28/v2/v3/zipalign, package/version/labels/SDK/permissions, CI payload,
+ANCS/card DEX и protected-area pair checks PASS.
+[Publisher47765412885](https://github.com/AGKulikov/Status/actions/runs/47765412885)
+SUCCESS; выпуск опубликован в 09:41:06 МСК. [Независимый public readback](docs/releases/3.7.4/independent-public-channel-verification.json)
+подтвердил оба APK/updater48/20; независимые artifact/source inventory PASS.
 
-Исправлены выбор готового источника манёвра, восстановление после ошибки чтения,
-воспроизведённое рассогласование проекции с кадром карты и ложное препятствие
-под прозрачной иконкой. Отдельная стрелка приборки использует допустимый штатный
-знак; расширена ограниченная диагностика и исправлена ранняя очередь журнала телефона.
-Основная карточка остаётся при актуальных данных и включённом элементе,
-подсказка у поворота дополнительна. Обновляются обе программы.
-Music8, Helper71 и HUD Speed Bridge не изменены.
+Основная синяя карточка остаётся и получает текущие метры от источника на главном
+Навигаторе независимо от появления самого поворота на HUD/приборке. Дополнительная
+табличка у поворота не скрывает её. Исправлены первая привязка при отставании GPU
+и сохранение привязки при повторе одинаковых native команд; прежние проверки
+свежести, текущего манёвра и пользовательское отключение сохранены.
 
-[FIELD 07.12](docs/diagnostics/PRIMARY_CARD_FIELD_3_7_3_2026_12_07_RU.md) подтвердил
-повторное исчезновение основной карточки: скрытый primary перестаёт обновлять
-полные команды, затем COMMAND_STALE/SOURCE_HIDDEN до готовности map source.
-Безусловный HUD viewport gate не подтверждён; проблема ещё не исправлена.
-ANCS был пропущен из-за ошибки трактовки ассистента; пользователь это исправил.
-[Дополнение ANCS](docs/diagnostics/ANCS_FIELD_3_7_3_2026_12_07_RU.md) разделяет
-отказ после обновления и два последующих успешных подключения.
+Перед собственной установкой Natro останавливает ANCS и ждёт ограниченный drain,
+запрещает параллельный старт и возвращает соединение после отмены/ошибки.
+**Первый переход 3.7.3→3.7.4 ещё использует старый путь обновления**; новый preflight
+работает для последующих встроенных обновлений из 3.7.4. Причина native 133 и
+восстановление на KX11 без перезагрузки остаются открытыми.
 
-SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Reset без следующей
-полной native команды и прежние40/86с ожидания не объявлены устранёнными.
-Реальные pixels/метры/геометрия обоих дисплеев,30мин, установка и backup/restore
-требуют автомобиля. Прежнее сообщение об отсутствии Helper относилось к архиву
-06.12; новый архив подтверждает его работу в последующих сессиях.
+Размещение текущих элементов карты повторно проверено без изменения геометрии.
+Обновляются обе программы; Music8, Helper71 и HUD Speed Bridge прежние.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Реальные пиксели/метры обоих экранов,
+30 минут, установка и backup/restore требуют автомобиля. Полностью одинаковый
+следующий манёвр до обновления Guidance остаётся границей native API.
+[Отрицательные FIELD 3.7.3](docs/diagnostics/PRIMARY_CARD_FIELD_3_7_3_2026_12_07_RU.md)
+и [отказ ANCS после обновления](docs/diagnostics/ANCS_FIELD_3_7_3_2026_12_07_RU.md)
+сохранены; все прежние мерцания и системные задержки не объявлены устранёнными.
 
 ## Рабочая ветка
 
 `release/natro-3.7.4`; [состав и критерии](docs/tasks/2026-12-07-improvements-374.md).
-Исправляются передача ANCS установщику и первичная привязка источника карточки;
-повторно проверено размещение всех текущих элементов карты. Кандидат ещё не
-опубликован; SOURCE/TEST/CI/APK/PUBLISH отслеживаются отдельно от FIELD.
-[Предыдущий комплект3.7.2](docs/releases/3.7.2/README_RU.md) и прежние результаты
-сохранены; docs commits после runtime не меняют проверенные APK.
+Docs commits после runtime не меняют проверенные APK.
+[Предыдущий комплект 3.7.3](docs/releases/3.7.3/README_RU.md) и прежние результаты сохранены.
 
 ## Состав проекта
 

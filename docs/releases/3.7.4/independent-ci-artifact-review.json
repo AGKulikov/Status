@@ -1,0 +1,79 @@
+{
+  "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "sourceTree": "cec4d6a2a56efe34ebf20821d6566acb8046bdee",
+  "orchestratorCommit": "af63bb47004ecdd770bf297d90171a9fa4ff06d2",
+  "runId": 47762843695,
+  "runNumber": 2,
+  "runAttempt": 1,
+  "androidXmlFiles": 539,
+  "androidTests": {
+    "tests": 2865,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 502,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "requiredNavigatorPair": {
+    "pairRequired": true,
+    "versionName": "30.3.0 Natro 3.7.4",
+    "versionCode": 739564651
+  },
+  "apks": [
+    {
+      "file": "Natro-3.7.4-unsigned.apk",
+      "sha256": "29474599ed56c372ec2bd3eb94dbf4272aa6a6f00d3384d9651368c63661e4a9",
+      "bytes": 30554631,
+      "payloadEntries": 1519,
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021407,
+      "versionName": "3.7.4",
+      "embeddedSourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db"
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-3.7.4-unsigned.apk",
+      "sha256": "e42cc99640c52fa55c23e9e24e7b9989be89b550084b09db91a365d90c3f703e",
+      "bytes": 155043788,
+      "payloadEntries": 17227,
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564651,
+      "versionName": "30.3.0 Natro 3.7.4",
+      "changedFromPrevious": [
+        "AndroidManifest.xml",
+        "classes19.dex"
+      ]
+    }
+  ],
+  "actualUnsignedPairChecks": {
+    "natroContractFields": true,
+    "natroCapabilityGate": true,
+    "natroMessageSend": true,
+    "natroGeometryKeys": true,
+    "natroPublicationPath": true,
+    "natroDrawCollectors": true,
+    "navigatorContractFields": true,
+    "navigatorCapabilityAdvertisement": true,
+    "navigatorMessageDispatch": true,
+    "navigatorGeometryApply": true,
+    "navigatorCoordinatorReserve": true
+  },
+  "separateReportXmlByteMatch": true,
+  "physicalKx11Verification": "pending",
+  "artifactHashes": {
+    "Natro-3.7.4-test-reports-2": "sha256:d53bdeb500333fab95ea006d63bcaadd1f8f3ce578dbb1a1354986954a7e1c59",
+    "Natro-3.7.4-offline-signing-2": "sha256:66ec9d7c703eee7934c8832be100937b6839884c6a061352ea58424310c7e528",
+    "Natro-3.7.4-signing-tools-2": "sha256:6caac2211b70fd35362a847aab8f3f6a35b7ca47aaa3622273b3449e6793451e"
+  },
+  "artifactArchivesVerifiedBeforeExtraction": true,
+  "artifactArchiveSizes": {
+    "Natro-3.7.4-test-reports-2": 1243351,
+    "Natro-3.7.4-offline-signing-2": 175176129,
+    "Natro-3.7.4-signing-tools-2": 23987605
+  },
+  "unsignedNatroSha256": "29474599ed56c372ec2bd3eb94dbf4272aa6a6f00d3384d9651368c63661e4a9",
+  "unsignedNavigatorSha256": "e42cc99640c52fa55c23e9e24e7b9989be89b550084b09db91a365d90c3f703e"
+}

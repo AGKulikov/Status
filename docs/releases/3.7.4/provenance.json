@@ -1,0 +1,120 @@
+{
+  "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "sourceTree": "cec4d6a2a56efe34ebf20821d6566acb8046bdee",
+  "orchestratorCommit": "af63bb47004ecdd770bf297d90171a9fa4ff06d2",
+  "orchestratorTree": "65eb26d8276c7af9f7e23c9f5092eef0a5569cbf",
+  "ciRunId": 47762843695,
+  "ciRunNumber": 2,
+  "ciRunAttempt": 1,
+  "ciRunUrl": "https://github.com/AGKulikov/Status/actions/runs/47762843695",
+  "ciStatus": "completed",
+  "ciConclusion": "success",
+  "ciStartedAt": "2026-12-07T06:19:27Z",
+  "ciCompletedAt": "2026-12-07T06:31:10Z",
+  "reportedAndroidTests": {
+    "tests": 2865,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "reportedPythonTests": {
+    "tests": 502,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "independentCiArtifactReview": "PASS",
+  "signing": "PASS",
+  "independentApkReview": "PASS",
+  "publication": "PASS",
+  "physicalKx11Verification": "pending",
+  "previousFailureEvidence": "independent-ci-first-failure.json",
+  "ciArtifacts": [
+    {
+      "id": 16035387286,
+      "name": "Natro-3.7.4-test-reports-2",
+      "size_in_bytes": 1243351,
+      "digest": "sha256:d53bdeb500333fab95ea006d63bcaadd1f8f3ce578dbb1a1354986954a7e1c59"
+    },
+    {
+      "id": 16035307469,
+      "name": "Natro-3.7.4-offline-signing-2",
+      "size_in_bytes": 175176129,
+      "digest": "sha256:66ec9d7c703eee7934c8832be100937b6839884c6a061352ea58424310c7e528"
+    },
+    {
+      "id": 16035237815,
+      "name": "Natro-3.7.4-signing-tools-2",
+      "size_in_bytes": 23987605,
+      "digest": "sha256:6caac2211b70fd35362a847aab8f3f6a35b7ca47aaa3622273b3449e6793451e"
+    }
+  ],
+  "androidXmlFiles": 539,
+  "verifiedAndroidTests": {
+    "tests": 2865,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "verifiedPythonTests": {
+    "tests": 502,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "sourceStatus": "PASS",
+  "testStatus": "PASS",
+  "apkStatus": "PASS",
+  "independentAncsApkReview": "PASS",
+  "stableCertificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "signedApks": [
+    {
+      "file": "Natro-3.7.4-signed.apk",
+      "sha256": "ae059da8338b2865790730d430ea5455c8428acaaeea7236f8938c9ff0ce69bb",
+      "size": 30681842,
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021407,
+      "versionName": "3.7.4",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-3.7.4-signed.apk",
+      "sha256": "55760690d848c6e3f89f0242b1b6d42792e6188e1f7d1de7c5ad1195e2c131f6",
+      "size": 156464746,
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564651,
+      "versionName": "30.3.0 Natro 3.7.4",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+    }
+  ],
+  "independentCardApkReview": "PASS",
+  "publisherCommit": "d38d3b5e17044ec1fd3b34ce636182b7f3b714e7",
+  "publisherTree": "f4ef120e56babcc72342d094c21ce1115ec70818",
+  "publisherRunId": 47765412885,
+  "publisherRunNumber": 1,
+  "publisherRunUrl": "https://github.com/AGKulikov/Status/actions/runs/47765412885",
+  "publisherStatus": "completed",
+  "publisherConclusion": "success",
+  "releaseId": 471901498,
+  "releaseTag": "natro-v3.7.4",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.4",
+  "releasePublishedAt": "2026-12-07T06:41:06Z",
+  "releaseAssets": 14,
+  "releaseTagCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "independentPublicSourceInventory": "PASS",
+  "publicSourceArchive": {
+    "file": "Natro-3.7.4-source.tar.gz",
+    "bytes": 50737499,
+    "sha256": "62a2c7a6aeebe14ffc967a605bddb83bb24bf3b6552745ce59295266952b82f7",
+    "files": 5028
+  },
+  "independentPublisherArtifactReview": "PASS",
+  "publishStatus": "PASS",
+  "publisherPublicReadback": "PASS",
+  "updaterEligibleManifests": {
+    "natro": 48,
+    "navigator": 20
+  },
+  "secondIndependentPublicReadback": "PASS",
+  "secondIndependentPublicReadbackCheckedAt": "2026-12-07T06:45:17.736454+00:00"
+}

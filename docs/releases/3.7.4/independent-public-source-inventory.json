@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "sourceTree": "cec4d6a2a56efe34ebf20821d6566acb8046bdee",
+  "archive": "Natro-3.7.4-public-source.tar.gz",
+  "sha256": "62a2c7a6aeebe14ffc967a605bddb83bb24bf3b6552745ce59295266952b82f7",
+  "files": 5028,
+  "method": "Every archive member compared to exact source Git blob and executable or symlink mode; no missing or extra files",
+  "publishedAsset": "Natro-3.7.4-source.tar.gz",
+  "publishedAssetId": 844250521,
+  "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.4/Natro-3.7.4-source.tar.gz",
+  "anonymousPublicDownload": true,
+  "downloadedBytes": 50737499
+}

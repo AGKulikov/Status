@@ -1,0 +1,26 @@
+{
+  "runId": 47761905377,
+  "sourceCommit": "3e94b5bc8a02d996a6a024547371b057bc5a5222",
+  "sourceTree": "f31a9781846a308cecd9b7a3d147ef0e6543b533",
+  "orchestratorCommit": "a44ea1e6e7a7bbee470d7a114cbc01734f444e50",
+  "status": "FAILED",
+  "artifactSha256": "621e5fecc5bc9bb8962b7e8d276460e8cf6f3c4c5f3ef5c5ae7536dfd27dd6da",
+  "androidXmlFiles": 539,
+  "androidTests": {
+    "tests": 2865,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0
+  },
+  "failures": [
+    {
+      "suite": "dezz.status.widget.update.NatroSelfUpdateIntentTest",
+      "test": "otherAppsStillOpenOrdinaryInstaller",
+      "message": "java.lang.IllegalArgumentException: FileProvider cached PathStrategy did not contain the next Robolectric test cacheDir"
+    }
+  ],
+  "pythonSuiteExecuted": false,
+  "signedOrUnsignedApkStaged": false,
+  "failureInterpretation": "Test fixture isolation: static FileProvider cache survived between temporary test directories; production manifest and assertions unchanged.",
+  "source": "Independent recount of downloaded test-report XML; raw temporary paths omitted."
+}

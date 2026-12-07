@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "sourceCommit": "bb0e35382c3ca50f98174095c0b980aa173036db",
+  "sourceTree": "cec4d6a2a56efe34ebf20821d6566acb8046bdee",
+  "ciRunId": "47762843695",
+  "checkedAtUtc": "2026-12-07T06:37:43.143319+00:00",
+  "apk": "Navigator-30.3.0-Natro-3.7.4-signed.apk",
+  "apkSha256": "55760690d848c6e3f89f0242b1b6d42792e6188e1f7d1de7c5ad1195e2c131f6",
+  "classes19Sha256": "a3782142939444dcf98ffa026fc356384bc5d8ce75cbaaab8900681c690845b3",
+  "method": "Read-only dexlib2 inspection of actual encoded fields, semantic-key members and instruction edges; exact method code hashes; native API declarations read directly from the same APK.",
+  "checks": {
+    "historyBoundsEncoded": true,
+    "semanticKeyExcludesDistanceUnitAndScreenSaver": true,
+    "semanticChangeComparisonAndGenerationWrite": true,
+    "generationPropagatesInFrozenAndTexture": true,
+    "semanticChangeInvalidatesCaptureHistory": true,
+    "generationGuardBeforeBindingProofWrite": true,
+    "generationAndFreshnessGuardBeforeLiveCard": true,
+    "sourceAssociationIndependentOfDestinationVisibility": true,
+    "observerSceneIncludesSemanticGeneration": true,
+    "observerUsesHistoryAndWholeSetBudgetFallback": true,
+    "historyTimeAndAggregatePixelPruning": true,
+    "publishedCardUsesCurrentNativeSource": true,
+    "validMainCardFlagsRemainTrueAlongsideTurns": true
+  },
+  "nativeApiDeclarations": 32,
+  "nativeApiBoundary": "PASS",
+  "implementationMethods": [
+    {
+      "class": "ManeuverDestinationVisibility",
+      "method": "apply",
+      "signature": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+      "codeSha256": "1a07fb921a0327e32667aaec46a32ae8b2782139192fed2b08f18173423f4185"
+    },
+    {
+      "class": "ManeuverDestinationVisibility",
+      "method": "apply",
+      "signature": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/function/Consumer;)Ljava/lang/String;",
+      "codeSha256": "30d81c21641e31279ddc442db0e34fc2261f10e6042b0f670ef987014e38c4a5"
+    },
+    {
+      "class": "NavigatorStatePublisher",
+      "method": "buildSnapshot",
+      "signature": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Lru/natro/navigation/NavigatorStatePublisher$SnapshotInputs;Ljava/util/List;Lru/natro/navigation/NavigatorStatePublisher$LaneState;Lru/natro/navigation/PrimaryTurnSample;)Lorg/json/JSONObject;",
+      "codeSha256": "41297691f72b68bc1baae3a477ad4452dc1d3b7d45753f68e5cfc50427902edb"
+    },
+    {
+      "class": "PrimaryTurnObserver",
+      "method": "collectTrials",
+      "signature": "(Ljava/util/ArrayList;Landroid/graphics/Rect;Ljava/util/List;Lru/natro/navigation/PrimaryTurnObserver$ObservedScene;Lru/natro/navigation/PrimaryTurnObserver$ObservedScene;)Z",
+      "codeSha256": "8c1c14499fdeafdd62706b5a7ab0871ff0b2da0efa6f1a887c1405e78834dc99"
+    },
+    {
+      "class": "PrimaryTurnObserver",
+      "method": "finish",
+      "signature": "(JJLru/natro/navigation/PrimaryTurnObserver$Trial;Lru/natro/navigation/PrimaryTurnObserver$ObservedScene;)V",
+      "codeSha256": "bd402856420efacf277f2163813230bae8b792bf1892b667707173fba5a45b31"
+    },
+    {
+      "class": "PrimaryTurnObserver",
+      "method": "sameSource",
+      "signature": "(Lru/natro/navigation/StockTurnTextures$Texture;Lru/natro/navigation/StockTurnTextures$Texture;)Z",
+      "codeSha256": "7e631c72d67cbf320e21bc2f9b1bc18de644119294eede6d48388487b9c900bd"
+    },
+    {
+      "class": "PrimaryTurnObserver",
+      "method": "sameSources",
+      "signature": "(Ljava/util/List;Ljava/util/List;Z)Z",
+      "codeSha256": "40dfa3dc92fff9bf353f2711305d584db966680eb63edc4cd0c436dacd2b50ee"
+    },
+    {
+      "class": "PrimaryTurnObserver",
+      "method": "start",
+      "signature": "(J)V",
+      "codeSha256": "7cd02d7f3c606bf0adc9a5d5bb434ad2c576f3f2e272f50b71a8fd8e3af39d06"
+    },
+    {
+      "class": "StockManeuverCommands$MapCard",
+      "method": "structuralKey",
+      "signature": "()Ljava/lang/String;",
+      "codeSha256": "104f47cdc835c14aa3ea3ed011cecf14d2a31ad7c4312f8b72eb9b1977c9231d"
+    },
+    {
+      "class": "StockManeuverCommands$MapCard",
+      "method": "associationRevision",
+      "signature": "(Z)J",
+      "codeSha256": "f40aa04bf71b4e137b1b1daecba54e34ec3b5973daaef0b68cefad0cb348d351"
+    },
+    {
+      "class": "StockManeuverCommands$MapCard",
+      "method": "observe",
+      "signature": "(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Object;)Z",
+      "codeSha256": "03e8346dab8ce80fffb938f7e9c5624cb810c2a99bd7a070f96e247bd287a9eb"
+    },
+    {
+      "class": "StockManeuverCommands$MapCard",
+      "method": "snapshot",
+      "signature": "(Ljava/lang/Object;Z)Lru/natro/navigation/StockManeuverCommands$MapCard$Frozen;",
+      "codeSha256": "2772ed2ea1a40c87a45261bb572ffcdaffec56cd72975ca36743396974a4e39a"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "boundCard",
+      "signature": "(Lru/natro/navigation/StockTurnTextures$Binding;J)Ljava/lang/String;",
+      "codeSha256": "7a571e17a32e9ab4217498e9c00919427fabd932738f65e9238ef76ecdc65bfa"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "currentCard",
+      "signature": "(Ljava/lang/Object;JZLjava/lang/String;Lru/natro/navigation/PrimaryTurnSample;J)Ljava/lang/String;",
+      "codeSha256": "2846b2501f22b21d997c2b91afdda5f2bf6b034fc1d284f694b5f3fb11409da5"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "observedCommand",
+      "signature": "(Lru/natro/navigation/StockTurnTextures$Source;Ljava/lang/Object;Ljava/lang/String;)V",
+      "codeSha256": "76571248ba5dfc4a6014f159036b24515d8f4eef57871d7c86eb321d8a291e1a"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "prunePreceding",
+      "signature": "(J)V",
+      "codeSha256": "4486c250f5726a30f36b29e0a985b1bfc0baf82d0213bad8339b24b88aac4f2f"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "recent",
+      "signature": "(Lru/natro/navigation/StockTurnTextures$PrecedingTexture;J)Z",
+      "codeSha256": "65c71d8346ec289e6b90626c20bcfa25b9ec3fa6d3728fd760b1bc801d2ffcf8"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "recentForWindow",
+      "signature": "(Ljava/lang/Object;J)Ljava/util/List;",
+      "codeSha256": "35ad19cb887008fcbc542d173927765d81ca9fa071cf219dc86d9c866b9970e7"
+    },
+    {
+      "class": "StockTurnTextures",
+      "method": "record",
+      "signature": "(Ljava/lang/ref/WeakReference;Ljava/lang/Object;Landroid/graphics/Bitmap;Ljava/lang/Object;FFZLjava/lang/Object;Lru/natro/navigation/StockTurnTextures$Source;Lru/natro/navigation/StockManeuverCommands$MapCard$Frozen;)V",
+      "codeSha256": "22cc4e354c86b075f7450aab72de7a0bed92567738c0ef92f332ffbda5137982"
+    }
+  ],
+  "reviewedSourceFiles": {
+    "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "46fa07dc33367c346eb8ede7ab17d91ddb9934b910610fe546fd4b0aac2e16b3",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "8af50c10260c156acd94f3bbcb9a6fb01dba0700b3204c07b517699ac2632dd6",
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "6b35eda00285f7397933aa2bc69345fb6c2a035469018794ef77f24a415b56e0",
+    "navigator-mod/src/main/java/ru/natro/navigation/NavigatorStatePublisher.java": "44be9a8ac52892ba50c9170d9b7256876065b471a90d554f7c8bbd767dd561b8"
+  },
+  "inspectionJavaSha256": "8d2e03884298ddc9fd26782a10c0bae6edb271b8ace086e1350dc49be6a68928",
+  "inspectionPythonSha256": "493735a1ed0ea9de713bc6da95757712df162e442f84c4c7a9593022e04f5670",
+  "previous373NegativeControl": "Rejected: new preceding-texture bound absent in actual previous classes19.dex",
+  "limits": [
+    "This inspection verifies packaged code, not execution on KX11.",
+    "Behavioral proof comes from the separately recorded source integration tests; final APK payload equality and signing are checked independently.",
+    "Distance-only reuse with completely identical native structure before Guidance identity advances remains an explicit native API limitation."
+  ],
+  "physicalKx11Verification": "pending",
+  "inspectionNotes": [
+    "Initial linear visibility scanner mixed registers from mutually exclusive branches. The scanner was corrected to traverse the actual control-flow graph; all thirteen final checks pass on the unchanged signed APK."
+  ]
+}
