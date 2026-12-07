@@ -1,7 +1,7 @@
 # Единый реестр требований Natro
 
 > **Актуальная навигация после ревизии24.11.2026:** [действующие уточнения и статусы](docs/CURRENT_REQUIREMENTS_RU.md), [отчёт ревизии](docs/DOCUMENTATION_REVIEW_2026_11_24_RU.md), [индекс всех ID](docs/REQUIREMENT_INDEX_2026_11_24.csv).
-> Текущий опубликованный выпуск —3.5.7, [протокол](docs/releases/3.5.7/README_RU.md). Записи о3.4.0/latest, ожидании прежних сборок и старых блокировках ниже описывают состояние на указанную дату.
+> Текущий опубликованный выпуск —3.7.5, [протокол](docs/releases/3.7.5/README_RU.md). Записи о3.4.0/latest, ожидании прежних сборок и старых блокировках ниже описывают состояние на указанную дату.
 > Исходные требования и постоянные правила сохранены. Более позднее явное уточнение заменяет конкретную прежнюю формулировку; успешная сборка не закрывает FIELD. Дата и положение записи сами по себе не отменяют требование.
 
 ## Полный реестр: исходные формулировки и хронология
@@ -7792,3 +7792,115 @@ production edits PASS, classes19 SHA256
 signed pair и публикация ещё OPEN/BLOCKED; FIELD причины/CPU/restore остаются
 OPEN. Промежуточные failures и отрицательные FIELD сохранены, targeted counts
 не добавлены к520. Фиктивных source SHA/run IDs не создано.
+
+
+## 07.12.2026 — 3.7.5: исходники опубликованы, полный CI запущен
+
+USER поручил завершить ранее разрешённый выпуск. REL-007/009/010/013 и
+существующие CARD/ANCS/NAV/DIAG/BASE уточняются только фактическим статусом;
+новых canonical ID и функциональных замен нет. Исторические формулировки
+SOURCE freeze OPEN и внешней записи BLOCKED в предыдущем разделе сохранены,
+но для текущего source/CI заменяются приведённым результатом.
+
+SOURCE опубликован в `release/natro-3.7.5`:
+`9ceb48ed57304c65669dda9e1aa14e04387575a6`, tree
+`6fbdbc432355d5c5eed97281c42fe847e15d2e83`; удалённая ветка/дерево проверены.
+Orchestration `d9b19440d5814829c31263b181f620e0dbfe504e` опубликован в
+`ci/natro-3.7.5`; build-input привязан к exact source/tree. Полный
+[CI47872006176, run1](https://github.com/AGKulikov/Status/actions/runs/47872006176)
+запущен, результат TEST ещё OPEN. Local520Python/final Navigator compile PASS
+остаются отдельными доказательствами и не заменяют Android CI.
+
+Состав по-прежнему Natro3.7.5/code208021408 и Navigator3.7.5/code739564652,
+предыдущая signed пара374; Music8/Helper71/HUD Speed Bridge прежние.
+Signed APK, install-over metadata/native boundary/actual DEX pair, подписи,
+publisher/stable/latest и public readback ещё OPEN. Последний опубликованный
+проверенный комплект остаётся3.7.4. Новый CI не закрывает FIELD: причины всех
+source gaps/native133, CPU/cold-start, update/restore требуют отдельной приёмки.
+[Текущий checkpoint](docs/tasks/2026-12-07-release-closeout-375.md) и
+[протокол](docs/releases/3.7.5/README_RU.md) фиксируют дальнейшие gates.
+
+
+## 07.12.2026 — 3.7.5: полный exact-source CI PASS
+
+Продолжение предыдущего статуса REL-007/009/010/013/017, BASE и существующих
+CARD/ANCS/NAV/DIAG: CI47872006176/run1 завершён SUCCESS, orchestration
+`d9b19440d5814829c31263b181f620e0dbfe504e`, source
+`9ceb48ed57304c65669dda9e1aa14e04387575a6`, tree
+`6fbdbc432355d5c5eed97281c42fe847e15d2e83`. Время завершения по GitHub status:
+07.12.2026 20:05:16 МСК. Android2873/539XML и Python520,0failures/errors/skips;
+[независимый пересчёт](docs/releases/3.7.5/independent-ci-test-recount.json)
+подтвердил2873 testcase и byte equality XML с отдельным reports artifact.
+[Проверка трёх архивов](docs/releases/3.7.5/independent-ci-artifact-verification.json)
+подтвердила metadata SHA и каждый извлечённый файл. [История CI](docs/releases/3.7.5/ci-attempts.json)
+содержит единственный успешный run; локальная коррекция PATH при signing review
+не считается отказом CI или изменением runtime. Focused/local counts не прибавляются.
+
+Эта запись заменяет только TEST OPEN предыдущего текущего статуса: SOURCE/TEST
+PASS. Подписанные APK, независимая проверка пары, publisher/stable/latest и
+public readback остаются OPEN. FIELD и прежние отрицательные результаты
+не изменены; новых canonical ID или функциональных отмен нет.
+
+
+## 07.12.2026 — 3.7.5: подписанная пара проверена, publisher отправлен
+
+Продолжение того же exact-source выпуска `9ceb48ed`/tree `6fbdbc43`,
+CI47872006176. REL-002/003/005/006/007/009/010/017 и BASE-001/004/006:
+SOURCE/TEST/APK PASS. [Независимый direct APK review](docs/releases/3.7.5/independent-apk-verification.json)
+подтвердил прежний signer/v2/v3/exactAPI28/one signer/zipalign16KiB,
+пакеты/labels/versions/SDK/permissions, metadata install-over374 и совпадение
+signed payload с CI. Navigator меняет относительно374 только manifest/classes19.
+[Command/native review](docs/releases/3.7.5/independent-command-contract-verification.json)
+подтвердил32 native declarations,9required classes, exact375 identity,
+CAP_MANEUVER_COMMANDS/schema1 и CI classes19. Review helper сохранён рядом с
+совпадающим SHA;11actual protected-area DEX checks PASS. Это APK/metadata proof,
+не физическая установка и не подтверждение непрерывности карты.
+
+Natro3.7.5/code208021408:30685938bytes,
+SHA256 `d5e2668fad2374bab03c3cb80c905d0072e8c6c63638cab00de2dfd3ff083a85`.
+Navigator30.3.0 Natro3.7.5/code739564652:156464746bytes,
+SHA256 `d5ca3b3301789b0c113f82b5dbb4c674c9aa734d3ef698770859db8e05a5d172`.
+Music8/Helper71/HUD Speed Bridge прежние. Изменённой паре требуется обновить
+обе программы; исходный signing key вне репозитория и не передаётся publisher.
+
+Publisher `1e09f389757fc7557fbec603962a9698fec80f6c`, tree
+`a99c50fbb0649d26cfca34404d81d7e785ce71a0`, отправлен в `ci/natro-3.7.5`.
+PUBLISH остаётся OPEN до successful run, byte comparison draft assets,
+stable/latest и независимого public readback. Эта запись заменяет только APK OPEN
+предыдущего статуса; FIELD и прежние отрицательные результаты сохранены,
+новых canonical ID и функциональных замен нет.
+
+
+## 07.12.2026 — 3.7.5 опубликована: SOURCE/TEST/APK/PUBLISH PASS
+
+[Publisher47875738548](https://github.com/AGKulikov/Status/actions/runs/47875738548)
+завершён SUCCESS, orchestration `1e09f389757fc7557fbec603962a9698fec80f6c`,
+tree `a99c50fbb0649d26cfca34404d81d7e785ce71a0`.
+Release472641228/natro-v3.7.5 опубликован07.12.2026 в20:14:46МСК:
+draft=false,prerelease=false,stable/latest, tag→runtime
+`9ceb48ed57304c65669dda9e1aa14e04387575a6`/tree
+`6fbdbc432355d5c5eed97281c42fe847e15d2e83`.
+[Run/release evidence](docs/releases/3.7.5/publisher-run-verification.json),
+[publisher readback](docs/releases/3.7.5/public-channel-verification.json) и
+[независимый внешний readback](docs/releases/3.7.5/independent-public-channel-verification.json)
+PASS:latest375,49/21eligible updater manifests; оба APK/size/SHA/прежний signer/
+v2/v3/exactAPI28 совпали с независимо проверенной парой. Publisher восстановил
+точные signed bytes из CI и signature-only handoff, сравнил draft assets до latest;
+private signing key не передавался.
+
+[Независимый source inventory](docs/releases/3.7.5/source-publication-verification.json)
+PASS:5086files,120204225blob bytes и47executable modes совпали с Git exact runtime;
+missing/extra/unsafe paths0. Public source archive50863391bytes, SHA256
+`f15abc6a78b5acd970b52ea5da97bed766759f0799e4d8129da7a53d3c56f68f`.
+Это проверка полноты точного tracked tree, не утверждение полного исторического
+лицензионного аудита. Source commits после runtime описывают результаты и не
+изменяют APK. Текущий указатель выпуска в начале реестра обновлён на3.7.5;
+исторические записи и архивы не переписываются.
+
+REL-001…011/013…017, BASE-001/004/006 и release GATE-002/003/004/006 закрыты
+в границах опубликованного source/test/APK/channel evidence. Новых canonical ID
+и функциональных отмен нет. Эта запись заменяет оставшийся PUBLISH OPEN,
+а не старые отрицательные FIELD. Обновляются Natro и Navigator; Music8/Helper71/
+HUD Speed Bridge прежние. [Матрица](docs/releases/3.7.5/acceptance-summary.md)
+оставляет FIELD OPEN: оба экрана/CPU, native133 причина, recovery после update,
+полный cold-start и restore/powerloss требуют проверки на автомобиле.

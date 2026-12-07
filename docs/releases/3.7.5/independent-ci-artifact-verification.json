@@ -1,0 +1,30 @@
+{
+  "runId": 47872006176,
+  "orchestratorCommit": "d9b19440d5814829c31263b181f620e0dbfe504e",
+  "artifacts": [
+    {
+      "artifactId": 16085235540,
+      "name": "Natro-3.7.5-offline-signing-1",
+      "sha256": "c3f67072ad0d5e08771b1b72c4d8dad0888565aa2c2abf0153234a3b7c8176a4",
+      "size": 175184624,
+      "extractedFiles": 553,
+      "everyExtractedFileMatchesArchive": true
+    },
+    {
+      "artifactId": 16085350977,
+      "name": "Natro-3.7.5-signing-tools-1",
+      "sha256": "da05132661acf998c67c737f43e9150fa480ca963dff45b8a9e3c2a974e55c3a",
+      "size": 23987605,
+      "extractedFiles": 11,
+      "everyExtractedFileMatchesArchive": true
+    },
+    {
+      "artifactId": 16085360976,
+      "name": "Natro-3.7.5-test-reports-1",
+      "sha256": "a76d5b31f6fdb3dea96a57dfb76082aa5f0be4be4cdb14ede983652aaeb58b3f",
+      "size": 1243341,
+      "extractedFiles": 1128,
+      "everyExtractedFileMatchesArchive": true
+    }
+  ]
+}

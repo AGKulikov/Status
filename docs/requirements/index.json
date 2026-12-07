@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "07abad5a722c8cefef10b0ff8894ec073efe7912ed9bf9cc696bcc197c004cd6",
+  "ledger_sha256": "01749c9d29fa2a7daef9d052025afb9629d2e3c7095a9d8d42e124a4f6200077",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5198,9 +5198,49 @@
     {
       "key": "S335",
       "start": 7741,
-      "end": 7794,
+      "end": 7796,
       "level": 2,
       "title": "07.12.2026 — исправить выявленные проблемы и подготовить выпуск 3.7.5",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S336",
+      "start": 7797,
+      "end": 7823,
+      "level": 2,
+      "title": "07.12.2026 — 3.7.5: исходники опубликованы, полный CI запущен",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S337",
+      "start": 7824,
+      "end": 7844,
+      "level": 2,
+      "title": "07.12.2026 — 3.7.5: полный exact-source CI PASS",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S338",
+      "start": 7845,
+      "end": 7873,
+      "level": 2,
+      "title": "07.12.2026 — 3.7.5: подписанная пара проверена, publisher отправлен",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S339",
+      "start": 7874,
+      "end": 7906,
+      "level": 2,
+      "title": "07.12.2026 — 3.7.5 опубликована: SOURCE/TEST/APK/PUBLISH PASS",
       "parents": [
         "S000"
       ]

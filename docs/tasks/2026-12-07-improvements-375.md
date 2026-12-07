@@ -1,5 +1,11 @@
 # 3.7.5 — источник карточки, восстановление ANCS и запуск
 
+**Текущий статус:** SOURCE `9ceb48ed` опубликован, exact-source CI47872006176
+SUCCESS:2873Android/539XML и520Python без ошибок/пропусков.
+SOURCE/TEST/APK/PUBLISH PASS:publisher47875738548/release472641228,
+independent public readback49/21 и source inventory PASS; FIELD OPEN; [checkpoint завершения](2026-12-07-release-closeout-375.md).
+Ниже сохранена последовательность подготовки до freeze и её прежние ограничения.
+
 07.12.2026 пользователь поручил исправить все выявленные проблемы и опубликовать
 обновление после [FIELD374](../diagnostics/FIELD_3_7_4_2026_12_07_RU.md) и
 [дополнительного архива](../diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md).

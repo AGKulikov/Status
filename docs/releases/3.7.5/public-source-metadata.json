@@ -1,0 +1,20 @@
+{
+  "releaseId": 472641228,
+  "tag": "natro-v3.7.5",
+  "draft": false,
+  "prerelease": false,
+  "target": "9ceb48ed57304c65669dda9e1aa14e04387575a6",
+  "publishedAt": "2026-12-07T17:14:46Z",
+  "asset": {
+    "id": 846586064,
+    "name": "Natro-3.7.5-source.tar.gz",
+    "size": 50863391,
+    "digest": "sha256:f15abc6a78b5acd970b52ea5da97bed766759f0799e4d8129da7a53d3c56f68f",
+    "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/Natro-3.7.5-source.tar.gz"
+  },
+  "tagObject": {
+    "sha": "9ceb48ed57304c65669dda9e1aa14e04387575a6",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/9ceb48ed57304c65669dda9e1aa14e04387575a6"
+  }
+}

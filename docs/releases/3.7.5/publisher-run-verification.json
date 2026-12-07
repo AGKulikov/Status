@@ -1,0 +1,104 @@
+{
+  "id": 47875738548,
+  "head_sha": "1e09f389757fc7557fbec603962a9698fec80f6c",
+  "head_branch": "ci/natro-3.7.5",
+  "status": "completed",
+  "conclusion": "success",
+  "path": ".github/workflows/publish-natro-3.7.5.yml",
+  "created_at": "2026-12-07T17:11:35Z",
+  "updated_at": "2026-12-07T17:15:15Z",
+  "html_url": "https://github.com/AGKulikov/Status/actions/runs/47875738548",
+  "release": {
+    "id": 472641228,
+    "tag": "natro-v3.7.5",
+    "target": "9ceb48ed57304c65669dda9e1aa14e04387575a6",
+    "published_at": "2026-12-07T17:14:46Z",
+    "url": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.5",
+    "assets": [
+      {
+        "name": "map-protected-pair-verification.json",
+        "size": 1603,
+        "digest": "sha256:08c192f23854e195b0a52df4797a72085ff47f647377d89105075e5c9482966a",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/map-protected-pair-verification.json"
+      },
+      {
+        "name": "Natro-3.7.5-signed.apk",
+        "size": 30685938,
+        "digest": "sha256:d5e2668fad2374bab03c3cb80c905d0072e8c6c63638cab00de2dfd3ff083a85",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/Natro-3.7.5-signed.apk"
+      },
+      {
+        "name": "Natro-3.7.5-source.tar.gz",
+        "size": 50863391,
+        "digest": "sha256:f15abc6a78b5acd970b52ea5da97bed766759f0799e4d8129da7a53d3c56f68f",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/Natro-3.7.5-source.tar.gz"
+      },
+      {
+        "name": "natro-update.json",
+        "size": 426,
+        "digest": "sha256:af461163d293ad01f6bd26d174ae270ac49ffd5f221277571c364fbe71051a6a",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/natro-update.json"
+      },
+      {
+        "name": "Navigator-30.3.0-Natro-3.7.5-signed.apk",
+        "size": 156464746,
+        "digest": "sha256:d5ca3b3301789b0c113f82b5dbb4c674c9aa734d3ef698770859db8e05a5d172",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/Navigator-30.3.0-Natro-3.7.5-signed.apk"
+      },
+      {
+        "name": "navigator-release-notes.md",
+        "size": 938,
+        "digest": "sha256:0cb49a5e90083de4c83405490075b79f9d49fc1e2324c3be95470af955c711b1",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/navigator-release-notes.md"
+      },
+      {
+        "name": "navigator-release-report.json",
+        "size": 3755,
+        "digest": "sha256:1c8b7cf395a391a4643d0b87e1b93e66ad6abb5d264940c7271c21a1a174daaf",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/navigator-release-report.json"
+      },
+      {
+        "name": "navigator-signature-verification.txt",
+        "size": 2984,
+        "digest": "sha256:1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/navigator-signature-verification.txt"
+      },
+      {
+        "name": "navigator-update.json",
+        "size": 456,
+        "digest": "sha256:0eead3958bd12781766a253aedf70af385af98e1b5d8323ddc341202d6bc4231",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/navigator-update.json"
+      },
+      {
+        "name": "README_RU.md",
+        "size": 2639,
+        "digest": "sha256:1c52af93b2cd41bb7114a49ef7095d3afd8f81330b645470e37f2dedd882c5a2",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/README_RU.md"
+      },
+      {
+        "name": "release-report.json",
+        "size": 2470,
+        "digest": "sha256:cc44e3034cf77810a7cf9998f097e640f075754588b1aef5d703f8c6a433aeab",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/release-report.json"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 1204,
+        "digest": "sha256:13313e09a95b20d6ac2bd70484231cd4246ef40b55a0eaf227910dd63aa9d2d2",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/SHA256SUMS.txt"
+      },
+      {
+        "name": "signature-verification.txt",
+        "size": 2341,
+        "digest": "sha256:64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/signature-verification.txt"
+      },
+      {
+        "name": "verification-summary.json",
+        "size": 1724,
+        "digest": "sha256:cd4b845ae310ab8475a560cdf69cdf5c1481b13dddcd79febf897eca4b77dddd",
+        "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.5/verification-summary.json"
+      }
+    ]
+  }
+}

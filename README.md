@@ -5,61 +5,45 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.4 от 07.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.4.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.4) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.4) ·
-[Протокол](docs/releases/3.7.4/README_RU.md).
+**3.7.5 от 07.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.5.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.5) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.5) ·
+[Протокол](docs/releases/3.7.5/README_RU.md).
 
-Runtime `bb0e35382c3ca50f98174095c0b980aa173036db`, tree
-`cec4d6a2a56efe34ebf20821d6566acb8046bdee`.
-[CI47762843695](https://github.com/AGKulikov/Status/actions/runs/47762843695):
-2865 Android / 502 Python, без ошибок и пропусков; 539 XML пересчитаны независимо,
-Python подтверждён отдельным report. Первый FileProvider fixture failure сохранён
-в [истории CI](docs/releases/3.7.4/ci-attempts.json); исправлены только тесты.
-Подпись/API28/v2/v3/zipalign, package/version/labels/SDK/permissions, CI payload,
-ANCS/card DEX и protected-area pair checks PASS.
-[Publisher47765412885](https://github.com/AGKulikov/Status/actions/runs/47765412885)
-SUCCESS; выпуск опубликован в 09:41:06 МСК. [Независимый public readback](docs/releases/3.7.4/independent-public-channel-verification.json)
-подтвердил оба APK/updater48/20; независимые artifact/source inventory PASS.
-
-В 3.7.4 реализованы история текстур и семантическая привязка свежих данных основной
-карточки независимо от готовности поворота на HUD. [Новый FIELD 07.12](docs/diagnostics/FIELD_3_7_4_2026_12_07_RU.md)
-показывает, что первичный источник после route reset ещё может долго не подтверждаться:
-сохранены около 19 с ожидания proof. После привязки maincard передаётся до готовности
-HUD turn card. Короткий hidden snapshot тоже есть, но sampled интервал 2 с не равен
-длительности скрытия. [Дополнительные логи](docs/diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
-показали и повторные структурные сбросы уже найденного источника одного манёвра.
-Пользователь подтверждает: штатная подсказка остаётся видимой. Точное поле,
-вызывающее сбросы, ещё неизвестно; устранение исчезновений не подтверждено.
-
-Перед собственной установкой Natro останавливает ANCS и ждёт ограниченный drain,
-запрещает параллельный старт и возвращает соединение после отмены/ошибки.
-**Первый переход 3.7.3→3.7.4 ещё использует старый путь обновления**; новый preflight
-работает для последующих встроенных обновлений из 3.7.4. В новом FIELD ANCS после
-установки сам восстановился за 57,655 с от первого нового процесса; два cold boot
-достигли доставки за 12,161/10,616 с от процесса. Причина 133, длительная стабильность
-и новый preinstall handoff остаются открытыми; этот переход запускался из 3.7.3.
-
-Размещение текущих элементов карты повторно проверено без изменения геометрии.
+После восстановления содержимого штатной подсказки её текстура снова доступна
+для нового подтверждения источника основной карточки; прежнее подтверждение
+не переиспользуется. Выбранный источник защищён от вытеснения.
+Исправлены пропуски дробного поиска и предварительный отбор границ изображения.
+Для ANCS сокращено лишнее ожидание после синхронного отказа подключения;
+добавлены кэширование resource ID и ограниченная диагностика быстрых переходов.
+Прежние проверки свежести, принадлежности манёвру и однозначности сохранены.
 Обновляются обе программы; Music8, Helper71 и HUD Speed Bridge прежние.
-SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Реальные пиксели/метры обоих экранов,
-30 минут, установка и backup/restore требуют автомобиля. Полностью одинаковый
-следующий манёвр до обновления Guidance остаётся границей native API.
-[Отрицательные FIELD 3.7.3](docs/diagnostics/PRIMARY_CARD_FIELD_3_7_3_2026_12_07_RU.md)
-и [отказ ANCS после обновления](docs/diagnostics/ANCS_FIELD_3_7_3_2026_12_07_RU.md)
-сохранены; все прежние мерцания и системные задержки не объявлены устранёнными.
+
+Runtime `9ceb48ed57304c65669dda9e1aa14e04387575a6`, tree
+`6fbdbc432355d5c5eed97281c42fe847e15d2e83`.
+[CI47872006176](https://github.com/AGKulikov/Status/actions/runs/47872006176):
+**2873 Android / 520 Python**,539 XML, без ошибок и пропусков;
+[независимый пересчёт](docs/releases/3.7.5/independent-ci-test-recount.json) PASS.
+[Подпись и совместимость APK](docs/releases/3.7.5/independent-apk-verification.json),
+actual DEX/native boundary и соответствие CI payload проверены.
+[Publisher47875738548](https://github.com/AGKulikov/Status/actions/runs/47875738548)
+SUCCESS; stable/latest опубликован **07.12.2026 в 20:14:46 МСК**.
+[Независимое публичное скачивание обоих APK и updater49/21](docs/releases/3.7.5/independent-public-channel-verification.json)
+и [source inventory](docs/releases/3.7.5/source-publication-verification.json) PASS.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+
+На автомобиле ещё требуются проверка непрерывности карточки на обоих экранах,
+обновления без reboot, восстановления ANCS, CPU/cold-start и backup/restore.
+Точная причина native133 и устранение всех прежних исчезновений не заявляются.
+[Отрицательные FIELD3.7.4](docs/diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
+и [предыдущий выпуск3.7.4](docs/releases/3.7.4/README_RU.md) сохранены.
 
 ## Рабочая ветка
 
-`release/natro-3.7.5`; [состав и критерии](docs/tasks/2026-12-07-improvements-375.md).
-Кандидат реализован после дополнительных FIELD374: источник карточки, ANCS recovery
-и запуск. SOURCE reviewed и готов к freeze; [локально](docs/releases/3.7.5/local-verification.md)
-520 Python тестов и весь Navigator javac+D8 PASS. Полный Android CI/APK OPEN;
-PUBLISH BLOCKED автоматической проверкой
-внешней записи. Последняя опубликованная пара374 остаётся доступным комплектом;
-[протокол375](docs/releases/3.7.5/README_RU.md) не объявляет новый APK готовым.
-Docs commits после runtime не меняют проверенные APK.
-[Предыдущий комплект 3.7.3](docs/releases/3.7.3/README_RU.md) и прежние результаты сохранены.
+`release/natro-3.7.5`; [состав и критерии](docs/tasks/2026-12-07-improvements-375.md),
+[текущий checkpoint](docs/tasks/2026-12-07-release-closeout-375.md).
+Docs commits после runtime не меняют проверенные APK. Историческая default-ветка
+не является источником текущей сборки.
 
 ## Состав проекта
 

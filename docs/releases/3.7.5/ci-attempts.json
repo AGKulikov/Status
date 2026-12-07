@@ -1,0 +1,33 @@
+{
+  "sourceCommit": "9ceb48ed57304c65669dda9e1aa14e04387575a6",
+  "sourceTree": "6fbdbc432355d5c5eed97281c42fe847e15d2e83",
+  "attempts": [
+    {
+      "runId": 47872006176,
+      "runNumber": 1,
+      "orchestratorCommit": "d9b19440d5814829c31263b181f620e0dbfe504e",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-12-07T16:53:32Z",
+      "updatedAt": "2026-12-07T17:05:16Z",
+      "url": "https://github.com/AGKulikov/Status/actions/runs/47872006176",
+      "android": {
+        "tests": 2873,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "androidXmlSuites": 539,
+      "python": {
+        "tests": 520,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    }
+  ],
+  "notes": [
+    "Only one GitHub Actions build run is recorded for this release.",
+    "A local signing environment PATH correction is not an Android CI failure and changes neither runtime source nor CI evidence."
+  ]
+}
