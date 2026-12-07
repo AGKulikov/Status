@@ -7653,3 +7653,52 @@ ONLINE не закрывают cold Navigator startup около15с, asyncIO и
 Второй [независимый анонимный public readback](docs/releases/3.7.4/independent-public-channel-verification.json)
 в 09:45:17 МСК повторно подтвердил latest/tag/runtime, updater48/20, SHA/size
 обоих скачанных APK и exact API28/v2/v3/stable signer. FIELD остаётся OPEN.
+
+
+## 07.12.2026 — FIELD 3.7.4: ANCS восстановился, первый источник карточки ещё теряется
+
+Результат нового запроса «Посмотри новые логи»; новых canonical ID, production,
+настроек, версий и APK нет. Применяются прежние CARD-011/017/018/019/020/026,
+MAP-033/054, ANCS-001/002/003/005/006/012…015, NAV-019/020/021, NATRO-031, DIAG,
+REL-008/011/013/014 и GATE-035/041/058/060/061/096.
+[Разбор](docs/diagnostics/FIELD_3_7_4_2026_12_07_RU.md) и
+[checkpoint](docs/tasks/2026-12-07-field-374-review.md) сохраняют archive hash,
+line references и ограничения. Частные времена, IDs и сырые журналы не публикуются.
+
+Пара 3.7.4 подтверждена в новых сессиях; 11 content channels bytes/SHA PASS.
+После route epoch reset fixed COMMAND_PENDING и native bindings0/awaiting proof
+сопровождаются 8 сохранёнными batches / 50 pixel mismatch. Между false/ACCEPTED
+19,108 с; это подтверждает длительное ожидание source, но не точную физическую
+длительность отсутствия. Historical trials0 не устанавливает причину mismatch.
+После binding main ACCEPTED опережает HUD replacement readiness на 351 мс;
+безусловный viewport gate не доказан. В коротком переходе recorded hidden есть,
+но через 95 мс producer уже имеет current route_balloon при обоих replacement
+false. Sampling 2000 мс подавляет даже смену состояний: разница 2 с не является
+pixel gap, rollback после proof и ожидание callback7 не доказаны. CARD FIELD
+по непрерывной готовности первого источника отрицательный/OPEN; причины mismatch
+и физические pixels/метры OPEN. Freshness/identity/epoch и запрет старой стрелки
+не отменяются. Primary UI в момент каждого mismatch отдельно не подтверждён.
+
+ANCS после первого перехода из 3.7.3 сам дошёл до DELIVERY_READY и notification
+submission без reboot: 57,655 с от первого нового процесса, 50,637 с от второго.
+Внутри: 30,018 с до native133, один 8,050 с reassert, 2,623 с drain/retry, затем
+3,692 с нового connect/discovery/proof/subscriptions. 8 с deadline срабатывал,
+сохраняя тот же positive-client-if wrapper; потеря таймера не подтверждена.
+Descriptor14 преодолён retry примерно через 1 с. Два cold boot дали доставку за
+12,161/10,616 с от процесса; Helper отвечает. Это положительный observed recovery,
+не доказательство причины133, длительной стабильности или нового preinstall
+handoff: установку запускала 3.7.3. GATE-061/096 и физические popup pixels OPEN.
+
+Cold Navigator command→trusted bridge 16,175/14,043 с, first surface 19–22 с;
+причина и physical appearance не установлены. Sprut replacement ONLINE246 за
+4,775/5,271 с, от initial connect 6,439/9,210 с; поздний DNS старого connection
+не заменил current ONLINE. Отдельный DNS отказ до обновления (6 попыток / 142,869 с)
+не приписывается 3.7.4. Music ONLINE queue/playback progress подтверждены.
+Нового crash/ANR нет в сохранённом окне; QNX и физические нажатия не проверены.
+Current drops/errors0 не означает отсутствия всех потерь: repair двух хвостов
+удалил 3600 байт; bounded retention, неатомарный export и sampling ограничивают выводы.
+
+SOURCE — read-only анализ; TEST/APK нового исправления N/A. Прежние SOURCE/TEST/APK/
+PUBLISH 3.7.4 PASS и runtime bb0e3538 сохраняются; новый FIELD не закрывается старым
+CI. Функциональные правила не заменяются: уточняется только состояние приёмки
+после выпуска. Исходный ledger prefix и прежние отрицательные результаты сохранены.
