@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "01749c9d29fa2a7daef9d052025afb9629d2e3c7095a9d8d42e124a4f6200077",
+  "ledger_sha256": "75203c4c015605be80938f4b727831d89a53c2a74165b92b7e14dd0da75f9c17",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5238,9 +5238,19 @@
     {
       "key": "S339",
       "start": 7874,
-      "end": 7906,
+      "end": 7908,
       "level": 2,
       "title": "07.12.2026 — 3.7.5 опубликована: SOURCE/TEST/APK/PUBLISH PASS",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S340",
+      "start": 7909,
+      "end": 7949,
+      "level": 2,
+      "title": "08.12.2026 — FIELD 3.7.5: обновление, Navigator ANR и потери карточки",
       "parents": [
         "S000"
       ]

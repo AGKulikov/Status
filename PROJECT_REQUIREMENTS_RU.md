@@ -7904,3 +7904,46 @@ REL-001…011/013…017, BASE-001/004/006 и release GATE-002/003/004/006 зак
 HUD Speed Bridge прежние. [Матрица](docs/releases/3.7.5/acceptance-summary.md)
 оставляет FIELD OPEN: оба экрана/CPU, native133 причина, recovery после update,
 полный cold-start и restore/powerloss требуют проверки на автомобиле.
+
+
+## 08.12.2026 — FIELD 3.7.5: обновление, Navigator ANR и потери карточки
+
+USER выделил «Обновление, табличка». Новый архив SHA-256
+`dcd7a0ccf4d06334dc66cf53427e584dff130727770ad775ec9c04a69a954099`,11каналов
+bytes/SHA PASS; [разбор](docs/diagnostics/FIELD_3_7_5_2026_12_08_RU.md) и
+[checkpoint](docs/tasks/2026-12-08-field-375-review.md). Применяются прежние
+CARD-011/017/018/019/020/026, MAP-033/054, UPDATE-CENTER-349, ANCS-001/002/003/
+006/012…015, NAV-004/005/011/019/020/021, NATRO-031, MUSIC-WAVE-DIAG, DIAG,
+REL-008/011/013/014/017 и GATE-035/041/058/060/061/096. Новых canonical ID,
+функциональных отмен, runtime/настроек/версии/APK нет; уточняется только FIELD.
+
+Обе3.7.5 реально запускаются после установки. Впервые наблюдается новый
+preinstall handoff: close-request→installer2,214с, drain_ready с
+native_release=unobserved. ANCS DELIVERY_READY до reboot подтверждён; далее
+отдельный NavigatorANR с input timeout5503мс. Native main-thread stack содержит
+GC wait при DeadObjectException/Messenger.send; точный caller/endpoint,
+источник allocation pressure и причинность собственного bridge не установлены.
+Два Natro process start не доказывают installer failure; их причина OPEN.
+
+Карточка:8HUD NAVIGATION_UNAVAILABLE/7восстановлений; последний эпизод18,111с
+до конца хвоста без восстановления. Это программные интервалы, не измеренные
+pixel gaps. Fixed перестаёт обновляться→COMMAND_STALE, map proof ещё не готов.
+Поздний bit2/setNextRoadName churn установлен, но почти25с до него association
+стабильна и положительного proof нет. Причина initial mismatch OPEN; нельзя
+заменять её одной гипотезой road churn или обходить freshness/identity старым
+изображением. CLUSTER layout cards0 не доказывает ошибочную настройку пользователя.
+
+Последующие ANCS READY14,494/14,395с и notification submission положительны;
+пример6,508с задержан преимущественно до decode, physical pixels не проверены.
+Sprut recoverable startup faults и Music observed playback/ONLINE queue commit
+сохранены в своих границах. Ошибка133 перед обновлением относится к374,
+единственный crash — к313. Ротация,
+repair3684bytes, startup omission/write failure и неатомарный export ограничивают
+полноту. Частные времена/IDs/география/notification contents/raw logs не публикуются.
+
+SOURCE — read-only анализ опубликованного runtime9ceb48ed; прежние TEST/APK/
+PUBLISH375 PASS сохраняются. Новый FIELD отрицательный по непрерывности карточки
+и post-update Navigator, остальные критерии PARTIAL/OPEN. Следующая работа:
+раздельные regressions fixed→map acquisition и dead-endpoint teardown, затем
+update без reboot с новым уведомлением/картой без ANR и проверка обоих экранов.
+Гипотеза hardening bridge не объявляется доказанным исправлением этого ANR.

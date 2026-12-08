@@ -1,6 +1,6 @@
 # Действующие уточнения требований Natro
 
-Редакция 07.12.2026. Опубликованы Natro/Navigator3.7.5; Music8/Helper71 прежние.
+Редакция 08.12.2026. Опубликованы Natro/Navigator3.7.5; Music8/Helper71 прежние.
 Runtime `9ceb48ed57304c65669dda9e1aa14e04387575a6`, tree
 `6fbdbc432355d5c5eed97281c42fe847e15d2e83`. SOURCE/TEST/APK/PUBLISH PASS:
 CI47872006176 —2873 Android/539 XML и520 Python, без ошибок/пропусков;
@@ -9,7 +9,8 @@ Publisher47875738548 SUCCESS, stable/latest07.12.2026 в20:14:46МСК,
 release472641228; [независимый public readback](releases/3.7.5/independent-public-channel-verification.json)
 подтвердил обе программы и updater49/21. [Source inventory](releases/3.7.5/source-publication-verification.json)
 PASS:5086files/120204225bytes/47executable modes совпали с exact runtime. [Протокол](releases/3.7.5/README_RU.md).
-FIELD OPEN;449канонических требований; прежние отрицательные результаты сохранены.
+FIELD карточки и post-update Navigator отрицательный/OPEN;449канонических требований.
+Прежние отрицательные результаты сохранены; код и APK этим разбором не меняются.
 
 ## Текущий выпуск — 3.7.5
 
@@ -23,18 +24,21 @@ ANCS сокращает только synchronous rejection/exception, accepted8�
 
 [Матрица](releases/3.7.5/acceptance-summary.md), [CI evidence](releases/3.7.5/independent-ci-test-recount.json),
 [independent APK](releases/3.7.5/independent-apk-verification.json) и
-[checkpoint](tasks/2026-12-07-release-closeout-375.md) сохраняют отдельные границы.
+[checkpoint выпуска](tasks/2026-12-07-release-closeout-375.md) сохраняют отдельные границы.
 Локальные520Python и focused результаты не складываются с полным CI.
 Публикация source/CI/APK заменяет только прежние OPEN/BLOCKED статусы подготовки;
 история отказов и отчёты предыдущих выпусков не изменены.
 
 [FIELD3.7.4](diagnostics/FIELD_3_7_4_2026_12_07_RU.md) и
 [дополнительные логи](diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
-сохраняют повторные structural reset при видимой штатной подсказке и задержки
-post-update ANCS. Новая3.7.5 ещё не подтверждена на автомобиле: physical
-continuity/CPU, native133 причина, полный cold-start, update без reboot и
-restore/powerloss OPEN. Устранение всех FIELD gaps или системных задержек
-не выводится из успешных CI, подписи и публикации.
+сохраняют прежние отрицательные результаты. [Новый FIELD3.7.5](diagnostics/FIELD_3_7_5_2026_12_08_RU.md)
+и [текущий checkpoint](tasks/2026-12-08-field-375-review.md): новая пара установилась,
+preinstall drain и ANCS READY до reboot подтверждены, но затем произошёл
+NavigatorANR; в позднем хвосте8эпизодов NAVIGATION_UNAVAILABLE,7восстановлений,
+последний без восстановления. Конкретный Binder caller/GC причина и первый
+pixel mismatch OPEN. Поздний road-field churn не объясняет предыдущее ожидание
+при стабильной association. Physical continuity/CPU, native133 причина,
+полный cold-start, полная приёмка update без reboot и restore/powerloss OPEN.
 
 ## Приоритет и смысл статусов
 
@@ -49,12 +53,14 @@ restore/powerloss OPEN. Устранение всех FIELD gaps или сист
 | Выпуск3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние guards сохраняются. | [Матрица](releases/3.7.1/acceptance-summary.md). SOURCE/TEST/APK PASS: public e2e830aa/tree f103d9d, CI2816/452 без ошибок/пропусков; stable signed pair проверена. Publisher47665010593/public readback PASS; FIELD OPEN |
 | Выпуск, REL-003/004/005/007/010 | Natro3.7.5/code208021408, Navigator3.7.5/code739564652; Music8/Helper71 прежние. | SOURCE/TEST/APK/PUBLISH PASS; CI2873/520 без ошибок/пропусков; publisher47875738548, public readback/updater49/21 PASS. [Протокол](releases/3.7.5/README_RU.md). FIELD OPEN |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Stable signer/exactAPI28/v2/v3/one signer/zipalign, labels/SDK/permissions и install-over metadata относительно374 PASS;11actual DEX pair checks, explicit pairRequired=true. | [APK checks](releases/3.7.5/independent-apk-verification.json), [command/native](releases/3.7.5/independent-command-contract-verification.json):32nativeAPI/9required classes, CAP_MANEUVER_COMMANDS/schema1 PASS. Обновляются обе программы; physical install FIELD OPEN |
+| Совместимость пары, REL-002/003/017 | Stable signer/exactAPI28/v2/v3/one signer/zipalign, labels/SDK/permissions и install-over metadata относительно374 PASS;11actual DEX pair checks, explicit pairRequired=true. | [APK checks](releases/3.7.5/independent-apk-verification.json), [command/native](releases/3.7.5/independent-command-contract-verification.json):32nativeAPI/9required classes, CAP_MANEUVER_COMMANDS/schema1 PASS. [FIELD08.12](diagnostics/FIELD_3_7_5_2026_12_08_RU.md): обе3.7.5 запускаются после установки; сохранность всех настроек и приёмка update в целом OPEN |
 | BASE-004/006 | Navigator packaging358 отделён от previous signed374; Music8/Helper71 в375 не меняются. | Pinned SHA, exact source/native DEX32API [375](releases/3.7.5/README_RU.md); исходная3030/739564630 база прежняя |
 | CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [выпуск372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH PASS: public dfc94a7b, CI2818/454; FIELD OPEN |
 | CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
 | CARD-011/017/018/019/020/026, MAP-033/054 | 3.7.4: история native текстур и семантическая привязка свежих метров; готовая соседняя табличка не скрывает основную. | SOURCE/TEST/APK/PUBLISH PASS; [новый FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md) отрицательный по готовности первого source после reset: около 19 с наблюдаемого ожидания proof. После binding main появляется до HUD replacement. [Продолжение](diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md): повторные structural reset уже найденного источника, 7 hidden/7 accepted одного LEFT; исходная подсказка видима по USER. Точное поле/первый mismatch/physical timing OPEN; sampled интервалы не равны pixel gaps |
+| CARD-011/017/018/019/020/026, MAP-033/054; FIELD3.7.5 | Новые guarded restoration/owner protection и matcher changes опубликованы; старый proof не переиспользуется. | [FIELD08.12](diagnostics/FIELD_3_7_5_2026_12_08_RU.md):8HUD unavailable/7восстановлений; последний эпизод18,111с до конца хвоста без восстановления. Fixed COMMAND_STALE при неготовом map proof. Поздний bit2/setNextRoadName churn установлен, но proof отсутствовал почти25с при стабильной association ещё до него. Причина initial mismatch/physical pixels OPEN |
 | ANCS-001/002/003/006/012…015, UPDATE-CENTER-349 | 3.7.4: quiesce/drain admission перед собственным installer; результат установки отделён от onResume/таймера. | SOURCE/TEST/APK/PUBLISH PASS; [FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md): warm delivery за 57,655 с от первого нового процесса / 50,637 с от второго; cold 12,161/10,616 с. 8 с deadline срабатывал, сохраняя зарегистрированный wrapper. Новый preinstall handoff при переходе из 3.7.3 не испытан; native 133 и длительная стабильность OPEN |
+| UPDATE-CENTER-349, ANCS/NAV; FIELD3.7.5 | Preinstall drain впервые наблюдается при переходе к375; новый FIELD дополняет прежний переход373→374, не меняя его историю. | [FIELD08.12](diagnostics/FIELD_3_7_5_2026_12_08_RU.md): close-request→installer2,214с, READY до reboot; затем отдельный NavigatorANR с GC/DeadObjectException/Messenger стеком. Caller и связь с собственным bridge не установлены. Два следующих READY14,494/14,395с; один notification SUBMITTED6,508с без physical pixels. GATE-061/096 и приёмка обновления OPEN |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
 | UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |
 | FILES-001…004 | Сохраняются менеджер, Диск и уточнения отбора «Недавних»19.11. Старые «полный CI/APK ожидаются» относятся к подготовке 3.4.0/3.5.0. | [3.4.0](releases/3.4.0/README_RU.md), [3.5.0](releases/3.5.0/README_RU.md); отсутствие полевой проверки логина/передачи/восстановления не закрыто |

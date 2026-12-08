@@ -20,7 +20,18 @@
 Его `SOURCE/CI/PUBLISH BLOCKED` заменяется только указанными фактическими
 результатами публикации source/CI, полного TEST, проверки signed APK
 и stable/latest/public readback. FIELD не закрывается результатами выпуска.
-[Текущий checkpoint](../../tasks/2026-12-07-release-closeout-375.md).
+[Checkpoint выпуска](../../tasks/2026-12-07-release-closeout-375.md).
+
+## Полевое дополнение 08.12.2026
+
+[Новые логи3.7.5](../../diagnostics/FIELD_3_7_5_2026_12_08_RU.md) подтверждают
+установку обеих программ, preinstall drain и ANCS READY до reboot. Однако затем
+зафиксирован NavigatorANR; поздний хвост содержит повторные потери готовности
+HUD-карточки. Причина конкретного Binder/GC отказа и initial pixel mismatch
+не установлена. FIELD этих сценариев отрицательный/OPEN; положительные этапы
+установки/телефона не означают общей приёмки. SOURCE/TEST/APK/PUBLISH выше
+сохраняются; это исследование без нового runtime/APK.
+[Checkpoint разбора](../../tasks/2026-12-08-field-375-review.md).
 
 ## Проверенные APK и публикация
 

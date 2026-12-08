@@ -30,18 +30,24 @@ actual DEX/native boundary и соответствие CI payload провере
 SUCCESS; stable/latest опубликован **07.12.2026 в 20:14:46 МСК**.
 [Независимое публичное скачивание обоих APK и updater49/21](docs/releases/3.7.5/independent-public-channel-verification.json)
 и [source inventory](docs/releases/3.7.5/source-publication-verification.json) PASS.
-SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD по отдельным сценариям отрицательный/OPEN.
 
-На автомобиле ещё требуются проверка непрерывности карточки на обоих экранах,
-обновления без reboot, восстановления ANCS, CPU/cold-start и backup/restore.
-Точная причина native133 и устранение всех прежних исчезновений не заявляются.
+[FIELD08.12.2026](docs/diagnostics/FIELD_3_7_5_2026_12_08_RU.md): обе программы
+обновились до3.7.5, ANCS восстановился до reboot, но после установки произошёл
+ANR Навигатора. В текущем хвосте8эпизодов потери готовности HUD-карточки,
+7восстановлений; последний не закрыт до конца записи. Это программные состояния,
+не измеренная длительность отсутствия физических пикселей. Причины ANR и
+initial pixel mismatch остаются открыты; поздние изменения поля следующей дороги
+не объясняют всё предыдущее ожидание источника. Непрерывность обоих экранов, полная приёмка
+update без reboot, CPU/cold-start, native133 и backup/restore ещё требуют проверки.
 [Отрицательные FIELD3.7.4](docs/diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
 и [предыдущий выпуск3.7.4](docs/releases/3.7.4/README_RU.md) сохранены.
 
 ## Рабочая ветка
 
 `release/natro-3.7.5`; [состав и критерии](docs/tasks/2026-12-07-improvements-375.md),
-[текущий checkpoint](docs/tasks/2026-12-07-release-closeout-375.md).
+[текущий checkpoint](docs/tasks/2026-12-08-field-375-review.md),
+[завершение выпуска](docs/tasks/2026-12-07-release-closeout-375.md).
 Docs commits после runtime не меняют проверенные APK. Историческая default-ветка
 не является источником текущей сборки.
 
