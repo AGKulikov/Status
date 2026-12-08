@@ -8221,3 +8221,57 @@ synthetic source defect не объявляется доказанным объ�
 пропаданий. Private logs/pixels/география/IDs, APK, приватные ключи и пароли не включены
 в runtime Git; собственные helpers/repro/receipts сохранены. Исторические S343/research376
 и immutable ledger prefix не переписываются.
+
+
+## 08.12.2026 — новый FIELD 3.7.7: карточка по-прежнему пропадает
+
+Дополнение существующих CARD-011/017/018/019/020/026, MAP-033/054, NATRO-023,
+NAV/ANCS/NOTIF/UPDATE-CENTER-349/NATRO-031/MUSIC/DIAG/REL и связанных gates,
+без нового canonical ID, изменения runtime или функциональных правил.
+[Отчёт](docs/diagnostics/FIELD_3_7_7_2026_12_08_RU.md) и
+[checkpoint](docs/tasks/2026-12-08-field-377-review.md) основаны на новом архиве
+SHA256 `f79d171e5ecb6b9a924c11c07a2e8247016d5dcf24ad07034d8a311e5130943d`;
+все11 channel hashes совпали. Обе module377 версии установлены; старые375
+события отделены. Remote docs HEAD перед разбором fa5e15594b60d80c6c98757165bd23e3d0fb01de,
+runtime7adf411583b4d0a9244364d88d84e0ac46ca33f3 прежний.
+
+USER подтвердил для377: HUD-табличка пропадала при видимой штатной подсказке.
+После первого показа13HUD unavailable,12recoveries; max closed29,764с,
+последний24,912с до конца хвоста. Это диагностические интервалы состояний,
+не измеренные физические pixel gaps. FIELD CARD отрицательный; прежний
+synthetic rank5 fix не объявляется устранением всей проблемы. Fixed HIDDEN→
+COMMAND_STALE после1500мс при unbound map сохраняется; отдельно после route
+reset14printed summaries ambiguous означают конфликт strict-positive source/
+position. Конфликтующая пара неизвестна. Road bit2 churn локально сбрасывает
+binding, но не объясняет stable-association mismatch/ambiguity. Max printed
+work2,06%budget не подтверждает starvation; выборочные summaries не доказывают
+отсутствия непоказанных incomplete outcomes. Нужны provenance/retirement
+replay и bounded conflict metadata; source/identity/freshness/NAV-019 не ослабляются.
+
+ANCS восстановился без следующего reboot и обработал новое уведомление, но
+DELIVERY_READY через78,441с от outgoing375 installer/72,386с от первого нового
+process marker/64,440с от второго. Два callback133 — connection и ServiceChanged
+descriptor. Таймеры8с срабатывали вовремя; задержку набрала действующая цепочка
+registered same-wrapper recovery и нового подключения, не потерянный watchdog.
+Cold READY12,298с, пять popup submissions; физические пиксели отдельно не проверены.
+Следующий шаг — replay callbackless registration/reassert/late133/retirement/
+CCCD133 и оценка суммарного бюджета owner без progress при прежних8с accepted
+attempt, exact owner/peer/epoch/close/drain. Kill/restart Natro не предлагается.
+Новые cleanup probe ветки376 здесь не испытаны; native133 cause/GATE-061/096 OPEN.
+Special handoff в журнале исполнялся из375, не означает его возврат в377;
+direct outgoing377 installer FIELD OPEN. Причина двух новых процессов неизвестна.
+
+Нового вечернего ANR/crash в retained каналах нет; старые375ANR/313crash остаются.
+До update25Sprut+15GitHub DNS failures поддерживают общую сетевую гипотезу,
+не устанавливают внешнего виновника. Latest Sprut ONLINE8,769с; поздний DNS
+принадлежит retired connection. Music ONLINE applied queue и progression;
+actual audio не проверен. Cold Navigator window13,788с, surfaces18–19с;
+max callback gaps21,976/21,120с не доказывают physical freeze без motion context.
+Rotation/non-atomic/4245repaired tail bytes и phone omissions сохранены в отчёте.
+
+SOURCE/TEST/APK/PUBLISH377 PASS остаются результатами прежнего выпуска;
+новых production/tests/APK/версии нет. Новый FIELD отрицательный по CARD,
+PARTIAL по ANCS/Sprut/Music; общие physical/30мин/cold/update/CPU gates OPEN.
+Старый ledger prefix/S343/S344 не переписываются, частные времена/IDs/raw logs/
+notification contents/география не публикуются. Новые факты, current/README,
+release supplement, research index и checkpoint сохраняются вместе.

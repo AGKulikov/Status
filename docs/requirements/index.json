@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "2d07b26dc0a1acc277bb68b7bb59d4bb2e7d1de05565246acb43779e8fee9296",
+  "ledger_sha256": "ab91b8a56cada379e79cd8bead38d1d3700d5c59f9a534fb3c91d8ca6e10aa60",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5288,9 +5288,19 @@
     {
       "key": "S344",
       "start": 8169,
-      "end": 8223,
+      "end": 8225,
       "level": 2,
       "title": "08.12.2026 — 3.7.7: полный CI, подписанная пара и публичная выдача",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S345",
+      "start": 8226,
+      "end": 8277,
+      "level": 2,
+      "title": "08.12.2026 — новый FIELD 3.7.7: карточка по-прежнему пропадает",
       "parents": [
         "S000"
       ]

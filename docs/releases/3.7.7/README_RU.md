@@ -9,6 +9,12 @@ orchestrator `78d8856318624ff5d89b3e0de1dbc72b29ce3e0e`.
 542 Python,0failures/errors/skips; testcase identities уникальны, XML двух копий
 byte-identical. [Архивы/provenance](ci-artifact-verification.json) PASS.
 SOURCE/TEST/APK/PUBLISH PASS.
+
+Последующий [FIELD377 от08.12](../../diagnostics/FIELD_3_7_7_2026_12_08_RU.md)
+сохраняет отрицательную приёмку карточки: USER видит пропадания при видимой
+штатной подсказке,13diagnostic unavailable. ANCS восстановился без reboot,
+но с задержкой/двумя133; direct outgoing377 update ещё не испытан. Это дополнение
+к аппаратным ограничениям, без изменения runtime, APK и прежних TEST/PUBLISH.
 [Stable/latest3.7.7](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.7)
 опубликован08.12.2026 в10:51:15МСК, release473392342/tag natro-v3.7.7,14assets.
 [Publisher48013766613](https://github.com/AGKulikov/Status/actions/runs/48013766613)

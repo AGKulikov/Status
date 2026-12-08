@@ -11,6 +11,18 @@ release473392342/tag natro-v3.7.7, stable/latest08.12.2026 в10:51:15МСК.
 совпадает со всеми5197files/121179920blob bytes/47executable modes exact runtime.
 [Протокол](releases/3.7.7/README_RU.md);449canonical rows. FIELD открыт.
 
+[Новый FIELD377](diagnostics/FIELD_3_7_7_2026_12_08_RU.md) отрицательный по CARD:
+USER подтвердил исчезновение HUD-таблички при видимой штатной подсказке.
+13 diagnostic unavailable/12 recoveries, max closed29,764с и последний24,912с
+до конца хвоста; это интервалы состояний, не измеренные pixel gaps. Fixed stale/
+unbound map, конфликт strict matches после route reset и отдельный road-field
+churn различены. ANCS warm READY через78,441с от outgoing375 installer,
+с двумя133; новое notification submission до reboot, следующий cold READY12,298с.
+Таймеры8с работали. Direct outgoing377 installer не испытан. Нового вечернего
+ANR/crash нет в retained каналах; latest Sprut ONLINE/Music ONLINE положительны
+в пределах записей. [Checkpoint](tasks/2026-12-08-field-377-review.md): причинные
+исправления/общие FIELD gates OPEN, runtime/APK377 прежние.
+
 ## Текущий выпуск — 3.7.7
 
 [Состав](tasks/2026-12-08-card-377.md): устранён доказанный rank5 false-negative

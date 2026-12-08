@@ -49,6 +49,13 @@ native133, NavigatorANR, cold-start/update без reboot и полный restore
 и [исходный synthetic research](docs/diagnostics/card-proof-research-2026-12-08/README_RU.md)
 сохранены.
 
+[Новый FIELD377](docs/diagnostics/FIELD_3_7_7_2026_12_08_RU.md): пользователь
+подтвердил пропадание HUD-таблички при видимой подсказке Навигатора; в журнале
+13 потерь доступности, включая конфликт совпадений после смены маршрута.
+ANCS восстановился без reboot, но через78,441с от установщика375 и с двумя133;
+следующий cold READY12,298с. Новых вечерних ANR/crash в архиве нет. Это новый
+отрицательный/частичный FIELD, не отмена проверки выпуска и не новое исправление.
+
 ## Рабочая ветка
 
 `release/natro-3.7.7`; [checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-377.md)
