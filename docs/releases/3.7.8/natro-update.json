@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "package": "ru.natro.statuswidget",
+  "versionCode": 208021411,
+  "versionName": "3.7.8",
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "sha256": "f8234af3599a25468f5037fc4c05e58ee80a5c4ed2cf3740a27ff7a45c3b9d1d",
+  "size": 30673650,
+  "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.8/Natro-3.7.8-signed.apk"
+}

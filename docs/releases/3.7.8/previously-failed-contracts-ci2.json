@@ -1,0 +1,26 @@
+{
+  "sourceCommit": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+  "ciRunId": "48108638189",
+  "status": "PASS",
+  "cases": [
+    {
+      "classname": "dezz.status.widget.Natro235RoadLogRecoveryContractTest",
+      "name": "registeredSilentGattStaysBehindOneOwnerFence",
+      "passed": true,
+      "xml": "candidate/test-results/TEST-dezz.status.widget.Natro235RoadLogRecoveryContractTest.xml"
+    },
+    {
+      "classname": "dezz.status.widget.Natro233FastStartupOverlayContractTest",
+      "name": "silentRegisteredGattRecoversAtEightSecondFence",
+      "passed": true,
+      "xml": "candidate/test-results/TEST-dezz.status.widget.Natro233FastStartupOverlayContractTest.xml"
+    },
+    {
+      "classname": "dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest",
+      "name": "selectedBondPlatformEvidenceIsBoundedAddressFreeAndSameWrapperOnly",
+      "passed": true,
+      "xml": "candidate/test-results/TEST-dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.xml"
+    }
+  ],
+  "failedHistory": "failure-run1/failure-diagnosis.json"
+}

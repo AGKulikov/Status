@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "187924a67c29df0d5f5c4a7b964c95482723923fb038c11a7004c94803ae8425",
+  "ledger_sha256": "ce317f5b6ce6d5f2b30649c5b16b9d0575a1f7c0d2173b796d268cd16fc9e904",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5308,9 +5308,19 @@
     {
       "key": "S346",
       "start": 8280,
-      "end": 8409,
+      "end": 8411,
       "level": 2,
       "title": "08.12.2026 — продолжить исправления 3.7.8 по двум FIELD377 архивам",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S347",
+      "start": 8412,
+      "end": 8459,
+      "level": 2,
+      "title": "08.12.2026 — 3.7.8: повторный source freeze после исправления test contracts",
       "parents": [
         "S000"
       ]

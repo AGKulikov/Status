@@ -1,15 +1,17 @@
 # Действующие уточнения требований Natro
 
-Редакция 08.12.2026. Опубликованы Natro/Navigator3.7.7; Music8/Helper71 прежние.
-Runtime `7adf411583b4d0a9244364d88d84e0ac46ca33f3`, tree
-`624969380da021be16a335a50dde03d86cc8850f`. SOURCE/TEST/APK/PUBLISH PASS:
-CI48010991850 —2854 Android/535XML и542Python,0failures/errors/skips;
-независимые recount/APK/pair PASS. Publisher48013766613 SUCCESS,
-release473392342/tag natro-v3.7.7, stable/latest08.12.2026 в10:51:15МСК.
-[Public readback](releases/3.7.7/independent-public-channel-verification.json)
-подтвердил обеAPK и updater51/23; [source inventory](releases/3.7.7/source-publication-verification.json)
-совпадает со всеми5197files/121179920blob bytes/47executable modes exact runtime.
-[Протокол](releases/3.7.7/README_RU.md);449canonical rows. FIELD открыт.
+Редакция 08.12.2026. Опубликованы Natro/Navigator3.7.8; Music8/Helper71 прежние.
+Runtime `4ade5d32623fc1b84a29fef648db3aa62695f81d`, tree
+`ab36e63eda08855a5eae5e7c302a996267743358`. SOURCE/TEST/APK PASS:
+CI48108638189 —2859 Android/535 XML и568 Python,0failures/errors/skips;
+независимые recount, stable signed pair/API28/native boundary/actual DEX PASS.
+Publisher48112337375 SUCCESS, release474052483/tag natro-v3.7.8,
+stable/latest08.12.2026 в19:59:43МСК;14assets/13SUMS и anonymous source inventory
+5309files/122755787blob bytes/47executable modes PASS. [Независимый anonymous
+APK/updater readback](releases/3.7.8/independent-public-channel-verification.json)
+подтвердил обаAPK/API28/stable signer и выбор378 из52Natro/24Navigator manifests.
+SOURCE/TEST/APK/PUBLISH PASS. [Протокол](releases/3.7.8/README_RU.md),
+[closeout](tasks/2026-12-08-release-closeout-378.md);449canonical rows. FIELD открыт.
 
 [Новый FIELD377](diagnostics/FIELD_3_7_7_2026_12_08_RU.md) отрицательный по CARD:
 USER подтвердил исчезновение HUD-таблички при видимой штатной подсказке.
@@ -23,7 +25,7 @@ ANR/crash нет в retained каналах; latest Sprut ONLINE/Music ONLINE п
 в пределах записей. [Checkpoint](tasks/2026-12-08-field-377-review.md): причинные
 исправления/общие FIELD gates OPEN, runtime/APK377 прежние.
 
-## Текущий выпуск — 3.7.7
+## Текущий выпуск — 3.7.8
 
 Работа378 разрешена USER «Исправляй все» по дополнительному архиву:
 [prerecord](tasks/2026-12-08-improvements-378.md), ветка release/natro-3.7.8 от79abb895.
@@ -33,12 +35,24 @@ enrolled reasserts при сохранении8с текущей попытки 
 прежний. Добавлена owner-unbound группа только для основной карточки при полном
 равенстве независимо подтверждённых native payload/pixels/identity; карта не
 получает group artwork. Полный candidate universe, original native timing,
-contentRevision/ABA и mutation guards проверяются до выдачи. Версии411/655 —
-кандидат; полный CI/APK/PUBLISH378 OPEN, current377.
+contentRevision/ABA и mutation guards проверяются до выдачи. Failed native setter
+отзывает affected cached field до успешного decoded того же setter. Версии411/655
+опубликованы; SOURCE/TEST/APK/PUBLISH PASS, physical FIELD отдельно.
 Первый CI48105447188:2859Android/3assertion failures/0errors/skips, fullPython не
 начался; [diagnosis](releases/3.7.8/failed-ci-run1/failure-diagnosis.json) установил
 три устаревших source-call literal checks. Test-only correction сохраняет runtime
-и прежние guards, новый полный CI обязателен.545d2949/failed run остаются историей.
+и прежние guards; потребовался новый полный CI.545d2949/failed run остаются историей.
+SOURCE после test-only correction — `4ade5d32623fc1b84a29fef648db3aa62695f81d`,
+tree `ab36e63eda08855a5eae5e7c302a996267743358`, опубликованы/remote verified.
+LOCAL568 сохраняет исходный snapshot до трёх contract правок;29GREEN/22behavioral
+repeat не прибавляются к полному CI.
+[Новый CI48108638189](https://github.com/AGKulikov/Status/actions/runs/48108638189)
+от94a7fd83dec01afa8f872b18c835de9a9c8223a4 завершён SUCCESS:2859 Android/535 XML
+и568 Python,0failures/errors/skips. Независимый recount, две byte-identical XML
+копии, required migration case и три прежних failed contracts PASS.
+APK PASS: stable signer/API28/v2/v3/alignment, install-over377 metadata,
+actual DEX pair и native boundary независимо проверены. Publisher48112337375
+SUCCESS; независимый PUBLISH/readback PASS. [Closeout378](tasks/2026-12-08-release-closeout-378.md).
 
 [Дополнительный FIELD377](diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md): тот же
 процесс, +445,872с,11channel SHA/size/CRC PASS. Прежний open interval закрыт на
@@ -47,6 +61,8 @@ state intervals, не physical pixel gaps. Новых ANCS connect/error callbac
 ANR/crash/DNS в retained delta нет. SprutRPC47мс и движение media position
 положительны; новый ONLINE commit Music не записан. Прежние negative FIELD и
 неизвестная причина всех gaps/native133 сохраняются.
+
+## Сохранённая история377
 
 [Состав](tasks/2026-12-08-card-377.md): устранён доказанный rank5 false-negative
 matcher; strict pixel predicate прежний, bounded witness/общий capture budget и
@@ -72,7 +88,13 @@ Source-defect proof и software fix377 не отменяют прежние от
 
 ## Приоритет и смысл статусов
 
-Выполненная программная работа — [3.7.7](tasks/2026-12-08-card-377.md): продолжить CARD
+Текущая программная работа — [3.7.8](tasks/2026-12-08-improvements-378.md):
+CARD lifetime/action/common immutable MAIN payload и native setter failure guards;
+ANCS actual issued reassert recovery, direct installer376 сохранён. SOURCE/TEST/APK
+и PUBLISH PASS: publisher SUCCESS, независимые public readbacks завершены. Никакие новые
+software результаты не закрывают FIELD или KX11 CPU/GC/frame pacing.
+
+Предыдущая программная работа — [3.7.7](tasks/2026-12-08-card-377.md): продолжить CARD
 исправление доказанного top4 false-negative с bounded witness/UNKNOWN через весь
 observer. SOURCE/correctness/whole-observer executor review и LOCAL Python542 PASS;
 SOURCE377 `7adf411583b4d0a9244364d88d84e0ac46ca33f3` опубликован/remote verified;
@@ -122,10 +144,10 @@ Capture review не доказал ошибочное отбрасывание �
 | Область / ссылки на ID | Действующая формулировка | Подтверждение / остаётся открытым |
 |---|---|---|
 | Выпуск3.7.1, MAP/CARD/NATRO-031/DIAG/REL | Единый layout/footprint, current-owner readiness, runtime composition и newest native command; retired события Sprut сохраняют историю без замены current state. Настройки, геоточки, MAP-040 и прежние guards сохраняются. | [Матрица](releases/3.7.1/acceptance-summary.md). SOURCE/TEST/APK PASS: public e2e830aa/tree f103d9d, CI2816/452 без ошибок/пропусков; stable signed pair проверена. Publisher47665010593/public readback PASS; FIELD OPEN |
-| Выпуск, REL-003/004/005/007/010 | Natro3.7.7/code208021410, Navigator3.7.7/code739564654; Music8/Helper71 прежние. | SOURCE/TEST/APK/PUBLISH PASS; CI2854/542, publisher48013766613/release473392342, independent public readback/updater51/23 и source inventory PASS. [Протокол](releases/3.7.7/README_RU.md). FIELD OPEN |
+| Выпуск, REL-003/004/005/007/010 | Natro3.7.8/code208021411, Navigator3.7.8/code739564655; Music8/Helper71 прежние. | SOURCE/TEST/APK PASS; CI2859/568, publisher48112337375/release474052483 SUCCESS;14assets/13SUMS/source inventory и independent public APK/updater52/24 readback PASS. [Протокол](releases/3.7.8/README_RU.md). FIELD OPEN |
 | ADB-002 | ADB принимает CNXN и штатный AUTH. Сбор QNX по умолчанию использует существующую службу на порту 8000. Сохранённый SSH-профиль выбирает SSH. | Исправление 3.5.9 опубликовано. Автоматические проверки пройдены, FIELD открыт. [Исправление 3.5.9](releases/3.5.9/README_RU.md) |
-| Совместимость пары, REL-002/003/017 | Stable signer/exactAPI28/v2/v3/one signer/zipalign, labels/SDK/permissions/install-over376 metadata,11actual DEX pair checks PASS; pairRequired=true. | [APK checks](releases/3.7.7/independent-apk-verification.json) и [native/command](releases/3.7.7/navigator-release-report.json). Physical installation/maps/notifications/data FIELD OPEN |
-| BASE-004/006 | Navigator packaging358 отделён от previous signed376; Music8/Helper71 в377 не меняются. | [377](releases/3.7.7/README_RU.md): actual native boundary/payload pair проверены; исходная3030/739564630 база прежняя |
+| Совместимость пары, REL-002/003/017 | Stable signer/exactAPI28/v2/v3/one signer/zipalign, labels/SDK/permissions/install-over377 metadata, actual DEX pair checks PASS; pairRequired=true. | [APK checks](releases/3.7.8/independent-apk-verification.json) и [native boundary](releases/3.7.8/independent-native-boundary-verification.json). Physical installation/maps/notifications/data FIELD OPEN |
+| BASE-004/006 | Navigator packaging358 отделён от previous signed377; Music8/Helper71 в378 не меняются. | [378](releases/3.7.8/README_RU.md): actual native boundary/payload pair проверены; исходная3030/739564630 база прежняя |
 | CARD-017/018/019/020, CARD-026 | Решение06.12: основная карточка остаётся при готовой подсказке у поворота на обоих экранах; готовность замены больше не скрывает её. Route/epoch/identity/source и пользовательское отключение сохраняются. | Заменяет только прежнее взаимное исключение23–26.11; [выпуск372](tasks/2026-12-06-primary-card-persistent-372.md), SOURCE/TEST/APK/PUBLISH PASS: public dfc94a7b, CI2818/454; FIELD OPEN |
 | CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
 | CARD-011/017/018/019/020/026, MAP-033/054 | 3.7.4: история native текстур и семантическая привязка свежих метров; готовая соседняя табличка не скрывает основную. | SOURCE/TEST/APK/PUBLISH PASS; [новый FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md) отрицательный по готовности первого source после reset: около 19 с наблюдаемого ожидания proof. После binding main появляется до HUD replacement. [Продолжение](diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md): повторные structural reset уже найденного источника, 7 hidden/7 accepted одного LEFT; исходная подсказка видима по USER. Точное поле/первый mismatch/physical timing OPEN; sampled интервалы не равны pixel gaps |

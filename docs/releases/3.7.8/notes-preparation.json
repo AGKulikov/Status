@@ -1,0 +1,20 @@
+{
+  "status": "PREPARED_FOR_REVIEW",
+  "sourceCommit": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+  "sourceTree": "ab36e63eda08855a5eae5e7c302a996267743358",
+  "orchestratorCommit": "94a7fd83dec01afa8f872b18c835de9a9c8223a4",
+  "ciRunId": "48108638189",
+  "files": {
+    "release-notes.md": {
+      "size": 4707,
+      "sha256": "422c39e4abc656b1e49b3549e5ccfa027b44396b8a660affc9d1afa9114fc976"
+    },
+    "navigator-release-notes.md": {
+      "size": 4237,
+      "sha256": "f62737621f2945c407713c57ec6ad34c02cfe44ffb58dd3418dcf19301fa5677"
+    }
+  },
+  "recountSha256": "9fe66e8082faa1c8b2ef20021590358f5323bb34d42ecb81248c96f565ffc940",
+  "helperSha256": "d499ce55ee5c89a296af81b06d1ad6e82097ce6f8f6c2a94a4208bc6ab85ec8c",
+  "publicationPerformed": false
+}

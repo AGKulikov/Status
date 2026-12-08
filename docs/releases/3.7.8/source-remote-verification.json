@@ -1,0 +1,50 @@
+{
+  "sourceCommit": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+  "sourceTree": "ab36e63eda08855a5eae5e7c302a996267743358",
+  "parent": "545d294910e4e712f733fa083692d0c7fa958285",
+  "ref": {
+    "ref": "refs/heads/release/natro-3.7.8",
+    "node_id": "REF_kwDOTbE5Ir5yZWZzL2hlYWRzL3JlbGVhc2UvbmF0cm8tMy43Ljg",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/refs/heads/release/natro-3.7.8",
+    "object": {
+      "sha": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+      "type": "commit",
+      "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/4ade5d32623fc1b84a29fef648db3aa62695f81d"
+    }
+  },
+  "commit": {
+    "sha": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+    "node_id": "C_kwDOTbE5ItoAKDRhZGU1ZDMyNjIzZmMxYjg0YTI5ZmVmNjQ4ZGIzYWE2MjY5NWY4MWQ",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/4ade5d32623fc1b84a29fef648db3aa62695f81d",
+    "html_url": "https://github.com/AGKulikov/Status/commit/4ade5d32623fc1b84a29fef648db3aa62695f81d",
+    "author": {
+      "name": "Aleksey Kulikov",
+      "email": "67376842+AGKulikov@users.noreply.github.com",
+      "date": "2026-12-08T16:37:45Z"
+    },
+    "committer": {
+      "name": "Aleksey Kulikov",
+      "email": "67376842+AGKulikov@users.noreply.github.com",
+      "date": "2026-12-08T16:37:45Z"
+    },
+    "tree": {
+      "sha": "ab36e63eda08855a5eae5e7c302a996267743358",
+      "url": "https://api.github.com/repos/AGKulikov/Status/git/trees/ab36e63eda08855a5eae5e7c302a996267743358"
+    },
+    "message": "Align three ANCS source contracts with issued-attempt argument; preserve failed CI evidence",
+    "parents": [
+      {
+        "sha": "545d294910e4e712f733fa083692d0c7fa958285",
+        "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/545d294910e4e712f733fa083692d0c7fa958285",
+        "html_url": "https://github.com/AGKulikov/Status/commit/545d294910e4e712f733fa083692d0c7fa958285"
+      }
+    ],
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  }
+}

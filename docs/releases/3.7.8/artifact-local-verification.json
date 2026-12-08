@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "sourceCommit": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+  "sourceTree": "ab36e63eda08855a5eae5e7c302a996267743358",
+  "orchestratorCommit": "94a7fd83dec01afa8f872b18c835de9a9c8223a4",
+  "ciRunId": 48108638189,
+  "publishedSigningTool": "tools/release378/sign_release.py",
+  "signingExitCode": 0,
+  "independentApkReviewExitCode": 0,
+  "independentReportSha256": "bb1abb0e0eb9b0af8296abdd592010fd9759475d9e4241a469cbdddeee6a461d",
+  "initialLocalPreflight": {
+    "status": "FAILED_BEFORE_SIGNING",
+    "reason": "javac CLI not on PATH; actual pair verifier could not start compiler",
+    "signedOutputExisted": false,
+    "resolution": "Used existing Java21 compiler wrapper on PATH; no code, candidate, key or verification changes"
+  },
+  "limits": "SOURCE/CI/APK only; publication readback and physical KX11 acceptance remain separate"
+}

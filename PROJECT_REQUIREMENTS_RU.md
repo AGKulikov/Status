@@ -8407,3 +8407,53 @@ owner/process/actual8с ordering дополнен. Runtime files byte-identical 
 [Рецепт/receipts](docs/releases/3.7.8/ci-contract-review/README.md) сохраняют также initial executor missing-fixture
 ошибки отдельно от CI defects. Новая source ревизия меняет только3test files
 и evidence/docs; повторный полный CI/APK/PUBLISH остаётся обязательным.
+
+
+## 08.12.2026 — 3.7.8: повторный source freeze после исправления test contracts
+
+Статус прежних CARD/ANCS/UPDATE-CENTER-349/DIAG/REL/BASE/backup и связанных gates
+по prerecord S346; новых canonical ID и изменений критериев нет.
+SOURCE `4ade5d32623fc1b84a29fef648db3aa62695f81d`, tree
+`ab36e63eda08855a5eae5e7c302a996267743358` опубликованы в release/natro-3.7.8,
+remote branch/tree проверены. Production byte-identical к545d2949; source2 меняет
+только три test contracts и evidence/docs. Runtime/signing checkout заморожен;
+документационный closeout готовится отдельно.
+
+[Checkpoint378](docs/tasks/2026-12-08-release-closeout-378.md) связывает этапы
+с фактическими source/receipts. Failed CI48105447188/run1 source545d2949 остаётся
+FAIL:2859Android/535XML/3assertions/0errors/skips, Python не запускался, candidate/
+SDK/APK не выданы. Причина и exact29 RED→GREEN correction, independent review,
+22behavioral repeat сохранены вместе с initial executor fixture failures.
+LOCAL568/1596stable source-test hashes относится к исходному snapshot до трёх
+test-only правок; targeted/repeated/benchmark counts не прибавляются к нему.
+
+[Новый CI48108638189](https://github.com/AGKulikov/Status/actions/runs/48108638189)
+завершён SUCCESS для exact source4ade5d32 от orchestrator
+`94a7fd83dec01afa8f872b18c835de9a9c8223a4`, tree
+`048a6966985eb873bae8f7d973cc815302aa2cad`, runNumber2/attempt1. Независимый recount:
+2859unique Android/535 XML+568 Python,0failures/errors/skips; две XML копии
+byte-identical, required migration case и три former failed contracts PASS.
+API archive identity/digest/size, ZIP CRC/safe extraction и candidate provenance PASS.
+Stable signed pair411/655, один прежний certificate/v2/v3/exactAPI28/16KiB alignment,
+signed payload equality/install-over377 metadata/native boundary и actual DEX pair
+независимо проверены PASS. Natro30673650bytes SHA
+`f8234af3599a25468f5037fc4c05e58ee80a5c4ed2cf3740a27ff7a45c3b9d1d`,
+Navigator156472938bytes SHA
+`91caa8cead82448b71a9ebc8f0f09880b98aa40ea38a8b63745b5c774a54e530`.
+Первичный local javac/PATH preflight failure до signing сохранён; compiler PATH
+восстановлен без изменения code/candidate/проверок. Publisher48112337375 SUCCESS
+от7e9bcf9af86cbd8797736578ba0725c257b399b0/treec33461914e3b343697311742de81f6fe6148b26e;
+runNumber1/attempt1, release474052483/tag natro-v3.7.8 stable/latest08.12.2026
+в19:59:43МСК,14assets, lightweight tag/target exact4ade5d32. Independent publisher
+archives/14assets/13SUMS PASS. Anonymous public source inventory совпал с exact
+runtime до documentation closeout:5309files/613dirs/122755787blob bytes/47executable,
+0symlinks/unsafe/missing/extra;51541439byte archive SHA
+`4a02e54fa03b53373f8fc4455b4334af80eb6fe496f9ce16c8410273ca5c4665`.
+Независимый anonymous public APK/updater readback PASS: оба APK SHA/size/API28/
+stable signer, latest exact release474052483/source4ade5d32, выбор378 из52Natro/
+24Navigator manifests. SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN.
+Текущий опубликованный комплект378 — Natro208021411/Navigator739564655,
+Music8/Helper71/HUD Speed Bridge прежние. SOURCE опубликован;
+REMOTE TEST/APK/PUBLISH PASS; FIELD378 OPEN. KX11 CPU/GC/frame pacing, непрерывность
+карточки, native133/update без reboot/уведомление и restore/powerloss не объявлены
+принятыми. Immutable source2 prefix/S346 и прежние доказательства не переписываются.

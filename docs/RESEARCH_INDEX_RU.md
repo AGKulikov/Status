@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [08.12.2026 — выпуск3.7.8: SOURCE/CI/APK и publisher](tasks/2026-12-08-release-closeout-378.md): runtime4ade5d32/treeab36e63e,2859 Android/535 XML+568 Python all0, independent APK/native/DEX pair PASS. Failed CI48105447188 и test-only correction сохранены. Publisher48112337375 SUCCESS; stable/latest378/release474052483 опубликован19:59:43МСК,14assets/13SUMS, independent public APK/updater52/24 и source5309files/122755787bytes/47exec PASS; SOURCE/TEST/APK/PUBLISH PASS. KX11 FIELD/CPU/GC не закрыты.
+
 - [08.12.2026 — дополнительный FIELD377](diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md): тот же запуск, прежний open HUD gap завершился за101,270с; ещё34closed unavailable, max41,406с. Новый ANCS хвост без ошибок, SprutRPC47мс и media progression; старые ANR/crash каналы неизменны. [Исправления378](tasks/2026-12-08-improvements-378.md) разрешены; source repro и новая аппаратная приёмка разделены.
 
 - [08.12.2026 — новый FIELD3.7.7](diagnostics/FIELD_3_7_7_2026_12_08_RU.md): USER подтверждает пропадание HUD при видимой штатной подсказке;13unavailable, strict-match ambiguity/неполученный map proof/road-field churn. Warm ANCS восстановился без reboot за78,441с от outgoing375 installer, два133; cold READY12,298с. Нового вечернего ANR нет; latest Sprut/Music положительны в границах записей. [Checkpoint](tasks/2026-12-08-field-377-review.md); runtime/APK прежние, CARD FIELD отрицательный, общие gates OPEN.

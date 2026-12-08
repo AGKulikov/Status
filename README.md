@@ -5,75 +5,73 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.7 от 08.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.7.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.7) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.7) ·
-[Протокол](docs/releases/3.7.7/README_RU.md).
+**3.7.8 от 08.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.8.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.8) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.8) ·
+[Протокол](docs/releases/3.7.8/README_RU.md).
 
-Исправлен подтверждённый дефект распознавания таблички: правильное совпадение
-могло оказаться пятым и не дойти до полной проверки. Теперь поиск ограничивает
-работу, сохраняя строгую проверку пикселей. Незавершённый поиск остаётся
-неопределённым на всём пути выбора источника: не считается отсутствием таблички,
-не разрешает неоднозначный выбор и не продлевает показ старого знака.
-Оригинальная графика, настройки, route/owner/identity/freshness guards и независимый
-показ живой карты сохранены. Исправление включено в опубликованную пару377.
+Исправлена потеря свежего подтверждения таблички при удалении проверенного
+отрицательного конкурента; сравнение совпадений учитывает манёвр. Несколько
+независимо подтверждённых источников с полностью одинаковыми данными и пикселями
+могут дать общий неизменяемый payload основной карточке. Для будущих изменений
+владелец не выбирается произвольно; map artwork по группе не выдаётся. Изменение
+источника, неоднозначность, старые данные и смена маршрута по-прежнему отзывают proof.
+Частично выполненный native setter с ошибкой отзывает cached поле до успешной
+замены тем же setter. Исходная графика, настройки, свежесть и качество карты сохранены.
 
-Сохранены direct Android installer, ANCS cleanup и Navigator bridge teardown
-из376. Явное восстановление резервной копии376 в377 поддержано. Обновляются обе
-программы; Music8, Helper71 и HUD Speed Bridge прежние. При переходе с374/375
-откройте скачанный Natro APK через файловый менеджер Android и установите поверх,
-затем обновите Navigator. Это обходит прежний специальный handoff один раз;
-удалять приложения и данные не нужно. Android package replacement может завершить
-старый процесс; сохранение процесса во время замены APK не обещается.
+ANCS исключает дополнительное окно повтора после двух фактически выданных попыток
+у зарегистрированного owner без CONNECTION progress. Текущая принятая попытка
+сохраняет свои8с; close/drain и единственный GATT owner прежние. Direct Android
+installer и Navigator bridge teardown из376 сохранены. Обновляются обе программы;
+Music8, Helper71 и HUD Speed Bridge прежние. Явный restore377→378 поддержан.
+При переходе с374/375 откройте скачанный Natro APK через файловый менеджер Android
+и установите поверх, затем обновите Navigator. Удалять приложения и данные не нужно.
+Штатная замена пакета Android может завершить старый процесс.
 
-Runtime `7adf411583b4d0a9244364d88d84e0ac46ca33f3`, tree
-`624969380da021be16a335a50dde03d86cc8850f`.
-[CI48010991850](https://github.com/AGKulikov/Status/actions/runs/48010991850):
-**2854 Android /542 Python**,535XML, без ошибок и пропусков;
-[независимый recount](docs/releases/3.7.7/independent-ci-test-recount.json) PASS.
-[Signed APK/pair review](docs/releases/3.7.7/independent-apk-verification.json) PASS.
-[Publisher48013766613](https://github.com/AGKulikov/Status/actions/runs/48013766613)
-SUCCESS; stable/latest опубликован **08.12.2026 в10:51:15МСК**, release473392342.
-[14assets/13SUMS](docs/releases/3.7.7/publication-verification.json),
-[независимый public APK/updater51/23 readback](docs/releases/3.7.7/independent-public-channel-verification.json)
-и [source inventory](docs/releases/3.7.7/source-publication-verification.json)
-5197files/121179920blob bytes/47executable modes PASS.
+Runtime `4ade5d32623fc1b84a29fef648db3aa62695f81d`, tree
+`ab36e63eda08855a5eae5e7c302a996267743358`.
+[CI48108638189](https://github.com/AGKulikov/Status/actions/runs/48108638189):
+**2859 Android /568 Python**,535 XML, без ошибок и пропусков;
+[независимый recount](docs/releases/3.7.8/independent-ci-test-recount.json),
+[actual signed APK/pair](docs/releases/3.7.8/independent-apk-verification.json)
+и [native boundary](docs/releases/3.7.8/independent-native-boundary-verification.json) PASS.
+[Publisher48112337375](https://github.com/AGKulikov/Status/actions/runs/48112337375)
+SUCCESS; stable/latest опубликован **08.12.2026 в19:59:43МСК**, release474052483,
+[14assets/13SUMS](docs/releases/3.7.8/publication-verification.json) и
+[source inventory](docs/releases/3.7.8/source-publication-verification.json)
+5309files/122755787blob bytes/47executable modes PASS. [Независимый anonymous
+APK/updater readback](docs/releases/3.7.8/independent-public-channel-verification.json)
+подтвердил подписанную пару и выбор378 из52Natro/24Navigator manifests.
 SOURCE/TEST/APK/PUBLISH PASS; физическая приёмка FIELD открыта.
 
-В [измеренном observer corpus](docs/releases/3.7.7/performance/REVIEW.md)
-baseline и377 дали630/630fresh proofs без retained-only результатов. CPU изменился
-по-разному в разных сценариях; общее ускорение и отсутствие задержек на KX11
-не заявляются. Причинность прежнего25с полевого gap, непрерывность обоих экранов,
-native133, NavigatorANR, cold-start/update без reboot и полный restore/powerloss
-требуют отдельной FIELD-проверки. [Отрицательный FIELD375](docs/diagnostics/FIELD_3_7_5_2026_12_08_RU.md)
-и [исходный synthetic research](docs/diagnostics/card-proof-research-2026-12-08/README_RU.md)
-сохранены.
+[Observer corpus378](docs/releases/3.7.8/performance/REVIEW.md) и
+[независимый audit](docs/releases/3.7.8/performance-review.md):630/630legacy fresh
+в обоих вариантах,330group fresh только378,0retained-only/0map-group.
+Общая работа остаётся в прежнем cap; новая group ветвь требует дополнительных CPU
+и allocations относительно раннего отказа377. Отсутствие CPU/GC регрессии или
+задержек на KX11 не заявляется. Непрерывность обоих экранов, native133, cold-start,
+обновление без reboot, уведомление iPhone и full restore/powerloss требуют FIELD.
 
-[Новый FIELD377](docs/diagnostics/FIELD_3_7_7_2026_12_08_RU.md): пользователь
-подтвердил пропадание HUD-таблички при видимой подсказке Навигатора; в журнале
-13 потерь доступности, включая конфликт совпадений после смены маршрута.
-ANCS восстановился без reboot, но через78,441с от установщика375 и с двумя133;
-следующий cold READY12,298с. Новых вечерних ANR/crash в архиве нет. Это новый
-отрицательный/частичный FIELD, не отмена проверки выпуска и не новое исправление.
+## Рабочая ветка и история
 
-## Рабочая ветка
+`release/natro-3.7.8`; [состав работы](docs/tasks/2026-12-08-improvements-378.md),
+[checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-378.md).
+Первый CI48105447188 завершился FAIL на трёх устаревших source-contract assertions.
+Исправлены только эти проверки; production/performance hashes сохранились.
+[История failure и correction](docs/releases/3.7.8/ci-contract-review/README.md)
+не заменяется результатом нового успешного CI.
 
-`release/natro-3.7.8`; [состав и критерии работы](docs/tasks/2026-12-08-improvements-378.md).
-Кандидат378 исправляет lifetime подтверждения таблички, проверку action и обработку
-полностью одинаковых подтверждённых подсказок без выбора произвольного владельца.
-ANCS исключает дополнительное окно повтора после двух фактически выданных попыток
-для зарегистрированного owner; текущая8с попытка и close/drain сохраняются.
-Первый CI378 обнаружил3устаревших source-contract assertions к прежнему вызову
-ANCS. Исправлены только проверки:29methods PASS, runtime прежний; новый полный CI обязателен.
-Подписанные APK и публикация378 пока не завершены; текущий выпуск377.
-[Дополнительный FIELD377](docs/diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md)
-продлил прежний незакрытый diagnostic interval до101,270с и добавил34закрытых
-эпизода недоступности. Это состояния журнала, не измерение физических пикселей.
-[Checkpoint выпуска377](docs/tasks/2026-12-08-release-closeout-377.md)
-и его [реализация](docs/tasks/2026-12-08-card-377.md) сохранены.
+[FIELD377](docs/diagnostics/FIELD_3_7_7_2026_12_08_RU.md) и
+[дополнительный архив](docs/diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md) сохраняют
+отрицательные наблюдения: пропадание HUD по USER, diagnostic interval101,270с и
+34новых closed unavailable. Это состояния журнала, не измеренные pixel gaps.
+Warm ANCS восстановился через78,441с от outgoing375 installer с двумя133;
+следующий cold READY12,298с. Полная причинность всех FIELD gaps/native133 открыта.
+[FIELD375](docs/diagnostics/FIELD_3_7_5_2026_12_08_RU.md),
+[выпуск377](docs/releases/3.7.7/README_RU.md) и
+[выпуск376](docs/releases/3.7.6/README_RU.md) сохранены.
 Docs commits после runtime не меняют проверенные APK. Историческая default-ветка
-не является источником текущей сборки. [Предыдущий выпуск376](docs/releases/3.7.6/README_RU.md)
-и его доказательства сохранены.
+не является источником текущей сборки.
 
 ## Состав проекта
 

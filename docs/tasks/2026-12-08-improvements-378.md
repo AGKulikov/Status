@@ -275,3 +275,16 @@ owner/process/actual8с ordering дополнен. Runtime files byte-identical 
 [Рецепт/receipts](../releases/3.7.8/ci-contract-review/README.md) сохраняют также initial executor missing-fixture
 ошибки отдельно от CI defects. Новая source ревизия меняет только3test files
 и evidence/docs; повторный полный CI/APK/PUBLISH остаётся обязательным.
+
+
+## Завершение software выпуска
+
+[Closeout378](2026-12-08-release-closeout-378.md) фиксирует фактическое завершение:
+SOURCE4ade5d32623fc1b84a29fef648db3aa62695f81d/treeab36e63eda08855a5eae5e7c302a996267743358;
+CI48108638189 SUCCESS, независимый recount2859Android/535XML+568Python all0;
+actual stable signed pair411/655/API28/native boundary/DEX PASS. Publisher48112337375
+SUCCESS, release474052483/tag natro-v3.7.8 stable/latest08.12.2026 в19:59:43МСК.
+Independent14assets/13SUMS, anonymous APK/updater52/24 и полный source inventory
+5309files/122755787blob bytes/47executable modes PASS. SOURCE/TEST/APK/PUBLISH PASS;
+FIELD OPEN. Исходный prerecord, failed CI48105447188, local568 snapshot и test-only
+correction выше сохраняют свою историю и не переписываются под финальный результат.

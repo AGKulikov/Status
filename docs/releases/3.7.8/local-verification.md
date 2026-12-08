@@ -5,7 +5,8 @@
 0failures/errors/skips; все проверяемые production/test SHA before/after одинаковы.
 [Receipt](local-python-result.json) относится к полному discover, не Android CI.
 Exact-source CARD receipts готовы.
-Полный Android CI, реальные APK, публикация и FIELD на этой стадии OPEN.
+На момент этого локального snapshot полный Android CI, реальные APK, публикация
+и FIELD были OPEN. Фактический последующий CI указан отдельно ниже.
 
 ## Отдельные уровни доказательств
 
@@ -71,3 +72,24 @@ methods;0errors/skips,535XML. Python CI не запускался. После э
 Production/performance hashes прежние, изменены лишь3Android textual contract
 tests и evidence/docs; independent review PASS. Эти повторные29/22 не суммируются
 с полным CI или исходным локальным568.
+
+## Полный CI после correction
+
+CI48108638189/runNumber2/attempt1 для source4ade5d32623fc1b84a29fef648db3aa62695f81d
+завершён SUCCESS. [Независимый recount](independent-ci-test-recount.json) подтвердил
+2859 уникальных Android cases в535 XML и568 Python tests,0failures/errors/skips.
+Две архивные XML копии byte-identical; migration case
+`restores377AndOlderDefaultsOn378WithoutMutatingRejectedSnapshots` и
+[три прежних failed contracts](previously-failed-contracts-ci2.json) PASS.
+[Archive verification](archive-verification.json) отдельно проверяет API digest/size,
+ZIP CRC/safe paths/provenance. Counts повторных копий, локальных и focused прогонов
+не суммируются. Подписанные APK, публичная выдача и KX11 FIELD — отдельные этапы.
+
+
+## Последующий software closeout
+
+[Closeout378](../../tasks/2026-12-08-release-closeout-378.md) и
+[матрица приёмки](acceptance-summary.md) фиксируют SOURCE/TEST/APK/PUBLISH PASS:
+actual signed pair и native/DEX проверки, publisher48112337375 SUCCESS,
+independent public APK/updater52/24,14assets/13SUMS и exact source inventory.
+Этот итог не меняет исторический local568 receipt и не закрывает FIELD.

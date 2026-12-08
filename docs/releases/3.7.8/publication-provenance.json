@@ -1,0 +1,15 @@
+{
+  "publisherCommit": "7e9bcf9af86cbd8797736578ba0725c257b399b0",
+  "publisherTree": "c33461914e3b343697311742de81f6fe6148b26e",
+  "parent": "94a7fd83dec01afa8f872b18c835de9a9c8223a4",
+  "sourceCommit": "4ade5d32623fc1b84a29fef648db3aa62695f81d",
+  "sourceTree": "ab36e63eda08855a5eae5e7c302a996267743358",
+  "remoteVerified": true,
+  "publisherRunId": 48112337375,
+  "publisherRunNumber": 1,
+  "publisherRunAttempt": 1,
+  "publisherConclusion": "success",
+  "releaseId": 474052483,
+  "publishedAtUtc": "2026-12-08T16:59:43Z",
+  "publicSourceInventoryCompleteBeforeDocumentationCloseout": true
+}
