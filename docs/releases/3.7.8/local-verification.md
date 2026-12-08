@@ -55,3 +55,19 @@ ab91b8a56cada379e79cd8bead38d1d3700d5c59f9a534fb3c91d8ca6e10aa60.
 synthetic buffers, не магнитолу. Retention gaps и отсутствие нового crash не
 доказывают отсутствие событий вне экспорта. Полная физическая приёмка и новые
 журналы после установки относятся к следующему FIELD, а не к software PASS.
+
+## CI correction после локального PASS
+
+Локальный568 receipt относится к snapshot, опубликованному как545d2949.
+Первый полный Android CI48105447188 FAILED на3устаревших source literals из2859
+methods;0errors/skips,535XML. Python CI не запускался. После этого меняются только
+три Android source-contract tests, runtime/portable Python fixtures остаются прежними.
+[Failure diagnosis](failed-ci-run1/failure-diagnosis.json) сохраняет точные строки
+и verified artifact. Новые test-only проверки и повторный полный CI рассматриваются
+отдельно; исторический568 receipt не переписывается под новые test bytes.
+
+[CI contract correction](ci-contract-review/README.md):29actual methods RED3→GREEN0
+с одинаковыми pinned fixtures и stable hashes;22actual behavioral повтор PASS.
+Production/performance hashes прежние, изменены лишь3Android textual contract
+tests и evidence/docs; independent review PASS. Эти повторные29/22 не суммируются
+с полным CI или исходным локальным568.

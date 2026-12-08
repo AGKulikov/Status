@@ -1,0 +1,74 @@
+FAIL dezz.status.widget.Natro233FastStartupOverlayContractTest.releaseIdentityKeepsHelper69Unchanged
+java.nio.file.NoSuchFileException: <repo>/.github/workflows/verify-natro-2.3.3-helper69-personal.yml
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
+	at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:261)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:432)
+	at java.base/java.nio.file.Files.readAllBytes(Files.java:3281)
+	at dezz.status.widget.Natro233FastStartupOverlayContractTest.read(Natro233FastStartupOverlayContractTest.java:107)
+	at dezz.status.widget.Natro233FastStartupOverlayContractTest.releaseIdentityKeepsHelper69Unchanged(Natro233FastStartupOverlayContractTest.java:18)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at Run.main(Run.java:1)
+FAIL dezz.status.widget.Natro233FastStartupOverlayContractTest.silentRegisteredGattRecoversAtEightSecondFence
+java.lang.AssertionError: expected true
+	at org.junit.Assert.assertTrue(Assert.java:1)
+	at dezz.status.widget.Natro233FastStartupOverlayContractTest.silentRegisteredGattRecoversAtEightSecondFence(Natro233FastStartupOverlayContractTest.java:46)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at Run.main(Run.java:1)
+PASS dezz.status.widget.Natro233FastStartupOverlayContractTest.yandexUsesOneForegroundReceiverBeforeBrowserFallback
+PASS dezz.status.widget.Natro233FastStartupOverlayContractTest.hfpAndCellWidthRecoverFromLateTelemetry
+PASS dezz.status.widget.Natro233FastStartupOverlayContractTest.vehicleSignalsPauseNotificationsWithoutAccessibilityEvent
+FAIL dezz.status.widget.Natro235RoadLogRecoveryContractTest.releaseIdentityAndUnchangedHelperAreExplicit
+java.nio.file.NoSuchFileException: <repo>/.github/workflows/verify-natro-2.3.5-helper69-personal.yml
+	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
+	at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:261)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:380)
+	at java.base/java.nio.file.Files.newByteChannel(Files.java:432)
+	at java.base/java.nio.file.Files.readAllBytes(Files.java:3281)
+	at dezz.status.widget.Natro235RoadLogRecoveryContractTest.read(Natro235RoadLogRecoveryContractTest.java:117)
+	at dezz.status.widget.Natro235RoadLogRecoveryContractTest.releaseIdentityAndUnchangedHelperAreExplicit(Natro235RoadLogRecoveryContractTest.java:18)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at Run.main(Run.java:1)
+FAIL dezz.status.widget.Natro235RoadLogRecoveryContractTest.registeredSilentGattStaysBehindOneOwnerFence
+java.lang.AssertionError: expected true
+	at org.junit.Assert.assertTrue(Assert.java:1)
+	at dezz.status.widget.Natro235RoadLogRecoveryContractTest.registeredSilentGattStaysBehindOneOwnerFence(Natro235RoadLogRecoveryContractTest.java:42)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at Run.main(Run.java:1)
+PASS dezz.status.widget.Natro235RoadLogRecoveryContractTest.helperRefreshAndHfpNetworkEvidenceCannotOverwriteEachOther
+PASS dezz.status.widget.Natro235RoadLogRecoveryContractTest.notificationPresentationNeverWaitsForCosmeticAppName
+PASS dezz.status.widget.Natro235RoadLogRecoveryContractTest.yandexRejectsStateNoneAndDoesNotFloodReceiverDuringBrowserBind
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.allFrameworkCallbacksUseConditionalMainDispatchAndCloneValues
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.callbackObservationPreservesDispatchAndFailsOpenWithoutPlatformReads
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.retiredBootstrapScanCallbackCannotRelabelFreshAttempt
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.encryptedEnrollmentIsLoadedOffMainBeforeRouteCallbacks
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedBondUsesOneActiveOwnerAndBootstrapIsExplicitDirect
+FAIL dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedBondPlatformEvidenceIsBoundedAddressFreeAndSameWrapperOnly
+java.lang.AssertionError: expected true
+	at org.junit.Assert.assertTrue(Assert.java:1)
+	at dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedBondPlatformEvidenceIsBoundedAddressFreeAndSameWrapperOnly(AndroidCentralTransportV2SourceTest.java:256)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at Run.main(Run.java:1)
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedClassicPresenceCanOnlyPromptTheRetainedGattWrapper
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.freshPresenceIsGatedBeforeBothRecoveryPathsAndEveryCallHasNewClock
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.callbackReceiptAgeAndActualDecisionArePreserved
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedBondAttributionNeverGuessesRotatedFacade
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.controlOwnershipUsesIndicationsBeforeAncs
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.telemetryUsesSerializedCccdExactCharacteristicAndSharedDecoder
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.exactBatteryUsesStandardBasBelowAncsPriority
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.adapterHasNoNameMatchBondMutationOrTopologyFallback
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.freezeStopsAcquisitionAndRestorationDrainAllocatesNoGattOwner
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.frozenServiceChangedCannotEraseInflightCloseWrite
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.duplicateCloseAndMatchingAckRemainAcceptedDuringStopping
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.learnedHelperIdentityWaitsForBoundedDurableSessionGate
+PASS dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.publicGattRegistrationIsQuarantinedAcrossRuntimeRecreation
+TOTAL=29 FAIL=5

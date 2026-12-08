@@ -1,7 +1,8 @@
 # Natro / Navigator 3.7.8
 
 Дата подготовки: 08.12.2026. Ветка `release/natro-3.7.8`.
-**Кандидат: полный CI, подписанные APK и публикация ещё не выполнены.**
+**Кандидат: первый CI48105447188 завершился FAILURE в трёх source-contract
+assertions; новый полный CI после test-only correction ожидается. APK/PUBLISH не выполнены.**
 Текущий опубликованный выпуск — [3.7.7](../3.7.7/README_RU.md).
 
 | Приложение | Версия кандидата | versionCode |
@@ -58,3 +59,17 @@ SOURCE/локальные TEST не заменяют Android CI, проверк�
 непрерывность HUD/приборки не объявлены доказанными/устранёнными. Успех synthetic
 worker benchmark не равен CPU/frame pacing/latency на KX11. Старые отрицательные
 полевые результаты сохраняются.
+
+## Первый полный Android CI
+
+[Failed run1](failed-ci-run1/failure-diagnosis.json):2859Android/535XML,
+3assertion failures,0errors/skips. Все три ожидают прежний textual двухаргументный
+вызов registeredSilentConnection; runtime передаёт согласованный actual issued
+owner-scoped counter третьим аргументом. Python CI не начался; APK не публиковались.
+Исправление проверок сохраняет timers/sole-owner/order/no scan/radio/unpair;
+полный новый CI обязателен. Runtime/performance hashes не меняются.
+
+[Test-only correction](ci-contract-review/README.md) завершена: actual29methods
+RED29/3→GREEN29/0,22behavioral повтор PASS, production byte-identical к545d2949.
+[Независимый review](ancs-review/ci-contract-review.md) scoped PASS; полный новый
+CI не заменяется этим результатом.

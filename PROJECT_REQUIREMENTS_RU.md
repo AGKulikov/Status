@@ -8382,3 +8382,28 @@ hashes before/after равны; [receipt](docs/releases/3.7.8/local-python-resul
 Это discover tools/tests, не Android Gradle CI; targeted/internal/measurement
 counts не добавляются к568. Independent CARD/performance/tooling reviews завершены
 в записанных границах; source freeze и remote CI/APK/PUBLISH следуют отдельно.
+
+CI followup378, prerecord перед test-only correction: опубликованный source
+545d294910e4e712f733fa083692d0c7fa958285/tree499512bb3182eb303484bea44ea7c4bfe17463f0
+получил CI48105447188/run1 FAILURE:535XML,2859Android,3assertion failures,
+0errors/skips; fullPython/сборка пары не выполнены. Три source-contract tests
+Natro233FastStartupOverlayContractTest, Natro235RoadLogRecoveryContractTest и
+AndroidCentralTransportV2SourceTest требуют старый literal
+registeredSilentConnection(current, token), тогда как согласованный runtime
+передаёт third argument exact.connectionAttempt.reassertCallsFor(token).
+Это подтверждено точными XML lines46/42/256; данный результат не доказывает runtime
+ошибку и не даёт права пропустить полный CI. Разрешена только минимальная замена
+трёх textual checks на полный normalized three-argument call и сохранение/усиление
+порядка owner/process/actual8с guards перед call/transition. Остальные assertions,
+production, таймеры, sole owner, no scan/radio/unpair остаются прежними. Требуются
+полные29methods трёх actual классов RED→GREEN с точными историческими workflow
+fixtures, independent review и новый полный exact-source CI. Failed545/48105447188
+сохраняются как история; APK/PUBLISH не выполнялись, current377 прежний.
+
+Test-only correction завершена: actual29methods с pinned historical workflow
+fixtures дали RED29/3assertions→GREEN29/0; остальные guards/methods сохранены,
+owner/process/actual8с ordering дополнен. Runtime files byte-identical к545d2949;
+повтор22actual behavioral tests PASS. Independent review final scoped PASS.
+[Рецепт/receipts](docs/releases/3.7.8/ci-contract-review/README.md) сохраняют также initial executor missing-fixture
+ошибки отдельно от CI defects. Новая source ревизия меняет только3test files
+и evidence/docs; повторный полный CI/APK/PUBLISH остаётся обязательным.

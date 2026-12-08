@@ -1,0 +1,46 @@
+{
+  "status": "LOCAL_PASS",
+  "baseHead": "545d294910e4e712f733fa083692d0c7fa958285",
+  "historicalWorkflowFixtureTree": "16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219",
+  "sourceContractBefore": {
+    "methods": 29,
+    "failures": 3,
+    "errors": 0
+  },
+  "sourceContractAfter": {
+    "methods": 29,
+    "failures": 0,
+    "errors": 0
+  },
+  "initialHarnessHistory": {
+    "methods": 29,
+    "obsoleteLiteralFailures": 3,
+    "missingFixtureErrors": 2,
+    "notProductRegression": true
+  },
+  "actualAdapterBehaviorRerun": {
+    "methods": 22,
+    "failures": 0,
+    "errors": 0,
+    "includedInExistingSuiteNotAdditionalCI": true
+  },
+  "productionUnchanged": true,
+  "productionHashes": {
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/AndroidCentralRoute.java": "6d7730778dfd6f0143fe38401c2e030a784dcd9964fd637bdafb33eef94e09e6",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2.java": "8fca171cd9e455c9e3515945eb4ac844dc1680b5247feec7c714aea2553da5e9",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": "2b7f66809a07192dbe6736d57bf882631de05403b74a40585744e7d032cb706d"
+  },
+  "testHashesBefore": {
+    "app/src/test/java/dezz/status/widget/Natro233FastStartupOverlayContractTest.java": "d7cc2c28f99288bf00ca67720b5d051ba80242ae4c0aff59046db213ace86d78",
+    "app/src/test/java/dezz/status/widget/Natro235RoadLogRecoveryContractTest.java": "6e16a5210efc6255d98028dcf3f50bf4aece923d66fb4958eea855fdcdfdab1c",
+    "app/src/test/java/dezz/status/widget/phone/transport/v2/AndroidCentralTransportV2SourceTest.java": "8914bba53de53c76dce38c2b24b326a74edc799b46fd8a1500ab56823a5b858f"
+  },
+  "testHashesAfter": {
+    "app/src/test/java/dezz/status/widget/Natro233FastStartupOverlayContractTest.java": "cace05db4cdbf382d9b9cab3fe5ae32c0d4f81f7eccdfcbf3bce2278f89669d8",
+    "app/src/test/java/dezz/status/widget/Natro235RoadLogRecoveryContractTest.java": "3b4c8a3cc5ead3bad7622b81dccbadcc88c4803d6ea34a5d19871d937506d966",
+    "app/src/test/java/dezz/status/widget/phone/transport/v2/AndroidCentralTransportV2SourceTest.java": "175eb716e879a11e356170bc92ef7d29e4567cc81687ef4f2d0582de363c77b4"
+  },
+  "behaviorTestHash": "f4a272289e6f3b1cdb38cb394938a43e0bb2c910fa1dd781520859320a78f13d",
+  "runnerHash": "80f5145c16077fab09204f825c71426474432c9e01aee8e9c6322a7e17548b16",
+  "fullCIStatus": "requires new exact-source full CI; failed run1 preserved separately"
+}

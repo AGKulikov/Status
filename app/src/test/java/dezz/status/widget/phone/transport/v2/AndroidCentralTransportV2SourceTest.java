@@ -253,10 +253,20 @@ public final class AndroidCentralTransportV2SourceTest {
         String silent = between(source,
                 "private boolean recoverRegisteredSilentGatt",
                 "private static GattRegistrationProbeV2.Result registeredClientIf");
-        assertTrue(silent.contains("registeredSilentConnection(current, token)"));
+        String normalizedSilent = silent.replaceAll("\\s+", " ");
+        String registeredCall = "AndroidCentralRoute.registeredSilentConnection(current, token, "
+                + "exact.connectionAttempt.reassertCallsFor(token))";
+        assertTrue(normalizedSilent.contains(registeredCall));
         assertTrue(silent.contains("connectionTransitionDecision(retained)"));
-        assertTrue(silent.indexOf("registeredSilentConnection(current, token)")
-                < silent.indexOf("connectionTransitionDecision(retained)"));
+        assertTrue(normalizedSilent.indexOf(registeredCall)
+                < normalizedSilent.indexOf("connectionTransitionDecision(retained)"));
+        for (String guard : new String[] {
+                "!exact.ownerToken.sameOwner(token)",
+                "!ProcessGattRegistrationGateV2.owns(exact)",
+                "!currentConnectionAttemptExpired(current, token)"}) {
+            assertTrue(normalizedSilent.contains(guard));
+            assertTrue(normalizedSilent.indexOf(guard) < normalizedSilent.indexOf(registeredCall));
+        }
         assertFalse(silent.contains("action=retain_reassert_same_wrapper"));
         assertFalse(silent.contains("exact.callbackObserved"));
         assertFalse(silent.contains("cacheRefreshRequested = true"));

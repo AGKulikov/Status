@@ -1,0 +1,18 @@
+{
+  "head": "545d294910e4e712f733fa083692d0c7fa958285",
+  "testSourceHashes": {
+    "app/src/test/java/dezz/status/widget/Natro233FastStartupOverlayContractTest.java": "d7cc2c28f99288bf00ca67720b5d051ba80242ae4c0aff59046db213ace86d78",
+    "app/src/test/java/dezz/status/widget/Natro235RoadLogRecoveryContractTest.java": "6e16a5210efc6255d98028dcf3f50bf4aece923d66fb4958eea855fdcdfdab1c",
+    "app/src/test/java/dezz/status/widget/phone/transport/v2/AndroidCentralTransportV2SourceTest.java": "8914bba53de53c76dce38c2b24b326a74edc799b46fd8a1500ab56823a5b858f"
+  },
+  "compileExit": 0,
+  "runExit": 1,
+  "summary": "TOTAL=29 FAIL=5",
+  "failed": [
+    "FAIL dezz.status.widget.Natro233FastStartupOverlayContractTest.releaseIdentityKeepsHelper69Unchanged",
+    "FAIL dezz.status.widget.Natro233FastStartupOverlayContractTest.silentRegisteredGattRecoversAtEightSecondFence",
+    "FAIL dezz.status.widget.Natro235RoadLogRecoveryContractTest.releaseIdentityAndUnchangedHelperAreExplicit",
+    "FAIL dezz.status.widget.Natro235RoadLogRecoveryContractTest.registeredSilentGattStaysBehindOneOwnerFence",
+    "FAIL dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedBondPlatformEvidenceIsBoundedAddressFreeAndSameWrapperOnly"
+  ]
+}

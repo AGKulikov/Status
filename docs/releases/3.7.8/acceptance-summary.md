@@ -1,6 +1,7 @@
 # Матрица приёмки 3.7.8
 
-Предварительный статус перед source freeze; точные окончательные результаты
+Статус после первого source freeze и failed CI48105447188:2859Android/3assertion
+failures,0errors/skips. Test-only correction требует нового полного CI. Окончательные результаты
 вносятся после соответствующей проверки. Полный CI/APK/PUBLISH пока OPEN.
 Исходный prerecord и полный перечень связей —
 [checkpoint](../../tasks/2026-12-08-improvements-378.md).

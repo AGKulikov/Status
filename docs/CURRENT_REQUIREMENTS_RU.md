@@ -35,6 +35,10 @@ enrolled reasserts при сохранении8с текущей попытки 
 получает group artwork. Полный candidate universe, original native timing,
 contentRevision/ABA и mutation guards проверяются до выдачи. Версии411/655 —
 кандидат; полный CI/APK/PUBLISH378 OPEN, current377.
+Первый CI48105447188:2859Android/3assertion failures/0errors/skips, fullPython не
+начался; [diagnosis](releases/3.7.8/failed-ci-run1/failure-diagnosis.json) установил
+три устаревших source-call literal checks. Test-only correction сохраняет runtime
+и прежние guards, новый полный CI обязателен.545d2949/failed run остаются историей.
 
 [Дополнительный FIELD377](diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md): тот же
 процесс, +445,872с,11channel SHA/size/CRC PASS. Прежний open interval закрыт на

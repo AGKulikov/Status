@@ -39,7 +39,9 @@ public final class Natro235RoadLogRecoveryContractTest {
 
         assertTrue(route.contains("STARTUP_QUIET_MS = 3_000L"));
         assertTrue(transport.contains("positive_client_if"));
-        assertTrue(transport.contains("registeredSilentConnection(current, token)"));
+        assertTrue(transport.replaceAll("\\s+", " ").contains(
+                "AndroidCentralRoute.registeredSilentConnection(current, token, "
+                        + "exact.connectionAttempt.reassertCallsFor(token))"));
         assertTrue(transport.contains("connectionTransitionDecision(retained)"));
         assertTrue(route.contains("same registered wrapper; no clientIf churn"));
         assertFalse(transport.contains("action=guarded_refresh_retire_settle_retry"));

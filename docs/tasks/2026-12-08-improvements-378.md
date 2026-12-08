@@ -248,3 +248,30 @@ hashes before/after равны; [receipt](../releases/3.7.8/local-python-result.
 Это discover tools/tests, не Android Gradle CI; targeted/internal/measurement
 counts не добавляются к568. Independent CARD/performance/tooling reviews завершены
 в записанных границах; source freeze и remote CI/APK/PUBLISH следуют отдельно.
+
+## CI followup: test-only correction, prerecord
+
+SOURCE545d294910e4e712f733fa083692d0c7fa958285 опубликован/remote tree verified.
+CI48105447188/run1 FAILED:2859Android/535XML,3assertion failures,0errors/skips;
+полный Python CI не начался, candidate/SDK отсутствуют. Verified test artifact
+16189030511/SHA309522a1b46c402b9f218e8d8d0dce3dbafa668b9e6c09078e1599bd85b0d585
+сохраняется отдельно. Exact failing lines46/42/256 в трёх historical source-contract
+классах требуют прежний двухаргументный literal. Runtime намеренно передаёт actual
+issued owner-scoped counter; требование таймера/владельца не отменялось.
+
+До test edits разрешён minimal diff только3Android test files: full normalized
+three-argument invocation, прежний порядок перед connectionTransitionDecision,
+проверки owner/process/deadline и остальные no scan/radio/unpair assertions.
+Не возвращать старый runtime вызов ради теста; не удалять failing cases. Независимый
+pre-edit review подтвердил stale textual expectation, а не новый runtime defect.
+Actual29methods RED→GREEN, прежние workflow fixtures и полный новый CI обязательны.
+Local568 receipt сохраняет свой исходный tested snapshot; production/performance
+hashes остаются прежними,3изменённых Android source-contract tests проверяются отдельно.
+
+Test-only correction завершена: actual29methods с pinned historical workflow
+fixtures дали RED29/3assertions→GREEN29/0; остальные guards/methods сохранены,
+owner/process/actual8с ordering дополнен. Runtime files byte-identical к545d2949;
+повтор22actual behavioral tests PASS. Independent review final scoped PASS.
+[Рецепт/receipts](../releases/3.7.8/ci-contract-review/README.md) сохраняют также initial executor missing-fixture
+ошибки отдельно от CI defects. Новая source ревизия меняет только3test files
+и evidence/docs; повторный полный CI/APK/PUBLISH остаётся обязательным.

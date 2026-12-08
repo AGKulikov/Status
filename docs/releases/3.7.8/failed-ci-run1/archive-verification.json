@@ -1,0 +1,26 @@
+{
+  "scope": "Failed-run diagnostics only; not release acceptance",
+  "ciConclusion": "failure",
+  "runId": 48105447188,
+  "verifierSha256": "a79892f15a0ae4f244ee1fc871bdf4eac38c09a3aec0ce92399d8af5cb047a6b",
+  "archive": {
+    "id": 16189030511,
+    "name": "Natro-3.7.8-test-reports-1",
+    "archive": "/workspace/scratch/c18189fbf2df/release378/failure-run1/test-reports.zip",
+    "sizeBytes": 1242711,
+    "sha256": "309522a1b46c402b9f218e8d8d0dce3dbafa668b9e6c09078e1599bd85b0d585",
+    "apiDigest": "sha256:309522a1b46c402b9f218e8d8d0dce3dbafa668b9e6c09078e1599bd85b0d585",
+    "apiSizeMatched": true,
+    "apiDigestMatched": true,
+    "expired": false,
+    "extractionDirectory": "/workspace/scratch/c18189fbf2df/release378/failure-run1/test-reports",
+    "zipCRC": "PASS",
+    "safePaths": "PASS",
+    "duplicates": 0,
+    "symlinks": 0,
+    "files": 1120,
+    "explicitDirectories": 0,
+    "totalUncompressedBytes": 2964931,
+    "filePermissions": "normalized 0644; SDK execution bits set separately"
+  }
+}

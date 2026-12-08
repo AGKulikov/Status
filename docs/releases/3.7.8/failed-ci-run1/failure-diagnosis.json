@@ -1,0 +1,98 @@
+{
+  "status": "FAIL",
+  "scope": "Failure diagnosis; no complete candidate or Python evidence",
+  "runId": 48105447188,
+  "runAttempt": 1,
+  "sourceCommit": "545d294910e4e712f733fa083692d0c7fa958285",
+  "sourceTree": "499512bb3182eb303484bea44ea7c4bfe17463f0",
+  "orchestratorCommit": "54388e1d1267ecd79e2ffd048156534999543ad3",
+  "xmlFiles": 535,
+  "androidSuiteCounts": {
+    "tests": 2859,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  },
+  "failures": [
+    {
+      "class": "dezz.status.widget.Natro233FastStartupOverlayContractTest",
+      "name": "silentRegisteredGattRecoversAtEightSecondFence",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError",
+      "applicationFrames": [
+        "at dezz.status.widget.Natro233FastStartupOverlayContractTest.silentRegisteredGattRecoversAtEightSecondFence(Natro233FastStartupOverlayContractTest.java:46)"
+      ],
+      "xml": "test-reports/test-results/testGeelyDebugUnitTest/TEST-dezz.status.widget.Natro233FastStartupOverlayContractTest.xml"
+    },
+    {
+      "class": "dezz.status.widget.Natro235RoadLogRecoveryContractTest",
+      "name": "registeredSilentGattStaysBehindOneOwnerFence",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError",
+      "applicationFrames": [
+        "at dezz.status.widget.Natro235RoadLogRecoveryContractTest.registeredSilentGattStaysBehindOneOwnerFence(Natro235RoadLogRecoveryContractTest.java:42)"
+      ],
+      "xml": "test-reports/test-results/testGeelyDebugUnitTest/TEST-dezz.status.widget.Natro235RoadLogRecoveryContractTest.xml"
+    },
+    {
+      "class": "dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest",
+      "name": "selectedBondPlatformEvidenceIsBoundedAddressFreeAndSameWrapperOnly",
+      "type": "java.lang.AssertionError",
+      "message": "java.lang.AssertionError",
+      "applicationFrames": [
+        "at dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.selectedBondPlatformEvidenceIsBoundedAddressFreeAndSameWrapperOnly(AndroidCentralTransportV2SourceTest.java:256)"
+      ],
+      "xml": "test-reports/test-results/testGeelyDebugUnitTest/TEST-dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.xml"
+    }
+  ],
+  "pythonFullExecuted": false,
+  "signedApksCreated": false,
+  "archive": {
+    "id": 16189030511,
+    "name": "Natro-3.7.8-test-reports-1",
+    "archive": "/workspace/scratch/c18189fbf2df/release378/failure-run1/test-reports.zip",
+    "sizeBytes": 1242711,
+    "sha256": "309522a1b46c402b9f218e8d8d0dce3dbafa668b9e6c09078e1599bd85b0d585",
+    "apiDigest": "sha256:309522a1b46c402b9f218e8d8d0dce3dbafa668b9e6c09078e1599bd85b0d585",
+    "apiSizeMatched": true,
+    "apiDigestMatched": true,
+    "expired": false,
+    "extractionDirectory": "/workspace/scratch/c18189fbf2df/release378/failure-run1/test-reports",
+    "zipCRC": "PASS",
+    "safePaths": "PASS",
+    "duplicates": 0,
+    "symlinks": 0,
+    "files": 1120,
+    "explicitDirectories": 0,
+    "totalUncompressedBytes": 2964931,
+    "filePermissions": "normalized 0644; SDK execution bits set separately"
+  },
+  "androidTestcaseNodes": {
+    "tests": 2859,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 0
+  },
+  "duplicateCaseIdentities": [],
+  "perSuiteCountMismatches": [],
+  "migrationCases": [
+    {
+      "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "name": "restores377AndOlderDefaultsOn378WithoutMutatingRejectedSnapshots",
+      "passed": true
+    }
+  ],
+  "rootCause": {
+    "kind": "Outdated source-text contract expectation after intentional API-argument change",
+    "expectedLiteral": "registeredSilentConnection(current, token)",
+    "actualInvocation": "AndroidCentralRoute.registeredSilentConnection(current, token, exact.connectionAttempt.reassertCallsFor(token))",
+    "sourceFile": "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java",
+    "sourceLines": [
+      1996,
+      1997
+    ],
+    "requiredFixReview": "Retain owner fence and diagnostic ordering assertions, and assert the exact owner-scoped issued count; do not remove safeguards.",
+    "limit": "These assertion failures do not establish a runtime failure; the complete build is still FAIL and cannot be released."
+  },
+  "runtimeCleanAfterDiagnosis": true
+}
