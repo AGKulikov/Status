@@ -1,0 +1,16 @@
+{
+  "baseline": {
+    "exitCode": 1,
+    "expectedFailure": true,
+    "message": "Exception in thread \"main\" java.io.IOException: \u0414\u043b\u044f \u044d\u0442\u043e\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 \u043a\u043e\u043f\u0438\u0438 \u0435\u0449\u0451 \u043d\u0435\u0442 \u043c\u0438\u0433\u0440\u0430\u0446\u0438\u0438; \u0440\u0430\u0431\u043e\u0447\u0438\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 \u043d\u0435 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u044b"
+  },
+  "current": {
+    "exitCode": 0,
+    "output": "PASS: actual new377 test body; 75 source versions335..409, same410, reject334/411/schema mismatch; explicit/effective/unknown values and rejected bytes preserved"
+  },
+  "sourceSha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207",
+  "testSha256": "43eda93b2fccdb1fc0f28f85cfa9fa7faf9070795cf8387ad725d82b668b6715",
+  "harnessSha256": "796b560a8e59978a1de3bb2477db30215795413523148ddeb5b67c7de9073bed",
+  "historicalTestMethodsByteIdentical": true,
+  "limits": "Portable actual production methods and exact new test body; full Robolectric/Android CI and FIELD remain separate gates."
+}

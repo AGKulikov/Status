@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "previousReleaseId": 473337744,
+  "previousSourceCommit": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+  "references": [
+    {
+      "name": "Natro-3.7.6-signed.apk",
+      "sha256": "fc29a2433f38bc70af9cfc4718d2c09580238acd88d38f1ab0027d092b13d8c5",
+      "size": 30673650,
+      "source": "release376/signed/Natro-3.7.6-signed.apk",
+      "previousPublishedAPICompared": true
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-3.7.6-signed.apk",
+      "sha256": "5a9bcb9cc0b69fd086504df5a9e1898370e29c8a29dde8ef81af2fd7246f543f",
+      "size": 156464746,
+      "source": "release376/signed/Navigator-30.3.0-Natro-3.7.6-signed.apk",
+      "previousPublishedAPICompared": true
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-3.5.8-signed.apk",
+      "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778",
+      "size": 156509802,
+      "source": "release376/references/Navigator-30.3.0-Natro-3.5.8-signed.apk",
+      "previousPublishedAPICompared": false
+    }
+  ],
+  "sdk376ArchiveSha256": "6caac2211b70fd35362a847aab8f3f6a35b7ca47aaa3622273b3449e6793451e",
+  "sdk376ArtifactId": 16141783537,
+  "limits": "SDK376 retained for local reference checks; final signing must use exact future verified CI377 SDK artifact. No private signing material copied.",
+  "original_report_sha256": "7ea2c524b4dfa00e1ded2fa0f3ccd110d903dc2776215eb157b31b424dc7ca20",
+  "path_sanitization": "Only transient absolute workspace prefix removed; evidence otherwise preserved."
+}

@@ -40,6 +40,16 @@ OPEN. [Synthetic matcher defect](diagnostics/card-proof-research-2026-12-08/READ
 
 ## Приоритет и смысл статусов
 
+Текущая работа — [кандидат3.7.7](tasks/2026-12-08-card-377.md): продолжить CARD
+исправление доказанного top4 false-negative с bounded witness/UNKNOWN через весь
+observer. SOURCE/correctness/whole-observer executor review и LOCAL Python542 PASS;
+remote CI/APK/PUBLISH377 OPEN, опубликованный stable376 прежний.
+Strict pixel/identity/freshness и карта NAV-019 не ослабляются; полный capture
+budget/uniqueness/две подтверждённые отсутствия проверены в bounded corpus.
+[Report377](releases/3.7.7/local-verification.md): mixed CPU timings,630/630fresh
+на21cases без retained-only; физические CPU/пиксели/непрерывность FIELD OPEN.
+
+
 Решение и реализация08.12 — [3.7.6](tasks/2026-12-08-update-ancs-376.md).
 Пользователь отверг принудительное завершение процесса как решение ANCS при
 обновлении и поручил вернуть прежний direct download→verify→Android installer.

@@ -50,7 +50,11 @@ CPU/cold-start и полный backup/restore/powerloss также требую�
 
 ## Рабочая ветка
 
-`release/natro-3.7.6`; [checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-376.md)
+`release/natro-3.7.7`; [текущая работа над карточкой](docs/tasks/2026-12-08-card-377.md):
+bounded matcher/UNKNOWN integration реализованы, independent review и LOCAL
+Python542 PASS; remote CI/APK/PUBLISH377 пока OPEN.
+[Проверки и измеренные ограничения](docs/releases/3.7.7/README_RU.md).
+Последний опубликованный выпуск376 сохраняется. [Checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-376.md)
 и [решение/реализация](docs/tasks/2026-12-08-update-ancs-376.md).
 Docs commits после runtime не меняют проверенные APK. Историческая default-ветка
 не является источником текущей сборки. [Предыдущий выпуск375](docs/releases/3.7.5/README_RU.md)

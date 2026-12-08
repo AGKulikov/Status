@@ -8103,3 +8103,64 @@ CPU/cold-start, native133, ANR caller/GC pressure и полный backup/restore
 Сохранены sanitized reports/repro/hashes; raw logs/география/частные IDs/ключи
 не публикуются. Текущие указатели находятся в README/карте требований, исторический
 архивный header3.5.7 и все прежние записи реестра не переписываются.
+
+
+## 08.12.2026 — CARD: продолжить до production исправления, кандидат3.7.7
+
+Продолжается исходное поручение исправить табличку и выпустить результат;
+376 не завершил CARD работу. Новых canonical ID нет. Существующие CARD-011/
+017/018/019/020/026, MAP-033/054, NATRO-023, NAV-019/021, DIAG/REL/BASE/backup
+и связанные gates записаны до реализации в [prerecord377](docs/tasks/2026-12-08-card-377.md).
+База — опубликованный docs fd2be23b/runtime d272dc9c; stable376 сохраняется.
+
+S342 доказал rank5 false-negative. Заменяется именно fullscan cap4 из S335:
+вместо прекращения после четырёх кандидатов — bounded witness elimination
+с прежним strict pixel/opacity predicate и бюджетом4A strict visits+witness
+на matcher call. Дополнительно обязателен общий capture budget/deadline,
+учитывающий ranking/sort/sweeps/motion/trials;4A не означает полный observer cost.
+MISMATCH требует доказанного отказа всех допустимых вариантов; budget/неполный
+поиск возвращает UNKNOWN и передаётся через весь production путь. UNKNOWN не
+считается pixel_mismatch/two_confirmed_absences, не доказывает uniqueness рядом
+с positive другого source/turn и не продлевает freshness старой стрелки.
+Route/epoch/owner/association/identity, invalid/stale cleanup, оригинальные
+ресурсы, постоянная карточка из S324 и NAV-019 map visibility сохраняются.
+
+До freeze нужны RED→GREEN production/oracle/aggregation regressions,
+независимый review и bounded full-observer workload/performance/cancellation
+без снижения качества/FPS/частоты данных; затем exact-source full CI, actual
+signed pair/install-over376 и public readback. План377: Natro208021410,
+Navigator739564654; Music8/Helper71 прежние. Release migration допускает только
+ceiling409→410 и отдельные335…409/same410/reject334/411/schema/no-mutation tests,
+прежние tests/defaults/schema/keys сохраняются, inventory требует owner review.
+SOURCE/TEST/APK/PUBLISH377 пока OPEN. Причинность25с FIELD gap, физическая
+непрерывность карточки/карты, CPU/restore и прежние133/ANR вопросы остаются OPEN;
+synthetic proof не подменяет аппаратную приёмку.
+
+
+Локальный итог377 перед freeze уточняет начальный SOURCE/TEST этой записи:
+matcher/observer реализованы, независимый correctness review PASS; strict
+predicate неизменён. UNKNOWN same-source/position с другим action дополнительно
+блокирует uniqueness; новая regression закрывает найденный review edge.
+[LOCAL evidence](docs/releases/3.7.7/local-verification.md): matcher10methods,
+observer9methods; independent1200oracle (622MATCH/548MISMATCH/30UNKNOWN)
+без false proof/budget excess. Packaged oracle runner повторно PASS; повторы
+и внутренние cases не прибавляются к полному LOCAL Python542/168,079с,
+0failures/errors/skips (528+9matcher+4observer+1packaging, старые tests сохранены).
+
+[Whole-observer review](docs/releases/3.7.7/performance/REVIEW.md):21cases×30,
+630/630fresh у baseline/final,0retained-only; меньшие4,194,304/6,291,456caps
+вызывали доказанный starvation. Final48×MAX25,165,824 покрывает измеренный
+cold9texture case22,302,851, но не обещает завершение каждого допустимого workload.
+Per-call4A и общий cooperative900мс deadline сохранены; in-flight raster call
+останавливается после возврата, не принудительной preemption. CPU результаты
+смешанные: nominal0,237→0,273мс, dual64(two captures)27,772→35,405мс,
+largest cold244,945→195,743мс; не заявляется общее ускорение или KX11 latencyPASS.
+Benchmark/source/recipe/JSON/hashes сохранены в Git; сырых пользовательских данных нет.
+
+Release/defaults review PASS: ceiling409→410, portable75source versions и
+same/reject/schema/no-mutation; старые Android tests/defaults/schema неизменны.
+Storage review1owner/100unchanged, inventory101/6tests PASS; release31localtests
+и summary/structure checks отделены от полного CI. SOURCE готов к freeze;
+exact runtime commit/tree/publication, remote CI (включая новый Android migration
+case), actual APK/PUBLISH и FIELD377 пока OPEN. Stable376 не заменён локальной
+подготовкой; прежняя причинность25с gap/native133/ANR остаётся неизвестной.

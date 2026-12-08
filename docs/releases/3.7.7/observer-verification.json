@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "scope": "PrimaryTurnObserver tri-state capture integration",
+  "status": "PASS",
+  "baselineDocsCommit": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "baselineRuntimeCommit": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+  "files": {
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "cbbaa1c0baf6a711059ecfa8a3a5f1f97d1d8419779ff589b75052ad9d07fc15",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "tools/tests/test_primary_turn_observer.py": "58a50e93c71f5bb94010dd2ef9125dd9e967c40eceb9f2d54e32b39b239b9da5"
+  },
+  "baselineRegression": {
+    "case": "fifth_rank_positive",
+    "actualProductionSources": true,
+    "exitCode": 1,
+    "expectedFailure": true,
+    "assertion": "full observer must acquire exact native rendering beyond the four ranked candidates"
+  },
+  "attempts": [
+    {
+      "name": "initial implementation",
+      "methods": 8,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 12.104,
+      "status": "PASS",
+      "scope": "before expanded workload regression"
+    },
+    {
+      "name": "stronger UNKNOWN and worker cancellation",
+      "methods": 2,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 2.052,
+      "status": "PASS",
+      "scope": "subset, not added to full count"
+    },
+    {
+      "name": "new dual-segment fixture compile",
+      "methods": 0,
+      "errors": 1,
+      "status": "FAIL",
+      "cause": "duplicate local variable count in new Java switch case",
+      "fix": "renamed the reflection Field variable; production behavior unchanged"
+    },
+    {
+      "name": "8 x MAX_PIXELS provisional capture allowance",
+      "methods": 1,
+      "errors": 1,
+      "status": "EXPECTED_FAIL",
+      "cause": "64 dual-segment workload retained priming proof instead of producing a fresh sample",
+      "fix": "whole-capture allowance selected after independent measurements, hypotheses unchanged"
+    }
+  ],
+  "finalVerification": {
+    "command": "python -m unittest tools.tests.test_primary_turn_observer -v",
+    "methods": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 12.958,
+    "exitCode": 0
+  },
+  "newExecutableScenarios": [
+    "fifth_rank_positive",
+    "fifth_rank_ambiguous",
+    "known_unidentifiable_positive",
+    "unknown_positive_competitor",
+    "unknown_different_action",
+    "unknown_other_tile",
+    "unknown_same_identity_history",
+    "unknown_negative",
+    "capture_budget_unknown",
+    "capture_prepare_unknown",
+    "worker_route_cancel",
+    "worker_deadline_cancel",
+    "dual_segment_64",
+    "dual_segment_64_cold",
+    "large_cold_history"
+  ],
+  "workContract": {
+    "captureUnits": 25165824,
+    "captureMultiplierOfMaxPixels": 48,
+    "maxCapturePixels": 524288,
+    "deadlineMillisFromCaptureStart": 900,
+    "generationVisibility": "volatile",
+    "sharedAcross": [
+      "tiles",
+      "trials",
+      "current sweep",
+      "preceding sweep",
+      "ranking",
+      "preparation",
+      "strict scan",
+      "witness elimination"
+    ],
+    "reservedCopies": [
+      "PixelCopy destination",
+      "captured getPixels",
+      "original getPixels",
+      "Pattern clone"
+    ],
+    "strictPerMatcherCall": "4 * (width - 1) * (height - 1)",
+    "capSelection": "Independent reviewer measured 22,302,851 units for eligible 8-current + 1-history cold large textures; smaller 4,194,304 and 6,291,456 bounds caused deterministic proof starvation. Final cap preserves the tested workload and retains deadline cancellation."
+  },
+  "unknownContract": [
+    "Unvisited or unfinished trials remain UNKNOWN; no confirmed absence or proof timestamp renewal.",
+    "A strict positive can resolve UNKNOWN only for the same source, association, route position and action.",
+    "UNKNOWN at another source, route position, action or unread tile prevents unique proof.",
+    "Complete prepare/null keeps the previous exclusion for textures that fail the opaque/detail identification contract; interrupted preparation is not cached.",
+    "Old proof expires under the unchanged FRESH_MS and route/source/scene rules.",
+    "Generation or deadline invalidation cannot commit a stale worker result."
+  ],
+  "preserved": [
+    "all prior observer scenario assertions",
+    "native strict pixel predicate",
+    "route/epoch/source/association guards",
+    "320ms capture interval",
+    "900ms capture freshness",
+    "64 trial and 512Ki-pixel crop limits",
+    "two complete absences cleanup",
+    "physical_display=unknown diagnostics"
+  ],
+  "limitations": [
+    "Synthetic platform fixtures execute actual production observer/matcher/sample; not an Android or KX11 run.",
+    "Independent correctness/performance review and full release CI are separate evidence.",
+    "The rank-five defect is not established as the cause of the field 25-second gap.",
+    "Physical continuity, CPU on KX11 and all original FIELD gates remain OPEN."
+  ]
+}

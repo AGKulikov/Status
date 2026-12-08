@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "files": {
+    "IndependentMatcherCorrectness.java": "d83408d0aebea86aaa9ef5dd40669e5c06d5c75a8fd4bca66e771d80bb25f3b6",
+    "run_independent_oracle.py": "19ee6abe1fd68b6862c1626ced6fb6aadc06cff453638de399ab29d0136c9767",
+    "README.md": "7a548927810de827f214d6c66af476262581e11813530fb6c7b62401875e2cd9"
+  }
+}

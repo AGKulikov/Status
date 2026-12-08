@@ -1,0 +1,45 @@
+{
+  "status": "PASS",
+  "scope": "Independent source correctness and synthetic JVM matcher review; no production edits.",
+  "requirements": "S343@724a2f9c8a0ad01b and docs/tasks/2026-12-08-card-377.md; linked strict/identity/field limitations",
+  "files": {
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "tools/tests/test_stock_turn_pixel_matcher_budget.py": "310c1c95d391e67ec482671bc8ae8fb8fa23a13be85ea98e5aea300c975dc28c",
+    "tools/tests/test_stock_turn_pixel_matcher.py": "85d2937320de71119afc96018c9e186d0646ff68abc2b14328598e7e41d08ba6"
+  },
+  "independentTests": {
+    "existingTests": 1,
+    "newTests": 9,
+    "result": "PASS",
+    "newOracleCases": 200,
+    "phaseShiftCases": 225,
+    "additionalSyntheticOracle": {
+      "cases": 1200,
+      "match": 622,
+      "mismatch": 548,
+      "unknown": 30,
+      "falseProofs": 0,
+      "budgetExcesses": 0
+    }
+  },
+  "sourceFindings": [
+    "pixelError/opaque/detail/valid methods byte-identical to HEAD",
+    "All eligible 225 alignments covered by necessary probes; no ranked candidate truncation",
+    "Witness positions come only from failed opaque strict checks and soundly eliminate incompatible alignments",
+    "MATCH requires completed full predicate; MISMATCH only after all candidates rejected; incomplete or cancelled work yields UNKNOWN",
+    "Strict scan counts nonopaque visited positions and witness checks within per-call4A; shared budget and final stop checks preserved",
+    "Historical matcher test unchanged; final source and new-test hashes match owner FINAL READY"
+  ],
+  "limitations": [
+    "Cross-trial uniqueness/freshness/two absences reviewed separately by parent",
+    "Full observer performance, starvation, allocation and cancellation benchmark owned by performance reviewer",
+    "Local synthetic evidence does not establish FIELD25s causality, physical card continuity or KX11 CPU",
+    "Full exact-source CI/APK/publication remain separate release gates"
+  ],
+  "evidence": [
+    "release377/independent-matcher-correctness.log",
+    "release377/independent-matcher-final-tests.log"
+  ],
+  "original_report_sha256": "835f8ef0d9fd23df58c3ce32ff7ff33de284ec0b2a355653672a30b8fd38287f",
+  "path_sanitization": "Only transient absolute workspace prefix removed; evidence otherwise preserved."
+}

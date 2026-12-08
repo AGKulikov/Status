@@ -34,6 +34,10 @@ import static ru.natro.navigation.NavigatorStatePublisher.RouteTurnFrame;
 /** Reads bounded crops of the original map surface. Pixels never enter IPC, disk or logs. */
 final class PrimaryTurnObserver {
     private static final int MAX_PIXELS = 512 * 1024;
+    // One allowance for every tile, motion segment, source and cold preparation.
+    // Covers the measured 22,302,851-unit nine-texture cold capture with margin;
+    // the independent 900ms deadline still applies. Never restart it for a trial.
+    private static final long MAX_CAPTURE_WORK = 48L * MAX_PIXELS;
     private static final long INTERVAL_MS = 320;
     private static final long CAPTURE_MS = 900;
     private static final int MAX_CAPTURE_MOTION = 24;
@@ -50,7 +54,9 @@ final class PrimaryTurnObserver {
             new WeakHashMap<>();
     private View primaryView;
     private Object window;
-    private long epoch = -1, generation, lastAttempt, lastLog;
+    private long epoch = -1, lastAttempt, lastLog;
+    // Cancellation is also read by the pixel worker, including queued old captures.
+    private volatile long generation;
     private boolean pending;
     private int nativeRequests;
     private PrimaryTurnSample latest;
@@ -183,6 +189,7 @@ final class PrimaryTurnObserver {
         final Rect bounds;
         int dx, dy, precedingDx, precedingDy;
         boolean matchedPreceding;
+        StockTurnPixelMatcher.Result result = StockTurnPixelMatcher.Result.UNKNOWN;
         Trial(RouteTurnFrame turn, StockTurnTextures.Texture texture, PointF point) {
             this.turn = turn;
             this.texture = texture;
@@ -236,7 +243,8 @@ final class PrimaryTurnObserver {
         Object backing;
         long bufferGeneration;
         boolean projectionVerified = true;
-        boolean failed, ambiguous, revisionsChanged;
+        boolean failed, ambiguous, incomplete, revisionsChanged;
+        StockTurnPixelMatcher.WorkBudget work;
         int trialCount, precedingTrials, cropPixels, historicalTrials;
         boolean historyBudgetFallback;
         final List<StockTurnTextures.Texture> textures;
@@ -467,6 +475,8 @@ final class PrimaryTurnObserver {
         next.bufferGeneration = bufferGeneration;
         // While this read is in flight a cached result remains tied to its own camera.
         long ticket = ++generation;
+        next.work = new StockTurnPixelMatcher.WorkBudget(MAX_CAPTURE_WORK,
+                () -> generation != ticket || SystemClock.elapsedRealtime() - capturedAt >= CAPTURE_MS);
         pending = true;
         final boolean releaseSurface = owned;
         timeout = () -> {
@@ -485,6 +495,10 @@ final class PrimaryTurnObserver {
                              long ticket, long capturedAt, ObservedScene captured) {
         Tile tile = tiles.get(index);
         Rect crop = tile.crop;
+        if (!captured.work.take(area(crop))) {
+            finishTiles(surface, owned, tiles, ticket, capturedAt, captured, true);
+            return;
+        }
         Bitmap target = null;
         try {
             target = Bitmap.createBitmap(crop.width(), crop.height(), Bitmap.Config.ARGB_8888);
@@ -515,7 +529,7 @@ final class PrimaryTurnObserver {
                 } catch (Exception moved) { captured.projectionVerified = false; }
                 PIXELS.execute(() -> {
                     boolean usable = false;
-                    try { usable = match(copy, tile); }
+                    try { usable = match(copy, tile, captured.work); }
                     catch (RuntimeException | OutOfMemoryError ignored) { /* discard sample */ }
                     finally { copy.recycle(); }
                     final boolean valid = usable;
@@ -523,20 +537,12 @@ final class PrimaryTurnObserver {
                         nativeRequests--;
                         captured.ambiguous |= tile.ambiguous;
                         captured.failed |= !valid && !tile.ambiguous;
-                        if (valid && generation == ticket && index + 1 < tiles.size()) {
+                        if (valid && generation == ticket && index + 1 < tiles.size()
+                                && !captured.work.stopped()) {
                             captureTile(surface, owned, tiles, index + 1, ticket, capturedAt, captured);
                             return;
                         }
-                        if (owned) surface.release();
-                        Trial hit = null;
-                        if (valid && generation == ticket) for (Tile done : tiles) {
-                            if (done.match == null) continue;
-                            if (hit != null && !sameMatch(hit, done.match)) {
-                                hit = null; captured.ambiguous = true; break;
-                            }
-                            if (hit == null || done.match.texture.revision > hit.texture.revision) hit = done.match;
-                        }
-                        finish(ticket, capturedAt, hit, captured);
+                        finishTiles(surface, owned, tiles, ticket, capturedAt, captured, valid);
                     });
                 });
             }, MAIN);
@@ -548,29 +554,59 @@ final class PrimaryTurnObserver {
         }
     }
 
+    private void finishTiles(Surface surface, boolean owned, List<Tile> tiles, long ticket,
+                             long capturedAt, ObservedScene captured, boolean valid) {
+        if (owned) surface.release();
+        Trial hit = null;
+        if (valid && generation == ticket) for (Tile done : tiles) {
+            if (done.match == null) continue;
+            if (hit != null && !sameMatch(hit, done.match)) {
+                hit = null; captured.ambiguous = true; break;
+            }
+            if (hit == null || done.match.texture.revision > hit.texture.revision) hit = done.match;
+        }
+        // Unvisited trials retain UNKNOWN too. One strict positive can settle other
+        // revisions of that same identity, but never an unresolved competing source/turn.
+        for (Tile done : tiles) for (Trial trial : done.trials)
+            if (trial.result == StockTurnPixelMatcher.Result.UNKNOWN
+                    && (hit == null || !sameMatch(hit, trial)
+                    || !hit.turn.action.equals(trial.turn.action))) captured.incomplete = true;
+        finish(ticket, capturedAt, hit, captured);
+    }
+
     private void cancelTimeout() {
         if (timeout != null) MAIN.removeCallbacks(timeout);
         timeout = null;
     }
 
-    private boolean match(Bitmap bitmap, Tile tile) {
+    private boolean match(Bitmap bitmap, Tile tile, StockTurnPixelMatcher.WorkBudget work) {
         Rect crop = tile.crop;
         int w = bitmap.getWidth(), h = bitmap.getHeight();
+        if (!work.take((long)w * h)) return true;
         int[] pixels = new int[w*h];
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h);
         Trial hit = null;
         for (Trial t : tile.trials) {
+            if (work.stopped()) break;
             StockTurnPixelMatcher.Pattern pattern = patterns.get(t.texture);
             if (pattern == null && !patterns.containsKey(t.texture)) {
                 Bitmap original = t.texture.bitmap;
                 int tw = original.getWidth(), th = original.getHeight();
                 if ((long)tw * th > MAX_PIXELS) continue;
+                if (!work.take((long)tw * th)) break;
                 int[] rgba = new int[tw*th];
                 original.getPixels(rgba, 0, tw, 0, 0, tw, th);
-                pattern = StockTurnPixelMatcher.prepare(rgba, tw, th);
+                StockTurnPixelMatcher.Preparation prepared = StockTurnPixelMatcher.prepare(rgba, tw, th, work);
+                if (!prepared.complete) break;
+                pattern = prepared.pattern;
                 patterns.put(t.texture, pattern);
             }
-            if (pattern == null || !matchesMotion(pattern, pixels, w, h, t, crop)) continue;
+            // Completed preparation excludes textures that cannot identify a sign
+            // under the existing opaque/detail contract. Interrupted preparation
+            // above stays UNKNOWN and is never cached as this known exclusion.
+            if (pattern == null) { t.result = StockTurnPixelMatcher.Result.MISMATCH; continue; }
+            t.result = matchesMotion(pattern, pixels, w, h, t, crop, work);
+            if (t.result != StockTurnPixelMatcher.Result.MATCH) continue;
             if (hit != null && !sameMatch(hit, t)) {
                 tile.ambiguous = true;
                 return false;
@@ -581,17 +617,24 @@ final class PrimaryTurnObserver {
         return true;
     }
 
-    private static boolean matchesMotion(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
-            int w, int h, Trial trial, Rect crop) {
-        if (Math.abs(trial.dx) > MAX_CAPTURE_MOTION || Math.abs(trial.dy) > MAX_CAPTURE_MOTION) return false;
-        if (matchesSweep(pattern, pixels, w, h, trial, crop, trial.dx, trial.dy)) return true;
-        trial.matchedPreceding = (trial.precedingDx != 0 || trial.precedingDy != 0)
-                && matchesSweep(pattern, pixels, w, h, trial, crop, trial.precedingDx, trial.precedingDy);
-        return trial.matchedPreceding;
+    private static StockTurnPixelMatcher.Result matchesMotion(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
+            int w, int h, Trial trial, Rect crop, StockTurnPixelMatcher.WorkBudget work) {
+        if (Math.abs(trial.dx) > MAX_CAPTURE_MOTION || Math.abs(trial.dy) > MAX_CAPTURE_MOTION)
+            return StockTurnPixelMatcher.Result.UNKNOWN;
+        StockTurnPixelMatcher.Result result = matchesSweep(pattern, pixels, w, h, trial, crop, trial.dx, trial.dy, work);
+        if (result == StockTurnPixelMatcher.Result.MATCH) return result;
+        if (trial.precedingDx != 0 || trial.precedingDy != 0) {
+            StockTurnPixelMatcher.Result preceding = matchesSweep(pattern, pixels, w, h, trial, crop,
+                    trial.precedingDx, trial.precedingDy, work);
+            trial.matchedPreceding = preceding == StockTurnPixelMatcher.Result.MATCH;
+            if (trial.matchedPreceding) return preceding;
+            if (preceding == StockTurnPixelMatcher.Result.UNKNOWN) result = preceding;
+        }
+        return result;
     }
 
-    private static boolean matchesSweep(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
-            int w, int h, Trial trial, Rect crop, int dx, int dy) {
+    private static StockTurnPixelMatcher.Result matchesSweep(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
+            int w, int h, Trial trial, Rect crop, int dx, int dy, StockTurnPixelMatcher.WorkBudget work) {
         int minX = Math.min(0, dx), maxX = Math.max(0, dx);
         int minY = Math.min(0, dy), maxY = Math.max(0, dy);
         // At most two measured segments, never a full +/-24px search. Every competing
@@ -599,15 +642,19 @@ final class PrimaryTurnObserver {
         // The matcher tests integer shifts -1/0/+1 and positive bilinear phases.
         // Their asymmetric coverage leaves fractional holes between four-pixel
         // steps. Three-pixel steps overlap without expanding the measured sweep.
+        boolean incomplete = false;
         for (int y = minY; ; y = Math.min(y + 3, maxY)) {
             for (int x = minX; ; x = Math.min(x + 3, maxX)) {
-                if (StockTurnPixelMatcher.matches(pattern, pixels, w, h,
-                        trial.bounds.left - crop.left + x, trial.bounds.top - crop.top + y)) return true;
+                StockTurnPixelMatcher.Result result = StockTurnPixelMatcher.match(pattern, pixels, w, h,
+                        trial.bounds.left - crop.left + x, trial.bounds.top - crop.top + y, work);
+                if (result == StockTurnPixelMatcher.Result.MATCH) return result;
+                incomplete |= result == StockTurnPixelMatcher.Result.UNKNOWN;
+                if (work.stopped()) return StockTurnPixelMatcher.Result.UNKNOWN;
                 if (x == maxX) break;
             }
             if (y == maxY) break;
         }
-        return false;
+        return incomplete ? StockTurnPixelMatcher.Result.UNKNOWN : StockTurnPixelMatcher.Result.MISMATCH;
     }
 
     private void finish(long ticket, long at, Trial hit, ObservedScene captured) {
@@ -633,14 +680,15 @@ final class PrimaryTurnObserver {
                 && bindingStillCurrent();
         if (!retainDuringTransition) discard("confirmation_no_longer_current");
         if (captureCurrent && captured.ambiguous) discard("ambiguous_pixels");
-        if (hit != null && !captured.failed && !captured.ambiguous && SystemClock.elapsedRealtime() - at <= CAPTURE_MS
+        if (hit != null && !captured.failed && !captured.ambiguous && !captured.incomplete
+                && SystemClock.elapsedRealtime() - at <= CAPTURE_MS
                 && primaryView.isShown() && primaryView.isAttachedToWindow() && !secure(primaryView)
                 && captureCurrent) {
             scene = captured;
             if (latest == null) transition("shown; revision=" + hit.texture.revision);
             latest = new PrimaryTurnSample(hit.turn, hit.texture, at, epoch);
             consecutiveMisses = 0;
-        } else if (latest != null && captureCurrent && !captured.failed && !captured.ambiguous
+        } else if (latest != null && captureCurrent && !captured.failed && !captured.ambiguous && !captured.incomplete
                 && !captured.revisionsChanged
                 && SystemClock.elapsedRealtime() - at <= CAPTURE_MS && ++consecutiveMisses >= 2) {
             discard("two_confirmed_absences");
@@ -658,6 +706,7 @@ final class PrimaryTurnObserver {
         long now = SystemClock.elapsedRealtime();
         String outcome = !current ? "projection_changed" : captured.failed ? "copy_or_match_failed"
                 : captured.ambiguous ? "ambiguous" : now - at > CAPTURE_MS ? "capture_expired"
+                : captured.incomplete ? "match_incomplete"
                 : hit != null ? hit.matchedPreceding ? "matched_preceding" : "matched"
                 : captured.revisionsChanged ? "revision_changed" : "pixel_mismatch";
         proofSamples++;
@@ -674,6 +723,8 @@ final class PrimaryTurnObserver {
                 + "; unavailable=" + proofUnavailable + "; trials=" + captured.trialCount
                 + "; preceding_trials=" + captured.precedingTrials + "; crop_pixels=" + captured.cropPixels
                 + "; historical_trials=" + captured.historicalTrials
+                + "; match_work=" + (captured.work == null ? 0 : captured.work.used())
+                + "; match_budget=" + MAX_CAPTURE_WORK
                 + "; history_budget_fallback=" + captured.historyBudgetFallback
                 + "; matched_history=" + (hit != null && !captured.textures.contains(hit.texture))
                 + "; viewport=" + captured.width + "x" + captured.height

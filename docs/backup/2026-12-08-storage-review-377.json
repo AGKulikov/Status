@@ -1,0 +1,79 @@
+{
+  "review_date": "2026-12-08",
+  "base_commit": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "contract": "docs/backup/FULL_BACKUP_CONTRACT_RU.md",
+  "contract_sha256": "cbbaa5c2706e15107c3134003b6a8037a649f1d38e759d4a13b39a4a509064ff",
+  "procedure": "Explicit minimal diff and unchanged-defaults review, independent production/test replay, then exact one-owner fingerprint update; no global refresh or scanner relaxation.",
+  "owners_total": 101,
+  "owners_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "previous_sha256": "2ab2800edfd32732ccb1c98cc101ed50704fb94882e80b1494e0006c1a77cb0b",
+      "reviewed_sha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207",
+      "access_kinds": [
+        "files"
+      ]
+    }
+  ],
+  "unchanged_other_owners": 100,
+  "added_owners": [],
+  "removed_owners": [],
+  "access_kind_changes": [],
+  "rationale": "Only cross-version target ceiling409 to410 and two comments change. BackupStorage still passes BuildConfig.VERSION_CODE. Validation occurs before staged XML materialization; declared old effective defaults are merged with explicit/unknown values taking precedence. Same410 does not create absent XML;334/411 and source/schema mismatch reject without XML mutation. Existing test bytes are preserved.",
+  "defaults_compatibility_ceiling": {
+    "previous": 208021409,
+    "current": 208021410,
+    "minimum_source": 208021335,
+    "maximum_migrated_source": 208021409,
+    "same_version_noop": 208021410
+  },
+  "persistent_keys_effective_defaults_payload_schema_roots_resources_adapters_changed": false,
+  "migration_regression": {
+    "baseline": {
+      "exitCode": 1,
+      "expectedFailure": true,
+      "message": "Exception in thread \"main\" java.io.IOException: Для этой версии копии ещё нет миграции; рабочие данные не изменены"
+    },
+    "current": {
+      "exitCode": 0,
+      "output": "PASS: actual new377 test body; 75 source versions335..409, same410, reject334/411/schema mismatch; explicit/effective/unknown values and rejected bytes preserved"
+    },
+    "sourceSha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207",
+    "testSha256": "43eda93b2fccdb1fc0f28f85cfa9fa7faf9070795cf8387ad725d82b668b6715",
+    "harnessSha256": "796b560a8e59978a1de3bb2477db30215795413523148ddeb5b67c7de9073bed",
+    "historicalTestMethodsByteIdentical": true,
+    "limits": "Portable actual production methods and exact new test body; full Robolectric/Android CI and FIELD remain separate gates."
+  },
+  "independent_review": {
+    "status": "PASS",
+    "reviewer": "release376_review",
+    "actual_production_recompiled": true,
+    "baseline409_expected_fail": true,
+    "current410_pass": true,
+    "historical_tests_byte_identical": true
+  },
+  "limitations": [
+    "Portable replay does not replace the full Android CI migration case.",
+    "Source inventory is a change tripwire, not runtime archive completeness.",
+    "Physical backup/restore, power-loss and KX11 acceptance remain OPEN."
+  ],
+  "checks": {
+    "inventory": {
+      "exit_code": 0,
+      "owners": 101
+    },
+    "inventory_tests": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backup_core_python": {
+      "tests": 1,
+      "duration_seconds": 2.633,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  }
+}

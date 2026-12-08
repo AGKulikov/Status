@@ -1,0 +1,167 @@
+{
+  "status": "LOCAL_RELEASE_PREPARATION_PASS",
+  "sourceBase": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "prerecord": "S343@724a2f9c8a0ad01b / docs/tasks/2026-12-08-card-377.md",
+  "newReleaseToolingFiles": 10,
+  "modifiedOwnedFiles": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "sha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207"
+    },
+    {
+      "path": "app/src/test/java/dezz/status/widget/backup/BackupDefaultsMigrationTest.java",
+      "sha256": "43eda93b2fccdb1fc0f28f85cfa9fa7faf9070795cf8387ad725d82b668b6715"
+    },
+    {
+      "path": "build.gradle",
+      "sha256": "387ba9126d51f8cb5c3d9080e03cecc18bde93062c5e6a7aeb1b0c550f31c4f1"
+    },
+    {
+      "path": "docs/backup/2026-12-08-storage-review-377.json",
+      "sha256": "99d5904b669a2dfe9a438ecb406a51fa7c3b16d939536255b8a331114c3bee82"
+    },
+    {
+      "path": "docs/backup/storage-inventory.json",
+      "sha256": "09094c561ed6a27a9c4b67757e547afcb76b974d726cf479c5dbe193f6b1ae4e"
+    },
+    {
+      "path": "tools/navigation_startup_candidate.py",
+      "sha256": "d310c4e3ec150241e3a630509c87e8c0e613fea06fa8dd2a4a1cc7c7634886b8"
+    },
+    {
+      "path": "tools/release377/README.md",
+      "sha256": "2f0b342558043851660c741752bc928841ae07154af38ff290764075d6e9c786"
+    },
+    {
+      "path": "tools/release377/independent_apk_review.py",
+      "sha256": "c4d8424ae0f1bb756a44683726486379203a989e409b600b91a76ee1a22ebed7"
+    },
+    {
+      "path": "tools/release377/inputs.json",
+      "sha256": "b040f74d8b7f2acf3c20bf81b5bd2a56ca304cd1e69f0821df6ab70b93d6c57f"
+    },
+    {
+      "path": "tools/release377/prepare_orchestration.py",
+      "sha256": "bd62ccb74c0c9e42f38941151c6a77e46946a3cd1e25727c5d51e3000b53c458"
+    },
+    {
+      "path": "tools/release377/sign_release.py",
+      "sha256": "83c74a631cb59a540ac03be9648d047184d94496f3f4a161ca19efa3e064c5ea"
+    },
+    {
+      "path": "tools/release377/template/.github/scripts/read_back_public_351.py",
+      "sha256": "0e8c050ba205e05ab43cf2474c645f1dbf240317b221ae6c64fc429cb0879f7b"
+    },
+    {
+      "path": "tools/release377/template/.github/scripts/test_release_summary_377.py",
+      "sha256": "35ece59721a5e6cf5bde894454af8e0093eb861a72e02800358a958fad02c387"
+    },
+    {
+      "path": "tools/release377/template/.github/scripts/verify_release_summary_377.py",
+      "sha256": "40fc6520603343bdc548314ccf90259402c76eba4df94856e8eb6fa62c75a20a"
+    },
+    {
+      "path": "tools/release377/template/.github/workflows/build-natro-3.7.7.yml",
+      "sha256": "e41a811d2aa826de7d19450d75cdb079a06f4044ff6a4132cc64f880ac896689"
+    },
+    {
+      "path": "tools/release377/template/.github/workflows/publish-natro-3.7.7.yml",
+      "sha256": "e9c8f67f02fd5b8b5378b7a4e5fb6a03c5f46d0eec70af9ff0efbc85ffc89029"
+    },
+    {
+      "path": "tools/tests/test_navigation_startup_candidate.py",
+      "sha256": "7e5577d6feccb709bc0c09f1238f2d2539120a46524d0a86a2655d1e7f0f3f2b"
+    }
+  ],
+  "versions": {
+    "natro": [
+      "3.7.7",
+      208021410
+    ],
+    "navigator": [
+      "30.3.0 Natro 3.7.7",
+      739564654
+    ],
+    "musicChanged": false,
+    "helperChanged": false
+  },
+  "pins": {
+    "version": "3.7.7",
+    "natroVersionCode": 208021410,
+    "navigatorVersionCode": 739564654,
+    "previousNatro": {
+      "filename": "Natro-3.7.6-signed.apk",
+      "sha256": "fc29a2433f38bc70af9cfc4718d2c09580238acd88d38f1ab0027d092b13d8c5"
+    },
+    "previousNavigator": {
+      "filename": "Navigator-30.3.0-Natro-3.7.6-signed.apk",
+      "sha256": "5a9bcb9cc0b69fd086504df5a9e1898370e29c8a29dde8ef81af2fd7246f543f"
+    },
+    "navigatorPackagingBaseline": {
+      "filename": "Navigator-30.3.0-Natro-3.5.8-signed.apk",
+      "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+    },
+    "stableSignerSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+    "androidBuildTools": "36.0.0",
+    "androidPlatform": 36,
+    "javaVersion": 21,
+    "baselineOrchestration": "5180779e5ee6609b86254d9365cbd2b3fe476319",
+    "musicChanged": false,
+    "helperChanged": false
+  },
+  "checks": {
+    "packaging_and_release_version": {
+      "tests": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "summary": {
+      "valid_pair": "PASS",
+      "rejected_evidence_mutations": 29,
+      "rejected_summary_mutations": 6
+    },
+    "structure": {
+      "status": "PASS",
+      "workflowYamls": 2,
+      "bashBlocks": 11,
+      "historicalReadbackMappingsPreserved": 26,
+      "historicalAndroidTestBytesPreserved": true,
+      "newPortableBodyMatchesAndroidTest": true,
+      "unchangedProductionDefaultsAndIdentityGenerators": {
+        "app/src/main/java/dezz/status/widget/Preferences.java": "e4fd431e95509152b2be99a2371b85972e3e9bb69f02a358e323421e9da9f000",
+        "app/src/main/java/dezz/status/widget/PortableBackupDefaults.java": "98b5510fbc5190856711875da8dbaf5f29861b75c3229a91982a429943b72005",
+        "app/build.gradle": "e5597db614679268d57a33b67901419ed50845ba0ce687f25b2a11c34e6d6f37",
+        "tools/build_navigation_patch_dex.sh": "b33a5435a4f65e933f96a9a1b4c5d4fff7405c72d7d1848fe782250e612bd356"
+      },
+      "previousReleaseToolingUnchanged": true
+    },
+    "migration": {
+      "baseline": {
+        "exitCode": 1,
+        "expectedFailure": true,
+        "message": "Exception in thread \"main\" java.io.IOException: Для этой версии копии ещё нет миграции; рабочие данные не изменены"
+      },
+      "current": {
+        "exitCode": 0,
+        "output": "PASS: actual new377 test body; 75 source versions335..409, same410, reject334/411/schema mismatch; explicit/effective/unknown values and rejected bytes preserved"
+      },
+      "sourceSha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207",
+      "testSha256": "43eda93b2fccdb1fc0f28f85cfa9fa7faf9070795cf8387ad725d82b668b6715",
+      "harnessSha256": "796b560a8e59978a1de3bb2477db30215795413523148ddeb5b67c7de9073bed",
+      "historicalTestMethodsByteIdentical": true,
+      "limits": "Portable actual production methods and exact new test body; full Robolectric/Android CI and FIELD remain separate gates."
+    },
+    "backup_inventory_owners": 101,
+    "backup_inventory_tests": 6,
+    "backup_core_test": 1
+  },
+  "independentReleaseAndMigrationReview": "PASS by release376_review; repeated counts are confirmations, not additional coverage",
+  "orchestrationCheckout": "orchestration377",
+  "orchestrationBaseline": "5180779e5ee6609b86254d9365cbd2b3fe476319",
+  "orchestrationClean": true,
+  "ciTriggered": false,
+  "limits": "Card runtime review belongs to matcher/observer owners. Exact-source full CI, new signed APKs, publication and FIELD377 remain separate gates. SDK376 is a local reference tool copy; signing377 requires its own verified CI SDK.",
+  "original_report_sha256": "2e13dc4b79eba9bea0b0bfe3594c4c87e08ab72b07a922cc53f51fad41a0209d",
+  "path_sanitization": "Only transient absolute workspace prefix removed; evidence otherwise preserved."
+}

@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "scope": "Packaged independent oracle runner replay from checked-in recipe; local only, not additional CI coverage",
+  "command": "python docs/releases/3.7.7/independent-oracle/run_independent_oracle.py --source-checkout .",
+  "exit_code": 0,
+  "cases": 1200,
+  "match": 622,
+  "mismatch": 548,
+  "unknown": 30,
+  "wrong_proof": 0,
+  "budget_excess": 0,
+  "source_sha256": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+  "runner_sha256": "19ee6abe1fd68b6862c1626ced6fb6aadc06cff453638de399ab29d0136c9767",
+  "output_sha256": "8fa9a895b91e2d40a1148bbe17e8903cac300e97c27354b6a3314e9e6fc2f185"
+}

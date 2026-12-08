@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f5277103522e92256fe7ef83b2ff4181422b0e40ed47e4f9487161b7922c1143",
+  "ledger_sha256": "db79d7e64b88f852434089bfdd26832f93af0548f2e3979f2dbb9e4793508202",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5268,9 +5268,19 @@
     {
       "key": "S342",
       "start": 8050,
-      "end": 8105,
+      "end": 8107,
       "level": 2,
       "title": "08.12.2026 — 3.7.6: exact-source CI/APK и отдельный CARD research",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S343",
+      "start": 8108,
+      "end": 8166,
+      "level": 2,
+      "title": "08.12.2026 — CARD: продолжить до production исправления, кандидат3.7.7",
       "parents": [
         "S000"
       ]

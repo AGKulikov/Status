@@ -1,0 +1,9 @@
+{
+  "tests": 542,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "durationSeconds": 168.079,
+  "logSha256": "fe2a5c5895b8b33c67f6086069143b05f94a13968d2b0ce3808cb0f68871b937",
+  "scope": "Full local Python suite with real Java21 compiler, JSON dependency and historical workflow fixtures; Android CI separate"
+}

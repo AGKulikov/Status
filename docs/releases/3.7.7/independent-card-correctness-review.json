@@ -1,0 +1,50 @@
+{
+  "status": "PASS",
+  "scope": "Final exact-source independent matcher and observer correctness review; no runtime edits by reviewer.",
+  "sourceBase": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "requirements": "docs/tasks/2026-12-08-card-377.md / S343 prerecord; unchanged strict/resource/route/identity/FIELD constraints",
+  "files": {
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "cbbaa1c0baf6a711059ecfa8a3a5f1f97d1d8419779ff589b75052ad9d07fc15",
+    "tools/tests/test_primary_turn_observer.py": "58a50e93c71f5bb94010dd2ef9125dd9e967c40eceb9f2d54e32b39b239b9da5",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "tools/tests/test_stock_turn_pixel_matcher_budget.py": "310c1c95d391e67ec482671bc8ae8fb8fa23a13be85ea98e5aea300c975dc28c"
+  },
+  "matcherReview": {
+    "status": "PASS",
+    "path": "release377/matcher/independent-correctness-review.json",
+    "sha256": "835f8ef0d9fd23df58c3ce32ff7ff33de284ec0b2a355653672a30b8fd38287f",
+    "focusedTests": 10,
+    "independentOracleCases": 1200,
+    "wrongProofs": 0,
+    "budgetExcesses": 0
+  },
+  "observerReview": {
+    "status": "PASS",
+    "method": "Independent final production diff and test review; owner replay evidence inspected. Root explicitly deferred redundant replay to the full Python run after performance measurement.",
+    "ownerTests": 9,
+    "ownerLog": "release377/observer/observer-final.log",
+    "ownerLogSha256": "412e6edd705132e23473b88bfbcbda641cc0449cee100ab2e01d01825b9f5600",
+    "checks": [
+      "UNKNOWN defaults persist through unvisited trials, sweeps and competing tiles; only an exhaustive complete failure becomes MISMATCH.",
+      "A positive plus unresolved different source, position or action cannot claim uniqueness; only another revision of the same source/position/action is exempt.",
+      "Completed unidentifiable preparation retains the existing exclusion; interrupted preparation remains UNKNOWN and is not cached as permanent null.",
+      "UNKNOWN never increments two_confirmed_absences and never replaces or renews PrimaryTurnSample.sampledAt. Prior proof still expires at1500ms and loses binding immediately.",
+      "Route/window generation cancellation is volatile to the worker; shared capture budget and900ms deadline do not restart across trials/tiles. Final ticket and current scene guards still apply.",
+      "Surface/Bitmap release and nativeRequests completion paths remain balanced; stale callbacks cannot publish old proof.",
+      "Matcher result remains a card proof, not a condition for live map rendering. Diagnostics contain bounded outcome/work counts, no raw pixels or geography."
+    ]
+  },
+  "resolvedFinding": {
+    "description": "The new UNKNOWN same-identity exemption initially reused sameMatch without action equality, although maneuverIdentity contains action and provider turns do not guarantee action uniqueness at one position.",
+    "resolution": "Added action equality only to the UNKNOWN exemption, with unknown_different_action regression; historical aggregation of completed MATCH values unchanged.",
+    "status": "CLOSED_IN_FINAL_HASH"
+  },
+  "limits": [
+    "Full observer CPU/starvation/allocation measurements belong to the separate performance reviewer; this report does not accept performance.",
+    "Owner observer9 tests and independent matcher10/corpus1200 are distinct local scopes, not additive to future full CI.",
+    "Root full Python and exact-source Android CI, signed APK and public release checks remain separate gates.",
+    "Synthetic rank5 proof does not establish causality of the prior FIELD25s gap or prove physical card continuity/KX11 CPU/restore."
+  ],
+  "original_report_sha256": "90ccc43260cdd9541aad7e6daa52401beaa9a5479c61cb131ce2f19bde4e5c81",
+  "path_sanitization": "Only transient absolute workspace prefix removed; evidence otherwise preserved."
+}

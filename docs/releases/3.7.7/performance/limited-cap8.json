@@ -1,0 +1,63 @@
+{
+  "base": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "variant": "current",
+  "sourceHashes": {
+    "PrimaryTurnObserver": "53c4c762bfc97eef38bc9aadb20e2f1cf7eaef445a817b1d4fea70a08ea6b937",
+    "PrimaryTurnSample": "9c5537464c3a27db1f875fd0465d13e5bfb3d0443b266b1c6ec4ad51e1c6395f",
+    "StockTurnPixelMatcher": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "fixtureSourceHash": "e944d319cbb15df840559aff6bf5896ef9fdb59b09e90936760c41a784afb398",
+  "fixtureHashes": {
+    "android/os/Looper.java": "2bd12762d7da7967dac34f9704b362ba062d616799f66d31b444450b712bfb2f",
+    "android/os/SystemClock.java": "f494734a92184ea44137f9caed206140aca36647bccd44734acf6b6cd17535a2",
+    "android/os/Handler.java": "ecb5acceffaa6d84030ddf08511f8286314b8a2087b4e8aeff5a8d029285344b",
+    "android/graphics/PointF.java": "d12c942cf8960239662a9b077e73fca90ea6a06950af976acd69e43db9029d04",
+    "android/graphics/Rect.java": "27b44000b6145d0c7f2d4daaf1afeea26a37bb3d9be82e45d0f94236fd61d887",
+    "android/graphics/Bitmap.java": "f95e10bb935c645a769353d61cce877cb864f07f747205552cab78e6e2e99074",
+    "android/graphics/Matrix.java": "3934ee9d7b312874928459092ad9d8b5eea62dfb1d8442dd423fedd77bcce1dc",
+    "android/graphics/SurfaceTexture.java": "c57bb1d2a63419d36d12e1d3e5c3e3f6a39afd9ae460e88f7149c4f6cc19871e",
+    "android/content/Context.java": "5d1b5df56651554f74dfe807a5f3efeff4caa4df385f4f3ba878de2f7ff9d324",
+    "android/content/ContextWrapper.java": "58fc976abf241d6a512069aaa6324cf57e19f66653babf3a102a647041efc1e4",
+    "android/view/WindowManager.java": "70fa04cfb8ef53accbb78d76593ffa836785e1907a4cbd90d31911d4f554d783",
+    "android/view/Window.java": "a37b91f4584798f1661549d15a1cce487d0e7770bcf239dd359c3b416277afe2",
+    "android/app/Activity.java": "73eb7f9ddba65e788d9a40e7f00a2a8d394c0a4c80c69f9afaa5194d342aab0c",
+    "android/view/Surface.java": "5f5327ad5b69ac8bed0af66b949143085a87c80fe5f4b0f018cd577db74ddb27",
+    "android/view/View.java": "2e40907dab84e7bda9355679b759e55b98a47751ed3e651677a086da03380ce8",
+    "android/view/ViewGroup.java": "d763bee91fa9714f140cbca348399eef3106ff43229a47c2d204cac666cc7cab",
+    "android/view/SurfaceHolder.java": "45ab1c2f7f4da4633cadb64396dda4a2d2a0226276c60e257809c1c16baed473",
+    "android/view/SurfaceView.java": "747796d5fef6e99f54c555dd07c5be1c9364cc8aed863b94d2a96c24365baca0",
+    "android/view/TextureView.java": "c2bebbad08ee2bb6b670ac674cd72037bfe1d7a7365315c80a8c2b6bc9533d99",
+    "com/yandex/runtime/view/PlatformGLSurfaceView.java": "02bb5609069dd8647e18aeaf098cde022c9ea5568bfeac5103ffc6c513e145e1",
+    "com/yandex/runtime/view/PlatformGLSurfaceViewBelowApi34Workaround.java": "7ffbe1d9b62d23338bb3497f2fd25cad0c9109d7e3f9c8994d4e4a96de90776e",
+    "com/yandex/runtime/view/PlatformVulkanSurfaceView.java": "0070539507b7ef8ee8c1461c4994fdfc4a8cfdb0da029693dc2f927742013025",
+    "com/yandex/runtime/view/PlatformGLTextureView.java": "090a9a73489c9be73bcb12916283cb0b1b270f3bcafa3c44e833ffad4c55cc7c",
+    "android/view/PixelCopy.java": "6f4eba524738e9872dab4db74df306f6889e72472c9c58b10a7a460b8757711f",
+    "android/util/Log.java": "30270ca207a09008fcc748dab6e3c17b3c4ad8f65936b42d6b20b4fbde73101a",
+    "ru/natro/navigation/NavigationBridgeClient.java": "1049ace142470427b9dd4ecfd2debd6223906d88e3a76425b6cd6c392272cb18",
+    "com/yandex/mapkit/geometry/Point.java": "0594e5e0821d156b1d33ce3ec625b0e425e42caabb15afa474c1b89c53e1b07b",
+    "ru/natro/navigation/NavigatorStatePublisher.java": "14eb08969a2aa0864ff3d523bf5b063d4497e7f7ae1bb9e420257f7030730d9a",
+    "ru/natro/navigation/StockTurnTextures.java": "11054962cf17992e5f90182c5f01f6e4a4f90af70fd181b579459881a5e30eb6",
+    "ru/natro/navigation/PrimaryTurnReplay.java": "67166bfbf526edd0904d15a767359c6f15dc883f4e9fd64a3f3ff281ae56bb4f"
+  },
+  "probeHash": "cba083cd0a1bdd54b3b256693c9ae2badb591b6e57a473716e496237098f6294",
+  "warmup": 1,
+  "realClock": false,
+  "experimentalCapMultiplier": 8,
+  "results": [
+    {
+      "mode": "twosegment64",
+      "iterations": 3,
+      "matches": 0,
+      "retained": 3,
+      "workerCpuMs": 115.609235,
+      "workerAllocatedBytes": 2236080,
+      "p50Ms": 57.977762,
+      "maxMs": 73.71132,
+      "workUsed": 4194304,
+      "trialCount": 64,
+      "historicalTrials": 0,
+      "diagnostics": "turn-source previous confirmation retained"
+    }
+  ]
+}

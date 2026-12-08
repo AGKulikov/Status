@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "scope": "Source and local JVM tests only; actual KX11 capture causality and field CPU remain OPEN.",
+  "base": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "baseline_source_sha256": "b2f0a412bf1460ac0a273557262c0818a06064675421c92329eed1ed53cabb76",
+  "files": {
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "tools/tests/test_stock_turn_pixel_matcher.py": "85d2937320de71119afc96018c9e186d0646ff68abc2b14328598e7e41d08ba6",
+    "tools/tests/test_stock_turn_pixel_matcher_budget.py": "310c1c95d391e67ec482671bc8ae8fb8fa23a13be85ea98e5aea300c975dc28c"
+  },
+  "baseline_red": {
+    "fixture": "fully opaque64x32 horizontal bands with unsampled three-pixel feature; complete clamped bilinear capture fx3/fy1; exactly one strict match among225; four earlier rank ties fail",
+    "assertion": "rank-five exact valid phase must be accepted",
+    "exit_code": 1,
+    "old_actual_method_result": false,
+    "expected": true,
+    "harness_sha256": "40a8ad4728b94550712bd2ca6afea2204ab931386b5e05ea7b5efe3f358344c8"
+  },
+  "focused_tests": {
+    "command": [
+      "python",
+      "-m",
+      "unittest",
+      "tools.tests.test_stock_turn_pixel_matcher",
+      "tools.tests.test_stock_turn_pixel_matcher_budget",
+      "-v"
+    ],
+    "exit_code": 0,
+    "python_tests": 10,
+    "unchanged_existing_tests": 1,
+    "new_tests": 9,
+    "all_phases_and_shifts": 225,
+    "deterministic_oracle_cases": 200,
+    "oracle_positive": 103,
+    "oracle_negative": 97,
+    "oracle_unknown": 0,
+    "existing_glyph_assertions": "unchanged"
+  },
+  "controls": [
+    "rank-five positive and corrupted negative",
+    "all25 quarter phases at all9 shifts",
+    "bounds and overflow and sample alpha",
+    "preparation cancellation/budget cannot become cached invalidity; immutable completed pattern",
+    "shared budget cap and exact finish; no next-call reset",
+    "cancellation/deadline checks at start/ranking/strict/final; throwing stop signal",
+    "sparse source counts nonopaque scan positions",
+    "at least100 surviving tied candidates; late single-pixel invalidity exhausts exactly4A and returnsUNKNOWN with shared budget unlimited; early common witness resolvesMISMATCH"
+  ],
+  "bounds": {
+    "per_call_strict_plus_witness": "<=4*(w-1)*(h-1), counts nonopaque visited source positions",
+    "candidate_count_max": 225,
+    "ranking_units_max": 10125,
+    "selection_and_pruning_bookkeeping_units_max": 101250,
+    "all_match_work_units_max": "111375 + 4*(w-1)*(h-1), additionally limited by capture WorkBudget",
+    "preparation_units_max": "2*(w-1)*(h-1)+w*h, source bitmap getPixels charged separately by observer",
+    "scalar_cancellation_polling_max_units": 256,
+    "candidate_array_allocation": "lazy, first surviving probe only; capacity225",
+    "unit_semantics": "bounded pixel-position/probe/bookkeeping operations, not a claimed CPU-time equivalence"
+  },
+  "semantics": [
+    "MATCH requires unchanged complete strict predicate",
+    "MISMATCH only after all eligible alignments rejected",
+    "unknown/unobservable/cancelled/budget exhaustion returnsUNKNOWN",
+    "same-texture phase search is existential; observer owns cross-trial uniqueness and confirmed absence",
+    "pixelError, opacity, detail criterion and geometric guards retained"
+  ],
+  "reading_scope": [
+    "repository AGENTS and selective CURRENT requirements",
+    "3.7.7 prerecord and S343 decision",
+    "CARD matcher/proof/boundedCPU selected rows, not full historical compliance audit",
+    "immutable376 matcher research and capture review",
+    "actual matcher and previous glyph tests"
+  ],
+  "open_gates": [
+    "independent correctness review",
+    "independent full observer perf/allocation/cancellation review",
+    "full CI/source freeze/APK/publish owned by root",
+    "FIELD card behavior and KX11 CPU",
+    "relationship between proven synthetic defect and original field gap remains unproved"
+  ]
+}

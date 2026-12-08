@@ -1,0 +1,23 @@
+{
+  "base": "fd2be23bd6ebc1c08b542c2157f5a785092a6a91",
+  "reviewDate": "2026-12-08",
+  "productionSourceHashes": {
+    "PrimaryTurnObserver": "cbbaa1c0baf6a711059ecfa8a3a5f1f97d1d8419779ff589b75052ad9d07fc15",
+    "PrimaryTurnSample": "9c5537464c3a27db1f875fd0465d13e5bfb3d0443b266b1c6ec4ad51e1c6395f",
+    "StockTurnPixelMatcher": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "benchmarkHashMatchesMeasured": true,
+  "files": {
+    "ObserverBench.java": "cba083cd0a1bdd54b3b256693c9ae2badb591b6e57a473716e496237098f6294",
+    "README.md": "4b6c332afd95f9424827b00b69ab9863966bd5c4b05c616a8fbb503de5b63bed",
+    "REVIEW.md": "2f49dd0c74eda6cd8a3db61a6a90a7fdca5c5069dade673098497b86be3dae3b",
+    "RealDeadlineProbe.java": "ac9fc718f62bec7dd32d2458ff786eacab57666d622d8e311a61ff545553d449",
+    "baseline_final-results.json": "2e5aeb2ae8d7f4c729bb280dc5dbf3bf221634f9dcde713ab85868324ef8f7e0",
+    "final48-results.json": "514b1c12c5d4ef83b14913ba185fd233d6e5256038e603e21f163c0e00e2063c",
+    "limited-cap12.json": "8e5cf8c0ab54d84d8c05879e51e47324d13127a1bea2fca2aedec58ff7ace317",
+    "limited-cap8.json": "eafca6a3e54a53eadf17cd2ab92523930fc080415613cc85b98c9ea17a27b445",
+    "real-deadline.json": "a59d2daf023a38755f81cf05790290cd00cfcf69f3d8228b73f1e606ecbcfd4e",
+    "run_observer_bench.py": "a7397aa187d572d4ac1249648de360dada8c5aefc6f30dd16826e7ad95794233"
+  }
+}

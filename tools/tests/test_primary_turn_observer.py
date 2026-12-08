@@ -241,7 +241,7 @@ public class PrimaryTurnReplay {
     Bitmap screen;
 
     PrimaryTurnReplay(String mode){
-        if(mode.equals("budget")||mode.equals("far_unique")||mode.equals("large_budget")){window.w=1280;window.h=720;}
+        if(mode.equals("budget")||mode.equals("far_unique")||mode.equals("large_budget")||mode.equals("unknown_other_tile")||mode.startsWith("dual_segment_64")||mode.equals("large_cold_history")){window.w=1280;window.h=720;}
         view.width=window.w;view.height=window.h;screen=new Bitmap(window.w,window.h);
         if(mode.equals("textureView")||mode.equals("texture_buffer_swap")) view.children.add(new PlatformGLTextureView.TextureViewImpl(screen));
         else if(mode.equals("vulkan")) view.children.add(new PlatformVulkanSurfaceView(screen));
@@ -259,6 +259,34 @@ public class PrimaryTurnReplay {
         for(int y=3;y<19;y++)for(int x=3;x<29;x++)
             if(x%6==1||y==7||(v>1 && x>18 && y>14)) b.pixels[y*32+x]=0xfff0f2ea;
         return new StockTurnTextures.Texture(b,v);
+    }
+    // Exact opaque rank-five counterexample: the local feature is absent from
+    // the ranking probes, but remains mandatory in the strict all-pixel check.
+    static StockTurnTextures.Texture fifthRankTexture()throws Exception{
+        int w=64,h=32;Bitmap b=new Bitmap(w,h);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int v=24*(y%8);b.pixels[y*w+x]=0xff000000|(v<<16)|(v<<8)|v;
+        }
+        StockTurnPixelMatcher.Pattern before=StockTurnPixelMatcher.prepare(b.pixels,w,h);
+        java.lang.reflect.Field probes=StockTurnPixelMatcher.Pattern.class.getDeclaredField("probes");probes.setAccessible(true);
+        java.lang.reflect.Field edges=StockTurnPixelMatcher.Pattern.class.getDeclaredField("edges");edges.setAccessible(true);
+        Set<Integer> sampled=new HashSet<>();
+        for(int p:(int[])probes.get(before))sampled.add(p);
+        for(int p:(int[])edges.get(before))sampled.add(p);
+        int hidden=-1;
+        for(int y=2;y<h-3&&hidden<0;y++)for(int x=2;x<w-2;x++){
+            if(y%8>4)continue;
+            boolean safe=true;
+            for(int yy=y-1;yy<=y+2;yy++)for(int xx=x-1;xx<=x;xx++)if(sampled.contains(yy*w+xx))safe=false;
+            if(safe){hidden=y*w+x;break;}
+        }
+        check(hidden>=0,"unsampled local feature exists");
+        for(int i=0;i<3;i++){
+            int v=24*(((hidden+i*w)/w)%8)+80;b.pixels[hidden+i*w]=0xff000000|(v<<16)|(v<<8)|v;
+        }
+        StockTurnPixelMatcher.Pattern after=StockTurnPixelMatcher.prepare(b.pixels,w,h);
+        check(Arrays.equals((int[])probes.get(before),(int[])probes.get(after)),"feature preserves probe ranking");
+        return new StockTurnTextures.Texture(b,3);
     }
     void select(StockTurnTextures.Texture t){StockTurnTextures.byWindow.put(window,Collections.singletonList(t));}
     void paint(RouteTurnFrame t,StockTurnTextures.Texture art){
@@ -305,10 +333,195 @@ public class PrimaryTurnReplay {
         if(f.getBoolean(observer))complete(0);
         else {PixelCopy.Request request=last();if(!request.delivered)request.finish(0);Handler.drain();}
     }
+    Object captured()throws Exception{
+        java.lang.reflect.Field cb=PixelCopy.Request.class.getDeclaredField("callback");cb.setAccessible(true);
+        Object callback=cb.get(last());
+        for(java.lang.reflect.Field f:callback.getClass().getDeclaredFields()){
+            if(f.getType().getSimpleName().equals("ObservedScene")){f.setAccessible(true);return f.get(callback);}
+        }
+        throw new AssertionError("actual PixelCopy closure must own captured scene");
+    }
+    StockTurnPixelMatcher.WorkBudget limitCapture(long units)throws Exception{
+        Object captured=captured();java.lang.reflect.Field f=captured.getClass().getDeclaredField("work");f.setAccessible(true);
+        StockTurnPixelMatcher.WorkBudget original=(StockTurnPixelMatcher.WorkBudget)f.get(captured);
+        StockTurnPixelMatcher.WorkBudget bounded=new StockTurnPixelMatcher.WorkBudget(units,original::stopped);
+        f.set(captured,bounded);return bounded;
+    }
+    Object firstTrial()throws Exception{
+        java.lang.reflect.Field cb=PixelCopy.Request.class.getDeclaredField("callback");cb.setAccessible(true);
+        Object callback=cb.get(last());
+        for(java.lang.reflect.Field f:callback.getClass().getDeclaredFields()){
+            if(f.getType().getSimpleName().equals("Tile")){
+                f.setAccessible(true);Object tile=f.get(callback);
+                java.lang.reflect.Field trials=tile.getClass().getDeclaredField("trials");trials.setAccessible(true);
+                return ((List<?>)trials.get(tile)).get(0);
+            }
+        }
+        throw new AssertionError("actual PixelCopy closure must own tile");
+    }
+    void stopAfterFirstMatch()throws Exception{
+        Object trial=firstTrial();java.lang.reflect.Field result=trial.getClass().getDeclaredField("result");result.setAccessible(true);
+        Object scene=captured();java.lang.reflect.Field f=scene.getClass().getDeclaredField("work");f.setAccessible(true);
+        StockTurnPixelMatcher.WorkBudget original=(StockTurnPixelMatcher.WorkBudget)f.get(scene);
+        f.set(scene,new StockTurnPixelMatcher.WorkBudget(4_194_304L,()->{
+            try{return original.stopped()||result.get(trial)==StockTurnPixelMatcher.Result.MATCH;}
+            catch(IllegalAccessException impossible){throw new AssertionError(impossible);}
+        }));
+    }
+    int misses()throws Exception{
+        java.lang.reflect.Field f=PrimaryTurnObserver.class.getDeclaredField("consecutiveMisses");f.setAccessible(true);
+        return f.getInt(observer);
+    }
+    static StockTurnTextures.Texture blankLike(StockTurnTextures.Texture prior,long revision){
+        StockTurnTextures.Texture blank=new StockTurnTextures.Texture(new Bitmap(prior.bitmap.w,prior.bitmap.h),revision);
+        Arrays.fill(blank.bitmap.pixels,0xff234aca);blank.source=prior.source;
+        return blank;
+    }
     void advance(long millis){SystemClock.now+=millis;Handler.drain();}
     void run(String which)throws Exception {
         paint(second,original);PrimaryTurnSample s;
         switch(which) {
+        case "dual_segment_64":
+        case "dual_segment_64_cold":
+            ArrayList<StockTurnTextures.Texture> allTextures=new ArrayList<>();
+            ArrayList<RouteTurnFrame> allTurns=new ArrayList<>();
+            for(int i=0;i<8;i++){
+                allTurns.add(turn(10+i,40+130*i,40));
+                StockTurnTextures.Texture art=texture(1);
+                for(int y=19;y<22;y++)art.bitmap.pixels[y*32+3+3*i]=0xfff0f2ea;
+                allTextures.add(art);
+            }
+            turns=allTurns;StockTurnTextures.byWindow.put(window,allTextures);
+            RouteTurnFrame lastTurn=turns.get(7);StockTurnTextures.Texture lastArt=allTextures.get(7);
+            Arrays.fill(screen.pixels,0xff040506);paint(lastTurn,lastArt);
+            poll();complete(0);check(poll()!=null,"prime preceding projection with a strict proof");
+            if(which.endsWith("cold")){
+                java.lang.reflect.Field patterns=PrimaryTurnObserver.class.getDeclaredField("patterns");patterns.setAccessible(true);
+                ((Map<?,?>)patterns.get(observer)).clear();
+            }
+            window.dx=window.dy=24;Arrays.fill(screen.pixels,0xff040506);
+            paintFiltered(lastTurn,lastArt,24,24);advance(350);poll();
+            Object dualScene=captured();window.dx=window.dy=48;complete(0);s=poll();
+            check(s!=null&&s.turn==lastTurn&&s.texture==lastArt&&s.sampledAt==SystemClock.now,
+                "64 trials with both measured segments must renew proof, not merely retain priming pixels");
+            java.lang.reflect.Field trialCountField=dualScene.getClass().getDeclaredField("trialCount");trialCountField.setAccessible(true);
+            check(trialCountField.getInt(dualScene)==64,"the full trial set participates");
+            java.lang.reflect.Field budgetField=dualScene.getClass().getDeclaredField("work");budgetField.setAccessible(true);
+            StockTurnPixelMatcher.WorkBudget captureWork=(StockTurnPixelMatcher.WorkBudget)budgetField.get(dualScene);
+            check(captureWork.used()<=6_291_456L&&!captureWork.stopped(),"complete capture stays within measured global allowance");
+            break;
+        case "large_cold_history":
+            turns=Collections.singletonList(turn(10,40,40));
+            ArrayList<StockTurnTextures.Texture> largeTextures=new ArrayList<>();
+            for(int i=0;i<9;i++){
+                Bitmap large=new Bitmap(900,450);Arrays.fill(large.pixels,0xff234aca);
+                for(int y=3;y<447;y++)for(int x=3;x<897;x++)
+                    if(x%60==1||y%60==7)large.pixels[y*900+x]=0xfff0f2ea;
+                for(int y=445;y<448;y++)large.pixels[y*900+3+3*i]=0xfff0f2ea;
+                largeTextures.add(new StockTurnTextures.Texture(large,i+1));
+            }
+            largeTextures.get(8).source=largeTextures.get(0).source;
+            StockTurnTextures.byWindow.put(window,new ArrayList<>(largeTextures.subList(0,8)));
+            StockTurnTextures.recent.put(window,Collections.singletonList(largeTextures.get(8)));
+            Arrays.fill(screen.pixels,0xff040506);paint(turns.get(0),largeTextures.get(8));
+            poll();Object largeScene=captured();complete(0);s=poll();
+            check(s!=null&&s.texture==largeTextures.get(8)&&s.sampledAt==SystemClock.now,
+                "cold preparation of eight current sources and eligible history must still reach its strict match");
+            java.lang.reflect.Field largeWorkField=largeScene.getClass().getDeclaredField("work");largeWorkField.setAccessible(true);
+            StockTurnPixelMatcher.WorkBudget largeWork=(StockTurnPixelMatcher.WorkBudget)largeWorkField.get(largeScene);
+            check(largeWork.used()<=25_165_824L&&!largeWork.stopped(),"cold large capture has one bounded complete allowance");
+            break;
+        case "known_unidentifiable_positive":
+            StockTurnTextures.Texture unidentified=blankLike(original,2);unidentified.source=new Object();
+            StockTurnTextures.byWindow.put(window,Arrays.asList(original,unidentified));
+            poll();complete(0);s=poll();check(s!=null&&s.turn==second,
+                "fully prepared unidentifiable texture keeps its established exclusion");
+            break;
+        case "unknown_positive_competitor":
+            turns=Arrays.asList(second,first);poll();Object selected=firstTrial();stopAfterFirstMatch();complete(0);
+            java.lang.reflect.Field selectedResult=selected.getClass().getDeclaredField("result");selectedResult.setAccessible(true);
+            check(selectedResult.get(selected)==StockTurnPixelMatcher.Result.MATCH,"a real strict positive preceded unknown competitor");
+            check(poll()==null,"strict hit plus unknown competing route point is not unique proof");
+            check(NavigationBridgeClient.diagnostics.stream().anyMatch(d->d.contains("outcome=match_incomplete")),
+                "unknown competitor has its own diagnostic, never pixel_mismatch");
+            break;
+        case "unknown_different_action":
+            RouteTurnFrame otherAction=new RouteTurnFrame("other-action","RIGHT",second.latitude,second.longitude,
+                second.bearingDegrees,second.routeSegmentIndex,second.routeSegmentPosition);
+            turns=Arrays.asList(second,otherAction);poll();stopAfterFirstMatch();complete(0);
+            check(poll()==null,"unknown action cannot inherit the positive identity merely by sharing its route position");
+            break;
+        case "unknown_other_tile":
+            turns=Arrays.asList(second,turn(13,1200,640));
+            poll();stopAfterFirstMatch();complete(0);
+            check(PixelCopy.requests.size()==1,"stopped work cannot request another tile");
+            check(poll()==null,"unread competing tile prevents claiming the first tile is unique");
+            break;
+        case "unknown_same_identity_history":
+            turns=Collections.singletonList(second);
+            StockTurnTextures.Texture unknownRevision=texture(2);unknownRevision.source=original.source;
+            StockTurnTextures.recent.put(window,Collections.singletonList(unknownRevision));
+            poll();stopAfterFirstMatch();complete(0);s=poll();
+            check(s!=null&&s.texture==original&&s.turn==second&&s.sampledAt==SystemClock.now,
+                "strict current hit settles unknown revision only of the same source and turn");
+            break;
+        case "unknown_negative":
+            poll();complete(0);s=poll();check(s!=null,"initial proof");
+            Arrays.fill(screen.pixels,0xff123456);
+            advance(350);poll();complete(0);check(misses()==1,"first complete absence counted");
+            advance(350);poll();limitCapture(last().crop.width()*last().crop.height()+1L);complete(0);
+            check(poll()==s&&misses()==1,"unknown never adds a second absence or renews proof");
+            advance(350);poll();complete(0);check(poll()==null,"second complete absence still clears after uncertainty");
+            break;
+        case "capture_budget_unknown":
+            poll();complete(0);s=poll();check(s!=null,"initial proof");
+            Arrays.fill(screen.pixels,0xff123456);
+            for(int i=0;i<2;i++){
+                advance(350);poll();long extracted=(long)last().crop.width()*last().crop.height();
+                StockTurnPixelMatcher.WorkBudget limit=limitCapture(extracted+1);complete(0);
+                check(poll()==s&&misses()==0,"exhausted whole-capture allowance is not absence or new proof");
+                check(limit.used()>extracted&&limit.used()<=extracted+1,"matcher entered after copy but shared allowance never exceeded");
+            }
+            advance(PrimaryTurnSample.FRESH_MS-700);check(poll()==null,"budget uncertainty does not extend freshness");
+            break;
+        case "capture_prepare_unknown":
+            poll();long copied=(long)last().crop.width()*last().crop.height()+original.bitmap.w*original.bitmap.h;
+            StockTurnPixelMatcher.WorkBudget bound=limitCapture(copied+1);complete(0);
+            check(poll()==null&&bound.used()>copied&&bound.used()<=copied+1,
+                "partial preparation is unknown and respects the capture allowance");
+            java.lang.reflect.Field cache=PrimaryTurnObserver.class.getDeclaredField("patterns");cache.setAccessible(true);
+            check(!((Map<?,?>)cache.get(observer)).containsKey(original),"interrupted preparation must not cache permanent null");
+            advance(350);poll();complete(0);check(poll()!=null,"next capture can prepare and prove the same source");
+            break;
+        case "worker_route_cancel":
+        case "worker_deadline_cancel":
+            Bitmap.entered=new java.util.concurrent.CountDownLatch(1);Bitmap.resume=new java.util.concurrent.CountDownLatch(1);
+            poll();Object oldScene=captured();last().finish(0);
+            check(Bitmap.entered.await(2,java.util.concurrent.TimeUnit.SECONDS),"capture worker entered raster extraction");
+            if(which.equals("worker_route_cancel")){epoch++;poll();}else advance(900);
+            Bitmap.resume.countDown();
+            long cancelDeadline=System.nanoTime()+2_000_000_000L;
+            PixelCopy.Request old=PixelCopy.requests.get(0);
+            while(!old.target.isRecycled()&&System.nanoTime()<cancelDeadline){Handler.drain();Thread.sleep(1);}
+            Handler.drain();check(old.target.isRecycled()&&stored()==null,"cancelled worker cannot commit old route proof");
+            java.lang.reflect.Field workField=oldScene.getClass().getDeclaredField("work");workField.setAccessible(true);
+            StockTurnPixelMatcher.WorkBudget cancelled=(StockTurnPixelMatcher.WorkBudget)workField.get(oldScene);
+            check(cancelled.stopped(),"worker observes deadline or generation cancellation");
+            Bitmap.entered=null;Bitmap.resume=null;
+            if(which.equals("worker_route_cancel")){complete(0);check(poll().routeEpoch==epoch,"new route proceeds after old worker cancellation");}
+            break;
+        case "fifth_rank_positive":
+        case "fifth_rank_ambiguous":
+            StockTurnTextures.Texture fifth=fifthRankTexture();select(fifth);
+            Arrays.fill(screen.pixels,0xff000000);
+            paintFiltered(second,fifth,-.75,-.25);
+            if(which.equals("fifth_rank_ambiguous"))paintFiltered(first,fifth,-.75,-.25);
+            poll();complete(0);s=poll();
+            if(which.equals("fifth_rank_positive"))
+                check(s!=null&&s.turn==second&&s.texture==fifth&&s.sampledAt==SystemClock.now,
+                    "full observer must acquire exact native rendering beyond the four ranked candidates");
+            else check(s==null,"rank-five hits at two route points remain ambiguous");
+            break;
         case "initial_subpixel_sweep":
         case "initial_subpixel_sweep_ambiguity":
             for(int direction:new int[]{-1,1})for(int axis=0;axis<3;axis++)
@@ -733,3 +946,23 @@ class PrimaryTurnObserverTest(unittest.TestCase):
                      'queued_projection_expired', 'queued_projection_owner_changed', 'queued_projection_epoch_changed']:
             with self.subTest(case=case):
                 self.run_case(case)
+
+    def test_rank_five_acquisition(self):
+        self.run_case('fifth_rank_positive')
+        self.run_case('fifth_rank_ambiguous')
+
+    def test_unknown_never_becomes_absence_or_unique_source(self):
+        for case in ['known_unidentifiable_positive', 'unknown_positive_competitor', 'unknown_different_action', 'unknown_other_tile', 'unknown_same_identity_history',
+                     'unknown_negative', 'capture_budget_unknown', 'capture_prepare_unknown']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_worker_cancellation(self):
+        for case in ['worker_route_cancel', 'worker_deadline_cancel']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_complete_dual_segment_64_trials(self):
+        self.run_case('dual_segment_64')
+        self.run_case('dual_segment_64_cold')
+        self.run_case('large_cold_history')

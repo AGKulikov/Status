@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "workflowYamls": 2,
+  "bashBlocks": 11,
+  "historicalReadbackMappingsPreserved": 26,
+  "historicalAndroidTestBytesPreserved": true,
+  "newPortableBodyMatchesAndroidTest": true,
+  "unchangedProductionDefaultsAndIdentityGenerators": {
+    "app/src/main/java/dezz/status/widget/Preferences.java": "e4fd431e95509152b2be99a2371b85972e3e9bb69f02a358e323421e9da9f000",
+    "app/src/main/java/dezz/status/widget/PortableBackupDefaults.java": "98b5510fbc5190856711875da8dbaf5f29861b75c3229a91982a429943b72005",
+    "app/build.gradle": "e5597db614679268d57a33b67901419ed50845ba0ce687f25b2a11c34e6d6f37",
+    "tools/build_navigation_patch_dex.sh": "b33a5435a4f65e933f96a9a1b4c5d4fff7405c72d7d1848fe782250e612bd356"
+  },
+  "previousReleaseToolingUnchanged": true
+}
