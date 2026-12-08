@@ -1,0 +1,49 @@
+{
+  "scope": "CARD378 observer and strict matcher final local validation; no Android runtime, APK or FIELD acceptance",
+  "sourceAndTestSha256": {
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "navigator-mod/src/main/java/ru/natro/navigation/NavigatorStatePublisher.java": "d3cc04101c95695c4e01b3335c2a4c8c5ca0217109825f358fa576c90f163ac5",
+    "tools/tests/test_primary_turn_observer.py": "9dbadb2aad21ba21cf50aed5705e1b12158fc5432c8bd5d5da11e6fc04472c9a",
+    "tools/tests/test_stock_turn_pixel_matcher.py": "85d2937320de71119afc96018c9e186d0646ff68abc2b14328598e7e41d08ba6",
+    "tools/tests/test_stock_turn_pixel_matcher_budget.py": "310c1c95d391e67ec482671bc8ae8fb8fa23a13be85ea98e5aea300c975dc28c"
+  },
+  "results": [
+    {
+      "module": "tools.tests.test_primary_turn_observer",
+      "methodsPassed": 11,
+      "methodsFailed": 0
+    },
+    {
+      "module": "tools.tests.test_stock_turn_pixel_matcher",
+      "methodsPassed": 1,
+      "methodsFailed": 0
+    },
+    {
+      "module": "tools.tests.test_stock_turn_pixel_matcher_budget",
+      "methodsPassed": 9,
+      "methodsFailed": 0,
+      "elapsedSeconds": 1.507,
+      "oracle": {
+        "cases": 200,
+        "positive": 103,
+        "negative": 97,
+        "unknown": 0
+      }
+    },
+    {
+      "replay": "current-defect-replay.json",
+      "passed": 3,
+      "failed": 0
+    }
+  ],
+  "invocationCorrection": "The first combined command also named nonexistent tools.tests.test_primary_turn_budget and reported one import error after all 12 real observer/matcher methods passed. The intended tools.tests.test_stock_turn_pixel_matcher_budget was then run successfully (9 methods). No production-case failure was hidden.",
+  "baselineEvidence": "baseline-defect-replay.json contains the same three defect assertions failing against the frozen 79abb895 production files.",
+  "limits": [
+    "Android APIs are portable fixture implementations.",
+    "Root release checks and independent consumer/pipeline/performance verification are separate.",
+    "The recorded field gaps have not been physically re-tested with this patch."
+  ]
+}

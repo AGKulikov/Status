@@ -1,0 +1,51 @@
+{
+  "source_and_fixture_sha256": {
+    "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "ef44e7235202b914cec6e048cb0207bca88a6114aa5f09593a09e6c1b50cdb5f",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "cc188cf7a492fe307d67c741dc9bddb7a21d44beba506691e05cf5edbfb4f7f1",
+    "navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09",
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "tools/tests/test_turn_equivalent_group_consumer.py": "fb39d41973bdb31f94d1a56defc670b2b0f26975822d26dea5622c0dd00e7d23",
+    "tools/tests/test_turn_command_freshness.py": "94e34f55fd1f7d55349b37f8c226708e2f921b8539b3ec1424cf59b9a29fb17b",
+    "tools/tests/test_stock_maneuver_commands.py": "68ae3ebf195fda029382e590c14f6239aa320839f49428bd6754e3815d3daf80",
+    "tools/tests/test_stock_turn_textures.py": "7393cb604098b65f29f5675b3068ba8369232f312520911490b542bc822f5eaf"
+  },
+  "sources_stable_during_run": true,
+  "python_test_methods": 10,
+  "java_scenarios": 15,
+  "exit_code": 0,
+  "elapsed_seconds": 3.14,
+  "json_jar_sha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+  "replay_command": "JSON_JAR=/path/to/json-20240303.jar python -m unittest discover -s tools/tests -p test_turn_equivalent_group_consumer.py -v",
+  "stdout": "",
+  "stderr": "test_common_output_never_selects_owner_or_newer_timestamp (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_common_output_never_selects_owner_or_newer_timestamp) ... ok\ntest_current_candidate_and_window_required (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_current_candidate_and_window_required) ... ok\ntest_every_owner_and_association_must_still_exist (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_every_owner_and_association_must_still_exist) ... ok\ntest_frozen_command_provenance_is_valid_and_immutable (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_frozen_command_provenance_is_valid_and_immutable) ... ok\ntest_live_payload_cannot_replace_or_extend_frozen_content (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_live_payload_cannot_replace_or_extend_frozen_content) ... ok\ntest_members_are_validated_under_one_atomic_group_snapshot (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_members_are_validated_under_one_atomic_group_snapshot) ... ok\ntest_old_binding_cleared_and_new_unique_proof_can_rebind (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_old_binding_cleared_and_new_unique_proof_can_rebind) ... ok\ntest_original_freshness_and_scope (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_original_freshness_and_scope) ... ok\ntest_original_native_mutation_and_full_capture_universe_are_fenced (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_original_native_mutation_and_full_capture_universe_are_fenced) ... ok\ntest_original_native_setter_failure_poison_and_exact_recovery (test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_original_native_setter_failure_poison_and_exact_recovery) ... ok\n\n----------------------------------------------------------------------\nRan 10 tests in 3.088s\n\nOK\n",
+  "failure_recovery_setters": [
+    "setDistance",
+    "setNextRoadName",
+    "setManeuverImage",
+    "setItems",
+    "setDirectionSignItems",
+    "setScreenSaverModeEnabled"
+  ],
+  "failure_controls": [
+    "The exact original native Throwable object propagates.",
+    "A failed setter invalidates old group, unique proof, and owner binding.",
+    "Subsequent createTexture and a new pixel proof cannot pair unknown native state with stale cached commands.",
+    "Successful unrelated setter cannot clear the failed field.",
+    "Matching successful setter permits recovery only with a new proof; old proof remains rejected.",
+    "All per-source native mutation counters return to zero in finally."
+  ],
+  "limits": "Actual native factory wrappers, command capture, sample, consumer, and command ordering with synthetic Android/native interfaces. Proof groups are constructed at the consumer boundary; worker bitmap equality, actual NavigatorStatePublisher, IPC/HUD renderer, Android device and KX11 FIELD are not verified here.",
+  "pass": true,
+  "prior_final_run": {
+    "python_test_methods": 10,
+    "exit_code": 0,
+    "reported_unittest_seconds": 3.375,
+    "hash_note": "Pre/post hashes were not captured for that run; this replay supplies stable-hash receipt."
+  },
+  "negative_evidence_provenance": {
+    "native_partial_failure": "Stable before/after hashes and failing assertion are preserved by independent reviewer in ../card-pipeline-local-verification.json under before_native_failure_fix. Its current block has the subsequent stable-hash 9-case PASS including new native pixels and successful distance90 recovery.",
+    "initial_ABA_failures": "Exact source snapshot/hash was not pinned for the first two integrated ABA failures. They remain an observation, not source-bound RED. See ../card-pipeline-local-verification.json initial_observation.",
+    "earlier_race_mutation_runner": "An earlier deliberate no-lock mutation replay failed with a JSON parse error because a reflected hook swallowed its assertion. The hook assertion was corrected; that mutation replay was not rerun. It is not a clean RED receipt.",
+    "changed_expectation": "An earlier test allowed old group revival after same-owner texture recreation. Exact capture-universe fencing intentionally rejects it; the expectation was corrected before final verification."
+  }
+}

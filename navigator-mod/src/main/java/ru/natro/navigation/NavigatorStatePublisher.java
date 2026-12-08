@@ -771,7 +771,10 @@ final class NavigatorStatePublisher {
                     activeTrafficLights, activeTrafficLightsSampleElapsedMs,
                     activeCameraDirections, activeCameraDirectionsSampleElapsedMs,
                     activeLaneState.mapFrame, activeLaneSampleElapsedMs)
-                    .withRouteTurns(activeRouteTurns, activeRouteTurnsSampleElapsedMs, turnProof);
+                    // Equal immutable commands do not identify which owner's captured
+                    // artwork/geometry may be reused on a destination map.
+                    .withRouteTurns(activeRouteTurns, activeRouteTurnsSampleElapsedMs,
+                            turnProof == null ? null : turnProof.forMap());
             String snapshot = snapshotDue
                     ? buildSnapshot(currentGuidance, currentNaviKitGuidance,
                             activeRoute, inputs,

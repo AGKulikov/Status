@@ -1,0 +1,120 @@
+{
+  "review_date": "2026-12-08",
+  "base_commit": "79abb89590eadef0f6c0f891e0c505cdfb168b77",
+  "contract": "docs/backup/FULL_BACKUP_CONTRACT_RU.md",
+  "contract_sha256": "cbbaa5c2706e15107c3134003b6a8037a649f1d38e759d4a13b39a4a509064ff",
+  "status": "REVIEWED_STORAGE_OWNERS_FROZEN_INVENTORY_UPDATED",
+  "procedure": "Full contract/inventory and exact two changed storage owner diffs reviewed. Root independently reviewed migration; ANCS runtime and persistence reviews complete. Reviewed source hashes matched immediately before updating precisely two fingerprints; remaining 99 owners and all inventory policies unchanged.",
+  "owners_total": 101,
+  "owners_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "previous_sha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207",
+      "reviewed_sha256": "fc1f7e0c988e0c43b63ee582b38a73cfcdcf2c5f471758fc570ed385761dff4d",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java",
+      "previous_sha256": "e049b6de8c0b44511cef9377190d4522376c8483da2d0140fe5f3f9e871177fd",
+      "reviewed_sha256": "2b7f66809a07192dbe6736d57bf882631de05403b74a40585744e7d032cb706d",
+      "storage_owner": true,
+      "review_scope": "Persistence implications of current diff; runtime correctness reviewed separately by ANCS owner/root.",
+      "rationale": "Passes owner-scoped RAM reassert count to route transitions and diagnostic budget. Existing SecretStore/enrollment/WAL/preferences/keys/defaults/restore behavior unchanged; whole-file hash changes only because this adapter contains storage access elsewhere.",
+      "access_kinds": [
+        "keystore"
+      ]
+    }
+  ],
+  "pending_owner_reviews": [],
+  "added_owners": [],
+  "removed_owners": [],
+  "fingerprints_updated": true,
+  "rationale": "Only compatibility target ceiling410 to411 and two comments change. BackupStorage still passes BuildConfig.VERSION_CODE. Validation precedes staged XML materialization; explicit/unknown values override declared old effective defaults; no key/type/default/schema/root/resource/adapter changes. Same411 no absent XML;334/412/schema mismatch reject without byte mutation. Historical Android test bytes preserved. ANCS recovery changes use RAM counters and do not introduce persisted in-flight GATT/retry state; enrolled identity, secrets and restore adapters retain previous semantics.",
+  "defaults_compatibility_ceiling": {
+    "previous": 208021410,
+    "current": 208021411,
+    "minimum_source": 208021335,
+    "maximum_migrated_source": 208021410,
+    "same_version_noop": 208021411
+  },
+  "persistent_keys_effective_defaults_payload_schema_roots_resources_adapters_changed": false,
+  "migration_regression": {
+    "baseCommit": "79abb89590eadef0f6c0f891e0c505cdfb168b77",
+    "case": "restores377AndOlderDefaultsOn378WithoutMutatingRejectedSnapshots",
+    "sourceSha256": "fc1f7e0c988e0c43b63ee582b38a73cfcdcf2c5f471758fc570ed385761dff4d",
+    "baselineSourceSha256": "b0e853aab82889f6e7f3ec55e4be981d8655f804a627646d243777aed291f207",
+    "testSha256": "85948331bf034bd439a62738b66f84964d1b5511d8ab8073d320db259d87fdd5",
+    "harnessSha256": "334d0afeb2ec9dc0314fe25b570a5737ec493b596d41192b3b41c99a017e9d1a",
+    "historicalTestMethodsByteIdentical": true,
+    "jsonJarSha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+    "junitJarSha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+    "limits": "Portable exact new test body and production XML/JSON/files; full Android CI and FIELD separate.",
+    "baseline": {
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.io.IOException: Для этой версии копии ещё нет миграции; рабочие данные не изменены\n\tat dezz.status.widget.backup.BackupDefaultsMigration.validate(BackupDefaultsMigration.java:15)\n\tat dezz.status.widget.backup.BackupDefaultsMigration.materialize(BackupDefaultsMigration.java:19)\n\tat dezz.status.widget.backup.Migration378Replay.restores377AndOlderDefaultsOn378WithoutMutatingRejectedSnapshots(Migration378Replay.java:20)\n\tat dezz.status.widget.backup.Migration378Replay.main(Migration378Replay.java:51)",
+      "expectedFailure": true
+    },
+    "current": {
+      "exitCode": 0,
+      "stdout": "PASS: actual new378 test body; 76 source versions335..410, same411, reject334/412/schema mismatch; explicit/effective/unknown values and rejected bytes preserved",
+      "stderr": ""
+    },
+    "pass": true
+  },
+  "independent_review": {
+    "status": "MIGRATION_SCOPE_PASS",
+    "reviewer": "root",
+    "scope": "Only BackupDefaultsMigration ceiling410→411; old Android methods unchanged; new76sources/same/reject/schema/no-mutation actual test body and replay receipt. Version/previous377/packaging358 identities separately checked.",
+    "runtime_freeze": "Two reviewed storage owners frozen at reviewed_sha256; CARD does not add a storage owner. Full source/CI remain separate."
+  },
+  "limitations": [
+    "Portable replay does not replace full Android/Robolectric CI.",
+    "Source inventory is a change tripwire, not runtime archive completeness.",
+    "Full backup/restore, power-loss and KX11 acceptance OPEN."
+  ],
+  "checks": {
+    "inventory_tests": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backup_core_python": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "full_android_ci": "PENDING",
+    "inventory_source_check": "PASS: 101 owners; precisely 2 independently reviewed fingerprints updated, remaining 99 and all policies unchanged"
+  },
+  "ancs_source_reviews": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2.java",
+      "previous_sha256": "6a74b76cbcb7ff5796943553d32a1ce1bbde40cb5dc8e0d41c478345fb07d23c",
+      "reviewed_sha256": "8fca171cd9e455c9e3515945eb4ac844dc1680b5247feec7c714aea2553da5e9",
+      "storage_owner": false,
+      "review_scope": "Persistence implications of current diff; runtime correctness reviewed separately by ANCS owner/root.",
+      "rationale": "Adds read-only exact same-owner query of already existing RAM reassertCalls; unknown or unstarted owner returns -1. No persistence or restore path."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/AndroidCentralRoute.java",
+      "previous_sha256": "cdd46268999025e6d955196b995e623dee9f350b63fa15fad898c6835139d93c",
+      "reviewed_sha256": "6d7730778dfd6f0143fe38401c2e030a784dcd9964fd637bdafb33eef94e09e6",
+      "storage_owner": false,
+      "review_scope": "Persistence implications of current diff; runtime correctness reviewed separately by ANCS owner/root.",
+      "rationale": "Feeds actual owner-scoped reassert calls into registered error133 budget calculation; existing overloads preserve unknown sentinel. All phase, retry and ownership state remains RAM; no settings or restore path."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java",
+      "previous_sha256": "e049b6de8c0b44511cef9377190d4522376c8483da2d0140fe5f3f9e871177fd",
+      "reviewed_sha256": "2b7f66809a07192dbe6736d57bf882631de05403b74a40585744e7d032cb706d",
+      "storage_owner": true,
+      "review_scope": "Persistence implications of current diff; runtime correctness reviewed separately by ANCS owner/root.",
+      "rationale": "Passes owner-scoped RAM reassert count to route transitions and diagnostic budget. Existing SecretStore/enrollment/WAL/preferences/keys/defaults/restore behavior unchanged; whole-file hash changes only because this adapter contains storage access elsewhere."
+    }
+  ]
+}

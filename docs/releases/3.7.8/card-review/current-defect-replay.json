@@ -1,0 +1,33 @@
+{
+  "base": "79abb89590eadef0f6c0f891e0c505cdfb168b77",
+  "variant": "current",
+  "sourceHashes": {
+    "PrimaryTurnObserver": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+    "PrimaryTurnSample": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "StockTurnPixelMatcher": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "fixtureSha256": "58a50e93c71f5bb94010dd2ef9125dd9e967c40eceb9f2d54e32b39b239b9da5",
+  "fixtureShim": "Add existing native Texture.card field to old Android fixture",
+  "expectedOutcomeMatched": true,
+  "results": [
+    {
+      "case": "equivalent_output",
+      "exitCode": 0,
+      "stdout": "PASS equivalent_output\n",
+      "stderr": ""
+    },
+    {
+      "case": "removed_negative_source",
+      "exitCode": 0,
+      "stdout": "PASS removed_negative_source\n",
+      "stderr": ""
+    },
+    {
+      "case": "positive_action_conflict",
+      "exitCode": 0,
+      "stdout": "PASS positive_action_conflict\n",
+      "stderr": ""
+    }
+  ]
+}

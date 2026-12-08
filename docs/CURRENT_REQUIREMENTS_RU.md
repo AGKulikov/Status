@@ -25,6 +25,25 @@ ANR/crash нет в retained каналах; latest Sprut ONLINE/Music ONLINE п
 
 ## Текущий выпуск — 3.7.7
 
+Работа378 разрешена USER «Исправляй все» по дополнительному архиву:
+[prerecord](tasks/2026-12-08-improvements-378.md), ветка release/natro-3.7.8 от79abb895.
+CARD lifetime отрицательных конкурентов/action identity и bounded ambiguity
+evidence; ANCS исключает новый late133 retry budget после двух фактически выданных
+enrolled reasserts при сохранении8с текущей попытки и close/drain. Direct installer
+прежний. Добавлена owner-unbound группа только для основной карточки при полном
+равенстве независимо подтверждённых native payload/pixels/identity; карта не
+получает group artwork. Полный candidate universe, original native timing,
+contentRevision/ABA и mutation guards проверяются до выдачи. Версии411/655 —
+кандидат; полный CI/APK/PUBLISH378 OPEN, current377.
+
+[Дополнительный FIELD377](diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md): тот же
+процесс, +445,872с,11channel SHA/size/CRC PASS. Прежний open interval закрыт на
+101,270с;34дополнительных closed HUD-unavailable, max41,406с. Это diagnostic
+state intervals, не physical pixel gaps. Новых ANCS connect/error callbacks,
+ANR/crash/DNS в retained delta нет. SprutRPC47мс и движение media position
+положительны; новый ONLINE commit Music не записан. Прежние negative FIELD и
+неизвестная причина всех gaps/native133 сохраняются.
+
 [Состав](tasks/2026-12-08-card-377.md): устранён доказанный rank5 false-negative
 matcher; strict pixel predicate прежний, bounded witness/общий capture budget и
 cooperative deadline ограничивают работу. UNKNOWN не считается absence/mismatch,

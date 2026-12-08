@@ -39,7 +39,9 @@ class StockTurnTexturesTest(unittest.TestCase):
             """,
             "ru.natro.navigation.PrimaryTurnSample": """
                 class PrimaryTurnSample {static final long FRESH_MS=1500;
-                 long routeEpoch,sampledAt; StockTurnTextures.Texture texture;String maneuverIdentity(){return "";}}
+                 long routeEpoch,sampledAt; StockTurnTextures.Texture texture;
+                 java.util.List<StockTurnTextures.Texture> proofGroup=java.util.Collections.emptyList(),captureSources=java.util.Collections.emptyList();
+                 boolean ownerUnbound(){return false;}String maneuverIdentity(){return "";}}
             """,
             "ru.natro.navigation.StockManeuverCommands": """
                 final class StockManeuverCommands {
@@ -51,9 +53,10 @@ class StockTurnTexturesTest(unittest.TestCase):
                     String text="";boolean observe(String name,Object[] args,Object view){
                       if(name.equals("setDistance"))text=args[0]+" "+args[1];return true;}
                     long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}
-                    long associationRevision(boolean combined){return 0;}
+                    long associationRevision(boolean combined){return 0;}long contentRevision(){return 1;}
+                    boolean invalidateNativeCommand(String name){return false;}
                     String associationKey(){return "structure";}int takeStructuralFields(){return 0;}
-                    static class Frozen {String payload,associationKey="structure";long associationRevision;Frozen(String p){payload=p;}}
+                    static class Frozen {String payload,associationKey="structure";long associationRevision,commandUpdatedAtMs=1,commandRevision=1,contentRevision=1;Frozen(String p){payload=p;}}
                     Frozen snapshot(Object view,boolean combined){return new Frozen(freeze(view,combined));}
                     String freeze(Object view,boolean combined){return text;}
                 }}""",

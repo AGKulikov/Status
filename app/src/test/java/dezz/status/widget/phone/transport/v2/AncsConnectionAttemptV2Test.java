@@ -17,6 +17,26 @@ public final class AncsConnectionAttemptV2Test {
         assertEquals(-1, attempt.remainingMillis(token(1), 600_000, 8_000));
     }
 
+    @Test public void issuedRetryCountRequiresExactOwnerAndActualCallBoundary() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        assertEquals(-1, attempt.reassertCallsFor(token(1)));
+        attempt.started(token(1), 100, false);
+        assertEquals(0, attempt.reassertCallsFor(token(99)));
+        attempt.started(token(3), 200, true);
+        attempt.returned(false, 201);
+        assertEquals(1, attempt.reassertCallsFor(token(1)));
+        attempt.started(token(5), 300, true);
+        attempt.threw(301);
+        assertEquals(2, attempt.reassertCallsFor(token(7)));
+        assertEquals(-1, attempt.reassertCallsFor(null));
+        assertEquals(-1, attempt.reassertCallsFor(new BleRouteToken(
+                IphoneBleMode.ANDROID_CENTRAL, new BleRouteEpoch(11, 12), 4, 5)));
+        assertEquals(-1, attempt.reassertCallsFor(new BleRouteToken(
+                IphoneBleMode.ANDROID_CENTRAL, new BleRouteEpoch(11, 13), 3, 5)));
+        assertEquals(-1, attempt.reassertCallsFor(new BleRouteToken(
+                IphoneBleMode.ANDROID_PERIPHERAL, new BleRouteEpoch(11, 12), 3, 5)));
+    }
+
     @Test public void positiveRegistrationDoesNotAlterFreshAttemptDeadline() {
         AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
         attempt.started(token(1), 22_602, false);

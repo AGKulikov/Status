@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "legacyFreshEachVariant": 630,
+  "baselineGroupFresh": 0,
+  "currentGroupFresh": 330,
+  "retainedEitherVariant": 0,
+  "currentGroupMapAuthorized": 0,
+  "maxCurrentCaptureWork": 22378042,
+  "captureWorkLimit": 25165824,
+  "cancellationConfigurations": 8,
+  "allMeasuredWorkerCounterDeltasPositive": true,
+  "actualCurrentSourceHashesMatch": true
+}

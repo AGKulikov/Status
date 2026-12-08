@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "ab91b8a56cada379e79cd8bead38d1d3700d5c59f9a534fb3c91d8ca6e10aa60",
+  "ledger_sha256": "e51816d48b1f77b85d3299096d624b72c2e77461eb4b46ed91113581e9ae7ea5",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5298,9 +5298,19 @@
     {
       "key": "S345",
       "start": 8226,
-      "end": 8277,
+      "end": 8279,
       "level": 2,
       "title": "08.12.2026 — новый FIELD 3.7.7: карточка по-прежнему пропадает",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S346",
+      "start": 8280,
+      "end": 8384,
+      "level": 2,
+      "title": "08.12.2026 — продолжить исправления 3.7.8 по двум FIELD377 архивам",
       "parents": [
         "S000"
       ]

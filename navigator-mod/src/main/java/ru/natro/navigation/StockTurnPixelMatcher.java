@@ -26,6 +26,18 @@ final class StockTurnPixelMatcher {
 
     enum Result { MATCH, MISMATCH, UNKNOWN }
 
+    /** Equality of complete native textures, including pixels outside the strict
+     * opaque identification region. Only the pixel worker calls this method. */
+    static Result sameContent(Pattern a, Pattern b, WorkBudget budget) {
+        if (a == null || b == null) return Result.UNKNOWN;
+        if (a.width != b.width || a.height != b.height) return Result.MISMATCH;
+        for (int i = 0; i < a.pixels.length; i++) {
+            if (!budget.take(1)) return Result.UNKNOWN;
+            if (a.pixels[i] != b.pixels[i]) return Result.MISMATCH;
+        }
+        return budget.stopped() ? Result.UNKNOWN : Result.MATCH;
+    }
+
     /** One worker-owned budget, shared by preparation, motion sweeps and all capture trials. */
     static final class WorkBudget {
         private final long limit;

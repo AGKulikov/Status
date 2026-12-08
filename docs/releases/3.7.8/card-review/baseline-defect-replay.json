@@ -1,0 +1,33 @@
+{
+  "base": "79abb89590eadef0f6c0f891e0c505cdfb168b77",
+  "variant": "baseline",
+  "sourceHashes": {
+    "PrimaryTurnObserver": "cbbaa1c0baf6a711059ecfa8a3a5f1f97d1d8419779ff589b75052ad9d07fc15",
+    "PrimaryTurnSample": "9c5537464c3a27db1f875fd0465d13e5bfb3d0443b266b1c6ec4ad51e1c6395f",
+    "StockTurnPixelMatcher": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "fixtureSha256": "58a50e93c71f5bb94010dd2ef9125dd9e967c40eceb9f2d54e32b39b239b9da5",
+  "fixtureShim": "Add existing native Texture.card field to old Android fixture",
+  "expectedOutcomeMatched": true,
+  "results": [
+    {
+      "case": "equivalent_output",
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: identical positive native output remains unavailable\n\tat ru.natro.navigation.ObserverDefectReplay.main(ObserverDefectReplay.java:14)\n"
+    },
+    {
+      "case": "removed_negative_source",
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: removing negative competitor revokes unchanged positive proof\n\tat ru.natro.navigation.ObserverDefectReplay.main(ObserverDefectReplay.java:22)\n"
+    },
+    {
+      "case": "positive_action_conflict",
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: different positive actions accepted as one identity\n\tat ru.natro.navigation.ObserverDefectReplay.main(ObserverDefectReplay.java:28)\n"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "sourceHashes": {
+    "PrimaryTurnObserver": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+    "PrimaryTurnSample": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "StockTurnPixelMatcher": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "probeHash": "910105172e52ffe56bdb0f99ab851f95b10477d40b8a09b5128a69210aad3b83",
+  "result": {
+    "cpuSupported": true,
+    "cpuEnabled": true,
+    "allocationSupported": true,
+    "allocationEnabled": true,
+    "workerPresent": true,
+    "countersNonnegative": true,
+    "cpuDeltaPositive": true,
+    "allocationDeltaPositive": true
+  }
+}

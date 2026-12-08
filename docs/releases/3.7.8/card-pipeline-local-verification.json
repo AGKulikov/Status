@@ -1,0 +1,169 @@
+{
+  "current": {
+    "source_and_fixture_sha256": {
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "cc188cf7a492fe307d67c741dc9bddb7a21d44beba506691e05cf5edbfb4f7f1",
+      "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "ef44e7235202b914cec6e048cb0207bca88a6114aa5f09593a09e6c1b50cdb5f",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+      "navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09",
+      "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+      "tools/tests/test_turn_equivalent_group_pipeline.py": "e307aaca7cfd38ce3e4a49eb7d5d3df4720bf3878515de55c162921cad3c39f1",
+      "tools/tests/test_primary_turn_observer.py": "9dbadb2aad21ba21cf50aed5705e1b12158fc5432c8bd5d5da11e6fc04472c9a",
+      "tools/tests/test_turn_command_freshness.py": "94e34f55fd1f7d55349b37f8c226708e2f921b8539b3ec1424cf59b9a29fb17b",
+      "tools/tests/test_stock_maneuver_commands.py": "68ae3ebf195fda029382e590c14f6239aa320839f49428bd6754e3815d3daf80"
+    },
+    "sources_stable_during_run": true,
+    "cases": {
+      "mainCardAndNewFixedOrdering": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "newCompetitorBeforeConsume": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "memberMutationBeforeConsume": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "changedTextureBeforeConsume": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "reentrantEarlierMemberMutation": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "distanceChangedAndRestored": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "screenSaverChangedAndRestored": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "identicalNativeSettersPreserveGroup": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "originalFailureCannotRestoreStaleCommands": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    "case_count": 9,
+    "elapsed_seconds": 2.838,
+    "json_jar_sha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+    "replay_command": "PYTHONPATH=tools/tests JSON_JAR=/path/to/json-20240303.jar python -m unittest tools.tests.test_turn_equivalent_group_pipeline -q",
+    "limits": "Actual production native wrapper/registry/commands/observer/matcher/sample/consumer with synthetic Android interfaces and PixelCopy buffers. Does not run actual NavigatorStatePublisher, IPC/HUD renderer, Android or KX11 FIELD.",
+    "pass": true
+  },
+  "initial_observation": {
+    "cases": 8,
+    "passed": 6,
+    "failed": [
+      "distanceChangedAndRestored",
+      "screenSaverChangedAndRestored"
+    ],
+    "note": "Initial integrated run reproduced ABA failures. Exact pre-ABA production source snapshot was not pinned for that run, so it is not claimed as source-bound RED evidence. Subsequent stable-hash run includes contentRevision fix and passes all8."
+  },
+  "independent_consumer_before_universe_fence": {
+    "source_sha256": {
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "7f1ee62df141c4515d8fae24ff0f0253aad142dbbbf908ac7f985eae85d43446",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "9e2662b0664fa21e5229c3f222964dcd47cbe5d7d5daa99f75aee71ef8c34e9c"
+    },
+    "case": "independentNewCompetitorAfterProof",
+    "exit_code": 1,
+    "assertion": "new unproved competitor added after proof must invalidate before consumer output",
+    "scope": "Real native factory wrappers/currentCard with constructed proof, performed before integrated pipeline fixture; identifies missing consumer universe fence. Exact two source hashes recorded before compile, no source snapshot or after-run hash retained."
+  },
+  "before_native_failure_fix": {
+    "source_and_fixture_sha256": {
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "be0ab65849547e3ab823d2af73467d7e60ec5c8d81879e333899851f8f659691",
+      "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "ceb13aa13ac295ed191bd5bc25227e39caed92d29b764c5b59b9e7c38bf80a3d",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+      "navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09",
+      "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+      "tools/tests/test_turn_equivalent_group_pipeline.py": "e307aaca7cfd38ce3e4a49eb7d5d3df4720bf3878515de55c162921cad3c39f1",
+      "tools/tests/test_primary_turn_observer.py": "9dbadb2aad21ba21cf50aed5705e1b12158fc5432c8bd5d5da11e6fc04472c9a",
+      "tools/tests/test_turn_command_freshness.py": "94e34f55fd1f7d55349b37f8c226708e2f921b8539b3ec1424cf59b9a29fb17b",
+      "tools/tests/test_stock_maneuver_commands.py": "68ae3ebf195fda029382e590c14f6239aa320839f49428bd6754e3815d3daf80"
+    },
+    "sources_stable_during_run": true,
+    "case": "originalFailureCannotRestoreStaleCommands",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Exception in thread \"main\" java.lang.reflect.InvocationTargetException\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat ru.natro.navigation.GroupPipelineReplay.main(GroupPipelineReplay.java:132)\nCaused by: java.lang.AssertionError: failed native setter cannot leave old proof usable\n\tat ru.natro.navigation.GroupPipelineReplay.check(GroupPipelineReplay.java:43)\n\tat ru.natro.navigation.GroupPipelineReplay.originalFailureCannotRestoreStaleCommands(GroupPipelineReplay.java:122)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\t... 2 more\n"
+  },
+  "earlier_eight_case_pass": {
+    "source_and_fixture_sha256": {
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "be0ab65849547e3ab823d2af73467d7e60ec5c8d81879e333899851f8f659691",
+      "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "d6754d777e9a977ff5fdf40c6cb497f501f786ec53fdc9ff68fc7c36e0140300",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "9666ab0040bcd64dca2a9e2284d59d27d43e6ffd19614f7db37292f426896e45",
+      "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+      "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+      "navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09",
+      "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+      "tools/tests/test_turn_equivalent_group_pipeline.py": "f62c911209f4502f74021260b27edb36cc5444d99f6f8a77aaef5e7e5c70b100",
+      "tools/tests/test_primary_turn_observer.py": "43749fd9e284d018358d4f827ff0f58201dbb664f75d2dd930331ab1a9d34748",
+      "tools/tests/test_turn_command_freshness.py": "94e34f55fd1f7d55349b37f8c226708e2f921b8539b3ec1424cf59b9a29fb17b",
+      "tools/tests/test_stock_maneuver_commands.py": "68ae3ebf195fda029382e590c14f6239aa320839f49428bd6754e3815d3daf80"
+    },
+    "sources_stable_during_run": true,
+    "cases": {
+      "mainCardAndNewFixedOrdering": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "newCompetitorBeforeConsume": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "memberMutationBeforeConsume": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "changedTextureBeforeConsume": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "reentrantEarlierMemberMutation": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "distanceChangedAndRestored": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "screenSaverChangedAndRestored": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "identicalNativeSettersPreserveGroup": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    "limits": "Actual production native wrapper/registry/commands/observer/matcher/sample/consumer with synthetic Android interfaces and PixelCopy buffers. Does not run actual NavigatorStatePublisher, IPC/HUD renderer, Android or KX11 FIELD."
+  }
+}

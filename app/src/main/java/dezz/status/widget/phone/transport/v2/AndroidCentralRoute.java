@@ -248,11 +248,28 @@ public final class AndroidCentralRoute {
     /** Android 9 status 133 proves that this exact wrapper owns a registered clientIf. */
     public static BleRouteTransition<State> registeredConnectionError133(
             State state, BleRouteToken ownerCallback) {
+        return registeredConnectionError133(state, ownerCallback, -1);
+    }
+
+    /** The adapter supplies actual connect() calls for this exact wrapper, not ladder counters. */
+    public static BleRouteTransition<State> registeredConnectionError133(
+            State state, BleRouteToken ownerCallback, int actualReassertCalls) {
         if (!matchesRegisteredConnection(state, ownerCallback)) {
             return BleRouteTransition.ignored(state);
         }
         State observed = state.connectionError133 ? state
                 : withConnectionRecovery(state, true, 0);
+        // An enrolled wrapper may already have spent both real silent-recovery retries
+        // before Android finally reports 133. Do not grant it a fresh recovery budget.
+        // A waiting phase follows the previous attempt's full deadline; CONNECTING keeps
+        // its existing actual-start+8s timer and may still progress before that deadline.
+        if (hasPriorEnrolledRetries(observed, actualReassertCalls)) {
+            if (state.phase == Phase.WAIT_SYSTEM_CONNECTION) {
+                return retry(observed, observed.expected,
+                        "late Android GATT status 133; prior same-wrapper retries exhausted; proven wrapper retirement");
+            }
+            return BleRouteTransition.accepted(observed);
+        }
         // A first late 133 can arrive after the callbackless ladder has entered its presence
         // wait. It is new failure evidence for this exact retained owner: issue the existing
         // single post-133 attempt now, instead of waiting for the older silence timer as well.
@@ -265,7 +282,7 @@ public final class AndroidCentralRoute {
         // attempt or fall through in the adapter to a generic link-loss/retirement path.
         if (state.phase != Phase.CONNECTING) return BleRouteTransition.accepted(observed);
         return registeredConnectionFailure(observed, ownerCallback,
-                "Android GATT status 133");
+                "Android GATT status 133", actualReassertCalls);
     }
 
     /**
@@ -275,15 +292,26 @@ public final class AndroidCentralRoute {
      */
     public static BleRouteTransition<State> registeredSilentConnection(
             State state, BleRouteToken ownerCallback) {
+        return registeredSilentConnection(state, ownerCallback, -1);
+    }
+
+    public static BleRouteTransition<State> registeredSilentConnection(
+            State state, BleRouteToken ownerCallback, int actualReassertCalls) {
         return registeredConnectionFailure(state, ownerCallback,
                 state != null && state.connectionError133
                         ? "No connection progress after Android GATT status 133"
-                        : "Android registered GATT privately but withheld its callback");
+                        : "Android registered GATT privately but withheld its callback",
+                actualReassertCalls);
     }
 
     /** A rejected actual retry has no accepted connect window to wait for. */
     public static BleRouteTransition<State> registeredReassertRejected(
             State state, BleRouteToken attempt, boolean exception) {
+        return registeredReassertRejected(state, attempt, exception, -1);
+    }
+
+    public static BleRouteTransition<State> registeredReassertRejected(
+            State state, BleRouteToken attempt, boolean exception, int actualReassertCalls) {
         if (!expects(state, Phase.CONNECTING, attempt)) {
             return BleRouteTransition.ignored(state);
         }
@@ -291,18 +319,19 @@ public final class AndroidCentralRoute {
         // Rejection does not prove teardown: use the unchanged retry/retirement budget.
         return registeredConnectionFailure(state, attempt,
                 exception ? "same-wrapper connect threw synchronously"
-                        : "same-wrapper connect rejected synchronously");
+                        : "same-wrapper connect rejected synchronously", actualReassertCalls);
     }
 
     private static BleRouteTransition<State> registeredConnectionFailure(
-            State state, BleRouteToken ownerCallback, String failureDetail) {
+            State state, BleRouteToken ownerCallback, String failureDetail,
+            int actualReassertCalls) {
         if (!matchesRegisteredConnection(state, ownerCallback)) {
             return BleRouteTransition.ignored(state);
         }
         BleRouteToken completed = state.expected;
         if (state.connectionError133) {
             if (state.phase != Phase.CONNECTING) return BleRouteTransition.accepted(state);
-            if (state.post133Reassertions >= REGISTERED_133_REASSERT_LIMIT) {
+            if (registered133RetryBudgetRemaining(state, actualReassertCalls) == 0) {
                 return retry(state, completed,
                         failureDetail + "; known-133 reassert budget exhausted; proven wrapper retirement");
             }
@@ -1434,6 +1463,23 @@ public final class AndroidCentralRoute {
         return owner == state.activeOwnerId
                 && (phase == Phase.CONNECTING || phase == Phase.WAIT_REASSERT
                     || phase == Phase.WAIT_SYSTEM_CONNECTION);
+    }
+
+    private static boolean hasPriorEnrolledRetries(State state, int actualReassertCalls) {
+        // sameOwnerReassertions may include scheduled retries or the unknown-owner sentinel.
+        // Only the adapter's exact-wrapper native call facts can shorten this budget.
+        return state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                && state.post133Reassertions == 0
+                && actualReassertCalls >= REGISTERED_ERROR_REASSERT_MS.length
+                && (state.phase == Phase.CONNECTING
+                    || state.phase == Phase.WAIT_SYSTEM_CONNECTION);
+    }
+
+    /** Remaining additional retries, not permission to interrupt an accepted connect. */
+    public static int registered133RetryBudgetRemaining(State state, int actualReassertCalls) {
+        if (state == null || !state.connectionError133) return -1;
+        if (hasPriorEnrolledRetries(state, actualReassertCalls)) return 0;
+        return Math.max(0, REGISTERED_133_REASSERT_LIMIT - state.post133Reassertions);
     }
 
     private static State withConnectionRecovery(State state, boolean known133, int reassertions) {

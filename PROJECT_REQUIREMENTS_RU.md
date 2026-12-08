@@ -8275,3 +8275,110 @@ PARTIAL по ANCS/Sprut/Music; общие physical/30мин/cold/update/CPU gate
 Старый ledger prefix/S343/S344 не переписываются, частные времена/IDs/raw logs/
 notification contents/география не публикуются. Новые факты, current/README,
 release supplement, research index и checkpoint сохраняются вместе.
+
+
+## 08.12.2026 — продолжить исправления 3.7.8 по двум FIELD377 архивам
+
+USER передал дополнительный архив и поручил исправить всё; прежняя авторизация
+публикации сохраняется. [Prerecord378](docs/tasks/2026-12-08-improvements-378.md)
+записан до production edits. Рабочая ветка release/natro-3.7.8 от79abb895;
+последний подтверждённый комплект377 прежний. Новых canonical ID нет.
+Применяются CARD-011/017/018/019/020/026, MAP-033/054, NATRO-023, NAV-019/021,
+ANCS-001…015, UPDATE-CENTER-349, DIAG/REL/BASE/backup и связанные gates.
+
+CARD: допустимо исправить ложный отзыв уже подтверждённого sample при удалении
+только отрицательного конкурента: winner/оставшиеся sources неизменны, все
+route/action/window/camera guards и исходная freshness сохранены. Новый/изменённый
+конкурент или winner по-прежнему отзывают proof; capture uniqueness не ослабляется.
+sameMatch включает action для двух MATCH, как для UNKNOWN competitor. Нужны
+production RED→GREEN и bounded conflict metadata/full-window counters без
+персональных данных. Причина всех initial mismatch/ambiguity не установлена;
+выбор первого совпадения/старого знака не разрешён. Группы эквивалентных owners
+пока исследуются отдельно, не дают произвольной привязки к будущим setters.
+
+ANCS: первый133 после минимум двух выданных same-wrapper reasserts на том же
+доказанно зарегистрированном ENROLLED owner без CONNECTION progress больше
+не должен открывать ещё один post133 budget. В WAIT_SYSTEM текущие8с истекли —
+обычный proven retirement; в CONNECTING сохраняются remaining actual8с и
+возможность success. WAIT_REASSERT не доказывает issued retry. Ранний133 после
+0/1retry/unknown registration/прочие policies прежние; soleowner/epoch/peer/
+accepted8с/close/drain/settle обязательны. Это заменяет только2pre+1post в данной
+ветви, ожидает сокращение одного8с окна в recorded trace, не исправляет native133
+по предположению. Direct installer376 сохраняется, kill/radio-reset/unpair не добавляются.
+
+Дополнительный архив SHA256
+`edeb5579d66c821dee3b2d1b3df36a6240bfa561659d72553a89a78c733f7fc8`:
+CRC/11sizes/SHA PASS, тот же377процесс; health production scope пока не обоснован.
+CARD/ANCS анализ дополняет первый FIELD, частные данные не публикуются.
+План378: Natro208021411/Navigator739564655, Music8/Helper71 прежние; ceiling410→411
+с отдельной migration/storage review. SOURCE/TEST/APK/PUBLISH/FIELD378 OPEN;
+negative377 FIELD не отменён. Полный exact-source CI, stable signed pair и
+independent public readback/source inventory обязательны до заявления о выпуске.
+
+CARD378-C, дополнительный prerecord до production расширения: общий immutable
+native payload группы strict-positive источников допускается только для основной
+карточки при совпадении routeEpoch/identity/position/action, всех отображаемых
+полей, geometry/anchor/combined и полного pixel content. Это уточняет доказательство
+текущего содержимого при различии Java-owner, не выбирает владельца для будущих
+setters. UNKNOWN/отличающийся конкурент, изменение любого участника/scene/route
+или истечение исходного1500мс proof отзывают результат. Group output отзывает
+прежний binding identity и не создаёт новый. Native command time/revision frozen
+атомарно, ordering консервативно по самой ранней паре; capture не омолаживает
+старую native команду. Fresh pixel proof стационарного содержимого применим
+только при exact current frozen payload всех участников. Map artwork/placemark
+требует unique owner, group туда не передаётся. Per-pixel equivalence/cross-tile
+выполняются на worker в прежнем work/deadline/cancellation бюджете. Полная
+матрица negatives/RED→GREEN/end-to-end/performance в prerecord378 обязательна;
+без неё group остаётся research. Это не доказательство причины всех FIELD gaps.
+
+Реализация378 и дополнительные результаты08.12 до source freeze: новый архив
+закрывает прежний незавершённый HUD diagnostic interval на101,270с и даёт34новых
+closed unavailable (max41,406с); это состояния журнала, не physical pixel gaps.
+[Детальный delta](docs/diagnostics/FIELD_3_7_7_EXTRA_2026_12_08_RU.md) сохраняет
+11channel hashes, retention gap86,843с, отсутствие новых retained ANR/crash/ANCS
+connect-error callbacks; SprutRPC47мс и media position не доказывают полный startup
+или новый Music ONLINE. Health runtime scope не расширен без причинного proof.
+
+CARD378-A/B/C реализованы:3source-bound defect RED→GREEN,21observer/matcher,
+10consumer methods и9independent integrated pipeline PASS в своих границах.
+Промежуточный candidate-universe defect и ABA найдены/закрыты, неполностью pinned
+ABA RED не переименован в source-bound. Exact-source partial-native-setter RED
+сохранён: failed setter отзывает cached field/captures/bindings; лишь успешный
+native+decoded тот же setter снимает соответствующий poison. Новый createTexture
+или другой setter не возвращает старые команды; original cause/finally balance
+сохранены. Смена значений и возврат (ABA) не восстанавливают прежний group proof.
+Это исполнение исходных valid-source/атомарности требований, не новый fallback
+по таймеру и не разрешение stale/чужого знака.
+
+ANCS actual count берётся только у совпавшего started owner; sentinel/planned
+counter не доказывает issued calls.22actual replay входят в55focused Python;
+77actual Java methods portable runner и independent4methods/5nested edges PASS,
+packaged repeat отдельно. Synthetic полная цепочка retirement/drain/new owner/
+descriptor/peer/READY сокращает дополнительное8000мс окно; FIELD78,441с/native133
+не объявлены устранёнными. Direct updater376 сохранён, самостоятельный kill не добавлен.
+
+[Матрица378](docs/releases/3.7.8/acceptance-summary.md),
+[локальные проверки](docs/releases/3.7.8/local-verification.md) и
+[release protocol](docs/releases/3.7.8/README_RU.md) разделяют SOURCE/TEST/APK/PUBLISH/FIELD.
+Минимальный ceiling410→411 и actual migration76source versions/same/reject/schema/
+no mutation PASS; два frozen storage owner diff reviewed, точно2fingerprints
+обновлены,99прочих/политики сохранены,101inventory/6tests PASS. Полный exact-source
+CI/signing/APK/PUBLISH пока OPEN; public377 прежний; все прежние FIELD negatives
+сохранены. Canonical requirements/архивы не переписаны, новыхID не создано.
+
+Whole-observer378 corpus:21legacy×30fresh у377/378,11group×30fresh только378,
+0retained-only/0map-authorized group;8cooperative cancellation configurations PASS.
+Все32baseline строки повторены в quiet segments15+17, initial overlap исключён из
+сравнения и сохранён. Max group/history22,378,042/25,165,824work (~11,1%headroom),
+134,869мсworkerCPU/31,085MBallocated per sequence на synthetic executor. Полный proof
+дороже раннего ambiguous отказа; legacy work прежний, CPU mixed. Это не закрывает
+GATE-075/KX11 latency/GC/frame pacing и не меняет resolution/FPS/quality/900мс.
+[Рецепт и измерения](docs/releases/3.7.8/performance/REVIEW.md) сохраняют hashes,
+полные варианты и ограничения. SOURCE-only Publisher/IPC/FIELD не переименованы в
+end-to-end physical PASS.
+
+Финальный полный LOCAL Python568tests/180,077с:0failures/errors/skips, все source/test
+hashes before/after равны; [receipt](docs/releases/3.7.8/local-python-result.json).
+Это discover tools/tests, не Android Gradle CI; targeted/internal/measurement
+counts не добавляются к568. Independent CARD/performance/tooling reviews завершены
+в записанных границах; source freeze и remote CI/APK/PUBLISH следуют отдельно.

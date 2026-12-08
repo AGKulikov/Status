@@ -1,0 +1,220 @@
+{
+  "status": "PASS",
+  "date": "2026-12-08",
+  "scope": "Independent differential source review of inactive release378 tooling only; full CI, build, signing, publication and FIELD not performed",
+  "sourceBase": "79abb89590eadef0f6c0f891e0c505cdfb168b77",
+  "workingBranch": "release/natro-3.7.8",
+  "frozenReleaseSource": null,
+  "orchestrationBaseline": "6b4aab5486dab0f6eba5677c1f86f08a78891fcf",
+  "preparationReportSha256": "1be7ecbf3a6676863356cb440778cf6ddd1190cf4417dc7e37f65f6e1d1fa765",
+  "inputs": [
+    {
+      "path": "tools/release378/README.md",
+      "size": 9622,
+      "sha256": "332b649c94cab4b24ebaec64430eb3d8296f0d184a7c056ee3b05b6440d8aacf",
+      "baselinePath": "tools/release377/README.md",
+      "baselineSha256": "2f0b342558043851660c741752bc928841ae07154af38ff290764075d6e9c786"
+    },
+    {
+      "path": "tools/release378/independent_apk_review.py",
+      "size": 8698,
+      "sha256": "b558f6323989257ab5eb5c396a61fc646ae752ee92219c61540b2530c1f6f943",
+      "baselinePath": "tools/release377/independent_apk_review.py",
+      "baselineSha256": "c4d8424ae0f1bb756a44683726486379203a989e409b600b91a76ee1a22ebed7"
+    },
+    {
+      "path": "tools/release378/inputs.json",
+      "size": 886,
+      "sha256": "5cdaf1952fcbf08e355afff164a29f19bf14ba2e3ac7995061b86098c81a7289",
+      "baselinePath": "tools/release377/inputs.json",
+      "baselineSha256": "b040f74d8b7f2acf3c20bf81b5bd2a56ca304cd1e69f0821df6ab70b93d6c57f"
+    },
+    {
+      "path": "tools/release378/prepare_orchestration.py",
+      "size": 2609,
+      "sha256": "cae0172356ee9d28c7239566294ce8dca230748c4ec7d9de029e43b5f7ab780f",
+      "baselinePath": "tools/release377/prepare_orchestration.py",
+      "baselineSha256": "bd62ccb74c0c9e42f38941151c6a77e46946a3cd1e25727c5d51e3000b53c458"
+    },
+    {
+      "path": "tools/release378/sign_release.py",
+      "size": 6192,
+      "sha256": "7aff987dd78162a612b74a78e9a69d15837a89bee604ad3daaa52b21b222667e",
+      "baselinePath": "tools/release377/sign_release.py",
+      "baselineSha256": "83c74a631cb59a540ac03be9648d047184d94496f3f4a161ca19efa3e064c5ea"
+    },
+    {
+      "path": "tools/release378/template/.github/scripts/read_back_public_351.py",
+      "size": 13420,
+      "sha256": "4ccd0d40a9b2fd56646006e45eb44baa89ffdf15ec2c0fd5805156dba6b01c1d",
+      "baselinePath": "tools/release377/template/.github/scripts/read_back_public_351.py",
+      "baselineSha256": "0e8c050ba205e05ab43cf2474c645f1dbf240317b221ae6c64fc429cb0879f7b"
+    },
+    {
+      "path": "tools/release378/template/.github/scripts/test_release_summary_378.py",
+      "size": 7597,
+      "sha256": "17d73aab58f100ff5cc59da1657b96e5e94e92a01c0e01cce1f4b9171b5cc282",
+      "baselinePath": "tools/release377/template/.github/scripts/test_release_summary_377.py",
+      "baselineSha256": "35ece59721a5e6cf5bde894454af8e0093eb861a72e02800358a958fad02c387"
+    },
+    {
+      "path": "tools/release378/template/.github/scripts/verify_release_summary_378.py",
+      "size": 8589,
+      "sha256": "813b7ab9bdd014a8091c88a2dc0de4da5da2340eccd9dc2a9185516766d85838",
+      "baselinePath": "tools/release377/template/.github/scripts/verify_release_summary_377.py",
+      "baselineSha256": "40fc6520603343bdc548314ccf90259402c76eba4df94856e8eb6fa62c75a20a"
+    },
+    {
+      "path": "tools/release378/template/.github/workflows/build-natro-3.7.8.yml",
+      "size": 9053,
+      "sha256": "ba9ec4a6209a36b0939d813d9d51d492bab839ba4bf043c585633a2ca6f4a68c",
+      "baselinePath": "tools/release377/template/.github/workflows/build-natro-3.7.7.yml",
+      "baselineSha256": "e41a811d2aa826de7d19450d75cdb079a06f4044ff6a4132cc64f880ac896689"
+    },
+    {
+      "path": "tools/release378/template/.github/workflows/publish-natro-3.7.8.yml",
+      "size": 12680,
+      "sha256": "812cfb0e4e8af089657efe7a3baea97a3014c63631c9c069a7335dcec02cbaa9",
+      "baselinePath": "tools/release377/template/.github/workflows/publish-natro-3.7.7.yml",
+      "baselineSha256": "e9c8f67f02fd5b8b5378b7a4e5fb6a03c5f46d0eec70af9ff0efbc85ffc89029"
+    },
+    {
+      "path": "tools/release378/verification/check_public_source.py",
+      "size": 15284,
+      "sha256": "3572f1fdbabb4ccc39f1f161003a7f3b339ed9576404aea815d27230a6eb8330",
+      "baselinePath": "docs/releases/3.7.7/check_public_source.py",
+      "baselineSha256": "51284957119f4c315f587d6c60449771d059d714911e13295ef21c232cec1502"
+    },
+    {
+      "path": "tools/release378/verification/download_public_source.py",
+      "size": 1873,
+      "sha256": "d8e7d0e3c9ba401fb08cbb4537daaa07a41f69f59b11abc0fb3d45b01bb01dc1",
+      "baselinePath": "docs/releases/3.7.7/download_public_source.py",
+      "baselineSha256": "56e463fd8bcedef890126bbf4fb279d945284995a1a3bb52e6cc9a372ccae90c"
+    },
+    {
+      "path": "tools/release378/verification/recount_ci_tests.py",
+      "size": 8795,
+      "sha256": "79325eeda62b359429fed9f8f830768a90d69ad8cf0cf75b06031462ec83cb5c",
+      "baselinePath": "docs/releases/3.7.7/recount_ci_tests.py",
+      "baselineSha256": "00505422bfdad0b2137e4a374d9a64ab57e5467a0ff84ca16116c9e8688bb46d"
+    },
+    {
+      "path": "tools/release378/verification/test_check_public_source.py",
+      "size": 12539,
+      "sha256": "85d18a7de90f77d4e90ace57baefa97a32d14c50f8320cad13e24fc220b0fb72",
+      "baselinePath": "docs/releases/3.7.7/test_check_public_source.py",
+      "baselineSha256": "054e9c20b8e1dc11bc9c26b48448ab02469ce526a43c2e38441af4c1c329bbc1"
+    },
+    {
+      "path": "tools/release378/verification/verify_ci_archives.py",
+      "size": 7838,
+      "sha256": "a79892f15a0ae4f244ee1fc871bdf4eac38c09a3aec0ce92399d8af5cb047a6b",
+      "baselinePath": "docs/releases/3.7.7/verify_ci_archives.py",
+      "baselineSha256": "c3f51ff2b78489cfda1b558665974046d7ae46f7763c2e8d71c9b05017ce712e"
+    },
+    {
+      "path": "tools/release378/verification/verify_publisher_archives.py",
+      "size": 10426,
+      "sha256": "a20bdb6bbe17069167e45be6e6461db5cf67a346c1a03267c52b574b56acf2f8",
+      "baselinePath": "docs/releases/3.7.7/verify_publisher_archives.py",
+      "baselineSha256": "c6e8ba70e661ed5c98e5d1b5b908811984a0ca4e559760a9cdd889f9b97286e1"
+    }
+  ],
+  "expectedIdentity": {
+    "version": "3.7.8",
+    "natroVersionCode": 208021411,
+    "navigatorVersionCode": 739564655,
+    "musicVersion": 8,
+    "helperVersion": 71
+  },
+  "pins": {
+    "version": "3.7.8",
+    "natroVersionCode": 208021411,
+    "navigatorVersionCode": 739564655,
+    "previousNatro": {
+      "filename": "Natro-3.7.7-signed.apk",
+      "sha256": "09f4e5ebbaed9468b585f1b4a03104080927fd6b29bfab78da38d71478ec9464"
+    },
+    "previousNavigator": {
+      "filename": "Navigator-30.3.0-Natro-3.7.7-signed.apk",
+      "sha256": "0bdfeb1400f7b56242dcd6c8f72698084e9cc864343eb69604aacb4306aa0282"
+    },
+    "navigatorPackagingBaseline": {
+      "filename": "Navigator-30.3.0-Natro-3.5.8-signed.apk",
+      "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+    },
+    "stableSignerSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+    "androidBuildTools": "36.0.0",
+    "androidPlatform": 36,
+    "javaVersion": 21,
+    "baselineOrchestration": "6b4aab5486dab0f6eba5677c1f86f08a78891fcf",
+    "musicChanged": false,
+    "helperChanged": false
+  },
+  "checks": {
+    "requirements": {
+      "modules": 24,
+      "canonicalRows": 449,
+      "fullSectionCoverage": "PASS"
+    },
+    "static": {
+      "pythonAstFiles": 12,
+      "historicalMappingsUnchanged": 27,
+      "packagingBaselineUnchanged": true,
+      "signerUnchanged": true,
+      "expectedCodes": true,
+      "unrelatedChannelsUnchanged": true,
+      "activeRuntimeWorkflowCount": 0,
+      "historicalFixtureTreeMatched": true
+    },
+    "mandatorySourceTreeNegative": {
+      "exitCode": 2,
+      "rejectedBeforeInputRead": true
+    },
+    "focusedDownloaderMethods": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passResult": true,
+      "scope": "Two focused no-network synthetic downloader methods; not full CI",
+      "testFileSha256": "85d18a7de90f77d4e90ace57baefa97a32d14c50f8320cad13e24fc220b0fb72",
+      "downloaderSha256": "d8e7d0e3c9ba401fb08cbb4537daaa07a41f69f59b11abc0fb3d45b01bb01dc1"
+    },
+    "allPreparationManifestFilesMatched": true
+  },
+  "resolvedFindings": [
+    {
+      "id": "downloader-previous-release-url",
+      "initialStatus": "BLOCKER",
+      "finalStatus": "RESOLVED",
+      "description": "Correct 3.7.8 public source URL rejected by copied 3.7.7 URL assertion",
+      "initialSha256": "56e463fd8bcedef890126bbf4fb279d945284995a1a3bb52e6cc9a372ccae90c",
+      "initialReproduction": {
+        "status": "REPRODUCED",
+        "case": "Correct 3.7.8 source URL rejected before any network call",
+        "exitCode": 1,
+        "assertionLine18": true,
+        "filesCreated": 0
+      },
+      "finalSha256": "d8e7d0e3c9ba401fb08cbb4537daaa07a41f69f59b11abc0fb3d45b01bb01dc1",
+      "fix": "Only downloader docstring, exact URL and User-Agent changed to 3.7.8; focused no-network tests added"
+    }
+  ],
+  "gates": {
+    "inactiveToolingSourceReview": "PASS",
+    "frozenReleaseSource": "OPEN",
+    "fullExactSourceCI": "OPEN",
+    "actualCIArtifactRecount": "OPEN",
+    "signedApkReview": "OPEN",
+    "publicationAndAnonymousReadback": "OPEN",
+    "physicalKx11": "OPEN"
+  },
+  "limits": [
+    "All target hashes describe reviewed working files before release source freeze.",
+    "Two independently rerun synthetic methods are not additive to full CI counts.",
+    "No release workflows activated, no APK signing/publication/network download or hardware action performed by this review.",
+    "No private signing material read; no private diagnostic content included."
+  ]
+}

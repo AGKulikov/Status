@@ -56,6 +56,12 @@ public final class AncsConnectionAttemptV2 {
 
     public boolean hasStarted() { return startedAt >= 0L; }
 
+    /** Actual connect() invocations on the same wrapper owner; unknown/mismatched is not zero. */
+    public int reassertCallsFor(BleRouteToken expectedOwner) {
+        return token != null && token.sameOwner(expectedOwner) && hasStarted()
+                ? reassertCalls : -1;
+    }
+
     public boolean startedFor(BleRouteToken expected) {
         return token != null && token.equals(expected) && hasStarted();
     }

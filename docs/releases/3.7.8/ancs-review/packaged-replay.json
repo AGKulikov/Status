@@ -1,0 +1,35 @@
+{
+  "scope": "independent synthetic adapter/reducer replay; no Android/BLE field test",
+  "fixture_setup_history": "First standalone runner compile rejected private adapter access; fixed only runner via reflection, production unchanged",
+  "methods": 4,
+  "nested_timing_cases": 5,
+  "results": [
+    {
+      "name": "lostReflectionAfterLate133",
+      "pass": true,
+      "output": "lostReflectionAfterLate133 PASS\n"
+    },
+    {
+      "name": "staleProofAfterSuccessAndEpoch",
+      "pass": true,
+      "output": "staleProofAfterSuccessAndEpoch PASS\n"
+    },
+    {
+      "name": "selectedBondScopeRemainsConservative",
+      "pass": true,
+      "output": "selectedBondScopeRemainsConservative PASS\n"
+    },
+    {
+      "name": "lateTimerAndAttemptReceiptBoundary",
+      "pass": true,
+      "output": "lateTimerAndAttemptReceiptBoundary PASS\n"
+    }
+  ],
+  "production_sha256": {
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/AndroidCentralRoute.java": "6d7730778dfd6f0143fe38401c2e030a784dcd9964fd637bdafb33eef94e09e6",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2.java": "8fca171cd9e455c9e3515945eb4ac844dc1680b5247feec7c714aea2553da5e9",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": "2b7f66809a07192dbe6736d57bf882631de05403b74a40585744e7d032cb706d"
+  },
+  "production_unchanged_during_review": true,
+  "seconds": 2.464
+}

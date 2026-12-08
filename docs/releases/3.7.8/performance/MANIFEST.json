@@ -1,0 +1,20 @@
+{
+  "scope": "New CARD378 performance/reproduction artifacts only; four measured production inputs are bound in receipts. Initial baseline is preserved but excluded from authoritative comparison.",
+  "files": {
+    "CancellationProbe.java": "dce56e60de6d1b54fecb490c7159ec1ecdfc965f0816a7f03075f0dd01948fe4",
+    "CounterCapabilityProbe.java": "910105172e52ffe56bdb0f99ab851f95b10477d40b8a09b5128a69210aad3b83",
+    "ObserverBench.java": "6fd83cfd49877220ada5fbcf970f4046f9d3c7b0e548196bf33e5009f93ea4b6",
+    "README.md": "b1ffad93f622405909696ba4b41a890e784f0396a3986fcadc3178f94cc7d72d",
+    "REVIEW.md": "30935808644b9120edc7d55f2c885213508ceba81b2085566e9d9217fb4a793a",
+    "baseline-initial-results.json": "8ceff428329bc8f113d3424406a5d29a79ab5e0de936eaf480df195aac97f123",
+    "baseline-repeat15-results.json": "649ee864ad30b314cfc19257adf9b3ff2e4c634c547c9d3104c75541107963be",
+    "baseline-repeat17-results.json": "1b162b020ec4aba452ab0e6bb7b3ebd185109d24a62f07d35c12d7a1ca635b92",
+    "cancellation-results.json": "b3a0548ce20e1d07a06fba8b0d75ce32a005edb3f1bf6e3a44098f8772e6089e",
+    "counter-capabilities.json": "f47d84c6e6d174da5d47b365b68275433e3b5c163d146c9fb628a42b4cd390ea",
+    "current-results.json": "45d6cc6acb0cfd72d1bde88b7377937992a83f9987e4aed473880818a0745207",
+    "merge-provenance.json": "1215fe85c61e4505adc24f23c0b39032f0e3907162705c55ce55bf2446573b69",
+    "receipt-audit.json": "346bbde7d884c9aec621d1a075e1bd97fc71ddced20b0d7d9abe15561aef9fee",
+    "run_observer_bench.py": "d3c9641d820ac94541a426ef70cb9ff41954f7de8d09638fdc1594a3ebb9888c",
+    "verify_receipts.py": "28129056cabb1f244f24a6a5a3d53dde12fdcb50783e41fbdecc7e5d78453f4e"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scope": "Release378 identity and backup migration only",
+  "base_commit": "79abb89590eadef0f6c0f891e0c505cdfb168b77",
+  "source_sha256": {
+    "build.gradle": "8e1a048f3f199a8588cb13dc0cd6d34ac080fae61feb2ce2e2fdefa08d13e5ad",
+    "tools/navigation_startup_candidate.py": "ad37c407d8b7e64afa032d3066c42bbc178c149aec16e2b220c44a508a781512",
+    "tools/tests/test_navigation_startup_candidate.py": "820a18df8e70c82ac63b69656e9c975886056c310ea04d1e5d0ae95354362301",
+    "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": "fc1f7e0c988e0c43b63ee582b38a73cfcdcf2c5f471758fc570ed385761dff4d",
+    "app/src/test/java/dezz/status/widget/backup/BackupDefaultsMigrationTest.java": "85948331bf034bd439a62738b66f84964d1b5511d8ab8073d320db259d87fdd5"
+  },
+  "natro": {
+    "version_name": "3.7.8",
+    "version_code": 208021411,
+    "previous_version_code": 208021410
+  },
+  "navigator": {
+    "version_name": "30.3.0 Natro 3.7.8",
+    "version_code": 739564655,
+    "previous_version_code": 739564654,
+    "previous_signed_sha256": "0bdfeb1400f7b56242dcd6c8f72698084e9cc864343eb69604aacb4306aa0282",
+    "packaging_baseline_name": "30.3.0 Natro 3.5.8",
+    "packaging_baseline_code": 739564639,
+    "packaging_baseline_sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+  },
+  "frozen_files_byte_identical": {
+    "app/build.gradle": true,
+    "tools/navigation_startup_manifest.py": true,
+    "tools/navigation_startup_payload.py": true
+  },
+  "historical_release_options_unchanged": 15,
+  "tests": {
+    "navigation_startup_candidate": {
+      "tests": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "navigation_build_identity": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backup_inventory_unit": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "full_backup_core": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "migration": "See migration-verification.json: exact actual new Android case body baseline RED/current GREEN, not full Robolectric CI"
+  },
+  "inventory_source_check": "EXPECTED BLOCKED pending final freeze: BackupDefaultsMigration and AndroidCentralTransportV2 changed; no fingerprints updated",
+  "limitations": [
+    "Full source/Android CI/APK/signing/publish/FIELD remain separate.",
+    "Future-version packaging rejection fixture moves3.7.8 to3.7.9 because3.7.8 is now explicitly reviewed; historical release expectations stay unchanged.",
+    "Compiler wrapper delegates to installed java com.sun.tools.javac.Main, no fake javac or JSON implementation."
+  ]
+}

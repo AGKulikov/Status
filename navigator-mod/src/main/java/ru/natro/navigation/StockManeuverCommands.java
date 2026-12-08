@@ -163,13 +163,42 @@ public final class StockManeuverCommands {
         private long revision, distanceRevision, distanceUpdatedAtMs = -1;
         private long associationRevision;
         private String structure = "";
+        private long contentRevision;
         private int structuralFields;
+        private int nativeFailureMask;
+
+        private static int commandField(String name) {
+            switch (name) {
+                case "setManeuverImage": return 1;
+                case "setNextRoadName": return 2;
+                case "setItems": return 4;
+                case "setDirectionSignItems": return 8;
+                case "setDistance": return 16;
+                case "setScreenSaverModeEnabled": return 32;
+                default: return 0;
+            }
+        }
+
+        /** The original native setter may mutate its view before throwing. Cached
+         * commands cannot describe that unknown result, even after createTexture(). */
+        synchronized boolean invalidateNativeCommand(String name) {
+            int field = commandField(name);
+            if (field == 0) return false;
+            nativeFailureMask |= field;
+            revision = ++StockManeuverCommands.revision;
+            contentRevision = associationRevision = revision;
+            structuralFields |= field & 15;
+            if (field == 16) distanceUpdatedAtMs = -1;
+            return true;
+        }
 
         synchronized boolean observe(String name, Object[] args, Object view) {
-            if (!name.equals("setDistance") && !name.equals("setNextRoadName")
-                    && !name.equals("setManeuverImage") && !name.equals("setItems")
-                    && !name.equals("setDirectionSignItems") && !name.equals("setScreenSaverModeEnabled")) return false;
+            int field = commandField(name);
+            if (field == 0) return false;
             revision = ++StockManeuverCommands.revision;
+            String previousDistance = distance, previousUnit = unit, previousStructure = structure;
+            boolean previousScreenSaver = screenSaver;
+            boolean decoded = false;
             try {
                 switch (name) {
                     case "setDistance":
@@ -203,9 +232,12 @@ public final class StockManeuverCommands {
                         screenSaver = Boolean.TRUE.equals(args[0]);
                         break;
                 }
+                decoded = true;
             } catch (Exception invalid) {
                 // Keep malformed layers unavailable until a subsequent valid command replaces them.
             }
+            if (decoded) nativeFailureMask &= ~field;
+            else nativeFailureMask |= field;
             if (!name.equals("setDistance") && !name.equals("setScreenSaverModeEnabled")) {
                 // Redundant native setters can arrive with every distance update. Only
                 // changed structural content revokes the source association; treating
@@ -218,6 +250,11 @@ public final class StockManeuverCommands {
                             : name.equals("setItems") ? 4 : 8;
                 }
             }
+            // Distance ticks do not serialize the whole card. Actual content changes
+            // revoke frozen-group evidence even if a later setter restores the value.
+            if (!previousDistance.equals(distance) || !previousUnit.equals(unit)
+                    || !previousStructure.equals(structure) || previousScreenSaver != screenSaver)
+                contentRevision = revision;
             return true;
         }
 
@@ -233,6 +270,7 @@ public final class StockManeuverCommands {
         synchronized long distanceUpdatedAtMs() { return distanceUpdatedAtMs; }
         synchronized long distanceRevision() { return distanceRevision; }
         synchronized long associationRevision(boolean combined) { return associationRevision; }
+        synchronized long contentRevision() { return contentRevision; }
         synchronized String associationKey() { return structure; }
         synchronized int takeStructuralFields() { int value = structuralFields; structuralFields = 0; return value; }
 
@@ -240,15 +278,21 @@ public final class StockManeuverCommands {
             final String payload;
             final long associationRevision;
             final String associationKey;
-            Frozen(String payload, long associationRevision, String associationKey) {
+            final long commandUpdatedAtMs, commandRevision, contentRevision;
+            Frozen(String payload, long associationRevision, String associationKey,
+                   long commandUpdatedAtMs, long commandRevision, long contentRevision) {
                 this.payload = payload;
                 this.associationRevision = associationRevision;
                 this.associationKey = associationKey;
+                this.commandUpdatedAtMs = commandUpdatedAtMs;
+                this.commandRevision = commandRevision;
+                this.contentRevision = contentRevision;
             }
         }
 
         synchronized Frozen snapshot(Object view, boolean combined) {
-            return new Frozen(freeze(view, combined), associationRevision(combined), structure);
+            return new Frozen(freeze(view, combined), associationRevision(combined), structure,
+                    distanceUpdatedAtMs, distanceRevision, contentRevision);
         }
 
         private static Object container(Object view) throws Exception {
@@ -258,7 +302,7 @@ public final class StockManeuverCommands {
 
         synchronized String freeze(Object view, boolean combined) {
             try {
-                if (distance.isEmpty() || road == null || signItems == null || laneItems == null
+                if (nativeFailureMask != 0 || distance.isEmpty() || road == null || signItems == null || laneItems == null
                         || (combined ? laneItems.length() == 0 : image.isEmpty())) return "";
                 JSONArray measured = combined ? geometry(
                         (ViewGroup) call(container(view), "getLaneItemsView"), laneItems, true) : new JSONArray();

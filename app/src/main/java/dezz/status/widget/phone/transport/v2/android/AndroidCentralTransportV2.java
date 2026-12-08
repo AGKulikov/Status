@@ -1362,7 +1362,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     || current == null || current.phase != AndroidCentralRoute.Phase.CONNECTING
                     || !token.equals(current.expected)) return;
             BleRouteTransition<AndroidCentralRoute.State> failed =
-                    AndroidCentralRoute.registeredReassertRejected(current, token, exception);
+                    AndroidCentralRoute.registeredReassertRejected(current, token, exception,
+                            exact.connectionAttempt.reassertCallsFor(token));
             diagnosticDecision("reassert_call_failed", exception ? "exception" : "rejected",
                     connectionTransitionDecision(failed) + ", "
                             + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
@@ -1931,8 +1932,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         GattOwner exact = owner;
         return "known_133_recovery_active=" + (current != null && current.connectionError133)
                 + ", post133_reasserts_issued=" + (current == null ? 0 : current.post133Reassertions)
-                + ", known133_budget_remaining=" + (current == null || !current.connectionError133 ? -1
-                    : Math.max(0, AndroidCentralRoute.REGISTERED_133_REASSERT_LIMIT - current.post133Reassertions))
+                + ", known133_budget_remaining="
+                    + AndroidCentralRoute.registered133RetryBudgetRemaining(current,
+                        exact == null || current == null ? -1
+                            : exact.connectionAttempt.reassertCallsFor(current.expected))
                 + ", scheduled_reasserts=" + (current == null ? 0 : current.sameOwnerReassertions)
                 + ", connect_deadline_remaining_ms=" + (exact == null || current == null
                     || current.phase != AndroidCentralRoute.Phase.CONNECTING ? -1
@@ -1990,7 +1993,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         exact.registrationProven = true;
         BleRouteTransition<AndroidCentralRoute.State> retained =
-                AndroidCentralRoute.registeredSilentConnection(current, token);
+                AndroidCentralRoute.registeredSilentConnection(current, token,
+                        exact.connectionAttempt.reassertCallsFor(token));
         diagnosticDecision("silent_registration_probe", "registered",
                 "registration_proof=" + (callbackProof ? "connection_133_callback" : "positive_client_if")
                         + ", " + connectionTransitionDecision(retained)
@@ -3749,7 +3753,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             }
             BleRouteTransition<AndroidCentralRoute.State> retained =
                     AndroidCentralRoute.registeredConnectionError133(
-                            current, owner.ownerToken);
+                            current, owner.ownerToken,
+                            exact.connectionAttempt.reassertCallsFor(current.expected));
             diagnosticDecision("connection_133_decision", retained.accepted ? "accepted" : "ignored",
                     connectionTransitionDecision(retained) + ", "
                             + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));

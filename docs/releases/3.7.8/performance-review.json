@@ -1,0 +1,198 @@
+{
+  "status": "PASS",
+  "scope": "Independent read-only source, fixture and receipt audit; no timed runs or device acceptance",
+  "date": "2026-12-08",
+  "baseline": "7adf411583b4d0a9244364d88d84e0ac46ca33f3",
+  "baselineSourceHashes": {
+    "PrimaryTurnObserver": "cbbaa1c0baf6a711059ecfa8a3a5f1f97d1d8419779ff589b75052ad9d07fc15",
+    "PrimaryTurnSample": "9c5537464c3a27db1f875fd0465d13e5bfb3d0443b266b1c6ec4ad51e1c6395f",
+    "StockTurnPixelMatcher": "c165b69fcc76d7bfb8e3c9a23e87297b7578eb8a0b129a36687e174c211f5aad",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "currentSourceHashes": {
+    "PrimaryTurnObserver": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+    "PrimaryTurnSample": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "StockTurnPixelMatcher": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+  },
+  "fixtureSourceHash": "58a50e93c71f5bb94010dd2ef9125dd9e967c40eceb9f2d54e32b39b239b9da5",
+  "authoritativeBaseline": [
+    "baseline-repeat15-results.json",
+    "baseline-repeat17-results.json"
+  ],
+  "originalBaselineRetainedAsHistory": true,
+  "quietWindowIsolation": "Reported by measurement owner; not provable from receipt timestamps",
+  "legacyFreshEachVariant": 630,
+  "currentGroupFresh": 330,
+  "baselineGroupFresh": 0,
+  "retainedEitherVariant": 0,
+  "currentGroupMapAuthorized": 0,
+  "allLegacyWorkCountsUnchanged": true,
+  "cancellationConfigurations": 8,
+  "focus": {
+    "groupCpuMsPerSequence": 134.86901516666666,
+    "groupAllocatedBytesPerSequence": 31084904.266666666,
+    "legacyUniqueCpuMsPerSequence": 187.80397913333334,
+    "legacyUniqueAllocatedBytesPerSequence": 31084253.066666666,
+    "groupWork": 22378042,
+    "legacyUniqueWork": 22302851,
+    "groupToLegacyUniqueCpuRatio": 0.7181371544365152,
+    "groupToLegacyUniqueAllocationRatio": 1.0000209495141672,
+    "workLimit": 25165824,
+    "workHeadroom": 2787782,
+    "workHeadroomPercent": 11.077650388081869
+  },
+  "currentGroupVersusCurrentUnique": [
+    {
+      "groupCase": "group64",
+      "legacyUniqueCase": "stationary64",
+      "groupCpuMsPerSequence": 0.8554147000000001,
+      "legacyCpuMsPerSequence": 0.7566361333333333,
+      "cpuRatio": 1.1305496292273294,
+      "allocationRatio": 1.010790830774734,
+      "groupWork": 175905,
+      "legacyWork": 167806
+    },
+    {
+      "groupCase": "movinggroup64",
+      "legacyUniqueCase": "moving64",
+      "groupCpuMsPerSequence": 15.9571846,
+      "legacyCpuMsPerSequence": 16.168394933333335,
+      "cpuRatio": 0.9869368397911968,
+      "allocationRatio": 1.007401803422823,
+      "groupWork": 2479905,
+      "legacyWork": 2471806
+    },
+    {
+      "groupCase": "twosegmentgroup64",
+      "legacyUniqueCase": "twosegment64",
+      "groupCpuMsPerSequence": 31.11739223333333,
+      "legacyCpuMsPerSequence": 26.498205733333336,
+      "cpuRatio": 1.174320727466815,
+      "allocationRatio": 0.9900064441557644,
+      "groupWork": 4521105,
+      "legacyWork": 4768156
+    },
+    {
+      "groupCase": "coldtwosegmentgroup64",
+      "legacyUniqueCase": "coldtwosegment64",
+      "groupCpuMsPerSequence": 32.8995499,
+      "legacyCpuMsPerSequence": 30.788526366666666,
+      "cpuRatio": 1.0685652670801042,
+      "allocationRatio": 0.9911761783911202,
+      "groupWork": 4543769,
+      "legacyWork": 4791472
+    },
+    {
+      "groupCase": "coldlargegroup8history",
+      "legacyUniqueCase": "coldlarge8history",
+      "groupCpuMsPerSequence": 134.86901516666666,
+      "legacyCpuMsPerSequence": 187.80397913333334,
+      "cpuRatio": 0.7181371544365152,
+      "allocationRatio": 1.0000209495141672,
+      "groupWork": 22378042,
+      "legacyWork": 22302851
+    },
+    {
+      "groupCase": "largegroup8history",
+      "legacyUniqueCase": "large8history",
+      "groupCpuMsPerSequence": 83.34005703333334,
+      "legacyCpuMsPerSequence": 141.19157546666665,
+      "cpuRatio": 0.5902622501227686,
+      "allocationRatio": 1.000339366421629,
+      "groupWork": 7839019,
+      "legacyWork": 7763171
+    }
+  ],
+  "inputs": [
+    {
+      "path": "docs/releases/3.7.8/performance/CancellationProbe.java",
+      "size": 2968,
+      "sha256": "dce56e60de6d1b54fecb490c7159ec1ecdfc965f0816a7f03075f0dd01948fe4"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/CounterCapabilityProbe.java",
+      "size": 1278,
+      "sha256": "910105172e52ffe56bdb0f99ab851f95b10477d40b8a09b5128a69210aad3b83"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/MANIFEST.json",
+      "size": 1678,
+      "sha256": "a0cc12a236af28645989699d7c523379235857924fc17909ac660fcc694355a5"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/ObserverBench.java",
+      "size": 6679,
+      "sha256": "6fd83cfd49877220ada5fbcf970f4046f9d3c7b0e548196bf33e5009f93ea4b6"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/README.md",
+      "size": 5653,
+      "sha256": "b1ffad93f622405909696ba4b41a890e784f0396a3986fcadc3178f94cc7d72d"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/REVIEW.md",
+      "size": 11074,
+      "sha256": "30935808644b9120edc7d55f2c885213508ceba81b2085566e9d9217fb4a793a"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/baseline-initial-results.json",
+      "size": 30475,
+      "sha256": "8ceff428329bc8f113d3424406a5d29a79ab5e0de936eaf480df195aac97f123"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/baseline-repeat15-results.json",
+      "size": 16895,
+      "sha256": "649ee864ad30b314cfc19257adf9b3ff2e4c634c547c9d3104c75541107963be"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/baseline-repeat17-results.json",
+      "size": 21853,
+      "sha256": "1b162b020ec4aba452ab0e6bb7b3ebd185109d24a62f07d35c12d7a1ca635b92"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/cancellation-results.json",
+      "size": 69900,
+      "sha256": "b3a0548ce20e1d07a06fba8b0d75ce32a005edb3f1bf6e3a44098f8772e6089e"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/counter-capabilities.json",
+      "size": 744,
+      "sha256": "f47d84c6e6d174da5d47b365b68275433e3b5c163d146c9fb628a42b4cd390ea"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/current-results.json",
+      "size": 26785,
+      "sha256": "45d6cc6acb0cfd72d1bde88b7377937992a83f9987e4aed473880818a0745207"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/merge-provenance.json",
+      "size": 2739,
+      "sha256": "1215fe85c61e4505adc24f23c0b39032f0e3907162705c55ce55bf2446573b69"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/receipt-audit.json",
+      "size": 371,
+      "sha256": "346bbde7d884c9aec621d1a075e1bd97fc71ddced20b0d7d9abe15561aef9fee"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/run_observer_bench.py",
+      "size": 6187,
+      "sha256": "d3c9641d820ac94541a426ef70cb9ff41954f7de8d09638fdc1594a3ebb9888c"
+    },
+    {
+      "path": "docs/releases/3.7.8/performance/verify_receipts.py",
+      "size": 4869,
+      "sha256": "28129056cabb1f244f24a6a5a3d53dde12fdcb50783e41fbdecc7e5d78453f4e"
+    }
+  ],
+  "reviewerScriptSha256": "f70c0c5afdec90c52cb36669e7ed8631de67160a454a2c337ae4edf016c57497",
+  "limits": [
+    "Worker counters exclude main/UI/hooks/IPC and whole-process allocation/GC.",
+    "Final-capture work counts and both-capture sequence CPU/allocation have different scopes.",
+    "Cold group proof completes work that baseline rejects early; no blanket CPU reduction or regression-free claim.",
+    "Counter probe is a separate same-environment observation, not instrumentation of each original JVM.",
+    "Synthetic raster cancellation does not isolate mid-equality cancellation or promise hard preemption.",
+    "KX11 quality, CPU, GC, latency and FIELD gates remain open."
+  ]
+}

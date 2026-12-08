@@ -1,0 +1,16 @@
+{
+  "scope": "Final CARD378 source/test freeze before root full Python suite. ReflectMethods is an unchanged dependency. No APK/physical FIELD claim.",
+  "sourceAndTestSha256": {
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182",
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "navigator-mod/src/main/java/ru/natro/navigation/NavigatorStatePublisher.java": "d3cc04101c95695c4e01b3335c2a4c8c5ca0217109825f358fa576c90f163ac5",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "ef44e7235202b914cec6e048cb0207bca88a6114aa5f09593a09e6c1b50cdb5f",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "cc188cf7a492fe307d67c741dc9bddb7a21d44beba506691e05cf5edbfb4f7f1",
+    "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "tools/tests/test_primary_turn_observer.py": "9dbadb2aad21ba21cf50aed5705e1b12158fc5432c8bd5d5da11e6fc04472c9a",
+    "tools/tests/test_stock_turn_textures.py": "7393cb604098b65f29f5675b3068ba8369232f312520911490b542bc822f5eaf",
+    "tools/tests/test_turn_equivalent_group_consumer.py": "fb39d41973bdb31f94d1a56defc670b2b0f26975822d26dea5622c0dd00e7d23",
+    "tools/tests/test_turn_equivalent_group_pipeline.py": "e307aaca7cfd38ce3e4a49eb7d5d3df4720bf3878515de55c162921cad3c39f1"
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "archive_sha256": "edeb5579d66c821dee3b2d1b3df36a6240bfa561659d72553a89a78c733f7fc8",
+  "verified_channels": [
+    {
+      "name": "anr.log",
+      "bytes": 1099143,
+      "expected_bytes": 1099143,
+      "bytes_match": true,
+      "sha256": "9216843810ec8f745ed12af38e05009714aefdaece4422b68520c2edc1b0237f",
+      "sha256_match": true
+    },
+    {
+      "name": "journal.log",
+      "bytes": 941841,
+      "expected_bytes": 941841,
+      "bytes_match": true,
+      "sha256": "9778e49b4885f1795f6c4b0e0f79b52cf9b1565af7576677a6142959cd2663b3",
+      "sha256_match": true
+    },
+    {
+      "name": "incidents.log",
+      "bytes": 243498,
+      "expected_bytes": 243498,
+      "bytes_match": true,
+      "sha256": "9e514c84d1fdd2ef60be80371771a15877e810bc8a1d2738608439b2759a13d1",
+      "sha256_match": true
+    },
+    {
+      "name": "crash.log",
+      "bytes": 2218,
+      "expected_bytes": 2218,
+      "bytes_match": true,
+      "sha256": "f0192d4e1b5c364121d757ac58ea3a78e4372fda6e35c837af2410a26c0c23bb",
+      "sha256_match": true
+    },
+    {
+      "name": "operations.log",
+      "bytes": 636307,
+      "expected_bytes": 636307,
+      "bytes_match": true,
+      "sha256": "02c2e478b290df3b4aa1080aa91a8692b21658d322a4865e853c6deacfb5e82b",
+      "sha256_match": true
+    },
+    {
+      "name": "README.txt",
+      "bytes": 1027,
+      "expected_bytes": 1027,
+      "bytes_match": true,
+      "sha256": "971528bfbc7c4f554da674a817a27993e365e1d7129849c56bf6dd8161718684",
+      "sha256_match": true
+    },
+    {
+      "name": "observations.txt",
+      "bytes": 12366,
+      "expected_bytes": 12366,
+      "bytes_match": true,
+      "sha256": "d10492be77b974339bbdce9c974dcd733e44ebf912b42d112f4c746d1c111208",
+      "sha256_match": true
+    },
+    {
+      "name": "phone.txt",
+      "bytes": 588088,
+      "expected_bytes": 588088,
+      "bytes_match": true,
+      "sha256": "182b057dc929181ed5927c736696d6fbd625a5cb7b0e42fdc1d377fa732c8211",
+      "sha256_match": true
+    },
+    {
+      "name": "phone-incidents.txt",
+      "bytes": 125036,
+      "expected_bytes": 125036,
+      "bytes_match": true,
+      "sha256": "0756c4dfe8d021e8febe17bb4d8ad9d3aa50e5d473551364ad2f261e29a73d7e",
+      "sha256_match": true
+    },
+    {
+      "name": "phone-startup.txt",
+      "bytes": 206008,
+      "expected_bytes": 206008,
+      "bytes_match": true,
+      "sha256": "38d47f462968373f6de7f41a4b190dfa127938f27532ab43848c726ad8578923",
+      "sha256_match": true
+    },
+    {
+      "name": "actions-tail.txt",
+      "bytes": 64136,
+      "expected_bytes": 64136,
+      "bytes_match": true,
+      "sha256": "8a26d3012c6baa60ab688ecba8fd2c5550b895b55d1dee1b3f9fecb6294fcaa0",
+      "sha256_match": true
+    }
+  ]
+}

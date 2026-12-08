@@ -198,6 +198,7 @@ final class StockTurnTextures {
     static final class Texture {
         final Bitmap bitmap; final Object provider=new Object(); final float anchorX,anchorY;
         final boolean combined; final long revision; long associationRevision; Object source=new Object();
+        String card="";
         Texture(Bitmap b,long r){this(b,r,0,0,true);}
         Texture(Bitmap b,long r,float x,float y,boolean c){bitmap=b;revision=r;anchorX=x;anchorY=y;combined=c;}
     }
@@ -886,6 +887,145 @@ public class PrimaryTurnReplay {
             turns=Collections.singletonList(second);poll();
             StockTurnTextures.byWindow.put(window,Arrays.asList(original,texture(1)));poll();
             complete(0);check(stored()==null,"new interchangeable stock artwork invalidates pending sample");break;
+        case "removed_negative_source":
+        case "returned_negative_source":
+        case "removed_winning_source":
+        case "changed_remaining_source":
+        case "removed_source_expiry":
+            turns=Collections.singletonList(second);
+            StockTurnTextures.Texture negative=texture(2);
+            StockTurnTextures.byWindow.put(window,Arrays.asList(original,negative));
+            paint(second,original);poll();complete(0);
+            PrimaryTurnSample proved=poll();check(proved!=null,"initial unique source with negative competitor");
+            if(which.equals("removed_winning_source")){
+                StockTurnTextures.byWindow.put(window,Collections.singletonList(negative));
+                check(poll()==null,"removing winner must revoke proof");break;
+            }
+            if(which.equals("changed_remaining_source")){
+                StockTurnTextures.Texture changedNegative=texture(2);changedNegative.source=negative.source;
+                changedNegative.associationRevision=negative.associationRevision+1;
+                StockTurnTextures.byWindow.put(window,Arrays.asList(original,changedNegative));
+                check(poll()==null,"changed competitor is unproved even when its pixels look unchanged");break;
+            }
+            StockTurnTextures.byWindow.put(window,Collections.singletonList(original));
+            check(poll()==proved,"removing only disproved competitor preserves original sample");
+            if(which.equals("returned_negative_source")){
+                StockTurnTextures.byWindow.put(window,Arrays.asList(original,negative));
+                check(poll()==null,"returning competitor must reprove even if it was present in original capture");
+            }else if(which.equals("removed_source_expiry")){
+                advance(PrimaryTurnSample.FRESH_MS);
+                check(poll()==null,"subset retention cannot extend original freshness");
+            }
+            break;
+        case "positive_action_conflict":
+        case "positive_action_conflict_reversed":
+            original.card="complete native command";
+            RouteTurnFrame actionConflict=new RouteTurnFrame("same-position-other-action","RIGHT",
+                    second.latitude,second.longitude,second.bearingDegrees,second.routeSegmentIndex,second.routeSegmentPosition);
+            turns=which.endsWith("reversed")?Arrays.asList(actionConflict,second):Arrays.asList(second,actionConflict);
+            paint(second,original);poll();complete(0);
+            check(poll()==null,"two positive actions cannot become a unique source by iteration order");
+            check(NavigationBridgeClient.diagnostics.stream().anyMatch(d->d.contains("outcome=ambiguous")
+                    &&d.contains("ambiguous_samples=1")&&d.contains("conflict_difference_mask=16")
+                    &&d.contains("conflict_scope=within_tile")),"bounded conflicting-action evidence");
+            break;
+        case "window_conflict_counters":
+            original.card="complete native command";
+            turns=Collections.singletonList(second);paint(second,original);poll();complete(0);check(poll()!=null,"first capture");
+            RouteTurnFrame windowConflict=new RouteTurnFrame("same-position-other-action","RIGHT",
+                    second.latitude,second.longitude,second.bearingDegrees,second.routeSegmentIndex,second.routeSegmentPosition);
+            advance(350);turns=Arrays.asList(second,windowConflict);poll();complete(0);check(poll()==null,"intermediate conflict");
+            advance(350);turns=Collections.singletonList(second);poll();complete(0);check(poll()!=null,"later complete positive");
+            advance(1800);poll();complete(0);
+            check(NavigationBridgeClient.diagnostics.stream().anyMatch(d->d.contains("outcome=matched;")
+                    &&d.contains("ambiguous_samples=1")&&d.contains("window_conflict_difference_mask=16")
+                    &&d.contains("within_tile_conflicts=1")),"unprinted ambiguity survives until next summary");
+            break;
+        case "equivalent_two_owners":
+        case "equivalent_three_owners":
+        case "equivalent_different_payload":
+        case "equivalent_hidden_pixel_difference":
+        case "equivalent_different_anchor":
+        case "equivalent_different_combined":
+        case "equivalent_unknown_third":
+        case "equivalent_comparison_incomplete":
+        case "equivalent_member_changes":
+        case "equivalent_member_removed":
+        case "equivalent_added_competitor":
+        case "equivalent_expiry":
+        case "equivalent_route_reset":
+        case "equivalent_distinct_positions":
+        case "equivalent_distinct_identity":
+            original.card="complete frozen native command";
+            StockTurnTextures.Texture twin=texture(1);twin.card=original.card;
+            StockTurnTextures.Texture thirdOwner=texture(1);thirdOwner.card=original.card;
+            turns=Collections.singletonList(second);
+            if(which.equals("equivalent_hidden_pixel_difference")){
+                original.bitmap.pixels[0]=0x00000001;twin.bitmap.pixels[0]=0x00000002;
+            }
+            if(which.equals("equivalent_different_anchor"))
+                twin=new StockTurnTextures.Texture(twin.bitmap,2,.000001f,0,true);
+            if(which.equals("equivalent_different_combined"))
+                twin=new StockTurnTextures.Texture(twin.bitmap,2,0,0,false);
+            twin.card=original.card;
+            if(which.equals("equivalent_different_payload"))thirdOwner.card="different full native command";
+            if(which.equals("equivalent_distinct_positions"))
+                turns=Arrays.asList(second,new RouteTurnFrame("another-route-position","LEFT",second.latitude,
+                        second.longitude,0,second.routeSegmentIndex+1,0));
+            if(which.equals("equivalent_distinct_identity"))
+                turns=Arrays.asList(second,new RouteTurnFrame("another-canonical-identity","LEFT",second.latitude,
+                        second.longitude,0,second.routeSegmentIndex-1,1));
+            boolean threeOwners=which.equals("equivalent_three_owners")||which.equals("equivalent_different_payload")
+                    ||which.equals("equivalent_unknown_third");
+            StockTurnTextures.byWindow.put(window,threeOwners?Arrays.asList(original,twin,thirdOwner):Arrays.asList(original,twin));
+            paint(second,original);poll();
+            if(which.equals("equivalent_comparison_incomplete")){
+                Object compareScene=captured();java.lang.reflect.Field compareWork=compareScene.getClass().getDeclaredField("work");compareWork.setAccessible(true);
+                compareWork.set(compareScene,new StockTurnPixelMatcher.WorkBudget(25_165_824L,()->{
+                    for(StackTraceElement at:Thread.currentThread().getStackTrace())
+                        if(at.getClassName().endsWith("PrimaryTurnObserver")&&at.getMethodName().equals("equivalentOutput"))return true;
+                    return false;
+                }));
+            }
+            if(which.equals("equivalent_unknown_third")){
+                Object gs=captured();java.lang.reflect.Field gw=gs.getClass().getDeclaredField("work");gw.setAccessible(true);
+                java.lang.reflect.Field members=gs.getClass().getDeclaredField("proofGroup");members.setAccessible(true);
+                gw.set(gs,new StockTurnPixelMatcher.WorkBudget(25_165_824L,()->{
+                    try{return ((List<?>)members.get(gs)).size()>=2;}catch(Exception bad){throw new RuntimeException(bad);}
+                }));
+            }
+            complete(0);PrimaryTurnSample equivalentGroupProof=poll();
+            boolean rejectGroup=which.equals("equivalent_different_payload")||which.equals("equivalent_hidden_pixel_difference")
+                    ||which.equals("equivalent_different_anchor")||which.equals("equivalent_different_combined")
+                    ||which.equals("equivalent_unknown_third")||which.equals("equivalent_comparison_incomplete")||which.equals("equivalent_distinct_positions")
+                    ||which.equals("equivalent_distinct_identity");
+            if(rejectGroup){
+                check(equivalentGroupProof==null,"all positive and unknown competitors must agree on complete output and identity");
+                if(which.equals("equivalent_comparison_incomplete"))
+                    check(NavigationBridgeClient.diagnostics.stream().anyMatch(d->d.contains("outcome=match_incomplete")),
+                            "incomplete full-output comparison cannot masquerade as a negative or positive");
+                break;
+            }
+            check(equivalentGroupProof!=null&&equivalentGroupProof.ownerUnbound()&&equivalentGroupProof.proofGroup.size()==(threeOwners?3:2),
+                    "equal complete positive owners produce frozen output proof, never unique ownership");
+            check(equivalentGroupProof.forMap()==null,"equivalent commands do not authorize representative map artwork");
+            if(which.equals("equivalent_member_changes")){
+                StockTurnTextures.Texture changedMember=texture(1);changedMember.source=twin.source;
+                changedMember.card="new distance from one owner";
+                StockTurnTextures.byWindow.put(window,Arrays.asList(original,changedMember));
+                check(poll()==null,"any member revision change revokes frozen group");
+            }else if(which.equals("equivalent_member_removed")){
+                StockTurnTextures.byWindow.put(window,Collections.singletonList(original));
+                check(poll()==null,"group cannot select remaining owner without a new proof");
+            }else if(which.equals("equivalent_added_competitor")){
+                StockTurnTextures.byWindow.put(window,Arrays.asList(original,twin,thirdOwner));
+                check(poll()==null,"new group competitor requires new proof");
+            }else if(which.equals("equivalent_expiry")){
+                advance(1500);check(poll()==null,"group expires at original sample time");
+            }else if(which.equals("equivalent_route_reset")){
+                epoch++;check(poll()==null,"group cannot cross route epoch");
+            }
+            break;
         default: throw new AssertionError(which);
         }
     }
@@ -914,6 +1054,22 @@ class PrimaryTurnObserverTest(unittest.TestCase):
 
     def run_case(self, case):
         subprocess.run(['java', '-cp', self.work.name, 'ru.natro.navigation.PrimaryTurnReplay', case], check=True)
+
+    def test_proved_source_removal_and_positive_action_conflict(self):
+        for case in ['removed_negative_source', 'returned_negative_source', 'removed_winning_source',
+                     'changed_remaining_source', 'removed_source_expiry',
+                     'positive_action_conflict', 'positive_action_conflict_reversed', 'window_conflict_counters']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_equivalent_frozen_output_group(self):
+        for case in ['equivalent_two_owners', 'equivalent_three_owners', 'equivalent_different_payload',
+                     'equivalent_hidden_pixel_difference', 'equivalent_different_anchor',
+                     'equivalent_different_combined', 'equivalent_unknown_third', 'equivalent_comparison_incomplete', 'equivalent_member_changes',
+                     'equivalent_member_removed', 'equivalent_added_competitor', 'equivalent_expiry',
+                     'equivalent_route_reset', 'equivalent_distinct_positions', 'equivalent_distinct_identity']:
+            with self.subTest(case=case):
+                self.run_case(case)
 
     def test_captures_and_lifecycle(self):
         for case in ['distance_stream','new_owner','copy_failure','ambiguous_after_confirmation','passed_after_confirmation','motion_stream','swept_ambiguous','expired_transition','surface','textureView','vulkan','api28','epoch','new_texture','changed_during_callback','foreign_surface','nested_surface',
