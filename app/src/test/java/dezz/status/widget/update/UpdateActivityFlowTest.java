@@ -65,28 +65,44 @@ public class UpdateActivityFlowTest {
         }
     }
     @Test public void oneTapDownloadsAndOpensOnlySelectedAppWithoutReopenAfterCancel()throws Exception{
+        for(UpdateTarget target:UpdateTarget.values())assertOneTapWithoutReopen(target);
+    }
+    private void assertOneTapWithoutReopen(UpdateTarget target)throws Exception{
+        Map<UpdateTarget,Integer> previousDownloads=new EnumMap<>(UpdateTarget.class);
+        for(UpdateTarget other:UpdateTarget.values())previousDownloads.put(other,fakes.get(other).downloads);
         try(ActivityController<UpdateActivity> controller=Robolectric.buildActivity(UpdateActivity.class).setup().visible()){
-            UpdateActivity activity=controller.get();idle();button(activity,"Проверить обновления").performClick();button(activity,"Обновить Музыка").performClick();
-            assertEquals(Intent.ACTION_INSTALL_PACKAGE,waitIntent(activity).getAction());assertEquals(1,fakes.get(UpdateTarget.MUSIC).downloads);assertEquals(0,fakes.get(UpdateTarget.NATRO).downloads);
-            controller.pause().resume();idle();assertNull(Shadows.shadowOf(activity).getNextStartedActivity());assertEquals(1,fakes.get(UpdateTarget.MUSIC).intents);
-            button(activity,"Обновить Музыка").performClick();assertEquals(Intent.ACTION_INSTALL_PACKAGE,waitIntent(activity).getAction());assertEquals(1,fakes.get(UpdateTarget.MUSIC).downloads);
+            UpdateActivity activity=controller.get();idle();button(activity,"Проверить обновления").performClick();button(activity,"Обновить "+target.title).performClick();
+            assertEquals(Intent.ACTION_INSTALL_PACKAGE,waitIntent(activity).getAction());
+            for(UpdateTarget other:UpdateTarget.values())assertEquals(previousDownloads.get(other)+(other==target?1:0),fakes.get(other).downloads);
+            assertFalse(activity.isFinishing());assertFalse(activity.isDestroyed());
+            controller.pause().resume();idle();assertNull(Shadows.shadowOf(activity).getNextStartedActivity());assertEquals(1,fakes.get(target).intents);
+            assertFalse(activity.isFinishing());assertFalse(activity.isDestroyed());
+            button(activity,"Обновить "+target.title).performClick();assertEquals(Intent.ACTION_INSTALL_PACKAGE,waitIntent(activity).getAction());assertEquals(1,fakes.get(target).downloads);
         }
     }
     @Test public void permissionReturnContinuesWithoutAnotherDownload()throws Exception{
-        Fake nav=fakes.get(UpdateTarget.NAVIGATOR);nav.permission=false;
+        for(UpdateTarget target:UpdateTarget.values())assertPermissionReturn(target);
+    }
+    private void assertPermissionReturn(UpdateTarget target)throws Exception{
+        Fake selected=fakes.get(target);selected.permission=false;
         try(ActivityController<UpdateActivity> controller=Robolectric.buildActivity(UpdateActivity.class).setup().visible()){
-            UpdateActivity activity=controller.get();idle();button(activity,"Проверить обновления").performClick();button(activity,"Обновить Навигатор").performClick();
-            assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,waitIntent(activity).getAction());controller.pause();nav.permission=true;controller.resume();
-            assertEquals(Intent.ACTION_INSTALL_PACKAGE,waitIntent(activity).getAction());assertEquals(1,nav.downloads);
+            UpdateActivity activity=controller.get();idle();button(activity,"Проверить обновления").performClick();button(activity,"Обновить "+target.title).performClick();
+            assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,waitIntent(activity).getAction());controller.pause();selected.permission=true;controller.resume();
+            assertEquals(Intent.ACTION_INSTALL_PACKAGE,waitIntent(activity).getAction());assertEquals(1,selected.downloads);
+            assertFalse(activity.isFinishing());
         }
     }
     @Test public void deniedPermissionDoesNotLoopAndDownloadFailureCanRetry()throws Exception{
-        Fake music=fakes.get(UpdateTarget.MUSIC);music.failDownload=true;
+        for(UpdateTarget target:UpdateTarget.values())assertDeniedPermissionAndDownloadRetry(target);
+    }
+    private void assertDeniedPermissionAndDownloadRetry(UpdateTarget target)throws Exception{
+        Fake selected=fakes.get(target);selected.failDownload=true;
         try(ActivityController<UpdateActivity> controller=Robolectric.buildActivity(UpdateActivity.class).setup().visible()){
-            UpdateActivity activity=controller.get();idle();button(activity,"Проверить обновления").performClick();button(activity,"Обновить Музыка").performClick();idle();
-            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());assertTrue(button(activity,"Обновить Музыка").isEnabled());
-            music.failDownload=false;music.permission=false;button(activity,"Обновить Музыка").performClick();assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,waitIntent(activity).getAction());
-            controller.pause().resume();idle();assertNull(Shadows.shadowOf(activity).getNextStartedActivity());assertTrue(button(activity,"Обновить Музыка").isEnabled());
+            UpdateActivity activity=controller.get();idle();button(activity,"Проверить обновления").performClick();button(activity,"Обновить "+target.title).performClick();idle();
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());assertTrue(button(activity,"Обновить "+target.title).isEnabled());
+            selected.failDownload=false;selected.permission=false;button(activity,"Обновить "+target.title).performClick();assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,waitIntent(activity).getAction());
+            controller.pause().resume();idle();assertNull(Shadows.shadowOf(activity).getNextStartedActivity());assertTrue(button(activity,"Обновить "+target.title).isEnabled());
+            assertFalse(activity.isFinishing());
         }
     }
 }

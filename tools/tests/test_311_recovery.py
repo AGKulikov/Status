@@ -91,13 +91,16 @@ class RecoveryReplay(unittest.TestCase):
 
     def test_gatt_disconnect_callback_loss_preserves_exact_owner_and_settle(self):
         source=(ROOT/'app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java').read_text()
-        methods='\n'.join(method(source,n) for n in ['private void retireRegisteredGattOwner(', 'private void closeAfterDisconnectTimeout(', 'private void finishGattClose()'])
+        signatures=['private void retireRegisteredGattOwner(', 'private void closeAfterDisconnectTimeout(', 'private void finishGattClose()']
+        if 'private void cancelQuarantinedRegistrationProbe(' in source:
+            signatures.append('private void cancelQuarantinedRegistrationProbe(')
+        methods='\n'.join(method(source,n) for n in signatures)
         harness='''import android.os.*;
         public class GattReplay {
          static final long REGISTERED_GATT_RETIRE_SETTLE_MS=2000;
          static class Token {long ownerId=1;}
          static class Gatt {int disconnects,closes;boolean fail;void disconnect(){disconnects++;}void close(){closes++;if(fail)throw new IllegalStateException();}}
-         static class GattOwner {Token ownerToken=new Token();Gatt gatt=new Gatt();boolean connected=true,closing=true,registrationProven=true,quarantinedBeforeRegistration,retirementSettleRequested;long disconnectRequestedAtMillis;}
+         static class GattOwner {Token ownerToken=new Token();Gatt gatt=new Gatt();boolean connected=true,closing=true,registrationProven=true,quarantinedBeforeRegistration,retirementSettleRequested;long disconnectRequestedAtMillis;Runnable registrationProbeTask;}
          static class Adapter {boolean isEnabled(){return true;}}
          static class IphoneTransportErrorV2 {enum Kind {TEARDOWN}}
          static class ProcessGattRegistrationGateV2 {static Object lease;static boolean owns(Object o){return lease==o;}static void release(Object o){if(lease==o)lease=null;}static void cancelWaiter(Object o){}}

@@ -45,9 +45,14 @@ update без reboot, CPU/cold-start, native133 и backup/restore ещё тре�
 
 ## Рабочая ветка
 
-`release/natro-3.7.5`; [состав и критерии](docs/tasks/2026-12-07-improvements-375.md),
-[текущий checkpoint](docs/tasks/2026-12-08-field-375-review.md),
-[завершение выпуска](docs/tasks/2026-12-07-release-closeout-375.md).
+`release/natro-3.7.6`; [текущий checkpoint](docs/tasks/2026-12-08-update-ancs-376.md).
+В [кандидате3.7.6](docs/releases/3.7.6/README_RU.md) локально возвращён прямой
+запуск Android installer после проверки APK; удалён специальный installer handoff.
+Исправлены воспроизведённые ANCS cleanup и Navigator dead-endpoint teardown.
+Проверки подписи/данных и sole-owner/drain guards сохраняются. Полный локальный
+Python528/528 и профильные regressions прошли; CI, проверенные APK и публикация ещё открыты.
+Опубликованная375 остаётся текущим выпуском. [FIELD375](docs/tasks/2026-12-08-field-375-review.md)
+и [завершение выпуска375](docs/tasks/2026-12-07-release-closeout-375.md) сохранены.
 Docs commits после runtime не меняют проверенные APK. Историческая default-ветка
 не является источником текущей сборки.
 

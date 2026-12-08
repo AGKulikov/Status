@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.*;
+import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.update.NatroUpdater;
 import dezz.status.widget.update.UpdateTarget;
 import java.util.EnumMap;
@@ -92,7 +93,9 @@ public final class UpdateActivity extends dezz.status.widget.settings.SettingsAc
                     if(!visible||isFinishing()||isDestroyed()||pending!=target)return;
                     permissionWaiting=Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES.equals(intent.getAction());
                     if(!permissionWaiting)pending=null; // consume BEFORE launch; cancel/back never relaunches it
-                    try{startActivity(intent);}catch(RuntimeException error){pending=null;permissionWaiting=false;toast("Установщик недоступен");}
+                    try{startActivity(intent);}catch(RuntimeException error){pending=null;permissionWaiting=false;toast("Установщик недоступен");return;}
+                    if(Intent.ACTION_INSTALL_PACKAGE.equals(intent.getAction()))
+                        DiagnosticJournal.infoAsync("updater","installer_dispatched; app="+target.name()+"; completion=unobserved");
                 });
             }catch(Exception error){handler.post(()->{preparing=false;if(pending==target)pending=null;if(visible)toast(error.getMessage());});}
         },"natro-install-verify").start();

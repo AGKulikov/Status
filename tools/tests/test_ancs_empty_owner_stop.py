@@ -45,6 +45,7 @@ class AncsEmptyOwnerStopTest(unittest.TestCase):
   Object mode(){return null;}void cancelAllTimers(){}void dispatchMain(Runnable r){r.run();}
   void retainOrReleaseProcessDrain(){processGateDrainRetained=true;}
   void retireRegisteredGattOwner(GattOwner o){throw new AssertionError("Stop must not force-release a live owner");}
+  void armQuarantinedRegistrationProbe(GattOwner o){throw new AssertionError("Empty-owner/STOPPING cases cannot enter unknown-owner recovery");}
   void traceLifecycle(String event,String detail){}
   METHODS
  }

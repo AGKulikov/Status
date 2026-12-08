@@ -121,7 +121,6 @@ public class NatroUpdater {
         }
         Uri uri=FileProvider.getUriForFile(context,context.getPackageName()+".fileprovider",apk);
         message="Запрошен системный установщик на магнитоле; установка ещё не подтверждена";
-        if(target==UpdateTarget.NATRO)return NatroInstallActivity.forVerifiedApk(context,uri);
         return new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri,"application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
         }

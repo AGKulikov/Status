@@ -158,8 +158,6 @@
             android:exported="false" android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".UpdateActivity" android:exported="false" />
-        <activity android:name=".update.NatroInstallActivity" android:exported="false"
-            android:theme="@style/Theme.StatusWidget.TransparentProxy" />
         <activity android:name=".LanTransferActivity" android:exported="false"
             android:screenOrientation="landscape" android:windowSoftInputMode="adjustResize" />
         <service android:name=".transfer.LanTransferService" android:exported="false"

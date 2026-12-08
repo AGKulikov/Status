@@ -10,7 +10,7 @@ release472641228; [независимый public readback](releases/3.7.5/indepe
 подтвердил обе программы и updater49/21. [Source inventory](releases/3.7.5/source-publication-verification.json)
 PASS:5086files/120204225bytes/47executable modes совпали с exact runtime. [Протокол](releases/3.7.5/README_RU.md).
 FIELD карточки и post-update Navigator отрицательный/OPEN;449канонических требований.
-Прежние отрицательные результаты сохранены; код и APK этим разбором не меняются.
+Прежние отрицательные результаты сохранены; кандидат3.7.6 описан отдельно ниже.
 
 ## Текущий выпуск — 3.7.5
 
@@ -42,6 +42,25 @@ pixel mismatch OPEN. Поздний road-field churn не объясняет п�
 
 ## Приоритет и смысл статусов
 
+Текущая работа08.12 — [подготовка3.7.6](tasks/2026-12-08-update-ancs-376.md).
+Пользователь отверг принудительное завершение процесса как решение ANCS при
+обновлении и поручил вернуть прежний direct download→verify→Android installer.
+Специальный installer handoff ради остановки ANCS отменяется; общие sole-owner,
+teardown/drain, epoch/peer, bounded retry/accepted-wait guards сохраняются.
+Проверки APK, единая кнопка проверки и по одной «Обновить» для трёх приложений
+остаются обязательными. Штатный restart при package replacement не исключается.
+SOURCE кандидата реализован локально: direct installer, safe ANCS cleanup и
+exact failed-endpoint teardown Navigator. [Протокол376](releases/3.7.6/README_RU.md)
+и [LOCAL TEST](releases/3.7.6/local-verification.md): updater6tests/14scenarios +8,
+ANCS54distinct, bridge8 PASS. Runtime freeze/полный CI/APK/PUBLISH OPEN;
+опубликован375. Это не исправление всех FIELD375 source gaps/native133/ANR.
+Полный настроенный LOCAL Python528/528PASS,0failures/errors/skips; это не CI.
+Release migration ceiling408→409, portable exact-method/test-body replay и
+независимый review PASS; полный Android case ещё требует CI.
+[Storage review376](backup/2026-12-08-storage-review-376.json): проверены4изменённых
+source owners, остальные97/все политики сохранены; inventory101 и6tests PASS.
+Физический full restore/power-loss остаётся отдельным FIELD gate.
+
 Сначала действует прямое указание пользователя, затем конкретное более позднее уточнение того же требования. Дата старой записи, номер версии или расположение ниже в файле сами по себе не доказывают отмену требования. Реестр смешивает обратную и прямую хронологию: нельзя автоматически выбирать последнюю строку как актуальную.
 
 Постоянные REL-001…017, ограничения публикации чужих материалов и ключей, стабильная подпись, сохранение данных, правила versionCode и формата версии продолжают действовать. SOURCE/TEST/APK/PUBLISH не закрывают FIELD. Старые отрицательные результаты не исчезают после новой сборки.
@@ -59,10 +78,11 @@ pixel mismatch OPEN. Поздний road-field churn не объясняет п�
 | CARD-025/026, MAP-017/032/033/034/054 | Решение06.12: существующая основная карточка остаётся при готовой map card и защищает фактически рисуемую область при общем placement. Native ресурсы, auto-size, source age/identity и пользовательская геометрия сохраняются; новая lower-left карточка запрещена. | [Checkpoint372](tasks/2026-12-06-primary-card-persistent-372.md): SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN; самостоятельная потеря source/owner не объявлена исправленной |
 | CARD-011/017/018/019/020/026, MAP-033/054 | 3.7.4: история native текстур и семантическая привязка свежих метров; готовая соседняя табличка не скрывает основную. | SOURCE/TEST/APK/PUBLISH PASS; [новый FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md) отрицательный по готовности первого source после reset: около 19 с наблюдаемого ожидания proof. После binding main появляется до HUD replacement. [Продолжение](diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md): повторные structural reset уже найденного источника, 7 hidden/7 accepted одного LEFT; исходная подсказка видима по USER. Точное поле/первый mismatch/physical timing OPEN; sampled интервалы не равны pixel gaps |
 | CARD-011/017/018/019/020/026, MAP-033/054; FIELD3.7.5 | Новые guarded restoration/owner protection и matcher changes опубликованы; старый proof не переиспользуется. | [FIELD08.12](diagnostics/FIELD_3_7_5_2026_12_08_RU.md):8HUD unavailable/7восстановлений; последний эпизод18,111с до конца хвоста без восстановления. Fixed COMMAND_STALE при неготовом map proof. Поздний bit2/setNextRoadName churn установлен, но proof отсутствовал почти25с при стабильной association ещё до него. Причина initial mismatch/physical pixels OPEN |
-| ANCS-001/002/003/006/012…015, UPDATE-CENTER-349 | 3.7.4: quiesce/drain admission перед собственным installer; результат установки отделён от onResume/таймера. | SOURCE/TEST/APK/PUBLISH PASS; [FIELD](diagnostics/FIELD_3_7_4_2026_12_07_RU.md): warm delivery за 57,655 с от первого нового процесса / 50,637 с от второго; cold 12,161/10,616 с. 8 с deadline срабатывал, сохраняя зарегистрированный wrapper. Новый preinstall handoff при переходе из 3.7.3 не испытан; native 133 и длительная стабильность OPEN |
+| ANCS-001/002/003/006/012…015, UPDATE-CENTER-349 | История3.7.4: требование специального installer handoff заменено решением08.12; в локальном376 удалены pause gate/fence/Activity. Общие GATT owner/drain guards сохраняются. ANCS diagnostic failure не прерывает cleanup; exact closing owner получает bounded passive registration probe8с/max9 с прежним2сsettle. | [ANCS376](tasks/2026-12-08-ancs-376.md): SOURCE/54LOCAL TEST PASS в своих границах; accepted/package-replace waits, retry/peer/Helper/ATT прежние. Полный CI/APK/PUBLISH, native133 cause и GATE-061/096 FIELD OPEN |
 | UPDATE-CENTER-349, ANCS/NAV; FIELD3.7.5 | Preinstall drain впервые наблюдается при переходе к375; новый FIELD дополняет прежний переход373→374, не меняя его историю. | [FIELD08.12](diagnostics/FIELD_3_7_5_2026_12_08_RU.md): close-request→installer2,214с, READY до reboot; затем отдельный NavigatorANR с GC/DeadObjectException/Messenger стеком. Caller и связь с собственным bridge не установлены. Два следующих READY14,494/14,395с; один notification SUBMITTED6,508с без physical pixels. GATE-061/096 и приёмка обновления OPEN |
 | Доступ, уточнения 19.11 | Предложенная ручная настройка доступа отменена пользователем. Сохраняется согласованный автоматический механизм 3.5.0/3.5.2. Эта ревизия не вводит новых подтверждений и не меняет права. | Записи «сохранить автоматическую настройку доступа 3.5.0» и «выпуск 3.5.3» в полном реестре |
-| UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для Natro, Навигатора и Музыки. «Обновить» скачивает APK и открывает установку Android. | [UpdateActivity](../app/src/main/java/dezz/status/widget/UpdateActivity.java). Не возвращать три отдельных этапа на каждое приложение |
+| UPDATE-CENTER-349 | Одна общая «Проверить обновления», по одной «Обновить» для трёх целей. Локальный376 возвращает direct checked APK→Android installer; package/signature/SHA/size/minSdk/version checks и cancel/retry сохраняются. | [Checkpoint376](tasks/2026-12-08-update-ancs-376.md): SOURCE и focused LOCAL TEST PASS; full CI/APK/PUBLISH OPEN. Не возвращены три отдельных этапа на цель; обычный package replacement может завершать старый процесс |
+| NAV-004/005/006/010/011/012/014/019/020/021; кандидат376 | Exact failed Messenger отзывается до renderer callbacks; teardown/retry идемпотентны, late failure старого endpoint не снимает новый. | [Протокол376](releases/3.7.6/README_RU.md): SOURCE локально,8production-method regressions PASS; full CI/APK/PUBLISH и FIELD OPEN. Это не доказанная атрибуция/устранение GC ANR375 |
 | FILES-001…004 | Сохраняются менеджер, Диск и уточнения отбора «Недавних»19.11. Старые «полный CI/APK ожидаются» относятся к подготовке 3.4.0/3.5.0. | [3.4.0](releases/3.4.0/README_RU.md), [3.5.0](releases/3.5.0/README_RU.md); отсутствие полевой проверки логина/передачи/восстановления не закрыто |
 | NATRO-031 | 3.7.0 временно использует обычный приоритет только на uncached KDF и разделяет wall/CPU/queue. DNS recovery 3.6.9, max1 abandoned и прочие guards сохранены. | [Sprut](tasks/2026-12-05-sprut-370.md); auth/TLS/commands прежние, FIELD скорость и стабильность OPEN |
 | MUSIC-BOOT-MOD-342, MUSIC-WAVE-DIAG | Music8 сокращает первый lookup и повторно проверяет deadline перед bind. Cold grace0…5s из Music7, currentVALIDATED, explicitoffline и PLAY ownership сохранены; раннего prewarm нет. | [Music](tasks/2026-12-05-music-370.md). SOURCE/TEST/APK/PUBLISH PASS; provider load/online delay/actualFIELD OPEN |

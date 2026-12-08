@@ -149,6 +149,8 @@ public final class LanTransferService extends Service {
                             Intent intent=updater.installationIntent();
                             if(destroyed||!remoteCommands||!pairing.authorized(request.token(),SystemClock.elapsedRealtime()))throw new IOException("Доступ отозван");
                             startActivity(intent);
+                            if(Intent.ACTION_INSTALL_PACKAGE.equals(intent.getAction()))
+                                dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("updater","installer_dispatched; app=NATRO; completion=unobserved");
                         } else throw new IOException("Неизвестное действие обновления");
                     }else if(!get(request,output))return;
                     json(output,200,updater.status());return;

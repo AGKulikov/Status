@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "75203c4c015605be80938f4b727831d89a53c2a74165b92b7e14dd0da75f9c17",
+  "ledger_sha256": "670a4a4434c12b7f1fa4f0a61c4ffaa652ed9ab301160071f1f20a852d2768fc",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5248,9 +5248,19 @@
     {
       "key": "S340",
       "start": 7909,
-      "end": 7949,
+      "end": 7951,
       "level": 2,
       "title": "08.12.2026 — FIELD 3.7.5: обновление, Navigator ANR и потери карточки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S341",
+      "start": 7952,
+      "end": 8047,
+      "level": 2,
+      "title": "08.12.2026 — UPDATE-CENTER-349 / ANCS: вернуть прежнее обновление без принудительного завершения",
       "parents": [
         "S000"
       ]

@@ -30,6 +30,8 @@ class AncsAttemptRecoveryReplay(unittest.TestCase):
             "private void maybeCompleteTeardown()", "private void retainOrReleaseProcessDrain()",
             "private boolean retainsEnrolledSystemOwner(",
         ]
+        if "private void cancelQuarantinedRegistrationProbe(" in source:
+            signatures.append("private void cancelQuarantinedRegistrationProbe(")
         methods = "\n".join(method(source, signature) for signature in signatures)
         harness = r'''package dezz.status.widget.phone.transport.v2.android;
 import android.os.SystemClock;
@@ -52,7 +54,8 @@ public class AncsAttemptReplay {
   BleRouteToken ownerToken;BluetoothGatt gatt=new BluetoothGatt();
   BluetoothDevice device=new BluetoothDevice();
   final AncsConnectionAttemptV2 connectionAttempt=new AncsConnectionAttemptV2();
-  boolean closing,registrationProven,callbackObserved,connected,quarantinedBeforeRegistration,waitingForProcessGate;
+  boolean closing,registrationProven,callbackObserved,connected,quarantinedBeforeRegistration,waitingForProcessGate,retirementSettleRequested;
+  Runnable registrationProbeTask;
   long connectGattStartedAtMillis;
   GattOwner(BleRouteToken token){ownerToken=token;}
  }

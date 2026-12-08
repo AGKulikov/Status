@@ -1,0 +1,92 @@
+{
+  "review_date": "2026-12-08",
+  "base_commit": "9b4fe9c2d1619753aac6637663918a2aba0a252c",
+  "contract": "docs/backup/FULL_BACKUP_CONTRACT_RU.md",
+  "contract_sha256": "cbbaa5c2706e15107c3134003b6a8037a649f1d38e759d4a13b39a4a509064ff",
+  "procedure": "Explicit diff review, then existing check_backup_inventory.discover for exactly four allowlisted owners (three runtime owners followed by separately reviewed release migration); no global refresh or checker relaxation.",
+  "owners_total": 101,
+  "owners_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java",
+      "previous_sha256": "970d0129519e269afa23a0fe1e8ab1699b15203cf9a93a1422392fdd441c7d96",
+      "reviewed_sha256": "e049b6de8c0b44511cef9377190d4522376c8483da2d0140fe5f3f9e871177fd",
+      "access_kinds": [
+        "keystore"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/transfer/LanTransferService.java",
+      "previous_sha256": "d119606a9f85e9bea035305387000471a36ca09e7a74bbd8e346a819b26616bd",
+      "reviewed_sha256": "7692f0a38a7700ca6103182b579aa50939125566654e04cff39050099ae87645",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/update/NatroUpdater.java",
+      "previous_sha256": "eab31a39da507decf4d09071c25f1053e4f20df95a515ac9a871366ef9467b1b",
+      "reviewed_sha256": "69eb71cb39322e75e20b1e9e4caf17b9d55a79121c8688348b996478acd94b08",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "previous_sha256": "defdcce198e2f71db6bbbc91be67b29bd92d2cd5b43604067deb0a82e90a74e8",
+      "reviewed_sha256": "2ab2800edfd32732ccb1c98cc101ed50704fb94882e80b1494e0006c1a77cb0b",
+      "access_kinds": [
+        "files"
+      ]
+    }
+  ],
+  "unchanged_other_owners": 97,
+  "added_owners": [],
+  "removed_owners": [],
+  "access_kind_changes": [],
+  "rationale": {
+    "AndroidCentralTransportV2": "Exact GattOwner timers/counts/tasks and registration proof are RAM-only. Enrollment, SecretStore/WAL and stored identity calls are unchanged. Added bounded diagnostics use the existing journal; restored history does not resume GATT.",
+    "LanTransferService": "One fixed installer_dispatched event after startActivity uses the existing DiagnosticJournal. Pairing/authorization, Natro-Incoming, cache/exports, retention and restore policy are unchanged.",
+    "NatroUpdater": "Only the self-target bridge branch was removed. Existing cache/updates temporary APK path/cleanup and RAM candidate/progress remain; every install request still verifies its prepared file. No APK is installed from restored backup.",
+    "BackupDefaultsMigration": "Only cross-version target ceiling408 to409 and two comments change. BackupStorage still passes BuildConfig.VERSION_CODE; validate precedes staged XML materialization. Declared old effective defaults merge with explicit/unknown values taking precedence; same409 does not create an absent XML. Source/schema mismatch,334 and future410 reject before mutation. All historical test methods are byte-identical."
+  },
+  "checks": {
+    "inventory": {
+      "exit_code": 0,
+      "output": "Reviewed source inventory unchanged: 101 owners. Runtime archive completeness NOT certified."
+    },
+    "inventory_tests": {
+      "exit_code": 0,
+      "output": "----------------------------------------------------------------------\nRan 6 tests in 0.005s\n\nOK"
+    }
+  },
+  "limitations": [
+    "Source inventory is a change tripwire, not runtime archive completeness.",
+    "Physical full backup/restore, power-loss durability and KX11 acceptance remain OPEN.",
+    "Migration portable replay does not replace full Android CI; further version/defaults changes require review."
+  ],
+  "owners_reviewed_count": 4,
+  "persistent_keys_effective_defaults_payload_schema_roots_resources_adapters_changed": false,
+  "defaults_compatibility_ceiling": {
+    "previous": 208021408,
+    "current": 208021409,
+    "minimum_source": 208021335,
+    "maximum_migrated_source": 208021408,
+    "same_version_noop": 208021409
+  },
+  "migration_regression": {
+    "baseline_expected_rejection": true,
+    "current_portable_pass": true,
+    "migrated_versions": 74,
+    "same_version": 208021409,
+    "rejected_sources": [
+      208021334,
+      208021410
+    ],
+    "rejects_source_schema_mismatch": true,
+    "rejected_xml_bytes_unchanged": true,
+    "historical_tests_byte_identical": true,
+    "test_sha256": "7172114888011e6225fd8a484e4a4ce4bb00cfa727db88b80bc0353091858bb6",
+    "harness_sha256": "baf2c77e95ead54f1326713b24d804a297e0f564f846481231d161c689e38b7a",
+    "limitations": "Portable actual production methods and exact new test body; not full Robolectric/Android CI or FIELD restore"
+  }
+}

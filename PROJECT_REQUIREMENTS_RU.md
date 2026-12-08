@@ -1,7 +1,7 @@
 # Единый реестр требований Natro
 
 > **Актуальная навигация после ревизии24.11.2026:** [действующие уточнения и статусы](docs/CURRENT_REQUIREMENTS_RU.md), [отчёт ревизии](docs/DOCUMENTATION_REVIEW_2026_11_24_RU.md), [индекс всех ID](docs/REQUIREMENT_INDEX_2026_11_24.csv).
-> Текущий опубликованный выпуск —3.7.5, [протокол](docs/releases/3.7.5/README_RU.md). Записи о3.4.0/latest, ожидании прежних сборок и старых блокировках ниже описывают состояние на указанную дату.
+> Текущий опубликованный выпуск —3.5.7, [протокол](docs/releases/3.5.7/README_RU.md). Записи о3.4.0/latest, ожидании прежних сборок и старых блокировках ниже описывают состояние на указанную дату.
 > Исходные требования и постоянные правила сохранены. Более позднее явное уточнение заменяет конкретную прежнюю формулировку; успешная сборка не закрывает FIELD. Дата и положение записи сами по себе не отменяют требование.
 
 ## Полный реестр: исходные формулировки и хронология
@@ -7947,3 +7947,101 @@ PUBLISH375 PASS сохраняются. Новый FIELD отрицательн�
 раздельные regressions fixed→map acquisition и dead-endpoint teardown, затем
 update без reboot с новым уведомлением/картой без ANR и проверка обоих экранов.
 Гипотеза hardening bridge не объявляется доказанным исправлением этого ANR.
+
+
+## 08.12.2026 — UPDATE-CENTER-349 / ANCS: вернуть прежнее обновление без принудительного завершения
+
+USER: «Надо вернуть старый механизм обновления, такое завершение процесса не
+подходит, надо искать нормальный вариант для работы анкс». Уточняются прежние
+UPDATE-CENTER-349 и ANCS-001/002/003/006/012/013/014/015; нового canonical ID нет.
+Отменяется собственное принудительное завершение/перезапуск Natro как обходной
+путь восстановления ANCS при обновлении. Встроенное обновление возвращается
+к прежнему прямому download→verify→Android installer, без дополнительного
+специального installer handoff ради остановки ANCS. Это заменяет соответствующую
+часть preinstall orchestration3.7.4/3.7.5, описанную07.12 в «продолжить
+исправления после FIELD3.7.3» и «выпуск3.7.4»; остальные требования не отменяются.
+
+Сохраняются одна общая «Проверить обновления», отдельные «Обновить» для трёх
+приложений, один проход скачивание/проверка/установка за нажатие, отсутствие
+автоматической установки при boot, обработка unknown sources/отмены/ошибки и
+защита от повторного запуска. Прежние package/stable signer/SHA/size/minSdk/
+versionCode проверки обязательны; не возвращается старый интерфейс с тремя
+раздельными кнопками check/download/install. Штатная замена APK системой Android
+может завершить старый процесс: непрерывная работа одного процесса во время
+package replacement этим требованием не обещается.
+
+ANCS должен восстанавливаться без reboot/повторного сопряжения штатным
+ограниченным lifecycle/recovery. Sole owner, доказанный teardown/drain до нового
+GATT, peer/epoch checks, accepted-connect ожидания, bounded retry и отсутствие
+BLE-блокировок UI сохраняются. Нельзя компенсировать отмену workaround вторым
+GATT, radio toggle, удалением пары, ослаблением доверия или произвольным обнулением
+таймеров. Существующий process-only admission pause сам по себе не доказан как
+killProcess; причина двух процессов в FIELD375 остаётся неизвестной. Решение
+пользователя задаёт новое требуемое поведение, не подменяет причинный вывод логов.
+
+До реализации записан [состав и критерии3.7.6](docs/tasks/2026-12-08-update-ancs-376.md).
+SOURCE/TEST/APK/PUBLISH нового изменения OPEN, последний опубликованный375
+сохраняется. Проверки: точный direct installer flow для всех трёх целей,
+cancel/unknown-source/retry без дубля и собственного kill/restart, безопасное
+ANCS-восстановление/поздние callbacks, затем KX11 update без reboot и новое
+уведомление при работающих HUD/карте/медиа. GATE-061/096 и прежние CARD/NAV FIELD
+отказы остаются OPEN; возврат updater не объявляется исправлением NavigatorANR.
+
+Реализация кандидата3.7.6 уточняет начальные статусы этой записи: SOURCE локально
+реализован в release/natro-3.7.6 от9b4fe9c2, exact runtime freeze/publication ещё
+OPEN. Direct NatroUpdater возвращён к blob3.7.3; удалены специальная Activity,
+installer pause gate/fence и integration. Security/3target UX/cancel/retry/LAN auth
+сохранены; dispatch после startActivity не называется завершённой установкой.
+ANCS исправляет два воспроизведённых lifecycle дефекта: diagnostic failure
+больше не прерывает обязательный cleanup; exact stopped/quarantined owner получает
+ограниченный passive probe поздней регистрации8с/max9. Только positive proof
+ведёт через прежний close+2сsettle; unknown/lease и accepted/package-replace
+waits, peer/retry budgets сохраняются. Navigator отсоединяет exact failed endpoint
+до callbacks; повторный teardown/retry и снятие нового endpoint старым failure
+предотвращены. Это не доказанное объяснение GC/DeadObjectException ANR375.
+
+[Локальный протокол](docs/releases/3.7.6/local-verification.md): updater6tests/
+14JVM scenarios +8существующих tests, ANCS54distinct, bridge8regressions PASS;
+baseline failures сохранены, внутренние cases/повторы не складываются с CI.
+[Кандидат](docs/releases/3.7.6/README_RU.md): Natro208021409/Navigator739564653,
+Music8/Helper71/HUD Speed Bridge прежние. Полный exact-source Android/Python CI,
+APK/signing/actual native pair/install-over375, source/channel publication и
+readback OPEN. [Матрица](docs/releases/3.7.6/acceptance-summary.md) сохраняет
+CARD/NAV/ANCS FIELD и неизвестные native133/GC/initial-proof причины открытыми.
+
+Проверка полного Python набора выявила прежнюю порчу immutable prefix реестра:
+динамический указатель выпуска в строке4 менялся уже в базовом9b4fe9c2.
+Сравнение всех6469строк с архивом24.11 показало единственное отличие —3.5.7
+и ссылка были заменены на3.7.5. Восстановлен точный архивный header; все поздние
+добавления сохранены. Header начала файла отражает исторический снимок24.11,
+не текущий выпуск: актуальны [карта состояния](docs/CURRENT_REQUIREMENTS_RU.md)
+и README — stable375, кандидат376. Прежняя проверка append-only относительно
+HEAD не проверяла неизменность более раннего архивного prefix; её нельзя считать
+таким доказательством. Архив и regression test не менялись/не ослаблялись.
+
+[Storage review376](docs/backup/2026-12-08-storage-review-376.json) после полного
+contract/diff review обновляет4source fingerprints, остальные97owners и
+все policies прежние. Inventory101/6tests PASS; новых persistent owners/keys/
+defaults/schema/roots нет. Review включает минимальную release version migration
+ceiling408→409; physical restore/power-loss OPEN, inventory не закрывает FIELD.
+
+До следующей production правки уточнён обязательный release migration по
+REL-002/backup contract: target ceiling408 ошибочно отвергает явный restore
+375/code408→376/code409. Разрешён только ceiling409 и отдельная Android
+regression335…408→409/same409/reject334/410/schema mismatch; прежние tests,
+defaults/schema/keys и исходные bytes при отказе сохраняются. Обычный install-over
+этим не объявляется сбрасывающим данные. После правки нужны независимый review
+четвёртого source owner и полный Android CI. Это scope до реализации;
+итог source/local/review приведён ниже, Android CI остаётся отдельным gate.
+
+Локальный повтор Python после настройки compiler/dependency/CI fixtures и
+восстановления архивного prefix:528tests/142,262с,0failures/errors/skips PASS.
+Первый прогон472tests/2failures/9errors/6skips сохранён в
+[bounded evidence](docs/releases/3.7.6/local-verification.json);108внутренних Java
+cases не прибавляются к528. Это LOCAL, не remote CI. Migration затем реализована
+только ceiling408→409; portable actual production/new test body PASS для
+335…408/same409/reject334/410/schema/no mutation, baseline ожидаемо FAIL.
+Независимый четвёртый owner review PASS, старые test methods побайтно сохранены;
+targeted `test_full_backup_core` после ceiling PASS1test/2,129с, повтор не
+прибавляется к528. Новый Android case/full CI,
+APK/PUBLISH/FIELD не объявляются закрытыми.

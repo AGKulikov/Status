@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-08",
+  "version": "3.7.6",
+  "kind": "LOCAL_TEST_ONLY",
+  "base_commit": "9b4fe9c2d1619753aac6637663918a2aba0a252c",
+  "runtime_commit": null,
+  "runtime_tree": null,
+  "full_python_attempts": [
+    {
+      "configuration": "initial_unconfigured_local_environment",
+      "tests": 472,
+      "failures": 2,
+      "errors": 9,
+      "skipped": 6,
+      "pass": false,
+      "log_sha256": "471901191993ca0019955f2c080fe6ab96af7605285e107b8b58440221e29ccb",
+      "reason": "Missing compiler/dependency/historical-workflow fixtures plus a real pre-existing immutable-ledger-prefix violation; no failures were waived.",
+      "seconds": 129.563
+    },
+    {
+      "configuration": "configured_local_environment",
+      "tests": 528,
+      "seconds": 142.262,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "pass": true,
+      "log_sha256": "cee00d61d4db22335c569c054346c02bca0171f50109a89cb2e847a4147e7cf5",
+      "configuration_notes": [
+        "Historical workflow fixture matching CI procedure",
+        "Actual javac module launcher",
+        "org.json 20240303 dependency verified against Maven SHA-1"
+      ],
+      "internal_java_cases": {
+        "passed": 108,
+        "failed": 0,
+        "additive_to_test_count": false
+      }
+    }
+  ],
+  "focused": {
+    "updater": {
+      "tests": 6,
+      "internal_jvm_scenarios": 14,
+      "existing_channel_identity_tests": 8
+    },
+    "ancs": {
+      "distinct_tests": 54,
+      "independent_repeat_pass": true
+    },
+    "bridge": {
+      "tests": 8,
+      "baseline_tests": 6,
+      "baseline_failures": 5
+    }
+  },
+  "source_sha256": {
+    "app/src/main/java/dezz/status/widget/update/NatroUpdater.java": "69eb71cb39322e75e20b1e9e4caf17b9d55a79121c8688348b996478acd94b08",
+    "app/src/main/java/dezz/status/widget/transfer/LanTransferService.java": "7692f0a38a7700ca6103182b579aa50939125566654e04cff39050099ae87645",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": "e049b6de8c0b44511cef9377190d4522376c8483da2d0140fe5f3f9e871177fd",
+    "navigator-mod/src/main/java/ru/natro/navigation/NavigationBridgeClient.java": "11f87da5a474621ffc8d40bf8ab1df344cc67049e950b9430ed8f2fed3df996e",
+    "tools/tests/test_navigation_bridge_disconnect.py": "427cc682657b4bc366f8b831fb499975e741be9ea45fc9828dbf512a168b830a"
+  },
+  "source_binding_limit": "Bounded checked-file hashes before runtime freeze; this is not an exact Git-tree CI result. The Android migration-ceiling regression is separate from Python discovery.",
+  "pending": [
+    "Full exact-source Android CI including Robolectric and migration tests",
+    "Signed APK/API28/native pair/install-over verification",
+    "Source/channel publication and public readback",
+    "KX11 FIELD acceptance"
+  ],
+  "privacy": "Raw local test logs and private workspace paths are not included; only counts and SHA-256 are retained.",
+  "migration_replay": {
+    "after_full_python_run": true,
+    "production_change": "target ceiling208021408 to208021409 only",
+    "baseline_expected_fail": true,
+    "current_pass": true,
+    "source_versions_tested": 74,
+    "source_version_range": "208021335..208021408",
+    "same_target_version": "208021409; no absent XML creation",
+    "rejected_without_mutation": [
+      "208021334",
+      "208021410",
+      "schema mismatch"
+    ],
+    "source_sha256": "2ab2800edfd32732ccb1c98cc101ed50704fb94882e80b1494e0006c1a77cb0b",
+    "test_sha256": "7172114888011e6225fd8a484e4a4ce4bb00cfa727db88b80bc0353091858bb6",
+    "harness_sha256": "baf2c77e95ead54f1326713b24d804a297e0f564f846481231d161c689e38b7a",
+    "additive_to_python_count": false,
+    "limits": "Portable actual production methods and exact new test body; not full Robolectric/Android CI or FIELD restore",
+    "independent_source_inventory_review": "PASS; 4 reviewed owners / 97 unchanged; inventory101 / scanner6 PASS"
+  },
+  "post_migration_python_repeat": {
+    "suite": "test_full_backup_core",
+    "tests": 1,
+    "seconds": 2.129,
+    "pass": true,
+    "additive_to_full_python_count": false
+  }
+}

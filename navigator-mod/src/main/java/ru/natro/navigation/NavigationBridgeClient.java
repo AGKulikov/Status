@@ -122,6 +122,7 @@ final class NavigationBridgeClient {
     private String lastManeuverDecision = "";
     private boolean binding;
     private boolean bound;
+    private boolean disconnecting;
     private long retryMs = MIN_RETRY_MS;
     private Runnable pendingInstrumentLaunch;
 
@@ -279,7 +280,7 @@ final class NavigationBridgeClient {
     }
 
     private void start() {
-        if (binding || bound) return;
+        if (disconnecting || binding || bound) return;
         binding = true;
         Intent intent = new Intent(BIND_ACTION)
                 .setComponent(new ComponentName(NATRO_PACKAGE, NATRO_SERVICE));
@@ -400,7 +401,7 @@ final class NavigationBridgeClient {
         try {
             current.send(hello);
         } catch (RemoteException failure) {
-            disconnectAndRetry();
+            disconnectAndRetry(current);
         }
     }
 
@@ -535,7 +536,7 @@ final class NavigationBridgeClient {
         try {
             current.send(lost);
         } catch (RemoteException failure) {
-            disconnectAndRetry();
+            disconnectAndRetry(current);
         }
     }
 
@@ -551,7 +552,7 @@ final class NavigationBridgeClient {
         try {
             current.send(state);
         } catch (RemoteException failure) {
-            disconnectAndRetry();
+            disconnectAndRetry(current);
         }
     }
 
@@ -570,7 +571,7 @@ final class NavigationBridgeClient {
         try {
             current.send(state);
         } catch (RemoteException failure) {
-            disconnectAndRetry();
+            disconnectAndRetry(current);
         }
     }
 
@@ -586,7 +587,7 @@ final class NavigationBridgeClient {
         try {
             current.send(diagnostic);
         } catch (RemoteException failure) {
-            disconnectAndRetry();
+            disconnectAndRetry(current);
         }
     }
 
@@ -614,17 +615,40 @@ final class NavigationBridgeClient {
         }
     }
 
+    private void disconnectAndRetry(Messenger failedEndpoint) {
+        // A delayed failure belongs to the Messenger used for that send, not a
+        // replacement which may already have connected.
+        if (remote != failedEndpoint) return;
+        disconnectAndRetry();
+    }
+
     private void disconnectAndRetry() {
-        hudMapRenderer.disconnect();
-        clusterMapRenderer.disconnect();
-        refreshBackgroundMapLease();
+        if (disconnecting || (remote == null && !binding && !bound)) return;
+        disconnecting = true;
+        // Renderer teardown reports "stopped". Detach first so those callbacks
+        // cannot send again to the dead Binder or recursively retire both maps.
         remote = null;
         binding = false;
-        if (bound) {
-            bound = false;
-            try { context.unbindService(connection); } catch (RuntimeException ignored) {}
+        boolean wasBound = bound;
+        bound = false;
+        try {
+            try {
+                hudMapRenderer.disconnect();
+            } finally {
+                try {
+                    clusterMapRenderer.disconnect();
+                } finally {
+                    refreshBackgroundMapLease();
+                }
+            }
+        } finally {
+            if (wasBound) {
+                try { context.unbindService(connection); } catch (RuntimeException ignored) {}
+            }
+            disconnecting = false;
+            // A replacement endpoint or an already admitted bind owns recovery.
+            if (remote == null && !binding && !bound) scheduleRetry();
         }
-        scheduleRetry();
     }
 
     private void scheduleRetry() {

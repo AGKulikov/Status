@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [08.12.2026 — кандидат3.7.6: direct updater и воспроизведённые lifecycle дефекты](releases/3.7.6/README_RU.md): возврат проверенного APK прямо в Android installer; ANCS cleanup при ошибке диагностики/поздней регистрации; exact dead-endpoint teardown Navigator. [Локальные regressions](releases/3.7.6/local-verification.md) подтверждают собственные дефекты и исправления в своих границах. Полный CI/APK/PUBLISH/FIELD OPEN; причинность GC ANR375 и CARD initial-proof gap не установлена.
+
 - [08.12.2026 — FIELD3.7.5: обновление, NavigatorANR и карточка](diagnostics/FIELD_3_7_5_2026_12_08_RU.md): новая пара и preinstall drain подтверждены, ANCS READY до reboot; отдельный post-update ANR с GC/DeadObjectException стеком, caller неизвестен.8HUD unavailable/7восстановлений, последний эпизод не закрыт; road-field churn не объясняет более раннее отсутствие proof. [Checkpoint](tasks/2026-12-08-field-375-review.md); runtime/APK прежние, конкретные FIELD-отказы сохранены отдельно от положительных этапов установки/доставки.
 
 - [07.12.2026 — ANCS3.7.3: исправление пропуска анализа](diagnostics/ANCS_FIELD_3_7_3_2026_12_07_RU.md): исключение ANCS было ошибкой трактовки ассистента. В том же архиве post-update отказ с двумя133, затем два cold DELIVERY_READY с уведомлениями и Helper telemetry. Причина133 неизвестна; installer quiesce/drain не подтверждается исходным путём. [Checkpoint](tasks/2026-12-07-ancs-373-review.md), код/APK прежние.

@@ -124,6 +124,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private static final long TELEMETRY_INITIAL_REFRESH_MS = 100L;
     /** Android P unregisters clientIf asynchronously after close(); keep the process lease fenced. */
     private static final long REGISTERED_GATT_RETIRE_SETTLE_MS = 2_000L;
+    /** Passive teardown observation only; never issues another connect or resets its deadline. */
+    private static final long QUARANTINED_REGISTRATION_PROBE_INTERVAL_MS = 1_000L;
     private static final long ANCS_CONTROL_WRITE_RETRY_BASE_MS = 80L;
     private static final long ANCS_CONTROL_WRITE_RETRY_MAX_MS = 640L;
     /**
@@ -250,6 +252,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         boolean quarantinedBeforeRegistration;
         boolean cacheRefreshRequested;
         boolean retirementSettleRequested;
+        boolean registrationProbeStarted;
+        long registrationProbeDeadlineMillis;
+        int registrationProbeReads;
+        Runnable registrationProbeTask;
 
         GattOwner(BleRouteToken ownerToken, BluetoothDevice device,
                   SelectedBondIdentityResolverV2.Candidate bondAttribution) {
@@ -693,7 +699,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 || transition.state.phase != AndroidCentralRoute.Phase.FAILED) return;
 
         // CONNECTING/WAIT_* may still have private clientIf==0. Keep the exact wrapper and the
-        // process lease quarantined until its first callback proves close() can unregister it.
+        // process lease quarantined until a callback or bounded positive-clientIf probe proves
+        // that close() can unregister this exact wrapper.
         deferredStopTerminalEpoch = epoch;
         cancelAllTimers();
         GattOwner exact = owner;
@@ -709,8 +716,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         exact.closing = true;
-        if (!exact.registrationProven) exact.quarantinedBeforeRegistration = true;
-        if (exact.registrationProven) retireRegisteredGattOwner(exact);
+        if (!exact.registrationProven) {
+            exact.quarantinedBeforeRegistration = true;
+            armQuarantinedRegistrationProbe(exact);
+        } else {
+            retireRegisteredGattOwner(exact);
+        }
     }
 
     private void startOnMain(IphoneTransportStartRequest request,
@@ -1373,12 +1384,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         if (!owner.registrationProven && !radioResetProven
                 && adapter != null && adapter.isEnabled()) {
-            owner.closing = true;
-            owner.quarantinedBeforeRegistration = true;
+            GattOwner exact = owner;
+            exact.closing = true;
+            exact.quarantinedBeforeRegistration = true;
             failPendingRouteControl();
             closeAncsSession();
-            reportError(IphoneTransportErrorV2.Kind.TEARDOWN,
-                    "OWNER_UNPROVABLE retained; close/new-wrapper churn forbidden", false);
+            armQuarantinedRegistrationProbe(exact);
+            if (owner == exact && !exact.registrationProven) {
+                reportError(IphoneTransportErrorV2.Kind.TEARDOWN,
+                        "OWNER_UNPROVABLE retained; close/new-wrapper churn forbidden", false);
+            }
             return;
         }
         // A proven but silent Android-P registration is safe to close, yet native clientIf
@@ -1395,6 +1410,75 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         retireRegisteredGattOwner(owner);
+    }
+
+    /**
+     * A cancelled route still observes late registration of its exact quarantined wrapper.
+     * The separate teardown budget permits at most nine passive reads over eight seconds;
+     * repeated stop requests cannot renew it or authorize a new GATT without positive proof.
+     */
+    private void armQuarantinedRegistrationProbe(GattOwner exact) {
+        if (owner != exact || exact.gatt == null || !exact.closing
+                || exact.registrationProven || exact.registrationProbeStarted
+                || !currentEpoch(exact.ownerToken)
+                || !ProcessGattRegistrationGateV2.owns(exact) || radioResetProven) return;
+        exact.registrationProbeStarted = true;
+        exact.registrationProbeDeadlineMillis = SystemClock.elapsedRealtime()
+                + AndroidCentralRoute.CONNECT_TIMEOUT_MS;
+        reportPlatformDiagnostic(exact.ownerToken,
+                "registration_retirement_probe phase=armed, window_ms="
+                        + AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+        probeQuarantinedRegistration(exact);
+    }
+
+    private void probeQuarantinedRegistration(GattOwner exact) {
+        if (owner != exact || exact.gatt == null || !exact.closing
+                || exact.registrationProven || !currentEpoch(exact.ownerToken)
+                || !ProcessGattRegistrationGateV2.owns(exact) || radioResetProven) {
+            cancelQuarantinedRegistrationProbe(exact);
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        long maxReads = 1L + AndroidCentralRoute.CONNECT_TIMEOUT_MS
+                / QUARANTINED_REGISTRATION_PROBE_INTERVAL_MS;
+        if (now > exact.registrationProbeDeadlineMillis
+                || exact.registrationProbeReads >= maxReads) {
+            reportPlatformDiagnostic(exact.ownerToken,
+                    "registration_retirement_probe phase=expired, owner_retained=true, reads="
+                            + exact.registrationProbeReads);
+            return;
+        }
+        exact.registrationProbeReads++;
+        GattRegistrationProbeV2.Result probe = registeredClientIf(exact.gatt);
+        if (probe.clientIf != null && probe.clientIf > 0) {
+            exact.registrationProven = true;
+            exact.quarantinedBeforeRegistration = false;
+            exact.retirementSettleRequested = true;
+            cancelQuarantinedRegistrationProbe(exact);
+            reportPlatformDiagnostic(exact.ownerToken,
+                    "registration_retirement_probe phase=registered, reads="
+                            + exact.registrationProbeReads);
+            retireRegisteredGattOwner(exact);
+            return;
+        }
+        long remaining = exact.registrationProbeDeadlineMillis - SystemClock.elapsedRealtime();
+        if (remaining <= 0L || exact.registrationProbeReads >= maxReads) {
+            reportPlatformDiagnostic(exact.ownerToken,
+                    "registration_retirement_probe phase=expired, owner_retained=true, reads="
+                            + exact.registrationProbeReads);
+            return;
+        }
+        Runnable next = () -> {
+            exact.registrationProbeTask = null;
+            probeQuarantinedRegistration(exact);
+        };
+        exact.registrationProbeTask = next;
+        main.postDelayed(next, Math.min(QUARANTINED_REGISTRATION_PROBE_INTERVAL_MS, remaining));
+    }
+
+    private void cancelQuarantinedRegistrationProbe(GattOwner exact) {
+        if (exact.registrationProbeTask != null) main.removeCallbacks(exact.registrationProbeTask);
+        exact.registrationProbeTask = null;
     }
 
     private void retireRegisteredGattOwner(GattOwner exact) {
@@ -1434,6 +1518,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             dispatchMain(this::maybeCompleteTeardown);
             return;
         }
+        cancelQuarantinedRegistrationProbe(closing);
         owner = null;
         clearTelemetrySubscription();
         clearCarRemoteChannel();
@@ -3204,40 +3289,48 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     /** Passive snapshot only: no Binder calls, retries, gate acquisition or peer content. */
     private void traceLifecycle(String event, String detail) {
-        if (!dezz.status.widget.diagnostics.DiagnosticJournal.isEnabled()) return;
-        GattOwner exact=owner;
-        PendingGattOperation pending=pendingGatt;
-        AndroidCentralRoute.State current=state;
-        long now=SystemClock.elapsedRealtime();
-        dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("ancs-lifecycle",
-                "event="+event+", epoch="+(current==null?"none":current.epoch)
-                +", phase="+(current==null?"none":current.phase)
-                +", expected="+(current==null?"none":current.expected)
-                +", owner="+(exact==null?0:exact.ownerToken.ownerId)
-                +", registered="+(exact!=null&&exact.registrationProven)
-                +", connected="+(exact!=null&&exact.connected)
-                +", closing="+(exact!=null&&exact.closing)
-                +", waiting_gate="+(exact!=null&&exact.waitingForProcessGate)
-                +", quarantined="+(exact!=null&&exact.quarantinedBeforeRegistration)
-                +", disconnect_wait_ms="+(exact==null||exact.disconnectRequestedAtMillis==0?-1:
-                Math.max(0,now-exact.disconnectRequestedAtMillis))
-                +", pending="+(pending==null?"none":pending.type)
-                +", pending_age_ms="+(pending==null?-1:Math.max(0,now-pending.startedElapsedMs))
-                +", scan="+scanRunning+", frozen="+ingressFrozen
-                +", drain_retained="+processGateDrainRetained
-                +", deferred_stop="+(deferredStopTerminalEpoch!=null)
-                +", "+connectionRecoverySnapshot(now)+", "+detail);
+        try {
+            if (!dezz.status.widget.diagnostics.DiagnosticJournal.isEnabled()) return;
+            GattOwner exact=owner;
+            PendingGattOperation pending=pendingGatt;
+            AndroidCentralRoute.State current=state;
+            long now=SystemClock.elapsedRealtime();
+            dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("ancs-lifecycle",
+                    "event="+event+", epoch="+(current==null?"none":current.epoch)
+                    +", phase="+(current==null?"none":current.phase)
+                    +", expected="+(current==null?"none":current.expected)
+                    +", owner="+(exact==null?0:exact.ownerToken.ownerId)
+                    +", registered="+(exact!=null&&exact.registrationProven)
+                    +", connected="+(exact!=null&&exact.connected)
+                    +", closing="+(exact!=null&&exact.closing)
+                    +", waiting_gate="+(exact!=null&&exact.waitingForProcessGate)
+                    +", quarantined="+(exact!=null&&exact.quarantinedBeforeRegistration)
+                    +", disconnect_wait_ms="+(exact==null||exact.disconnectRequestedAtMillis==0?-1:
+                    Math.max(0,now-exact.disconnectRequestedAtMillis))
+                    +", pending="+(pending==null?"none":pending.type)
+                    +", pending_age_ms="+(pending==null?-1:Math.max(0,now-pending.startedElapsedMs))
+                    +", scan="+scanRunning+", frozen="+ingressFrozen
+                    +", drain_retained="+processGateDrainRetained
+                    +", deferred_stop="+(deferredStopTerminalEpoch!=null)
+                    +", "+connectionRecoverySnapshot(now)+", "+detail);
+        } catch (Throwable ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
     }
 
     private void reportPlatformDiagnostic(BleRouteToken token, String detail) {
-        if (listener == null || state == null || !currentEpoch(token)) return;
-        String bounded = detail == null ? "" : detail.trim();
-        if (bounded.length() > PLATFORM_DIAGNOSTIC_LIMIT) {
-            int omitted = bounded.length() - PLATFORM_DIAGNOSTIC_LIMIT;
-            bounded = bounded.substring(0, PLATFORM_DIAGNOSTIC_LIMIT)
-                    + "; truncated_chars=" + omitted;
+        try {
+            if (listener == null || state == null || !currentEpoch(token)) return;
+            String bounded = detail == null ? "" : detail.trim();
+            if (bounded.length() > PLATFORM_DIAGNOSTIC_LIMIT) {
+                int omitted = bounded.length() - PLATFORM_DIAGNOSTIC_LIMIT;
+                bounded = bounded.substring(0, PLATFORM_DIAGNOSTIC_LIMIT)
+                        + "; truncated_chars=" + omitted;
+            }
+            listener.onPlatformDiagnostic(mode(), state.epoch, bounded);
+        } catch (Throwable ignored) {
+            diagnosticSinkFailures.incrementAndGet();
         }
-        listener.onPlatformDiagnostic(mode(), state.epoch, bounded);
     }
 
     private void reportAncsRequestDiagnostic(AncsRequestDiagnosticsV2.Stage stage, String detail) {
@@ -3629,6 +3722,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         if (owner.closing) {
+            cancelQuarantinedRegistrationProbe(exact);
+            if (owner.quarantinedBeforeRegistration) {
+                // A late callback proves registration, not completion of native unregister.
+                owner.retirementSettleRequested = true;
+            }
             if (owner.quarantinedBeforeRegistration
                     || newState == BluetoothProfile.STATE_DISCONNECTED) {
                 finishGattClose();
