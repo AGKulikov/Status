@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "670a4a4434c12b7f1fa4f0a61c4ffaa652ed9ab301160071f1f20a852d2768fc",
+  "ledger_sha256": "f5277103522e92256fe7ef83b2ff4181422b0e40ed47e4f9487161b7922c1143",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5258,9 +5258,19 @@
     {
       "key": "S341",
       "start": 7952,
-      "end": 8047,
+      "end": 8049,
       "level": 2,
       "title": "08.12.2026 — UPDATE-CENTER-349 / ANCS: вернуть прежнее обновление без принудительного завершения",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S342",
+      "start": 8050,
+      "end": 8105,
+      "level": 2,
+      "title": "08.12.2026 — 3.7.6: exact-source CI/APK и отдельный CARD research",
       "parents": [
         "S000"
       ]

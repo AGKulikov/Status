@@ -5,56 +5,56 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
-**3.7.5 от 07.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.5.
-[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.5) ·
-[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.5) ·
-[Протокол](docs/releases/3.7.5/README_RU.md).
+**3.7.6 от 08.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.6.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.6) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.6) ·
+[Протокол](docs/releases/3.7.6/README_RU.md).
 
-После восстановления содержимого штатной подсказки её текстура снова доступна
-для нового подтверждения источника основной карточки; прежнее подтверждение
-не переиспользуется. Выбранный источник защищён от вытеснения.
-Исправлены пропуски дробного поиска и предварительный отбор границ изображения.
-Для ANCS сокращено лишнее ожидание после синхронного отказа подключения;
-добавлены кэширование resource ID и ограниченная диагностика быстрых переходов.
-Прежние проверки свежести, принадлежности манёвру и однозначности сохранены.
+Возвращён прямой запуск Android installer после проверки APK; специальный
+installer handoff ради остановки ANCS удалён. Исправлены воспроизведённые
+ошибки ANCS cleanup при сбое диагностики и поздней регистрации остановленного
+соединения. Navigator больше не повторяет teardown/send для уже отказавшего
+Messenger и защищает новый endpoint от поздней ошибки старого. Явное восстановление
+резервной копии375 в376 теперь допускается. Прежние проверки подписи/данных,
+sole-owner/drain/accepted-wait guards и настройки сохранены.
 Обновляются обе программы; Music8, Helper71 и HUD Speed Bridge прежние.
 
-Runtime `9ceb48ed57304c65669dda9e1aa14e04387575a6`, tree
-`6fbdbc432355d5c5eed97281c42fe847e15d2e83`.
-[CI47872006176](https://github.com/AGKulikov/Status/actions/runs/47872006176):
-**2873 Android / 520 Python**,539 XML, без ошибок и пропусков;
-[независимый пересчёт](docs/releases/3.7.5/independent-ci-test-recount.json) PASS.
-[Подпись и совместимость APK](docs/releases/3.7.5/independent-apk-verification.json),
-actual DEX/native boundary и соответствие CI payload проверены.
-[Publisher47875738548](https://github.com/AGKulikov/Status/actions/runs/47875738548)
-SUCCESS; stable/latest опубликован **07.12.2026 в 20:14:46 МСК**.
-[Независимое публичное скачивание обоих APK и updater49/21](docs/releases/3.7.5/independent-public-channel-verification.json)
-и [source inventory](docs/releases/3.7.5/source-publication-verification.json) PASS.
-SOURCE/TEST/APK/PUBLISH PASS; FIELD по отдельным сценариям отрицательный/OPEN.
+На первом переходе375→376 откройте скачанный Natro APK через файловый менеджер
+Android и установите поверх, затем обновите Navigator. Это обходит старый
+handoff375 один раз; удалять приложения и данные не нужно. Обычная замена APK
+системой Android может завершить старый процесс.
 
-[FIELD08.12.2026](docs/diagnostics/FIELD_3_7_5_2026_12_08_RU.md): обе программы
-обновились до3.7.5, ANCS восстановился до reboot, но после установки произошёл
-ANR Навигатора. В текущем хвосте8эпизодов потери готовности HUD-карточки,
-7восстановлений; последний не закрыт до конца записи. Это программные состояния,
-не измеренная длительность отсутствия физических пикселей. Причины ANR и
-initial pixel mismatch остаются открыты; поздние изменения поля следующей дороги
-не объясняют всё предыдущее ожидание источника. Непрерывность обоих экранов, полная приёмка
-update без reboot, CPU/cold-start, native133 и backup/restore ещё требуют проверки.
-[Отрицательные FIELD3.7.4](docs/diagnostics/FIELD_3_7_4_EXTENDED_2026_12_07_RU.md)
-и [предыдущий выпуск3.7.4](docs/releases/3.7.4/README_RU.md) сохранены.
+Runtime `d272dc9c8a6b6e413d3125cd5004774182ee44c6`, tree
+`7ba806ed8e5f8cd3676b40d6e75f39f4c4021e0b`.
+[CI48002248444](https://github.com/AGKulikov/Status/actions/runs/48002248444):
+**2853 Android /528 Python**,535 XML, без ошибок и пропусков;
+[независимый пересчёт](docs/releases/3.7.6/independent-ci-test-recount.json) PASS.
+[Подпись и совместимость APK](docs/releases/3.7.6/independent-apk-verification.json),
+11actual DEX pair checks и соответствие CI payload проверены.
+[Publisher48004885603](https://github.com/AGKulikov/Status/actions/runs/48004885603)
+SUCCESS; stable/latest опубликован **08.12.2026 в09:48:29МСК**,
+release473337744/tag natro-v3.7.6,14assets. Workflow public readback PASS;
+[Source inventory](docs/releases/3.7.6/source-publication-verification.json) PASS:
+5121files/120638591blob bytes/47executable modes совпали с exact runtime.
+[Независимое публичное скачивание обоих APK и updater50/22](docs/releases/3.7.6/independent-public-channel-verification.json) PASS.
+SOURCE/TEST/APK/PUBLISH PASS; физическая приёмка FIELD остаётся открытой.
+
+[FIELD375](docs/diagnostics/FIELD_3_7_5_2026_12_08_RU.md) сохраняет отрицательные
+результаты непрерывности карточки и post-update NavigatorANR. Связь исправленного
+bridge с тем ANR не доказана; причина native133 и работа без reboot требуют
+проверки на машине. [Новое исследование CARD](docs/diagnostics/card-proof-research-2026-12-08/README_RU.md)
+доказало synthetic false-negative: top4 matcher может пропустить валидное
+совпадение. В376 matcher/observer прежние, прототип не интегрирован; причинность
+полевого gap и физическая непрерывность обоих экранов OPEN.
+CPU/cold-start и полный backup/restore/powerloss также требуют FIELD.
 
 ## Рабочая ветка
 
-`release/natro-3.7.6`; [текущий checkpoint](docs/tasks/2026-12-08-update-ancs-376.md).
-В [кандидате3.7.6](docs/releases/3.7.6/README_RU.md) локально возвращён прямой
-запуск Android installer после проверки APK; удалён специальный installer handoff.
-Исправлены воспроизведённые ANCS cleanup и Navigator dead-endpoint teardown.
-Проверки подписи/данных и sole-owner/drain guards сохраняются. Полный локальный
-Python528/528 и профильные regressions прошли; CI, проверенные APK и публикация ещё открыты.
-Опубликованная375 остаётся текущим выпуском. [FIELD375](docs/tasks/2026-12-08-field-375-review.md)
-и [завершение выпуска375](docs/tasks/2026-12-07-release-closeout-375.md) сохранены.
+`release/natro-3.7.6`; [checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-376.md)
+и [решение/реализация](docs/tasks/2026-12-08-update-ancs-376.md).
 Docs commits после runtime не меняют проверенные APK. Историческая default-ветка
-не является источником текущей сборки.
+не является источником текущей сборки. [Предыдущий выпуск375](docs/releases/3.7.5/README_RU.md)
+и его отрицательный FIELD сохранены.
 
 ## Состав проекта
 

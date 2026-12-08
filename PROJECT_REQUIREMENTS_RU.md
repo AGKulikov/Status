@@ -8045,3 +8045,61 @@ cases не прибавляются к528. Это LOCAL, не remote CI. Migrati
 targeted `test_full_backup_core` после ceiling PASS1test/2,129с, повтор не
 прибавляется к528. Новый Android case/full CI,
 APK/PUBLISH/FIELD не объявляются закрытыми.
+
+
+## 08.12.2026 — 3.7.6: exact-source CI/APK и отдельный CARD research
+
+Итог существующих UPDATE-CENTER-349/ANCS/NAV/DIAG/REL/BASE/backup и
+CARD/MAP требований после prerecord08.12 (S341); новых canonical ID нет.
+S341 сохраняет этапы до freeze, эта запись уточняет подтверждённые состояния,
+не отменяя guards или прежний отрицательный FIELD. [Closeout](docs/tasks/2026-12-08-release-closeout-376.md)
+и [матрица](docs/releases/3.7.6/acceptance-summary.md) учитывают весь состав.
+
+SOURCE опубликован: `d272dc9c8a6b6e413d3125cd5004774182ee44c6`, tree
+`7ba806ed8e5f8cd3676b40d6e75f39f4c4021e0b`. Прямой проверенный APK→Android
+installer заменяет специальный self pause/handoff; прежние3target UX/security
+сохранены. ANCS исправляет диагностический cleanup и bounded passive retirement
+exact closing owner с8с/max9reads/positive proof/2сsettle; неизвестный owner/lease
+не освобождается произвольно. Navigator исправляет воспроизведённые повторные
+sends/teardown exact failed Messenger. Migration ceiling408→409 разрешает явный
+restore375→376 без смены схемы/defaults;4owners reviewed/97unchanged,
+inventory101/6tests PASS. Native133 и причинность GC ANR375 не установлены.
+
+TEST PASS: exact CI48002248444/run1, orchestrator
+`c85beb6ef8cb2633058bfea3911727f2998c1fa0`; [независимый recount](docs/releases/3.7.6/independent-ci-test-recount.json)
+2853unique Android/535XML и528Python без failures/errors/skips. XML двух архивов
+byte-identical; actual Android migration376/direct installer/UI tests PASS.
+LOCAL528 и focused updater/54ANCS/8bridge не складываются с CI/internal cases.
+APK PASS: [независимый review](docs/releases/3.7.6/independent-apk-verification.json),
+stable one signer/v2/v3/exactAPI28/zipalign, metadata install-over375,
+CI payload equality1519/17227entries и11actual DEX pair checks.
+Natro3.7.6/208021409, Navigator30.3.0 Natro3.7.6/739564653; Music8/Helper71 прежние.
+PUBLISH PASS: publisher48004885603/run1 SUCCESS от5180779e5ee6609b86254d9365cbd2b3fe476319;
+release473337744/tag natro-v3.7.6, stable/latest08.12.2026 в09:48:29МСК,14assets,
+exact d272 target. Workflow public readback и [source inventory](docs/releases/3.7.6/source-publication-verification.json)
+PASS:5121files/120638591blob bytes/47executable modes exact runtime.
+[Независимый public readback](docs/releases/3.7.6/independent-public-channel-verification.json)
+PASS: оба APK SHA/size/signer/exactAPI28/v2/v3, updater выбирает376
+среди50Natro/22Navigator допустимых manifest; latest/tag/source совпали. Для первого перехода
+Natro376 APK открывается напрямую через Android file manager поверх375,
+затем обновляется Navigator; Android package replacement может завершить процесс.
+
+Отдельное [CARD research](docs/diagnostics/card-proof-research-2026-12-08/README_RU.md)
+доказало synthetic false-negative frozen top4 matcher: единственное валидное
+64×32совпадение среди225alignments имеет rank5 при равном probe score и не доходит
+до full predicate. Независимый repro/control PASS; matcher/observer в376 прежние.
+Связь с25с FIELD ожиданием OPEN: точные capture pixels/ranks не записаны.
+Отдельный witness-прототип не интегрирован,200oracle cases/8guards PASS не равны
+готовности production.4A ограничивает strict visits+witness, не весь observer:
+ranking/sort/множество sweeps требуют измерения. Следующие gates: tri-state
+UNKNOWN во всех trials/uniqueness/двух подтверждённых отсутствиях без продления
+freshness, observer/performance/cancellation, review→CI/APK→KX11.
+Capture review не доказал ошибочного TTL discard текущей текстуры;900мс относится
+к history/reacquisition. Старые guards не ослабляются на основании гипотезы.
+
+FIELD update без reboot/новое уведомление/карта, physical continuity обоих экранов,
+CPU/cold-start, native133, ANR caller/GC pressure и полный backup/restore/powerloss
+остаются OPEN; SOURCE/TEST/APK не объявляют устранёнными прежние полевые отказы.
+Сохранены sanitized reports/repro/hashes; raw logs/география/частные IDs/ключи
+не публикуются. Текущие указатели находятся в README/карте требований, исторический
+архивный header3.5.7 и все прежние записи реестра не переписываются.

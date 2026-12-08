@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-08T06:40:10.517802+00:00",
+  "sourceCommit": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+  "sourceTree": "7ba806ed8e5f8cd3676b40d6e75f39f4c4021e0b",
+  "orchestratorCommit": "c85beb6ef8cb2633058bfea3911727f2998c1fa0",
+  "ciRunId": "48002248444",
+  "unsignedFiles": [
+    {
+      "name": "Natro-3.7.6-unsigned.apk",
+      "sha256": "a9e1668ddcfca0de63106750deedeed29b574fc0c4970681e6be281a568c789a",
+      "sizeBytes": 30546607
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-3.7.6-unsigned.apk",
+      "sha256": "6f1e0f84c557a08f20bf238ac15c9f537cdf6a6cbdc0c3a4b86530d79ed7d4ed",
+      "sizeBytes": 155046528
+    }
+  ],
+  "metadataAndroidTests": {
+    "tests": 2853,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonResult": {
+    "sourceCommit": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+    "sourceTree": "7ba806ed8e5f8cd3676b40d6e75f39f4c4021e0b",
+    "orchestratorCommit": "c85beb6ef8cb2633058bfea3911727f2998c1fa0",
+    "ciRunId": "48002248444",
+    "tests": 528,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "sdkExecutableBits": [
+    "aapt",
+    "apksigner",
+    "zipalign",
+    "dexdump"
+  ],
+  "scope": "Exact candidate/Python identity, pinned reference hashes, pair metadata and actual unsigned APK hashes. Android recount and signed APK review remain separate gates."
+}

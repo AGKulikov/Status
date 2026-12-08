@@ -1,12 +1,22 @@
-# Natro / Navigator 3.7.6 — кандидат: прямое обновление и безопасное завершение соединений
+# Natro / Navigator 3.7.6 — прямое обновление и безопасное завершение соединений
 
-08.12.2026. SOURCE реализован локально в `release/natro-3.7.6` от
-`9b4fe9c2d1619753aac6637663918a2aba0a252c`; точный runtime commit/tree ещё
-не зафиксирован и не опубликован. Полный локальный Python528/528 и профильные regressions PASS;
-полный CI, проверенные подписанные APK и публикация ещё OPEN. Последний
-подтверждённый stable/latest — [3.7.5](../3.7.5/README_RU.md).
+08.12.2026. SOURCE опубликован в `release/natro-3.7.6`:
+`d272dc9c8a6b6e413d3125cd5004774182ee44c6`, tree
+`7ba806ed8e5f8cd3676b40d6e75f39f4c4021e0b`.
+[CI48002248444/run1](https://github.com/AGKulikov/Status/actions/runs/48002248444)
+SUCCESS, orchestration `c85beb6ef8cb2633058bfea3911727f2998c1fa0`:
+**2853 Android /535 XML и528 Python**, без failures/errors/skips.
+[Независимый пересчёт](independent-ci-test-recount.json) подтвердил2853уникальных
+testcase и byte equality двух copies XML; новый Android migration376 case PASS.
+[Архивы](ci-artifact-verification.json) и [candidate provenance](candidate-provenance-verification.json)
+совпали с exact source. SOURCE/TEST/APK/PUBLISH PASS.
+[Stable/latest3.7.6](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.6)
+опубликован08.12.2026 в09:48:29МСК; release473337744,14assets.
+[Publisher48004885603/run1](https://github.com/AGKulikov/Status/actions/runs/48004885603)
+SUCCESS, orchestration `5180779e5ee6609b86254d9365cbd2b3fe476319`.
+Tag/target exact runtime d272dc9c; draft=false/prerelease=false.
 
-| Компонент | Кандидат | Граница изменения |
+| Компонент | Проверенный APK | Граница изменения |
 |---|---|---|
 | Natro |3.7.6 /208021409|Прямой installer, ANCS cleanup и bounded diagnostics|
 | Navigator |30.3.0 Natro3.7.6 /739564653|Собственный bridge disconnect/late-failure lifecycle; исходный движок30.3.0 прежний|
@@ -54,21 +64,63 @@ updater6tests/14JVM scenarios плюс
 bridge8regressions. Внутренние cases и повторные запуски не складываются
 с этими числами или будущим CI. Первый локальный прогон сохраняет environment
 ошибки и реальную ошибку архивного prefix, устранённые перед повтором. Это LOCAL,
-не CI. Android intent/UI tests обновлены, но их полный
-Robolectric/Android прогон пока не заявляется выполненным.
+не CI. Полный exact-source Android/Python CI теперь проверен независимо выше;
+его2853/528не складываются с local/focused/internal cases. Android direct-intent,
+UI/cancel/permission и новый migration case присутствуют в успешном CI.
 
 Release migration: ceiling408→409 разрешает явный restore копии375 в376;
 алгоритм/defaults/schema/keys прежние. Отдельный portable replay фактического
 production и нового test body прошёл335…408→409, same409 и reject334/410/schema
-без мутации отказавших данных. Новый Android case всё ещё требует полного CI.
+без мутации отказавших данных. Новый Android case прошёл полный CI:
+`restores375AndOlderDefaultsOn376WithoutMutatingRejectedSnapshots`.
 Обычная установка поверх не объявляется сбрасывающей настройки.
 
-[Матрица](acceptance-summary.md) сохраняет CI/APK/PUBLISH/FIELD OPEN.
-Перед выдачей нужны exact-source freeze, независимый review, полный CI,
-stable signing/API28/v2/v3/one-signer/zipalign, install-over375 metadata,
-actual DEX/native pair compatibility, public source и download readback.
+## Проверенная пара APK
+
+[Независимая проверка](independent-apk-verification.json) и
+[сводка подписи](verification-summary.json) PASS: стабильный единственный signer,
+v2/v3, exact API28, zipalign16KiB, package/label/SDK/permissions/version metadata
+для установки поверх375. Содержимое подписанных APK совпадает с CI payload
+(1519 Natro /17227 Navigator entries);11 actual DEX pair checks пройдены.
+Это проверка совместимости пакетов, не физическая установка на KX11.
+
+| APK | Bytes | SHA-256 |
+|---|---:|---|
+| Natro-3.7.6-signed.apk |30673650|`fc29a2433f38bc70af9cfc4718d2c09580238acd88d38f1ab0027d092b13d8c5`|
+| Navigator-30.3.0-Natro-3.7.6-signed.apk |156464746|`5a9bcb9cc0b69fd086504df5a9e1898370e29c8a29dde8ef81af2fd7246f543f`|
+
+По сравнению с выданным375 Navigator меняет AndroidManifest.xml и classes19.dex;
+packaging baseline358 — отдельная база, её native-lane отличия нельзя приписывать
+переходу375→376. [Native/command report](navigator-release-report.json) и
+[защита областей](map-protected-pair-verification.json) относятся к фактическим APK.
+
+## Публикация и FIELD
+
+[Матрица](acceptance-summary.md): SOURCE/TEST/APK/PUBLISH PASS.
+[Публикация14assets](publication-verification.json) и [workflow readback](public-channel-verification.json) PASS;
+13entries SHA256SUMS совпали. [Source inventory](source-publication-verification.json) PASS:
+анонимно скачанный архив50981885bytes/SHA256
+`35920b78210c48e0f2511e28a165853773bcaaac6e975756845e1964b7e698ff`
+совпадает со всеми5121tracked blobs/120638591bytes и47executable modes exact runtime,
+без missing/extra/unsafe paths. [Verifier](check_public_source.py) сохранён.
+[Независимое публичное скачивание](independent-public-channel-verification.json) PASS:
+оба APK целиком совпали по SHA/size, signer/exactAPI28/v2/v3 повторно проверены.
+Updater выбрал376 среди50Natro/22Navigator допустимых manifest; latest/tag/source совпали.
+Для первого перехода375→376 нужно открыть скачанный Natro APK через файловый
+менеджер Android и установить поверх, затем обновить Navigator. Так один раз
+обходится специальный handoff прежнего375; удалять приложения/данные не требуется.
+Обычная замена APK системой может завершить старый процесс.
+[Пользовательские примечания](release-notes.md) и [Navigator](navigator-release-notes.md)
+содержат тот же порядок и границы результата.
+
+Отдельно [доказан synthetic false-negative top4 matcher](../../diagnostics/card-proof-research-2026-12-08/README_RU.md):
+валидное соответствие может не попасть в четыре строго проверяемых кандидата.
+Matcher и observer в376 не менялись. Сохранён воспроизводимый контрпример и
+неинтегрированный witness-прототип; связь с FIELD25с gap не установлена.
+Нужны tri-state UNKNOWN через все trials/uniqueness/две подтверждённые отсутствия,
+проверки полного observer workload и физической непрерывности обоих экранов.
+
 Физическое обновление без reboot с новым уведомлением и работающей картой,
 native133, прежние CARD initial-proof gaps и причина ANR не закрыты.
-
-Source-only кандидат не подменяет опубликованную3.7.5 и её отрицательный FIELD.
+SOURCE/TEST/APK376 не отменяют отрицательные FIELD предыдущих выпусков.
 Сырые журналы, приватные данные и ключи в этот пакет не входят.

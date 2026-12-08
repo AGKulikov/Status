@@ -1,0 +1,20 @@
+{
+  "releaseId": 473337744,
+  "publishedAt": "2026-12-08T06:48:29Z",
+  "tag": "natro-v3.7.6",
+  "target": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+  "draft": false,
+  "prerelease": false,
+  "tagObject": {
+    "sha": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/d272dc9c8a6b6e413d3125cd5004774182ee44c6"
+  },
+  "asset": {
+    "id": 849162284,
+    "name": "Natro-3.7.6-source.tar.gz",
+    "size": 50981885,
+    "digest": "sha256:35920b78210c48e0f2511e28a165853773bcaaac6e975756845e1964b7e698ff",
+    "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.6/Natro-3.7.6-source.tar.gz"
+  }
+}

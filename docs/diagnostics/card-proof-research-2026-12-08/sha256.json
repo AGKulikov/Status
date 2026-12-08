@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "kind": "read_only_synthetic_research",
+  "production_commit": "d272dc9c8a6b6e413d3125cd5004774182ee44c6",
+  "runtime_modified": false,
+  "files": {
+    "README_RU.md": {
+      "bytes": 14294,
+      "sha256": "7ad8ddcd8818f3837ce4a27d0b01eddf1fbfb54360f49991f8e71aa142a978ac"
+    },
+    "CAPTURE_REVIEW.md": {
+      "bytes": 5607,
+      "sha256": "80c5a871e73b54b28d9ab7be5dd1834625cc68d1016475dde10eeaaf1e899101"
+    },
+    "INDEPENDENT_REVIEW_RU.md": {
+      "bytes": 10732,
+      "sha256": "70e3ba824711b260611fdd670dce3cc4acd69133d0da364063a5e8e76bb0eeeb"
+    },
+    "StockTurnPixelMatcher.java": {
+      "bytes": 7908,
+      "sha256": "b2f0a412bf1460ac0a273557262c0818a06064675421c92329eed1ed53cabb76"
+    },
+    "StockTurnPixelMatcherWitness.java": {
+      "bytes": 9353,
+      "sha256": "0dc7088c5ab0c10c6a84e39bbff96fe78b846bea43461ef7adddffe84cced11f"
+    },
+    "MatcherIndependentReview.java": {
+      "bytes": 4949,
+      "sha256": "691d3fed4879c1d693acaf4bbe8472c0ec665b95aa909372e19ca4f262ceca4d"
+    },
+    "MatcherIndependentWideReview.java": {
+      "bytes": 4991,
+      "sha256": "19aea55ea5bb8676c22284ebf8580b670c2a0c7a246b3b8c6e5c028a754aaa40"
+    },
+    "MatcherWitnessReview.java": {
+      "bytes": 6009,
+      "sha256": "30a12ae9601bd9deb9dc564905f3fee62dc801077582ca1ad02a89e85bf0e079"
+    },
+    "MatcherWitnessPropertyReview.java": {
+      "bytes": 3198,
+      "sha256": "42e57b0ea1dccbc9e9318a8f4132bba6635f67188264f2b6fc6565764619c9e4"
+    },
+    "run_repro.py": {
+      "bytes": 1293,
+      "sha256": "fbffe1e2e388805d29a30a7bd7a60f5bb4c3a0fa56a97109808f309f64c215f6"
+    },
+    "repro-results.txt": {
+      "bytes": 2335,
+      "sha256": "855d5e5729af72c4f8137470b1ee38b1f5b8d431edf35364cac9b23fb6a58da2"
+    }
+  }
+}
