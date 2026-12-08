@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "package": "ru.yandex.yandexnavi",
+  "versionCode": 739564653,
+  "versionName": "30.3.0 Natro 3.7.6",
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "sha256": "5a9bcb9cc0b69fd086504df5a9e1898370e29c8a29dde8ef81af2fd7246f543f",
+  "size": 156464746,
+  "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.6/Navigator-30.3.0-Natro-3.7.6-signed.apk"
+}
