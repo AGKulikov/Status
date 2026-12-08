@@ -1,0 +1,93 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-08T07:47:19.205631+00:00",
+  "sourceCommit": "7adf411583b4d0a9244364d88d84e0ac46ca33f3",
+  "sourceTree": "624969380da021be16a335a50dde03d86cc8850f",
+  "parent": "78d8856318624ff5d89b3e0de1dbc72b29ce3e0e",
+  "stagedTree": "1b49b43100f1ea378d165b0bce529ad93fc597ac",
+  "fileCount": 12,
+  "signedOutputFilesByteIdentical": 9,
+  "notesReadAndCountsAndLimitsChecked": 2,
+  "exactAllowlist": true,
+  "allStagedWorkingManifestBlobsEqual": true,
+  "apiArtifactDigestsMatched": true,
+  "independentCiAndApkEvidenceMatched": true,
+  "files": [
+    {
+      "path": "docs/releases/3.7.7/natro-update.json",
+      "sha256": "b323d03bb613a6621cb573afae98a9cc98ff77b6de66422232f9b4bfc5024b15",
+      "size": 426,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/navigator-release-notes.md",
+      "sha256": "e692befd58e85251243088554b0ba77f1e93ad9cb47c9f6e9cc4bb724a9427c6",
+      "size": 2956,
+      "signedOutputByteIdentical": false
+    },
+    {
+      "path": "docs/releases/3.7.7/navigator-release-report.json",
+      "sha256": "4adf81a44d635aad62ab51cbc1e7083a704e775f40fa36353e12105849789232",
+      "size": 3755,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/navigator-signature-verification.txt",
+      "sha256": "1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74",
+      "size": 2984,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/navigator-signing-handoff.json.gz",
+      "sha256": "ee435ad77053ed7dd5b55ac9413fe43256fcad5577b46a845a36ef08b0851aaa",
+      "size": 2063885,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/navigator-update.json",
+      "sha256": "da880e21345c3e884de0754cd2b693797a0fb0b2f982ddd8e3d441e102d54c85",
+      "size": 456,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/publish-input.json",
+      "sha256": "23dc16a7b74b6e9f74440f827f64bd9f2a0c805a369d0275ccae15b802a9ab8c",
+      "size": 592,
+      "signedOutputByteIdentical": false
+    },
+    {
+      "path": "docs/releases/3.7.7/release-notes.md",
+      "sha256": "a72b70cf57c1851b0e410f0edfdd73e4e784b2e73a72f91cfc5e4b6b85c091bd",
+      "size": 3546,
+      "signedOutputByteIdentical": false
+    },
+    {
+      "path": "docs/releases/3.7.7/release-report.json",
+      "sha256": "a3d09b72687a70b5b09f4cdce8d2d2b3bf15768c4690616d933730d122b28f16",
+      "size": 2470,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/signature-verification.txt",
+      "sha256": "64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9",
+      "size": 2341,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/signing-handoff.json.gz",
+      "sha256": "6c6e8589e3242485882c8991b70223bb4d93337700a2c575f1a8269ded345ae2",
+      "size": 160811,
+      "signedOutputByteIdentical": true
+    },
+    {
+      "path": "docs/releases/3.7.7/verification-summary.json",
+      "sha256": "fc0d88a7d0bfca634cb889fece0e51121e3835610ebc9d88d2072de66b422d62",
+      "size": 1724,
+      "signedOutputByteIdentical": true
+    }
+  ],
+  "limits": [
+    "No new APK/test execution; prior independent review exact hashes retained.",
+    "This verifies publication inputs, not successful publication or KX11 FIELD."
+  ]
+}

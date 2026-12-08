@@ -1,0 +1,29 @@
+{
+  "status": "READY",
+  "scope": "Helper validation only; no public377 archive downloaded or verified yet",
+  "sourceCommit": "7adf411583b4d0a9244364d88d84e0ac46ca33f3",
+  "sourceTree": "624969380da021be16a335a50dde03d86cc8850f",
+  "files": {
+    "check_public_source.py": "51284957119f4c315f587d6c60449771d059d714911e13295ef21c232cec1502",
+    "test_check_public_source.py": "054e9c20b8e1dc11bc9c26b48448ab02469ce526a43c2e38441af4c1c329bbc1",
+    "source-verifier-readme.md": "6070435a697031b034d761f3f6a2e9cd8b28c7fe7b078afd954e416e472982a0",
+    "source-verifier-local-smoke.json": "0149437569ea3fb0059c01d85f19e7e52e6aee9ce9dd4a660ab4bfdaf08504b6"
+  },
+  "syntheticUnittestMethods": 7,
+  "localFullSourceFormatSmoke": "TAR.GZ and ZIP PASS: each5197files/601directories/47executable/0symlink/121179920comparedblobbytes",
+  "independentReview": {
+    "status": "PASS",
+    "reviewer": "recovery_review",
+    "reviewedVerifierSha256": "51284957119f4c315f587d6c60449771d059d714911e13295ef21c232cec1502",
+    "extraCases": 4,
+    "cases": "canonicalUnix775 accepted; nonowner645 and partial744 and central/localNULalias rejected",
+    "remainingBlockers": 0
+  },
+  "constraints": [
+    "Runtime repository unchanged",
+    "No network request or archive extraction",
+    "Before docs closeout branch must still point to frozenSOURCE",
+    "Actual public check waits for published release/asset IDs, expected digest and truthful anonymous download receipt",
+    "Secret patterns limited, not comprehensive audit; future symlink-chain audit outside pinnedzero-symlinktree scope"
+  ]
+}

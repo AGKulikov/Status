@@ -8164,3 +8164,60 @@ Storage review1owner/100unchanged, inventory101/6tests PASS; release31localtests
 exact runtime commit/tree/publication, remote CI (включая новый Android migration
 case), actual APK/PUBLISH и FIELD377 пока OPEN. Stable376 не заменён локальной
 подготовкой; прежняя причинность25с gap/native133/ANR остаётся неизвестной.
+
+
+## 08.12.2026 — 3.7.7: полный CI, подписанная пара и публичная выдача
+
+Итог существующего scope S343 — CARD-011/017/018/019/020/026, MAP-033/054,
+NATRO-023, NAV-019/021, DIAG/REL/BASE/backup и связанных gates; новых canonical
+ID/ослабления guard нет. [Closeout](docs/tasks/2026-12-08-release-closeout-377.md)
+и [матрица](docs/releases/3.7.7/acceptance-summary.md) отделяют прежний prerecord/
+локальные проверки от фактического exact-source выпуска.
+
+SOURCE опубликован и remote verified:
+`7adf411583b4d0a9244364d88d84e0ac46ca33f3`, tree
+`624969380da021be16a335a50dde03d86cc8850f`. Исправлен доказанный rank5
+false-negative при неизменном strict predicate; UNKNOWN проходит весь observer,
+не становится false absence/unique proof и не продлевает freshness. Exact action
+в same-source/position исключении сохраняет identity. Cap48×MAX/4A/cooperative
+900мс, исходные route/owner/source/scene limits и карта NAV-019 сохранены.
+
+TEST PASS: CI48010991850/run1 от orchestration
+`78d8856318624ff5d89b3e0de1dbc72b29ce3e0e`; [независимый recount](docs/releases/3.7.7/independent-ci-test-recount.json)
+2854unique Android/535XML и542Python,0failures/errors/skips. Candidate/retained
+XML byte-identical; actual Android restore376→377 case PASS. LOCAL542/focused/
+1200oracle/21case×30benchmark и повторные runs не складываются с CI. Mixed CPU
+в S343 и полном [performance report](docs/releases/3.7.7/performance/REVIEW.md)
+сохранён, общего ускорения/KX11 latency PASS не заявлено.
+
+APK PASS: [независимый review](docs/releases/3.7.7/independent-apk-verification.json),
+stable one signer/v2/v3/exactAPI28/zipalign16KiB/install-over376 metadata,
+CI payload equality/native boundary/embedded source и11actual DEX pair checks.
+Natro3.7.7/208021410 и Navigator30.3.0 Natro3.7.7/739564654 — обязательная пара;
+Music8/Helper71/HUD Speed Bridge прежние. Migration ceiling409→410 и новый Android
+case прошли; storage review1owner/100unchanged, inventory101/6tests PASS без
+новых defaults/schema/keys и без ослабления прежних tests.
+
+Publisher48013766613/run1 SUCCESS от
+`6b4aab5486dab0f6eba5677c1f86f08a78891fcf`; public release473392342/tag natro-v3.7.7
+опубликован08.12.2026 в10:51:15МСК,14assets, exact source target. [Actual public source
+inventory](docs/releases/3.7.7/source-publication-verification.json) PASS до
+изменения release-ветки: anonymous archive51133804bytes/SHA256
+`116d510ae76e57c13f5f6b0c9b60735e3a8fde701c681002e1dccc309d18763f`,
+все5197tracked blobs/121179920bytes/47executable modes совпали с frozen source,
+0missing/extra/unsafe,0symlink. Это не local smoke; public download receipt и
+release/tag/branch metadata проверены. [Publisher verification](docs/releases/3.7.7/publication-verification.json) PASS:
+14public asset SHA/size,13SHA256SUMS entries и12signed/notes сравнения;
+[workflow anonymous readback](docs/releases/3.7.7/public-channel-verification.json)
+выбрал377 среди51Natro/23Navigator manifest и проверил обеAPK. [Отдельный повторный
+root anonymous readback](docs/releases/3.7.7/independent-public-channel-verification.json)
+PASS: полныеAPK SHA/size/package/exactAPI28/v2/v3/один stable cert совпали,
+updater выбрал377 среди51Natro/23Navigator manifest. SOURCE/TEST/APK/PUBLISH377
+PASS, stable/latest377 подтверждён; следующий docs commit не меняет runtime.
+
+FIELD физической непрерывности HUD/приборки, CPU/frame pacing/cold-start/update/
+restore/powerloss и причинность25с gap/native133/ANR остаются OPEN. Устранённый
+synthetic source defect не объявляется доказанным объяснением всех полевых
+пропаданий. Private logs/pixels/география/IDs, APK, приватные ключи и пароли не включены
+в runtime Git; собственные helpers/repro/receipts сохранены. Исторические S343/research376
+и immutable ledger prefix не переписываются.

@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "Locally generated git archives only, not downloaded public release evidence",
+  "sourceCommit": "7adf411583b4d0a9244364d88d84e0ac46ca33f3",
+  "sourceTree": "624969380da021be16a335a50dde03d86cc8850f",
+  "formats": {
+    "tar.gz": {
+      "files": 5197,
+      "directories": 601,
+      "executableFiles": 47,
+      "symbolicLinks": 0,
+      "totalComparedBlobBytes": 121179920,
+      "unsafePaths": 0,
+      "missingFiles": 0,
+      "extraFiles": 0,
+      "forbiddenBinaryExtensions": [],
+      "highConfidenceSecretPatternPaths": []
+    },
+    "zip": {
+      "files": 5197,
+      "directories": 601,
+      "executableFiles": 47,
+      "symbolicLinks": 0,
+      "totalComparedBlobBytes": 121179920,
+      "unsafePaths": 0,
+      "missingFiles": 0,
+      "extraFiles": 0,
+      "forbiddenBinaryExtensions": [],
+      "highConfidenceSecretPatternPaths": []
+    }
+  }
+}
