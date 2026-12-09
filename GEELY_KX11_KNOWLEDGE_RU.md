@@ -3380,3 +3380,25 @@ ANCS50Python/32JUnit и network16JUnit/1capture scopedPASS; полныйCI/actua
 публикация380/FIELD ещё OPEN. Новых vehicleID/команд/физических эффектов нет.
 NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN; native133/56с/DNS/physicalpixels
 не объявлены исправленными. Старые отрицательные FIELD сохранены.
+
+
+## 09.12.2026 — выпуск3.8.0: подтверждённые software gates, FIELD открыт
+
+[Протокол](docs/releases/3.8.0/README_RU.md) и
+[closeout](docs/tasks/2026-12-09-release-closeout-380.md): exact runtimeb7774037/
+tree3231ba49, CI48339822655:2888Android/538XML+605Python all0, independent actual
+signed pair/11DEX IPCchecks/native13classes32declarations PASS. Publisher48344439877,
+release475458176/latest3.8.0,19:07:46МСК. Independent anonymous updater/APK54Natro/
+26Navigator и every-path/blob/mode source5503files/636dirs/47exec/124412810bytes PASS
+до docs branch advance. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.
+
+Это дополняет scoped source доказательства CARD road-only first-proof race и
+ANCS milestone retention. Первый failedCI48336370381/source dd8 не превращается
+в PASS: fixture-only correction сохранён, production b777 byte-identical.
+Новые native accent/bitmap/prebinding и ANCS/network/Music поля улучшают
+наблюдаемость, но не доказывают far/near mapping, причину28,266с/всех33интервалов,
+native133/56с или текущий режим Музыки. NAV_GUIDANCE и BLUETOOTH_COEXISTENCE OPEN:
+непрерывность HUD/приборки/карты, callback delivery, CPU/GC/frame pacing,
+новое уведомление/update безreboot/штатный Bluetooth и fullrestore/powerloss
+требуют физических данныхKX11. Новых vehicle IDs/команд/физических эффектов нет;
+старые отрицательные FIELD сохранены. Последующий docs commit не меняет runtime tag.

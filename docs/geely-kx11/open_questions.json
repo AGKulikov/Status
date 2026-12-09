@@ -1529,6 +1529,12 @@
           "evidence": "docs/tasks/2026-12-09-ancs-380.md",
           "status": "Scoped SOURCE/local50Python+32JUnit PASS separately; fullCI/APK/PUBLISH380/FIELD OPEN",
           "finding": "Retention baselineRED/currentGREEN: preservefirstDELIVERY_READY/MIRROR_SUBMITTED in existing64milestone reserve; add fixed10phase/firstowner timing andboundedlateoutcomes. Transport/retry/soleowner/provendrain/peer/radio/Helper71/directinstaller unchanged. Does not fix native133 or establishlower56supdate latency/physicalnotification."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/releases/3.8.0/README_RU.md",
+          "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD379 preserved",
+          "finding": "Exact runtime b7774037/tree3231ba49 full CI48339822655:2888Android/538XML+605Python all0; independent signed pair/native13classes32declarations and publisher48344439877/release475458176/latest19:07:46MSK PASS. Independent anonymous updater/APK54/26 and source5503files/636dirs/47exec/124412810blob bytes PASS before docs branch advance. First failedCI48336370381 preserved; correction test-only, production unchanged. Delivery/mirror retention and phase/first-owner/current-process late-outcome diagnostics do not prove native133 cause or shorter56s recovery/physical popup. SoleGATT/transport/retry/radio/Helper71/directinstaller unchanged; coexistence and update without reboot FIELD OPEN."
         }
       ]
     },
@@ -1661,6 +1667,12 @@
           "evidence": "docs/releases/3.8.0/card-independent/README.md",
           "status": "Scoped SOURCE/local TEST PASS; exactruntime commit/fullCI/APK/PUBLISH380/FIELD OPEN",
           "finding": "Road-only native structural replacement between asyncGPUrequest andcallback independently reproduces baseline379 first-proof failure. Candidate fresh-pixel verification under original owners/geometry/current route/candidate universe/time/budget:15baselinePASS/3RED to18GREEN; author84scopedPASS separately. Eighteenth historical-rebox nonroadABA blocker preserved and corrected. Native type/accent/dimensions plus prebinding identity/payload reasons now observable. Not proof of every FIELD379 gap or far/near accent mapping; no vehicle commands."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/releases/3.8.0/README_RU.md",
+          "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD379 preserved",
+          "finding": "Exact runtime b7774037/tree3231ba49 full CI48339822655:2888Android/538XML+605Python all0; independent signed pair/native13classes32declarations and publisher48344439877/release475458176/latest19:07:46MSK PASS. Independent anonymous updater/APK54/26 and source5503files/636dirs/47exec/124412810blob bytes PASS before docs branch advance. First failedCI48336370381 preserved; correction test-only, production unchanged. Road-only callback fix and compact/prebinding diagnostics do not prove every FIELD379 gap,28.266s cause, far/near accent mapping, physical continuity or CPU/GC/frame pacing. No new vehicle commands; FIELD OPEN."
         }
       ]
     },
@@ -2385,6 +2397,16 @@
       "evidence": "docs/releases/3.8.0/README_RU.md",
       "status": "Production scopesfrozen/localTESTPASS; exactsource publication/fullCI/APK/PUBLISH/FIELD OPEN",
       "finding": "Append causalroadcallback fix and boundedANCS/network/Music diagnostic evidence separately from unresolvednative andphysicalcauses. No vehicle ID/command changes or fieldgate closure."
+    },
+    {
+      "date": "2026-12-09",
+      "scope": "Published Natro/Navigator3.8.0, source/CI/APK/publication evidence only",
+      "evidence": "docs/tasks/2026-12-09-release-closeout-380.md",
+      "status": "SOURCE TEST APK PUBLISH PASS; NAV_GUIDANCE and BLUETOOTH_COEXISTENCE remain OPEN",
+      "sourceCommit": "b7774037f10cc88e5476e34bf977105d23b1beef",
+      "buildRunId": 48339822655,
+      "publishRunId": 48344439877,
+      "finding": "Append independent final signed pair/native API/public updater/source inventory receipts without rewriting original FIELD379 or failed first CI. No new vehicle IDs/commands/physical-effects acceptance; runtime tag/archive remain frozen across separate docs closeout."
     }
   ]
 }

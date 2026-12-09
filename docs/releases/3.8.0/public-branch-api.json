@@ -1,0 +1,10 @@
+{
+  "ref": "refs/heads/release/natro-3.8.0",
+  "node_id": "REF_kwDOTbE5Ir5yZWZzL2hlYWRzL3JlbGVhc2UvbmF0cm8tMy44LjA",
+  "url": "https://api.github.com/repos/AGKulikov/Status/git/refs/heads/release/natro-3.8.0",
+  "object": {
+    "sha": "b7774037f10cc88e5476e34bf977105d23b1beef",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/b7774037f10cc88e5476e34bf977105d23b1beef"
+  }
+}

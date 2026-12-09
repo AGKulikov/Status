@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "77be54945c49b3ecdadc0c655d72dc028b048b764ae3a6a234a8bdc198240a0c",
+  "ledger_sha256": "77019d3bbb50464fa6b2bbb4e553c17b307ba1762b4cd55c1cb465a7ec055f4c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5388,9 +5388,19 @@
     {
       "key": "S354",
       "start": 8701,
-      "end": 8728,
+      "end": 8730,
       "level": 2,
       "title": "09.12.2026 — 3.8.0: первый полный CI не прошёл fixture",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S355",
+      "start": 8731,
+      "end": 8784,
+      "level": 2,
+      "title": "09.12.2026 — 3.8.0 опубликована: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN",
       "parents": [
         "S000"
       ]

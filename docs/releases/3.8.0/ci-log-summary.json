@@ -1,0 +1,17 @@
+{
+  "sourceCommit": "b7774037f10cc88e5476e34bf977105d23b1beef",
+  "sourceTree": "3231ba49b17e4f43330db122fbc8c6095c4b052e",
+  "orchestratorCommit": "83db03d8a8eb6d62fdf8775b9831e135e34e2e73",
+  "runId": 48339822655,
+  "jobId": 148430852609,
+  "selectedLines": [
+    "2026-12-09T15:43:29.2720501Z Ran 10 tests in 0.086s",
+    "2026-12-09T15:43:29.2720862Z OK",
+    "2026-12-09T15:44:15.2313058Z BUILD SUCCESSFUL in 43s",
+    "2026-12-09T15:51:17.3242852Z BUILD SUCCESSFUL in 7m 1s",
+    "2026-12-09T15:55:43.7191715Z Ran 605 tests in 265.534s",
+    "2026-12-09T15:55:43.7192025Z OK",
+    "2026-12-09T15:55:43.7198292Z Java policy/source cases: 108 passed, 0 failed"
+  ],
+  "scope": "Selected actual successful CI log lines; full counts and artifact hashes are in independent-ci-test-recount.json and archive-verification.json"
+}

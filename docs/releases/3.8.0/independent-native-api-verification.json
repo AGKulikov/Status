@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-09T16:02:48.680911+00:00",
+  "sourceCommit": "b7774037f10cc88e5476e34bf977105d23b1beef",
+  "sourceTree": "3231ba49b17e4f43330db122fbc8c6095c4b052e",
+  "ciRunId": "48339822655",
+  "verifierSha256": "b0a56d5fa541cda60c6ec9edec1ed21a469987c36a8fda8c9100d79763030708",
+  "dexInspectorSha256": "a413982aba304e0c9607f5dfb3bef2b549bf478f40c74ebea8c1ad6e01a7a9c7",
+  "wrapperSha256": "59d9caf0a65612a74e21e0418e3f9028178c02804182b98bd971125224642a1b",
+  "requiredClasses": 13,
+  "requiredPublicDeclarations": 32,
+  "currentAndPreviousVerified": true,
+  "apks": [
+    {
+      "role": "previous379",
+      "file": "Navigator-30.3.0-Natro-3.7.9-signed.apk",
+      "sha256": "14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a",
+      "bytes": 156472938,
+      "exitCode": 0,
+      "stdout": "Actual Navigator route-event API verified: 32 declarations",
+      "stderr": ""
+    },
+    {
+      "role": "signed380",
+      "file": "Navigator-30.3.0-Natro-3.8.0-signed.apk",
+      "sha256": "91dd3294d58b3a90c9f87bd6a6a0f1b7032029495e22ccee27db8af669202da1",
+      "bytes": 156477034,
+      "exitCode": 0,
+      "stdout": "Actual Navigator route-event API verified: 32 declarations",
+      "stderr": ""
+    }
+  ],
+  "specificallyChecked": [
+    "WeakReference camera listener add/remove",
+    "CameraListener native interface",
+    "PlacemarkMapObject.setIcon(ImageProvider,IconStyle,Callback)",
+    "Callback.onTaskFinished",
+    "Road event style interfaces and route styling APIs"
+  ],
+  "limits": "Checks actual public DEX declarations/interface access on both pinned APKs; does not execute native code or establish rendered FIELD behavior. Signature/payload/permissions/IPC proof is in independent-apk-verification.json."
+}

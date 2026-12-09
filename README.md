@@ -3,19 +3,53 @@
 Natro — приложение для Geely Monjaro KX11 / ECARX Android9: основной экран, HUD,
 приборка, навигация, медиа, уведомления и умный дом. Пакет `ru.natro.statuswidget`.
 
-Разработка: [release/natro-3.8.0](https://github.com/AGKulikov/Status/tree/release/natro-3.8.0),
-[состав исправлений и критерии](docs/tasks/2026-12-09-improvements-380.md).
-Кандидат380 ещё не выпущен: source исправление повторной привязки таблички и
-расширенная диагностика ANCS/Sprut/Music проходят выпускные проверки.
-[Состав и границы проверок](docs/releases/3.8.0/README_RU.md). Первый полный
-CI48336370381 для source dd8e7ca завершился FAIL: Android2888/538XML и сборка
-успешны, Python596/errors1 — в fixture не включена новая production-зависимость.
-[Первый результат](docs/releases/3.8.0/ci-first-attempt.json) сохранён; тестовый
-fixture исправлен локально,10профильных проверок PASS. Нужен новый source и
-полный повтор. CI/APK/канал380
-ещё OPEN. Ниже последний подтверждённый релиз379.
+Разработка: [release/natro-3.8.0](https://github.com/AGKulikov/Status/tree/release/natro-3.8.0).
+Точные исходники выпуска закреплены отдельным runtime commit; последующий
+документационный closeout не меняет APK, tag или опубликованный source archive.
 
 ## Текущий выпуск
+
+**3.8.0 от09.12.2026**, Natro и Navigator30.3.0 Natro3.8.0.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.0) ·
+[Точные исходники](https://github.com/AGKulikov/Status/tree/b7774037f10cc88e5476e34bf977105d23b1beef) ·
+[Протокол](docs/releases/3.8.0/README_RU.md).
+
+Исправлена воспроизведённая road-only гонка между запросом GPU-кадра и callback:
+свежая изменённая табличка проверяется при прежних route/source/identity/geometry/
+freshness/ABA/budget guards. Добавлены точные prebinding причины, native accent
+и размер. ANCS сохраняет первые delivery/mirror отметки и ограниченную диагностику
+этапов; Sprut/Music различают время восстановления и давность/процесс последней
+queue записи. Эти поля не объявляют устранёнными native133/56с/DNS или старыйOFFLINE.
+Backup явно поддерживает335…412→413. Direct Android installer, настройки,
+живые карты, sole GATT/радио/retry, Music8/Helper71 прежние. Обновляются оба APK
+поверх существующих приложений; удалять приложения/данные не требуется.
+
+09.12.2026 опубликован stable/latest **Natro/Navigator3.8.0**, release475458176/tag
+`natro-v3.8.0`, **19:07:46МСК**. Runtime `b7774037f10cc88e5476e34bf977105d23b1beef`,
+tree `3231ba49b17e4f43330db122fbc8c6095c4b052e`. Полный CI48339822655:
+**2888Android/538XML+605Python**,0failures/errors/skips; independent recount и3archives PASS.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair checks
+и13classes/32actual native API declarations PASS. Publisher48344439877 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater54Natro/26Navigator и source
+5503files/636dirs/47exec/124412810blob bytes PASS до docs branch advance.
+**SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.** Music8/Helper71/HUD Speed Bridge прежние.
+
+[CI](https://github.com/AGKulikov/Status/actions/runs/48339822655),
+[independent APK](docs/releases/3.8.0/independent-apk-verification.json),
+[publication](docs/releases/3.8.0/publication-verification.json),
+[anonymous updater/APK readback](docs/releases/3.8.0/independent-public-channel-verification.json),
+[source inventory](docs/releases/3.8.0/source-publication-verification.json),
+[closeout](docs/tasks/2026-12-09-release-closeout-380.md).
+Первый неуспешный CI48336370381 и test-only correction сохранены в протоколе;
+успешный повтор605Python не складывается с локальными проверками.
+
+Отрицательный FIELD379 сохранён. Все33software intervals не равны33дефектам;
+точная причина28,266с и соответствие compact far/near→accent пока неизвестны.
+Физическая непрерывность HUD/приборки/карты,30мин, CPU/GC/frame pacing, установка,
+update безreboot/новое уведомление/штатный Bluetooth и fullrestore/powerloss
+ещё проверяются наKX11. Наличие source/CI/APK/publication PASS не закрывает FIELD.
+
+## Предыдущий выпуск —3.7.9
 
 **3.7.9 от09.12.2026**, Natro и Navigator30.3.0 Natro3.7.9.
 [Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.9) ·

@@ -1,0 +1,110 @@
+{
+  "sourceCommit": "b7774037f10cc88e5476e34bf977105d23b1beef",
+  "sourceTree": "3231ba49b17e4f43330db122fbc8c6095c4b052e",
+  "buildRunId": 48339822655,
+  "publisherRunId": 48344439877,
+  "releaseId": 475458176,
+  "scope": "Post-publication evidence copied byte for byte from actual verified outputs; first failedCI evidence remains separately retained. FIELD open.",
+  "files": {
+    "ci-archive-verification.json": {
+      "bytes": 3304,
+      "sha256": "0067ed868332e4278fdb30b63077e40e4b24985e8de30fd4ac20e263049f6261"
+    },
+    "ci-artifacts.json": {
+      "bytes": 16474,
+      "sha256": "0bae01fabe4c5461a4461bb936b5bc1dc6c99f17c433ed080aba420afb994e08"
+    },
+    "ci-test-recount.json": {
+      "bytes": 106593,
+      "sha256": "d1742fa6c4694664c7c657ab9347c52df6e242386a893cf1d6447d0c6f5067c9"
+    },
+    "ci-log-summary.json": {
+      "bytes": 828,
+      "sha256": "ae78bf54672adf75bc1f6deaf4d32c7f085ecd4cc515f6149d970add02bd6d36"
+    },
+    "release-report.json": {
+      "bytes": 2470,
+      "sha256": "e7de298187cc985dd65efa5a6c8b819089ba3efca91e5107cfc4f0a6f10c4ffd"
+    },
+    "navigator-release-report.json": {
+      "bytes": 3755,
+      "sha256": "aaf295ac9bc343f0f7c5adfe6723fc6de7581d783b6849a0307c3d9fc4bf6c35"
+    },
+    "verification-summary.json": {
+      "bytes": 1724,
+      "sha256": "c53a9698ea5f80ad0753424cfab58ff2e8c0030845859653af27e6a2ade96e04"
+    },
+    "independent-apk-verification.json": {
+      "bytes": 12738,
+      "sha256": "206b61b8e4bcc9224cdf6a473444b043a71949935a66262241790ee0886062dd"
+    },
+    "independent-native-api-verification.json": {
+      "bytes": 1775,
+      "sha256": "bf64e1bd7f3a9444ca4446dbd5bfb84a1567a5334c2b673a36de8df4182cdb81"
+    },
+    "map-protected-pair-verification.json": {
+      "bytes": 1603,
+      "sha256": "eb739ed16ef9a9a6b58aeea32acfff6a54a51c06877ca756dd701749cfaa86b2"
+    },
+    "signature-verification.txt": {
+      "bytes": 2341,
+      "sha256": "64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9"
+    },
+    "navigator-signature-verification.txt": {
+      "bytes": 2984,
+      "sha256": "1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74"
+    },
+    "natro-update.json": {
+      "bytes": 426,
+      "sha256": "16b7b020d484fdeefc93fac00ad7327fa1472d9a0c8a2ef97151e26f79a73737"
+    },
+    "navigator-update.json": {
+      "bytes": 456,
+      "sha256": "d42c50c5d836df700a82c7abde0d6a21bfdf8d36310bb3c11fe7576f2f92cd9b"
+    },
+    "publisher-archive-verification.json": {
+      "bytes": 2454,
+      "sha256": "bf4b85941f2efc07a14dd81cc8b479f8c74e7a9b51c9b9dc1fcde23df7e65b18"
+    },
+    "publisher-ci-artifacts.json": {
+      "bytes": 15707,
+      "sha256": "d82f7ede3f51d5612962e99cbfdd6fb8e8ebd876bfa1601f71c2bf310dcd464c"
+    },
+    "publication-verification.json": {
+      "bytes": 8622,
+      "sha256": "21d6019bd499a9d688a5c399516a4670cfd3d728a782340fb33ebdc2fd98d5c7"
+    },
+    "public-release-api.json": {
+      "bytes": 111602,
+      "sha256": "c1c79571bc4aaeca22699292676470063ea737c6a1237727ae4ae8dc746842a1"
+    },
+    "public-branch-api.json": {
+      "bytes": 419,
+      "sha256": "d18310752811aca13b8d6d5539e62af950dc07137b793a99bcd743bc0579daa6"
+    },
+    "source-publication-verification.json": {
+      "bytes": 1740,
+      "sha256": "a0894818b82d0c83eb85e9ceb6ae290be95b039dd41f3bad294e98a8ae057374"
+    },
+    "public-source-metadata.json": {
+      "bytes": 1271,
+      "sha256": "80ea11da21a759da6ce42ab307e8eacc9de3f008ec2c39771e3f867919324e48"
+    },
+    "source-anonymous-download.json": {
+      "bytes": 284,
+      "sha256": "1f4eff7f4979046c0c95515ae4647cd65063e80c62cd7e27df9162c61a1c4c40"
+    },
+    "release-notes.md": {
+      "bytes": 9207,
+      "sha256": "9ea320e9bff2c97bbc85a185d961966cd1896b2b397102e55e23db0cffaa6355"
+    },
+    "navigator-release-notes.md": {
+      "bytes": 5584,
+      "sha256": "0a9d655bca3ced159de2235953700dd3bf483f09bad1b53b0d0f8490cafc1914"
+    },
+    "independent-public-channel-verification.json": {
+      "bytes": 2600,
+      "sha256": "1c164a359307c1219a9dc7eaf65f8d9a64ad559814956acb72148762f6b47cda"
+    }
+  }
+}

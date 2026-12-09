@@ -8726,3 +8726,59 @@ decision cases+1provenance capture GREEN,0failures/errors/skips.
 Эти10scoped checks не прибавляются к596неуспешного полного CI; новый общий счётчик
 подтверждается только повторным exact-source CI. Публикация нового source и
 final CI/APK/PUBLISH остаются OPEN, прежний failed receipt не изменяется.
+
+
+## 09.12.2026 — 3.8.0 опубликована: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN
+
+Текущий результат прежних CARD/MAP/NAV/ANCS/NOTIF/NATRO-031/MUSIC/DIAG/REL/BASE,
+backup и release gates из [prerecord](docs/tasks/2026-12-09-improvements-380.md).
+Новых canonical IDs/ослабления source/identity/freshness/ABA/budgets/sole-owner/
+radio/directinstaller нет. [Итоговая матрица](docs/releases/3.8.0/acceptance-summary.md)
+разделяет выполненные SOURCE/TEST/APK/PUBLISH и оставшийся FIELD; REL-012 N/A,
+новый дизайн приборки не создаётся.
+
+Runtime `b7774037f10cc88e5476e34bf977105d23b1beef`, tree
+`3231ba49b17e4f43330db122fbc8c6095c4b052e` опубликованы/remote-проверены.
+Production byte-identical кdd8e7ca; source2 включает только fixture correction
+и evidence/docs. Первый CI48336370381 остаётся FAIL: Android2888/538XML PASS
+отдельно, Python596/error1,9decision cases не выполнялись. Actual helper включён
+в compile list без stub/assertion/production changes; localRED→10GREEN сохранён.
+[Полный CI48339822655](https://github.com/AGKulikov/Status/actions/runs/48339822655)
+SUCCESS, build83db03d8a8eb6d62fdf8775b9831e135e34e2e73, run2/attempt1:
+[actual recount](docs/releases/3.8.0/ci-test-recount.json)2888Android/538XML+605Python,
+0failures/errors/skips; copiesXML byte-identical, required380migrationcase PASS.
+[3archives](docs/releases/3.8.0/ci-archive-verification.json) API/SHA/size/CRC PASS.
+605 — фактический новый результат; scoped/repeated counts не прибавляются.
+
+[Independent signed pair](docs/releases/3.8.0/independent-apk-verification.json)
+и [actual native API](docs/releases/3.8.0/independent-native-api-verification.json)
+PASS: stable signer/v2/v3/exactAPI28/align/install-over379 metadata/payload equality,
+native packaging boundaries,11actualDEX IPCchecks(bit17/message23),13classes/
+32public declarations. Natro208021413, Navigator739564657; Music8/Helper71 прежние.
+CARD road-only callback causal fix и ANCS first delivery/mirror retention
+подтверждены source/regressions; диагностика compact/prebinding/phase/DNS/queuePID
+не объявляет доказанной причину всех33FIELD379 intervals/28,266с/native133/56с/DNS.
+Backup78sources335…412→413/same/reject/schema/no mutation,3owner review/inventory101
+и migrationcase fullCI PASS; physical restore отдельно OPEN.
+
+[Publisher48344439877](https://github.com/AGKulikov/Status/actions/runs/48344439877)
+SUCCESS, commit15141e756bed0ab17a6a7f9ec316caaa5a455bdf, run1/attempt1.
+Release475458176/tag natro-v3.8.0→b777, stable/latest09.12.2026 **19:07:46МСК**
+(16:07:46Z). [14assets/13SUMS](docs/releases/3.8.0/publication-verification.json)
+и [publisherarchives](docs/releases/3.8.0/publisher-archive-verification.json) PASS.
+[Independent anonymous updater/APK](docs/releases/3.8.0/independent-public-channel-verification.json)
+выбирает413/657 из54Natro/26Navigator manifests; latest/source и оба actualAPK
+SHA/size/stable signer/v2/v3/API28 совпали. [Source inventory](docs/releases/3.8.0/source-publication-verification.json)
+ДО docs advance:5503files/636dirs/47exec/124412810blob bytes,0symlink/unsafe/missing/extra.
+Source asset856136200,51959863bytes SHA256
+`63b7e810af72828da56cdd1579571cae512d1d1f92be910c7a305f2e2dc3a784`.
+[25postpublication evidence files](docs/releases/3.8.0/postpublication-evidence.json)
+сохранены byte-exact. Pattern scan не равен полному secret/license audit.
+
+SOURCE/fullTEST/APK/PUBLISH380 PASS заменяет прежние OPEN только этих стадий.
+Отрицательные FIELD379 и первый failedCI сохранены; physical обеих карточек/
+30мин/compactfar-near/map/coldstart/resize/CPU/GC/frame pacing, update безreboot/
+новое уведомление/штатный Bluetooth, native133/DNS/playback/fullrestore/powerloss
+OPEN. [Closeout](docs/tasks/2026-12-09-release-closeout-380.md) публикует docs
+отдельно от runtimeb777; tag/source archive/APK не меняются, remote docs commit/tree
+проверяется после push. Исторический ledger prefix/архивы не переписываются.

@@ -189,3 +189,15 @@ stub. Локально воспроизведён исходный compile RED, 
 Первоначальные596не включали9неисполненных cases: итог нового прогона не выводится
 арифметическим сложением с10scoped checks. Ссылки release notes пока остаются
 на source1 до публикации нового exact commit/tree.
+
+
+## Итог выпуска3.8.0,09.12.2026
+
+[Closeout](2026-12-09-release-closeout-380.md) и [матрица](../releases/3.8.0/acceptance-summary.md)
+фиксируют SOURCE/full TEST/APK/PUBLISH PASS; FIELD OPEN. Exact runtimeb7774037/
+tree3231ba49, полныйCI48339822655:2888Android/538XML+605Python all0. Independent
+signed pair/nativeAPI, publisher48344439877/release475458176/latest19:07:46МСК,
+anonymous updater54/26 и source inventory5503files PASS. Source1dd8/failedCI
+48336370381 сохранены; correction только fixture, production byte-identical.
+Это закрывает прежние OPEN программных/артефактных/публикационных стадий380,
+не FIELD379/380 и не публикацию отдельного документационного closeout commit.

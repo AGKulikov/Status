@@ -1,5 +1,27 @@
 # Действующие уточнения требований Natro
 
+Редакция09.12.2026. Текущий опубликованный выпуск —3.8.0.
+09.12.2026 опубликован stable/latest **Natro/Navigator3.8.0**, release475458176/tag
+`natro-v3.8.0`, **19:07:46МСК**. Runtime `b7774037f10cc88e5476e34bf977105d23b1beef`,
+tree `3231ba49b17e4f43330db122fbc8c6095c4b052e`. Полный CI48339822655:
+**2888Android/538XML+605Python**,0failures/errors/skips; independent recount и3archives PASS.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair checks
+и13classes/32actual native API declarations PASS. Publisher48344439877 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater54Natro/26Navigator и source
+5503files/636dirs/47exec/124412810blob bytes PASS до docs branch advance.
+**SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.** Music8/Helper71/HUD Speed Bridge прежние.
+
+[Протокол380](releases/3.8.0/README_RU.md),
+[closeout](tasks/2026-12-09-release-closeout-380.md),
+[матрица](releases/3.8.0/acceptance-summary.md);449canonical rows.
+Первый CI48336370381/dd8e7ca остаётся FAIL, fixture-only correction10localPASS
+и новый полный CI605Python сохранены отдельно. Production b777 byte-identical
+кdd8. Source guards/direct installer/ANCS retry/радио/nativeMusic8 прежние;
+новая диагностика и causal CARD/retention fix не закрывают отрицательный FIELD379.
+Документационный commit публикуется отдельно; runtime tag/archive остаютсяb777.
+
+## История опубликованного выпуска3.7.9
+
 Редакция09.12.2026. 09.12.2026 опубликован stable/latest **Natro/Navigator3.7.9**, release474749367/tag
 `natro-v3.7.9`,09:03:36МСК. Runtime51de68d4/tree81a77c45; полный
 CI48238167539:2874Android/536XML+578Python,0failures/errors/skips.
@@ -13,7 +35,7 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge пр�
 [closeout](tasks/2026-12-09-release-closeout-379.md),
 [матрица](releases/3.7.9/acceptance-summary.md);449canonical rows.
 
-## В работе —3.8.0 после FIELD379
+## История подготовки3.8.0 после FIELD379
 
 USER поручил доработать все выявленные проблемы и улучшить логи.
 [Prerecord380](tasks/2026-12-09-improvements-380.md), ветка release/natro-3.8.0
