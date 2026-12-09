@@ -7,7 +7,12 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 [состав исправлений и критерии](docs/tasks/2026-12-09-improvements-380.md).
 Кандидат380 ещё не выпущен: source исправление повторной привязки таблички и
 расширенная диагностика ANCS/Sprut/Music проходят выпускные проверки.
-[Состав и границы local tests](docs/releases/3.8.0/README_RU.md); полный CI/APK/канал
+[Состав и границы проверок](docs/releases/3.8.0/README_RU.md). Первый полный
+CI48336370381 для source dd8e7ca завершился FAIL: Android2888/538XML и сборка
+успешны, Python596/errors1 — в fixture не включена новая production-зависимость.
+[Первый результат](docs/releases/3.8.0/ci-first-attempt.json) сохранён; тестовый
+fixture исправлен локально,10профильных проверок PASS. Нужен новый source и
+полный повтор. CI/APK/канал380
 ещё OPEN. Ниже последний подтверждённый релиз379.
 
 ## Текущий выпуск

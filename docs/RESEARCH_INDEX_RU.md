@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [09.12.2026 — первая полная CI-попытка3.8.0: FAIL](releases/3.8.0/ci-first-attempt.json): source dd8e7ca/tree5ad06ba, CI48336370381; Android2888/538XML/assemble PASS отдельно, Python596/errors1 из-за пропущенного MusicWaveProvenance в extraction fixture. Test-only correction локально10PASS без изменения assertions/production; новый source и полный повтор обязательны, APK/PUBLISH/FIELD не закрыты. [Checkpoint](tasks/2026-12-09-improvements-380.md).
+
 - [09.12.2026 — кандидат3.8.0: source fix и диагностика после FIELD379](releases/3.8.0/README_RU.md): road-only asynchronous callback race,18independentGREEN с сохранённым intermediateABA blocker; ANCS retained outcomes/phase timing и network/Music provenance. Local tests не заменяют полныйCI/APK/канал/автомобиль; native133/56с/DNS и причины всехcardgapsOPEN. [Prerecord](tasks/2026-12-09-improvements-380.md).
 
 - [09.12.2026 — FIELD3.7.9: компактная дальняя подсказка и main binding](diagnostics/FIELD_3_7_9_2026_12_09_RU.md): USER отличает меньший дальний вид от крупного ближнего; native SECONDARY75% уже включён в bitmap actual379APK, связь с дальним видом в поездке OPEN.33closed HUD unavailable/max28,266с, source matched не равно current-primary binding; повторный mask2/nextRoadName churn. Причины/физические пиксели OPEN. [Checkpoint](tasks/2026-12-09-field-379-review.md).

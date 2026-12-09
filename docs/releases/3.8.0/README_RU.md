@@ -1,7 +1,9 @@
 # Natro / Navigator 3.8.0 — кандидат после FIELD3.7.9
 
-09.12.2026. **SOURCE scopes заморожены, локальные проверки и scoped review пройдены;
-публикация общего exact-source commit/tree, полный TEST/CI, APK и PUBLISH ещё OPEN. FIELD OPEN.** Последний опубликованный комплект —
+09.12.2026. **Первый SOURCE dd8e7ca опубликован, полный CI48336370381 FAILED:
+Android2888/538XML и assemble PASS, Python596/errors1 в extraction fixture.
+Production не меняется; test-only correction локально10PASS, новый полный CI обязателен.
+Final TEST/CI, APK и PUBLISH ещё OPEN. FIELD OPEN.** Последний опубликованный комплект —
 [3.7.9](../3.7.9/README_RU.md); новый номер в исходниках не означает выпущенный APK.
 
 [Общий состав](../../tasks/2026-12-09-improvements-380.md) ·
@@ -19,6 +21,28 @@ Prerecord опубликован и remote-проверен:
 `686c2db4d0f6ab85130d6f85ed08364a29c02934`, tree
 `5c8357eab1bdebd4a4d611b28744bd5fa6a1d58d`.
 Это документационный checkpoint перед реализацией, не runtime source freeze.
+
+## Первая полная CI-попытка
+
+Source `dd8e7ca1a695380287f8b215c182c27da986244f`, tree
+`5ad06ba2eb012ab43722b43bd03f653c83863b26` опубликован и remote-проверен.
+[CI48336370381](https://github.com/AGKulikov/Status/actions/runs/48336370381),
+run1/attempt1, завершился FAIL; [неизменяемый receipt](ci-first-attempt.json).
+Независимый пересчёт фактического SHA/CRC-проверенного Android archive:
+2888tests/538XML,0failures/errors/skips, assemble BUILD SUCCESSFUL.
+Это частичный результат, не успешный полный CI.
+
+Python:596executed,0failures/1error. `MusicWaveDecisionReplayTest.setUpClass`
+копировал MusicWaveDiagnostics, но не добавлял новый production helper
+MusicWaveProvenance в набор компиляции;9сценариев класса не выполнялись.
+В fixture включена реальная зависимость, без stubs или изменения assertions.
+[Correction receipt](network-startup/fixture-correction/fixture-change.json)
+сохраняет локальный RED и10GREEN:9historical decisions+1provenance capture,
+0failures/errors/skips. Production byte-identical к dd8e7ca; следующий шаг —
+опубликовать новый exact source перед повтором полного CI. Новый итоговый
+счётчик берётся только из фактического повторного прогона;10не прибавляется к596.
+Из этой неуспешной попытки пара APK не подписывалась и не публиковалась;
+source1 и отрицательный результат сохраняются как история.
 
 ## Состав и текущие границы
 

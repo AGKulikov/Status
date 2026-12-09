@@ -23,7 +23,13 @@ ANCS milestone retention+phase timing50Python/32JUnit; network provenance16JUnit
 1capture; backup78sources335…412→413. Номера413/657. Source/identity/freshness,
 sole-owner/drain/direct installer прежние; native133/56с/DNS не объявлены устранёнными.
 Music8/Helper71 прежние.3owner review/inventory101/unit6/archivecore1PASS;
-production scopes frozen, общий source commit/tree/fullCI/APK/PUBLISH380 OPEN;
+production scopes frozen; первый source dd8e7ca/tree5ad06ba опубликован и сверён.
+CI48336370381 FAIL: Android2888/538XML и assemble PASS, Python596/errors1 из-за
+пропущенного MusicWaveProvenance в старом extraction fixture; его9сценариев не
+выполнились. [Receipt](releases/3.8.0/ci-first-attempt.json) сохраняет отказ.
+Test-only correction выполнен:9historical+1provenance capture PASS, production и
+assertions прежние. Новый exact source и полный CI обязательны;
+final CI/APK/PUBLISH380 OPEN;
 379 остаётся последней опубликованной, прежний отрицательный FIELD не отменён.
 [Протокол380](releases/3.8.0/README_RU.md), [матрица](releases/3.8.0/acceptance-summary.md).
 

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a8e00b2cf03f1337e2dd06cd8b5c00e7acbf97ffc7d8ef63b32f3fded58e30a5",
+  "ledger_sha256": "77be54945c49b3ecdadc0c655d72dc028b048b764ae3a6a234a8bdc198240a0c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5378,9 +5378,19 @@
     {
       "key": "S353",
       "start": 8649,
-      "end": 8698,
+      "end": 8700,
       "level": 2,
       "title": "09.12.2026 — исправить весь FIELD379 и улучшить логи, кандидат3.8.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S354",
+      "start": 8701,
+      "end": 8728,
+      "level": 2,
+      "title": "09.12.2026 — 3.8.0: первый полный CI не прошёл fixture",
       "parents": [
         "S000"
       ]

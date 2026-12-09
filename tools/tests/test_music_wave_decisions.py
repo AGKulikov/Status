@@ -152,7 +152,7 @@ public class ObserverReplay {
  }
 }''',
         }
-        for name,path in [('ru/natro/music/NativeWaveDiagnostics.java','music-mod/src/main/java/ru/natro/music/NativeWaveDiagnostics.java'),('dezz/status/widget/diagnostics/MusicWaveDiagnostics.java','app/src/main/java/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java')]:sources[name]=(ROOT/path).read_text()
+        for name,path in [('ru/natro/music/NativeWaveDiagnostics.java','music-mod/src/main/java/ru/natro/music/NativeWaveDiagnostics.java'),('dezz/status/widget/diagnostics/MusicWaveDiagnostics.java','app/src/main/java/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java'),('dezz/status/widget/diagnostics/MusicWaveProvenance.java','app/src/main/java/dezz/status/widget/diagnostics/MusicWaveProvenance.java')]:sources[name]=(ROOT/path).read_text()
         for name,text in sources.items():
             p=cls.path/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
         result=subprocess.run(['java','com.sun.tools.javac.Main','-source','8','-target','8','-d',str(cls.path),*[str(cls.path/name) for name in sources]],capture_output=True,text=True)

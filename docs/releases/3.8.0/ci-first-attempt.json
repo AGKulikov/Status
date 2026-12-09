@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "sourceCommit": "dd8e7ca1a695380287f8b215c182c27da986244f",
+  "sourceTree": "5ad06ba2eb012ab43722b43bd03f653c83863b26",
+  "orchestratorCommit": "dd725e8aa4759d6e6a49e05f57ac39f3e89a8302",
+  "runId": 48336370381,
+  "runNumber": 1,
+  "runAttempt": 1,
+  "conclusion": "failure",
+  "runUrl": "https://github.com/AGKulikov/Status/actions/runs/48336370381",
+  "jobId": 148418443649,
+  "android": {
+    "tests": 2888,
+    "xmlFiles": 538,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "assemble": "BUILD SUCCESSFUL",
+    "artifactId": 16300189724,
+    "artifactSha256": "sha256:2b11f8142e203949f4cb23f3dfbde2f1c47af7c890fa99d6559649dded0a400d",
+    "artifactBytes": 1242611,
+    "archiveCrc": "PASS",
+    "recount": "independently parsed actual test-results XML from SHA-verified archive"
+  },
+  "python": {
+    "testsRun": 596,
+    "failures": 0,
+    "errors": 1,
+    "failedFixture": "test_music_wave_decisions.MusicWaveDecisionReplayTest.setUpClass",
+    "cause": "Existing extraction fixture copied MusicWaveDiagnostics but omitted newly introduced production dependency MusicWaveProvenance; Java compilation failed before this test class executed.",
+    "errorExcerpt": "2026-12-09T15:36:47.8263703Z ERROR: setUpClass (test_music_wave_decisions.MusicWaveDecisionReplayTest)\n2026-12-09T15:36:47.8264458Z ----------------------------------------------------------------------\n2026-12-09T15:36:47.8264835Z Traceback (most recent call last):\n2026-12-09T15:36:47.8265371Z   File \"/home/runner/work/Status/Status/source/tools/tests/test_music_wave_decisions.py\", line 159, in setUpClass\n2026-12-09T15:36:47.8266319Z     if result.returncode:raise AssertionError(result.stdout+result.stderr)\n2026-12-09T15:36:47.8266894Z AssertionError: warning: [options] bootstrap class path not set in conjunction with -source 8\n2026-12-09T15:36:47.8267485Z warning: [options] source value 8 is obsolete and will be removed in a future release\n2026-12-09T15:36:47.8268016Z warning: [options] target value 8 is obsolete and will be removed in a future release\n2026-12-09T15:36:47.8268543Z warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.\n2026-12-09T15:36:47.8269205Z /tmp/tmpthtkgy08/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java:22: error: cannot find symbol\n2026-12-09T15:36:47.8269859Z     private static final MusicWaveProvenance provenance=new MusicWaveProvenance();\n2026-12-09T15:36:47.8270273Z                          ^\n2026-12-09T15:36:47.8270534Z   symbol:   class MusicWaveProvenance\n2026-12-09T15:36:47.8270819Z   location: class MusicWaveDiagnostics\n2026-12-09T15:36:47.8271323Z /tmp/tmpthtkgy08/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java:22: error: cannot find symbol\n2026-12-09T15:36:47.8271947Z     private static final MusicWaveProvenance provenance=new MusicWaveProvenance();\n2026-12-09T15:36:47.8272380Z                                                             ^\n2026-12-09T15:36:47.8272891Z   symbol:   class MusicWaveProvenance\n2026-12-09T15:36:47.8273170Z   location: class MusicWaveDiagnostics\n2026-12-09T15:36:47.8273497Z Note: Some input files use unchecked or unsafe operations.\n2026-12-09T15:36:47.8273872Z Note: Recompile with -Xlint:unchecked for details.\n2026-12-09T15:36:47.8274162Z 2 errors\n2026-12-09T15:36:47.8274354Z 4 warnings\n2026-12-09T15:36:47.8274712Z \n2026-12-09T15:36:47.8274718Z \n2026-12-09T15:36:47.8274878Z ----------------------------------------------------------------------\n2026-12-09T15:36:47.8275228Z Ran 596 tests in 215.470s\n2026-12-09T15:36:47.8275388Z \n2026-12-09T15:36:47.8275491Z FAILED (errors=1)"
+  },
+  "acceptance": "FAILED full CI; Android success does not certify complete run. No pair staged, signed or published from this attempt.",
+  "next": "Correct fixture to include actual production helper, retain assertions, repeat complete CI against a new exact source."
+}

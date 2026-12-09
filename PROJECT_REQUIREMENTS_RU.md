@@ -8696,3 +8696,33 @@ Final scoped checkpoint380: CARD84author cases и18independent PASS в отде�
 ещё публикуется; fullCI/actual signedAPK/public updater/readback и FIELD OPEN.
 [Source-stage protocol](docs/releases/3.8.0/README_RU.md) сохраняет receipts/hashes,
 intermediate failures и точные границы. Новых canonical IDs/ослабления gates нет.
+
+
+## 09.12.2026 — 3.8.0: первый полный CI не прошёл fixture
+
+Статус прежних REL-007/009/010/011/013/014, MUSIC/DIAG и release gates:
+первый source `dd8e7ca1a695380287f8b215c182c27da986244f`, tree
+`5ad06ba2eb012ab43722b43bd03f653c83863b26` опубликован/remote-проверен,
+но [CI48336370381](https://github.com/AGKulikov/Status/actions/runs/48336370381)
+run1/attempt1 завершился FAIL. [Receipt](docs/releases/3.8.0/ci-first-attempt.json)
+сохраняет failure excerpt и независимый Android recount из actual SHA/CRC archive:
+2888tests/538XML/0failures/errors/skips, assemble BUILD SUCCESSFUL.
+Python596executed/0failures/1error;9сценариев MusicWaveDecisionReplayTest
+не выполнились из-за setUpClass: extraction fixture пропустил новый реальный
+MusicWaveProvenance. Успех Android не заменяет полный CI.
+
+Разрешено test-only включение зависимости в fixture без изменения production
+или ослабления assertions. [Checkpoint](docs/tasks/2026-12-09-improvements-380.md)
+фиксирует correction/localRED→GREEN отдельно; перед повтором требуется новый
+exact published source. Source1 и failed attempt сохраняются, не переписываются
+в PASS. APK этой попытки не подписывались/не публиковались. Final CI/APK/PUBLISH
+и FIELD380 OPEN, последний опубликованный комплект379 прежний. Новых canonical
+IDs/изменений требований или отмены отрицательной полевой приёмки нет.
+
+Correction outcome: в compile list старого fixture добавлен actual helper,
+production/assertions byte-identical; локальный baselineRED сохранён,9historical
+decision cases+1provenance capture GREEN,0failures/errors/skips.
+[Correction receipt](docs/releases/3.8.0/network-startup/fixture-correction/fixture-change.json).
+Эти10scoped checks не прибавляются к596неуспешного полного CI; новый общий счётчик
+подтверждается только повторным exact-source CI. Публикация нового source и
+final CI/APK/PUBLISH остаются OPEN, прежний failed receipt не изменяется.

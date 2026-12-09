@@ -1,0 +1,33 @@
+setUpClass (tools.tests.test_music_wave_decisions.MusicWaveDecisionReplayTest) ... ERROR
+
+======================================================================
+ERROR: setUpClass (tools.tests.test_music_wave_decisions.MusicWaveDecisionReplayTest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro379-review/tools/tests/test_music_wave_decisions.py", line 159, in setUpClass
+    if result.returncode:raise AssertionError(result.stdout+result.stderr)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: warning: [options] bootstrap class path not set in conjunction with -source 8
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+/tmp/tmp5dqziblk/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java:22: error: cannot find symbol
+    private static final MusicWaveProvenance provenance=new MusicWaveProvenance();
+                         ^
+  symbol:   class MusicWaveProvenance
+  location: class MusicWaveDiagnostics
+/tmp/tmp5dqziblk/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java:22: error: cannot find symbol
+    private static final MusicWaveProvenance provenance=new MusicWaveProvenance();
+                                                            ^
+  symbol:   class MusicWaveProvenance
+  location: class MusicWaveDiagnostics
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+2 errors
+4 warnings
+
+
+----------------------------------------------------------------------
+Ran 0 tests in 0.974s
+
+FAILED (errors=1)

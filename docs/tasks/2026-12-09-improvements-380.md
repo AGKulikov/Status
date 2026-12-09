@@ -144,3 +144,48 @@ Final source checkpoint перед публикацией общего runtime: 
 ANCS/network/release scopes заморожены. Не суммировать overlapping/repeated
 наборы. Full exact-source CI/APK/PUBLISH/FIELD остаются OPEN; runtime commit/tree
 пока не подставлены вместо документационного prerecord.
+
+## Первая полная CI-попытка: отказ fixture,09.12.2026
+
+Опубликован и remote-проверен первый runtime source
+`dd8e7ca1a695380287f8b215c182c27da986244f`, tree
+`5ad06ba2eb012ab43722b43bd03f653c83863b26`. Локальный HEAD и branch сверены с
+`git ls-remote` перед записью этого результата. Requirements check449PASS;
+повторно прочитаны AGENTS/common/current/updating, REL и scoped historical
+S347/S300@a8e00b2cf03f1337 с parent S000. Поиск MusicWaveProvenance/
+MusicWaveDecisionReplayTest/failed CI/«неуспешн»: все9snippets просмотрены;
+исторические adapter/archive/install failures не добавляют новый runtime scope.
+Существующие REL-007/009/010/011/013/014, DIAG и MUSIC критерии не меняются.
+
+[CI48336370381](https://github.com/AGKulikov/Status/actions/runs/48336370381),
+run1/attempt1 от orchestrator dd725e8aa4759d6e6a49e05f57ac39f3e89a8302,
+завершился **FAIL**. [Первичный receipt](../releases/3.8.0/ci-first-attempt.json)
+сохраняет фактический failure excerpt. Android artifact16300189724 проверен по
+SHA256/size/CRC; независимый recount2888tests/538XML,0failures/errors/skips;
+assemble BUILD SUCCESSFUL. Этот успех не превращает общий прогон в PASS.
+
+Python выполнено596tests,0failures/1error. Старый extraction fixture
+`test_music_wave_decisions.MusicWaveDecisionReplayTest.setUpClass` не включил
+новый production helper MusicWaveProvenance при копировании MusicWaveDiagnostics.
+Java compile завершился до исполнения9сценариев данного класса. Исправление
+ограничено fixture: добавить реальный helper без замены production, удаления
+проверок или ослабления assertions; сохранить локальный RED→GREEN отдельно
+от будущего полного CI. Production source остаётся dd8e7ca byte-identical.
+
+Из failed attempt не подписывалась и не публиковалась новая пара. История dd8e7ca
+и первого CI сохраняется; SOURCE нового test-only checkpoint/полный TEST/CI/
+APK/PUBLISH OPEN. Перед повтором нужен новый опубликованный exact commit/tree.
+Локальные повторные тесты не прибавляются к596 и не закрывают FIELD.
+
+Correction завершён локально и независимо просмотрен: единственное изменение
+fixture — копирование actual MusicWaveProvenance.java в compile list рядом с
+actual MusicWaveDiagnostics.java. Production/assertions прежние; нет replacement
+stub. Локально воспроизведён исходный compile RED, затем9historical decisions+
+1provenance capture прошли:10tests,0failures/errors/skips с JSON_JAR.
+[Receipt/hashes/stdout](../releases/3.8.0/network-startup/fixture-correction/fixture-change.json)
+и [профильный task](2026-12-09-network-380.md) сохраняют обе попытки.
+Другой найденный extracting fixture уже включал helper. Этот результат закрывает
+только локальный fixture defect; новый full CI и фактический recount обязательны.
+Первоначальные596не включали9неисполненных cases: итог нового прогона не выводится
+арифметическим сложением с10scoped checks. Ссылки release notes пока остаются
+на source1 до публикации нового exact commit/tree.

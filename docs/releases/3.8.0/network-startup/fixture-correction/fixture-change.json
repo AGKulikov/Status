@@ -1,0 +1,28 @@
+{
+  "ci_run": "48336370381",
+  "failed_source_commit": "dd8e7ca1a695380287f8b215c182c27da986244f",
+  "failure": "Python MusicWaveDecisionReplayTest.setUpClass omitted a new production dependency; no scenario in that class executed",
+  "change": "Copy actual MusicWaveProvenance.java alongside actual MusicWaveDiagnostics.java; no stub or relaxed assertion",
+  "fixture_path": "tools/tests/test_music_wave_decisions.py",
+  "before_sha256": "fa816add9f91786cad496e3711fe994bcb0d39764c400efcbf161f37c838fccb",
+  "after_sha256": "ac3597e20f482d2737b3ea450310bb7601ece0b9d76a7daf6195ed88421c7493",
+  "production_changed": false,
+  "similar_extraction_review": [
+    "test_music_wave_provenance_capture.py already includes actual helper",
+    "rg tools/**/*.py found no other extracting fixture"
+  ],
+  "assertions_byte_identical_after_removing_only_added_source_tuple": true,
+  "local_rerun": {
+    "tests": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "modules": [
+      "tools.tests.test_music_wave_decisions",
+      "tools.tests.test_music_wave_provenance_capture"
+    ],
+    "json_jar": "org.json20240303",
+    "result": "PASS"
+  },
+  "full_ci_repeat_required": true
+}
