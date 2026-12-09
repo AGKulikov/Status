@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "05040dcc6ad1d652ad63ffeb42eff2efd7c3adcfe045cb033df72be76b97e50c",
+  "ledger_sha256": "a8e00b2cf03f1337e2dd06cd8b5c00e7acbf97ffc7d8ef63b32f3fded58e30a5",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5378,7 +5378,7 @@
     {
       "key": "S353",
       "start": 8649,
-      "end": 8672,
+      "end": 8698,
       "level": 2,
       "title": "09.12.2026 — исправить весь FIELD379 и улучшить логи, кандидат3.8.0",
       "parents": [

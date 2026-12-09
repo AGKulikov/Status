@@ -32,7 +32,11 @@ public final class StockTurnTextures {
     private static int sourceCount, bindingCount, availableCount, rejectedMask;
     private static long structuralCallbacks, structuralChanges, distanceCallbacks;
     private static long sourceSequence;
-    private static long capacityRefusals;
+    private static long capacityRefusals, unrecognizedViews, factoryObservationFailures;
+    private static String proofAdmission = "no_proof", proofKind = "none", proofAccent = "unknown", proofAction = "none";
+    private static boolean proofIdentityMatches;
+    private static int proofWidth, proofHeight, proofPayloadMask;
+    private static long diagnosticProofAge = -1;
     // Covers original native setters too: they run before our synchronized command copy.
     private static final AtomicLong nativeMutationEpoch = new AtomicLong();
     private static WeakReference<Object> diagnosticWindow = new WeakReference<>(null);
@@ -44,7 +48,10 @@ public final class StockTurnTextures {
         final boolean combined;
         final long revision;
         final long associationRevision;
+        final long nonRoadAssociationRevision;
         final String associationKey;
+        final int payloadFailureMask;
+        final String accent;
         // Native command provenance frozen with the texture, never its later pixel-read time.
         final long commandUpdatedAtMs, commandRevision, contentRevision;
         // Identity of the native view, independent of its changing distance/texture.
@@ -57,7 +64,19 @@ public final class StockTurnTextures {
                 boolean combined, long revision, CombinedLaneArtwork artwork, Object source, String card,
                 long associationRevision, String associationKey,
                 long commandUpdatedAtMs, long commandRevision, long contentRevision) {
+            this(bitmap, provider, anchorX, anchorY, combined, revision, artwork, source, card,
+                    associationRevision, associationKey, commandUpdatedAtMs, commandRevision, contentRevision, -1, -1, "unknown");
+        }
+
+        Texture(Bitmap bitmap, Object provider, float anchorX, float anchorY,
+                boolean combined, long revision, CombinedLaneArtwork artwork, Object source, String card,
+                long associationRevision, String associationKey,
+                long commandUpdatedAtMs, long commandRevision, long contentRevision,
+                long nonRoadAssociationRevision, int payloadFailureMask, String accent) {
+            this.payloadFailureMask = payloadFailureMask;
+            this.accent = accent;
             this.associationRevision = associationRevision;
+            this.nonRoadAssociationRevision = nonRoadAssociationRevision;
             this.associationKey = associationKey;
             this.commandUpdatedAtMs = commandUpdatedAtMs;
             this.commandRevision = commandRevision;
@@ -107,6 +126,9 @@ public final class StockTurnTextures {
         long structuralCallbacks, structuralChanges, distanceCallbacks, observedAssociationRevision;
         int changedFields;
         boolean selected;
+        String accent = "unknown";
+        long accentCallbacks;
+        int textureWidth, textureHeight, payloadFailureMask = -1;
         final AtomicInteger mutationsInFlight = new AtomicInteger();
 
         Source(WeakReference<Object> window, Object view, boolean combined) {
@@ -145,10 +167,18 @@ public final class StockTurnTextures {
                 boolean combined = method.getName().equals("createLaneAndManeuverBalloonView");
                 if (!combined && !method.getName().equals("createManeuverBalloonView")) return result;
                 String owner = VIEWS + (combined ? "LaneAndManeuverBalloonViewImpl" : "ManeuverBalloonViewImpl");
-                if (result == null || !result.getClass().getName().equals(owner)) return result;
-                return observeView(method.getReturnType(), result, sourceWindow, combined);
+                if (result == null || !result.getClass().getName().equals(owner)) {
+                    synchronized (StockTurnTextures.class) { if (unrecognizedViews < Long.MAX_VALUE) unrecognizedViews++; }
+                    return result;
+                }
+                try { return observeView(method.getReturnType(), result, sourceWindow, combined); }
+                catch (Throwable unavailable) {
+                    synchronized (StockTurnTextures.class) { if (factoryObservationFailures < Long.MAX_VALUE) factoryObservationFailures++; }
+                    return result;
+                }
             });
         } catch (Throwable unavailable) {
+            synchronized (StockTurnTextures.class) { if (factoryObservationFailures < Long.MAX_VALUE) factoryObservationFailures++; }
             return delegate;
         }
     }
@@ -162,6 +192,7 @@ public final class StockTurnTextures {
         Source source = new Source(window, view, combined);
         StockManeuverCommands.MapCard card = source.commands;
         Object proxy = forward(api, view, source, (method, provider, owner, args) -> {
+            if (method.getName().equals("setAccent")) observedAccent(source, args);
             if (args != null && card.observe(method.getName(), args, view)) {
                 // Native views can be reused for the next turn with an identical arrow.
                 // Resource equality is not identity: changed arrow/road/lanes/signs
@@ -196,6 +227,15 @@ public final class StockTurnTextures {
         source.owner = new WeakReference<>(proxy);
         register(source);
         return proxy;
+    }
+
+    private static synchronized void observedAccent(Source source, Object[] args) {
+        if (!sources.contains(source)) return;
+        String value = args != null && args.length > 0 && args[0] instanceof Enum<?>
+                ? ((Enum<?>) args[0]).name() : "unknown";
+        source.accent = value.equals("PRIMARY") || value.equals("SECONDARY") ? value.toLowerCase(java.util.Locale.ROOT)
+                : value.equals("unknown") ? "unknown" : "other";
+        if (source.accentCallbacks < Long.MAX_VALUE) source.accentCallbacks++;
     }
 
     private static synchronized void observedCommand(Source source, Object owner, String method) {
@@ -292,6 +332,24 @@ public final class StockTurnTextures {
         sourceCount = bindingCount = availableCount = rejectedMask = 0;
         structuralCallbacks = structuralChanges = distanceCallbacks = 0;
         selectionReason = "INACTIVE";
+        proofAdmission = "no_proof"; proofKind = "none"; proofAccent = "unknown"; proofAction = "none";
+        proofIdentityMatches = false; proofWidth = proofHeight = 0; proofPayloadMask = -1; diagnosticProofAge = -1;
+        if (verified != null) {
+            proofKind = verified.texture.combined ? "combined" : "standalone";
+            proofAccent = verified.texture.accent;
+            proofAction = safeAction(verified.turn.action);
+            proofWidth = verified.texture.bitmap == null ? 0 : verified.texture.bitmap.getWidth();
+            proofHeight = verified.texture.bitmap == null ? 0 : verified.texture.bitmap.getHeight();
+            proofPayloadMask = verified.texture.payloadFailureMask;
+            proofIdentityMatches = identity != null && identity.equals(verified.maneuverIdentity());
+            diagnosticProofAge = nowMs >= verified.sampledAt ? nowMs - verified.sampledAt : -1;
+            proofAdmission = verified.routeEpoch != epoch ? "epoch_mismatch"
+                    : !proofIdentityMatches ? "identity_mismatch"
+                    : verified.sampledAt <= 0 || nowMs < verified.sampledAt ? "invalid_time"
+                    : diagnosticProofAge >= PrimaryTurnSample.FRESH_MS ? "stale_proof"
+                    : !(verified.texture.source instanceof Source) ? "unknown_source"
+                    : verified.texture.card.isEmpty() ? "empty_payload" : "scope_pending";
+        }
         if (diagnosticWindow.get() != window) diagnosticWindow = new WeakReference<>(window);
         for (Iterator<Binding> it = bindings.iterator(); it.hasNext();) {
             Binding value = it.next();
@@ -302,7 +360,10 @@ public final class StockTurnTextures {
                 it.remove();
             }
         }
-        if (window == null || !active || identity == null || identity.isEmpty()) return "";
+        if (window == null || !active || identity == null || identity.isEmpty()) {
+            proofAdmission = window == null ? "window_absent" : !active ? "route_inactive" : "primary_identity_absent";
+            return "";
+        }
         for (Source source : sources) if (source.window.get() == window) {
             source.selected = false;
             sourceCount++;
@@ -320,6 +381,7 @@ public final class StockTurnTextures {
             String frozen = equivalentCard(window, epoch, identity, verified, nowMs);
             availableCount = frozen.isEmpty() ? 0 : 1;
             selectionReason = frozen.isEmpty() ? "EQUIVALENT_GROUP_INVALID" : "EQUIVALENT_FROZEN";
+            if (proofAdmission.equals("scope_pending")) proofAdmission = frozen.isEmpty() ? "equivalent_group_invalid" : "accepted_frozen";
             return frozen;
         }
         if (verified != null && verified.routeEpoch == epoch && identity.equals(verified.maneuverIdentity())
@@ -329,6 +391,8 @@ public final class StockTurnTextures {
             Source candidate = (Source) verified.texture.source;
             boolean currentGeneration = candidate.commands.associationRevision(candidate.combined)
                     == verified.texture.associationRevision;
+            proofAdmission = !sources.contains(candidate) ? "source_gone" : candidate.window.get() != window
+                    ? "window_mismatch" : !currentGeneration ? "association_changed" : "accepted_live";
             if (!currentGeneration) rejectedMask |= 8;
             if (sources.contains(candidate) && candidate.window.get() == window && currentGeneration) {
                 Binding current = null;
@@ -447,6 +511,7 @@ public final class StockTurnTextures {
         if (diagnosticAtMs != Long.MIN_VALUE && nowMs >= diagnosticAtMs && nowMs - diagnosticAtMs < 2000) return "";
         diagnosticAtMs = nowMs;
         StringBuilder generations = new StringBuilder();
+        StringBuilder nativeStates = new StringBuilder();
         for (Source source : sources) if (source.window.get() == diagnosticWindow.get()) {
             if (generations.length() != 0) generations.append('|');
             long proof = -1;
@@ -455,6 +520,10 @@ public final class StockTurnTextures {
             generations.append(source.token).append(':').append(source.observedAssociationRevision)
                     .append(':').append(proof).append(':').append(source.changedFields);
             source.changedFields = 0;
+            if (nativeStates.length() != 0) nativeStates.append('|');
+            nativeStates.append(source.token).append(':').append(source.combined ? "combined" : "standalone")
+                    .append(':').append(source.accent).append(':').append(source.textureWidth).append('x').append(source.textureHeight)
+                    .append(':').append(source.payloadFailureMask).append(':').append(source.accentCallbacks);
         }
         return "stock-map-command reason=" + selectionReason + "; sources=" + sourceCount
                 + "; bindings=" + bindingCount + "; available=" + availableCount
@@ -465,7 +534,21 @@ public final class StockTurnTextures {
                 + "; structural_callbacks=" + structuralCallbacks + "; structural_changes=" + structuralChanges
                 + "; distance_callbacks=" + distanceCallbacks
                 + "; capacity_refusals=" + capacityRefusals
-                + "; source_generations=" + generations;
+                + "; source_generations=" + generations
+                + "; proof_admission=" + proofAdmission + "; proof_current_identity=" + proofIdentityMatches
+                + "; proof_action=" + proofAction + "; proof_kind=" + proofKind + "; proof_accent=" + proofAccent
+                + "; proof_size=" + proofWidth + "x" + proofHeight + "; proof_payload_mask=" + proofPayloadMask
+                + "; proof_age_ms=" + diagnosticProofAge + "; native_sources=" + nativeStates
+                + "; unrecognized_views=" + unrecognizedViews + "; factory_observation_failures=" + factoryObservationFailures;
+    }
+
+    static String safeAction(String action) {
+        if (action == null || action.isEmpty() || action.length() > 40) return "unknown";
+        for (int i = 0; i < action.length(); i++) {
+            char c = action.charAt(i);
+            if (c != '_' && (c < 'A' || c > 'Z')) return "unknown";
+        }
+        return action;
     }
 
     private static String boundCard(Binding current, long nowMs) {
@@ -510,7 +593,7 @@ public final class StockTurnTextures {
         return name.equals("setDistance") || name.equals("setNextRoadName")
                 || name.equals("setManeuverImage") || name.equals("setItems")
                 || name.equals("setDirectionSignItems") || name.equals("setScreenSaverModeEnabled")
-                || name.equals("createTexture");
+                || name.equals("createTexture") || name.equals("setAccent");
     }
 
     private static synchronized void failedNativeCall(Source source, Object owner, String method) {
@@ -566,6 +649,8 @@ public final class StockTurnTextures {
                                             Source source, StockManeuverCommands.MapCard.Frozen frame) {
         if (!sources.contains(source) || source.commands.associationRevision(combined) != frame.associationRevision) return;
         String card = frame.payload;
+        source.textureWidth = bitmap.getWidth(); source.textureHeight = bitmap.getHeight();
+        source.payloadFailureMask = frame.payloadFailureMask;
         Capture previous = null;
         for (Capture capture : captures) {
             Texture old = capture.texture;
@@ -582,7 +667,7 @@ public final class StockTurnTextures {
         Capture next = new Capture(window, owner,
                 new Texture(bitmap, provider, ax, ay, combined, ++sequence, artwork, source, card,
                         frame.associationRevision, frame.associationKey,
-                        frame.commandUpdatedAtMs, frame.commandRevision, frame.contentRevision));
+                        frame.commandUpdatedAtMs, frame.commandRevision, frame.contentRevision, frame.nonRoadAssociationRevision, frame.payloadFailureMask, source.accent));
         long now = SystemClock.elapsedRealtime();
         // createTexture can run before its preceding bitmap reaches the GPU, including
         // before the very first successful observation. Keep bounded candidates, never
@@ -634,7 +719,8 @@ public final class StockTurnTextures {
                 // Its original pixels/payload and expiry remain unchanged.
                 candidate.acquisition = new Texture(old.bitmap, old.provider, old.anchorX, old.anchorY,
                         old.combined, ++sequence, old.artwork, source, old.card, generation, old.associationKey,
-                        old.commandUpdatedAtMs, old.commandRevision, old.contentRevision);
+                        old.commandUpdatedAtMs, old.commandRevision, old.contentRevision,
+                        source.commands.nonRoadAssociationRevision(), old.payloadFailureMask, old.accent);
             }
             return candidate.acquisition;
         }

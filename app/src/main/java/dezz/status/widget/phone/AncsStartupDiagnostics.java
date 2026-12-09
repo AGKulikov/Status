@@ -18,6 +18,12 @@ public final class AncsStartupDiagnostics {
         mark(event, -1L, 0L, 0L);
     }
 
+    public static String outcomeState() {
+        return TRACE.outcomeState(SystemClock.elapsedRealtime());
+    }
+
+    public static void clearOutcomes() { TRACE.clearOutcomes(); }
+
     public static void mark(AncsStartupTrace.Event event, long queuedAt,
                             long plannedDelay, long generation) {
         try {

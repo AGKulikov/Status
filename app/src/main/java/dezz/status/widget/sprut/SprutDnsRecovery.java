@@ -53,6 +53,9 @@ final class SprutDnsRecovery {
     private final Budget budget;
     private Lookup active;
     private boolean retired;
+    private String decisionReason = "not_evaluated", reportedReason = "";
+    private int evaluations, diagnosticRecords, suppressedDiagnostics;
+    private static final int MAX_DIAGNOSTIC_RECORDS = 12;
 
     private static final class Lookup {
         final Route origin;
@@ -102,13 +105,42 @@ final class SprutDnsRecovery {
     }
 
     synchronized Decision tryRetireIfNetworkImproved(Route latest) {
-        if (retired || active == null || latest == null || !latest.improvesOn(active.origin)) {
-            return Decision.UNCHANGED;
-        }
-        if (!budget.acquire(active)) return Decision.WAITING_FOR_BUDGET;
+        if (retired) return decision(Decision.UNCHANGED, "already_retired");
+        if (active == null) return decision(Decision.UNCHANGED, "no_active_lookup");
+        if (latest == null || !latest.known) return decision(Decision.UNCHANGED, "latest_route_unknown");
+        if (!active.origin.known) return decision(Decision.UNCHANGED, "origin_route_unknown");
+        if (latest.network == null) return decision(Decision.UNCHANGED, "no_default_network");
+        if (!latest.ready) return decision(Decision.UNCHANGED, "default_not_ready");
+        if (!latest.improvesOn(active.origin)) return decision(Decision.UNCHANGED, "same_ready_route");
+        if (!budget.acquire(active)) return decision(Decision.WAITING_FOR_BUDGET, "abandoned_lookup_budget_busy");
         active.retired = true;
         retired = true;
-        return Decision.RETIRED;
+        return decision(Decision.RETIRED, "ready_route_improved");
+    }
+
+    synchronized void clientGate(boolean stopped, boolean open) {
+        decision(Decision.UNCHANGED, stopped ? "client_stopped" : open ? "client_open" : "socket_absent");
+    }
+
+    private Decision decision(Decision value, String reason) {
+        decisionReason = reason;
+        if (evaluations < Integer.MAX_VALUE) evaluations++;
+        return value;
+    }
+
+    /** Called only for enabled diagnostics; no hostname, network identity or resolver work.
+     * One record per reason transition, bounded for this RPC owner. */
+    synchronized String takeDiagnostic() {
+        if (decisionReason.equals(reportedReason) || diagnosticRecords >= MAX_DIAGNOSTIC_RECORDS) {
+            if (suppressedDiagnostics < Integer.MAX_VALUE) suppressedDiagnostics++;
+            return "";
+        }
+        reportedReason = decisionReason;
+        diagnosticRecords++;
+        return "dns_recovery_reason=" + decisionReason + ", dns_recovery_evaluations=" + evaluations
+                + ", dns_recovery_records=" + diagnosticRecords
+                + ", dns_recovery_suppressed=" + suppressedDiagnostics
+                + ", diagnostics_record_limit=" + MAX_DIAGNOSTIC_RECORDS;
     }
 
     private static UnknownHostException superseded() {

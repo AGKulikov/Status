@@ -19,6 +19,7 @@ public final class MusicWaveDiagnostics {
     private static volatile long nextStart, dropped, captured, futureClockEvents, lastNativeElapsed=-1;
     private static volatile String status="not_initialized";
     private static volatile Evidence creation=Evidence.EMPTY, applied=Evidence.EMPTY;
+    private static final MusicWaveProvenance provenance=new MusicWaveProvenance();
     private static final LinkedHashSet<String> seen=new LinkedHashSet<>();
     private static long rateWindow=-1, ratePid=-1;
     private static int rateCount;
@@ -34,21 +35,21 @@ public final class MusicWaveDiagnostics {
         + "( source_dropped=[0-9]+)?");
     private MusicWaveDiagnostics() {}
     public static void initialize(Context owner){context=owner.getApplicationContext();}
-    public static String state(){return "state="+status+", running="+running.get()+", captured="+captured
+    public static synchronized String state(){long now=SystemClock.elapsedRealtime();return "state="+status+", running="+running.get()+", captured="+captured
             +", rate_dropped="+dropped+", future_clock_events="+futureClockEvents+", last_native_elapsed_ms="+lastNativeElapsed
-            +creation.describe("creation")+applied.describe("applied")
+            +provenance.describe(now)+creation.describe("creation",now)+applied.describe("applied",now)
             +", scope=native_music_hooks, tail_lines=2000, rate_limit=native_pid_second, ring_rotation_loss_possible=true"
             +", transport=logcat_not_authenticated, no_events_is_not_online=true"
             +", creation_result_is_not_playback=true, applied_queue_is_not_current_playback=true"
             +", native_service_availability_is_not_network_validation=true";}
     private static final class Evidence {
-        static final Evidence EMPTY=new Evidence("NONE","UNKNOWN",-1,-1);
-        final String result,mode;final long pid,elapsed;
-        Evidence(String r,String m,long p,long e){result=r;mode=m;pid=p;elapsed=e;}
-        String describe(String name){return ", last_"+name+"_result="+result+", last_"+name+"_queue_mode="+mode
+        static final Evidence EMPTY=new Evidence("NONE","UNKNOWN",-1,-1,-1);
+        final String result,mode;final long pid,elapsed,received;
+        Evidence(String r,String m,long p,long e,long at){result=r;mode=m;pid=p;elapsed=e;received=at;}
+        String describe(String name,long now){return ", last_"+name+"_result="+result+", last_"+name+"_queue_mode="+mode
             +", last_"+name+"_pid="+pid+", last_"+name+"_elapsed_ms="+elapsed
-            +", last_"+name+"_age_ms="+age();}
-        long age(){long now=SystemClock.elapsedRealtime();return elapsed<0 || elapsed>now?-1:now-elapsed;}
+            +", last_"+name+"_age_ms="+(elapsed<0 || elapsed>now?-1:now-elapsed)
+            +provenance.describeEvidence(name,pid,elapsed,received); }
     }
     private static String token(String payload,String key,String absent){
         int start=payload.indexOf(" "+key+"=");if(start<0)return absent;start+=key.length()+2;
@@ -88,10 +89,14 @@ public final class MusicWaveDiagnostics {
         long sourceWindow=nativeElapsed/1000;
         if(sourceWindow!=rateWindow || pid!=ratePid){rateWindow=sourceWindow;ratePid=pid;rateCount=0;}
         if(++rateCount>20){dropped++;return false;}
-        boolean validClock=nativeElapsed<=SystemClock.elapsedRealtime();
-        if(validClock)lastNativeElapsed=Math.max(lastNativeElapsed,nativeElapsed);else futureClockEvents++;
+        long receivedAt=SystemClock.elapsedRealtime();
+        boolean validClock=nativeElapsed<=receivedAt;
+        if(validClock){
+            lastNativeElapsed=Math.max(lastNativeElapsed,nativeElapsed);
+            provenance.observe(pid,nativeElapsed,receivedAt);
+        }else futureClockEvents++;
         String event=token(payload,"event","");
-        Evidence evidence=new Evidence(token(payload,"reason","UNKNOWN_RESULT"),token(payload,"queue_mode","UNKNOWN"),pid,nativeElapsed);
+        Evidence evidence=new Evidence(token(payload,"reason","UNKNOWN_RESULT"),token(payload,"queue_mode","UNKNOWN"),pid,nativeElapsed,receivedAt);
         // Preserve typed evidence independently of subsequent unclassified native text.
         // Older logcat replay must not rewind either observation or imply a live session.
         if(validClock && "ONLINE_CREATION_RESULT".equals(event) && nativeElapsed>=creation.elapsed){

@@ -162,10 +162,14 @@ public final class StockManeuverCommands {
         private boolean screenSaver;
         private long revision, distanceRevision, distanceUpdatedAtMs = -1;
         private long associationRevision;
+        // Road text may change during rendering; all other structural mutations,
+        // including ABA and failed native setters, keep an independent hard fence.
+        private long nonRoadAssociationRevision;
         private String structure = "";
         private long contentRevision;
         private int structuralFields;
         private int nativeFailureMask;
+        private int lastPayloadFailureMask;
 
         private static int commandField(String name) {
             switch (name) {
@@ -186,7 +190,7 @@ public final class StockManeuverCommands {
             if (field == 0) return false;
             nativeFailureMask |= field;
             revision = ++StockManeuverCommands.revision;
-            contentRevision = associationRevision = revision;
+            contentRevision = associationRevision = nonRoadAssociationRevision = revision;
             structuralFields |= field & 15;
             if (field == 16) distanceUpdatedAtMs = -1;
             return true;
@@ -246,6 +250,7 @@ public final class StockManeuverCommands {
                 if (!structure.equals(next)) {
                     structure = next;
                     associationRevision = revision;
+                    if (!name.equals("setNextRoadName")) nonRoadAssociationRevision = revision;
                     structuralFields |= name.equals("setManeuverImage") ? 1 : name.equals("setNextRoadName") ? 2
                             : name.equals("setItems") ? 4 : 8;
                 }
@@ -270,19 +275,23 @@ public final class StockManeuverCommands {
         synchronized long distanceUpdatedAtMs() { return distanceUpdatedAtMs; }
         synchronized long distanceRevision() { return distanceRevision; }
         synchronized long associationRevision(boolean combined) { return associationRevision; }
+        synchronized long nonRoadAssociationRevision() { return nonRoadAssociationRevision; }
         synchronized long contentRevision() { return contentRevision; }
         synchronized String associationKey() { return structure; }
         synchronized int takeStructuralFields() { int value = structuralFields; structuralFields = 0; return value; }
 
         static final class Frozen {
             final String payload;
-            final long associationRevision;
+            final long associationRevision, nonRoadAssociationRevision;
             final String associationKey;
             final long commandUpdatedAtMs, commandRevision, contentRevision;
-            Frozen(String payload, long associationRevision, String associationKey,
-                   long commandUpdatedAtMs, long commandRevision, long contentRevision) {
+            final int payloadFailureMask;
+            Frozen(String payload, long associationRevision, long nonRoadAssociationRevision, String associationKey,
+                   long commandUpdatedAtMs, long commandRevision, long contentRevision, int payloadFailureMask) {
+                this.payloadFailureMask = payloadFailureMask;
                 this.payload = payload;
                 this.associationRevision = associationRevision;
+                this.nonRoadAssociationRevision = nonRoadAssociationRevision;
                 this.associationKey = associationKey;
                 this.commandUpdatedAtMs = commandUpdatedAtMs;
                 this.commandRevision = commandRevision;
@@ -291,8 +300,8 @@ public final class StockManeuverCommands {
         }
 
         synchronized Frozen snapshot(Object view, boolean combined) {
-            return new Frozen(freeze(view, combined), associationRevision(combined), structure,
-                    distanceUpdatedAtMs, distanceRevision, contentRevision);
+            return new Frozen(freeze(view, combined), associationRevision(combined), nonRoadAssociationRevision, structure,
+                    distanceUpdatedAtMs, distanceRevision, contentRevision, lastPayloadFailureMask);
         }
 
         private static Object container(Object view) throws Exception {
@@ -302,8 +311,14 @@ public final class StockManeuverCommands {
 
         synchronized String freeze(Object view, boolean combined) {
             try {
-                if (nativeFailureMask != 0 || distance.isEmpty() || road == null || signItems == null || laneItems == null
-                        || (combined ? laneItems.length() == 0 : image.isEmpty())) return "";
+                // Required-field mask; diagnostic only, never raw native text.
+                // 1 distance,2 road decode,4 sign decode,8 lane decode,16 arrow,
+                // 32 empty lanes,64 geometry/serialization,128 size; native failures <<8.
+                lastPayloadFailureMask = (distance.isEmpty() ? 1 : 0) | (road == null ? 2 : 0)
+                        | (signItems == null ? 4 : 0) | (laneItems == null ? 8 : 0)
+                        | (combined ? laneItems != null && laneItems.length() == 0 ? 32 : 0 : image.isEmpty() ? 16 : 0)
+                        | (nativeFailureMask << 8);
+                if (lastPayloadFailureMask != 0) return "";
                 JSONArray measured = combined ? geometry(
                         (ViewGroup) call(container(view), "getLaneItemsView"), laneItems, true) : new JSONArray();
                 JSONObject main = new JSONObject().put("distance", distance).put("unit", unit)
@@ -311,8 +326,9 @@ public final class StockManeuverCommands {
                         .put("image", image).put("lanes", measured);
                 String json = new JSONObject().put("main", main).put("signs", signItems)
                         .put("screenSaver", screenSaver).toString();
-                return json.length() < 30000 ? json : "";
-            } catch (Exception invalid) { return ""; }
+                if (json.length() >= 30000) { lastPayloadFailureMask = 128; return ""; }
+                return json;
+            } catch (Exception invalid) { lastPayloadFailureMask |= 64; return ""; }
         }
     }
 

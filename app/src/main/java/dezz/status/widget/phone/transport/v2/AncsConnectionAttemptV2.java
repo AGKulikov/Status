@@ -8,6 +8,7 @@ package dezz.status.widget.phone.transport.v2;
 public final class AncsConnectionAttemptV2 {
     private BleRouteToken token;
     private long startedAt = -1L;
+    private long firstStartedAt = -1L;
     private long returnedAt = -1L;
     private int attempts;
     private int reassertCalls;
@@ -23,6 +24,7 @@ public final class AncsConnectionAttemptV2 {
         if (current == null || now < 0L) throw new IllegalArgumentException("attempt identity/time");
         token = current;
         startedAt = now;
+        if (firstStartedAt < 0L) firstStartedAt = now;
         returnedAt = -1L;
         attempts = increment(attempts);
         if (reassert) reassertCalls = increment(reassertCalls);
@@ -82,6 +84,8 @@ public final class AncsConnectionAttemptV2 {
 
     public String snapshot(long now) {
         return "attempt_ref=" + (token == null ? "none" : token)
+                + ", owner_first_call_elapsed_ms=" + firstStartedAt
+                + ", owner_first_call_age_ms=" + age(now, firstStartedAt)
                 + ", attempt_started_elapsed_ms=" + startedAt
                 + ", call_returned_elapsed_ms=" + returnedAt
                 + ", call_duration_ms=" + age(returnedAt, startedAt)

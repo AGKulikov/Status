@@ -1,0 +1,8 @@
+test_empty_payload_is_distinct (test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_empty_payload_is_distinct) ... ok
+test_native_compact_accent_and_size_are_observed (test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_native_compact_accent_and_size_are_observed) ... ok
+test_wrong_current_identity_is_distinct (test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_wrong_current_identity_is_distinct) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.320s
+
+OK

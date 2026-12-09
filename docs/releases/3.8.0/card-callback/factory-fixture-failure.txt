@@ -1,0 +1,36 @@
+/workspace/scratch/8f1492be5210/natro379-review/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java:340: error: cannot find symbol
+            proofAction = safeAction(verified.turn.action);
+                                             ^
+  symbol:   variable turn
+  location: variable verified of type PrimaryTurnSample
+/workspace/scratch/8f1492be5210/natro379-review/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java:653: error: cannot find symbol
+        source.payloadFailureMask = frame.payloadFailureMask;
+                                         ^
+  symbol:   variable payloadFailureMask
+  location: variable frame of type Frozen
+/workspace/scratch/8f1492be5210/natro379-review/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java:670: error: cannot find symbol
+                        frame.commandUpdatedAtMs, frame.commandRevision, frame.contentRevision, frame.nonRoadAssociationRevision, frame.payloadFailureMask, source.accent));
+                                                                                                     ^
+  symbol:   variable nonRoadAssociationRevision
+  location: variable frame of type Frozen
+/workspace/scratch/8f1492be5210/natro379-review/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java:670: error: cannot find symbol
+                        frame.commandUpdatedAtMs, frame.commandRevision, frame.contentRevision, frame.nonRoadAssociationRevision, frame.payloadFailureMask, source.accent));
+                                                                                                                                       ^
+  symbol:   variable payloadFailureMask
+  location: variable frame of type Frozen
+4 errors
+E
+======================================================================
+ERROR: test_original_factory_callbacks_surfaces_and_lifetime (test_stock_turn_textures.StockTurnTexturesTest.test_original_factory_callbacks_surfaces_and_lifetime)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro379-review/tools/tests/test_stock_turn_textures.py", line 179, in test_original_factory_callbacks_surfaces_and_lifetime
+    subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(tmp), str(SOURCE), *files], check=True)
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['javac', '-encoding', 'UTF-8', '-d', '/tmp/tmp2cx5qgwt', '/workspace/scratch/8f1492be5210/natro379-review/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java', '/tmp/tmp2cx5qgwt/android/os/SystemClock.java', '/tmp/tmp2cx5qgwt/android/graphics/Bitmap.java', '/tmp/tmp2cx5qgwt/com/yandex/runtime/image/ImageProvider.java', '/tmp/tmp2cx5qgwt/com/yandex/mapkit/ScreenPoint.java', '/tmp/tmp2cx5qgwt/com/yandex/navikit/ui/guidance/context/Turn.java', '/tmp/tmp2cx5qgwt/com/yandex/navikit/ui/balloons/BalloonFactory.java', '/tmp/tmp2cx5qgwt/ru/natro/navigation/PrimaryTurnSample.java', '/tmp/tmp2cx5qgwt/ru/natro/navigation/StockManeuverCommands.java', '/tmp/tmp2cx5qgwt/ru/yandex/yandexnavi/ui/guidance/context/ManeuverBalloonViewImpl.java', '/tmp/tmp2cx5qgwt/ru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl.java', '/tmp/tmp2cx5qgwt/ru/natro/navigation/CombinedLaneArtwork.java', '/tmp/tmp2cx5qgwt/ru/natro/navigation/TurnSourceTest.java']' returned non-zero exit status 1.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.863s
+
+FAILED (errors=1)

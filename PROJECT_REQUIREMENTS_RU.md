@@ -8670,3 +8670,29 @@ stable signer/native boundary/public channel обязательны перед �
 backup explicit335…412→413 и historical guards, owner review до fingerprints.
 SOURCE/TEST/APK/PUBLISH380 OPEN, последний опубликованный379 и его отрицательный
 FIELD сохранены; физические графика/плавность/ANCS/update/restore отдельно OPEN.
+
+
+380 scoped implementation checkpoint, до общего freeze/fullCI. [Матрица](docs/releases/3.8.0/acceptance-summary.md).
+CARD road-only structural revision между GPU request/callback получает новое
+строгое pixel proof без наследования старого binding. Non-road monotonic fence
+защищает arrow/lanes/signs/failed-setter ABA. Independent baseline15PASS/3RED →
+18GREEN;18-я проверка выявила historical-rebox non-roadABA, intermediate отказ
+сохранён и исправлен. Compact/type/identity/payload/prebinding причины наблюдаемы,
+не выводятся из общего invalid_payload=false. FIELD cause всех33интервалов не установлен.
+
+ANCS исправляет loss первых delivery/mirror milestones и пассивно считает этапы/
+first-owner age;50Python/32JUnit localPASS, transport/retry/радио/Helper прежние.
+Network/Music:16JUnit+1capture localPASS, bounded generation/DNSreason/queuePID+age
+без новых probes/PLAY или изменений nativeMusic8/retry. Нет заявления об исправлении
+native133/56с/DNS/currentoffline. Backup78sources335…412→413 baselineRED/currentGREEN,
+settings/defaults/schema прежние; reviewed3existing owners, other98/policies
+неизменны; inventory101/unit6/actualarchivecore1PASS. Начальный environment skip
+core сохранён, затем test реально выполнен. FullCI/APK/PUBLISH380 пока OPEN.
+Prerecord686c2db4 опубликован; exactruntime freeze и все физические gates отдельно.
+
+Final scoped checkpoint380: CARD84author cases и18independent PASS в отдельных
+наборах; ANCS50Python/32JUnit, network16JUnit/1capture, version/tooling/migration
+и storage scoped checks PASS. Production scopes frozen, общий runtime commit/tree
+ещё публикуется; fullCI/actual signedAPK/public updater/readback и FIELD OPEN.
+[Source-stage protocol](docs/releases/3.8.0/README_RU.md) сохраняет receipts/hashes,
+intermediate failures и точные границы. Новых canonical IDs/ослабления gates нет.

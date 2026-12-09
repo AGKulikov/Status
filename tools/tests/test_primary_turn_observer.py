@@ -197,7 +197,7 @@ import android.graphics.Bitmap;import java.util.*;
 final class StockTurnTextures {
     static final class Texture {
         final Bitmap bitmap; final Object provider=new Object(); final float anchorX,anchorY;
-        final boolean combined; final long revision; long associationRevision; Object source=new Object();
+        final boolean combined; final long revision; long associationRevision; long nonRoadAssociationRevision=-1; Object source=new Object();
         String card="";
         Texture(Bitmap b,long r){this(b,r,0,0,true);}
         Texture(Bitmap b,long r,float x,float y,boolean c){bitmap=b;revision=r;anchorX=x;anchorY=y;combined=c;}

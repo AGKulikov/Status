@@ -1,0 +1,2 @@
+python -m unittest tools.tests.test_music_wave_provenance_capture -v
+Ran 1 test; failures=0; errors=0; skipped=0; PASS. Production MusicWaveDiagnostics.captureLine and state, native/platform/log sinks are synthetic.

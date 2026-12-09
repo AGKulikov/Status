@@ -29,10 +29,15 @@ public class SprutDnsRecoveryTest {
     @Test public void onlyReadyChangedNetworkCanRetireActiveLookup() throws Exception {
         try (Blocked blocked = new Blocked(() -> ready("A"), new SprutDnsRecovery.Budget(), false)) {
             assertFalse(blocked.recovery.retireIfNetworkImproved(ready("A")));
+            assertTrue(blocked.recovery.takeDiagnostic().contains("dns_recovery_reason=same_ready_route"));
             assertFalse(blocked.recovery.retireIfNetworkImproved(SprutDnsRecovery.Route.unknown()));
+            assertTrue(blocked.recovery.takeDiagnostic().contains("dns_recovery_reason=latest_route_unknown"));
             assertFalse(blocked.recovery.retireIfNetworkImproved(new SprutDnsRecovery.Route(true, "B", false)));
+            assertTrue(blocked.recovery.takeDiagnostic().contains("dns_recovery_reason=default_not_ready"));
             assertFalse(blocked.recovery.retireIfNetworkImproved(new SprutDnsRecovery.Route(true, null, true)));
+            assertTrue(blocked.recovery.takeDiagnostic().contains("dns_recovery_reason=no_default_network"));
             assertTrue(blocked.recovery.retireIfNetworkImproved(ready("B")));
+            assertTrue(blocked.recovery.takeDiagnostic().contains("dns_recovery_reason=ready_route_improved"));
             assertFalse(blocked.recovery.retireIfNetworkImproved(ready("C")));
             blocked.release.countDown();
             assertTrue(assertThrows(ExecutionException.class,
@@ -93,6 +98,35 @@ public class SprutDnsRecoveryTest {
                 }
             }
         }
+    }
+
+    @Test public void diagnosticsAreBoundedAndDoNotRetireAnUnreadyLookup() throws Exception {
+        try (Blocked blocked = new Blocked(() -> ready("private-origin"), new SprutDnsRecovery.Budget(), false)) {
+            int emitted = 0;
+            for (int i = 0; i < 40; i++) {
+                SprutDnsRecovery.Route route = i % 2 == 0 ? SprutDnsRecovery.Route.unknown()
+                        : new SprutDnsRecovery.Route(true, "private-new-route", false);
+                assertEquals(SprutDnsRecovery.Decision.UNCHANGED,
+                        blocked.recovery.tryRetireIfNetworkImproved(route));
+                String record = blocked.recovery.takeDiagnostic();
+                if (!record.isEmpty()) emitted++;
+                assertFalse(record.contains("private"));
+            }
+            assertEquals(12, emitted);
+            assertTrue("Exhausting diagnostics must not consume retirement budget",
+                    blocked.recovery.retireIfNetworkImproved(ready("ready-new-route")));
+        }
+    }
+
+    @Test public void outerClientGuardsHaveDistinctReasonsWithoutResolverWork() {
+        SprutDnsRecovery recovery = new SprutDnsRecovery(() -> { throw new AssertionError("no route read"); });
+        recovery.clientGate(true, false);
+        assertTrue(recovery.takeDiagnostic().contains("dns_recovery_reason=client_stopped"));
+        recovery.clientGate(false, true);
+        assertTrue(recovery.takeDiagnostic().contains("dns_recovery_reason=client_open"));
+        recovery.clientGate(false, false);
+        assertTrue(recovery.takeDiagnostic().contains("dns_recovery_reason=socket_absent"));
+        assertEquals("", recovery.takeDiagnostic());
     }
 
     private static final class Blocked implements AutoCloseable {

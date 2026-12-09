@@ -5,7 +5,10 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 Разработка: [release/natro-3.8.0](https://github.com/AGKulikov/Status/tree/release/natro-3.8.0),
 [состав исправлений и критерии](docs/tasks/2026-12-09-improvements-380.md).
-Кандидат380 ещё не выпущен; ниже последний подтверждённый релиз379.
+Кандидат380 ещё не выпущен: source исправление повторной привязки таблички и
+расширенная диагностика ANCS/Sprut/Music проходят выпускные проверки.
+[Состав и границы local tests](docs/releases/3.8.0/README_RU.md); полный CI/APK/канал
+ещё OPEN. Ниже последний подтверждённый релиз379.
 
 ## Текущий выпуск
 

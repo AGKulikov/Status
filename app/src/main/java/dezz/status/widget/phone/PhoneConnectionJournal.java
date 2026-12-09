@@ -147,6 +147,7 @@ public final class PhoneConnectionJournal {
             + ", " + startupWriterState()
             + ", controller={" + AncsControllerDiagnostics.processState() + "}"
             + ", delivery={" + PhoneDeliveryDiagnostics.qualityState() + "}"
+            + ", startup_outcomes={" + AncsStartupDiagnostics.outcomeState() + "}"
             + ", export_source=merged_memory_and_disk, limit_lines=" + MAX_LINES; }
 
     private PhoneConnectionJournal() {}
@@ -245,6 +246,7 @@ public final class PhoneConnectionJournal {
             clearGeneration++;
             INCIDENTS.clear();
             STARTUP.clear();
+            AncsStartupDiagnostics.clearOutcomes();
             startupRevision++;
             STARTUP_POLICY.clear();
             incidentRevision++;

@@ -1,0 +1,181 @@
+{
+  "review_date": "2026-12-09",
+  "base_commit": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+  "contract": "docs/backup/FULL_BACKUP_CONTRACT_RU.md",
+  "contract_sha256": "66ea38741538c786cc7754f1ab9c86eefcb1ac71ea6466740d771f950242389f",
+  "status": "REVIEWED_STORAGE_OWNERS_FROZEN_INVENTORY_UPDATED",
+  "procedure": "Read applicable backup contract policies and latest379 review; reviewed final changed-owner diffs plus indirect ANCS/network diagnostic metadata. ANCS author confirmed production freeze and hashes. Rechecked exact three hashes before changing fingerprints. Remaining98 owners and all data/restore policies unchanged; scope and baseline metadata updated explicitly.",
+  "owners_total": 101,
+  "owners_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "previous_sha256": "493d6c4f87eaf4bd1dcfff81ec6662e8a5c95c73b479477a2224313aa170810e",
+      "reviewed_sha256": "e769ccda43a0db1645b625b70409aa69fb36ad6994bffdfaf0bfb5bcd8bd2d82",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java",
+      "previous_sha256": "34f5b09a495fb857a5f13d7b87bffaa63a138e0418e4b261c93b46b41958ae8d",
+      "reviewed_sha256": "47437b101c9147a147ee932c58ff52bce6746216124d8bc7db52b317996b04bc",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java",
+      "previous_sha256": "2b7f66809a07192dbe6736d57bf882631de05403b74a40585744e7d032cb706d",
+      "reviewed_sha256": "c2a3b04e4d0b3bf7f157ae473c3edc7274099460639ee588f1827dd5646a1a4f",
+      "access_kinds": [
+        "keystore"
+      ]
+    }
+  ],
+  "pending_owner_reviews": [],
+  "added_owners": [],
+  "removed_owners": [],
+  "fingerprints_updated": true,
+  "rationale": "Migration changes only target ceiling412 to413. Journal summary/clear adds bounded RAM observations and existing startup reserve pins two milestones within same64 limit. Transport phase timing is passive RAM metadata. All diagnostics reuse existing sinks and restore/history rules; no new settings, roots, adapters or live-session restore.",
+  "defaults_compatibility_ceiling": {
+    "previous": 208021412,
+    "current": 208021413,
+    "minimum_source": 208021335,
+    "maximum_migrated_source": 208021412,
+    "same_version_noop": 208021413
+  },
+  "persistent_keys_effective_defaults_payload_schema_roots_resources_adapters_changed": false,
+  "migration_regression": {
+    "baseCommit": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+    "case": "restores379AndOlderDefaultsOn380WithoutMutatingRejectedSnapshots",
+    "sourceSha256": "e769ccda43a0db1645b625b70409aa69fb36ad6994bffdfaf0bfb5bcd8bd2d82",
+    "baselineSourceSha256": "493d6c4f87eaf4bd1dcfff81ec6662e8a5c95c73b479477a2224313aa170810e",
+    "testSha256": "152e47a988d005e76fab76f7e42a1b0c077b3e44eb43d675b49b2685de1e659d",
+    "harnessSha256": "4ecb608098092824de231162460f3c8a8beff8d0297b42782d6702e3fd2654b9",
+    "historicalTestMethodsByteIdentical": true,
+    "jsonJarSha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+    "junitJarSha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+    "limits": "Portable exact new test body and production XML/JSON/files; full Android CI and FIELD separate.",
+    "baseline": {
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.io.IOException: Для этой версии копии ещё нет миграции; рабочие данные не изменены\n\tat dezz.status.widget.backup.BackupDefaultsMigration.validate(BackupDefaultsMigration.java:15)\n\tat dezz.status.widget.backup.BackupDefaultsMigration.materialize(BackupDefaultsMigration.java:19)\n\tat dezz.status.widget.backup.Migration380Replay.restores379AndOlderDefaultsOn380WithoutMutatingRejectedSnapshots(Migration380Replay.java:20)\n\tat dezz.status.widget.backup.Migration380Replay.main(Migration380Replay.java:51)",
+      "expectedFailure": true
+    },
+    "current": {
+      "exitCode": 0,
+      "stdout": "PASS: actual new380 test body; 78 source versions335..412, same413, reject334/414/schema mismatch; explicit/effective/unknown values and rejected bytes preserved",
+      "stderr": ""
+    },
+    "pass": true
+  },
+  "non_storage_sources_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/AncsStartupDiagnostics.java",
+      "reviewed_sha256": "49df882f4cda5868568a6bc1dc22301a0b8ade0117fcefc775bfac6271041912",
+      "storage_owner": false,
+      "rationale": "TRACE monitor released before existing journal append; summary/clear delegate to bounded RAM trace."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/AncsStartupTrace.java",
+      "reviewed_sha256": "a398f2ad06897c04e86f3c2c17a981bb1e48199588dad5638a96490bcf1e41f8",
+      "storage_owner": false,
+      "rationale": "Bounded process milestone timestamps/count; historical observations do not imply current readiness. Clear does not reopen event budget."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/PhoneStartupHistory.java",
+      "reviewed_sha256": "e3170b45a88792981611db75fe6ffc9237107bed57b77953bfbf6f6a1e028e38",
+      "storage_owner": false,
+      "rationale": "Two additional pinned milestone types inside existing64 reserve; same4 sessions/120seconds/256lines/768chars policy and existing writer."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/PhoneConnectorController.java",
+      "reviewed_sha256": "5564c0a0b3da05aa485da9a29e3e38679c98a97e6e0f03aa98c71f942b6aec4d",
+      "storage_owner": false,
+      "rationale": "Mirror milestone follows successful existing Android submission only; no new notification payload persisted."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2.java",
+      "reviewed_sha256": "3ba0d718c487e6694df9661748c8404816f79f6cb0ef0c3d91ee046c98110d6a",
+      "storage_owner": false,
+      "rationale": "RAM first owner attempt timestamp; transport operation/control unchanged."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsRouteTimingV2.java",
+      "reviewed_sha256": "b72bb2a851e74b4beefa03dd7bbe3989d9feee8f1b53d6099f52667a1f242b86",
+      "storage_owner": false,
+      "rationale": "Synchronized bounded per-epoch timing array and saturated counters; no sinks/timers/Bluetooth/storage calls."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/sprut/SprutHubController.java",
+      "reviewed_sha256": "40dc5cc15be99298c3d34dd9017991dbe43bf07f971dc215fd50bc642b64b8f8",
+      "storage_owner": false,
+      "rationale": "RAM configuration/attempt timing and bounded sanitized DNS reason exported through existing diagnostic sink; existing session/settings authority unchanged."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/sprut/SprutHubRpcClient.java",
+      "reviewed_sha256": "5710dbf510056a66f8ede3a138296d59c69e2e6b36aef2245d1e02097b2f0657",
+      "storage_owner": false,
+      "rationale": "Existing client lock delegates to DNS tracker; no new IO, stored state, hostname or resolver work."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/sprut/SprutDnsRecovery.java",
+      "reviewed_sha256": "2a945446dc15f5b126eba9373b568089cadfa9ef9d40e56a266b80a7091b72a0",
+      "storage_owner": false,
+      "rationale": "Exact previous Route.improvesOn predicates and process budget preserved; at most12 reason-transition records per owner and saturated RAM counters."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/sprut/SprutStartupTrace.java",
+      "reviewed_sha256": "6ee1c285b54ac59e38b8457c8d9a5dbb4b3c71ce097db7033492f0beda850128",
+      "storage_owner": false,
+      "rationale": "Bounded synchronized RAM timestamps/generation/attempt counter; no private values or external callbacks."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java",
+      "reviewed_sha256": "19c4b69b616eb878af28e7cf580342e120ecd08240d4a63341ff94b30e576744",
+      "storage_owner": false,
+      "rationale": "Existing typed/sanitized logcat observations, now receipt timestamp and PID provenance in existing state export. Class-to-provenance monitor order only."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/MusicWaveProvenance.java",
+      "reviewed_sha256": "2a5ad61f1e13628e16d5cf751ca6405de915a1094da3b50eaf8d14c14c26e9da",
+      "storage_owner": false,
+      "rationale": "Bounded synchronized RAM latest PID/clock; same-clock conflict remains unknown; no current process/playback claim, no callbacks or IO."
+    }
+  ],
+  "privacy_and_concurrency_review": {
+    "status": "SCOPED_PASS",
+    "scope": "No newly logged private payload, hosts, network identities or credentials. New monitors hold bounded primitives/arrays with no external callbacks; TRACE record releases its monitor before journal append. Music class/provenance and existing RPC/DNS monitor orders have no new inverse edge. Original recovery decisions/authority unchanged."
+  },
+  "checks": {
+    "inventory_tests": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backup_core_python": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "scope": "Actual archive auth/size/path/strictJSON, multi-frame round-trip,7 interruption points, rollback and filesystem guards"
+    },
+    "earlier_local_attempt": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "reason": "Initial invocation omitted JSON_JAR; full archive test skipped. Repeated with verified json-20240303.jar,7PASS/no skips."
+    },
+    "full_android_ci": "PENDING",
+    "inventory_source_check": "PASS:101 owners; precisely3 reviewed fingerprints updated, remaining98 and all policies unchanged",
+    "requirements_check": "PASS:24modules449canonical rows; full section coverage",
+    "git_diff_check": "PASS"
+  },
+  "limitations": [
+    "Portable exact-body replay does not replace full Android/Robolectric CI.",
+    "Source inventory is a change tripwire, not runtime archive completeness.",
+    "Full backup/restore, power-loss and KX11 acceptance OPEN."
+  ]
+}

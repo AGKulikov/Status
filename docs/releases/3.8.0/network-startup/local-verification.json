@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "base_commit": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+  "scope": "diagnostics only; Sprut retry/DNS/auth and Music8 runtime policy unchanged",
+  "java": "openjdk version \"21.0.13.1\" 2026-11-17\nOpenJDK Runtime Environment (build 21.0.13.1+2-1-deb13u1-Debian)\nOpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-deb13u1-Debian, mixed mode, sharing)",
+  "source_sha256": {
+    "app/src/main/java/dezz/status/widget/sprut/SprutDnsRecovery.java": "2a945446dc15f5b126eba9373b568089cadfa9ef9d40e56a266b80a7091b72a0",
+    "app/src/main/java/dezz/status/widget/sprut/SprutHubRpcClient.java": "5710dbf510056a66f8ede3a138296d59c69e2e6b36aef2245d1e02097b2f0657",
+    "app/src/main/java/dezz/status/widget/sprut/SprutHubController.java": "40dc5cc15be99298c3d34dd9017991dbe43bf07f971dc215fd50bc642b64b8f8",
+    "app/src/main/java/dezz/status/widget/sprut/SprutStartupTrace.java": "6ee1c285b54ac59e38b8457c8d9a5dbb4b3c71ce097db7033492f0beda850128",
+    "app/src/main/java/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java": "19c4b69b616eb878af28e7cf580342e120ecd08240d4a63341ff94b30e576744",
+    "app/src/main/java/dezz/status/widget/diagnostics/MusicWaveProvenance.java": "2a5ad61f1e13628e16d5cf751ca6405de915a1094da3b50eaf8d14c14c26e9da",
+    "app/src/test/java/dezz/status/widget/sprut/SprutDnsRecoveryTest.java": "908334973030fe40ddf2af19ab61d77c560a0d35f42a0adfe9b7b06fdc657245",
+    "app/src/test/java/dezz/status/widget/sprut/SprutStartupTraceTest.java": "549c236431ed357dfbe178d46fb7a82da837b662e1a0311941c86d2c381fefdb",
+    "app/src/test/java/dezz/status/widget/diagnostics/MusicWaveProvenanceTest.java": "7ed82819d04d272d66eafac039415acda6ad748ebf04a13034b0ce66603f484c",
+    "app/src/test/java/dezz/status/widget/diagnostics/MusicWaveExportTest.java": "389ed4c2eac606443079ccc4639f446d4a39882990634f537b118506be0a640e",
+    "tools/tests/test_music_wave_provenance_capture.py": "e67d8ec702d36389c52cd791373bfd84b1d2d78493aaa2e1242b9277ed6e6a0c"
+  },
+  "dependencies_sha256": {
+    "hamcrest-core-1.3.jar": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",
+    "okhttp-4.12.0.jar": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0",
+    "junit-4.13.2.jar": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+    "okio-jvm-3.6.0.jar": "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412",
+    "kotlin-stdlib-1.9.10.jar": "55e989c512b80907799f854309f3bc7782c5b3d13932442d0379d5c472711504"
+  },
+  "local_checks": {
+    "junit": {
+      "tests": 16,
+      "failures": 0,
+      "classes": [
+        "SprutDnsRecoveryTest",
+        "SprutStartupTraceTest",
+        "MusicWaveProvenanceTest"
+      ]
+    },
+    "capture_replay": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "pending": [
+    "Full Android/CI including actual ZIP export test",
+    "APK and physical field acceptance",
+    "External DNS cause and current Music playback mode are not inferred"
+  ],
+  "fixture_review": "Explicit @Before clears typed/provenance/rate/dedupe fixture state and fences prior generation without rewinding it; full Android CI remains required."
+}

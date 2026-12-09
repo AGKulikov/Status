@@ -1,0 +1,7 @@
+{
+  "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "f3d3af2a846ce0921312bb7a6e4cf54b149a1164080a486de1892140f8fe610a",
+  "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "2186f92cee0710c696fb665eba8d77a85ea19a9cd3b44237b8ed1a069f54bc8f",
+  "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "634d32884808b97e3375408cbc50cc452364fea15869a925966e90c06b09c80d",
+  "tools/tests/test_primary_turn_road_callback.py": "bd989f718ffd0a8ed576e51aeab06d4eb15b84422f8aee3a513b5b31df538a2f",
+  "tools/tests/test_turn_card_admission_diagnostics.py": "6d53a75804796ba68612103f2b451bb72aed1f3a6c112d6b8614b1e6039b3da5"
+}

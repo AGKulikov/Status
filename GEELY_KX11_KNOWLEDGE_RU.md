@@ -3354,3 +3354,29 @@ ANCS warm379 восстановился после133 за56,028с от installe
 READY13,223с monotonic и6Androidmirror notifications. Это не physical popup или
 закрытие Bluetooth coexistence. Sprut после2DNS отказов ONLINE; последний native
 Music queueOFFLINE не устанавливает текущий playback. Полный FIELD остаётся OPEN.
+
+
+## 09.12.2026 — кандидат3.8.0: причина road callback и наблюдаемость
+
+[Source-stage protocol](docs/releases/3.8.0/README_RU.md) и
+[независимый replay](docs/releases/3.8.0/card-independent/README.md) связывают
+road-only structural replacement между async GPU request/callback с доказанным
+отказом получения нового proof379. Candidate проверяет актуальную новую texture
+при прежних identity/route/owner/geometry/competitor/time/budget ограничениях,
+сохраняет old trials конкурентами и non-road monotonic fence. Baseline15PASS/3RED,
+final18independentGREEN; авторский scoped84PASS отдельно.18-я проверка выявила
+промежуточный historical-rebox non-roadABA, отказ сохранён, исправление проверено.
+Это причинный SOURCE result, не объяснение всех33fieldintervals или28с.
+
+Диагностика CARD показывает native type/accent/dimensions, proof/current identity
+relation, payloadmask и точную причину prebinding отказа без географии/roadtext.
+Native SECONDARY75% уже включён в bitmap; far/near→accent FIELD mapping OPEN.
+ANCS сохраняет первые delivery/mirror milestones в прежнем резерве, bounded
+phase/first-owner timing и late outcomes; transport/retry/радио/Helper71 прежние.
+Network/Music различают generation→ONLINE и историческую applied queue/возраст/PID;
+нет новых network/BLE/PLAY/device действий ради снимка, nativeMusic8 не меняется.
+
+ANCS50Python/32JUnit и network16JUnit/1capture scopedPASS; полныйCI/actualAPK/
+публикация380/FIELD ещё OPEN. Новых vehicleID/команд/физических эффектов нет.
+NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN; native133/56с/DNS/physicalpixels
+не объявлены исправленными. Старые отрицательные FIELD сохранены.

@@ -17,11 +17,15 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge пр�
 
 USER поручил доработать все выявленные проблемы и улучшить логи.
 [Prerecord380](tasks/2026-12-09-improvements-380.md), ветка release/natro-3.8.0
-от2e3fa29e: CARD binding/nextRoadName/compact diagnostics, ANCS warm recovery,
-Sprut/Music/startup и причинные исправления при прежних source/identity/freshness,
-sole-owner/drain и direct installer guards. План413/657, backup379→380;
-Music8/Helper71 пока прежние. SOURCE/TEST/APK/PUBLISH380 OPEN;379 остаётся
-последней опубликованной, прежний отрицательный FIELD не отменён.
+от2e3fa29e; prerecord686c2db4 опубликован. Scoped SOURCE/local TEST: CARD road-only
+callback fix/84author +18independentGREEN отдельно после сохранённого ABA blocker;
+ANCS milestone retention+phase timing50Python/32JUnit; network provenance16JUnit+
+1capture; backup78sources335…412→413. Номера413/657. Source/identity/freshness,
+sole-owner/drain/direct installer прежние; native133/56с/DNS не объявлены устранёнными.
+Music8/Helper71 прежние.3owner review/inventory101/unit6/archivecore1PASS;
+production scopes frozen, общий source commit/tree/fullCI/APK/PUBLISH380 OPEN;
+379 остаётся последней опубликованной, прежний отрицательный FIELD не отменён.
+[Протокол380](releases/3.8.0/README_RU.md), [матрица](releases/3.8.0/acceptance-summary.md).
 
 ## FIELD 09.12.2026 — задержка карточки сохраняется в3.7.9
 

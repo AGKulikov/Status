@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "production_revision": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+  "fixture_revision": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+  "production_sha256": {
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java": "8b0d736674aef1f1bc9b1a2c2f9ea1a6d591b127317240767c4d72bfdf28fb1d",
+    "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java": "cc188cf7a492fe307d67c741dc9bddb7a21d44beba506691e05cf5edbfb4f7f1",
+    "navigator-mod/src/main/java/ru/natro/navigation/StockManeuverCommands.java": "ef44e7235202b914cec6e048cb0207bca88a6114aa5f09593a09e6c1b50cdb5f",
+    "navigator-mod/src/main/java/ru/natro/navigation/ManeuverDestinationVisibility.java": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09"
+  },
+  "fixture_sha256": {
+    "test_turn_card_source_integration.py": "d7b017dea275d01d249095094249597c67ced9dd8ce5b121af9c46b5efd85698",
+    "test_primary_turn_callback_revisions.py": "18efa65960b62dd1175a8651a6929d222a95dc50af5fdfcd87d0eabc00c33606",
+    "test_primary_turn_observer.py": "c7acfb87c55d52f32184a941f6e6d9dcc141c2a64a6075d6abee7e94a0b2de9b",
+    "test_turn_command_freshness.py": "94e34f55fd1f7d55349b37f8c226708e2f921b8539b3ec1424cf59b9a29fb17b",
+    "test_stock_maneuver_commands.py": "68ae3ebf195fda029382e590c14f6239aa320839f49428bd6754e3815d3daf80"
+  },
+  "cases": [
+    {
+      "name": "fresh_road",
+      "passed": false,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: fresh exact current structural pixels must acquire their own proof in the queued read\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independent(TurnCardIntegrationReplay.java:264)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:277)\n"
+    },
+    {
+      "name": "fresh_empty_road",
+      "passed": false,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: fresh exact current structural pixels must acquire their own proof in the queued read\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independent(TurnCardIntegrationReplay.java:264)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:277)\n"
+    },
+    {
+      "name": "gpu_old_structure",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "no_native_texture",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "wrong_action",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "future_turn",
+      "passed": false,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: fresh future pixels are measured at their own route position\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independent(TurnCardIntegrationReplay.java:253)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:277)\n"
+    },
+    {
+      "name": "two_visible_turns",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "new_competitor",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "owner_rewrapped",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "window_cleared",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "route_epoch",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "inactive_route",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "expired_capture",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "old_proof_aba",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "arrow_aba",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "route_point_changed",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "late_road_mutation",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "nonroad_aba_historical_texture",
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "field_acceptance": "OPEN",
+  "independent_test_sha256": "f4de0045276fabf3afe84b4ab4b1d1909beec3cbee4672fa2f7bd310cbaddade",
+  "passed": 15,
+  "failed": 3,
+  "skipped": 0
+}

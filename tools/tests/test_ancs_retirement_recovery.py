@@ -73,6 +73,7 @@ public class AncsRetirementReplay {
  }
  static class Transport {
   AndroidCentralRoute.State state;GattOwner owner;Adapter adapter=new Adapter();
+  final AncsRouteTimingV2 routeTiming=new AncsRouteTimingV2();
   Handler main=new Handler();Listener listener=new Listener();
   boolean closed=true,radioResetProven,ingressFrozen,processGateDrainRetained,scanRunning;
   Object processGateDrainWaiter=new Object();BleRouteEpoch radioOffTerminalEpoch,deferredStopTerminalEpoch;

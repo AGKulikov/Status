@@ -3144,6 +3144,8 @@ public final class PhoneConnectorController {
         appendAncsDiagnostic("ancs-delivery", "android_mirror_submitted=" + submitted
                 + ", delivery_id=" + record.notification.uid + "+" + record.receivedAt);
         if (submitted) {
+            AncsStartupDiagnostics.mark(AncsStartupTrace.Event.MIRROR_SUBMITTED,
+                    -1L, 0L, token);
             mirroredAncsIds.put(record.notification.uid, notificationId);
             mirroredNotificationIds.add(notificationId);
             try (AncsControllerWorkDiagnostics.Span ignored = AncsControllerWorkDiagnostics.span(

@@ -1,0 +1,17 @@
+test_delivery_and_first_submission_survive_milestone_and_routine_bursts (tools.tests.test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_delivery_and_first_submission_survive_milestone_and_routine_bursts) ... FAIL
+
+======================================================================
+FAIL: test_delivery_and_first_submission_survive_milestone_and_routine_bursts (tools.tests.test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_delivery_and_first_submission_survive_milestone_and_routine_bursts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro379-review/tools/tests/test_ancs_outcome_retention.py", line 43, in test_delivery_and_first_submission_survive_milestone_and_routine_bursts
+    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+AssertionError: 1 != 0 : Exception in thread "main" java.lang.AssertionError: first delivery READY lost
+	at dezz.status.widget.phone.OutcomeRetentionReplay.check(OutcomeRetentionReplay.java:7)
+	at dezz.status.widget.phone.OutcomeRetentionReplay.main(OutcomeRetentionReplay.java:17)
+
+
+----------------------------------------------------------------------
+Ran 1 test in 1.189s
+
+FAILED (failures=1)

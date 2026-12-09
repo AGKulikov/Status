@@ -1,0 +1,55 @@
+test_delivery_and_first_submission_survive_milestone_and_routine_bursts (test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_delivery_and_first_submission_survive_milestone_and_routine_bursts) ... ok
+test_late_outcomes_survive_trace_limit_without_new_burst_logging_and_clear_resets (test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_late_outcomes_survive_trace_limit_without_new_burst_logging_and_clear_resets) ... ok
+test_phase_accounting_and_attempt_owner_age_preserve_real_retry_deadline (test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_phase_accounting_and_attempt_owner_age_preserve_real_retry_deadline) ... ok
+test_different_boot_install_and_regressing_clock_wait_fully (test_ancs_startup.AncsStartupReplay.test_different_boot_install_and_regressing_clock_wait_fully) ... ok
+test_expired_window_does_not_prove_no_previous_gatt_owner (test_ancs_startup.AncsStartupReplay.test_expired_window_does_not_prove_no_previous_gatt_owner) ... ok
+test_failed_apply_can_only_reuse_a_still_closed_previous_checkpoint (test_ancs_startup.AncsStartupReplay.test_failed_apply_can_only_reuse_a_still_closed_previous_checkpoint) ... ok
+test_field_two_process_sequence_preserves_original_eight_seconds (test_ancs_startup.AncsStartupReplay.test_field_two_process_sequence_preserves_original_eight_seconds) ... ok
+test_legacy_checkpoint_and_lost_async_write_wait_fully (test_ancs_startup.AncsStartupReplay.test_legacy_checkpoint_and_lost_async_write_wait_fully) ... ok
+test_missing_boot_or_package_identity_cannot_shorten_barrier (test_ancs_startup.AncsStartupReplay.test_missing_boot_or_package_identity_cannot_shorten_barrier) ... ok
+test_ordinary_boot_and_duplicate_broadcast_policy_is_preserved (test_ancs_startup.AncsStartupReplay.test_ordinary_boot_and_duplicate_broadcast_policy_is_preserved) ... ok
+test_receiver_boundary_has_no_ipc_or_storage_and_worker_uses_original_time (test_ancs_startup.AncsStartupReplay.test_receiver_boundary_has_no_ipc_or_storage_and_worker_uses_original_time) ... ok
+test_storage_failure_preserves_in_process_delay (test_ancs_startup.AncsStartupReplay.test_storage_failure_preserves_in_process_delay) ... ok
+test_timing_bounds_and_sink_failure_do_not_control_startup (test_ancs_startup.AncsStartupReplay.test_timing_bounds_and_sink_failure_do_not_control_startup) ... ok
+test_actual_call_boundaries_in_phone_channel_without_lifecycle_sink (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_actual_call_boundaries_in_phone_channel_without_lifecycle_sink) ... ok
+test_actual_deadline_and_bounded_undispatched_acquisition (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_actual_deadline_and_bounded_undispatched_acquisition) ... ok
+test_cancelled_waiter_rejects_already_posted_acquire (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_cancelled_waiter_rejects_already_posted_acquire) ... ok
+test_diagnostic_exception_cannot_change_actual_connect_outcome (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_diagnostic_exception_cannot_change_actual_connect_outcome) ... ok
+test_duplicate_133_old_receipt_and_single_retry_retirement (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_duplicate_133_old_receipt_and_single_retry_retirement) ... ok
+test_early_registered_scan_same_timer_retry_and_optional_failure (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_early_registered_scan_same_timer_retry_and_optional_failure) ... ok
+test_early_registered_scan_success_shutdown_and_stale_fences (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_early_registered_scan_success_shutdown_and_stale_fences) ... ok
+test_fresh_presence_positive_registration_and_fallback (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_fresh_presence_positive_registration_and_fallback) ... ok
+test_late_133_does_not_renew_two_completed_retry_windows (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_does_not_renew_two_completed_retry_windows) ... ok
+test_late_133_during_second_retry_preserves_actual_deadline (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_during_second_retry_preserves_actual_deadline) ... ok
+test_late_133_during_second_retry_still_accepts_success (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_during_second_retry_still_accepts_success) ... ok
+test_late_133_rejected_and_throwing_retry_preserve_single_owner (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_rejected_and_throwing_retry_preserve_single_owner) ... ok
+test_late_133_retry_ignores_stale_receipt_and_accepts_success (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_retry_ignores_stale_receipt_and_accepts_success) ... ok
+test_pending_hint_and_actual_retry_clock (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_pending_hint_and_actual_retry_clock) ... ok
+test_queued_and_expired_attempts (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_queued_and_expired_attempts) ... ok
+test_queued_rejection_rechecks_owner_token_and_progress (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_queued_rejection_rechecks_owner_token_and_progress) ... ok
+test_reassert_call_rejection_and_exception (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_reassert_call_rejection_and_exception) ... ok
+test_rejected_registered_retry_keeps_three_attempt_budget (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_rejected_registered_retry_keeps_three_attempt_budget) ... ok
+test_rejected_unproven_retry_cannot_shorten_owner_protection (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_rejected_unproven_retry_cannot_shorten_owner_protection) ... ok
+test_scheduled_retry_is_not_credited_as_already_issued (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_scheduled_retry_is_not_credited_as_already_issued) ... ok
+test_success_stale_wrapper_and_radio_reset (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_success_stale_wrapper_and_radio_reset) ... ok
+test_unknown_registration_sentinel_does_not_invent_actual_retries (test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_unknown_registration_sentinel_does_not_invent_actual_retries) ... ok
+setUpClass (test_ancs_retirement_recovery.AncsRetirementRecoveryReplay) ... ERROR
+
+======================================================================
+ERROR: setUpClass (test_ancs_retirement_recovery.AncsRetirementRecoveryReplay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro379-review/tools/tests/test_ancs_retirement_recovery.py", line 268, in setUpClass
+    raise AssertionError(result.stderr)
+AssertionError: /tmp/natro-ancs-retirement-y608kw71/AncsRetirementReplay.java:397: error: cannot find symbol
+                    +", "+connectionRecoverySnapshot(now)+", "+routeTiming.snapshot(now)+", "+detail);
+                                                               ^
+  symbol:   variable routeTiming
+  location: class Transport
+1 error
+
+
+----------------------------------------------------------------------
+Ran 35 tests in 12.315s
+
+FAILED (errors=1)

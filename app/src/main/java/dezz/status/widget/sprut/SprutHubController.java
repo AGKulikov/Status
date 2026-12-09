@@ -108,6 +108,7 @@ public final class SprutHubController {
                 return thread;
             });
     private final SprutReconnectGate reconnectGate = new SprutReconnectGate();
+    private final SprutStartupTrace startupTrace = new SprutStartupTrace();
     @Nullable private ScheduledFuture<?> reconnectFuture;
     @Nullable private ScheduledFuture<?> networkRecoveryFuture;
     private long networkRecoveryTicket;
@@ -224,6 +225,7 @@ public final class SprutHubController {
             stopped = false;
             closeNetworkObserverLocked();
             generation++;
+            startupTrace.configured(generation, SystemClock.elapsedRealtime());
             closeClientLocked();
             releaseLocks();
             sessionSynced = false;
@@ -430,7 +432,8 @@ public final class SprutHubController {
         catalogSession = catalogStore.beginSession();
         startNetworkObserverLocked(expectedGeneration);
         DiagnosticJournal.info("spruthub.recovery", "connect attempt=" + (reconnectAttempt + 1)
-                + ", connection_id=" + connectionId + ", generation=" + expectedGeneration);
+                + ", connection_id=" + connectionId + ", generation=" + expectedGeneration
+                + startupTrace.attempt(expectedGeneration, connectionId, attemptStarted));
         updateState(State.CONNECTING, "connecting");
         final SprutHubRpcClient[] owner = new SprutHubRpcClient[1];
         final SprutHubRpcClient next;
@@ -505,9 +508,11 @@ public final class SprutHubController {
                     if (failure != null) {
                         failCurrentSession(current, expectedGeneration, failure);
                     } else if (isCurrent(current, expectedGeneration)) {
+                        long onlineAt = SystemClock.elapsedRealtime();
                         DiagnosticJournal.info("spruthub.recovery", "online; connection_id=" + connectionId
                                 + ", generation=" + expectedGeneration + ", since_connect_ms="
-                                + (SystemClock.elapsedRealtime() - attemptStarted));
+                                + (onlineAt - attemptStarted)
+                                + startupTrace.online(expectedGeneration, connectionId, onlineAt));
                     }
                 });
     }
@@ -1400,6 +1405,12 @@ public final class SprutHubController {
                     if (ticket != networkRecoveryTicket
                             || !isCurrent(expectedClient, expectedGeneration) || !isConfigured()) return;
                     SprutDnsRecovery.Decision decision = expectedClient.tryCancelDnsForNetwork(latest);
+                    if (DiagnosticJournal.isEnabled()) {
+                        String detail = expectedClient.takeDnsRecoveryDiagnostic();
+                        if (!detail.isEmpty()) DiagnosticJournal.info("spruthub.recovery",
+                                "network recovery evaluated; generation=" + expectedGeneration
+                                        + ", connection_id=" + activeConnectionId + ", " + detail);
+                    }
                     if (decision == SprutDnsRecovery.Decision.WAITING_FOR_BUDGET) {
                         // A second route change can arrive before the previously retired DNS
                         // returns. Preserve that signal without exceeding the process-wide slot.

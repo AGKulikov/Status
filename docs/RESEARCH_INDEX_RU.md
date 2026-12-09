@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [09.12.2026 — кандидат3.8.0: source fix и диагностика после FIELD379](releases/3.8.0/README_RU.md): road-only asynchronous callback race,18independentGREEN с сохранённым intermediateABA blocker; ANCS retained outcomes/phase timing и network/Music provenance. Local tests не заменяют полныйCI/APK/канал/автомобиль; native133/56с/DNS и причины всехcardgapsOPEN. [Prerecord](tasks/2026-12-09-improvements-380.md).
+
 - [09.12.2026 — FIELD3.7.9: компактная дальняя подсказка и main binding](diagnostics/FIELD_3_7_9_2026_12_09_RU.md): USER отличает меньший дальний вид от крупного ближнего; native SECONDARY75% уже включён в bitmap actual379APK, связь с дальним видом в поездке OPEN.33closed HUD unavailable/max28,266с, source matched не равно current-primary binding; повторный mask2/nextRoadName churn. Причины/физические пиксели OPEN. [Checkpoint](tasks/2026-12-09-field-379-review.md).
 
 - [09.12.2026 — опубликован3.7.9](releases/3.7.9/README_RU.md): exact51de68d4/tree81a77c45, fullCI2874Android/536XML+578Python/all0, independent signedAPK/nativeAPI/DEX PASS. Publisher48240371532 SUCCESS; release474749367/stablelatest09:03:36МСК,14assets/13SUMS, independent public readback53/25 и source5386files/623dirs/47exec/123489639bytes PASS. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN, отрицательный378 сохранён. [Closeout](tasks/2026-12-09-release-closeout-379.md).

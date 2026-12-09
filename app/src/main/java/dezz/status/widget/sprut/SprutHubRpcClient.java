@@ -175,10 +175,19 @@ public final class SprutHubRpcClient implements Closeable {
         return tryCancelDnsForNetwork(latest) == SprutDnsRecovery.Decision.RETIRED;
     }
 
+    String takeDnsRecoveryDiagnostic() {
+        synchronized (lock) {
+            return dnsRecovery.takeDiagnostic();
+        }
+    }
+
     SprutDnsRecovery.Decision tryCancelDnsForNetwork(@NonNull SprutDnsRecovery.Route latest) {
         final WebSocket abandoned;
         synchronized (lock) {
-            if (stopped || open || socket == null) return SprutDnsRecovery.Decision.UNCHANGED;
+            if (stopped || open || socket == null) {
+                dnsRecovery.clientGate(stopped, open);
+                return SprutDnsRecovery.Decision.UNCHANGED;
+            }
             SprutDnsRecovery.Decision decision = dnsRecovery.tryRetireIfNetworkImproved(latest);
             if (decision != SprutDnsRecovery.Decision.RETIRED) return decision;
             abandoned = socket;

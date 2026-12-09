@@ -8,6 +8,24 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class PhoneStartupHistoryTest {
+    @Test public void separateDeliveryAndSubmissionProofsSurviveMilestoneBurstWithinOriginalBudget() {
+        PhoneStartupHistory history = new PhoneStartupHistory("aa-bb", 0);
+        int n = 0;
+        for (int i = 0; i < 100; i++) history.add("routine", line("aa-bb", ++n, "routine", "before"), n);
+        for (String event : new String[] {"ROUTE_READY", "DELIVERY_READY", "MIRROR_SUBMITTED"})
+            history.add("ancs-startup", line("aa-bb", ++n, "ancs-startup", "event=" + event + ", proof=" + event), n);
+        for (int i = 0; i < 150; i++) history.add("ancs-startup",
+                line("aa-bb", ++n, "ancs-startup", "event=CONTROLLER_RECONFIGURE, burst"), n);
+        for (int i = 0; i < 1000; i++) history.add("routine", line("aa-bb", ++n, "routine", "after"), n);
+        String rows = history.snapshot().lines.toString();
+        assertTrue(rows.contains("proof=ROUTE_READY"));
+        assertTrue(rows.contains("proof=DELIVERY_READY"));
+        assertTrue(rows.contains("proof=MIRROR_SUBMITTED"));
+        assertTrue(history.snapshot().lines.size() <= 256);
+        history.clear();
+        assertTrue(history.snapshot().lines.isEmpty());
+    }
+
     private static String line(String session, int sequence, String component, String text) {
         return "2026-12-05 12:00:00.000  [s=" + session + " #" + sequence
                 + " elapsed_ms=" + sequence + "]  [" + component + "]  " + text;

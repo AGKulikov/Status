@@ -1,0 +1,24 @@
+Exception in thread "main" java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:186)
+Caused by: java.lang.AssertionError: fresh current road texture must establish first binding despite request-time structural revision
+	at ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)
+	at ru.natro.navigation.TurnCardIntegrationReplay.roadChangesDuringFirstCapture(TurnCardIntegrationReplay.java:181)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	... 2 more
+E
+======================================================================
+ERROR: test_current_road_revision_at_callback (test_primary_turn_road_callback.RoadCallbackPipelineTest.test_current_road_revision_at_callback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro379-review/tools/tests/test_primary_turn_road_callback.py", line 59, in test_current_road_revision_at_callback
+    subprocess.run(['java', '-cp', self.classpath, 'ru.natro.navigation.TurnCardIntegrationReplay',
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['java', '-cp', '/tmp/tmpk4h8qcrw:/workspace/scratch/8f1492be5210/variant-review/json-20240303.jar', 'ru.natro.navigation.TurnCardIntegrationReplay', 'roadChangesDuringFirstCapture']' returned non-zero exit status 1.
+
+----------------------------------------------------------------------
+Ran 1 test in 1.837s
+
+FAILED (errors=1)

@@ -99,3 +99,48 @@ REL-012: новый дизайн приборки не создаётся; от�
 guards. Для всех артефактов записывать exact source/date/hash и область проверки.
 Не суммировать targeted/repeat с full CI. Фактический freeze/тесты/APK/publication
 и оставшиеся OPEN будут дописаны по результатам. До них379 остаётся опубликованной.
+
+
+## Опубликованный prerecord и scoped implementation checkpoint
+
+Prerecord опубликован и remote-проверен:686c2db4d0f6ab85130d6f85ed08364a29c02934,
+tree5c8357eab1bdebd4a4d611b28744bd5fa6a1d58d. Это не финальный runtime freeze.
+Дополнительное чтение при реализации: backup core647–798/latest379review1593–1617,
+S122 и S346;82DIAG/backup/380snippets и17matches исторического S162 просмотрены
+в редакции05040dcc6ad1d652, source/identity/sole-owner правила не заменены.
+
+- [CARD](2026-12-09-card-380.md): причинная road-only callback race baselineRED→GREEN;
+  [независимые18cases](../releases/3.8.0/card-independent/README.md) —15PASS/3expectedRED
+  baseline, final18GREEN.18-я negative проверка нашла historical non-roadABA в
+  промежуточном кандидате, отказ сохранён и исправление перепроверено. Старые17case
+  receipts не выдаются за итог. Диагностика различает type/accent/dimensions,
+  prebinding identity/payload/refusal. Всё ещё OPEN: почему native road меняется
+  в машине и точная причина28с, compactfar→accent mapping, physical continuity.
+- [ANCS](2026-12-09-ancs-380.md): исправлена доказанная потеря первых delivery/mirror
+  milestones в прежнем резерве, добавлены epoch phase timing и first-owner age,
+  bounded late outcome. Local50Python и32JUnit PASS отдельно; invocation/fixture
+  ошибки сохранены. Transport/retry/directinstaller/радио/Helper71 прежние;
+  native133/56с задержка этим не объявляются исправленными.
+- [Network/Music](2026-12-09-network-380.md): только causal observation/provenance;
+  generation/configuration→firstONLINE, boundedDNSreason transitions, age/PID/
+  clock ambiguity последней applied queue. Local16JUnit+1production capture PASS;
+  actualZIPcase ожидает fullCI. DNS/auth/retry/PLAY/nativeMusic8 policy прежние.
+- [Version/tooling](../releases/3.8.0/release-orchestration-review.json): номера413/657,
+  previouspair379 отдельно от packagingbaseline358;33candidate/10sourcehelper tests
+  и mutation/rejection checks PASS в своих наборах. Stale negative future fixture
+  исправлена с сохранением первого failure. Migration exactbody78sources335…412→413,
+  same/reject/schema/no-mutation baselineRED/currentGREEN, historicalmethods прежние.
+  [Storage review](../backup/2026-12-09-storage-review-380.json):3existing owners,
+  other98/policies неизменны; inventory101/unit6/archivecore1PASS. Начальный skip
+  core из-за отсутствующего JSON_JAR сохранён и заменён фактическим PASS.
+  Production scopes frozen; общий source commit/tree и полный CI ещё OPEN.
+
+[Протокол380](../releases/3.8.0/README_RU.md) и
+[матрица](../releases/3.8.0/acceptance-summary.md) сохраняют отдельные
+SOURCE/local TEST/fullCI/APK/PUBLISH/FIELD. Targeted/repeated counts не суммируются.
+
+Final source checkpoint перед публикацией общего runtime: CARD author84/84scoped
+и independent18/18PASS, точные source hashes сохранены в обоих receipts;
+ANCS/network/release scopes заморожены. Не суммировать overlapping/repeated
+наборы. Full exact-source CI/APK/PUBLISH/FIELD остаются OPEN; runtime commit/tree
+пока не подставлены вместо документационного prerecord.

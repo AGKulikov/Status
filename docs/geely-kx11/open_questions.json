@@ -1522,6 +1522,14 @@
           "status": "OPEN; bounded warm recovery and cold notification evidence",
           "finding": "Warm379 READY after133 in sameuptime:56.028s wall from installer,42.346s monotonic from latest process/49.933s from firstnewprocess. No retained fresh warm notification submission. ColdREADY13.223s monotonic with6distinct accepted+Androidmirror notifications; physicalpopup/native133cause/fullBluetoothcoexistence unknown."
         }
+      ],
+      "source_observations": [
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/tasks/2026-12-09-ancs-380.md",
+          "status": "Scoped SOURCE/local50Python+32JUnit PASS separately; fullCI/APK/PUBLISH380/FIELD OPEN",
+          "finding": "Retention baselineRED/currentGREEN: preservefirstDELIVERY_READY/MIRROR_SUBMITTED in existing64milestone reserve; add fixed10phase/firstowner timing andboundedlateoutcomes. Transport/retry/soleowner/provendrain/peer/radio/Helper71/directinstaller unchanged. Does not fix native133 or establishlower56supdate latency/physicalnotification."
+        }
       ]
     },
     {
@@ -1647,6 +1655,12 @@
           "evidence": "docs/diagnostics/card-variants-379-2026-12-09/compact-native-api-evidence.json",
           "status": "ActualAPK compiled-method/declaration evidence; FIELD mapping OPEN",
           "finding": "Navigator379APK SHA14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a: ContextBalloonView.setAccent SECONDARY selects0.75; BalloonTextureImpl.create scales bitmap dimensions/Canvas before ImageProvider return. Observed source receives compact bitmap. Does not establish SECONDARY→distantmaneuver field mapping, downstreamGPUabsence orcurrentprimarybinding success."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/releases/3.8.0/card-independent/README.md",
+          "status": "Scoped SOURCE/local TEST PASS; exactruntime commit/fullCI/APK/PUBLISH380/FIELD OPEN",
+          "finding": "Road-only native structural replacement between asyncGPUrequest andcallback independently reproduces baseline379 first-proof failure. Candidate fresh-pixel verification under original owners/geometry/current route/candidate universe/time/budget:15baselinePASS/3RED to18GREEN; author84scopedPASS separately. Eighteenth historical-rebox nonroadABA blocker preserved and corrected. Native type/accent/dimensions plus prebinding identity/payload reasons now observable. Not proof of every FIELD379 gap or far/near accent mapping; no vehicle commands."
         }
       ]
     },
@@ -2364,6 +2378,13 @@
       "status": "OPEN; FIELD379 primary-card delay persists; visual cause unproven",
       "finding": "USER distinguishes compact distant hint from larger near hint, not standalone versus combined lanes. Both known factory hooks exist. Current journal has33closed HUD unavailable intervals, max28.266s; these are software states, not measured pixels. Confirmed native visual can coexist with zero current-primary bindings; selected proof identity/type/raw payload readiness are not logged. Repeated mask2 structural changes identify nextRoadName invalidation; why values change remains unknown. No new vehicle IDs or commands.",
       "scope": "FIELD379 card hypothesis and observed binding boundaries; previous evidence retained"
+    },
+    {
+      "date": "2026-12-09",
+      "scope": "380 scoped source implementation afterFIELD379; all old field evidence retained",
+      "evidence": "docs/releases/3.8.0/README_RU.md",
+      "status": "Production scopesfrozen/localTESTPASS; exactsource publication/fullCI/APK/PUBLISH/FIELD OPEN",
+      "finding": "Append causalroadcallback fix and boundedANCS/network/Music diagnostic evidence separately from unresolvednative andphysicalcauses. No vehicle ID/command changes or fieldgate closure."
     }
   ]
 }

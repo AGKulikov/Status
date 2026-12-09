@@ -19,7 +19,7 @@ final class PhoneStartupHistory {
     private final List<String> first = new ArrayList<>();
     private final ArrayDeque<String> tail = new ArrayDeque<>();
     private final ArrayDeque<String> milestones = new ArrayDeque<>();
-    private String firstReady;
+    private String firstReady, firstDeliveryReady, firstMirrorSubmitted;
     private long observed, milestoneEvictions, lastMs;
     private boolean closed, cleared;
 
@@ -43,17 +43,26 @@ final class PhoneStartupHistory {
             tail.addLast(line);
         }
         if ("session".equals(component) || "ancs-startup".equals(component)) {
-            if (firstReady == null && "ancs-startup".equals(component)
-                    && line.contains("]  [ancs-startup]  event=ROUTE_READY,")) {
+            if (firstReady == null && startupEvent(component, line, "ROUTE_READY")) {
                 firstReady = line;
-                if (milestones.size() == MILESTONE_LINES) { milestones.removeFirst(); milestoneEvictions++; }
+            } else if (firstDeliveryReady == null && startupEvent(component, line, "DELIVERY_READY")) {
+                firstDeliveryReady = line;
+            } else if (firstMirrorSubmitted == null && startupEvent(component, line, "MIRROR_SUBMITTED")) {
+                firstMirrorSubmitted = line;
             } else {
-                int rollingLimit = MILESTONE_LINES - (firstReady == null ? 0 : 1);
-                if (milestones.size() == rollingLimit) { milestones.removeFirst(); milestoneEvictions++; }
                 milestones.addLast(line);
             }
+            // All pinned proofs consume the existing milestone budget, never a new reserve.
+            int rollingLimit = MILESTONE_LINES - (firstReady == null ? 0 : 1)
+                    - (firstDeliveryReady == null ? 0 : 1) - (firstMirrorSubmitted == null ? 0 : 1);
+            while (milestones.size() > rollingLimit) { milestones.removeFirst(); milestoneEvictions++; }
         }
         return true;
+    }
+
+    private static boolean startupEvent(String component, String line, String event) {
+        return "ancs-startup".equals(component)
+                && line.contains("]  [ancs-startup]  event=" + event + ",");
     }
 
     /** The ordinary phone journal retains its existing limit; only the startup reserve is smaller. */
@@ -76,7 +85,7 @@ final class PhoneStartupHistory {
 
     void clear() {
         first.clear(); tail.clear(); milestones.clear();
-        firstReady = null;
+        firstReady = firstDeliveryReady = firstMirrorSubmitted = null;
         observed = 0; milestoneEvictions = 0; cleared = true;
         // Do not reopen an expired startup window because the user cleared the journal.
     }
@@ -86,6 +95,8 @@ final class PhoneStartupHistory {
         all.addAll(tail);
         List<String> reserved = new ArrayList<>(milestones);
         if (firstReady != null) reserved.add(firstReady);
+        if (firstDeliveryReady != null) reserved.add(firstDeliveryReady);
+        if (firstMirrorSubmitted != null) reserved.add(firstMirrorSubmitted);
         List<String> selected = PhoneJournalRecords.merge(all, reserved, MAX_LINES).lines;
         return new Snapshot(session, startedMs, lastMs, observed, milestoneEvictions, closed, cleared, selected);
     }

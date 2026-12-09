@@ -1,0 +1,52 @@
+{
+  "version": "3.8.0",
+  "scope": "Release tooling, version identities and explicit defaults compatibility only; no production behavior or private signing data in this report.",
+  "baseSource": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+  "previousReviewedPublisher": "c0d9b75862729016a8b495b4234a9ccf91bc374e",
+  "natroVersionCode": 208021413,
+  "navigatorVersionCode": 739564657,
+  "previousNatroSha256": "cb497371cc2ec660e2dd5087e901be7b669be62a7c6371e0984b0e53996a6fac",
+  "previousNavigatorSha256": "14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a",
+  "packagingBaseline358Unchanged": true,
+  "music8Unchanged": true,
+  "helper71Unchanged": true,
+  "preparationChecks": {
+    "navigationStartupCandidateTests": {
+      "tests": 33,
+      "failures": 0,
+      "errors": 0
+    },
+    "releaseSummaryMutations": {
+      "validPairAccepted": true,
+      "invalidEvidenceRejected": 29,
+      "invalidSummaryRejected": 6
+    },
+    "publicSourceVerificationHelper": {
+      "tests": 10,
+      "failures": 0,
+      "errors": 0
+    },
+    "templateNormalizedComparison": "orchestration-normalized-comparison.json",
+    "pythonSyntax": "PASS",
+    "yamlSyntax": "PASS"
+  },
+  "earlierLocalFailure": {
+    "suite": "tools.tests.test_navigation_startup_candidate",
+    "tests": 33,
+    "failures": 1,
+    "test": "test_364_separates_packaging_baseline_from_install_over_reference",
+    "reason": "Historical negative fixture used3.8.0 as unreviewed future version. New3.8.0 release legitimately adds that version. Only the negative future input changed to3.8.1; previous provenance assertions retained.",
+    "afterCorrection": "33/33PASS; no runtime behavior changed by test correction"
+  },
+  "migrationEvidence": "migration-verification.json",
+  "gates": {
+    "SOURCE": "version/tooling/migration implemented",
+    "LOCAL_TEST": "scoped checks above PASS, not additive to full CI",
+    "TEST_CI": "OPEN pending exact-source full run",
+    "APK": "OPEN",
+    "PUBLISH": "OPEN",
+    "FIELD": "OPEN; previous negative379 retained",
+    "storageInventory": "PASS:101 owners;3 reviewed frozen fingerprints; other98 and all data policies unchanged. See ../../backup/2026-12-09-storage-review-380.json. Static check does not certify runtime restore."
+  },
+  "limits": "Template comparison and synthetic rejection tests do not prove a new CI run, signed pair, public publication, physical installation, full backup restore or KX11 behavior."
+}

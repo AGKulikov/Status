@@ -258,6 +258,7 @@ final class PrimaryTurnObserver {
         boolean hadProofAtRequest;
         boolean historyBudgetFallback;
         final List<StockTurnTextures.Texture> textures;
+        List<StockTurnTextures.Texture> validationSources;
         List<StockTurnTextures.Texture> retainedSources;
         final List<RouteTurnFrame> turns;
         int conflictDifferenceMask;
@@ -274,6 +275,7 @@ final class PrimaryTurnObserver {
             this.width = width;
             this.height = height;
             this.textures = textures;
+            this.validationSources = textures;
             this.retainedSources = textures;
             this.turns = turns;
         }
@@ -331,7 +333,7 @@ final class PrimaryTurnObserver {
                                boolean allowRevision, boolean validateSources) {
         if (scene == null) return "no_scene";
         if (scene.turns.size() != currentTurns.size()) return "turn_set_changed";
-        if (validateSources && !sameSources(scene.textures, StockTurnTextures.forWindow(window), allowRevision))
+        if (validateSources && !sameSources(scene.validationSources, StockTurnTextures.forWindow(window), allowRevision))
             return allowRevision ? "source_or_association_changed" : "source_revision_changed";
         try {
             View source = mapSurface(primaryView);
@@ -380,6 +382,26 @@ final class PrimaryTurnObserver {
     private static boolean sameSource(StockTurnTextures.Texture a, StockTurnTextures.Texture b) {
         return a.source == b.source && a.combined == b.combined
                 && a.associationRevision == b.associationRevision;
+    }
+
+    // This only admits a NEW pixel trial. It never carries a binding across a
+    // road update. Old and current generations remain competing image candidates.
+    private static boolean sameCallbackSource(StockTurnTextures.Texture a, StockTurnTextures.Texture b) {
+        return sameSource(a, b) || a.source == b.source && a.combined == b.combined
+                && a.nonRoadAssociationRevision >= 0
+                && a.nonRoadAssociationRevision == b.nonRoadAssociationRevision;
+    }
+
+    private static boolean callbackOwnersCurrent(List<StockTurnTextures.Texture> before,
+                                                 List<StockTurnTextures.Texture> after) {
+        if (before.size() != after.size()) return false;
+        for (StockTurnTextures.Texture old : before) {
+            boolean present = false;
+            for (StockTurnTextures.Texture current : after)
+                if (sameCallbackSource(old, current)) { present = true; break; }
+            if (!present) return false;
+        }
+        return true;
     }
 
     private static boolean sameMatch(Trial a, Trial b) {
@@ -501,7 +523,11 @@ final class PrimaryTurnObserver {
     // untested. Identical geometry keeps every candidate inside its original crop.
     private void appendCallbackRevisions(List<Tile> tiles, ObservedScene captured) {
         List<StockTurnTextures.Texture> current = StockTurnTextures.forWindow(window);
-        if (!sameSources(captured.textures, current, true)) return;
+        if (!callbackOwnersCurrent(captured.textures, current)) {
+            captured.projectionVerified = false;
+            captured.captureChange = "source_or_nonroad_association_changed";
+            return;
+        }
         ArrayList<StockTurnTextures.Texture> variants = new ArrayList<>(current);
         for (StockTurnTextures.Texture recent : StockTurnTextures.recentForWindow(
                 window, SystemClock.elapsedRealtime()))
@@ -517,7 +543,7 @@ final class PrimaryTurnObserver {
             if (candidate.revision <= captured.requestedRevisionMax) continue;
             StockTurnTextures.Texture original = null;
             for (StockTurnTextures.Texture texture : captured.textures)
-                if (sameSource(texture, candidate)) { original = texture; break; }
+                if (sameCallbackSource(texture, candidate)) { original = texture; break; }
             if (original == null) continue;
             boolean present = false;
             for (Tile tile : tiles) for (Trial trial : tile.trials)
@@ -547,7 +573,7 @@ final class PrimaryTurnObserver {
                 for (int i = 0; i < originalCount; i++) {
                     Trial original = tile.trials.get(i);
                     if (!captured.textures.contains(original.texture)
-                            || !sameSource(original.texture, candidate)) continue;
+                            || !sameCallbackSource(original.texture, candidate)) continue;
                     Trial next = new Trial(original.turn, candidate, original.point);
                     next.precedingDx = original.precedingDx;
                     next.precedingDy = original.precedingDy;
@@ -556,9 +582,14 @@ final class PrimaryTurnObserver {
                 }
             }
         }
+        // From this point every tile includes the current road generations; any
+        // later structural mutation still invalidates the whole capture.
+        captured.validationSources = current;
+        captured.retainedSources = current;
         captured.callbackTrials = addedTrials;
         captured.trialCount += addedTrials;
-        if (addedTrials > 0) captured.callbackRevisionStatus = "appended";
+        if (addedTrials > 0) captured.callbackRevisionStatus =
+                sameSources(captured.textures, current, true) ? "appended" : "road_generation_appended";
     }
 
     // Adjacent candidates share a readback. Distant turns use separate small reads, and
@@ -737,7 +768,9 @@ final class PrimaryTurnObserver {
             nativeRequests++;
             PixelCopy.request(surface, crop, copy, status -> {
                 if (generation == ticket) {
-                    String change = sceneChange(captured, true, true, true);
+                    // Source revisions are frozen once at the first callback below. Camera,
+                    // route, surface and all later-tile source checks remain immediate.
+                    String change = sceneChange(captured, true, true, index != 0);
                     if (!change.equals("none")) captured.captureChange = change;
                     captured.projectionVerified &= change.equals("none");
                     captured.revisionsChanged |= !sameSources(captured.textures, StockTurnTextures.forWindow(window), false);
@@ -911,6 +944,17 @@ final class PrimaryTurnObserver {
         boolean captureCurrent = captured.projectionVerified && change.equals("none");
         captured.revisionsChanged |= !sameSources(captured.textures, StockTurnTextures.forWindow(window), false);
         if (captured.equivalentOwners && captured.revisionsChanged) hit = null;
+        if (hit != null) {
+            boolean currentAssociation = false;
+            for (StockTurnTextures.Texture current : captured.validationSources)
+                if (sameSource(hit.texture, current)) { currentAssociation = true; break; }
+            // A request-time bitmap still on the GPU cannot bind the replacement
+            // road command, even if it is a perfect match at the same route point.
+            if (!currentAssociation) {
+                hit = null;
+                if (captured.captureChange.equals("none")) captured.captureChange = "old_road_generation_pixels";
+            }
+        }
         if (captureCurrent && !captured.failed && !captured.ambiguous
                 && SystemClock.elapsedRealtime() - at <= CAPTURE_MS) {
             // Texture revisions do not invalidate independently checked camera geometry.
@@ -933,7 +977,7 @@ final class PrimaryTurnObserver {
             scene = captured;
             if (latest == null) transition("shown; revision=" + hit.texture.revision);
             latest = captured.equivalentOwners
-                    ? new PrimaryTurnSample(hit.turn, captured.proofGroup, at, epoch, captured.textures)
+                    ? new PrimaryTurnSample(hit.turn, captured.proofGroup, at, epoch, captured.validationSources)
                     : new PrimaryTurnSample(hit.turn, hit.texture, at, epoch);
             consecutiveMisses = 0;
         } else if (latest != null && captureCurrent && !captured.failed && !captured.ambiguous && !captured.incomplete
@@ -1004,6 +1048,9 @@ final class PrimaryTurnObserver {
                 + "; callback_geometry_unknown_samples=" + proofCallbackGeometry
                 + "; callback_budget_unknown_samples=" + proofCallbackBudget
                 + "; callback_later_revision_samples=" + proofCallbackLate
+                + "; candidate_kind=" + (hit == null ? "none" : hit.texture.combined ? "combined" : "standalone")
+                + "; candidate_size=" + (hit == null ? "0x0" : hit.texture.bitmap.getWidth() + "x" + hit.texture.bitmap.getHeight())
+                + "; candidate_payload_ready=" + (hit != null && !hit.texture.card.isEmpty())
                 + "; first_acquisition=" + !captured.hadProofAtRequest
                 + "; capture_scene_change=" + captured.captureChange
                 + "; match_work=" + (captured.work == null ? 0 : captured.work.used())

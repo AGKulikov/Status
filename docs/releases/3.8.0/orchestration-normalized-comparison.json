@@ -1,0 +1,121 @@
+{
+  "baseRuntime": "2e3fa29e38924bcfab434135d87958f9be10fa51",
+  "previousReviewedPublisher": "c0d9b75862729016a8b495b4234a9ccf91bc374e",
+  "oldTemplatesUnmodified": true,
+  "allowedChanges": "Version/identity/previous-pair pins, release paths and names; historical public target table only gains3.8.0. No permissions/actions/source/CI/signing validation relaxed.",
+  "files": [
+    {
+      "path": "tools/release380/README.md",
+      "previousPath": "tools/release379/README.md",
+      "previousSha256": "e6b209ad580680f5ccb15e35c41ff1bf50f5f67bd475214cfc2e66569eb45246",
+      "sha256": "3adc19a9af71875739b81413c6324f8ad86126d371a3c2cc66ddf363ac393381",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/independent_apk_review.py",
+      "previousPath": "tools/release379/independent_apk_review.py",
+      "previousSha256": "5a4a3f7338bf1a66d8cbe4a40878cd241973a42b92b71baf1df5881235ae7ac5",
+      "sha256": "68cdd2a47a2154d0384deb7ea7b6a1ba82a4d5aa0618a034544107542f8d814a",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/inputs.json",
+      "previousPath": "tools/release379/inputs.json",
+      "previousSha256": "49954a7ea5f2a9be86cfaad557da6822be842b33b2dea8eb5cfea431488c0b9e",
+      "sha256": "45c350e2d995a742036c4746572bc90ec57eca2f63350b6e3b0df97512d5a733",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/prepare_orchestration.py",
+      "previousPath": "tools/release379/prepare_orchestration.py",
+      "previousSha256": "30e07d99422c16885db026ecfbc3ffc434480f8e42c5135fb0670f2fd8075d4a",
+      "sha256": "5e5221f4d4f24be4ebf2140e1bab10c509307b22058bd17819fdb2b1c11a0856",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/sign_release.py",
+      "previousPath": "tools/release379/sign_release.py",
+      "previousSha256": "262baaa2d3b3ce9a2cb6a75830958996e4db27e8cfc4a85c350610898568e4ea",
+      "sha256": "84d5a2f422f13f5e66ac788f88d4111a9d72d4eb0f72a0cca999724ba6f29afc",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/template/.github/scripts/read_back_public_351.py",
+      "previousPath": "tools/release379/template/.github/scripts/read_back_public_351.py",
+      "previousSha256": "ca37f6e86c809d81a45451f160985bb3c8917a980bd2ba934995850eb48913d2",
+      "sha256": "70afbaeeca7ad54c6f4582132b306ad58df96accafb79ba08d392c22863c5c0d",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/template/.github/scripts/test_release_summary_380.py",
+      "previousPath": "tools/release379/template/.github/scripts/test_release_summary_379.py",
+      "previousSha256": "ee1c61dc8d1ce51ced3f512bce43ec3f48553fa604793f5205c5679e18bbdfed",
+      "sha256": "33c0d29fdec3f11365bd9ddc52afee0d6b818078774ece67281270d60bce9fc6",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/template/.github/scripts/verify_release_summary_380.py",
+      "previousPath": "tools/release379/template/.github/scripts/verify_release_summary_379.py",
+      "previousSha256": "2249c1de93355b51696ac2dd0ca49d9dd9c7c26fdda69bb45dff89eee8f92d90",
+      "sha256": "34c0c464cd57984e53971d116e2155de8dee974ce141a846cc86bd7377a0dabc",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/template/.github/workflows/build-natro-3.8.0.yml",
+      "previousPath": "tools/release379/template/.github/workflows/build-natro-3.7.9.yml",
+      "previousSha256": "bd225a20b3dfbe45429967b6e782892b3e47f6e7bd9dbb8ac576c11c88ba79c6",
+      "sha256": "c43f12102ca49bf6d7fe7399a32bf0d9d2ff0553de881a7f3be13710f7f51aad",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/template/.github/workflows/publish-natro-3.8.0.yml",
+      "previousPath": "tools/release379/template/.github/workflows/publish-natro-3.7.9.yml",
+      "previousSha256": "419c9201317e5b39861a141f9e0e399e170c67032f01b4a62701e1081dc08b2f",
+      "sha256": "1863524dbdb244cee580c6b6ca2f69d91f05f5d3cf28b612e1aea5b3ee41813c",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/verification/check_public_source.py",
+      "previousPath": "tools/release379/verification/check_public_source.py",
+      "previousSha256": "cf28a69e1cbcc6b09989054ac904db1cfa234efa611d42815615831cadc8cd8c",
+      "sha256": "ad80652371a9afeb573961c0ec049d210305a805770f43f449ff6cceb0697a6e",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/verification/download_public_source.py",
+      "previousPath": "tools/release379/verification/download_public_source.py",
+      "previousSha256": "2f504afc2d77bb2ad236c5d8bc92c52b6899dc1fb72291b764a201ba47280dac",
+      "sha256": "8f512d348fc02a9132f30bff3571d0517b895286fe0a875e73e66ce0b833d97d",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/verification/recount_ci_tests.py",
+      "previousPath": "tools/release379/verification/recount_ci_tests.py",
+      "previousSha256": "becb31d4f5e3793ba0c88d589cc5f814dd4a7544146c45ba68d2d1e761d75293",
+      "sha256": "c90098ad552d55984daee482ee01140912b6ced136f28e9fab3efb72590e0035",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/verification/test_check_public_source.py",
+      "previousPath": "tools/release379/verification/test_check_public_source.py",
+      "previousSha256": "7cc817a1b5d66799cc2fd74248a4387874176422c3663d4c77f0344122a69a03",
+      "sha256": "7a55bf024ace6ae56e477dc2101b292721717342e9ec8a7720a3d440f76a8232",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/verification/verify_ci_archives.py",
+      "previousPath": "tools/release379/verification/verify_ci_archives.py",
+      "previousSha256": "c53b652d0575e9011de0b9927afe43bca9adae962b2e06ddc9c02df9c840cb05",
+      "sha256": "9080358962f9a66db497ea286cbd397412fecb3fb4e9eaee358580cee3b25f05",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release380/verification/verify_publisher_archives.py",
+      "previousPath": "tools/release379/verification/verify_publisher_archives.py",
+      "previousSha256": "acff9e24e7c8a99d453ddacd6c861281a4fa49f795c55e7905927a3a5a07d1e8",
+      "sha256": "603c95ba7f478b491eaa10736a492423996e1dedd1d9838949f823a880d98491",
+      "normalizedEqual": true
+    }
+  ],
+  "pass": true
+}

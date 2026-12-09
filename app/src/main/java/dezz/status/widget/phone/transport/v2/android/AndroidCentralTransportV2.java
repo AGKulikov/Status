@@ -33,6 +33,7 @@ import dezz.status.widget.phone.transport.AncsProtocol;
 import dezz.status.widget.phone.PhoneConnectorPolicy;
 import dezz.status.widget.phone.transport.v2.AncsDeliveryTraceV2;
 import dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2;
+import dezz.status.widget.phone.transport.v2.AncsRouteTimingV2;
 import dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2;
 import dezz.status.widget.phone.transport.v2.AncsDiagnosticRateLimitV2;
 import dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2;
@@ -827,18 +828,23 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         applySelectedPhonePresenceIfPossible();
     }
 
-    private static void journalTransition(
+    private final AncsRouteTimingV2 routeTiming = new AncsRouteTimingV2();
+
+    private void journalTransition(
             AndroidCentralRoute.Phase previous,
             BleRouteTransition<AndroidCentralRoute.State> transition) {
-        StringBuilder effects = new StringBuilder();
-        for (BleRouteEffect effect : transition.effects) {
-            if (effects.length() > 0) effects.append(',');
-            effects.append(effect.type);
-            if (effect.delayMillis > 0) effects.append('@').append(effect.delayMillis).append("ms");
-        }
-        AndroidCentralRoute.State next = transition.state;
-        PhoneConnectionJournal.append("route-a-step",
-                "epoch=" + next.epoch + ", acquisition=" + next.acquisitionMode
+        try {
+            StringBuilder effects = new StringBuilder();
+            for (BleRouteEffect effect : transition.effects) {
+                if (effects.length() > 0) effects.append(',');
+                effects.append(effect.type);
+                if (effect.delayMillis > 0) effects.append('@').append(effect.delayMillis).append("ms");
+            }
+            AndroidCentralRoute.State next = transition.state;
+            long now = SystemClock.elapsedRealtime();
+            routeTiming.observe(next.epoch, next.phase, now);
+            PhoneConnectionJournal.append("route-a-step",
+                    "epoch=" + next.epoch + ", acquisition=" + next.acquisitionMode
                         + ", phase=" + String.valueOf(previous) + "→" + next.phase
                         + ", recovery=" + recoveryState(next.phase)
                         + ", owner=" + next.activeOwnerId
@@ -846,7 +852,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                 ? 0L : next.expected.operationId)
                         + ", failures=" + next.consecutiveFailures
                         + ", effects=" + (effects.length() == 0 ? "none" : effects)
-                        + ", detail=" + next.detail);
+                        + ", detail=" + next.detail + ", " + routeTiming.snapshot(now));
+            if (next.phase == AndroidCentralRoute.Phase.READY && previous != next.phase)
+                traceLifecycle("route_ready", "ready_is_not_notification_submission=true");
+        } catch (RuntimeException unavailable) {
+            diagnosticSinkFailures.incrementAndGet();
+        }
     }
 
     /** Retains a pre-start Classic hint until the sole public wrapper can consume it. */
@@ -3316,7 +3327,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     +", scan="+scanRunning+", frozen="+ingressFrozen
                     +", drain_retained="+processGateDrainRetained
                     +", deferred_stop="+(deferredStopTerminalEpoch!=null)
-                    +", "+connectionRecoverySnapshot(now)+", "+detail);
+                    +", "+connectionRecoverySnapshot(now)+", "+routeTiming.snapshot(now)+", "+detail);
         } catch (Throwable ignored) {
             diagnosticSinkFailures.incrementAndGet();
         }

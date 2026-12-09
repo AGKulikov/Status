@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "source_scope": "8 production files; bounded passive diagnostics and existing startup retention only",
+  "base_runtime": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "baseline_retention": "RED first delivery READY lost; same current replay GREEN",
+  "python_scoped": {
+    "tests": 50,
+    "failures": 0,
+    "errors": 0,
+    "receipt": "scoped-python-green.txt"
+  },
+  "junit_scoped": {
+    "tests": 32,
+    "failures": 0,
+    "receipt": "scoped-junit-green.txt"
+  },
+  "preserved_failed_attempts": [
+    "scoped-python-invocation-error.txt",
+    "scoped-python-fixture-missing-timing.txt"
+  ],
+  "transport_policy": "unchanged; native 133 cause and KX11 latency unresolved",
+  "field": "OPEN GATE-061/GATE-096; no physical notification pixel proof",
+  "source_sha256": {
+    "app/src/main/java/dezz/status/widget/phone/AncsStartupTrace.java": "a398f2ad06897c04e86f3c2c17a981bb1e48199588dad5638a96490bcf1e41f8",
+    "app/src/main/java/dezz/status/widget/phone/AncsStartupDiagnostics.java": "49df882f4cda5868568a6bc1dc22301a0b8ade0117fcefc775bfac6271041912",
+    "app/src/main/java/dezz/status/widget/phone/PhoneStartupHistory.java": "e3170b45a88792981611db75fe6ffc9237107bed57b77953bfbf6f6a1e028e38",
+    "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java": "47437b101c9147a147ee932c58ff52bce6746216124d8bc7db52b317996b04bc",
+    "app/src/main/java/dezz/status/widget/phone/PhoneConnectorController.java": "5564c0a0b3da05aa485da9a29e3e38679c98a97e6e0f03aa98c71f942b6aec4d",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2.java": "3ba0d718c487e6694df9661748c8404816f79f6cb0ef0c3d91ee046c98110d6a",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/AncsRouteTimingV2.java": "b72bb2a851e74b4beefa03dd7bbe3989d9feee8f1b53d6099f52667a1f242b86",
+    "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": "c2a3b04e4d0b3bf7f157ae473c3edc7274099460639ee588f1827dd5646a1a4f",
+    "app/src/test/java/dezz/status/widget/phone/AncsStartupTraceTest.java": "e1c69442b2500d5ed14a4dfc44fa5820dc741cd656809c846fd66fd46f0a7b47",
+    "app/src/test/java/dezz/status/widget/phone/PhoneStartupHistoryTest.java": "e388c6829b512414963f606791ae517413a5feeeaae278430daa16820f28ffac",
+    "app/src/test/java/dezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2Test.java": "08a5f75e2f00648ae88fc898882df7fb411f706b6b8a266edb069b8f24ff63df",
+    "tools/tests/test_ancs_outcome_retention.py": "51e38093cb67886e04f054a14cabbc763eba28f1b91aa2b7a7225e085bf436fb",
+    "tools/tests/test_ancs_retirement_recovery.py": "4379805b85ac6d7991e4398a0f9851f935e7aa32eb837d24e82af91f6946000b"
+  }
+}

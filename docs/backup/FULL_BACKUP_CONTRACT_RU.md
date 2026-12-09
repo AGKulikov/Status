@@ -1615,3 +1615,41 @@ adapters нет. После hash freeze обновлены ровно2fingerprin
 Inventory unit6 и actual archive/restore-interruption core1 PASS без skips.
 Это scoped SOURCE/local TEST; полный Android CI, physical archive/restore и
 power-loss наKX11 остаются OPEN. Static101owners не доказывает runtime полноту.
+
+### 09.12.2026 — кандидат 3.8.0: совместимость defaults и bounded diagnostics
+
+Рассмотрены окончательные diff трёх существующих storage owners относительно
+2e3fa29: `BackupDefaultsMigration`, `PhoneConnectionJournal` и
+`AndroidCentralTransportV2`. Migration расширяет только ceiling 412→413;
+validation до записи staged XML, explicit/unknown поверх old effective defaults,
+типы, схемы и прежние миграции сохранены. Новый отдельный тест проверяет 78
+версий 335…412→413, same413 без создания absent XML, reject334/414 и schema
+mismatch без изменения исходных байтов. Historical test methods byte-identical;
+точное тело нового Android test в portable replay: baseline RED/current GREEN.
+
+Телефонный журнал добавляет только RAM-summary process observations, который
+очищается существующим clear. В прежних 64 milestone-строках startup history
+закрепляются первый DELIVERY_READY и первый успешный Android mirror submission;
+лимиты 4 sessions / 120 seconds / 256 lines / 768 chars, файлы, writer checkpoints
+и async clear не меняются. Успешный submission не означает видимость пикселей,
+process observations не объявляются текущей готовностью после disconnect.
+Transport добавляет RAM phase timing и first owner call age без изменения BLE
+reducer, admission, retries или сохранения живой сессии. Новые monitor-локи не
+вызывают внешние sinks под своим lock; TRACE.record освобождает monitor до append.
+
+Отдельно рассмотрены изменения SprutHub и Music provenance: ограниченные RAM
+счётчики/времена/PID metadata идут в существующие журналы и manifest. Новых
+hostname, network identity, токенов, URL, музыкальных названий или payload нет;
+историческое logcat-наблюдение не считается текущим процессом/воспроизведением.
+Причины DNS recovery сохраняют те же route predicates и budget; новых persistent
+keys/defaults/schema/roots/resources/adapters и storage owners нет. Новые helpers
+не владеют хранилищем. Восстановление диагностической истории не активирует
+старые соединения, очереди, trust или launcher-navigation runtime state.
+
+После freeze и проверки точных source hashes обновлены ровно три fingerprint;
+остальные 98 owners и все storage policies сохранены. Метаданные scope/baseline
+инвентаря приведены к этому review. [Review и hashes](2026-12-09-storage-review-380.json).
+Inventory unit6 и actual archive/restore-interruption core1 проверяются отдельно;
+результаты записаны в review. Static 101 owners не доказывает runtime полноту.
+Полный Android CI, physical archive/restore и power-loss на KX11 остаются
+отдельными gates; локальный portable replay их не закрывает.

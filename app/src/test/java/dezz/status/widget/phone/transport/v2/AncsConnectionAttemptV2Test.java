@@ -59,6 +59,9 @@ public final class AncsConnectionAttemptV2Test {
         assertFalse(attempt.expired(token(3), 27_999, 8_000));
         assertTrue(attempt.expired(token(3), 28_000, 8_000));
         assertTrue(attempt.snapshot(20_020).contains("reassert_calls=1"));
+        assertTrue(attempt.snapshot(20_020).contains("owner_first_call_elapsed_ms=10000"));
+        assertTrue(attempt.snapshot(20_020).contains("owner_first_call_age_ms=10020"));
+        assertTrue(attempt.snapshot(20_020).contains("attempt_age_ms=20"));
     }
 
     @Test public void olderReceiptCannotBeAttributedToNewAttemptByHandlingTime() {

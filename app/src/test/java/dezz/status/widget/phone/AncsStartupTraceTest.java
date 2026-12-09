@@ -5,6 +5,23 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class AncsStartupTraceTest {
+    @Test public void lateMirrorOutcomeIsRetainedWithoutReopeningStartupLogging() {
+        AncsStartupTrace trace = new AncsStartupTrace();
+        trace.startAt(100L);
+        trace.record(AncsStartupTrace.Event.ROUTE_READY, 120_101L, -1L, 0L, 2L);
+        assertNull(trace.record(AncsStartupTrace.Event.DELIVERY_READY, 120_111L, -1L, 0L, 2L));
+        for (int i = 0; i < 10_000; i++) assertNull(trace.record(
+                AncsStartupTrace.Event.MIRROR_SUBMITTED, 120_121L + i, -1L, 0L, 2L));
+        String state = trace.outcomeState(130_121L);
+        assertTrue(state.contains("first_delivery_ready_after_process_ms=120011"));
+        assertTrue(state.contains("last_mirror_submission_age_ms=1"));
+        assertTrue(state.contains("mirror_submission_observations=10000"));
+        assertTrue(state.contains("unique_notifications=unknown"));
+        trace.clearOutcomes();
+        assertTrue(trace.outcomeState(130_121L).contains("last_mirror_submission_age_ms=-1"));
+        assertNull(trace.record(AncsStartupTrace.Event.MIRROR_SUBMITTED, 130_131L, -1L, 0L, 2L));
+    }
+
     @Test public void delayedSinkAdmissionStillUsesApplicationEntryTime() {
         AncsStartupTrace trace = new AncsStartupTrace();
         trace.startAt(100L);
