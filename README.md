@@ -5,6 +5,42 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 
 ## Текущий выпуск
 
+**3.7.9 от09.12.2026**, Natro и Navigator30.3.0 Natro3.7.9.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.9) ·
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.9) ·
+[Протокол](docs/releases/3.7.9/README_RU.md).
+
+Исправлена подтверждённая гонка native revision между GPU request и callback:
+callback variants учитываются в прежнем bounded capture, исходные owner/route/
+freshness/geometry/ABA/pixel guards и качество карты сохранены. Main IPC broadcast
+перенесён на bounded worker с немедленной RAM clear и сохранением нового состояния
+после reconnect. Backup явно поддерживает335…411→412. Direct Android installer,
+ANCS/Sprut logic и Music8/Helper71/HUD Speed Bridge прежние. Обновляются оба APK
+поверх существующих приложений; удалять приложения/данные не требуется.
+
+09.12.2026 опубликован stable/latest **Natro/Navigator3.7.9**, release474749367/tag
+`natro-v3.7.9`,09:03:36МСК. Runtime51de68d4/tree81a77c45; полный
+CI48238167539:2874Android/536XML+578Python,0failures/errors/skips.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair
+и32actual native API declarations PASS. Publisher48240371532 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater readback53Natro/25Navigator
+и every-path/blob/mode source5386files/623dirs/47exec/123489639blob bytes PASS.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge прежние.
+
+[CI](https://github.com/AGKulikov/Status/actions/runs/48238167539),
+[independent APK](docs/releases/3.7.9/independent-apk-verification.json),
+[publication](docs/releases/3.7.9/publication-verification.json),
+[anonymous public readback](docs/releases/3.7.9/independent-public-channel-verification.json),
+[source inventory](docs/releases/3.7.9/source-publication-verification.json).
+
+Отрицательный FIELD3.7.8 ниже сохранён. Устранение всех прежних пропаданий/ANR/
+native133 и отсутствие CPU/GC/frame-pacing регрессии наKX11 не заявлены. Нужны
+физическая проверка HUD+приборки/карты/30мин, update безreboot/новое уведомление/
+штатный Bluetooth и fullrestore/powerloss. Метаданные install-over не заменяют
+проверку физической установки и сохранности данных.
+
+## Предыдущий выпуск —3.7.8
+
 **3.7.8 от 08.12.2026**, Natro и Navigator 30.3.0 Natro 3.7.8.
 [Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.7.8) ·
 [Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.7.8) ·
@@ -62,10 +98,10 @@ SOURCE/TEST/APK/PUBLISH PASS; физическая приёмка FIELD откр
 
 ## Рабочая ветка и история
 
-`release/natro-3.7.9` — [текущий кандидат](docs/tasks/2026-12-09-improvements-379.md):
-исправление CARD GPU-advance race и main IPC после нового FIELD. Scoped SOURCE
-review/local TEST PASS, включая независимый CARD17/17 и backup/main IPC/tooling.
-Full CI/APK/PUBLISH/FIELD379 OPEN. Опубликованная пара378 выше остаётся текущей.
+`release/natro-3.7.9` — текущая рабочая ветка; [состав379](docs/tasks/2026-12-09-improvements-379.md)
+и [closeout](docs/tasks/2026-12-09-release-closeout-379.md). Runtime frozen51de68d4;
+документационные commits после него не меняют проверенные APK/tag/source archive.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD остаётся отдельным.
 
 Предыдущая `release/natro-3.7.8`; [состав работы](docs/tasks/2026-12-08-improvements-378.md),
 [checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-378.md).

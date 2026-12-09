@@ -1,0 +1,77 @@
+{
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "ciRunId": "48238167539",
+  "package": "ru.yandex.yandexnavi",
+  "versionName": "30.3.0 Natro 3.7.9",
+  "versionCode": 739564656,
+  "previousVersionName": "30.3.0 Natro 3.7.8",
+  "previousVersionCode": 739564655,
+  "previousSha256": "91caa8cead82448b71a9ebc8f0f09880b98aa40ea38a8b63745b5c774a54e530",
+  "pairVersion": "3.7.9",
+  "startupDiagnosticsRequireNavigatorVersion": "30.3.0 Natro 3.7.9",
+  "packagingBaseline": {
+    "versionName": "30.3.0 Natro 3.5.8",
+    "versionCode": 739564639,
+    "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+  },
+  "changedPayload": [
+    "AndroidManifest.xml",
+    "classes19.dex",
+    "classes4.dex",
+    "classes8.dex",
+    "classes15.dex"
+  ],
+  "changedEntryHashes": {
+    "AndroidManifest.xml": "4a064d7436628dde37fff92278e77f3f1b28a8c6e669a5c561d583711c3d0239",
+    "classes19.dex": "d6d20dff66e297eda5f4d928c041236d86d28e41239729f247d1e6c1b273cc00",
+    "classes4.dex": "2aa2732f2ee9e4136c7e5ed9f362720af413238fb66fb9dc599614cd63b1d624",
+    "classes8.dex": "afb6338af1600dd67a7a56ca638b74f6dd7de59ff5517c6f7f4ae76204f0e798",
+    "classes15.dex": "5522d16cb37198c99ea7e62efc502619da46c34577a2d15042c504265c655b64"
+  },
+  "unchangedPayloadEntries": 17222,
+  "ciBridgeSha256": "d6d20dff66e297eda5f4d928c041236d86d28e41239729f247d1e6c1b273cc00",
+  "manifestSemanticsOnlyVersionAndFactoryChanged": true,
+  "manifestSemanticChanges": [
+    "manifest.android:versionCode",
+    "manifest.android:versionName",
+    "application.android:appComponentFactory"
+  ],
+  "providersComponentsPermissionsUnchanged": true,
+  "startupFactory": "ru.natro.navigation.NavigatorDiagnosticComponentFactory",
+  "startupFactorySuperclass": "androidx.core.app.CoreComponentFactory",
+  "bridgeHasNoAndroidXDefinitions": true,
+  "nativeStartupBoundary": {
+    "schema": 1,
+    "api": 28,
+    "firstMainThreadInvocationOnly": true,
+    "timingScope": "inclusive; intervals may overlap; do not sum",
+    "originalExceptionIdentityPreserved": true,
+    "nativeMethodArgumentsLogged": false,
+    "lanes": {
+      "classes4.dex": {
+        "baselineSha256": "68f78d368c8051dc69cf689a3e4703c0c421740c29ca44af292e72243684216c",
+        "patchedSha256": "2aa2732f2ee9e4136c7e5ed9f362720af413238fb66fb9dc599614cd63b1d624",
+        "wrappedMethods": 1,
+        "failOpenCallbacks": 3,
+        "canonicalOriginalRestorationVerified": true
+      },
+      "classes8.dex": {
+        "baselineSha256": "d8212ed318b43e9381e14efcd64d5cfd14d8865607f29c35ca94d8cd8eb0eadc",
+        "patchedSha256": "afb6338af1600dd67a7a56ca638b74f6dd7de59ff5517c6f7f4ae76204f0e798",
+        "wrappedMethods": 1,
+        "failOpenCallbacks": 3,
+        "canonicalOriginalRestorationVerified": true
+      },
+      "classes15.dex": {
+        "baselineSha256": "aac286e3fe694ad9fb4144b6736bb5ca9a22f26d138dcbb0f2385dd19fa81388",
+        "patchedSha256": "5522d16cb37198c99ea7e62efc502619da46c34577a2d15042c504265c655b64",
+        "wrappedMethods": 1,
+        "failOpenCallbacks": 3,
+        "canonicalOriginalRestorationVerified": true
+      }
+    }
+  },
+  "unsignedFile": "Navigator-30.3.0-Natro-3.7.9-unsigned.apk",
+  "unsignedSha256": "34f10ff18eb7c1d849b6fdf480fbc654ea7f96a78a04b88caf891572cc070aee"
+}

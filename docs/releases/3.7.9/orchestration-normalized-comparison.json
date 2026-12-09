@@ -1,0 +1,131 @@
+{
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "baselineOrchestration": "7e9bcf9af86cbd8797736578ba0725c257b399b0",
+  "reviewType": "independent read-only release orchestration comparison",
+  "mapping": {
+    "3.7.8": "3.7.9",
+    "3.7.7": "3.7.8",
+    "208021411": "208021412",
+    "208021410": "208021411",
+    "739564655": "739564656",
+    "739564654": "739564655",
+    "release378": "release379",
+    "_378": "_379",
+    "restores377AndOlderDefaultsOn378WithoutMutatingRejectedSnapshots": "restores378AndOlderDefaultsOn379WithoutMutatingRejectedSnapshots",
+    "09f4e5ebbaed9468b585f1b4a03104080927fd6b29bfab78da38d71478ec9464": "f8234af3599a25468f5037fc4c05e58ee80a5c4ed2cf3740a27ff7a45c3b9d1d",
+    "0bdfeb1400f7b56242dcd6c8f72698084e9cc864343eb69604aacb4306aa0282": "91caa8cead82448b71a9ebc8f0f09880b98aa40ea38a8b63745b5c774a54e530",
+    "6b4aab5486dab0f6eba5677c1f86f08a78891fcf": "7e9bcf9af86cbd8797736578ba0725c257b399b0",
+    "natro378": "natro379",
+    "summary378": "summary379",
+    "public378": "public379"
+  },
+  "files": [
+    {
+      "path": "independent_apk_review.py",
+      "baseline": "tools/release378/independent_apk_review.py",
+      "sha256": "5a4a3f7338bf1a66d8cbe4a40878cd241973a42b92b71baf1df5881235ae7ac5",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "inputs.json",
+      "baseline": "tools/release378/inputs.json",
+      "sha256": "49954a7ea5f2a9be86cfaad557da6822be842b33b2dea8eb5cfea431488c0b9e",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "prepare_orchestration.py",
+      "baseline": "tools/release378/prepare_orchestration.py",
+      "sha256": "30e07d99422c16885db026ecfbc3ffc434480f8e42c5135fb0670f2fd8075d4a",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "sign_release.py",
+      "baseline": "tools/release378/sign_release.py",
+      "sha256": "262baaa2d3b3ce9a2cb6a75830958996e4db27e8cfc4a85c350610898568e4ea",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "template/.github/scripts/read_back_public_351.py",
+      "baseline": ".github/scripts/read_back_public_351.py",
+      "sha256": "ca37f6e86c809d81a45451f160985bb3c8917a980bd2ba934995850eb48913d2",
+      "normalization": "single appended version mapping",
+      "matches": true
+    },
+    {
+      "path": "template/.github/scripts/test_release_summary_379.py",
+      "baseline": ".github/scripts/test_release_summary_378.py",
+      "sha256": "ee1c61dc8d1ce51ced3f512bce43ec3f48553fa604793f5205c5679e18bbdfed",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "template/.github/scripts/verify_release_summary_379.py",
+      "baseline": ".github/scripts/verify_release_summary_378.py",
+      "sha256": "2249c1de93355b51696ac2dd0ca49d9dd9c7c26fdda69bb45dff89eee8f92d90",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "template/.github/workflows/build-natro-3.7.9.yml",
+      "baseline": ".github/workflows/build-natro-3.7.8.yml",
+      "sha256": "bd225a20b3dfbe45429967b6e782892b3e47f6e7bd9dbb8ac576c11c88ba79c6",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "template/.github/workflows/publish-natro-3.7.9.yml",
+      "baseline": ".github/workflows/publish-natro-3.7.8.yml",
+      "sha256": "419c9201317e5b39861a141f9e0e399e170c67032f01b4a62701e1081dc08b2f",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "verification/check_public_source.py",
+      "baseline": "tools/release378/verification/check_public_source.py",
+      "sha256": "cf28a69e1cbcc6b09989054ac904db1cfa234efa611d42815615831cadc8cd8c",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "verification/download_public_source.py",
+      "baseline": "tools/release378/verification/download_public_source.py",
+      "sha256": "2f504afc2d77bb2ad236c5d8bc92c52b6899dc1fb72291b764a201ba47280dac",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "verification/recount_ci_tests.py",
+      "baseline": "tools/release378/verification/recount_ci_tests.py",
+      "sha256": "becb31d4f5e3793ba0c88d589cc5f814dd4a7544146c45ba68d2d1e761d75293",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "verification/test_check_public_source.py",
+      "baseline": "tools/release378/verification/test_check_public_source.py",
+      "sha256": "7cc817a1b5d66799cc2fd74248a4387874176422c3663d4c77f0344122a69a03",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "verification/verify_ci_archives.py",
+      "baseline": "tools/release378/verification/verify_ci_archives.py",
+      "sha256": "c53b652d0575e9011de0b9927afe43bca9adae962b2e06ddc9c02df9c840cb05",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    },
+    {
+      "path": "verification/verify_publisher_archives.py",
+      "baseline": "tools/release378/verification/verify_publisher_archives.py",
+      "sha256": "acff9e24e7c8a99d453ddacd6c861281a4fa49f795c55e7905927a3a5a07d1e8",
+      "normalization": "simultaneous version/code/previous-pin transformation",
+      "matches": true
+    }
+  ],
+  "allMatched": true
+}

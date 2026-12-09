@@ -1,5 +1,20 @@
 # Действующие уточнения требований Natro
 
+Редакция09.12.2026. 09.12.2026 опубликован stable/latest **Natro/Navigator3.7.9**, release474749367/tag
+`natro-v3.7.9`,09:03:36МСК. Runtime51de68d4/tree81a77c45; полный
+CI48238167539:2874Android/536XML+578Python,0failures/errors/skips.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair
+и32actual native API declarations PASS. Publisher48240371532 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater readback53Natro/25Navigator
+и every-path/blob/mode source5386files/623dirs/47exec/123489639blob bytes PASS.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge прежние.
+
+[Протокол](releases/3.7.9/README_RU.md),
+[closeout](tasks/2026-12-09-release-closeout-379.md),
+[матрица](releases/3.7.9/acceptance-summary.md);449canonical rows.
+
+## История текущей карты до выпуска379
+
 Редакция 09.12.2026. Опубликованы Natro/Navigator3.7.8; Music8/Helper71 прежние.
 Runtime `4ade5d32623fc1b84a29fef648db3aa62695f81d`, tree
 `ab36e63eda08855a5eae5e7c302a996267743358`. SOURCE/TEST/APK PASS:
@@ -13,17 +28,19 @@ APK/updater readback](releases/3.7.8/independent-public-channel-verification.jso
 SOURCE/TEST/APK/PUBLISH PASS. [Протокол](releases/3.7.8/README_RU.md),
 [closeout](tasks/2026-12-08-release-closeout-378.md);449canonical rows. FIELD открыт.
 
-## Текущая работа — кандидат3.7.9
+## Этап подготовки — кандидат3.7.9 (до публикации)
 
 USER поручил исправить весь новый разбор. [Prerecord379](tasks/2026-12-09-improvements-379.md),
 ветка release/natro-3.7.9 от09fde454. Scope: причинное исправление CARD first-proof/
 revision/handoff и main IPC clear/onUnbind; bounded диагностика, прежние guards.
 ANCS/Sprut logic не расширяется без доказанного дефекта. План412/656 и explicit
-backup378→379; Music8/Helper71 прежние. Scoped SOURCE/local TEST PASS; full
-CI/APK/PUBLISH/FIELD OPEN. CARD GPU-advance race подтверждён production replay:
+backup378→379; Music8/Helper71 прежние. Exact SOURCE51de68d4/tree81a77c45 и полный
+CI48238167539 PASS:2874Android/536XML+578Python,0failures/errors/skips; независимый
+recount/3archives PASS, migration testcase исполнен. [Продолжение выпуска](tasks/2026-12-09-release-closeout-379.md).
+На этой стадии independent signedAPK review PASS; PUBLISH/readback/FIELD были OPEN. Итог публикации379 указан в шапке. CARD GPU-advance race подтверждён production replay:
 baseline15negativePASS/2positiveRED, candidate17/17PASS, independent/root review
 PASS. Это не установленная причина каждого FIELD gap. Backup/main IPC/tooling
-scoped checks PASS; inventory101 после review2owners PASS. Опубликованная378
+scoped checks PASS; inventory101 после review2owners PASS. История опубликованной378
 выше и её отрицательный CARD FIELD сохраняются.
 
 ## FIELD 09.12.2026 — основная карточка всё ещё пропадает
@@ -50,7 +67,7 @@ ANR/crash нет в retained каналах; latest Sprut ONLINE/Music ONLINE п
 в пределах записей. [Checkpoint](tasks/2026-12-08-field-377-review.md): причинные
 исправления/общие FIELD gates OPEN, runtime/APK377 прежние.
 
-## Текущий выпуск — 3.7.8
+## Предыдущий выпуск — 3.7.8
 
 Работа378 разрешена USER «Исправляй все» по дополнительному архиву:
 [prerecord](tasks/2026-12-08-improvements-378.md), ветка release/natro-3.7.8 от79abb895.
@@ -113,11 +130,11 @@ Source-defect proof и software fix377 не отменяют прежние от
 
 ## Приоритет и смысл статусов
 
-Текущая программная работа — [3.7.8](tasks/2026-12-08-improvements-378.md):
-CARD lifetime/action/common immutable MAIN payload и native setter failure guards;
-ANCS actual issued reassert recovery, direct installer376 сохранён. SOURCE/TEST/APK
-и PUBLISH PASS: publisher SUCCESS, независимые public readbacks завершены. Никакие новые
-software результаты не закрывают FIELD или KX11 CPU/GC/frame pacing.
+Текущая программная работа — [3.7.9](tasks/2026-12-09-release-closeout-379.md):
+CARD callback revision и bounded main IPC опубликованы как stable/latest379.
+SOURCE/full TEST/APK/PUBLISH PASS; independent public readback и source inventory
+завершены. FIELD, KX11 CPU/GC/frame pacing остаются открытыми.
+История378 и отрицательные наблюдения не отменены.
 
 Предыдущая программная работа — [3.7.7](tasks/2026-12-08-card-377.md): продолжить CARD
 исправление доказанного top4 false-negative с bounded witness/UNKNOWN через весь

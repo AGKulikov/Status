@@ -3295,3 +3295,35 @@ capture; новые competitor/geometry/later-tile unknown и исходные g
 каждого FIELD gap. Main IPC notification вынесен из main без изменения vehicle
 IDs/команд или route persistence. Full CI/APK/PUBLISH/FIELD ещё OPEN;
 NAV_GUIDANCE и прежний отрицательный378 остаются OPEN.
+
+
+## 09.12.2026 — 3.7.9: полный CI и фактическая signed APK-пара
+
+[Release closeout](docs/tasks/2026-12-09-release-closeout-379.md) подтверждает
+source51de68d4/tree81a77c45, полный CI48238167539 и independent recount:
+2874Android/536XML+578Python,0failures/errors/skips. Окончательная signed пара
+прошла independent signer/API28/payload/native boundary/11DEX pair checks.
+[Actual native API](docs/releases/3.7.9/native-api-verification.json):32declarations
+в signed Navigator379 и previous378 PASS. SOURCE/TEST/APK PASS; publisher48240371532
+in progress, PUBLISH/readback OPEN на этой стадии. Это дополнение к scoped local
+replay выше; прежние checkpoints и отрицательный FIELD378 не переписаны.
+Новых vehicle IDs/команд нет. NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN;
+доставка callbacks, непрерывность pixels/карты и физическая установка не доказаны
+метаданными APK или CI.
+
+
+## 09.12.2026 — опубликованная3.7.9 и границы приёмки
+
+09.12.2026 опубликован stable/latest **Natro/Navigator3.7.9**, release474749367/tag
+`natro-v3.7.9`,09:03:36МСК. Runtime51de68d4/tree81a77c45; полный
+CI48238167539:2874Android/536XML+578Python,0failures/errors/skips.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair
+и32actual native API declarations PASS. Publisher48240371532 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater readback53Natro/25Navigator
+и every-path/blob/mode source5386files/623dirs/47exec/123489639blob bytes PASS.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge прежние.
+
+[Public proof и FIELD limits](docs/releases/3.7.9/README_RU.md) дополняют предыдущие
+SOURCE/APK checkpoints. NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN;
+отрицательный378 не отменён. Новых vehicle IDs/команд, физически подтверждённых
+callback/rendering/latency или полной причинности прежних gaps эти проверки не дают.

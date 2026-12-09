@@ -8543,3 +8543,63 @@ integration replay записывается отдельно, full exact-source 
 Actual native factory/StockTurnTextures→observer→currentCard integration replay
 тоже GREEN:2метода/4сценария (1positive/3negative), baseline positiveRED/negativePASS;
 [receipt](docs/releases/3.7.9/card-callback/local-green.txt). Full CI по-прежнему OPEN.
+
+
+## 09.12.2026 — 3.7.9: SOURCE и полный exact-source CI подтверждены
+
+Продолжение USER «Доделывай» и prerecord S349, прежние CARD/NAV/NATRO/DIAG/REL/BASE/
+backup/gates сохраняются, новых canonical IDs и ослабления критериев нет.
+[Checkpoint выпуска](docs/tasks/2026-12-09-release-closeout-379.md).
+SOURCE51de68d4ff8ef993881910817b62b088e2e0489c,
+tree81a77c45dd313dce915f3bc3e4fb0a72b437907b опубликованы/remote verified;
+frozen runtime/signing checkout чистый, docs closeout отдельный.
+CI48238167539/runNumber1/attempt1 SUCCESS от orchestrator
+aced4f1a2c302f2308040b68d994154a697e01c7/tree737fd84870cb3b4bffc3913ff1e193e18ba55700.
+[Independent recount](docs/releases/3.7.9/independent-ci-test-recount.json):
+2874unique Android/536XML+578Python,0failures/errors/skips, twoXMLcopies identical,
+required restores378AndOlderDefaultsOn379WithoutMutatingRejectedSnapshots PASS.
+[3archive provenance/SHA/size/CRC/safe extraction](docs/releases/3.7.9/archive-verification.json)
+и дополнительный read-only review PASS; тесты не перезапускались и counts не суммируются.
+SOURCE/fullTEST PASS заменяют только прежние текущие OPEN этих этапов; actual
+signedAPK/API28/native boundary/PUBLISH/readback/source inventory и physical FIELD
+пока OPEN. Последний опубликованный комплект378 и отрицательный FIELD378 сохраняются.
+Native133/общая причина ANR/каждого пропадания не объявлены устранёнными.
+
+
+09.12 последующий APK этап того же source51de68d4/CI48238167539:
+[Independent actual APK](docs/releases/3.7.9/independent-apk-verification.json) PASS,
+стабильный certificate/v2/v3/one signer/exactAPI28/16KiB alignment,
+labels/permissions/SDK/install-over378 metadata/payload equality/embedded source.
+Navigator относительно378 меняет manifest/classes19; native startup wrappers/boundary
+358 сохранены.11actual protected-area DEX pair checks PASS.
+Natro30677746bytes SHA256cb497371cc2ec660e2dd5087e901be7b669be62a7c6371e0984b0e53996a6fac;
+Navigator156472938bytes SHA25614d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a.
+Первый local signing preflight не нашёлjavac, остановился до output; проверенный
+JDK21wrapper восстановлен, source/candidate/проверки прежние; повтор PASS.
+Это не CI failure. SOURCE/TEST/APK PASS; PUBLISH/readback и physical FIELD OPEN.
+
+
+## 09.12.2026 — 3.7.9: stable/latest, независимый public readback и source inventory
+
+09.12.2026 опубликован stable/latest **Natro/Navigator3.7.9**, release474749367/tag
+`natro-v3.7.9`,09:03:36МСК. Runtime51de68d4/tree81a77c45; полный
+CI48238167539:2874Android/536XML+578Python,0failures/errors/skips.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair
+и32actual native API declarations PASS. Publisher48240371532 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater readback53Natro/25Navigator
+и every-path/blob/mode source5386files/623dirs/47exec/123489639blob bytes PASS.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge прежние.
+
+Это статус существующих REL-001…011/013…017, BASE-001/004/006, GATE-003/004
+и KNOW-002/003; новых canonical IDs нет. Заменяет текущие PUBLISH/readback OPEN
+предыдущей стадии379, не переписывает её историю и не заменяет FIELD.
+[Итоговый closeout](docs/tasks/2026-12-09-release-closeout-379.md),
+[release proof](docs/releases/3.7.9/README_RU.md),
+[матрица](docs/releases/3.7.9/acceptance-summary.md).
+CARD source race и main IPC исправления причинные в проверенной области;
+единственная причина всех FIELD378 gaps/native133/ANR не установлена.
+Прежний отрицательный CARD FIELD378 сохранён. Physical обеих карточек/30мин,
+map/coldstart/resize/CPU/GC/frame pacing, update безreboot/новое уведомление/
+штатный Bluetooth, fullrestore/powerloss остаются OPEN. Документы публикуются
+единым closeout отдельно от frozen runtime; remote docs commit/tree проверяется
+после push. Исторический ledger prefix/архивы и source tag остаются неизменны.

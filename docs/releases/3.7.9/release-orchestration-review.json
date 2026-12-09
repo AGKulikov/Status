@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "reviewedAtUtc": "2026-12-09T05:44:00.988706+00:00",
+  "reviewer": "review_release_pipeline",
+  "additionalReviewer": "signing_review",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "baselineOrchestration": "7e9bcf9af86cbd8797736578ba0725c257b399b0",
+  "scope": "read-only SOURCE review of release 3.7.9 build/publish/signing/direct verification tooling; no build/sign/publish performed by reviewers",
+  "result": "PASS",
+  "blockers": [],
+  "normalizedComparison": "orchestration-normalized-comparison.json",
+  "normalizedFilesCompared": 15,
+  "referenceApks": [
+    {
+      "role": "previousNatro",
+      "filename": "Natro-3.7.8-signed.apk",
+      "sizeBytes": 30673650,
+      "sha256": "f8234af3599a25468f5037fc4c05e58ee80a5c4ed2cf3740a27ff7a45c3b9d1d",
+      "matchesPinnedInput": true
+    },
+    {
+      "role": "previousNavigator",
+      "filename": "Navigator-30.3.0-Natro-3.7.8-signed.apk",
+      "sizeBytes": 156472938,
+      "sha256": "91caa8cead82448b71a9ebc8f0f09880b98aa40ea38a8b63745b5c774a54e530",
+      "matchesPinnedInput": true
+    },
+    {
+      "role": "navigatorPackagingBaseline",
+      "filename": "Navigator-30.3.0-Natro-3.5.8-signed.apk",
+      "sizeBytes": 156509802,
+      "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778",
+      "matchesPinnedInput": true
+    }
+  ],
+  "checks": {
+    "cleanFrozenSource": true,
+    "requirementsViewsCheck": true,
+    "separateCleanReviewedOrchestratorRequired": true,
+    "runtimeBranchAndTreeBoundBeforeBuild": true,
+    "exactBuildRunSourceTreeAndArchiveDigestsRequired": true,
+    "fullAndroidAndPythonNoSkippedTestsRequired": true,
+    "priorWorkflowFixtureTreePinned": true,
+    "navigatorNativeBoundaryAndPreviousPackagePinsPreserved": true,
+    "signedAndUnsignedActualProtectedDexPairRequired": true,
+    "stableSignerV2V3Api28ZipalignInstallOverMetadataRequired": true,
+    "byteIdenticalSignatureHandoffRequired": true,
+    "privateKeyMaterialNotPassedToCiOrPublished": true,
+    "publishDraftReadbackBeforeLatest": true,
+    "publicSourceTagBound": true,
+    "anonymousUpdaterAndApkReadbackPreserved": true,
+    "musicHelperUnchanged": true,
+    "sourceTestApkPublishFieldSeparated": true
+  },
+  "limitations": [
+    "SOURCE tooling review only. Full exact-source CI, unsigned/signed APK verification, public publication/readback and physical FIELD acceptance are separate gates.",
+    "Prior focused tooling tests were not repeated because normalized comparison establishes the same reviewed code with release identifiers/pins changed.",
+    "Install-over verification here means package/signature/version/SDK metadata compatibility; physical installation remains separate.",
+    "Parent must inspect the generated build-input.json and resulting orchestration diff before pushing."
+  ],
+  "sourceTrackedStatus": ""
+}

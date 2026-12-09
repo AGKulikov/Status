@@ -1,0 +1,50 @@
+{
+  "status": "PASS",
+  "reviewer": "release_requirements",
+  "reviewedAtUtc": "2026-12-09T05:57:00.312669+00:00",
+  "kind": "Independent read-only receipt/XML/archive review; no test execution",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "ciRunId": 48238167539,
+  "orchestratorCommit": "aced4f1a2c302f2308040b68d994154a697e01c7",
+  "android": {
+    "tests": 2874,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "xmlFiles": 536,
+  "uniqueCases": 2874,
+  "copiesByteIdentical": true,
+  "requiredMigrationCasePresent": true,
+  "python": {
+    "tests": 578,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "archiveChecks": [
+    {
+      "name": "Natro-3.7.9-offline-signing-1",
+      "sha256": "8a07344edab2b830c1e176358b3661fc02dd23dee6621c319a8fa43de9bc3d24",
+      "sizeBytes": 175196394,
+      "matched": true
+    },
+    {
+      "name": "Natro-3.7.9-signing-tools-1",
+      "sha256": "38d691b1fa01c01cb67bfbd23b19b3b16ee38c0d72151ce504dd3f47dc2a24ec",
+      "sizeBytes": 23987605,
+      "matched": true
+    },
+    {
+      "name": "Natro-3.7.9-test-reports-1",
+      "sha256": "22a6d5a90dfaeacac6cefce19cab267628cede13db976e131ce1dfbce39eff07",
+      "sizeBytes": 1236967,
+      "matched": true
+    }
+  ],
+  "limits": [
+    "No additional tests run; this review is not additive to CI counts.",
+    "No physical KX11, APK signing or publication claim."
+  ]
+}

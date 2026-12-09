@@ -1,6 +1,10 @@
 # Natro — карта требований, исследований и открытых вопросов
 
-- [09.12.2026 — кандидат3.7.9 после FIELD378](tasks/2026-12-09-improvements-379.md): причинный CARD replay/fix, bounded main IPC и backup378→379. Scoped SOURCE/local TEST PASS: CARD GPU-advance baseline2positiveRED/15negativePASS → candidate17PASS, bounded IPC и migration77sources. Full CI/APK/PUBLISH/FIELD OPEN; прежние source guards и negative FIELD сохраняются.
+- [09.12.2026 — опубликован3.7.9](releases/3.7.9/README_RU.md): exact51de68d4/tree81a77c45, fullCI2874Android/536XML+578Python/all0, independent signedAPK/nativeAPI/DEX PASS. Publisher48240371532 SUCCESS; release474749367/stablelatest09:03:36МСК,14assets/13SUMS, independent public readback53/25 и source5386files/623dirs/47exec/123489639bytes PASS. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN, отрицательный378 сохранён. [Closeout](tasks/2026-12-09-release-closeout-379.md).
+
+- [09.12.2026 — этап3.7.9 до public readback: SOURCE и полный CI](tasks/2026-12-09-release-closeout-379.md): exact51de68d4/tree81a77c45, CI48238167539 SUCCESS; independent recount2874Android/536XML+578Python/all0, required migration и3archive SHA/size/CRC PASS. Independent signedAPK/API28/stable signer/payload/native boundary/11DEX checks PASS; На этой стадии PUBLISH/readback/FIELD были OPEN; итог выпуска указан выше, отрицательный FIELD378 сохранён.
+
+- [09.12.2026 — кандидат3.7.9 после FIELD378](tasks/2026-12-09-improvements-379.md): причинный CARD replay/fix, bounded main IPC и backup378→379. Scoped SOURCE/local TEST PASS: CARD GPU-advance baseline2positiveRED/15negativePASS → candidate17PASS, bounded IPC и migration77sources. На стадии prerecord Full CI/APK/PUBLISH/FIELD были OPEN; продолжение и текущие результаты указаны выше. Прежние source guards и negative FIELD сохраняются.
 
 - [09.12.2026 — FIELD3.7.8](diagnostics/FIELD_3_7_8_2026_12_09_RU.md): USER подтверждает исчезновение основной при видимой подсказке у поворота;4HUD unavailable, max6,205с, source-proof8,798с отдельно. ANCS READY9,567с от последнего/~16,7с от первого процесса; fresh notification OPEN. Sprut ONLINE3,126с; main IPC watchdog относится к377. [Checkpoint](tasks/2026-12-09-field-378-review.md); raw logs не публикуются, runtime/APK прежние.
 

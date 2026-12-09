@@ -1,0 +1,19 @@
+{
+  "status": "PASS_AFTER_ENVIRONMENT_REPAIR",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "ciRunId": 48238167539,
+  "stage": "Local signing preflight before output",
+  "initialFailure": {
+    "exception": "FileNotFoundError",
+    "missingExecutable": "javac",
+    "logSha256": "a1e2819e602d9c25ab5156fb08df2bb728cfb178210af88d1f5531123910bc28",
+    "ciFailure": false
+  },
+  "repair": "Use the previously verified JDK21 wrapper; no runtime source, candidate APK bytes or checks changed",
+  "signingAfterRepair": "PASS",
+  "independentActualApkReview": "PASS",
+  "limits": [
+    "This is an execution-environment preflight failure, not a failed CI or APK regression.",
+    "Physical installation and KX11 FIELD remain separate."
+  ]
+}

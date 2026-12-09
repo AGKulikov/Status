@@ -125,3 +125,51 @@ Android/Python CI, actual signed pair/API28/native boundary,
 remote source/public channel/readback и все physical FIELD gates остаются OPEN.
 Предыдущие отрицательные FIELD378 и неизвестная причина каждого отдельного
 пропадания сохраняются. Этот checkpoint не означает готовый выпуск379.
+
+
+## 09.12.2026 — точный SOURCE и полный TEST подтверждены
+
+Runtime `51de68d4ff8ef993881910817b62b088e2e0489c`, tree
+`81a77c45dd313dce915f3bc3e4fb0a72b437907b` опубликованы в `release/natro-3.7.9`
+и сверены с remote. Frozen runtime/signing checkout чистый; документационный
+closeout готовится отдельно без изменения runtime.
+
+[CI48238167539](https://github.com/AGKulikov/Status/actions/runs/48238167539)
+завершён SUCCESS, runNumber1/attempt1, orchestrator
+`aced4f1a2c302f2308040b68d994154a697e01c7`, tree
+`737fd84870cb3b4bffc3913ff1e193e18ba55700`.
+Независимый recount: **2874 Android /536 XML и578 Python**, failures/errors/skips0.
+Две копии XML совпали побайтно, testcase identities уникальны; новый метод
+`restores378AndOlderDefaultsOn379WithoutMutatingRejectedSnapshots` исполнен.
+API provenance/3archive SHA/size/CRC/safe extraction PASS. Дополнительный
+read-only review повторно пересчитал XML и проверил фактические3archive SHA/size;
+тесты не перезапускал, дополнительные counts не добавляются.
+
+Это заменяет прежние SOURCE/full TEST OPEN как текущий статус, сохраняя их
+историю в prerecord. Actual signed APK, PUBLISH/readback и FIELD пока OPEN.
+Последний опубликованный комплект пока3.7.8; его отрицательный CARD FIELD
+не отменён. Полный CI не доказывает физическую непрерывность карточки,
+установку/сохранность данных на KX11 или устранение native133/ANR.
+
+[Продолжение выпуска и receipts](2026-12-09-release-closeout-379.md).
+
+
+Последующий этап09.12: SOURCE/TEST/APK PASS; [actual signed pair verification](../releases/3.7.9/independent-apk-verification.json) подтверждена независимо.
+PUBLISH/readback/FIELD остаются OPEN. [Текущий checkpoint](2026-12-09-release-closeout-379.md).
+
+
+## 09.12.2026 — итог выпуска379
+
+09.12.2026 опубликован stable/latest **Natro/Navigator3.7.9**, release474749367/tag
+`natro-v3.7.9`,09:03:36МСК. Runtime51de68d4/tree81a77c45; полный
+CI48238167539:2874Android/536XML+578Python,0failures/errors/skips.
+Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair
+и32actual native API declarations PASS. Publisher48240371532 SUCCESS,
+14assets/13SUMS; independent anonymous APK/updater readback53Natro/25Navigator
+и every-path/blob/mode source5386files/623dirs/47exec/123489639blob bytes PASS.
+SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge прежние.
+
+[Подробный closeout](2026-12-09-release-closeout-379.md) и
+[матрица](../releases/3.7.9/acceptance-summary.md) учитывают прежние IDs и gates.
+Предыдущие OPEN этого prerecord сохранены как история; отрицательный FIELD378
+и физические gates остаются открытыми. Runtime после51de не менялся.

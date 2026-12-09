@@ -1611,6 +1611,18 @@
           "status": "SOURCE/local TEST scoped PASS; full CI/APK/PUBLISH/FIELD OPEN",
           "finding": "Production GPU-advance race between read request and callback reproduced: baseline15negativePASS/2positiveRED; candidate17PASS. Same-owner/association/geometry callback revisions included in existing bounded capture; later-tile unknown/competitor guards retained. Does not establish one cause for every FIELD378 gap or physical continuity.",
           "source_sha256": "8b0d736674aef1f1bc9b1a2c2f9ea1a6d591b127317240767c4d72bfdf28fb1d"
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/releases/3.7.9/README_RU.md",
+          "status": "SOURCE/full TEST/APK PASS; publisher48240371532 in progress; PUBLISH/readback/FIELD OPEN",
+          "finding": "Exact source51de68d4/tree81a77c45 full CI48238167539:2874Android/536XML+578Python, failures/errors/skips0. Independent final signed pair, native boundary/11DEX pair checks and32actual native API declarations PASS. Does not establish physical callback delivery, continuity or one cause for all negative FIELD378 gaps; no vehicle commands changed."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/releases/3.7.9/README_RU.md",
+          "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD378 preserved",
+          "finding": "Stable/latest379 release474749367 published06:03:36Z; publisher48240371532,14assets/13SUMS, independent anonymous APK/updater53/25 and source every-path/blob/mode5386files/623dirs/47exec/123489639bytes PASS before docs branch advance. No new vehicle commands or physical callback/rendering/continuity acceptance."
         }
       ]
     },
@@ -2307,6 +2319,20 @@
       "evidence": "docs/releases/3.7.9/card-independent/README.md",
       "status": "SOURCE/local TEST scoped PASS; full CI/APK/PUBLISH/FIELD OPEN",
       "finding": "Append software race evidence separately from physical observations; no vehicle IDs/commands or other question acceptance changed."
+    },
+    {
+      "date": "2026-12-09",
+      "scope": "Natro/Navigator3.7.9 exact-source CI and final signed APK verification",
+      "evidence": "docs/tasks/2026-12-09-release-closeout-379.md",
+      "status": "SOURCE/TEST/APK PASS; PUBLISH/readback/FIELD OPEN",
+      "finding": "Append release verification separately from prior scoped source replay and negative FIELD378. Independent actual APK checks do not close physical NAV_GUIDANCE or BLUETOOTH_COEXISTENCE gates."
+    },
+    {
+      "date": "2026-12-09",
+      "evidence": "docs/releases/3.7.9/README_RU.md",
+      "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD378 preserved",
+      "finding": "Stable/latest379 release474749367 published06:03:36Z; publisher48240371532,14assets/13SUMS, independent anonymous APK/updater53/25 and source every-path/blob/mode5386files/623dirs/47exec/123489639bytes PASS before docs branch advance. No new vehicle commands or physical callback/rendering/continuity acceptance.",
+      "scope": "Natro/Navigator3.7.9 public release; existing physical questions retain their status"
     }
   ]
 }

@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-09T06:09:53.432742+00:00",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "frozenRuntimeCheckoutClean": true,
+  "documentationOnlyChanges": true,
+  "requirementsBuildAndCheck": {
+    "modules": 24,
+    "canonicalRows": 449,
+    "fullSectionCoverage": true
+  },
+  "relativeMarkdownFileLinksChecked": 863,
+  "missingRelativeMarkdownFileLinks": [],
+  "jsonFilesParsed": 35,
+  "ledgerOriginalPrefixByteIdentical": true,
+  "ledgerOriginalPrefixSha256": "62034cbc6ff368ca1b1870b9b397d8ac42e8ce51a6362ced796772913f3af018",
+  "frozenReleaseNotes": [
+    {
+      "name": "release-notes.md",
+      "byteIdentical": true,
+      "sha256": "9d12dc593dcffcb1a7c3a0fd7088ee6a7fbe21e40d01b27ddd65936a23bae236"
+    },
+    {
+      "name": "navigator-release-notes.md",
+      "byteIdentical": true,
+      "sha256": "c170e265cea3ee0497db18fc8bde76eaaeb2a535a59bddaf6a69dfc5e7193ee1"
+    }
+  ],
+  "diffWhitespaceCheck": "PASS",
+  "testReruns": 0,
+  "limitations": [
+    "Checks are scoped to changed documentation and relative file-link existence; anchors and external websites are not validated here.",
+    "Remote documentation publication and commit/tree verification occur after this local check.",
+    "Physical FIELD remains OPEN; negative FIELD3.7.8 preserved."
+  ]
+}

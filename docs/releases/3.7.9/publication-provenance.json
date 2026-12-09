@@ -1,0 +1,18 @@
+{
+  "publisherCommit": "c0d9b75862729016a8b495b4234a9ccf91bc374e",
+  "publisherTree": "ff60f2d75d381208d31ac3d11c56e6023bd90554",
+  "parent": "aced4f1a2c302f2308040b68d994154a697e01c7",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "publisherRunId": 48240371532,
+  "publisherRunNumber": 1,
+  "publisherRunAttempt": 1,
+  "publisherConclusion": "success",
+  "releaseId": 474749367,
+  "publishedAtUtc": "2026-12-09T06:03:36Z",
+  "publicSourceInventoryCompleteBeforeDocumentationCloseout": true,
+  "sourceArchiveVerification": "source-publication-verification.json",
+  "publicationVerification": "publication-verification.json",
+  "independentPublicReadback": "independent-public-channel-verification.json",
+  "limits": "Runtime tag/source remain frozen; docs branch advances separately after this release verification. FIELD remains OPEN."
+}

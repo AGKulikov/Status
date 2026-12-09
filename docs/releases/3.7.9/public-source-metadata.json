@@ -1,0 +1,34 @@
+{
+  "releaseId": 474749367,
+  "tag": "natro-v3.7.9",
+  "target": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "draft": false,
+  "prerelease": false,
+  "publishedAt": "2026-12-09T06:03:36Z",
+  "tagObject": {
+    "sha": "51de68d4ff8ef993881910817b62b088e2e0489c",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/51de68d4ff8ef993881910817b62b088e2e0489c"
+  },
+  "branch": "release/natro-3.7.9",
+  "branchObject": {
+    "sha": "51de68d4ff8ef993881910817b62b088e2e0489c",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/51de68d4ff8ef993881910817b62b088e2e0489c"
+  },
+  "asset": {
+    "id": 853985434,
+    "name": "Natro-3.7.9-source.tar.gz",
+    "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.9/Natro-3.7.9-source.tar.gz",
+    "digest": "sha256:1a9211454e87bc54489d3e7c44ee41a57006df87c9c472fe22919f9f8995cf06",
+    "size": 51741527
+  },
+  "anonymousDownload": {
+    "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.7.9/Natro-3.7.9-source.tar.gz",
+    "httpStatus": 200,
+    "sha256": "1a9211454e87bc54489d3e7c44ee41a57006df87c9c472fe22919f9f8995cf06",
+    "bytes": 51741527,
+    "authorizationSent": false,
+    "cookiesSent": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "ciRunId": 48238167539,
+  "fullCiAndIndependentApk": "PASS",
+  "publication": "OPEN",
+  "files": {
+    "navigator-release-notes.md": {
+      "sizeBytes": 3708,
+      "sha256": "c170e265cea3ee0497db18fc8bde76eaaeb2a535a59bddaf6a69dfc5e7193ee1"
+    },
+    "release-notes.md": {
+      "sizeBytes": 6212,
+      "sha256": "9d12dc593dcffcb1a7c3a0fd7088ee6a7fbe21e40d01b27ddd65936a23bae236"
+    }
+  }
+}

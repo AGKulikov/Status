@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "api": 28,
+  "firstMainThreadInvocationOnly": true,
+  "timingScope": "inclusive; intervals may overlap; do not sum",
+  "originalExceptionIdentityPreserved": true,
+  "nativeMethodArgumentsLogged": false,
+  "lanes": {
+    "classes4.dex": {
+      "baselineSha256": "68f78d368c8051dc69cf689a3e4703c0c421740c29ca44af292e72243684216c",
+      "patchedSha256": "2aa2732f2ee9e4136c7e5ed9f362720af413238fb66fb9dc599614cd63b1d624",
+      "wrappedMethods": 1,
+      "failOpenCallbacks": 3,
+      "canonicalOriginalRestorationVerified": true
+    },
+    "classes8.dex": {
+      "baselineSha256": "d8212ed318b43e9381e14efcd64d5cfd14d8865607f29c35ca94d8cd8eb0eadc",
+      "patchedSha256": "afb6338af1600dd67a7a56ca638b74f6dd7de59ff5517c6f7f4ae76204f0e798",
+      "wrappedMethods": 1,
+      "failOpenCallbacks": 3,
+      "canonicalOriginalRestorationVerified": true
+    },
+    "classes15.dex": {
+      "baselineSha256": "aac286e3fe694ad9fb4144b6736bb5ca9a22f26d138dcbb0f2385dd19fa81388",
+      "patchedSha256": "5522d16cb37198c99ea7e62efc502619da46c34577a2d15042c504265c655b64",
+      "wrappedMethods": 1,
+      "failOpenCallbacks": 3,
+      "canonicalOriginalRestorationVerified": true
+    }
+  }
+}

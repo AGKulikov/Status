@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "62034cbc6ff368ca1b1870b9b397d8ac42e8ce51a6362ced796772913f3af018",
+  "ledger_sha256": "e44007c74b1a02a3ca4df1c184d3d1b479412bf2b4ab47e203fe28e997e84327",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5338,9 +5338,29 @@
     {
       "key": "S349",
       "start": 8491,
-      "end": 8545,
+      "end": 8547,
       "level": 2,
       "title": "09.12.2026 — исправить FIELD378, кандидат3.7.9",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S350",
+      "start": 8548,
+      "end": 8581,
+      "level": 2,
+      "title": "09.12.2026 — 3.7.9: SOURCE и полный exact-source CI подтверждены",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S351",
+      "start": 8582,
+      "end": 8605,
+      "level": 2,
+      "title": "09.12.2026 — 3.7.9: stable/latest, независимый public readback и source inventory",
       "parents": [
         "S000"
       ]

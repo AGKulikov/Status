@@ -1,0 +1,25 @@
+{
+  "versionName": "3.7.9",
+  "versionCode": 208021412,
+  "package": "ru.natro.statuswidget",
+  "ciRunId": "48238167539",
+  "unitTests": {
+    "tests": 2874,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "unsignedSha256": "885b8925a526bc7acea9e9c26162ffebbde95eb1b26a6238ebffce7947dea189",
+  "helperChanged": false,
+  "physicalKx11Verification": "pending",
+  "browserVisualVerification": "pending",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "orchestratorCommit": "aced4f1a2c302f2308040b68d994154a697e01c7",
+  "standalone": true,
+  "navigator": {
+    "pairRequired": true,
+    "versionName": "30.3.0 Natro 3.7.9",
+    "versionCode": 739564656
+  }
+}

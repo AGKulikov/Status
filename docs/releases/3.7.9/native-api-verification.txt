@@ -1,0 +1,9 @@
+APK: Navigator-30.3.0-Natro-3.7.9-signed.apk
+SHA-256: 14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a
+Exit code: 0
+Actual Navigator route-event API verified: 32 declarations
+
+APK: Navigator-30.3.0-Natro-3.7.8-signed.apk
+SHA-256: 91caa8cead82448b71a9ebc8f0f09880b98aa40ea38a8b63745b5c774a54e530
+Exit code: 0
+Actual Navigator route-event API verified: 32 declarations

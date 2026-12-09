@@ -1,0 +1,31 @@
+{
+  "checkedAtUtc": "2026-12-09T06:00:14.883436+00:00",
+  "sourceCommit": "51de68d4ff8ef993881910817b62b088e2e0489c",
+  "sourceTree": "81a77c45dd313dce915f3bc3e4fb0a72b437907b",
+  "ciRunId": "48238167539",
+  "method": "Parse actual DEX declarations of final signed Navigator 3.7.9 and pinned previous 3.7.8, including required public methods and interface flags",
+  "script": "tools/verify_route_event_api.py",
+  "scriptSha256": "b0a56d5fa541cda60c6ec9edec1ed21a469987c36a8fda8c9100d79763030708",
+  "dexParserSha256": "a413982aba304e0c9607f5dfb3bef2b549bf478f40c74ebea8c1ad6e01a7a9c7",
+  "apks": [
+    {
+      "apk": "Navigator-30.3.0-Natro-3.7.9-signed.apk",
+      "sha256": "14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a",
+      "exitCode": 0,
+      "stdout": "Actual Navigator route-event API verified: 32 declarations\n",
+      "stderr": ""
+    },
+    {
+      "apk": "Navigator-30.3.0-Natro-3.7.8-signed.apk",
+      "sha256": "91caa8cead82448b71a9ebc8f0f09880b98aa40ea38a8b63745b5c774a54e530",
+      "exitCode": 0,
+      "stdout": "Actual Navigator route-event API verified: 32 declarations\n",
+      "stderr": ""
+    }
+  ],
+  "result": "PASS",
+  "stdoutFile": "native-api-verification.txt",
+  "stdoutSha256": "b712e4a1103e2e4e71338e660c7dc45fff54ee5a0bf3b9ecf168cc1003191870",
+  "physicalKx11Verification": "pending",
+  "limitation": "Actual APK declaration compatibility does not prove runtime callback delivery or physical rendering."
+}
