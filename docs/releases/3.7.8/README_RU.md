@@ -125,3 +125,12 @@ owner-scoped counter третьим аргументом. Python CI не нач�
 RED29/3→GREEN29/0,22behavioral повтор PASS, production byte-identical к545d2949.
 [Независимый review](ancs-review/ci-contract-review.md) scoped PASS; полный новый
 CI не заменяется этим результатом.
+
+## FIELD 09.12.2026
+
+[Разбор нового архива](../../diagnostics/FIELD_3_7_8_2026_12_09_RU.md) фиксирует
+отрицательный результат по непрерывности основной HUD-карточки, подтверждённый
+пользователем при видимой подсказке у поворота. Четыре consumer intervals
+0,631/3,530/1,235/6,205с; source-proof8,798с — отдельная величина. ANCS восстановился
+в том же uptime, но новое уведомление и late133 не проверены; Sprut ONLINE3,126с.
+Исходники/CI/APK/PUBLISH выше прежние; новый FIELD не закрыт успешными тестами.

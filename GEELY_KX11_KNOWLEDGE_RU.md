@@ -3266,3 +3266,17 @@ Nav CPU/probe diagnostics и bounded startup history; исправлена го�
 папки диагностических writers. SOURCE/TEST/APK/PUBLISH подтверждены отдельно.
 Новых vehicle ID/команд/маршрутов нет; реальные скорости, vendor startup,
 активная карточка, пиксели и полный restore на KX11 остаются FIELD OPEN.
+
+## 09.12.2026 — FIELD3.7.8: различать source proof, consumer и экран
+
+[Отчёт](docs/diagnostics/FIELD_3_7_8_2026_12_09_RU.md), KX11/Android9/API28,
+архив SHA256256794080be7b28f5e632d9440f60f4e1a33b1591ef097c357f2a833c02c9d44.
+USER подтверждает видимую подсказку у поворота при отсутствии основной HUD.
+Consumer gap6,205с нельзя заменять source proof gap8,798с: fixed_command частично
+поддерживает карточку. Приборка PARSE с layout cards=0 не доказывает её показ.
+First-proof/revision change cause OPEN; source guards и исходная графика прежние.
+ANCS восстановился в одном uptime, но отсчёт от второго процесса9,567с меньше
+полного отсчёта от первого~16,7с; причина restart неизвестна. Только preExisting
+уведомления не принимаются за успешную доставку нового popup. Sprut ONLINE3,126с.
+Это прикладные наблюдения, не новые vehicle IDs/команды и не доказательство
+физического эффекта shell/SDK. NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN.

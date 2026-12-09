@@ -8457,3 +8457,33 @@ Music8/Helper71/HUD Speed Bridge прежние. SOURCE опубликован;
 REMOTE TEST/APK/PUBLISH PASS; FIELD378 OPEN. KX11 CPU/GC/frame pacing, непрерывность
 карточки, native133/update без reboot/уведомление и restore/powerloss не объявлены
 принятыми. Immutable source2 prefix/S346 и прежние доказательства не переписываются.
+
+## 09.12.2026 — FIELD 3.7.8: основная карточка не принята
+
+Новый пользовательский архив SHA256
+`256794080be7b28f5e632d9440f60f4e1a33b1591ef097c357f2a833c02c9d44`,
+CRC и11channel hashes PASS. [Отчёт](docs/diagnostics/FIELD_3_7_8_2026_12_09_RU.md),
+[checkpoint](docs/tasks/2026-12-09-field-378-review.md). Обе версии378 подтверждены.
+USER подтверждает видимую подсказку у поворота при отсутствии нашей основной.
+HUD consumer имеет4closed unavailable:0,631/3,530/1,235/6,205с. Это состояния
+журнала, не покадровое измерение physical pixels. Последняя потеря source proof
+8,798с отличается от consumer gap6,205с, поскольку fixed_command частично держал
+основную. Приборка PARSE не означает показ: layout cards=0/enabled_cards=0.
+First-proof/revision churn и точное binding field остаются OPEN; старые знаки,
+метры и proof не разрешено удерживать сверх действующих guards.
+
+ANCS READY9,567с от последнего процесса, ~16,7с от первого короткого378;
+унаследован остаток cooldown998мс, нового полного8с окна нет. Причина смены
+процессов неизвестна. В текущем хвосте нет133/разрыва, телеметрия приходит;
+только preExisting notification records, нового popup нет для проверки доставки.
+Это частичное подтверждение post-update без наблюдаемого reboot, а не закрытие
+late133/нового уведомления/GATE-061/096. Sprut ONLINE3,126с/246devices.
+Main IPC watchdog2462мс при замене Navigator зарегистрирован ещё на Natro377;
+цепочка sendBroadcast из onUnbind сохранилась в378 и требует отдельного replay.
+Новые crash/ANR текущей378 не записаны; retained313crash и вчерашний ANR — история.
+
+Результат дополняет существующие CARD-011/017/018/019/020/026, MAP-033/054,
+ANCS/NATRO-031/NAV/DIAG/UPDATE-CENTER-349, REL-013/014/016 и KNOW-002/003.
+Новых canonical IDs, изменения требований или runtime нет; предыдущие software
+release evidence сохранены. FIELD CARD отрицательный, общий FIELD OPEN/PARTIAL.
+Приборка, exact source cause, fresh notification и длинная матрица не закрыты.

@@ -1,6 +1,6 @@
 # Действующие уточнения требований Natro
 
-Редакция 08.12.2026. Опубликованы Natro/Navigator3.7.8; Music8/Helper71 прежние.
+Редакция 09.12.2026. Опубликованы Natro/Navigator3.7.8; Music8/Helper71 прежние.
 Runtime `4ade5d32623fc1b84a29fef648db3aa62695f81d`, tree
 `ab36e63eda08855a5eae5e7c302a996267743358`. SOURCE/TEST/APK PASS:
 CI48108638189 —2859 Android/535 XML и568 Python,0failures/errors/skips;
@@ -12,6 +12,18 @@ APK/updater readback](releases/3.7.8/independent-public-channel-verification.jso
 подтвердил обаAPK/API28/stable signer и выбор378 из52Natro/24Navigator manifests.
 SOURCE/TEST/APK/PUBLISH PASS. [Протокол](releases/3.7.8/README_RU.md),
 [closeout](tasks/2026-12-08-release-closeout-378.md);449canonical rows. FIELD открыт.
+
+## FIELD 09.12.2026 — основная карточка всё ещё пропадает
+
+[Новый разбор](diagnostics/FIELD_3_7_8_2026_12_09_RU.md): обе378 активны; USER
+подтверждает отсутствие основной при видимой подсказке у поворота. Четыре
+HUD diagnostic unavailable0,631/3,530/1,235/6,205с; это не measured pixel gaps.
+Отдельный source-proof interval8,798с не равен отсутствию основной. Приборка
+layout cards=0, её физическая карточка по PARSE не принимается. FIELD CARD
+отрицательный; first-proof/revision/handoff cause OPEN. ANCS READY9,567с от
+последнего процесса /~16,7с от первого, без133 в текущем хвосте; fresh notification
+не проверено. Sprut ONLINE3,126с. Main IPC watchdog2,462с относится к outgoing377.
+[Checkpoint](tasks/2026-12-09-field-378-review.md); runtime/APK378 прежние.
 
 [Новый FIELD377](diagnostics/FIELD_3_7_7_2026_12_08_RU.md) отрицательный по CARD:
 USER подтвердил исчезновение HUD-таблички при видимой штатной подсказке.
