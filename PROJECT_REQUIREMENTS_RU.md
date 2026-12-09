@@ -8644,3 +8644,29 @@ source/identity/freshness/ABA/native graphics guards не ослабляются
 mirror submissions. Sprut после2DNS ошибок ONLINE; последний native Music queue
 OFFLINE не равен текущему playback. Новые retained crash/ANR379 не записаны,
 outgoing clear/onUnbind snapshot сам по себе не доказываетstall379. Общие FIELD gates OPEN.
+
+
+## 09.12.2026 — исправить весь FIELD379 и улучшить логи, кандидат3.8.0
+
+USER: «Хорошо, дорабатывай все и улучшай логи». [Prerecord380](docs/tasks/2026-12-09-improvements-380.md)
+создан до production edits, ветка release/natro-3.8.0 от2e3fa29e. Применяются
+существующие CARD/MAP/NAV/ANCS/NOTIF/NATRO-031/MUSIC/DIAG/REL/BASE и backup/gates;
+новых canonical IDs, отмены source guards или нового UI нет.
+
+Разобрать и причинно исправить main binding/candidate identity/пустой payload и
+nextRoadName association churn; расширить bounded диагностику actual compact
+accent/размера/класса/полей и точного prebinding отказа. Native SECONDARY75% уже
+включён в bitmap: неизвестный far/near mapping не заменяется выдуманным GPU fix.
+ANCS warm133/recovery и Sprut DNS/Music queue/startup также входят в поручение:
+проверить причины, исправить доказанный локальный дефект, неизвестность явно
+сохранять. DIAG bounded async/privacy/fail-open и монотонные стадии сохраняются.
+
+Сохраняются current-source/epoch/identity/freshness/ABA/uniqueness, штатная графика,
+NAV-019/worker budgets, sole GATT/proven teardown/drain/fresh attempt/peer и
+direct Android installer без собственного kill/restart. Нет active network/BLE/
+PLAY/device действий лишь ради диагностики. Exact source/полный CI/APK/API28/
+stable signer/native boundary/public channel обязательны перед выдачей.
+План380: Natro208021413/Navigator739564657; Music8/Helper71 пока прежние;
+backup explicit335…412→413 и historical guards, owner review до fingerprints.
+SOURCE/TEST/APK/PUBLISH380 OPEN, последний опубликованный379 и его отрицательный
+FIELD сохранены; физические графика/плавность/ANCS/update/restore отдельно OPEN.

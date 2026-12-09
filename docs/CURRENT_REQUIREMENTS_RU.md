@@ -13,6 +13,16 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge пр�
 [closeout](tasks/2026-12-09-release-closeout-379.md),
 [матрица](releases/3.7.9/acceptance-summary.md);449canonical rows.
 
+## В работе —3.8.0 после FIELD379
+
+USER поручил доработать все выявленные проблемы и улучшить логи.
+[Prerecord380](tasks/2026-12-09-improvements-380.md), ветка release/natro-3.8.0
+от2e3fa29e: CARD binding/nextRoadName/compact diagnostics, ANCS warm recovery,
+Sprut/Music/startup и причинные исправления при прежних source/identity/freshness,
+sole-owner/drain и direct installer guards. План413/657, backup379→380;
+Music8/Helper71 пока прежние. SOURCE/TEST/APK/PUBLISH380 OPEN;379 остаётся
+последней опубликованной, прежний отрицательный FIELD не отменён.
+
 ## FIELD 09.12.2026 — задержка карточки сохраняется в3.7.9
 
 [Новый разбор](diagnostics/FIELD_3_7_9_2026_12_09_RU.md): USER уточнил компактную

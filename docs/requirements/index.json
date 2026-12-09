@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "4679035fc669b9def4c5e516ce9fb175c0e8fc12b3f33f9d5743c8315102d733",
+  "ledger_sha256": "05040dcc6ad1d652ad63ffeb42eff2efd7c3adcfe045cb033df72be76b97e50c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5368,9 +5368,19 @@
     {
       "key": "S352",
       "start": 8608,
-      "end": 8646,
+      "end": 8648,
       "level": 2,
       "title": "09.12.2026 — FIELD 3.7.9: компактная дальняя подсказка и main binding",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S353",
+      "start": 8649,
+      "end": 8672,
+      "level": 2,
+      "title": "09.12.2026 — исправить весь FIELD379 и улучшить логи, кандидат3.8.0",
       "parents": [
         "S000"
       ]

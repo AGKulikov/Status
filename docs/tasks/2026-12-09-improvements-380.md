@@ -1,0 +1,101 @@
+# 3.8.0 — исправления и диагностика после FIELD3.7.9
+
+09.12.2026. USER: «Хорошо, дорабатывай все и улучшай логи» после
+[разбора379](../diagnostics/FIELD_3_7_9_2026_12_09_RU.md). Разрешены доработки
+всего установленного проблемного состава, включая CARD, ANCS и сетевой запуск;
+нет основания исключать ANCS по тому, что cold READY в этом архиве успешен.
+Последний опубликованный комплект —3.7.9, его software evidence и отрицательные
+полевые результаты сохраняются. Эта запись сделана до production-реализации380.
+
+## База, версия и правила чтения
+
+Ветка `release/natro-3.8.0` от проверенного remote379
+`2e3fa29e38924bcfab434135d87958f9be10fa51`. Исходный runtime379:
+`51de68d4ff8ef993881910817b62b088e2e0489c`. Перед views: requirements check PASS,
+24modules/449canonical rows/full coverage; исходная редакция `4679035fc669b9de`.
+Предыдущее scoped чтение CARD/MAP/NAV/KNOW/GATE сохранено в
+[FIELD checkpoint](2026-12-09-field-379-review.md); проверено, что изменения
+между его базой и текущим HEAD — документация того же исследования.
+
+Для расширения до реализации прочитаны REL целиком, BASE, ANCS и DIAG поправки
+S097/S106/S300/S304, новая FIELD запись S352 с родителями; прежние S324 (постоянная
+основная карточка), S341 (direct installer), S346 (ограниченный ANCS retry) и
+S349 (source/identity/ABA/budgets) продолжают действовать. Поиск
+DIAG/«журнал»/3.7.9 по всему ledger:139snippets, просмотрены страницы0/35/75.
+Совпадения прежних QNX/DIM/TSR/буфера обмена не означают новый vehicle scope.
+Дополнительно применяются MUSIC-WAVE-DIAG/MUSIC-BOOT-MOD342, NATRO-031 и требования
+backup/version compatibility; подробное чтение конкретного владельца хранения
+и FULL_BACKUP_CONTRACT выполняет его исполнитель до изменения fingerprints.
+Для каждой новой затронутой подсистемы её исполнитель фиксирует причинный
+source/replay и связанные уточнения в отдельном task report до production edits.
+Полный повторный аудит449исторических требований не заявляется.
+
+Новых canonical IDs и функциональных отмен нет. Следующая версия по REL-004 —
+**3.8.0**, не3.7.10: Natro208021413 / Navigator739564657, прежние package/подпись/
+данные. Music8/Helper71/HUD Speed Bridge сохраняются, если отдельный причинный
+разбор не обоснует необходимое изменение и его дополнительные release gates.
+
+## Разрешённый состав до реализации
+
+1. CARD: устранить воспроизводимые причины отсутствия main binding при доступном
+   подходящем source; отдельно разобрать candidate selection, несовпадение текущего
+   primary identity, отсутствие payload, повторный nextRoadName/association churn.
+   Не объявлять все33unavailable дефектами: часть пересекает route resets/NOT_ON_ROUTE.
+   Cause28,266с и причина изменения строки дороги остаются OPEN до точного proof.
+2. CARD diagnostics: bounded записи actual factory/view/accent/размера texture,
+   класса/identity кандидата относительно текущего primary, готовности required
+   payload и точной причины отказа до binding; structural field mask/revision и
+   корреляция source→proof→binding→consumer. Не писать сырые названия дорог,
+   координаты, notification contents или full payload. Диагностика не блокирует
+   поток, не управляет видимостью/повторами и не восстанавливает старый proof.
+3. Compact/full: известный native SECONDARY75% уже включён в bitmap. Не исправлять
+   вымышленный «пропущенный маленький размер» универсальным изменением масштаба.
+   Проверить обе native формы/размеры и смену accent при прежних identity guards;
+   связь конкретного far/near вида USER и полевого отказа фиксируется как OPEN,
+   пока нет доказательства. Synthetic GPU-only fixture — граница, не native cause.
+4. ANCS: разобрать warm recovery56,028с от installer и133, сделать видимыми
+   фактические причины ожидания/отказа recovery, current attempt/owner/closing/drain,
+   budgets и времена callback/обработки. Причинные безопасные исправления допускаются
+   по новому USER поручению, но один GATT, proven retirement/drain, peer/epoch,
+   fresh-attempt8с, bounded retries и отсутствие radio/pairing/HFP обходов сохраняются.
+   Прежний direct Android installer не заменяется собственным kill/restart.
+5. Sprut/Music/startup: проверить DNS/reconnect и границу последнего native applied
+   OFFLINE против текущего playback. Исправлять обнаруженный локальный дефект,
+   а неизвестную внешнюю причину обозначать неизвестной и добавлять недостающую
+   корреляцию network/probe/auth/attempt/generation/queue. Не повторять команды
+   устройствам/PLAY из диагностического наблюдения; parser/TLS/identity и лимиты
+   retries/time budgets сохраняются. Navigator startup/main IPC и живые карты не
+   менять по одному lifecycle snapshot без нового причинного основания.
+6. Release/backup: exact pair380 с explicit restore335…412→413, same413 no-op,
+   прежними reject/schema/no-mutation и historical tests. Новых настроек/defaults/
+   namespaces/roots/adapters не планируется; каждое изменение storage owner требует
+   review и только затем обновления fingerprint. Полная FIELD restore/powerloss
+   не заменяется статическим inventory.
+
+## Матрица критериев до production edits
+
+| Требования / зависимости | Проверяемый результат | Начальный статус |
+|---|---|---|
+| CARD-011/017/018/019/020/026, MAP-033/054; GATE-035/041/058/060 | Production RED→GREEN для причинного случая; обе формы/размеры, текущий/чужой/future/LANE_SITE identity, пустой payload, epoch/reset/freshness/ABA/конкуренты, живые метры | SOURCE/TEST OPEN; отрицательный FIELD379 сохранён |
+| NAV-019/021, NATRO-023, MAP-017/032/034/040; GATE-075/087/107 | Бюджет capture/work/deadline, current owner/геометрия, отсутствие новых white-frame gates/hidden live map; CPU/GC отдельно | SOURCE/TEST OPEN; physical FIELD OPEN |
+| ANCS-001…007/012…015, NOTIF; GATE-061/096 | Warm recovery/known133, fresh accepted attempt, late callbacks, sole-owner/proven close/drain; новое уведомление и штатный Bluetooth на KX11 | SOURCE/TEST OPEN; cold positive379 не закрывает warm FIELD |
+| UPDATE-CENTER-349 | Direct download→verify→Android installer, без собственного process-kill workaround; старые проверки package/hash/signer/версии | Regression обязателен; функциональный путь не меняется |
+| NATRO-031, MUSIC-BOOT-MOD342/MUSIC-WAVE-DIAG, NAV-004/005/011/020 | DNS/auth/queue provenance, owner/generation cancellation, отсутствие duplicate device/PLAY actions; retained state не равно current playback | SOURCE/TEST OPEN; external DNS/native cause FIELD OPEN |
+| DIAG-001…004/007/008/009, ANCS-006 | Bounded async/privacy/fail-open, точные этапы/reject reasons, clear/export/rotation/loss, отсутствие active SDK/IO на main/callback ради снимка | SOURCE/TEST OPEN |
+| REL-001…011/013…017, BASE-001/004/006 | Exact public source/tree, full Android+Python CI, native boundary/actual DEX pair/API28, stable signer/v2/v3/align/install-over379, publication/public updater readback/source inventory | SOURCE/TEST/APK/PUBLISH OPEN |
+| Backup contract / version compatibility | Explicit379→380 плюс historical cases/same/reject/unknown/default type/no-mutation; review owners и inventory | SOURCE/TEST OPEN; physical restore/powerloss OPEN |
+| REL-013/014/016, KNOW-002/003 | Task/source/test/limitations, current/README/ledger/knowledge/index обновлены согласованно; private raw evidence не публиковать | Prerecord готов; closeout OPEN |
+
+REL-012: новый дизайн приборки не создаётся; отдельного согласования дизайна нет.
+Точные исправления определяются causal evidence, не обещанием убрать неизвестные
+ошибки аппаратуры. Новый source/replay success не закрывает FIELD или прошлую
+отрицательную приёмку. Показ штатной графики/source/epoch/identity/freshness,
+пользовательские настройки и поддержка живой карты сохраняются.
+
+## Передача исполнителям
+
+Исследование/чтение и ограниченные replay разрешены сразу; production правки
+должны иметь конкретный source reason и scoped acceptance с прежними negative
+guards. Для всех артефактов записывать exact source/date/hash и область проверки.
+Не суммировать targeted/repeat с full CI. Фактический freeze/тесты/APK/publication
+и оставшиеся OPEN будут дописаны по результатам. До них379 остаётся опубликованной.
