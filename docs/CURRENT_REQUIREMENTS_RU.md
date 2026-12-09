@@ -13,6 +13,19 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge пр�
 [closeout](tasks/2026-12-09-release-closeout-379.md),
 [матрица](releases/3.7.9/acceptance-summary.md);449canonical rows.
 
+## FIELD 09.12.2026 — задержка карточки сохраняется в3.7.9
+
+[Новый разбор](diagnostics/FIELD_3_7_9_2026_12_09_RU.md): USER уточнил компактную
+дальнюю подсказку и более крупную при приближении, не вариант с полосами/без.
+33closed HUD unavailable, max28,266с; это программные состояния, не измеренные
+пиксели. Native matched может существовать без current-primary binding; тип,
+identity и готовность payload кандидата в текущем журнале не различены.
+Повторный mask2/nextRoadName churn отзывает association, причина смены поля OPEN.
+Actual379APK: native SECONDARY75% уже включён в bitmap до observer; его связь
+с дальним видом USER не доказана. Конкретная причина задержки и приборка OPEN. Runtime/APK
+прежние; SOURCE/TEST/APK/PUBLISH379 сохранены, FIELD непрерывности не принят.
+[Checkpoint](tasks/2026-12-09-field-379-review.md).
+
 ## История текущей карты до выпуска379
 
 Редакция 09.12.2026. Опубликованы Natro/Navigator3.7.8; Music8/Helper71 прежние.

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "e44007c74b1a02a3ca4df1c184d3d1b479412bf2b4ab47e203fe28e997e84327",
+  "ledger_sha256": "4679035fc669b9def4c5e516ce9fb175c0e8fc12b3f33f9d5743c8315102d733",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5358,9 +5358,19 @@
     {
       "key": "S351",
       "start": 8582,
-      "end": 8605,
+      "end": 8607,
       "level": 2,
       "title": "09.12.2026 — 3.7.9: stable/latest, независимый public readback и source inventory",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S352",
+      "start": 8608,
+      "end": 8646,
+      "level": 2,
+      "title": "09.12.2026 — FIELD 3.7.9: компактная дальняя подсказка и main binding",
       "parents": [
         "S000"
       ]

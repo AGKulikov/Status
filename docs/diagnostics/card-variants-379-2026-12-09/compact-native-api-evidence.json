@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "scope": "Read-only inspection of published Navigator 3.7.9; metadata and original analysis only. No foreign source or bytecode included.",
+  "apk": {
+    "filename": "Navigator-30.3.0-Natro-3.7.9-signed.apk",
+    "size": 156472938,
+    "sha256": "14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a",
+    "manifest_match": true
+  },
+  "dexes": {
+    "classes8.dex": "afb6338af1600dd67a7a56ca638b74f6dd7de59ff5517c6f7f4ae76204f0e798",
+    "classes12.dex": "5f618db97dfa9d9e76ebdae849be9d3c251e79ec90bc853703cc7b4ed0620b23",
+    "classes13.dex": "5c73add5bfd864b4357b9328099f4cae23ebcd134ebbadc7e7ebb5b6611bc46f"
+  },
+  "inspected_methods": [
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonFactoryImpl;",
+      "method": "createManeuverBalloonView",
+      "signature": "()Lcom/yandex/navikit/ui/guidance/context/ManeuverBalloonView;",
+      "code_sha256": "2e6eeae880d4cf6f91fbd29c1db63f59061a0b45a2714e64985ae7a0a9324804",
+      "dex_code_offset": 8538248
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/ManeuverBalloonViewImpl;",
+      "method": "<init>",
+      "signature": "(Landroid/content/Context;FLjava/lang/Integer;Z)V",
+      "code_sha256": "1e8a78fd0459e98ebc9224bc7a160ba032d74bb1977bee6e3ef66382ba381554",
+      "dex_code_offset": 8561060
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/ManeuverBalloonViewImpl;",
+      "method": "<init>",
+      "signature": "(Landroid/content/Context;FLjava/lang/Integer;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V",
+      "code_sha256": "19d581fbb37e7de1c567428e81092840d18248db8aa828bc0f4e821bd9f4c5ca",
+      "dex_code_offset": 8561216
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/ContextBalloonView;",
+      "method": "setAccent",
+      "signature": "(Lcom/yandex/navikit/ui/balloons/BalloonAccent;)V",
+      "code_sha256": "4aac4f511ee3d1837755e2f95a9c29356d92272ef8f5b0f38caf2116cc6fa942",
+      "dex_code_offset": 8551172
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonView;",
+      "method": "createTexture",
+      "signature": "()Lcom/yandex/runtime/image/ImageProvider;",
+      "code_sha256": "3dde3b6a0ccd2d4ffefcda7c27a1e4118a83945dd0f4ed5973475fd7e83d3cab",
+      "dex_code_offset": 8543884
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonView;",
+      "method": "getScale",
+      "signature": "()F",
+      "code_sha256": "498b6afa900a2d8bce5e2d3906d95c5834c94ce304812a2490bf89d25cc4ae23",
+      "dex_code_offset": 8544044
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonView;",
+      "method": "setScale",
+      "signature": "(F)V",
+      "code_sha256": "76b90bab0bc6800851476e26417def4c3c0b5ea650965dd2b388a4fd0d8e74ec",
+      "dex_code_offset": 8544360
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonTextureImpl;",
+      "method": "create",
+      "signature": "()Lcom/yandex/runtime/image/ImageProvider;",
+      "code_sha256": "858a8a4ec4dc31c7bc51a71121cfb04066fddac8fef8174ca724dfd722d5eb73",
+      "dex_code_offset": 8542252
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonTextureImpl;",
+      "method": "getScale",
+      "signature": "()F",
+      "code_sha256": "2c06bee4ab27b42f5c3a8d614bbe6626c914baea97e3caaabc0d3c87e8a16759",
+      "dex_code_offset": 8543132
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonTextureImpl;",
+      "method": "setScale",
+      "signature": "(F)V",
+      "code_sha256": "e22e3302eef21aabc5abed315c0de83f3a0f45236f2115bc258f0d44d7d69348",
+      "dex_code_offset": 8543256
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/DayNightBalloonView;",
+      "method": "createTexture",
+      "signature": "()Lcom/yandex/runtime/image/ImageProvider;",
+      "code_sha256": "1529679e6a6a5f4e3ab5c0796010bc3c7499d5fbc3e05e14fd1cb8557f049046",
+      "dex_code_offset": 8544880
+    },
+    {
+      "class": "Lru/yandex/yandexnavi/ui/balloons/DayNightBalloonView;",
+      "method": "setAccent",
+      "signature": "(Lcom/yandex/navikit/ui/balloons/BalloonAccent;)V",
+      "code_sha256": "c586984245937c9b4b656a3e7107dc23baaac9cebc6997037661dfb3d4684590",
+      "dex_code_offset": 8544992
+    }
+  ],
+  "observations": [
+    {
+      "id": "compact_accent_scale",
+      "evidence_level": "compiled_method",
+      "class": "ContextBalloonView",
+      "method": "setAccent",
+      "result": "SECONDARY selects scale 0.75; all other accent values select scale 1.0; scale forwarded to BalloonView.setScale before DayNightBalloonView.setAccent."
+    },
+    {
+      "id": "scale_baked_into_texture",
+      "evidence_level": "compiled_method",
+      "class": "BalloonTextureImpl",
+      "method": "create",
+      "result": "Bitmap width and height are each calculated from the texture envelope dimension multiplied by getScale, converted to integer. The Canvas is scaled by getScale on both axes before native view drawing. Result is wrapped with ImageProvider.fromBitmap(bitmap,false,identifier). The 0.75 accent scale is therefore already present in the returned bitmap."
+    },
+    {
+      "id": "standalone_compact_inheritance",
+      "evidence_level": "compiled_declarations_and_constructor",
+      "result": "ManeuverBalloonViewImpl extends ContextBalloonView, which extends DayNightBalloonView, which extends BalloonView. BalloonFactoryImpl.createManeuverBalloonView instantiates ManeuverBalloonViewImpl; no alternate factory class is selected by this method."
+    },
+    {
+      "id": "public_native_view_interface",
+      "evidence_level": "compiled_declarations",
+      "result": "ManeuverBalloonView interface exposes createTexture/getSize/getAnchor/setAccent and data setters; it does not declare setScale/getScale."
+    }
+  ],
+  "limits": [
+    "Mapping SECONDARY to the user-observed far/near transition has not been established by native control flow or field metadata.",
+    "The field logs contain no per-capture accent/scale/bitmap-dimensions/native-rendered-dimensions that would link this mode to a particular failed sample.",
+    "No claim is made that later GPU scaling never happens. A bounded symbol scan did not establish such a path; absence of matching strings is not proof of absence.",
+    "Successful capture/recognition of a compact bitmap does not alone prove semantic binding or current main-card availability."
+  ]
+}

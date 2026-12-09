@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [09.12.2026 — FIELD3.7.9: компактная дальняя подсказка и main binding](diagnostics/FIELD_3_7_9_2026_12_09_RU.md): USER отличает меньший дальний вид от крупного ближнего; native SECONDARY75% уже включён в bitmap actual379APK, связь с дальним видом в поездке OPEN.33closed HUD unavailable/max28,266с, source matched не равно current-primary binding; повторный mask2/nextRoadName churn. Причины/физические пиксели OPEN. [Checkpoint](tasks/2026-12-09-field-379-review.md).
+
 - [09.12.2026 — опубликован3.7.9](releases/3.7.9/README_RU.md): exact51de68d4/tree81a77c45, fullCI2874Android/536XML+578Python/all0, independent signedAPK/nativeAPI/DEX PASS. Publisher48240371532 SUCCESS; release474749367/stablelatest09:03:36МСК,14assets/13SUMS, independent public readback53/25 и source5386files/623dirs/47exec/123489639bytes PASS. SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN, отрицательный378 сохранён. [Closeout](tasks/2026-12-09-release-closeout-379.md).
 
 - [09.12.2026 — этап3.7.9 до public readback: SOURCE и полный CI](tasks/2026-12-09-release-closeout-379.md): exact51de68d4/tree81a77c45, CI48238167539 SUCCESS; independent recount2874Android/536XML+578Python/all0, required migration и3archive SHA/size/CRC PASS. Independent signedAPK/API28/stable signer/payload/native boundary/11DEX checks PASS; На этой стадии PUBLISH/readback/FIELD были OPEN; итог выпуска указан выше, отрицательный FIELD378 сохранён.

@@ -1515,6 +1515,12 @@
           "evidence": "docs/diagnostics/FIELD_3_7_8_2026_12_09_RU.md",
           "status": "OPEN; bounded FIELD evidence, no new vehicle commands",
           "finding": "Post-update READY9.567s after last process, about16.7s after first new process in same uptime. No133/disconnect in current short tail; only preExisting notification records, fresh popup and late133 branch untested. Process replacement cause unknown."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md",
+          "status": "OPEN; bounded warm recovery and cold notification evidence",
+          "finding": "Warm379 READY after133 in sameuptime:56.028s wall from installer,42.346s monotonic from latest process/49.933s from firstnewprocess. No retained fresh warm notification submission. ColdREADY13.223s monotonic with6distinct accepted+Androidmirror notifications; physicalpopup/native133cause/fullBluetoothcoexistence unknown."
         }
       ]
     },
@@ -1602,6 +1608,12 @@
           "evidence": "docs/diagnostics/FIELD_3_7_8_2026_12_09_RU.md",
           "status": "OPEN; bounded FIELD evidence, no new vehicle commands",
           "finding": "Both 3.7.8 active; USER confirms absent primary HUD while stock turn hint is visible. Four consumer unavailable intervals, max6.205s; separate source proof interval8.798s. Cluster layout has zero cards; PARSE alone is not display proof. First-proof/revision cause unresolved."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md",
+          "status": "OPEN; FIELD379 primary-card delay persists; visual cause unproven",
+          "finding": "USER distinguishes compact distant hint from larger near hint, not standalone versus combined lanes. Both known factory hooks exist. Current journal has33closed HUD unavailable intervals, max28.266s; these are software states, not measured pixels. Confirmed native visual can coexist with zero current-primary bindings; selected proof identity/type/raw payload readiness are not logged. Repeated mask2 structural changes identify nextRoadName invalidation; why values change remains unknown. No new vehicle IDs or commands. Actualpublished379APK confirms SECONDARY scale0.75 is baked into returned bitmap before ourcapture; mappingthataccent to userfar/near scene is OPEN."
         }
       ],
       "source_observations": [
@@ -1623,6 +1635,18 @@
           "evidence": "docs/releases/3.7.9/README_RU.md",
           "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD378 preserved",
           "finding": "Stable/latest379 release474749367 published06:03:36Z; publisher48240371532,14assets/13SUMS, independent anonymous APK/updater53/25 and source every-path/blob/mode5386files/623dirs/47exec/123489639bytes PASS before docs branch advance. No new vehicle commands or physical callback/rendering/continuity acceptance."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/diagnostics/card-variants-379-2026-12-09/README.md",
+          "status": "6/6 scoped source-boundary replay PASS; production unchanged; native compact-mode cause OPEN",
+          "finding": "Standalone and combined/no-arrow are accepted; current-primary mismatch and empty raw payload share AWAITING_FIRST_PROOF/bindings0/invalid_payload=false. Native16x12 compact bitmap is accepted; native32x24 rendered by fixtureGPU at16x12 is not matched. Does not prove actual native GPU scaling or reproduce the field failure. Actual native SECONDARY75% already scales the source bitmap and must not be equated to the artificial GPU-only fixture."
+        },
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/diagnostics/card-variants-379-2026-12-09/compact-native-api-evidence.json",
+          "status": "ActualAPK compiled-method/declaration evidence; FIELD mapping OPEN",
+          "finding": "Navigator379APK SHA14d71d103b3fd3dafe980bd5fc0ebe97222528675d4a7c524aeb63198239f13a: ContextBalloonView.setAccent SECONDARY selects0.75; BalloonTextureImpl.create scales bitmap dimensions/Canvas before ImageProvider return. Observed source receives compact bitmap. Does not establish SECONDARY→distantmaneuver field mapping, downstreamGPUabsence orcurrentprimarybinding success."
         }
       ]
     },
@@ -2333,6 +2357,13 @@
       "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD378 preserved",
       "finding": "Stable/latest379 release474749367 published06:03:36Z; publisher48240371532,14assets/13SUMS, independent anonymous APK/updater53/25 and source every-path/blob/mode5386files/623dirs/47exec/123489639bytes PASS before docs branch advance. No new vehicle commands or physical callback/rendering/continuity acceptance.",
       "scope": "Natro/Navigator3.7.9 public release; existing physical questions retain their status"
+    },
+    {
+      "date": "2026-12-09",
+      "evidence": "docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md",
+      "status": "OPEN; FIELD379 primary-card delay persists; visual cause unproven",
+      "finding": "USER distinguishes compact distant hint from larger near hint, not standalone versus combined lanes. Both known factory hooks exist. Current journal has33closed HUD unavailable intervals, max28.266s; these are software states, not measured pixels. Confirmed native visual can coexist with zero current-primary bindings; selected proof identity/type/raw payload readiness are not logged. Repeated mask2 structural changes identify nextRoadName invalidation; why values change remains unknown. No new vehicle IDs or commands.",
+      "scope": "FIELD379 card hypothesis and observed binding boundaries; previous evidence retained"
     }
   ]
 }

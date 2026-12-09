@@ -8603,3 +8603,44 @@ map/coldstart/resize/CPU/GC/frame pacing, update безreboot/новое уве�
 штатный Bluetooth, fullrestore/powerloss остаются OPEN. Документы публикуются
 единым closeout отдельно от frozen runtime; remote docs commit/tree проверяется
 после push. Исторический ledger prefix/архивы и source tag остаются неизменны.
+
+
+## 09.12.2026 — FIELD 3.7.9: компактная дальняя подсказка и main binding
+
+Новый архив SHA256
+`7f0ec71229317ee74f2acdb956cf63646cd4fdc0c79a7aee96d1916ca9f47960`:
+CRC/11channel hashes PASS, обе379 подтверждены по runtime сообщениям.
+[Отчёт](docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md),
+[checkpoint](docs/tasks/2026-12-09-field-379-review.md). USER уточнил два вида:
+компактная подсказка, когда поворот далеко, и более крупная при приближении;
+это не различие standalone/combined с полосами. Оба известных factory hooks
+присутствуют. В actual379APK SECONDARY задаёт75% уже при создании bitmap,
+поэтому wrapper получает уменьшенный размер. Связь этого accent с дальним
+поворотом USER и actual class/layout/identity в эпизоде OPEN.
+
+Текущий HUD:33closed unavailable, sum92,369с/max28,266с — diagnostic states,
+не measured pixels. В длиннейшем gap native visual подтверждён на+2,797с,
+HUD map replacement ready на+3,149с, matched ещё10раз до+23,519с; bindings0.
+Это не доказывает identity текущего primary: observer проверяет будущие
+манёвры и LANE_SITE, а currentCard требует совпадение identity и непустой payload.
+Сейчас причина pre-binding отказа не видна; invalid_payload=false его не исключает.
+18коротких gaps за26,669с связаны с повторными association invalidations;
+mask2 локализует изменяющийся nextRoadName, причина изменения значения OPEN.
+Приборка с cards0 не принята по PARSE, normal route finish не считается отказом.
+
+Дополняются CARD-011/017/018/019/020/026, MAP-033/054, NAV/DIAG,
+REL-013/014/016 и KNOW-002/003; функциональные правила/канонические ID прежние.
+SOURCE/TEST/APK/PUBLISH выпущенной379 сохранены, FIELD непрерывности не принят.
+Нет нового production/APK. Следующий шаг: связать компактный/крупный вид с
+factory/layout/geometry и причиной отказа current-primary binding, затем replay;
+source/identity/freshness/ABA/native graphics guards не ослабляются.
+
+Дополнительный scoped [source-boundary replay](docs/diagnostics/card-variants-379-2026-12-09/README.md)
+6/6PASS: native16×12 принимается,32×24→16×12GPU-scale не совпадает; оба prebinding
+отказа воспроизводят один diagnostic reason. Это не native FIELD reproduction;
+дополнительное GPU scaling пока не доказано; native SECONDARY75% уже запечён
+в bitmap и не равен искусственному GPU-scale сценарию. ANCS warm восстановился
+после133 за56,028с от installer wall time; cold READY13,223с monotonic и6Android
+mirror submissions. Sprut после2DNS ошибок ONLINE; последний native Music queue
+OFFLINE не равен текущему playback. Новые retained crash/ANR379 не записаны,
+outgoing clear/onUnbind snapshot сам по себе не доказываетstall379. Общие FIELD gates OPEN.

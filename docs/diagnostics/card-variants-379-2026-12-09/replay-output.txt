@@ -1,0 +1,6 @@
+combined_without_arrow PASS: pixel proof -> primary binding
+lane_site_identity_boundary PASS: matched complete payload, primary rejected; stock-map-command reason=AWAITING_FIRST_PROOF; sources=2; bindings=0; available=0; invalid_payload=false; changed_image=false; stale_command=false; structural_reset=false; structural_callbacks=1; structural_changes=1; distance_callbacks=1; capacity_refusals=0; source_generations=1:0:-1:0|2:2:-1:4
+empty_payload_boundary PASS: matched exact identity, primary rejected; stock-map-command reason=AWAITING_FIRST_PROOF; sources=1; bindings=0; available=0; invalid_payload=false; changed_image=false; stale_command=false; structural_reset=false; structural_callbacks=2; structural_changes=2; distance_callbacks=0; capacity_refusals=0; source_generations=1:3:-1:3
+compact_native_bitmap PASS: 16x12 native texture -> exact pixels -> primary binding
+gpu_scale_boundary PASS: 32x24 native texture vs16x12 GPU image -> no proof
+6/6 source-boundary scenarios PASS; native/platform fixtures, not field reproduction

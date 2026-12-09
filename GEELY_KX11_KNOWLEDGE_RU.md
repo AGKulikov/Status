@@ -3327,3 +3327,30 @@ SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN. Music8/Helper71/HUD Speed Bridge пр�
 SOURCE/APK checkpoints. NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN;
 отрицательный378 не отменён. Новых vehicle IDs/команд, физически подтверждённых
 callback/rendering/latency или полной причинности прежних gaps эти проверки не дают.
+
+
+## 09.12.2026 — FIELD3.7.9: размер подсказки не равен типу factory
+
+[Новый отчёт](docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md), KX11/Android9/API28,
+SHA2567f0ec71229317ee74f2acdb956cf63646cd4fdc0c79a7aee96d1916ca9f47960.
+USER уточнил компактную дальнюю и более крупную ближнюю подсказку, не разделение
+по наличию полос. Поддержка обоих известных Java factories не доказывает покрытие
+этих визуальных вариантов. В33closed HUD unavailable(max28,266с) есть промежуток
+подтверждённого native visual без main binding: proof может относиться к другому
+будущему манёвру/LANE_SITE или не иметь raw payload. Identity/equality/поля перед
+binding не записаны. Повторные association invalidations с mask2 указывают на
+реально изменяющийся nextRoadName; причина изменения значения неизвестна.
+Диагностические состояния не равны физическим пикселям; приборка с cards0 не
+принимается по PARSE. NAV_GUIDANCE остаётся OPEN, старые отрицательные FIELD и
+software evidence379 сохранены. Новых vehicle ID/команд/физических эффектов нет.
+
+[Source-boundary replay](docs/diagnostics/card-variants-379-2026-12-09/README.md)
+6/6PASS уточнил предел: native16×12 принимается, дополнительное fixtureGPU уменьшение
+32×24→16×12 не распознаётся. Но actual379APK уже масштабирует SECONDARY75%
+при создании bitmap (setAccent→setScale→BalloonTextureImpl.create), поэтому
+известный native-путь не равен GPU-only fixture. SECONDARY→дальний поворот
+в данной поездке и точная причина source/binding отказа не установлены.
+ANCS warm379 восстановился после133 за56,028с от installer wall time; cold
+READY13,223с monotonic и6Androidmirror notifications. Это не physical popup или
+закрытие Bluetooth coexistence. Sprut после2DNS отказов ONLINE; последний native
+Music queueOFFLINE не устанавливает текущий playback. Полный FIELD остаётся OPEN.
