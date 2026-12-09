@@ -1,0 +1,101 @@
+{
+  "review_date": "2026-12-09",
+  "base_commit": "09fde4549071e0aa2412508d48a818a2c9477728",
+  "contract": "docs/backup/FULL_BACKUP_CONTRACT_RU.md",
+  "contract_sha256": "8bb12bd770ca92b8f3da479c9405b856fcc4ee2a8f090bd9742f7265c0386b62",
+  "status": "REVIEWED_STORAGE_OWNERS_FROZEN_INVENTORY_UPDATED",
+  "procedure": "Reviewed full contract policies, inventory, final two changed owner diffs and new RAM dispatcher. Author confirmed IPC production freeze; root independently reviewed migration and IPC; a separate IPC reviewer checked runtime guards. Exact source hashes checked immediately before changing precisely two fingerprints. Remaining 99 owners and all policies unchanged.",
+  "owners_total": 101,
+  "owners_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "previous_sha256": "fc1f7e0c988e0c43b63ee582b38a73cfcdcf2c5f471758fc570ed385761dff4d",
+      "reviewed_sha256": "493d6c4f87eaf4bd1dcfff81ec6662e8a5c95c73b479477a2224313aa170810e",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/launcher/NavigationDataRepository.java",
+      "previous_sha256": "fcd340525bc1831cdd0ba32bb8c23c48d53711e7efb9432ccb9272a0434b7b2a",
+      "reviewed_sha256": "a23e2d4c64b892e689065a3387eb38dbe5bcf87019ee6cba43ce7b7cbf52f0fd",
+      "access_kinds": [
+        "preferences"
+      ]
+    }
+  ],
+  "pending_owner_reviews": [],
+  "added_owners": [],
+  "removed_owners": [],
+  "fingerprints_updated": true,
+  "rationale": "Migration changes only target ceiling411 to412 and comments. Validate precedes staged XML writes; explicit and unknown values override old effective defaults. NavigationDataRepository changes only payload-free invalidation dispatch; synchronous RAM publish/clear, preferences, boot freshness and storage methods unchanged. Dispatcher pending/revision/claim/failure budget are RAM only; no persisted signal or snapshot. BackupStorage continues moving launcher_navigation to restored-history without reactivating old route/queues.",
+  "defaults_compatibility_ceiling": {
+    "previous": 208021411,
+    "current": 208021412,
+    "minimum_source": 208021335,
+    "maximum_migrated_source": 208021411,
+    "same_version_noop": 208021412
+  },
+  "persistent_keys_effective_defaults_payload_schema_roots_resources_adapters_changed": false,
+  "migration_regression": {
+    "baseCommit": "09fde4549071e0aa2412508d48a818a2c9477728",
+    "case": "restores378AndOlderDefaultsOn379WithoutMutatingRejectedSnapshots",
+    "sourceSha256": "493d6c4f87eaf4bd1dcfff81ec6662e8a5c95c73b479477a2224313aa170810e",
+    "baselineSourceSha256": "fc1f7e0c988e0c43b63ee582b38a73cfcdcf2c5f471758fc570ed385761dff4d",
+    "testSha256": "1f6be6c1608a0f5f6fa86b2d380dca0e00ddc6055b2c5ec25107a10820ce924d",
+    "harnessSha256": "e2b93d65e38b52c64af6c8fac77869268478ebdb57f7f1ca1606d542b15b8e9c",
+    "historicalTestMethodsByteIdentical": true,
+    "jsonJarSha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+    "junitJarSha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+    "limits": "Portable exact new test body and production XML/JSON/files; full Android CI and FIELD separate.",
+    "baseline": {
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "Exception in thread \"main\" java.io.IOException: Для этой версии копии ещё нет миграции; рабочие данные не изменены\n\tat dezz.status.widget.backup.BackupDefaultsMigration.validate(BackupDefaultsMigration.java:15)\n\tat dezz.status.widget.backup.BackupDefaultsMigration.materialize(BackupDefaultsMigration.java:19)\n\tat dezz.status.widget.backup.Migration379Replay.restores378AndOlderDefaultsOn379WithoutMutatingRejectedSnapshots(Migration379Replay.java:20)\n\tat dezz.status.widget.backup.Migration379Replay.main(Migration379Replay.java:51)",
+      "expectedFailure": true
+    },
+    "current": {
+      "exitCode": 0,
+      "stdout": "PASS: actual new379 test body; 77 source versions335..411, same412, reject334/413/schema mismatch; explicit/effective/unknown values and rejected bytes preserved",
+      "stderr": ""
+    },
+    "pass": true
+  },
+  "new_non_storage_sources_reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/launcher/NavigationChangeDispatcher.java",
+      "reviewed_sha256": "4ebfc3588a639f41310150ed785dcd7ad8a8c908590737b2b713f29a0ec4eb89",
+      "storage_owner": false,
+      "rationale": "Bounded payload-free notification scheduler with RAM state only; no new preferences/files/database/URI/keystore access."
+    }
+  ],
+  "independent_review": {
+    "status": "MIGRATION_AND_IPC_SCOPED_PASS",
+    "reviewers": [
+      "root",
+      "prior_status (IPC runtime)"
+    ],
+    "scope": "Root reviewed ceiling-only migration, actual new test body and historical preservation; root/IPC reviewer reviewed final notification ordering, bounded queue and failure cleanup. Does not certify full release or physical behavior."
+  },
+  "checks": {
+    "inventory_tests": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backup_core_python": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "full_android_ci": "PENDING",
+    "inventory_source_check": "PASS: 101 owners; precisely 2 reviewed fingerprints updated, remaining99 and all policies unchanged"
+  },
+  "limitations": [
+    "Portable exact-body replay does not replace full Android/Robolectric CI.",
+    "Source inventory is a change tripwire, not runtime archive completeness.",
+    "Full backup/restore, power-loss and KX11 acceptance OPEN."
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "variant": "baseline",
+  "baseline_commit": "09fde4549071e0aa2412508d48a818a2c9477728",
+  "fixture_sha256": "9dbadb2aad21ba21cf50aed5705e1b12158fc5432c8bd5d5da11e6fc04472c9a",
+  "runner_sha256": "b13fb3783779839be575d1ccfe81f6079adb232dc11cce81404db52346dcd00e",
+  "production_sources": [
+    {
+      "path": "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java",
+      "sha256": "60a61346ed1bf536f574cc0c09608cce5a602adcf7bc8ae6d8a80b0e12d23182"
+    },
+    {
+      "path": "navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnSample.java",
+      "sha256": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26"
+    },
+    {
+      "path": "navigator-mod/src/main/java/ru/natro/navigation/StockTurnPixelMatcher.java",
+      "sha256": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9"
+    },
+    {
+      "path": "navigator-mod/src/main/java/ru/natro/navigation/ReflectMethods.java",
+      "sha256": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0"
+    }
+  ],
+  "compile_returncode": 0,
+  "cases": [
+    {
+      "case": "independent_gpu_advance",
+      "passed": false,
+      "returncode": 1,
+      "diagnostic": "Exception in thread \"main\" java.lang.AssertionError: fresh completed GPU pixels must acquire the advanced texture on the first callback\n\tat ru.natro.navigation.PrimaryTurnReplay.check(PrimaryTurnReplay.java:48)\n\tat ru.natro.navigation.PrimaryTurnReplay.run(PrimaryTurnReplay.java:287)\n\tat ru.natro.navigation.PrimaryTurnReplay.main(PrimaryTurnReplay.java:942)"
+    },
+    {
+      "case": "independent_original_timestamp",
+      "passed": false,
+      "returncode": 1,
+      "diagnostic": "Exception in thread \"main\" java.lang.AssertionError: fresh completed GPU pixels must acquire the advanced texture on the first callback\n\tat ru.natro.navigation.PrimaryTurnReplay.check(PrimaryTurnReplay.java:48)\n\tat ru.natro.navigation.PrimaryTurnReplay.run(PrimaryTurnReplay.java:287)\n\tat ru.natro.navigation.PrimaryTurnReplay.main(PrimaryTurnReplay.java:942)"
+    },
+    {
+      "case": "independent_dual_turn",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_new_source",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_new_competitor",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_removed_competitor",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_association_change",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_camera_change",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_surface_change",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_deadline",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_route_change",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_worker_new_competitor",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_worker_removed_competitor",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_callback_owner_collision",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_callback_history_collision",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_later_tile_revision",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "independent_later_tile_retired_revision",
+      "passed": true,
+      "returncode": 0,
+      "diagnostic": ""
+    }
+  ],
+  "passed": 15,
+  "failed": 2,
+  "scope": "Production observer/matcher; synthetic platform boundary; FIELD not established"
+}

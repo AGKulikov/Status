@@ -1589,3 +1589,29 @@ settings/roots/adapters прежние. Финальныеfingerprints буду�
 
 Root послеизмененияwriter пересверил2fingerprints DiagnosticBundle/PhoneJournal;
 101owner, новых/удалённыхнет. Archivepolicy/clearasync/backuproots прежние.
+
+### 09.12.2026 — кандидат3.7.9: совместимость defaults и async invalidation
+
+Рассмотрен окончательный diff двух существующих owners относительно09fde454:
+`BackupDefaultsMigration` и `NavigationDataRepository`. Первый расширяет только
+compatibility ceiling411→412; validation/materialize, типы и правило
+explicit/unknown поверх old effective defaults сохранены. Новый отдельный тест
+проверяет77версий335…411→412, same412 без создания absent XML, reject334/413 и
+schema mismatch без изменения исходных байтов; historical methods неизменны.
+Точное тело нового Android test в portable replay: baseline RED/current GREEN.
+
+Второй сохраняет prefs/keys/boot freshness и синхронные publish/clear. Только
+payload-free ACTION_UPDATED передаётся RAM dispatcher на один worker; pending,
+revision/claim и failure budget не сохраняются. Отложенный сигнал не несёт
+снимка, маршрута или команды clear, consumer читает текущее состояние.
+`launcher_navigation` по-прежнему переносится в restored-history при импорте;
+старые показания и очереди не активируются. Новый `NavigationChangeDispatcher`
+не является storage owner и не меняет контракт backup/restore. Root и
+независимый IPC reviewer рассмотрели runtime/ordering/failure guards отдельно.
+
+Новых/удалённых owners, keys/types/defaults/payload schemas/roots/resources/
+adapters нет. После hash freeze обновлены ровно2fingerprints, остальные99 и все
+политики инвентаря сохранены. [Review и hashes](2026-12-09-storage-review-379.json).
+Inventory unit6 и actual archive/restore-interruption core1 PASS без skips.
+Это scoped SOURCE/local TEST; полный Android CI, physical archive/restore и
+power-loss наKX11 остаются OPEN. Static101owners не доказывает runtime полноту.

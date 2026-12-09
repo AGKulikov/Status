@@ -1603,6 +1603,15 @@
           "status": "OPEN; bounded FIELD evidence, no new vehicle commands",
           "finding": "Both 3.7.8 active; USER confirms absent primary HUD while stock turn hint is visible. Four consumer unavailable intervals, max6.205s; separate source proof interval8.798s. Cluster layout has zero cards; PARSE alone is not display proof. First-proof/revision cause unresolved."
         }
+      ],
+      "source_observations": [
+        {
+          "date": "2026-12-09",
+          "evidence": "docs/releases/3.7.9/card-independent/README.md",
+          "status": "SOURCE/local TEST scoped PASS; full CI/APK/PUBLISH/FIELD OPEN",
+          "finding": "Production GPU-advance race between read request and callback reproduced: baseline15negativePASS/2positiveRED; candidate17PASS. Same-owner/association/geometry callback revisions included in existing bounded capture; later-tile unknown/competitor guards retained. Does not establish one cause for every FIELD378 gap or physical continuity.",
+          "source_sha256": "8b0d736674aef1f1bc9b1a2c2f9ea1a6d591b127317240767c4d72bfdf28fb1d"
+        }
       ]
     },
     {
@@ -2291,6 +2300,13 @@
       "evidence": "docs/diagnostics/FIELD_3_7_8_2026_12_09_RU.md",
       "status": "CARD FIELD negative; ANCS/Sprut bounded positive; physical/general gates OPEN",
       "finding": "Preserve source-proof versus consumer gap distinction and user correction; retain older377 watchdog separately. No new vehicle IDs, raw logs, private clock times or notification contents published."
+    },
+    {
+      "date": "2026-12-09",
+      "scope": "NAV_GUIDANCE candidate3.7.9 source causal replay; existing field findings preserved",
+      "evidence": "docs/releases/3.7.9/card-independent/README.md",
+      "status": "SOURCE/local TEST scoped PASS; full CI/APK/PUBLISH/FIELD OPEN",
+      "finding": "Append software race evidence separately from physical observations; no vehicle IDs/commands or other question acceptance changed."
     }
   ]
 }

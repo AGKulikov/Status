@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "43b4c7d57734fd024603059f3b6ebca799128a4a6e138bb538e3ab1cbefc1420",
+  "ledger_sha256": "62034cbc6ff368ca1b1870b9b397d8ac42e8ce51a6362ced796772913f3af018",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5328,9 +5328,19 @@
     {
       "key": "S348",
       "start": 8461,
-      "end": 8489,
+      "end": 8490,
       "level": 2,
       "title": "09.12.2026 — FIELD 3.7.8: основная карточка не принята",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S349",
+      "start": 8491,
+      "end": 8545,
+      "level": 2,
+      "title": "09.12.2026 — исправить FIELD378, кандидат3.7.9",
       "parents": [
         "S000"
       ]

@@ -8487,3 +8487,59 @@ ANCS/NATRO-031/NAV/DIAG/UPDATE-CENTER-349, REL-013/014/016 и KNOW-002/003.
 Новых canonical IDs, изменения требований или runtime нет; предыдущие software
 release evidence сохранены. FIELD CARD отрицательный, общий FIELD OPEN/PARTIAL.
 Приборка, exact source cause, fresh notification и длинная матрица не закрыты.
+
+## 09.12.2026 — исправить FIELD378, кандидат3.7.9
+
+USER поручил «Исправляй все» и подтвердил видимую подсказку у поворота в
+основном Навигаторе при отсутствии нашей основной карточки. Новый
+[prerecord379](docs/tasks/2026-12-09-improvements-379.md) задан до version/storage
+правок, рабочая ветка release/natro-3.7.9 от09fde454. Последний опубликованный378
+сохраняется. Новых IDs, отмены требований или ослабления gates нет.
+
+CARD-011/017/018/019/020/026, MAP-033/054, NAV-019/021, NATRO-023 и связанные
+gates: исследовать first-proof/revision/handoff production-причины, доказать
+regression RED→GREEN и исправить; сохранить original native resources/timing,
+source/route/identity/freshness/ambiguity/ABA guards, worker budgets и качество
+карты. Нельзя продлить старый знак/метры или выдавать source hidden за measured
+pixel gap. Main IPC stall при clear/onUnbind устраняется с bounded asynchronous
+notification без задержки очистки state и потери актуального reconnect state.
+
+ANCS/Sprut logic не меняется без нового причинного proof; current378 READY/ONLINE
+не закрывают late133/fresh notification/general FIELD. Пара379 планируется
+Natro208021412/Navigator739564656, Music8/Helper71 прежние. Direct installer,
+stable signer/package/data и baseline/native boundary rules сохранены.
+Backup ceiling411→412 с отдельным explicit378restore тестом, same/reject/schema/
+no-mutation и review каждого storage owner до fingerprints. Новый полный
+exact-source CI/APK/PUBLISH/readback обязателен; всё перечисленное пока OPEN,
+прежний отрицательный FIELD сохраняется.
+
+
+Checkpoint379 до общего source freeze: Natro version mapping и backup ceiling
+SOURCE scoped review PASS; exact new migration body baseline RED/current GREEN,
+77sources335…411→412, same/reject/schema/no-mutation, historical methods unchanged.
+Inventory unit6/actual backup core1 PASS/no skips. После окончательного IPC source
+freeze reviewed2owners, inventory101 PASS; остальные99/policies неизменны.
+[Storage evidence](docs/backup/2026-12-09-storage-review-379.json).
+Main IPC scoped author/root/independent review и actual production replay PASS;
+release tooling focused checks PASS. CARD callback variant/tile checks завершаются,
+общий source freeze ещё OPEN. Полный exact-source Android/Python CI, signed pair,
+API28/native boundary, publication/readback и physical FIELD остаются OPEN.
+Частичные local tests не заменяют эти gates и не закрывают negative FIELD378.
+
+
+Final scoped source checkpoint379: GPU advance между asynchronous read request
+и callback независимо воспроизведён. Callback revisions того же source/association
+и geometry добавляются к прежним trials; changed geometry/overflow/later-tile
+unknown revision не принимаются как unique proof. Исходный timestamp,64trial cap,
+shared work/deadline, identity/route/competitor/native graphics guards сохранены.
+[Independent CARD evidence](docs/releases/3.7.9/card-independent/README.md): baseline
+15negativePASS/2positiveRED, candidate17/17PASS, root static review PASS; observer
+SHA2568b0d736674aef1f1bc9b1a2c2f9ea1a6d591b127317240767c4d72bfdf28fb1d.
+Scoped SOURCE/local TEST всего разрешённого состава PASS; дополнительный native
+integration replay записывается отдельно, full exact-source CI/APK/PUBLISH/FIELD
+по-прежнему OPEN. Это доказанный SOURCE дефект, а не доказательство единственной
+причины каждого FIELD378 пропадания; предыдущие negative результаты сохранены.
+
+Actual native factory/StockTurnTextures→observer→currentCard integration replay
+тоже GREEN:2метода/4сценария (1positive/3negative), baseline positiveRED/negativePASS;
+[receipt](docs/releases/3.7.9/card-callback/local-green.txt). Full CI по-прежнему OPEN.

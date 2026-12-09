@@ -13,6 +13,19 @@ APK/updater readback](releases/3.7.8/independent-public-channel-verification.jso
 SOURCE/TEST/APK/PUBLISH PASS. [Протокол](releases/3.7.8/README_RU.md),
 [closeout](tasks/2026-12-08-release-closeout-378.md);449canonical rows. FIELD открыт.
 
+## Текущая работа — кандидат3.7.9
+
+USER поручил исправить весь новый разбор. [Prerecord379](tasks/2026-12-09-improvements-379.md),
+ветка release/natro-3.7.9 от09fde454. Scope: причинное исправление CARD first-proof/
+revision/handoff и main IPC clear/onUnbind; bounded диагностика, прежние guards.
+ANCS/Sprut logic не расширяется без доказанного дефекта. План412/656 и explicit
+backup378→379; Music8/Helper71 прежние. Scoped SOURCE/local TEST PASS; full
+CI/APK/PUBLISH/FIELD OPEN. CARD GPU-advance race подтверждён production replay:
+baseline15negativePASS/2positiveRED, candidate17/17PASS, independent/root review
+PASS. Это не установленная причина каждого FIELD gap. Backup/main IPC/tooling
+scoped checks PASS; inventory101 после review2owners PASS. Опубликованная378
+выше и её отрицательный CARD FIELD сохраняются.
+
 ## FIELD 09.12.2026 — основная карточка всё ещё пропадает
 
 [Новый разбор](diagnostics/FIELD_3_7_8_2026_12_09_RU.md): обе378 активны; USER

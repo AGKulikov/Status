@@ -1,0 +1,7 @@
+{
+  "source_sha256": "e5fa4f1e0f157a0ba9e2de9ca88f46e0d3995e06bdfa6ae70ff9b591c717f7c9",
+  "compile_exit": 0,
+  "run_exit": 1,
+  "stdout": "PASS blocked_burst_reconnect\nPASS terminal_drain_races\nPASS submission_rejection_race\nPASS runtime_error_recovery\nFAIL fatal_transport_exit: java.lang.AssertionError: unexpected worker exit must release active claim for next request\nFAIL fatal_diagnostic_exit: java.lang.AssertionError: diagnostic failure must not strand active claim\nPASS shutdown_no_caller_run\n",
+  "stderr": "Exception in thread \"main\" java.lang.AssertionError: 2 failed independent cases\n\tat dezz.status.widget.launcher.IndependentNavigationDispatch.main(IndependentNavigationDispatch.java:144)\n"
+}

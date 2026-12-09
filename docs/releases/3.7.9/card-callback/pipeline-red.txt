@@ -1,0 +1,29 @@
+test_association_blank_and_group_guards (test_primary_turn_callback_pipeline.CallbackRevisionPipelineTest.test_association_blank_and_group_guards) ... ok
+test_new_native_revision_reaches_main_card (test_primary_turn_callback_pipeline.CallbackRevisionPipelineTest.test_new_native_revision_reaches_main_card) ... Exception in thread "main" java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at ru.natro.navigation.GroupPipelineReplay.main(GroupPipelineReplay.java:164)
+Caused by: java.lang.AssertionError: actual factory revision acquires unique owner proof
+	at ru.natro.navigation.GroupPipelineReplay.check(GroupPipelineReplay.java:43)
+	at ru.natro.navigation.GroupPipelineReplay.callback(GroupPipelineReplay.java:150)
+	at ru.natro.navigation.GroupPipelineReplay.callbackFirstProof(GroupPipelineReplay.java:129)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	... 2 more
+ERROR
+
+======================================================================
+ERROR: test_new_native_revision_reaches_main_card (test_primary_turn_callback_pipeline.CallbackRevisionPipelineTest.test_new_native_revision_reaches_main_card)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/b483d6bff5c1/natro-work/tools/tests/test_primary_turn_callback_pipeline.py", line 93, in test_new_native_revision_reaches_main_card
+    self.case('callbackFirstProof')
+  File "/workspace/scratch/b483d6bff5c1/natro-work/tools/tests/test_primary_turn_callback_pipeline.py", line 89, in case
+    subprocess.run(['java', '-cp', self.classpath, 'ru.natro.navigation.GroupPipelineReplay', name],
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['java', '-cp', '/tmp/tmp_qheo17a:/workspace/scratch/b483d6bff5c1/java-test-deps/json-20240303.jar', 'ru.natro.navigation.GroupPipelineReplay', 'callbackFirstProof']' returned non-zero exit status 1.
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.259s
+
+FAILED (errors=1)

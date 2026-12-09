@@ -584,10 +584,14 @@ public class PrimaryTurnReplay {
             break;
         case "revision_during_copy":
         case "revision_during_worker":
+            // The worker variant changes commands AFTER its only GPU readback.
+            // Changes between distinct tile readbacks have a separate UNKNOWN test.
+            if(which.equals("revision_during_worker"))turns=Arrays.asList(turn(10,70,32),second);
             poll();complete(0);check(poll()!=null,"initial confirmed turn");
             for(int i=0;i<12;i++){
                 advance(350);PrimaryTurnSample before=poll();
                 check(before!=null,"continuous visible sign before revision "+i);
+                StockTurnTextures.Texture onScreen=StockTurnTextures.byWindow.get(window).get(0);
                 StockTurnTextures.Texture next=texture(2+i);next.source=original.source;
                 if(which.equals("revision_during_worker")){
                     Bitmap.entered=new java.util.concurrent.CountDownLatch(1);
@@ -600,7 +604,8 @@ public class PrimaryTurnReplay {
                 complete(0);s=poll();
                 Bitmap.entered=null;Bitmap.resume=null;
                 check(s!=null&&s.sampledAt==SystemClock.now,"observed pixels renew proof despite texture revision "+i);
-                check(s.texture!=next,"unobserved revision cannot replace captured pixels");
+                check(s.texture!=next||Arrays.equals(next.bitmap.pixels,onScreen.bitmap.pixels),
+                    "a callback revision can replace captured pixels only when its complete bitmap is identical");
                 Arrays.fill(screen.pixels,0);paint(second,next);
             }
             break;

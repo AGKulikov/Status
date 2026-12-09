@@ -1,0 +1,117 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.launcher;
+
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * A payload-free invalidation, not a queue of navigation snapshots or clear commands.
+ * The repository changes RAM synchronously; receivers always read its current state.
+ * One drain and one replaceable trailing signal bound both retained work and Binder calls.
+ */
+final class NavigationChangeDispatcher {
+    interface FailureSink { void failed(String stage); }
+
+    private final Executor executor;
+    private final FailureSink failures;
+    private Runnable pending;
+    private Claim active;
+    private long revision;
+    private boolean failureReported;
+
+    private static final class Claim {
+        final long revision;
+        Claim(long revision) { this.revision = revision; }
+    }
+
+    NavigationChangeDispatcher(Executor executor, FailureSink failures) {
+        this.executor = executor;
+        this.failures = failures;
+    }
+
+    /** Process lifetime, deliberately independent of endpoint/activity destruction. */
+    static Executor newWorker() {
+        ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 30L, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(1), work -> {
+                    Thread thread = new Thread(work, "natro-navigation-invalidation");
+                    thread.setDaemon(true);
+                    return thread;
+                }, new ThreadPoolExecutor.AbortPolicy());
+        worker.allowCoreThreadTimeOut(true);
+        return worker;
+    }
+
+    void request(Runnable signal) {
+        Claim claim;
+        synchronized (this) {
+            pending = signal;
+            revision++;
+            if (active != null) return;
+            active = claim = new Claim(revision);
+        }
+        submit(claim, true);
+    }
+
+    private void submit(Claim claim, boolean allowConcurrentRetry) {
+        try {
+            executor.execute(() -> drain(claim));
+        } catch (RuntimeException rejected) {
+            Claim retry = null;
+            synchronized (this) {
+                if (active != claim) return;
+                active = null;
+                // A request racing the failed submission already saw an active drain. Give
+                // that one newer request a bounded chance rather than requiring a third event.
+                if (allowConcurrentRetry && pending != null && revision != claim.revision) {
+                    active = retry = new Claim(revision);
+                }
+            }
+            reportFailure("schedule_rejected");
+            if (retry != null) submit(retry, false);
+            // Unavailable executor: retain the latest signal for the next request. Never run
+            // Binder on the caller, silently discard it, or create an emergency worker.
+        }
+    }
+
+    private void drain(Claim claim) {
+        int failedSends = 0;
+        for (;;) {
+            Runnable signal;
+            synchronized (this) {
+                if (active != claim) return;
+                signal = pending;
+                pending = null;
+                if (signal == null) {
+                    active = null;
+                    return;
+                }
+            }
+            try {
+                signal.run(); // No dispatcher/repository monitor around the blocking IPC.
+                synchronized (this) { failureReported = false; }
+            } catch (RuntimeException failed) {
+                boolean stop = ++failedSends >= 2;
+                synchronized (this) {
+                    if (active != claim) return;
+                    if (pending == null) pending = signal;
+                    // Preserve any newer signal. One immediate retry, then retain dirty state
+                    // until another request; a persistent system failure cannot busy-loop.
+                    if (stop) active = null;
+                }
+                reportFailure("send_failed");
+                if (stop) return;
+            }
+        }
+    }
+
+    private void reportFailure(String stage) {
+        synchronized (this) {
+            if (failureReported) return;
+            failureReported = true;
+        }
+        try { failures.failed(stage); }
+        catch (RuntimeException ignored) { /* Diagnostics cannot strand the invalidation. */ }
+    }
+}

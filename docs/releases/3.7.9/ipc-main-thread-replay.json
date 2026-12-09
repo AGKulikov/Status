@@ -1,0 +1,31 @@
+{
+  "scope": "actual endpoint onUnbind/disconnect and repository clear/notify bodies, Android-free fixtures; dispatcher uses production source",
+  "baseline_commit": "09fde4549071e0aa2412508d48a818a2c9477728",
+  "baseline_repository_sha256": "fcd340525bc1831cdd0ba32bb8c23c48d53711e7efb9432ccb9272a0434b7b2a",
+  "baseline_result": "EXPECTED_RED",
+  "baseline_tests": 1,
+  "baseline_failures": 1,
+  "baseline_output": "test_actual_disconnect_clear_does_not_wait_for_broadcast (tools.tests.test_navigation_change_dispatch.NavigationChangeDispatchTest.test_actual_disconnect_clear_does_not_wait_for_broadcast) ... FAIL\n\n======================================================================\nFAIL: test_actual_disconnect_clear_does_not_wait_for_broadcast (tools.tests.test_navigation_change_dispatch.NavigationChangeDispatchTest.test_actual_disconnect_clear_does_not_wait_for_broadcast)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/workspace/scratch/b483d6bff5c1/natro-work/tools/tests/test_navigation_change_dispatch.py\", line 218, in test_actual_disconnect_clear_does_not_wait_for_broadcast\n    self.assertEqual(run.returncode, 0, run.stderr)\nAssertionError: 1 != 0 : Exception in thread \"main\" java.lang.AssertionError: onUnbind/clear must finish while the broadcast Binder is blocked\n\tat dezz.status.widget.launcher.NavigationChangeReplay.check(NavigationChangeReplay.java:194)\n\tat dezz.status.widget.launcher.NavigationChangeReplay.main(NavigationChangeReplay.java:212)\n\n\n----------------------------------------------------------------------\nRan 1 test in 1.530s\n\nFAILED (failures=1)\n",
+  "green_command": [
+    "python",
+    "-m",
+    "unittest",
+    "tools.tests.test_navigation_change_dispatch",
+    "tools.tests.test_navigation_bridge_disconnect",
+    "-v"
+  ],
+  "green_exit_code": 0,
+  "green_output": "test_actual_disconnect_clear_does_not_wait_for_broadcast (tools.tests.test_navigation_change_dispatch.NavigationChangeDispatchTest.test_actual_disconnect_clear_does_not_wait_for_broadcast) ... ok\ntest_dispatcher_java_regressions (tools.tests.test_navigation_change_dispatch.NavigationChangeDispatchTest.test_dispatcher_java_regressions)\nRun the same JUnit methods as Android CI, without an Android SDK. ... ok\ntest_cleanup_failure_still_unbinds_and_schedules_recovery (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_cleanup_failure_still_unbinds_and_schedules_recovery) ... ok\ntest_duplicate_disconnect_is_idempotent (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_duplicate_disconnect_is_idempotent) ... ok\ntest_healthy_endpoint_keeps_sending (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_healthy_endpoint_keeps_sending) ... ok\ntest_old_send_failure_preserves_replacement (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_old_send_failure_preserves_replacement) ... ok\ntest_pending_bind_failure_retries_only_once (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_pending_bind_failure_retries_only_once) ... ok\ntest_reentrant_start_waits_until_retirement_finishes (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_reentrant_start_waits_until_retirement_finishes) ... ok\ntest_stopped_callbacks_never_reuse_dead_endpoint (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_stopped_callbacks_never_reuse_dead_endpoint) ... ok\ntest_unbind_callback_cannot_reenter_retirement (tools.tests.test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_unbind_callback_cannot_reenter_retirement) ... ok\n\n----------------------------------------------------------------------\nRan 10 tests in 2.804s\n\nOK\n",
+  "dispatcher_junit_methods": 14,
+  "production_sha256": {
+    "app/src/main/java/dezz/status/widget/launcher/NavigationDataRepository.java": "a23e2d4c64b892e689065a3387eb38dbe5bcf87019ee6cba43ce7b7cbf52f0fd",
+    "app/src/main/java/dezz/status/widget/launcher/NavigationChangeDispatcher.java": "4ebfc3588a639f41310150ed785dcd7ad8a8c908590737b2b713f29a0ec4eb89",
+    "app/src/test/java/dezz/status/widget/launcher/NavigationChangeDispatcherTest.java": "9352d46bc1ca7b11a90fe5bafd5b807561b9a1b35744fa843bd42a190d33226f",
+    "tools/tests/test_navigation_change_dispatch.py": "7aa598a1d7006edeb460e2f31b64a3382d32f75bf20a1156811c881a9db51a9c"
+  },
+  "limitations": [
+    "Android scheduling and real Binder/ActivityManager not simulated",
+    "No physical KX11 field acceptance",
+    "Android SDK unavailable in this workspace; full CI owned by release coordinator"
+  ]
+}

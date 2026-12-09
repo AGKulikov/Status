@@ -70,6 +70,9 @@ final class PrimaryTurnObserver {
     private int proofAmbiguous, proofIncomplete, proofProjectionChanged, proofRevisionChanged,
             proofExpired, proofCopyFailed;
     private int proofConflictDifferenceMask, proofWithinTileConflicts, proofCrossTileConflicts;
+    private int proofCallbackTrials, proofCallbackExpanded, proofCallbackGeometry,
+            proofCallbackBudget, proofCallbackLate;
+    private String bindingChange = "none";
     private List<RouteTurnFrame> currentTurns = Collections.emptyList();
     private String lastReason = "";
     private Runnable timeout;
@@ -248,7 +251,11 @@ final class PrimaryTurnObserver {
         boolean projectionVerified = true;
         boolean failed, ambiguous, incomplete, revisionsChanged;
         StockTurnPixelMatcher.WorkBudget work;
-        int trialCount, precedingTrials, cropPixels, historicalTrials;
+        int trialCount, precedingTrials, cropPixels, historicalTrials, callbackTrials;
+        long requestedRevisionMax, callbackRevisionMax;
+        String callbackRevisionStatus = "unchanged";
+        String captureChange = "none";
+        boolean hadProofAtRequest;
         boolean historyBudgetFallback;
         final List<StockTurnTextures.Texture> textures;
         List<StockTurnTextures.Texture> retainedSources;
@@ -281,20 +288,32 @@ final class PrimaryTurnObserver {
     // Remember the reduced set: even a previously excluded source must be proved
     // again when it returns. Pending captures still require the entire original set.
     private boolean bindingStillCurrent() {
-        if (scene == null || latest == null) return false;
+        bindingChange = "none";
+        if (scene == null || latest == null) { bindingChange = "no_confirmation"; return false; }
         // A group is evidence of immutable output, never one chosen owner's future
         // commands. All source revisions and competitors must remain as captured.
-        if (latest.ownerUnbound()) return sceneStillCurrent(scene, false, false);
+        if (latest.ownerUnbound()) {
+            bindingChange = sceneChange(scene, false, false, true);
+            return bindingChange.equals("none");
+        }
         List<StockTurnTextures.Texture> current = StockTurnTextures.forWindow(window);
         boolean winnerPresent = false;
         for (StockTurnTextures.Texture next : current) {
             boolean previous = false;
             for (StockTurnTextures.Texture old : scene.retainedSources)
                 if (sameSource(old, next)) { previous = true; break; }
-            if (!previous) return false;
+            if (!previous) {
+                bindingChange = "source_added";
+                for (StockTurnTextures.Texture old : scene.retainedSources)
+                    if (old.source == next.source && old.combined == next.combined)
+                        bindingChange = "source_association_changed";
+                return false;
+            }
             if (sameSource(latest.texture, next)) winnerPresent = true;
         }
-        if (!winnerPresent || !sceneStillCurrent(scene, false, true, false)) return false;
+        if (!winnerPresent) { bindingChange = "confirmed_source_missing"; return false; }
+        bindingChange = sceneChange(scene, false, true, false);
+        if (!bindingChange.equals("none")) return false;
         scene.retainedSources = current;
         return true;
     }
@@ -305,36 +324,43 @@ final class PrimaryTurnObserver {
 
     private boolean sceneStillCurrent(ObservedScene scene, boolean validateCaptureProjection,
                                       boolean allowRevision, boolean validateSources) {
-        if (scene == null || scene.turns.size() != currentTurns.size()
-                || (validateSources && !sameSources(scene.textures, StockTurnTextures.forWindow(window), allowRevision))) return false;
+        return sceneChange(scene, validateCaptureProjection, allowRevision, validateSources).equals("none");
+    }
+
+    private String sceneChange(ObservedScene scene, boolean validateCaptureProjection,
+                               boolean allowRevision, boolean validateSources) {
+        if (scene == null) return "no_scene";
+        if (scene.turns.size() != currentTurns.size()) return "turn_set_changed";
+        if (validateSources && !sameSources(scene.textures, StockTurnTextures.forWindow(window), allowRevision))
+            return allowRevision ? "source_or_association_changed" : "source_revision_changed";
         try {
             View source = mapSurface(primaryView);
             if (source != scene.source || source.getWidth() != scene.width || source.getHeight() != scene.height
-                    || scene.bufferGeneration != bufferGeneration) return false;
+                    || scene.bufferGeneration != bufferGeneration) return "surface_or_buffer_changed";
             if (source instanceof SurfaceView) {
                 SurfaceHolder holder = ((SurfaceView)source).getHolder();
                 if (holder != watchedHolder || holder.getSurface() != scene.backing || !holder.getSurface().isValid()
                         || holder.getSurfaceFrame().width() != scene.width
-                        || holder.getSurfaceFrame().height() != scene.height) return false;
+                        || holder.getSurfaceFrame().height() != scene.height) return "surface_backing_changed";
             } else {
                 TextureView view = (TextureView)source;
-                if (!view.isAvailable() || view.getSurfaceTexture() != scene.backing) return false;
+                if (!view.isAvailable() || view.getSurfaceTexture() != scene.backing) return "surface_backing_changed";
             }
             if (((Number) get(window, "width")).intValue() != scene.width
-                    || ((Number) get(window, "height")).intValue() != scene.height) return false;
+                    || ((Number) get(window, "height")).intValue() != scene.height) return "window_size_changed";
             for (int i = 0; i < currentTurns.size(); i++) {
                 RouteTurnFrame current = currentTurns.get(i);
                 RouteTurnFrame previous = scene.turns.get(i);
-                if (!samePosition(current, previous) || !current.action.equals(previous.action)) return false;
+                if (!samePosition(current, previous) || !current.action.equals(previous.action)) return "turn_identity_changed";
                 PointF before = scene.points.get(i), after = project(window, current);
                 boolean visible = inViewport(after, scene.width, scene.height);
-                if (visible != inViewport(before, scene.width, scene.height)) return false;
+                if (visible != inViewport(before, scene.width, scene.height)) return "turn_visibility_changed";
                 if (validateCaptureProjection && visible && (Math.abs(before.x - after.x) > MAX_CAPTURE_MOTION
-                        || Math.abs(before.y - after.y) > MAX_CAPTURE_MOTION)) return false;
+                        || Math.abs(before.y - after.y) > MAX_CAPTURE_MOTION)) return "capture_motion_exceeded";
             }
-            return true;
+            return "none";
         } catch (Exception changed) {
-            return false;
+            return "projection_unavailable";
         }
     }
 
@@ -453,6 +479,88 @@ final class PrimaryTurnObserver {
 
     private static long area(Rect r) { return (long) r.width() * r.height(); }
 
+    private static boolean sameGeometry(StockTurnTextures.Texture a, StockTurnTextures.Texture b) {
+        return a.anchorX == b.anchorX && a.anchorY == b.anchorY
+                && a.bitmap.getWidth() == b.bitmap.getWidth()
+                && a.bitmap.getHeight() == b.bitmap.getHeight();
+    }
+
+    private boolean laterCallbackRevision(ObservedScene captured) {
+        for (StockTurnTextures.Texture texture : StockTurnTextures.forWindow(window))
+            if (texture.revision > captured.callbackRevisionMax) return true;
+        for (StockTurnTextures.Texture texture : StockTurnTextures.recentForWindow(
+                window, SystemClock.elapsedRealtime()))
+            if (texture.revision > captured.callbackRevisionMax) return true;
+        return false;
+    }
+
+    // PixelCopy is asynchronous: its GPU buffer can already contain a revision
+    // created AFTER start(). Freeze those variants once, before the first worker,
+    // and test each against the entire original source/turn universe. Never add a
+    // later variant only to the remaining tiles: that would leave earlier rivals
+    // untested. Identical geometry keeps every candidate inside its original crop.
+    private void appendCallbackRevisions(List<Tile> tiles, ObservedScene captured) {
+        List<StockTurnTextures.Texture> current = StockTurnTextures.forWindow(window);
+        if (!sameSources(captured.textures, current, true)) return;
+        ArrayList<StockTurnTextures.Texture> variants = new ArrayList<>(current);
+        for (StockTurnTextures.Texture recent : StockTurnTextures.recentForWindow(
+                window, SystemClock.elapsedRealtime()))
+            if (!variants.contains(recent)) variants.add(recent);
+        captured.callbackRevisionMax = captured.requestedRevisionMax;
+        for (StockTurnTextures.Texture texture : variants)
+            captured.callbackRevisionMax = Math.max(captured.callbackRevisionMax, texture.revision);
+        ArrayList<StockTurnTextures.Texture> additions = new ArrayList<>();
+        int addedTrials = 0;
+        for (StockTurnTextures.Texture candidate : variants) {
+            // Histories deliberately omitted by the initial budget fallback remain
+            // omitted. Only revisions produced since the request need this pass.
+            if (candidate.revision <= captured.requestedRevisionMax) continue;
+            StockTurnTextures.Texture original = null;
+            for (StockTurnTextures.Texture texture : captured.textures)
+                if (sameSource(texture, candidate)) { original = texture; break; }
+            if (original == null) continue;
+            boolean present = false;
+            for (Tile tile : tiles) for (Trial trial : tile.trials)
+                if (trial.texture == candidate) present = true;
+            if (present) continue;
+            if (candidate.bitmap.isRecycled() || !sameGeometry(original, candidate)) {
+                // A new footprint may lie outside the readback. It is UNKNOWN,
+                // never evidence that a competing visible source is absent.
+                captured.incomplete = true;
+                captured.callbackRevisionStatus = "geometry_unavailable";
+                return;
+            }
+            for (Tile tile : tiles) for (Trial trial : tile.trials)
+                if (trial.texture == original) addedTrials++;
+            additions.add(candidate);
+        }
+        if (captured.trialCount + addedTrials > 64) {
+            captured.incomplete = true;
+            captured.callbackRevisionStatus = "trial_budget";
+            return;
+        }
+        // No pixel preparation here. Added work shares the existing worker budget,
+        // cancellation and request deadline, and never renews sampledAt.
+        for (Tile tile : tiles) {
+            int originalCount = tile.trials.size();
+            for (StockTurnTextures.Texture candidate : additions) {
+                for (int i = 0; i < originalCount; i++) {
+                    Trial original = tile.trials.get(i);
+                    if (!captured.textures.contains(original.texture)
+                            || !sameSource(original.texture, candidate)) continue;
+                    Trial next = new Trial(original.turn, candidate, original.point);
+                    next.precedingDx = original.precedingDx;
+                    next.precedingDy = original.precedingDy;
+                    tile.trials.add(next);
+                    if (next.precedingDx != 0 || next.precedingDy != 0) captured.precedingTrials++;
+                }
+            }
+        }
+        captured.callbackTrials = addedTrials;
+        captured.trialCount += addedTrials;
+        if (addedTrials > 0) captured.callbackRevisionStatus = "appended";
+    }
+
     // Adjacent candidates share a readback. Distant turns use separate small reads, and
     // all eligible candidates participate or the entire sample is discarded.
     private static boolean addTrial(ArrayList<Tile> tiles, Rect viewport, Trial trial) {
@@ -554,6 +662,9 @@ final class PrimaryTurnObserver {
         Rect viewport = new Rect(0, 0, width, height);
         ArrayList<Tile> tiles = new ArrayList<>();
         ObservedScene next = new ObservedScene(source, width, height, textures, currentTurns);
+        next.hadProofAtRequest = latest != null;
+        for (StockTurnTextures.Texture texture : renderTextures)
+            next.requestedRevisionMax = Math.max(next.requestedRevisionMax, texture.revision);
         ObservedScene precedingScene = precedingProjection != null && capturedAt >= precedingProjectionAt
                 && capturedAt - precedingProjectionAt <= CAPTURE_MS
                 && sceneStillCurrent(precedingProjection, false, true) ? precedingProjection : null;
@@ -626,7 +737,9 @@ final class PrimaryTurnObserver {
             nativeRequests++;
             PixelCopy.request(surface, crop, copy, status -> {
                 if (generation == ticket) {
-                    captured.projectionVerified &= sceneStillCurrent(captured, true, true);
+                    String change = sceneChange(captured, true, true, true);
+                    if (!change.equals("none")) captured.captureChange = change;
+                    captured.projectionVerified &= change.equals("none");
                     captured.revisionsChanged |= !sameSources(captured.textures, StockTurnTextures.forWindow(window), false);
                 }
                 if (status != PixelCopy.SUCCESS || generation != ticket) {
@@ -637,16 +750,35 @@ final class PrimaryTurnObserver {
                     finish(ticket, capturedAt, null, captured);
                     return;
                 }
+                if (captured.projectionVerified) {
+                    if (index == 0) appendCallbackRevisions(tiles, captured);
+                    else if (laterCallbackRevision(captured)) {
+                        // This later tile may contain newer pixels, including an
+                        // already-retired queued revision. Earlier tiles did not
+                        // test that revision at their turns.
+                        captured.incomplete = true;
+                        captured.callbackRevisionStatus = "later_tile_revision";
+                    }
+                }
                 try {
                     for (Trial trial : tile.trials) {
                         PointF after = project(window, trial.turn);
-                        if (after == null) { captured.projectionVerified = false; break; }
+                        if (after == null) {
+                            captured.projectionVerified = false;
+                            captured.captureChange = "projection_unavailable";
+                            break;
+                        }
                         trial.dx = Math.round(after.x) - Math.round(trial.point.x);
                         trial.dy = Math.round(after.y) - Math.round(trial.point.y);
-                        if (Math.abs(trial.dx) > MAX_CAPTURE_MOTION || Math.abs(trial.dy) > MAX_CAPTURE_MOTION)
+                        if (Math.abs(trial.dx) > MAX_CAPTURE_MOTION || Math.abs(trial.dy) > MAX_CAPTURE_MOTION) {
                             captured.projectionVerified = false;
+                            captured.captureChange = "capture_motion_exceeded";
+                        }
                     }
-                } catch (Exception moved) { captured.projectionVerified = false; }
+                } catch (Exception moved) {
+                    captured.projectionVerified = false;
+                    captured.captureChange = "projection_unavailable";
+                }
                 PIXELS.execute(() -> {
                     boolean usable = false;
                     try { usable = match(copy, tile, captured); }
@@ -774,7 +906,9 @@ final class PrimaryTurnObserver {
         cancelTimeout();
         // Screen coordinates matter while identifying a new bitmap. A confirmed sample
         // already has a route position and can move on screen until its original expiry.
-        boolean captureCurrent = captured.projectionVerified && sceneStillCurrent(captured, false, true);
+        String change = sceneChange(captured, false, true, true);
+        if (captured.captureChange.equals("none")) captured.captureChange = change;
+        boolean captureCurrent = captured.projectionVerified && change.equals("none");
         captured.revisionsChanged |= !sameSources(captured.textures, StockTurnTextures.forWindow(window), false);
         if (captured.equivalentOwners && captured.revisionsChanged) hit = null;
         if (captureCurrent && !captured.failed && !captured.ambiguous
@@ -838,6 +972,11 @@ final class PrimaryTurnObserver {
         proofConflictDifferenceMask |= captured.conflictDifferenceMask;
         if (captured.conflictScope.equals("within_tile")) proofWithinTileConflicts++;
         else if (captured.conflictScope.equals("cross_tile")) proofCrossTileConflicts++;
+        proofCallbackTrials += captured.callbackTrials;
+        if (captured.callbackTrials > 0) proofCallbackExpanded++;
+        if (captured.callbackRevisionStatus.equals("geometry_unavailable")) proofCallbackGeometry++;
+        else if (captured.callbackRevisionStatus.equals("trial_budget")) proofCallbackBudget++;
+        else if (captured.callbackRevisionStatus.equals("later_tile_revision")) proofCallbackLate++;
         if (lastProofLog != Long.MIN_VALUE && now >= lastProofLog && now - lastProofLog < 2000) return;
         lastProofLog = now;
         try { NavigationBridgeClient.reportDiagnostic("turn-proof outcome=" + outcome
@@ -858,6 +997,15 @@ final class PrimaryTurnObserver {
                 + "; trials=" + captured.trialCount
                 + "; preceding_trials=" + captured.precedingTrials + "; crop_pixels=" + captured.cropPixels
                 + "; historical_trials=" + captured.historicalTrials
+                + "; callback_trials=" + captured.callbackTrials
+                + "; callback_revision_status=" + captured.callbackRevisionStatus
+                + "; window_callback_trials=" + proofCallbackTrials
+                + "; callback_expanded_samples=" + proofCallbackExpanded
+                + "; callback_geometry_unknown_samples=" + proofCallbackGeometry
+                + "; callback_budget_unknown_samples=" + proofCallbackBudget
+                + "; callback_later_revision_samples=" + proofCallbackLate
+                + "; first_acquisition=" + !captured.hadProofAtRequest
+                + "; capture_scene_change=" + captured.captureChange
                 + "; match_work=" + (captured.work == null ? 0 : captured.work.used())
                 + "; match_budget=" + MAX_CAPTURE_WORK
                 + "; history_budget_fallback=" + captured.historyBudgetFallback
@@ -871,12 +1019,15 @@ final class PrimaryTurnObserver {
         proofAmbiguous = proofIncomplete = proofProjectionChanged = proofRevisionChanged
                 = proofExpired = proofCopyFailed = 0;
         proofConflictDifferenceMask = proofWithinTileConflicts = proofCrossTileConflicts = 0;
+        proofCallbackTrials = proofCallbackExpanded = proofCallbackGeometry
+                = proofCallbackBudget = proofCallbackLate = 0;
     }
 
     private void discard(String cause) {
         if (latest != null) transition("hidden; cause=" + cause
                 + "; ageMs=" + (SystemClock.elapsedRealtime() - latest.sampledAt)
-                + "; revision=" + latest.texture.revision + "; misses=" + consecutiveMisses);
+                + "; revision=" + latest.texture.revision + "; misses=" + consecutiveMisses
+                + "; binding_detail=" + (cause.equals("binding_changed") ? bindingChange : "none"));
         latest = null;
         scene = null;
         consecutiveMisses = 0;

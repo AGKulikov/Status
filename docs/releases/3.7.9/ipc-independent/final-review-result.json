@@ -1,0 +1,10 @@
+{
+  "source_sha256": "4ebfc3588a639f41310150ed785dcd7ad8a8c908590737b2b713f29a0ec4eb89",
+  "compile_exit": 0,
+  "run_exit": 0,
+  "stdout": "PASS blocked_burst_reconnect\nPASS terminal_drain_races\nPASS submission_rejection_race\nPASS runtime_error_recovery\nPASS fatal_transport_exit\nPASS fatal_diagnostic_exit\nPASS shutdown_no_caller_run\nPASS fatal_scheduling_exit\nPASS fatal_rejected_retry_diagnostic\n",
+  "stderr": "",
+  "actual_repository_endpoint_replay_exit": 0,
+  "replay_stdout": "",
+  "replay_stderr": "test_actual_disconnect_clear_does_not_wait_for_broadcast (tools.tests.test_navigation_change_dispatch.NavigationChangeDispatchTest.test_actual_disconnect_clear_does_not_wait_for_broadcast) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.691s\n\nOK\n"
+}

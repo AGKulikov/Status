@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "fc1f7e0c988e0c43b63ee582b38a73cfcdcf2c5f471758fc570ed385761dff4d",
+      "sha256": "493d6c4f87eaf4bd1dcfff81ec6662e8a5c95c73b479477a2224313aa170810e",
       "access_kinds": [
         "files"
       ]
@@ -536,7 +536,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/launcher/NavigationDataRepository.java": {
-      "sha256": "fcd340525bc1831cdd0ba32bb8c23c48d53711e7efb9432ccb9272a0434b7b2a",
+      "sha256": "a23e2d4c64b892e689065a3387eb38dbe5bcf87019ee6cba43ce7b7cbf52f0fd",
       "access_kinds": [
         "preferences"
       ]

@@ -3280,3 +3280,18 @@ ANCS восстановился в одном uptime, но отсчёт от в�
 уведомления не принимаются за успешную доставку нового popup. Sprut ONLINE3,126с.
 Это прикладные наблюдения, не новые vehicle IDs/команды и не доказательство
 физического эффекта shell/SDK. NAV_GUIDANCE/BLUETOOTH_COEXISTENCE остаются OPEN.
+
+
+## 09.12.2026 — кандидат3.7.9: воспроизведённая software-причина первого proof
+
+[Независимый source replay](docs/releases/3.7.9/card-independent/README.md) выявил
+race: GPU readback может содержать новую native texture между request и callback,
+когда request-time candidates ещё не включают её. Baseline378:2positiveRED и
+15negativePASS; исправленный observer379:17/17PASS. Source SHA256
+`8b0d736674aef1f1bc9b1a2c2f9ea1a6d591b127317240767c4d72bfdf28fb1d`.
+Callback same-owner/association/geometry revisions учитываются в прежнем bounded
+capture; новые competitor/geometry/later-tile unknown и исходные guards сохранены.
+Это SOURCE/local TEST, не физическое измерение KX11 и не установленная причина
+каждого FIELD gap. Main IPC notification вынесен из main без изменения vehicle
+IDs/команд или route persistence. Full CI/APK/PUBLISH/FIELD ещё OPEN;
+NAV_GUIDANCE и прежний отрицательный378 остаются OPEN.

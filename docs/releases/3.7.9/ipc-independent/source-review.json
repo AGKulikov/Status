@@ -1,0 +1,22 @@
+{
+  "public static void clear(": {
+    "unchanged": true,
+    "sha256": "1491a30b3e1be57810267eb2ee8501d1974a9972a84cce720ebe8279bfb9efac"
+  },
+  "private static void persist(Context context, NavigationDataParser.Parsed parsed,\n            String sourcePackage, String sourceKey, boolean mergeMissing, long observedAt)": {
+    "unchanged": true,
+    "sha256": "62480b6d5d3233a80b3c1acc1237000617ef5e2cae9fc21cf56f0ba77d2e6a49"
+  },
+  "private static void ensureCurrentBootSession(": {
+    "unchanged": true,
+    "sha256": "c37bc659092db67daf5282141f75cb7972a0d038b3925840d66e2a9af2296423"
+  },
+  "endpoint_complete_file_unchanged": true,
+  "runtime_preferences_complete_file_unchanged": true,
+  "files": {
+    "app/src/main/java/dezz/status/widget/launcher/NavigationDataRepository.java": "a23e2d4c64b892e689065a3387eb38dbe5bcf87019ee6cba43ce7b7cbf52f0fd",
+    "app/src/main/java/dezz/status/widget/launcher/NavigationChangeDispatcher.java": "4ebfc3588a639f41310150ed785dcd7ad8a8c908590737b2b713f29a0ec4eb89",
+    "app/src/main/java/dezz/status/widget/navigation/NavigationHudEndpointService.java": "ab078e946ab2c341437cdc88837c966263e04b155408e504a84dc68995de94e5",
+    "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": "f76ec225a1a84ffa0f5fac89a5501b680bfa81cd4b5f979b3b902c458cba8624"
+  }
+}

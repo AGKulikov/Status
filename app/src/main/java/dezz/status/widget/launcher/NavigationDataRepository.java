@@ -45,6 +45,10 @@ import dezz.status.widget.navigation.NavigationSnapshotV2;
 /** Extracts and persists navigation summary data published by Maps/Navigator applications. */
 public final class NavigationDataRepository {
     public static final String ACTION_UPDATED = "ru.natro.statuswidget.NAVIGATION_UPDATED";
+    private static final NavigationChangeDispatcher CHANGE_NOTIFICATIONS =
+            new NavigationChangeDispatcher(NavigationChangeDispatcher.newWorker(),
+                    stage -> dezz.status.widget.diagnostics.DiagnosticJournal.warn(
+                            "navigation-invalidation", "stage=" + stage));
 
     public static final String PACKAGE_YANDEX_MAPS = "ru.yandex.yandexmaps";
     public static final String PACKAGE_YANDEX_NAVIGATOR = "ru.yandex.yandexnavi";
@@ -1789,7 +1793,12 @@ public final class NavigationDataRepository {
     }
 
     private static void notifyChanged(Context context) {
-        context.sendBroadcast(new Intent(ACTION_UPDATED).setPackage(context.getPackageName()));
+        Context application = context.getApplicationContext();
+        final Context owner = application != null ? application : context;
+        // clear/update have already published RAM. Only this payload-free wakeup is deferred;
+        // a late signal cannot clear a newer route or restore an old epoch/snapshot.
+        CHANGE_NOTIFICATIONS.request(() -> owner.sendBroadcast(
+                new Intent(ACTION_UPDATED).setPackage(owner.getPackageName())));
     }
 
     @Nullable

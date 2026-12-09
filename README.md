@@ -62,7 +62,12 @@ SOURCE/TEST/APK/PUBLISH PASS; физическая приёмка FIELD откр
 
 ## Рабочая ветка и история
 
-`release/natro-3.7.8`; [состав работы](docs/tasks/2026-12-08-improvements-378.md),
+`release/natro-3.7.9` — [текущий кандидат](docs/tasks/2026-12-09-improvements-379.md):
+исправление CARD GPU-advance race и main IPC после нового FIELD. Scoped SOURCE
+review/local TEST PASS, включая независимый CARD17/17 и backup/main IPC/tooling.
+Full CI/APK/PUBLISH/FIELD379 OPEN. Опубликованная пара378 выше остаётся текущей.
+
+Предыдущая `release/natro-3.7.8`; [состав работы](docs/tasks/2026-12-08-improvements-378.md),
 [checkpoint выпуска](docs/tasks/2026-12-08-release-closeout-378.md).
 Первый CI48105447188 завершился FAIL на трёх устаревших source-contract assertions.
 Исправлены только эти проверки; production/performance hashes сохранились.

@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [09.12.2026 — кандидат3.7.9 после FIELD378](tasks/2026-12-09-improvements-379.md): причинный CARD replay/fix, bounded main IPC и backup378→379. Scoped SOURCE/local TEST PASS: CARD GPU-advance baseline2positiveRED/15negativePASS → candidate17PASS, bounded IPC и migration77sources. Full CI/APK/PUBLISH/FIELD OPEN; прежние source guards и negative FIELD сохраняются.
+
 - [09.12.2026 — FIELD3.7.8](diagnostics/FIELD_3_7_8_2026_12_09_RU.md): USER подтверждает исчезновение основной при видимой подсказке у поворота;4HUD unavailable, max6,205с, source-proof8,798с отдельно. ANCS READY9,567с от последнего/~16,7с от первого процесса; fresh notification OPEN. Sprut ONLINE3,126с; main IPC watchdog относится к377. [Checkpoint](tasks/2026-12-09-field-378-review.md); raw logs не публикуются, runtime/APK прежние.
 
 - [08.12.2026 — выпуск3.7.8: SOURCE/CI/APK и publisher](tasks/2026-12-08-release-closeout-378.md): runtime4ade5d32/treeab36e63e,2859 Android/535 XML+568 Python all0, independent APK/native/DEX pair PASS. Failed CI48105447188 и test-only correction сохранены. Publisher48112337375 SUCCESS; stable/latest378/release474052483 опубликован19:59:43МСК,14assets/13SUMS, independent public APK/updater52/24 и source5309files/122755787bytes/47exec PASS; SOURCE/TEST/APK/PUBLISH PASS. KX11 FIELD/CPU/GC не закрыты.
