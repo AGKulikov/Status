@@ -1,5 +1,32 @@
 # Действующие уточнения требований Natro
 
+## 10.12.2026 — выпуск 3.8.1: SOURCE/TEST/APK/PUBLISH PASS
+
+**SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.**
+[Протокол381](releases/3.8.1/README_RU.md),
+[closeout](tasks/2026-12-10-release-closeout-381.md),
+[матрица](releases/3.8.1/acceptance-summary.md).
+Runtime `317ec1db814dc778b7908f86b401747c52ee70fe`, tree
+`88214ad126936e8cfe85d878d851236f292be504` опубликованы и сверены.
+Полный CI48486058783 SUCCESS; independent recount:2894Android/540XML+618Python,
+0failures/errors/skips, copiesXML совпали, required381migration case исполнен.
+Local/scoped/repeated counts отдельно. Actual signed pair/API28/native API/IPC PASS.
+Publisher48581683163 SUCCESS; stable/latest release476897914/tag natro-v3.8.1
+опубликован10.12.2026 в18:35:34МСК (15:35:34Z).14assets/13SUMS и оба publisher
+archives подтверждены; independent anonymous updater/APK55/27 и every-path/blob/
+mode source inventory5610files/647dirs/48exec/125264584blob bytes PASS.
+Source branch иtag были317ec1db до source readback; closeout публикуется отдельным
+документационным коммитом, runtime tag/archive/APK неизменны.
+
+Geometry callback fix и bounded journal входят в frozen source; source/identity/
+freshness/ABA/budgets/полная область проверки не ослаблены. Пара414/658,
+backup335…413→414; прежние settings/schema/roots/directinstaller/ANCS/радио/DNS/
+Music8/Helper71 сохраняются. История отрицательного FIELD380 и первая local
+Python environmental failure не переписываются. Непрерывность обеих карточек,
+30мин/performance/update безreboot/новое уведомление/Bluetooth/restore остаются OPEN.
+
+## История статуса до завершения381
+
 Редакция10.12.2026. Текущий опубликованный выпуск —3.8.0.
 09.12.2026 опубликован stable/latest **Natro/Navigator3.8.0**, release475458176/tag
 `natro-v3.8.0`, **19:07:46МСК**. Runtime `b7774037f10cc88e5476e34bf977105d23b1beef`,

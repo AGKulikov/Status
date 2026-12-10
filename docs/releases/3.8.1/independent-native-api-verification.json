@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "sourceCommit": "317ec1db814dc778b7908f86b401747c52ee70fe",
+  "sourceTree": "88214ad126936e8cfe85d878d851236f292be504",
+  "ciRunId": 48486058783,
+  "checkedAtUtc": "2026-12-10T15:32:08.737913+00:00",
+  "method": "Direct verification of public native API declarations from both actual APK DEX files",
+  "verifierSha256": "b0a56d5fa541cda60c6ec9edec1ed21a469987c36a8fda8c9100d79763030708",
+  "apks": [
+    {
+      "label": "previous380",
+      "file": "Navigator-30.3.0-Natro-3.8.0-signed.apk",
+      "sha256": "91dd3294d58b3a90c9f87bd6a6a0f1b7032029495e22ccee27db8af669202da1",
+      "exitCode": 0,
+      "result": "Actual Navigator route-event API verified: 32 declarations",
+      "error": ""
+    },
+    {
+      "label": "final381",
+      "file": "Navigator-30.3.0-Natro-3.8.1-signed.apk",
+      "sha256": "d2e915a01a85c9e5569f729bfd2fea9763ce459bd6d6f3058e1ecc11c6b46721",
+      "exitCode": 0,
+      "result": "Actual Navigator route-event API verified: 32 declarations",
+      "error": ""
+    }
+  ],
+  "limits": "Static API declaration check; physical KX11 behavior remains open."
+}

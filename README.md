@@ -4,18 +4,42 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 приборка, навигация, медиа, уведомления и умный дом. Пакет `ru.natro.statuswidget`.
 
 Разработка: [release/natro-3.8.1](https://github.com/AGKulikov/Status/tree/release/natro-3.8.1).
-[Кандидат 3.8.1](docs/releases/3.8.1/README_RU.md) ещё не выпущен. В исходниках
-исправлен воспроизведённый отказ первого proof при смене native размера/anchor
-в уже захваченном кадре; добавлены причины candidate/pattern/pixel отказов.
-Повторные receipt-записи журнала агрегируются с сохранением количества и времён,
-без потери causal transitions в проверенном replay. Scoped проверки и полный
-локальный Python набор (618 tests, без ошибок/пропусков) пройдены; exact published
-source, полный Android/Python CI, APK и публикация ещё открыты.
-Это не подтверждение устранения всех пропаданий FIELD380. Ниже опубликованный комплект.
-Точные исходники выпуска закреплены отдельным runtime commit; последующий
-документационный closeout не меняет APK, tag или опубликованный source archive.
 
-## Текущий выпуск
+## Текущий выпуск —3.8.1
+
+**Natro3.8.1 и Navigator30.3.0 Natro3.8.1**, опубликованы10.12.2026 в18:35:34МСК.
+[Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.1) ·
+[Точные исходники](https://github.com/AGKulikov/Status/tree/317ec1db814dc778b7908f86b401747c52ee70fe) ·
+[Протокол](docs/releases/3.8.1/README_RU.md) ·
+[Closeout](docs/tasks/2026-12-10-release-closeout-381.md).
+
+Исправлен воспроизведённый отказ подтверждения штатной таблички при смене её
+размера/положения в уже захваченном кадре. Проверки полного изображения,
+источника/манёвра/свежести сохраняются; старые знак и метры не удерживаются.
+Журнал объединяет три вида повторных служебных записей, сохраняя количество,
+время и отдельные причинные события; уточнены причины отказа изображения.
+Обновите оба приложения поверх существующих, без удаления данных. Direct Android
+installer, настройки, ANCS/радио/DNS и Music8/Helper71/HUD Speed Bridge прежние.
+
+Runtime `317ec1db814dc778b7908f86b401747c52ee70fe`, tree
+`88214ad126936e8cfe85d878d851236f292be504`.
+[Полный CI48486058783](https://github.com/AGKulikov/Status/actions/runs/48486058783)
+и independent recount:2894Android/540XML+618Python,0failures/errors/skips.
+[Подписанная пара](docs/releases/3.8.1/independent-apk-verification.json) и actual
+native API/IPC PASS. [Publisher48581683163](https://github.com/AGKulikov/Status/actions/runs/48581683163)
+SUCCESS, stable/latest release476897914. **SOURCE/TEST/APK/PUBLISH PASS.**
+[Независимый публичный readback](docs/releases/3.8.1/independent-public-channel-verification.json)
+подтвердил обе APK и выбор381 обновлятором из55 Natro/27 Navigator manifests;
+[source inventory](docs/releases/3.8.1/source-publication-verification.json)
+сверил все5610 файлов с frozen source, без расхождений.
+
+Физическая непрерывность обеих карточек, маленькая/большая формы,30мин,
+плавность карты/coldstart, update безreboot/новое уведомление/Bluetooth и
+fullrestore/powerloss ещё требуют KX11. Отрицательный FIELD380 сохранён;
+программное исправление не доказывает причину всех прежних пропаданий.
+Runtime tag/source archive/APK остаются frozen; docs closeout их не меняет.
+
+## Предыдущий выпуск —3.8.0
 
 **3.8.0 от09.12.2026**, Natro и Navigator30.3.0 Natro3.8.0.
 [Скачать пару](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.0) ·

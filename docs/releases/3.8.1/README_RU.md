@@ -1,9 +1,28 @@
-# Natro / Navigator 3.8.1 — кандидат после FIELD380
+# Natro / Navigator 3.8.1 — протокол выпуска
 
-10.12.2026. Production-компоненты заморожены, профильные SOURCE/local TEST
-и независимые review PASS. **Exact published source, полный CI, APK и PUBLISH ещё OPEN;
-FIELD OPEN, отрицательный FIELD380 сохранён.** Последний опубликованный комплект —
-[3.8.0](../3.8.0/README_RU.md). Новый номер в исходниках не означает выданный APK.
+10.12.2026. **SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN.**
+Runtime `317ec1db814dc778b7908f86b401747c52ee70fe`, tree
+`88214ad126936e8cfe85d878d851236f292be504` опубликованы и сверены.
+[Полный CI48486058783](https://github.com/AGKulikov/Status/actions/runs/48486058783)
+SUCCESS:2894Android/540XML+618Python,0failures/errors/skips; independent recount
+и required381migrationcase PASS, копииXML совпали. Локальные/повторные тесты
+к этим числам не прибавляются.
+
+[Closeout](../../tasks/2026-12-10-release-closeout-381.md) содержит полную матрицу
+стадий. [Actual signed pair](independent-apk-verification.json),
+[native API](independent-native-api-verification.json) и11DEX IPC checks PASS.
+Publisher48581683163 SUCCESS; stable/latest release476897914/tag natro-v3.8.1
+опубликован10.12.2026 в18:35:34МСК (15:35:34Z).
+[14assets/13SUMS](publication-verification.json),
+[2publisher archives](publisher-archive-verification.json),
+[independent anonymous updater/APK55/27](independent-public-channel-verification.json)
+и [source inventory](source-publication-verification.json) PASS:
+5610files/647dirs/48exec/125264584blob bytes,0differences.
+Предыдущий выпуск —[3.8.0](../3.8.0/README_RU.md). Отрицательный FIELD380 сохраняется.
+
+Ниже сохранена история подготовки и её scoped результаты. Прежние формулировки
+OPEN для exact source/fullCI/APK/PUBLISH заменены текущим итогом выше.
+FIELD не закрывается программной проверкой или публикацией.
 
 [Поручение и prerecord](../../tasks/2026-12-10-improvements-381.md) ·
 [матрица приёмки](acceptance-summary.md) · [локальные проверки](local-verification.md) ·
@@ -115,7 +134,7 @@ case добавлены, но пока не считаются локально 
 16/7 executions, два queue/ANCS retention сценария и complete-line export.
 Счётчики scoped/repeated наборов не суммируются с будущим fullCI.
 
-## Что остаётся открытым
+## История local prerequisites и оставшиеся выпускные/полевые проверки
 
 Первый общий local Python запуск не принят: 514 tests, 1 failure / 11 errors /
 13 skips при отсутствующих prerequisites (javac/PATH, historical workflows link,
@@ -123,10 +142,10 @@ JSON_JAR). После восстановления окружения полны
 дал [618 PASS, 0 failures/errors/skips](local-python-suite.json). Первый отказ
 сохранён отдельно; локальный Python набор не заменяет полный Android/Python CI.
 
-Нужны общий exact source commit/tree и публикация, полный Android/Python CI с
-recount/archives, actual signed pair/API28/stable signer/v2/v3/align/install-over380,
-native/API/IPC проверки, publisher и независимый anonymous updater/APK/source
-readback. Source и raw native APK/decompilation не подменяют друг друга:
+На этапе source freeze ожидались exact source/fullCI/recount/archives и actual
+signed pair/API28/native/API/IPC. Теперь эти software gates PASS, см. текущий
+closeout и receipts. Publisher48581683163 и независимые anonymous
+updater/APK/source readbacks также PASS. Source и raw native APK/decompilation не подменяют друг друга:
 в Git допускаются только собственный анализ и безопасные fingerprints.
 
 FIELD380 отрицательный по непрерывности основной карточки. Физические HUD/приборка,

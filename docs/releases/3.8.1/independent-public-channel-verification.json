@@ -1,0 +1,51 @@
+{
+  "checkedAt": "2026-12-10T15:40:16.113118+00:00",
+  "latestUrl": "https://api.github.com/repos/AGKulikov/Status/releases/latest",
+  "latestPageUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.1",
+  "updaterUrl": "https://api.github.com/repos/AGKulikov/Status/releases?per_page=100",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.1",
+  "tag": "natro-v3.8.1",
+  "sourceCommit": "317ec1db814dc778b7908f86b401747c52ee70fe",
+  "publishedAt": "2026-12-10T15:35:34Z",
+  "releaseId": 476897914,
+  "draft": false,
+  "prerelease": false,
+  "targets": {
+    "natro": {
+      "eligibleManifests": 55,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.1/natro-update.json",
+      "manifestSha256": "18806f65a695e422ebbc16377486057d05a5d0085f6fab60e08475a8957d0979",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.1/release-report.json",
+      "reportSha256": "56a4f2595eecc66f01b8e8afd9db5d7ccc6cb95fd5332511c85f643fa0ac525c",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.1/Natro-3.8.1-signed.apk",
+      "bytes": 30694130,
+      "sha256": "5991b5e22178670f609c2a559df249a9d86ba8ebc61dd65e90645fbec1e96257",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021414,
+      "versionName": "3.8.1",
+      "minSdk": 28,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    },
+    "navigator": {
+      "eligibleManifests": 27,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.1/navigator-update.json",
+      "manifestSha256": "32781ab158e382174e6d62fc28d0ca0c39f89e78f58bdf9690264a48769428be",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.1/navigator-release-report.json",
+      "reportSha256": "a5d0b117ff5549d9d7a479a1a82b6115973d4f415a170bbd5d77fd8d4aed45c5",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.1/Navigator-30.3.0-Natro-3.8.1-signed.apk",
+      "bytes": 156477034,
+      "sha256": "d2e915a01a85c9e5569f729bfd2fea9763ce459bd6d6f3058e1ecc11c6b46721",
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564658,
+      "versionName": "30.3.0 Natro 3.8.1",
+      "minSdk": 26,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    }
+  }
+}

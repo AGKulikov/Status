@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "ee533b818f301b0e1f0ea3f7f16af61253e6f2114db4155c00ccef602a6fe3b8",
+  "ledger_sha256": "2e3eec78f29942b342b42e234a8c5e00b45436223f4a1823b5e3cfbf57bf2009",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5428,9 +5428,19 @@
     {
       "key": "S358",
       "start": 8869,
-      "end": 8924,
+      "end": 8926,
       "level": 2,
       "title": "10.12.2026 — 3.8.1 SOURCE checkpoint: geometry callback и bounded journal",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S359",
+      "start": 8927,
+      "end": 8963,
+      "level": 2,
+      "title": "10.12.2026 — 3.8.1: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN",
       "parents": [
         "S000"
       ]

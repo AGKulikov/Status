@@ -3458,3 +3458,16 @@ Exact source publication/full CI/APK/public channel и FIELD ещё OPEN. Нов
 vehicle IDs/команд/физических эффектов нет; NAV_GUIDANCE/BLUETOOTH_COEXISTENCE,
 непрерывность HUD/приборки, CPU/GC/frame pacing, update/notification/BT/restore
 не приняты. Отрицательный FIELD380 и старые133/DNS findings сохранены.
+
+
+## 10.12.2026 —3.8.1: SOURCE/TEST/APK/PUBLISH PASS, FIELD отдельно
+
+[Closeout](docs/tasks/2026-12-10-release-closeout-381.md): runtime317ec1db/
+tree88214ad1, CI48486058783 и independent recount PASS:2894Android/540XML+
+618Python,0failures/errors/skips. Actual signed pair/native API/IPC PASS;
+publisher48581683163/release476897914/stable latest18:35:34МСК,14assets/13SUMS,
+independent anonymous updater/APK55/27 и source5610files/647dirs/48exec/
+125264584blob bytes PASS. Новый software evidence дополняет source checkpoint
+выше; physical NAV_GUIDANCE/BLUETOOTH_COEXISTENCE не закрываются.
+Новых vehicleIDs/команд/измеренных физических эффектов нет. Отрицательный FIELD380,
+точная причина всех gaps,30мин/нагрузка/update/notification/BT/restore остаются OPEN.

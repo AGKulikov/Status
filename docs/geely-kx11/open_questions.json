@@ -1541,6 +1541,12 @@
           "evidence": "docs/releases/3.8.0/README_RU.md",
           "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD379 preserved",
           "finding": "Exact runtime b7774037/tree3231ba49 full CI48339822655:2888Android/538XML+605Python all0; independent signed pair/native13classes32declarations and publisher48344439877/release475458176/latest19:07:46MSK PASS. Independent anonymous updater/APK54/26 and source5503files/636dirs/47exec/124412810blob bytes PASS before docs branch advance. First failedCI48336370381 preserved; correction test-only, production unchanged. Delivery/mirror retention and phase/first-owner/current-process late-outcome diagnostics do not prove native133 cause or shorter56s recovery/physical popup. SoleGATT/transport/retry/radio/Helper71/directinstaller unchanged; coexistence and update without reboot FIELD OPEN."
+        },
+        {
+          "date": "2026-12-10",
+          "evidence": "docs/tasks/2026-12-10-release-closeout-381.md",
+          "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD380 preserved",
+          "finding": "Exact runtime317ec1db/tree88214ad1 full CI48486058783:2894Android/540XML+618Python all0; independent recount/signed pair/native32declarations/11DEX IPC checks PASS. Publisher48581683163/release476897914/stable latest18:35:34MSK,14assets/13SUMS; anonymous updater/APK55/27 and source5610files/647dirs/48exec/125264584blob bytes PASS before docs branch advance. Geometry/journal improvements do not establish physical continuity or every FIELD380 gap cause. Transport/radio/directinstaller/Helper71/Music8 unchanged; no new vehicle IDs/commands. Physical NAV_GUIDANCE/BLUETOOTH_COEXISTENCE remain OPEN."
         }
       ]
     },
@@ -1691,6 +1697,12 @@
           "evidence": "docs/releases/3.8.1/README_RU.md",
           "status": "Scoped SOURCE/local TEST PASS; exact source/full CI/APK/PUBLISH/FIELD OPEN",
           "finding": "Callback native size/anchor blanket rejection is reproduced even when the exact new bitmap and full motion footprint fit an existing crop. Candidate checks the full current/future eligible universe with old competitors and unchanged owner/route/epoch/nonroad ABA/pixel/freshness/budgets. Author117 PASS; separate independent baseline8 PASS/5 RED to13 PASS. Both forms were captured in FIELD380; seven geometry-unknown samples do not establish every gap cause. Bounded acquisition/pattern/pixel reasons and journal receipt aggregation improve observability without new vehicle commands or physical continuity acceptance."
+        },
+        {
+          "date": "2026-12-10",
+          "evidence": "docs/tasks/2026-12-10-release-closeout-381.md",
+          "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD380 preserved",
+          "finding": "Exact runtime317ec1db/tree88214ad1 full CI48486058783:2894Android/540XML+618Python all0; independent recount/signed pair/native32declarations/11DEX IPC checks PASS. Publisher48581683163/release476897914/stable latest18:35:34MSK,14assets/13SUMS; anonymous updater/APK55/27 and source5610files/647dirs/48exec/125264584blob bytes PASS before docs branch advance. Geometry/journal improvements do not establish physical continuity or every FIELD380 gap cause. Transport/radio/directinstaller/Helper71/Music8 unchanged; no new vehicle IDs/commands. Physical NAV_GUIDANCE/BLUETOOTH_COEXISTENCE remain OPEN."
         }
       ]
     },
@@ -2439,6 +2451,16 @@
       "evidence": "docs/releases/3.8.1/README_RU.md",
       "status": "Scoped SOURCE/local TEST PASS; exact source/full CI/APK/PUBLISH/FIELD OPEN",
       "finding": "Append scoped source evidence separately from negative FIELD380 and unmeasured KX11 performance. Journal replay retention is not new physical evidence; ANCS transport/radio/installer and vehicle commands remain unchanged."
+    },
+    {
+      "date": "2026-12-10",
+      "scope": "Natro/Navigator3.8.1 final software/publication verification",
+      "evidence": "docs/tasks/2026-12-10-release-closeout-381.md",
+      "status": "SOURCE TEST APK PUBLISH PASS; NAV_GUIDANCE and BLUETOOTH_COEXISTENCE remain OPEN",
+      "sourceCommit": "317ec1db814dc778b7908f86b401747c52ee70fe",
+      "buildRunId": 48486058783,
+      "finding": "Append independent final signed pair/native API/public updater/source inventory receipts without rewriting negative FIELD380 or prior environmental failures. No new vehicle IDs/commands/physical-effects acceptance; runtime tag/archive remain frozen across separate docs closeout.",
+      "publishRunId": 48581683163
     }
   ]
 }

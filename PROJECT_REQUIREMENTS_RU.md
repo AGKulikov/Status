@@ -8922,3 +8922,42 @@ FIELD381 оба экрана/compact transitions/30мин/route/coldstart/resize
 pacing/update безreboot/свежая notification/штатный Bluetooth/fullrestore/powerloss
 OPEN. Native133/DNS/общая скорость старта и причина всех card gaps не объявлены
 исправленными. Исторические release receipts/ledger prefix не переписываются.
+
+
+## 10.12.2026 — 3.8.1: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN
+
+Продолжается прежний разрешённый scope S357/S358 и
+[closeout381](docs/tasks/2026-12-10-release-closeout-381.md), без новых canonical
+IDs и production changes. Применяются REL-001…011/013…017, BASE-001/004/006,
+GATE-003/004/006, существующие CARD/MAP/NAV/DIAG/ANCS/NATRO/MUSIC/backup и
+referenced physical gates. REL-012 N/A: новый дизайн приборки не создаётся.
+
+Exact public runtime `317ec1db814dc778b7908f86b401747c52ee70fe`, tree
+`88214ad126936e8cfe85d878d851236f292be504` сверены. Полный CI48486058783,
+orchestrator `4215cb2f554e8fed085ad7bc83112d7958bf8439`, SUCCESS:
+2894Android/540XML+618Python,0failures/errors/skips; independent recount,
+совпадениеXML и required381migrationcase подтверждены. Counts local/scoped/
+повторных проверок не прибавляются. SOURCE/full TEST PASS заменяют прежние OPEN
+только этих стадий381; первая local environmental failure остаётся историей.
+
+Окончательная signed pair/API28/native API/11DEX IPC checks PASS. Publisher
+48581683163/commit6aa0a9c02859cc16fdafd18e38bb9e9da9710dca SUCCESS;
+stable/latest release476897914/tag natro-v3.8.1 опубликован10.12.2026 в
+18:35:34МСК (15:35:34Z).14assets/13SUMS и2publisher archives проверены;
+independent anonymous updater/APK55/27 PASS, actual public APK hashes/bytes,
+v2/v3/exactAPI28 совпадают с reviewed pair/manifests/reports. Anonymous source
+inventory PASS:5610files/647dirs/48exec/125264584blob bytes,0differences;
+asset861031515/52166188bytes/SHA256
+e50d2a394cbb66d10034f2f57dc1e51001ddb9fd77c169287a0018581b747c37.
+Release branch иtag подтверждены на317ec1db до every-path/blob/mode inventory.
+SOURCE/TEST/APK/PUBLISH PASS заменяют OPEN только этих стадий381. Closeout
+публикуется отдельным документационным коммитом; runtime tag/archive/APK
+неизменны. Receipts связаны в протоколе381 и closeout.
+
+Отрицательный FIELD380 сохранён. Исправленный blanket geometry отказ callback
+не объявляется причиной всех69,434с software gaps;7geometryunknown samples —
+корреляция. Journal35,184% относится к replay старого input, не381 поездке.
+Непрерывность HUD/приборки/30мин/compact transitions/coldstart/CPU/GC/frame pacing,
+установка/update безreboot/новое уведомление/штатныйBluetooth и fullrestore/
+powerloss остаются FIELD OPEN. Native133/DNS/общая скорость старта не объявляются
+исправленными. Подробные evidence/limits — в актуальной матрице381 и closeout.

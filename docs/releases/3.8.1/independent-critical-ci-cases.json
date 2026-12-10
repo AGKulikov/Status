@@ -1,0 +1,29 @@
+{
+  "pass": true,
+  "ciRunId": 48486058783,
+  "sourceCommit": "317ec1db814dc778b7908f86b401747c52ee70fe",
+  "cases": [
+    {
+      "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "name": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+      "passed": true,
+      "xml": "TEST-dezz.status.widget.backup.BackupDefaultsMigrationTest.xml",
+      "xml_sha256": "b024b49515b1267d62b192131f32d42a02d7c05ab0db1924017b81f835bb5c94"
+    },
+    {
+      "class": "dezz.status.widget.diagnostics.RoutineReceiptExportTest",
+      "name": "exportFlushesPendingReceiptsAndReportsTheirMeaning",
+      "passed": true,
+      "xml": "TEST-dezz.status.widget.diagnostics.RoutineReceiptExportTest.xml",
+      "xml_sha256": "7d286546169a1f43a00699223a0832265b2e8c5e40fe2ba5c6200719837eec3f"
+    },
+    {
+      "class": "dezz.status.widget.sprut.SprutEarlyTransportJournalTest",
+      "name": "startupOriginSurvivesActualZipWhileCredentialFiltersStayActive",
+      "passed": true,
+      "xml": "TEST-dezz.status.widget.sprut.SprutEarlyTransportJournalTest.xml",
+      "xml_sha256": "2b101e66d9c14cd2325cebc14e77603f0dadb8aa4216d5b729d3e59d463b3e64"
+    }
+  ],
+  "scope": "Existing full-CI testcase evidence only; no rerun and no KX11 field acceptance."
+}

@@ -1,0 +1,2259 @@
+{
+  "pass": true,
+  "sourceCommit": "317ec1db814dc778b7908f86b401747c52ee70fe",
+  "sourceTree": "88214ad126936e8cfe85d878d851236f292be504",
+  "orchestratorCommit": "4215cb2f554e8fed085ad7bc83112d7958bf8439",
+  "ciRunId": "48486058783",
+  "expectedVersionName": "3.8.1",
+  "expectedVersionCode": 208021414,
+  "requiredMigrationCase": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+  "review_kind": "Independent recount of existing artifacts; no tests rerun",
+  "script": "recount_ci_tests.py",
+  "script_sha256": "3c8e2645d813497275cdf9827dab91641e1e50dfea4af6b512fcba8247e4d734",
+  "android": {
+    "suite_count": 540,
+    "suite_attributes": {
+      "tests": 2894,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "testcase_nodes": {
+      "tests": 2894,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "unique_case_identities": 2894,
+    "duplicate_case_identities": [],
+    "per_suite_mismatches": [],
+    "suite_seconds_sum": 117.748,
+    "files": {
+      "TEST-com.tananaev.adblib.AdbDirectConnectionTest.xml": {
+        "sha256": "b13e4f12f95a0316cbbdf5cfd7d4e24db3d54fd3eb8f45f4e0836d87ebb8f2d4",
+        "size": 1034
+      },
+      "TEST-com.tananaev.adblib.AdbKeyAuthorizationTest.xml": {
+        "sha256": "acbfb52cd8656e8576e7e3e0b76838f6890fd52a7bfa03fc63e657a4df9a35da",
+        "size": 1047
+      },
+      "TEST-com.tananaev.adblib.AdbOpenRaceTest.xml": {
+        "sha256": "98f108a793004be68f8e2f47d4c0a9f8a58e563797de45fe36ae4e931c15fd00",
+        "size": 558
+      },
+      "TEST-com.tananaev.adblib.AdbReadCloseRaceTest.xml": {
+        "sha256": "391cc68434e39ba82eefddd9ab0d5ea8b2f66302a4146a270176c239f23c7079",
+        "size": 591
+      },
+      "TEST-dezz.status.widget.AccessibilityAutoGrantContractTest.xml": {
+        "sha256": "0645c00f860591f56bbd40c76f359ac61b017df9aef875662871e6e170a563b5",
+        "size": 649
+      },
+      "TEST-dezz.status.widget.DiagnosticsContractTest.xml": {
+        "sha256": "349381a00936d0d7606fe73d1c1ba9268c9f48c369cc7b680b15b97a84bd1783",
+        "size": 909
+      },
+      "TEST-dezz.status.widget.EcarxParkingWindowPolicyTest.xml": {
+        "sha256": "445557bfc26f508acc506b8ff5f64a790e6abf826197063254c29e5bf10d4cf5",
+        "size": 2205
+      },
+      "TEST-dezz.status.widget.Ha1130RegressionContractTest.xml": {
+        "sha256": "db7a832312e142569c158951a3e46ba68f813c3da4f4f821ea3e2980345aa351",
+        "size": 1086
+      },
+      "TEST-dezz.status.widget.Ha1131RegressionContractTest.xml": {
+        "sha256": "8bd148cc0148657913506050090a1fdb663e1a68c9ad9c481c99fffcf58a637a",
+        "size": 1066
+      },
+      "TEST-dezz.status.widget.Ha1132RegressionContractTest.xml": {
+        "sha256": "0aa0fbb627a97ae4884154ce32cf78d6d7575371da463c6b49558d5a683fee6d",
+        "size": 1406
+      },
+      "TEST-dezz.status.widget.Ha1136RegressionContractTest.xml": {
+        "sha256": "cc19c5e89cfb914a4d0ec8e561adf175c42a95aeb394211faa1e389a115ea337",
+        "size": 1380
+      },
+      "TEST-dezz.status.widget.Ha1139RegressionContractTest.xml": {
+        "sha256": "99bef1ab945430ce91e19352f4c60c1d65dbf9cf9e0df6336c7d1cca3dfa7efe",
+        "size": 1326
+      },
+      "TEST-dezz.status.widget.Ha1140NavigatorCrashRegressionTest.xml": {
+        "sha256": "9dd8d5a97d9399d0a85410bc475b1de57dbb0fef928ae9926e0892d55d8e7286",
+        "size": 819
+      },
+      "TEST-dezz.status.widget.Ha1141HudProcessIsolationTest.xml": {
+        "sha256": "f9a53f6fef73f5adcebc17be9dc77a7bda892f48f93aa2fa57beda7218a3a8d5",
+        "size": 789
+      },
+      "TEST-dezz.status.widget.Ha1142IphoneStatusIconTest.xml": {
+        "sha256": "e5e2eabc2f307edfc357b9eb625abee84f6473058d0faf4ab753ac996a779f51",
+        "size": 762
+      },
+      "TEST-dezz.status.widget.Ha1143BatteryPercentageTest.xml": {
+        "sha256": "f9057a3f346533f234248250f24e723e0be32a22863f9301ae2636b0d59a2420",
+        "size": 756
+      },
+      "TEST-dezz.status.widget.Ha1144RegressionContractTest.xml": {
+        "sha256": "3fe1140de6f01495b7261d28949cbc487af897e9bdb521446a534db0fccfaf3f",
+        "size": 612
+      },
+      "TEST-dezz.status.widget.Ha1145RegressionContractTest.xml": {
+        "sha256": "90887b2d0848d684d0cec349d391501e47caf90221cb10e6823e4b0c50380aa6",
+        "size": 915
+      },
+      "TEST-dezz.status.widget.Ha1146AncsReliabilityContractTest.xml": {
+        "sha256": "ea61d16ae0e4301d44f48ae25f39611c56685632d9004da5f3a0dd4d067b57ab",
+        "size": 485
+      },
+      "TEST-dezz.status.widget.Ha1147ExplicitChargingContractTest.xml": {
+        "sha256": "013853b8aab8b888fceede6fa6eab4f6249e3b6d1023570ac63dd05923c98f0b",
+        "size": 628
+      },
+      "TEST-dezz.status.widget.Ha1148ReleasePackagingContractTest.xml": {
+        "sha256": "e1af6a4a6d620a43c3a214e6bfc1d8ad0032af2af17667fac9a430f6f085b149",
+        "size": 797
+      },
+      "TEST-dezz.status.widget.Ha1150HelperTelemetryContractTest.xml": {
+        "sha256": "8bc4753e6ea0555ed6415cdee52c5a4aaf003e88d9b406fe6c2b941aa36fada2",
+        "size": 807
+      },
+      "TEST-dezz.status.widget.Ha1151PhoneNotificationOverlayEditorContractTest.xml": {
+        "sha256": "67d0b4463e93646c1d090b3871116359bb1483760fd06e8b4a44838ea007c324",
+        "size": 1179
+      },
+      "TEST-dezz.status.widget.Ha1152RegressionContractTest.xml": {
+        "sha256": "4cce3fcf728dc20bed7012c9f1802ddf28a110f676f131b566af7b3a1cfdc2bb",
+        "size": 895
+      },
+      "TEST-dezz.status.widget.Ha1153Kx11RegressionContractTest.xml": {
+        "sha256": "a2f68647de201d7d77cb643e041c620a7d7b5940e32f99382c562e521139d81a",
+        "size": 1096
+      },
+      "TEST-dezz.status.widget.Ha1154HelperAndDriverFavoritesContractTest.xml": {
+        "sha256": "4516c7e0388e861575c072d3551ab5c6c0281b942d097797776cb3037ecb5ab3",
+        "size": 824
+      },
+      "TEST-dezz.status.widget.Ha1155SingleLinkTelemetryContractTest.xml": {
+        "sha256": "bed75eaad0d873f4c12a6af61eae95cce6fac63b90057e930ebdf3a56628316d",
+        "size": 653
+      },
+      "TEST-dezz.status.widget.Ha1156ReleaseGateContractTest.xml": {
+        "sha256": "c37de8f9bddc9e09783e04e44385ac05a1f199e711fb3ea615228417857a9a27",
+        "size": 492
+      },
+      "TEST-dezz.status.widget.Ha1157DriverCellularTileContractTest.xml": {
+        "sha256": "57d1d7cbebf70377a49b4384ebf420159469efde45efb24aaf001f80af5edcd8",
+        "size": 779
+      },
+      "TEST-dezz.status.widget.Ha1159ExactBatteryContractTest.xml": {
+        "sha256": "b389eed6dad3145b882c9b45ca3957677b041c7b2f27c3bf3cdfef09964334b8",
+        "size": 746
+      },
+      "TEST-dezz.status.widget.Ha1161CarPlayQualityContractTest.xml": {
+        "sha256": "5c0e370bdfb87d5a847f59ecf909eab1e6fad1eb2e95ac249f968826e79c2db1",
+        "size": 982
+      },
+      "TEST-dezz.status.widget.Ha1163DriverButtonCenteringContractTest.xml": {
+        "sha256": "e15aebd63eb96748d627141731b9d2cc8a0d87f094459d99b216a134436ecbe8",
+        "size": 509
+      },
+      "TEST-dezz.status.widget.Ha1163PhoneSettingsScrollContractTest.xml": {
+        "sha256": "cf713c0e2d3f7f620235adcd0054ebd490ad7d125dc35acfb4bbf91158a65198",
+        "size": 765
+      },
+      "TEST-dezz.status.widget.Ha1165NotificationEditorAndClimateContractTest.xml": {
+        "sha256": "bd0e297fbb5c74d9806dee0b1ec413a75078e89135e7345ce91e9ce572f7aa7d",
+        "size": 1175
+      },
+      "TEST-dezz.status.widget.Ha1166BleIdentityAndVisualCenteringContractTest.xml": {
+        "sha256": "005a9ab19b79aae87972d6679862517f266801b94a0ee38c1dfcdc1e4d1c8d4e",
+        "size": 691
+      },
+      "TEST-dezz.status.widget.Ha1167CurrentLinkAndRenderingContractTest.xml": {
+        "sha256": "0afc6cac736bdff591d8cf31cbaf6b22f2963c82a33ad6c60c825bb9dbfa91d2",
+        "size": 662
+      },
+      "TEST-dezz.status.widget.Ha1169GattGenerationAndBackgroundWakeContractTest.xml": {
+        "sha256": "032466fa263e269afe567d6d05bec6afc5d8031f2358c3694192e9eea06d74d6",
+        "size": 696
+      },
+      "TEST-dezz.status.widget.Ha1170TextAlignmentAndArtworkContractTest.xml": {
+        "sha256": "578853e01ce00f46d2a26d97f6c365b7e00c01320874df5f17bf43ba522907c9",
+        "size": 811
+      },
+      "TEST-dezz.status.widget.Ha1171IconRoundingContractTest.xml": {
+        "sha256": "f543ac63d029fc693f298ca3a73ba1ca068269484c87c3c9fc7c4e0256fe5cd7",
+        "size": 758
+      },
+      "TEST-dezz.status.widget.Ha1172AppleContinuousCornersContractTest.xml": {
+        "sha256": "468035a5aabca1cb01469ca2386c3a50171d6e72fb43f1966e03241bbed4d6b3",
+        "size": 839
+      },
+      "TEST-dezz.status.widget.Ha1173Android9NotificationSurfaceContractTest.xml": {
+        "sha256": "db9a07ffd40b41213d9942065ceb25f42f6e74de7f39a1d06d1a5b2775e9a57f",
+        "size": 823
+      },
+      "TEST-dezz.status.widget.Ha1174PublishedIconBitmapContractTest.xml": {
+        "sha256": "1952e7aec6ad52938e71ca6314c44f22d4740f4b8e5eab0f2aa0df8a659075f0",
+        "size": 785
+      },
+      "TEST-dezz.status.widget.Ha1175CircularIconAndSamePeerHandoffContractTest.xml": {
+        "sha256": "632df6c188c78168adcf7bd5f8c40b41094fc736b0f2246ed7dbc63169c0f706",
+        "size": 529
+      },
+      "TEST-dezz.status.widget.Ha1177ResponsiveMediaAndNotificationQueueContractTest.xml": {
+        "sha256": "447f5515d2eb552a7ad726a1de2084aaec246a675477352e789fadbf2ffcd735",
+        "size": 1222
+      },
+      "TEST-dezz.status.widget.Ha1178MediaTuningAndTrunkContractTest.xml": {
+        "sha256": "37991d3834faa0948524f968489735d0a3673cc7b8a3d0f0ebd31db342925eff",
+        "size": 928
+      },
+      "TEST-dezz.status.widget.Ha1180VehicleActionCaptureContractTest.xml": {
+        "sha256": "33766fd0b312523f0294f75ce28b5ff2589c1b3d6246194f3a5938a6eb03221d",
+        "size": 827
+      },
+      "TEST-dezz.status.widget.Ha1181ExpandedRecorderAndPhonePolicyContractTest.xml": {
+        "sha256": "5e906314c7ac02c073a2f92dd847380f46c1745ed39664f12d36bae2c89c59ce",
+        "size": 1340
+      },
+      "TEST-dezz.status.widget.Ha1182SprutAndFreshGattContractTest.xml": {
+        "sha256": "3344d28e14a1d495d9e937d98dba832bc401a02bf5583cf6f0f3268f55c13e62",
+        "size": 490
+      },
+      "TEST-dezz.status.widget.Ha1183LimiterDiscoveryContractTest.xml": {
+        "sha256": "313125655d59ae05613c3950d5d282e46c42307150c030502d1dc81b1194808a",
+        "size": 780
+      },
+      "TEST-dezz.status.widget.Ha1185ResilientSignalRegistrationContractTest.xml": {
+        "sha256": "b9adaaa6df3028b3b619494c8357c2b09987c985dc471b7424b8e98aeabf997e",
+        "size": 814
+      },
+      "TEST-dezz.status.widget.Ha1186AdaptApiCapabilityProbeContractTest.xml": {
+        "sha256": "b1f0f4d8ac6f44ba8d2c6667ede9269eb2967ceb7b64e3fe735c37c3c6e7ebae",
+        "size": 826
+      },
+      "TEST-dezz.status.widget.Ha1187TwoPhaseAncsAndLimiterCaptureContractTest.xml": {
+        "sha256": "c5ec7a3356239e9ac4b48217239f7854872445646cb86341d04c43090e3fe984",
+        "size": 518
+      },
+      "TEST-dezz.status.widget.Ha1188PhysicalAncsHandoffAndFastLimiterCaptureContractTest.xml": {
+        "sha256": "529905a5690a126914bf70721ee0f94ac5ebd1dadbeb2ef6bd38fc438af5838d",
+        "size": 527
+      },
+      "TEST-dezz.status.widget.Ha1189AnonymousHandoffAndBinaryLimiterContractTest.xml": {
+        "sha256": "aab5be7f7be879eca364b26a78e9042553714a930b37175ede15a5778cfd7425",
+        "size": 523
+      },
+      "TEST-dezz.status.widget.Ha1190DynamicGattAndBinaryLimiterContractTest.xml": {
+        "sha256": "1aa93436396de6e89bf07d0cd535dbaf5f521eff1b8d5e1000c43d8857eea9fc",
+        "size": 523
+      },
+      "TEST-dezz.status.widget.Ha1191AncsProofAndTypedLimiterContractTest.xml": {
+        "sha256": "fbcce073860302aed2714729975ac240fe393482a4bd50c546f431986f54c211",
+        "size": 512
+      },
+      "TEST-dezz.status.widget.Ha1196AuthorizedAncsAndTrunkCatalogContractTest.xml": {
+        "sha256": "d5f8d41a81d8e96d5a2b25d6db674ec1da8336945ae4d71b8d2d8896d0152064",
+        "size": 515
+      },
+      "TEST-dezz.status.widget.Ha1197TrunkAndReconnectContractTest.xml": {
+        "sha256": "166fabb29dd3502dfba7d2931d911120a30bf0c14fa682ecfd8c7e58999b4364",
+        "size": 650
+      },
+      "TEST-dezz.status.widget.Ha1203VectorIconPickerContractTest.xml": {
+        "sha256": "cf4d1fb9ed63a46423c9a7043f38c07cb2ecb047c20035f942788d4c608f24e4",
+        "size": 1404
+      },
+      "TEST-dezz.status.widget.Ha1204LiveClimateAndModernIconContractTest.xml": {
+        "sha256": "58af5f447ad85f7321e7941b3cb45442b33a5607c6f57357a1cd4b3dbcfe677d",
+        "size": 995
+      },
+      "TEST-dezz.status.widget.Ha1208PublicationRecoveryContractTest.xml": {
+        "sha256": "0573a65bea7681f2bad3b750a9a8225e97b9b46a5427c71ace5d0f55b045b0a2",
+        "size": 507
+      },
+      "TEST-dezz.status.widget.Ha1209LauncherStartupContractTest.xml": {
+        "sha256": "436c7f16165edee23680a915a3660ef3d28cb23675e3a50ab190be9e873905d2",
+        "size": 2031
+      },
+      "TEST-dezz.status.widget.Ha1210OpportunisticReverseAttachContractTest.xml": {
+        "sha256": "e293bc7e5d27ab028b3da2ad3ee04ac96c8dde681993b2582d6cd18cf3d1b211",
+        "size": 509
+      },
+      "TEST-dezz.status.widget.Ha1211PhysicalFacadeAttachContractTest.xml": {
+        "sha256": "baa6f01771435d01dd5cf94e35455bf709b0f1e8a11a58e613e4fc53b97dd63a",
+        "size": 500
+      },
+      "TEST-dezz.status.widget.Ha1213BalancedStartupContractTest.xml": {
+        "sha256": "1e9f73b19ccf2c573429aae9a6ff694652f84733ec0c851c3ff4411d29fc4cd6",
+        "size": 2042
+      },
+      "TEST-dezz.status.widget.Ha1214ConnectorThreadPriorityContractTest.xml": {
+        "sha256": "5606e60de328b0794e340cd2390d68f060ac8a0131f877abbab283eae52a57c6",
+        "size": 956
+      },
+      "TEST-dezz.status.widget.Ha1214ImmediateSurfaceRuntimeContractTest.xml": {
+        "sha256": "6aada0994a320048fcb972d3a32e4d2a58969daacb49d0ffaf075866af2bb2ee",
+        "size": 1353
+      },
+      "TEST-dezz.status.widget.Ha1214LauncherCarDeferralContractTest.xml": {
+        "sha256": "856e3c7d4f572a6a8c9622998c5ba5643796ca241ad0e1ac7a8122dbb03c3c03",
+        "size": 823
+      },
+      "TEST-dezz.status.widget.Ha1216ImmediateLeanRuntimeContractTest.xml": {
+        "sha256": "ae37d1b5150ad3fdb7f89abf3d84c4c3852a5104b04e3c287c8dcb99334a5df2",
+        "size": 1327
+      },
+      "TEST-dezz.status.widget.Ha1216ImmediateStartupContractTest.xml": {
+        "sha256": "6f076a394ed5e8f2b13598c551bff6c83c6b6b14504a38e4495d77316048c710",
+        "size": 928
+      },
+      "TEST-dezz.status.widget.Ha1216LauncherFirstFrameContractTest.xml": {
+        "sha256": "72de450c0a5cc8e7c2b51d1bf15e43f42d81ddcb2e5c0c351cc9933f60dd78d4",
+        "size": 980
+      },
+      "TEST-dezz.status.widget.Ha1216NoArtificialStartupDelayContractTest.xml": {
+        "sha256": "ecca432d227ba28ede92e42ab8fe59b1900e3c208aa473601d7e6f1cf961be15",
+        "size": 652
+      },
+      "TEST-dezz.status.widget.Ha1217FluentIconCatalogContractTest.xml": {
+        "sha256": "068bb1941d79059c14c2c6fca5571821772c2daa9954aa9ce5e1b7c3147a7097",
+        "size": 933
+      },
+      "TEST-dezz.status.widget.Ha1217HwgpsMediaDriverContractTest.xml": {
+        "sha256": "c96337bff352bcc7c64b64a09d18a1af67d03c40567ab9233be4456f659f6e69",
+        "size": 1215
+      },
+      "TEST-dezz.status.widget.Ha1217PhoneNotificationDeferralContractTest.xml": {
+        "sha256": "e10a339464a41a704d0e2eda00b50a830dfc6bd258eedc5e8be37cacefd1bea5",
+        "size": 997
+      },
+      "TEST-dezz.status.widget.Ha1217StatusMediaPlaybackContractTest.xml": {
+        "sha256": "cbfb7e1e3289ee98a2397513b4cec602089148ac18ad3618598426e1a66dd5b3",
+        "size": 799
+      },
+      "TEST-dezz.status.widget.Ha1217SurfaceContextContractTest.xml": {
+        "sha256": "3ea0f107a6966e98299dfb315581c6356c5329992b9630ab553784f152667a65",
+        "size": 2007
+      },
+      "TEST-dezz.status.widget.Ha1218NatroBrandingContractTest.xml": {
+        "sha256": "6c6f5e5a424962e225832cb70f0d0dbc752bcabcc91e600146cfe6d45131f094",
+        "size": 644
+      },
+      "TEST-dezz.status.widget.Ha1219NatroBrandingContractTest.xml": {
+        "sha256": "1f728f4e29082f30d688bf85582a7d4730cb4410fc56a40f45ed926b13a2973d",
+        "size": 948
+      },
+      "TEST-dezz.status.widget.Ha1220IconOutlineScenarioContractTest.xml": {
+        "sha256": "f288deb5aaa7a13b9fd552109eddb12120bf9b07bb962e12ca7ec8a890cccc3b",
+        "size": 794
+      },
+      "TEST-dezz.status.widget.Ha1220NatroBrandingContractTest.xml": {
+        "sha256": "7bd1edaf319fabedb762ad302cb29b1ada4be3449507944bf291f89b6cf45184",
+        "size": 630
+      },
+      "TEST-dezz.status.widget.Ha1220NavigatorWindowObserverTest.xml": {
+        "sha256": "196b7de54dbd8aea815401cf826c503a857aa8741c408fa9318a019cfd1466c2",
+        "size": 3000
+      },
+      "TEST-dezz.status.widget.Ha1231NatroBrandingContractTest.xml": {
+        "sha256": "529780299c6182ebb56adb5c5f537b1cfa1e709282f63ff63d0130fba573a4bb",
+        "size": 930
+      },
+      "TEST-dezz.status.widget.Ha1232HelperCarControlContractTest.xml": {
+        "sha256": "15912bca1197fd75aa2720c10d31f0cec140655a9e97e2f701e0046de33edf2f",
+        "size": 1074
+      },
+      "TEST-dezz.status.widget.Ha1233ReconnectHwgpsContractTest.xml": {
+        "sha256": "871fedec496ca640c88fdc148889965a428c14973bdf7a39c9cbb160ccd9bcfa",
+        "size": 767
+      },
+      "TEST-dezz.status.widget.Ha1234PanelInteractionContractTest.xml": {
+        "sha256": "6940f5f8c6f6c35cc0712771b78cf76f0f3990139c70b43f09c13796bdb3736b",
+        "size": 964
+      },
+      "TEST-dezz.status.widget.Ha1235AncsActiveRecoveryContractTest.xml": {
+        "sha256": "1b0b86e29bbd061087a1c6fab15a77d70447b241acffe4b37b73b5b7acd8f762",
+        "size": 963
+      },
+      "TEST-dezz.status.widget.Ha1236ReconnectCatalogMediaContractTest.xml": {
+        "sha256": "8a13deebe186f28cf561fb41ed1d9efa0f85aa27fd47b7a967c2ae622652aa38",
+        "size": 1106
+      },
+      "TEST-dezz.status.widget.Ha1237LiveActivityContractTest.xml": {
+        "sha256": "97738b2c8bff5106df7f70e6fab2fecba1907d8593247bd5e60a0d6b317af941",
+        "size": 914
+      },
+      "TEST-dezz.status.widget.Ha1238DualLiveActivityControlsJournalContractTest.xml": {
+        "sha256": "f0711b2fcfc3506f3507ccc0d76c15a4936dc69d2fe6612d725f7a8d58533581",
+        "size": 1009
+      },
+      "TEST-dezz.status.widget.Ha1239CompanionPayloadPassengerContractTest.xml": {
+        "sha256": "ca3ef495d837efff51e37f872672b2f6f916756a882b7c64889497bfad8a9a49",
+        "size": 1147
+      },
+      "TEST-dezz.status.widget.Ha1240LiveActivityNoiseContractTest.xml": {
+        "sha256": "5fbe55264e40ec75df307425c5e821ed8285f4c12f2ce0b9c2c9899455da2d30",
+        "size": 633
+      },
+      "TEST-dezz.status.widget.Ha1241AncsRecoveryContractTest.xml": {
+        "sha256": "8cccc721cbb739271a68dd7c513310af4377f1f9ffb1bc852d65948b3f81a749",
+        "size": 480
+      },
+      "TEST-dezz.status.widget.Ha1242LiveActivityTypographyContractTest.xml": {
+        "sha256": "1c6e00e753717361eccc734f681f0c24bc9ee7739efd23d942499b8a616d7b7c",
+        "size": 500
+      },
+      "TEST-dezz.status.widget.Ha1242VehicleOverlayNotificationPauseContractTest.xml": {
+        "sha256": "422764cf79566f01739ede2bc89953a126902bf481eeac65805db2a4a4f8ceb5",
+        "size": 1226
+      },
+      "TEST-dezz.status.widget.HudLcaPatchMessageTest.xml": {
+        "sha256": "930a604b06bb632e012d830012e087e442a0689a354d8390e5bdd6680177e14a",
+        "size": 741
+      },
+      "TEST-dezz.status.widget.MediaProgressWidthPolicyTest.xml": {
+        "sha256": "41d8b0f0b0d17380587980d4e015b58354d8193bfd5c60916ccfc7478e65e269",
+        "size": 1004
+      },
+      "TEST-dezz.status.widget.Natro2213RecoveryExportContractTest.xml": {
+        "sha256": "341b1c58ab2cfd75f59121b3fbcb77734a3e511f4cb5c69e46887ef22e4e4448",
+        "size": 802
+      },
+      "TEST-dezz.status.widget.Natro2214AncsDeliveryContractTest.xml": {
+        "sha256": "162c8b6ea297f6887da5f9624737658323487488a95d0e187f5e752a926a9095",
+        "size": 790
+      },
+      "TEST-dezz.status.widget.Natro2215RecoveryMediaTraceContractTest.xml": {
+        "sha256": "45033ab3b26968196448c17f17f8cfdb18749125ad9057e0e2a7fb9298372112",
+        "size": 933
+      },
+      "TEST-dezz.status.widget.Natro2216RoadLogFixContractTest.xml": {
+        "sha256": "ecab54c87a952ccddef8aaebe5aec1dbf36395ee34fc69ce7a188eb72a406dde",
+        "size": 482
+      },
+      "TEST-dezz.status.widget.Natro2217ImmediateMediaContractTest.xml": {
+        "sha256": "c783270809a77c6d316429244b82435b97323285633447175c8ddebcaac7b9c6",
+        "size": 649
+      },
+      "TEST-dezz.status.widget.Natro2218RoadStabilityContractTest.xml": {
+        "sha256": "08ddb9f034e0733b562532124d565a072258c0376596b7af30e99fe13b04e1f3",
+        "size": 781
+      },
+      "TEST-dezz.status.widget.Natro2219RoadLogRecoveryContractTest.xml": {
+        "sha256": "a3a6df35767373d15d9981d908b6466a2a5dae0d5a0acb96bc29a5ecc7268347",
+        "size": 809
+      },
+      "TEST-dezz.status.widget.Natro230RoadRecoveryContractTest.xml": {
+        "sha256": "fbdc0841ac6aa49ba19cfc3bde88ad67fdf58bdbd264ce856e5d48ddae489d0b",
+        "size": 797
+      },
+      "TEST-dezz.status.widget.Natro231YandexColdStartContractTest.xml": {
+        "sha256": "f759cd3bebe382525d81b2147da7596ae44198544713b24695edc930c03fdf04",
+        "size": 813
+      },
+      "TEST-dezz.status.widget.Natro232RoadLogRecoveryContractTest.xml": {
+        "sha256": "76db40a15625814b058d09bbf74a62ec9bbf277421db4b1dc290accd1224d9e7",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.Natro233FastStartupOverlayContractTest.xml": {
+        "sha256": "eb8855e6ce2014d62b37e901c390aa1b81da1069aabe049b645efc861d2bc33a",
+        "size": 1098
+      },
+      "TEST-dezz.status.widget.Natro234RoadLogRecoveryContractTest.xml": {
+        "sha256": "3e71634c3bebaf55adb9913d24bd093e5c8c5d28a0913a8e10cd34166dfa1c59",
+        "size": 947
+      },
+      "TEST-dezz.status.widget.Natro235RoadLogRecoveryContractTest.xml": {
+        "sha256": "b3521a31af21651e47596ece0c3c641b4b437587d3ab7aa6ff0a4299c0a0a2b2",
+        "size": 1108
+      },
+      "TEST-dezz.status.widget.Natro236NotificationMediaRecoveryContractTest.xml": {
+        "sha256": "96c4cebf0ceacbf046a538afc5a11acc27a75504eb159620a50436785ee2666b",
+        "size": 1008
+      },
+      "TEST-dezz.status.widget.Natro237BootAccelerationContractTest.xml": {
+        "sha256": "01c7a9557baa16e2e467b0d6addd6f9245f903eadcde3b4ab034c7b3f828269e",
+        "size": 652
+      },
+      "TEST-dezz.status.widget.Natro238RoadLogFixContractTest.xml": {
+        "sha256": "e2d8b8e2e2917a15fb94aa5f3b879df04187d96b5550936831879104c65cd8e0",
+        "size": 1082
+      },
+      "TEST-dezz.status.widget.NavigatorFailureRecoveryTest.xml": {
+        "sha256": "c48f87a810b6f733c07660f90913e379c78817ed5cdd612dc3c571c3034a5c6d",
+        "size": 1025
+      },
+      "TEST-dezz.status.widget.PassengerHomeStartupTest.xml": {
+        "sha256": "9cdf720fb73b20b21db1637c9aea42845a6500f9536065131b0d64dcdea09a40",
+        "size": 875
+      },
+      "TEST-dezz.status.widget.PassengerPreferencesIntegrationTest.xml": {
+        "sha256": "7b724172c55bc6a95e9ce04f50fe387322a995c0afaaceb0e3ff74ab06ad031e",
+        "size": 715
+      },
+      "TEST-dezz.status.widget.PreferencesDefaultsTest.xml": {
+        "sha256": "2ceb0fdd747f5801b00a34a05f3b26f0bfceb7352a8e09452e7b80c000c03ac3",
+        "size": 466
+      },
+      "TEST-dezz.status.widget.ProfileInstallerRuntimeDependencyTest.xml": {
+        "sha256": "03429b1eac397d0f09e05ac1ea8d7936df17fee6022b17b10da9a51782eaa44f",
+        "size": 485
+      },
+      "TEST-dezz.status.widget.RuntimeSnapshotPreferencesTest.xml": {
+        "sha256": "adde7acb436860d0649b637b28091b68bb3c779d17765d079f125bf1726c87f2",
+        "size": 932
+      },
+      "TEST-dezz.status.widget.SettingsHubActionsSummaryTest.xml": {
+        "sha256": "a56c9b50c1c179a5f1e09fe17718feef0aebbc06d75b39b95e80bf0252cdbdd0",
+        "size": 761
+      },
+      "TEST-dezz.status.widget.StartupLoadPolicyTest.xml": {
+        "sha256": "86bf53c67fd9356025278384fc4df110d83978a15f36e7b58134b282c9c3b656",
+        "size": 1672
+      },
+      "TEST-dezz.status.widget.StatusMediaBrickLayoutContractTest.xml": {
+        "sha256": "2352c9ec761e7d6d8e49e737b37de4ffa861ed6f4ddc1304ee44a6e3f160e88d",
+        "size": 1640
+      },
+      "TEST-dezz.status.widget.StatusMediaHeightContractTest.xml": {
+        "sha256": "bc0737838117202d711ddf61306956ccc4ac1683d4d89114253c4204c9da49b1",
+        "size": 1485
+      },
+      "TEST-dezz.status.widget.StatusMediaVisibilityPolicyTest.xml": {
+        "sha256": "98b19232f0db3d2cdf481c5b247d600502ac31d06d2ac7f97327a256536b3e2d",
+        "size": 873
+      },
+      "TEST-dezz.status.widget.WidgetServiceStarterPolicyTest.xml": {
+        "sha256": "34ede3f6f85331875ec2ba05cc00b2ca8f7a306ec701f00e658bbead3fb76040",
+        "size": 1498
+      },
+      "TEST-dezz.status.widget.adb.AdbCommandCatalogTest.xml": {
+        "sha256": "aca5fb1586ae864bad49b7e609615d6163bd8c8b42b5487b57d48be3a9e1f607",
+        "size": 837
+      },
+      "TEST-dezz.status.widget.adb.AdbShellResultTest.xml": {
+        "sha256": "b544606a97bab169cce67ca5fd6dbaa16fc6163012507a6218e01b28602c1bc6",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.automation.AutomationContractTest.xml": {
+        "sha256": "d2480a344327064ed18be2bc6799c407c470decea30ac69ce8ddbc52724fd18d",
+        "size": 828
+      },
+      "TEST-dezz.status.widget.automation.AutomationStateColorTest.xml": {
+        "sha256": "cd5dacfac522fccabbc0f8c8cb6f2af4acb998d856703fb75e3d6f420b6d8395",
+        "size": 630
+      },
+      "TEST-dezz.status.widget.automation.AutomationStateFreshnessTest.xml": {
+        "sha256": "f4c774c422588aea5855d5dae82390d439e7e2acc90a77f2a041368ef0d60904",
+        "size": 655
+      },
+      "TEST-dezz.status.widget.automation.ScenarioTriggerReceiverTest.xml": {
+        "sha256": "8969c2a530db2e61522280ed473e49d99a1cfaa9e3087b37bff2fdd122d3b81a",
+        "size": 493
+      },
+      "TEST-dezz.status.widget.backup.BackupDefaultsMigrationTest.xml": {
+        "sha256": "b024b49515b1267d62b192131f32d42a02d7c05ab0db1924017b81f835bb5c94",
+        "size": 12008
+      },
+      "TEST-dezz.status.widget.backup.BackupExternalStateTest.xml": {
+        "sha256": "553796397031b8b69ce612a05e91f6431bf61fd0bc785d3e78b1170e72e67e7f",
+        "size": 500
+      },
+      "TEST-dezz.status.widget.backup.BackupFilePickerTest.xml": {
+        "sha256": "d79026ee8ee574d230741302cddac5b7a6b4a6bcbf0f2b781c74713f7335ace4",
+        "size": 941
+      },
+      "TEST-dezz.status.widget.backup.BackupPreferencesDiagnosticsTest.xml": {
+        "sha256": "651721974a3a42f4b3554953352666aa7c25fd846c5c23c113adf0c29aae757a",
+        "size": 671
+      },
+      "TEST-dezz.status.widget.backup.BackupPreferencesTest.xml": {
+        "sha256": "147d34707aada0acd6b2bbdfe3ccec2cd6c38794ede5f6df9552af714527a2a5",
+        "size": 651
+      },
+      "TEST-dezz.status.widget.backup.BackupStorageIntegrationTest.xml": {
+        "sha256": "049a1cdd1efbfa97d30e627345d036a0458035fb1c388b1177f7c73a07a3de56",
+        "size": 509
+      },
+      "TEST-dezz.status.widget.backup.RestoredSystemOperationsTest.xml": {
+        "sha256": "30a0f1f58d4aeb29a855215b3a891c5f77cbf09f338c43decdd13d81eab9e9ef",
+        "size": 516
+      },
+      "TEST-dezz.status.widget.car.BoundedRollingMedianTest.xml": {
+        "sha256": "bc81de03e42ed27dc610c2845c5f435cb11381cd5697ed226f0c032980220770",
+        "size": 2208
+      },
+      "TEST-dezz.status.widget.car.CarTelemetryBindingTest.xml": {
+        "sha256": "69e0483559ab1f18373f5e60bdba6d450a3df07544d32396e0801ff6035c1097",
+        "size": 2555
+      },
+      "TEST-dezz.status.widget.car.CarTelemetryDescriptorTest.xml": {
+        "sha256": "161cafd38c7449abcee168b446bb17a0fa311bf572d0c9c9e370efcaec075027",
+        "size": 727
+      },
+      "TEST-dezz.status.widget.car.CarTelemetryExporterTest.xml": {
+        "sha256": "4de6033bccbdbdc297ea036d063382354b8a94f632f90734437c55ef977c6301",
+        "size": 1190
+      },
+      "TEST-dezz.status.widget.car.CarThreeLevelCyclePolicyTest.xml": {
+        "sha256": "fc3b6eda70c00ba2435fb0cc70611fcc43f51a80fa5994e3698b0735a2320d0f",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.car.EcarxAdasSignalCatalogTest.xml": {
+        "sha256": "dc32cec9a96ddd0fe3a77254805b4756513a6a2e8291d6929a5296fcee2639dc",
+        "size": 777
+      },
+      "TEST-dezz.status.widget.car.EcarxExternalOverlayPolicyTest.xml": {
+        "sha256": "2f384e027bbee4f813658aa0263d044bc44619cae642f1ce3b52bb354beeb577",
+        "size": 1086
+      },
+      "TEST-dezz.status.widget.car.EcarxSignalDecoderTest.xml": {
+        "sha256": "75ca37fb52975d74ccfd0e2bc7fbc115ae1c45bb69160cc955bc1aea89cbf017",
+        "size": 1557
+      },
+      "TEST-dezz.status.widget.car.GeelyCarTelemetryValidationTest.xml": {
+        "sha256": "c161c2d31cb524e3372c57f6611ef78898a1306b61b9fa4380b4d63227b33fbc",
+        "size": 1818
+      },
+      "TEST-dezz.status.widget.car.GeelyClimateControlReliabilityTest.xml": {
+        "sha256": "a317df4830a9d8b881322a164505d8a104a0d558acc3ec6537af84dcadc2b4cb",
+        "size": 4087
+      },
+      "TEST-dezz.status.widget.car.GeelyOutdoorTemperatureTimingContractTest.xml": {
+        "sha256": "59f7d372b49302fe5ccea0a4093c2b6b0546005be4bf91362d6b9c2d1f62cd59",
+        "size": 1325
+      },
+      "TEST-dezz.status.widget.car.GeelyPassengerConditionContractTest.xml": {
+        "sha256": "1b9528ef12b1579a99cc3871a83ac9eabe03f24574970b05b3be34991f7664fd",
+        "size": 502
+      },
+      "TEST-dezz.status.widget.car.HudModeEnforcementPolicyTest.xml": {
+        "sha256": "6fc27915496109efe3dfe02b97b3d93d8d44ef1f588d6d256d03a871b8db6eaf",
+        "size": 747
+      },
+      "TEST-dezz.status.widget.car.SprutCharacteristicConverterTest.xml": {
+        "sha256": "be6d128343d273749d807a3f6fab8c7575ae002de2554d5c669461c0ccd9b8c4",
+        "size": 4214
+      },
+      "TEST-dezz.status.widget.car.TrunkControlSafetyTest.xml": {
+        "sha256": "3d3a88b5e2a7019cfe0ff6b6e8dd8e8a68f953da7bd97b11262fbb5b00e81342",
+        "size": 616
+      },
+      "TEST-dezz.status.widget.climate.ClimateReservationWindowPolicyTest.xml": {
+        "sha256": "7e727f116383ac802bf9484674b3c5c46fa2b7018a558caa1fb00179d8074e24",
+        "size": 822
+      },
+      "TEST-dezz.status.widget.climate.ScreenReservationControllerTest.xml": {
+        "sha256": "3943ddfd3a5bb746dff391bec65a8418484b62dc90afe2445330c88cb709ccfe",
+        "size": 2988
+      },
+      "TEST-dezz.status.widget.diagnostics.AnrLogContextTest.xml": {
+        "sha256": "0e1ac2ec659bb471f679640b244287075123c422c62afb3dabff82702a91fae3",
+        "size": 605
+      },
+      "TEST-dezz.status.widget.diagnostics.CausalDiagnosticsTest.xml": {
+        "sha256": "c01c541bddfa8faf77ec3e8a27a88feab3b94af08caf42281f311b38f7510007",
+        "size": 5665
+      },
+      "TEST-dezz.status.widget.diagnostics.CompleteJournalFileTest.xml": {
+        "sha256": "5e24eabfe513ff4a990f95c256b592eaf0ad5cb62e6789c9b35e5de6b3089abb",
+        "size": 1716
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticBundleFramingTest.xml": {
+        "sha256": "d31435bff7f25e7017a25333a63b5d7a6d4880f4257e1287b60f28ff6948992c",
+        "size": 950
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticFileSnapshotTest.xml": {
+        "sha256": "a2cc1c0a56176f65a670f90fce64e51dc257368e90b8a277801f086ab6e91d09",
+        "size": 795
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticRecordFormatTest.xml": {
+        "sha256": "6251228072a1e0cf7f0f081b8d396c8d0a576c6dad6e93e08571e16ec3aa096e",
+        "size": 935
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticWriteQueueTest.xml": {
+        "sha256": "30cf78afec9f63f4c1c4aba6177e9cd8fb271c4ed3d2366bc2218551d25b8cf1",
+        "size": 952
+      },
+      "TEST-dezz.status.widget.diagnostics.HudFailurePrivacyTest.xml": {
+        "sha256": "df32856773a8529f3b9b1db0ca43ec90db7429ccdbd727acb1b1aad0f1f61650",
+        "size": 490
+      },
+      "TEST-dezz.status.widget.diagnostics.InputDiagnosticsTest.xml": {
+        "sha256": "85ea2608c813102bf8579bd4012f354a2f238a99834c6645eea3de957e8f9645",
+        "size": 901
+      },
+      "TEST-dezz.status.widget.diagnostics.MediaKeyLogRecordTest.xml": {
+        "sha256": "7505c36de75e440fadeea24e1d6364242c0be77858c9f2ef154f31a002ddb4c7",
+        "size": 954
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveDiagnosticsTest.xml": {
+        "sha256": "1ae5af3ce3cf90fcb9debcac114d7ea508a9462b0e30821cd495b73fd06ed314",
+        "size": 1241
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveExportTest.xml": {
+        "sha256": "db1819e34bbd71b13749b27519682e154c7d8bbec0715646811269ddfac4634f",
+        "size": 1815
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveProvenanceTest.xml": {
+        "sha256": "fdc62fd65c906dc1b09e5abf08f8c72c029d93062606cf3924cd157fe1a881eb",
+        "size": 952
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupCaptureBudgetTest.xml": {
+        "sha256": "e978445372ea5fc22b5af463fcfbf8d1d4716fd2f913389eb03b459c295f404c",
+        "size": 697
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupCpuProbeTest.xml": {
+        "sha256": "d91dee55b594d882d506d699c77901f153e0d79c4299a045ac44015ac23ffcef",
+        "size": 989
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupDeduplicatorTest.xml": {
+        "sha256": "af937d67b23b2c4193d46e5489b923f2d5230e55d893d580489f8b61a6a9cbf8",
+        "size": 856
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupEventTest.xml": {
+        "sha256": "c469328090d30b9c27e7436e8676cff06301eda62f26fa26273f5729a2e87ca3",
+        "size": 1470
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest.xml": {
+        "sha256": "f922c9fa8b581e813f16d62738eea3dcbdc0129056186df58d7315a63301de91",
+        "size": 1986
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupPhaseTimingsTest.xml": {
+        "sha256": "83d3f37d07054d0d09917df9c619a3641053bca8eecc8b1d76b1e7d73094e908",
+        "size": 860
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupRejectionsTest.xml": {
+        "sha256": "7de155472f80652cb311e218f98e8eac136d20277dfe7765a7ac5c48e33308c0",
+        "size": 668
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupReplayIntegrationTest.xml": {
+        "sha256": "b094a18e5737ffb0df53ff35e92f370a62a64351eb4b76d045a4339ed88b47c7",
+        "size": 542
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupTimelineTest.xml": {
+        "sha256": "d35803c880208faf4cf639baaf35edab317bd27a6ab223d418e6a1566895d7ab",
+        "size": 676
+      },
+      "TEST-dezz.status.widget.diagnostics.PreferenceWriteDiagnosticsTest.xml": {
+        "sha256": "deffa5d514aa4f3a8c4cbcca515f444607cc6c7b89b65dbbf7416a43389fcacd",
+        "size": 1428
+      },
+      "TEST-dezz.status.widget.diagnostics.RoutineReceiptAggregationTest.xml": {
+        "sha256": "0197b5baa513c506744e40b94d64ac9736665cfbc345327d7c1b6153317d7a03",
+        "size": 822
+      },
+      "TEST-dezz.status.widget.diagnostics.RoutineReceiptExportTest.xml": {
+        "sha256": "7d286546169a1f43a00699223a0832265b2e8c5e40fe2ba5c6200719837eec3f",
+        "size": 917
+      },
+      "TEST-dezz.status.widget.diagnostics.SystemProcessEventTest.xml": {
+        "sha256": "5f1403d9c74d6ff24cb4cd300da01de6730a3bedf324863bf3ce3c4c1e85168f",
+        "size": 1095
+      },
+      "TEST-dezz.status.widget.diagnostics.ThreadDumpFormatterTest.xml": {
+        "sha256": "4fdbed3d44276128a8dc1a3287470a36af22b5585ec4e13cdd11542a0d903e70",
+        "size": 1857
+      },
+      "TEST-dezz.status.widget.dim.DimMenuConflictPolicyTest.xml": {
+        "sha256": "9aa80d76ee8bd35f5f1eaa1eed4b35967fa665a3568ad9e94a05187d8b0a420a",
+        "size": 874
+      },
+      "TEST-dezz.status.widget.dim.DimMenuIntegrationContractTest.xml": {
+        "sha256": "a9d2469e44bbee67fda5c026e44dbacba6353477d8f0290f69b2807505e75e23",
+        "size": 645
+      },
+      "TEST-dezz.status.widget.dim.DimMenuPanelConfigTest.xml": {
+        "sha256": "c48d1c9302134b30933c5ba0f27cad71eac3d138a23719390ef28eb86e662386",
+        "size": 890
+      },
+      "TEST-dezz.status.widget.dim.DimMenuSelectionModelTest.xml": {
+        "sha256": "175e1fa8c7b5a59d1e43299961a34471a115a3e2c24edaefa58af227c77767a1",
+        "size": 728
+      },
+      "TEST-dezz.status.widget.dim.DimMenuVendorBridgeTest.xml": {
+        "sha256": "d539b1777d5f312d8ef1ff9ea47ff46bb00825382d75527a6659cf6d4908b041",
+        "size": 1560
+      },
+      "TEST-dezz.status.widget.driver.DriverButtonHeightPolicyTest.xml": {
+        "sha256": "a14c1221f3c69a9ac0328f8ab2062833d2687512853fd1305808e749ef06c136",
+        "size": 798
+      },
+      "TEST-dezz.status.widget.driver.DriverClimateIconContractTest.xml": {
+        "sha256": "8d6845efcf7669956ed711be38750bf2f51763278ccbe5dd0bb8a96fde0da167",
+        "size": 954
+      },
+      "TEST-dezz.status.widget.driver.DriverClimateIgnitionPolicyTest.xml": {
+        "sha256": "48e6ecb9b6a605737a194c88e2384b3325a11021c2bd51c36e9f5df3cb17ca25",
+        "size": 773
+      },
+      "TEST-dezz.status.widget.driver.DriverClimatePresentationTest.xml": {
+        "sha256": "642fcb47c0922cae859a822df0fa44566f7e13892588514f71e7fe01a6e5279b",
+        "size": 785
+      },
+      "TEST-dezz.status.widget.driver.DriverControlSpacingPolicyTest.xml": {
+        "sha256": "4dafe75e440c9f92ddcd8c13a61c2d9dceb962d6173423fdbc51c9bff729ee55",
+        "size": 1108
+      },
+      "TEST-dezz.status.widget.driver.DriverInformationGroupContractTest.xml": {
+        "sha256": "aafd4a9535e9834f69942bf148c05a4857720f72dd9a69aa878ceabe6397cb2c",
+        "size": 515
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelHa1085ContractTest.xml": {
+        "sha256": "99fb0a3ef0d7526ad40b382a8ab579c042ec3eed15b986fac7617bb094357ad3",
+        "size": 1441
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelLayoutPolicyTest.xml": {
+        "sha256": "db33c9448f438e4050ce98b8377317f388bf36a804a87ed1759f41d9f93bdd2d",
+        "size": 1473
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelOverlayContractTest.xml": {
+        "sha256": "c577e618eb244a3259fd65c96e82bf6ce340afa3b4be405a4ec045da67f1c662",
+        "size": 1259
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelPost1117ContractTest.xml": {
+        "sha256": "ea5f02c557af37e5a1496a2608e56aeda61fe089ae8d8f27c478feb827429c1b",
+        "size": 978
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelStylePolicyTest.xml": {
+        "sha256": "705466baa5ba808ff5e3b9e49e2ef28c1c6b49fc532f691549a0b9b7c293033d",
+        "size": 628
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelToggleGateTest.xml": {
+        "sha256": "70f0bb42b62c19951943aee369f03398e5075b71febd2888fb9c6252ed797b2d",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.files.FileManagerScreenTest.xml": {
+        "sha256": "cdf082dcff6758568f181b83a7200e886096967f03d60b6b2380540304b05278",
+        "size": 1246
+      },
+      "TEST-dezz.status.widget.files.FileOperationsTest.xml": {
+        "sha256": "49185b4bc99be0e520a15bbc3bfbb76a22a568d8a0111fcc33c3357aae997742",
+        "size": 2292
+      },
+      "TEST-dezz.status.widget.files.RecentFilesTest.xml": {
+        "sha256": "21ff310f3164ea9cf46e70afaaad8b9d540c91894c7b9ae4a9a978752b26df26",
+        "size": 1513
+      },
+      "TEST-dezz.status.widget.files.YandexFilesTest.xml": {
+        "sha256": "08105cc50f94843a6cb69daff1791c8bf282573cf330c65a72862affd2454cc3",
+        "size": 1575
+      },
+      "TEST-dezz.status.widget.files.YandexPassportTest.xml": {
+        "sha256": "fe0613c797c9ddf5c680df5d93c3e53a26bb35bd13b664c1dda8afe274f20dd9",
+        "size": 619
+      },
+      "TEST-dezz.status.widget.ha.api.HaEntityMapperTest.xml": {
+        "sha256": "b38453f831683de467b2fb2da6c349ce1174562956ee8c1c347a58c70c4e1541",
+        "size": 605
+      },
+      "TEST-dezz.status.widget.ha.api.HaSnapshotSynchronizerTest.xml": {
+        "sha256": "717e4f4eb584ab1afb5d064c495fb862626725f997998c7fad0e7d9ca13c2d0d",
+        "size": 953
+      },
+      "TEST-dezz.status.widget.ha.api.HaWebSocketProtocolTest.xml": {
+        "sha256": "7bbf94bd9e76b9bc7b222bca4302ec9a90c8cb959ad6143f1e5a1b9340746de7",
+        "size": 879
+      },
+      "TEST-dezz.status.widget.hud.HudAndroidApiContractTest.xml": {
+        "sha256": "3cb4fad44cd4918c55c9b6f83bd5cea92ae7ae37878bbc81940f38097b7dd199",
+        "size": 1212
+      },
+      "TEST-dezz.status.widget.hud.HudBackdropContractTest.xml": {
+        "sha256": "cc616cbf1cd1453e6716bd204462ae5d40bdc0fe1f45d322d299c4500cdb7783",
+        "size": 625
+      },
+      "TEST-dezz.status.widget.hud.HudDisplaySelectorTest.xml": {
+        "sha256": "d99ebd7542bae5c1042b7329578a04a70d433ce4191c26fa13ca8b3f61b08a8c",
+        "size": 1040
+      },
+      "TEST-dezz.status.widget.hud.HudDriveModeNotificationTest.xml": {
+        "sha256": "676b7972f2575c61169a94307a2bd90457f1298dce37ba3df7f56ad0472bee62",
+        "size": 1102
+      },
+      "TEST-dezz.status.widget.hud.HudDriveModeRuntimeTest.xml": {
+        "sha256": "97d296aab8b06e22bc4d93459d441e08d0d57491b4e0a88dcd9e677fb246b40c",
+        "size": 849
+      },
+      "TEST-dezz.status.widget.hud.HudFuelSettingsTest.xml": {
+        "sha256": "8b04e377123368cd39931c6e0e1ef7bec71860c3eaf053f681f20980a0276658",
+        "size": 1426
+      },
+      "TEST-dezz.status.widget.hud.HudHorizontalGroupTest.xml": {
+        "sha256": "ab92385c6a431547a8635c5c1686118141a336e86951c3b5c14901d4f59b1fae",
+        "size": 472
+      },
+      "TEST-dezz.status.widget.hud.HudManeuverVisibilityReasonsTest.xml": {
+        "sha256": "a1dc48d47e9218ef57d578de3e5c072ed0df6787176df1f5217f4a7b49f9c4e7",
+        "size": 1131
+      },
+      "TEST-dezz.status.widget.hud.HudMediaVisibilityTest.xml": {
+        "sha256": "14996365ba6cbbaf0485785c56fb11cc841be83e3c9ae1a25f8d91cfab62f774",
+        "size": 1189
+      },
+      "TEST-dezz.status.widget.hud.HudNavigationStateTest.xml": {
+        "sha256": "7acd73512d0b98003481f5f7f206eb0b2e937c6bf7b0a7d7cc25149d6f8870b4",
+        "size": 1467
+      },
+      "TEST-dezz.status.widget.hud.HudNavigationVisibilityContractTest.xml": {
+        "sha256": "a5494023300133013b0164ab7770d7eec48fc76a5fde8dac3c18f43b37dfc0fd",
+        "size": 967
+      },
+      "TEST-dezz.status.widget.hud.HudNavigationVisualsTest.xml": {
+        "sha256": "8f51f33c7e2df306e79022c26fd64ca908178f92cd5de1fdb9fafc0923ef5dcc",
+        "size": 754
+      },
+      "TEST-dezz.status.widget.hud.HudOverlayContractTest.xml": {
+        "sha256": "d1886f82238c81501da75fb0bd7b3d50e5387a914f5dfab7472f6f3a8a490284",
+        "size": 772
+      },
+      "TEST-dezz.status.widget.hud.HudOwnerReconcilePolicyTest.xml": {
+        "sha256": "49af37e1f33b5dcacae9d89beaccd649c0ae4c1e159a72f5139af9f7e1ae42f4",
+        "size": 761
+      },
+      "TEST-dezz.status.widget.hud.HudPanelConfigTest.xml": {
+        "sha256": "c8c06ffa1ad61723748aed41f5229631648c7a66460f65ebe4a4ed315ebcd12a",
+        "size": 1838
+      },
+      "TEST-dezz.status.widget.hud.HudSteadyStateContractTest.xml": {
+        "sha256": "df43dfa91e2f1a6a28435db40555b9724a5a128cf54352e076d312149d369f69",
+        "size": 912
+      },
+      "TEST-dezz.status.widget.hud.HudTransientVisibilityTest.xml": {
+        "sha256": "e7156e89cc5ef361082d8cbc8e89206c539a402dcec667d9b3b368120a70632d",
+        "size": 741
+      },
+      "TEST-dezz.status.widget.hud.HudTurnSignalsTest.xml": {
+        "sha256": "da45a5708d750a8656bb614e4845a877ba82e52e66d686448da84ef12304d3e9",
+        "size": 827
+      },
+      "TEST-dezz.status.widget.hud.HudViewportPolicyTest.xml": {
+        "sha256": "902f9025397488e2d62097dcda2ad86bf20ec771663effe9ea52c123391a9dce",
+        "size": 735
+      },
+      "TEST-dezz.status.widget.hud.HudVolumeVisibilityTest.xml": {
+        "sha256": "9ed577fb3dd45f3db07031fcffb990733a4f2078a429be3d99660b47c5280322",
+        "size": 1004
+      },
+      "TEST-dezz.status.widget.hud.LatestStatusWriterTest.xml": {
+        "sha256": "3464fcd3a0d3cd0acc1e8b2a3ce2c1ce8f0bf30b737deb869273775e1945aae3",
+        "size": 613
+      },
+      "TEST-dezz.status.widget.hud.StockHudControlsContractTest.xml": {
+        "sha256": "591fda07362153cfe55068e2b33e483c1a8c47215446f33eaeb041d4758a414d",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.hud.StockManeuverCardRowsTest.xml": {
+        "sha256": "9534f768a13d154c7f2c7b29c7247063d8487c7a860d122a0e26ff8391965e1e",
+        "size": 1308
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentDisplayOwnerTest.xml": {
+        "sha256": "d8952e4397e1c5ac8a4a60ee6a3dff9499ac2ca62486ce136ed7b8a09917ce40",
+        "size": 976
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentManeuverLayoutDiagnosticsTest.xml": {
+        "sha256": "b1cf3c39eee1eac89ee15db1e08ddded0b808c751b37c2a3c1fd0b0d787ec04d",
+        "size": 3307
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentManeuverSnapshotReasonsTest.xml": {
+        "sha256": "328191d2a41f804ecc3b72350ee182a8e54ddaf10efcebaac8d1bb7111e6fd3d",
+        "size": 883
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentOemRecoveryTest.xml": {
+        "sha256": "47820cd56f3226e6244bc66247085a02495f91c0e84c08dd50137f3a3546df5e",
+        "size": 797
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentPanelContractTest.xml": {
+        "sha256": "ca16fb5d36fcc4651a21140ece02f8625d9a8879aaa3e04e065792905595c2ba",
+        "size": 2034
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentPanelLaunchCoordinatorTest.xml": {
+        "sha256": "d4c1b9c623374faccc5e6bb830b701d8d04319dbb4397915e6b0b706f3deeb04",
+        "size": 3918
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentPanelTaskLauncherTest.xml": {
+        "sha256": "18e7185ae43bf5a016f7c7f7b92ad4a58863ddb4807995b977d0bfbe85f385ac",
+        "size": 819
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentValuePolicyTest.xml": {
+        "sha256": "b315746ac8c6d07bd930f522949f9740637c49609028c2e3156d9108d97c453a",
+        "size": 627
+      },
+      "TEST-dezz.status.widget.integration.BindingModelTest.xml": {
+        "sha256": "d5dcdde7b4b0f35de80d9299fd7d41ca6fce29cd0e6761b0c0f1eabe8b7f7533",
+        "size": 1116
+      },
+      "TEST-dezz.status.widget.integration.ConnectorValueRegistryTest.xml": {
+        "sha256": "f014b44fb2963fa95ed1fb278261ab57085fc9f8339787fd4412c1c7a535b220",
+        "size": 1573
+      },
+      "TEST-dezz.status.widget.integration.HwgpsDrDebounceContractTest.xml": {
+        "sha256": "79bec0d5c7621611f7d310b4dd175bc7449e2c955f51e3ed9d23e72e696377a5",
+        "size": 507
+      },
+      "TEST-dezz.status.widget.integration.HwgpsDrStatePolicyTest.xml": {
+        "sha256": "9ea5e425928d4b608590b65bf0b0a406c760943e5c0b15787249112cd316e337",
+        "size": 774
+      },
+      "TEST-dezz.status.widget.integration.HwgpsSnapshotTest.xml": {
+        "sha256": "146e8cb0ce1f002322073a7817577a8c98df80b4f41f127e1d4e7fa5d6923057",
+        "size": 1013
+      },
+      "TEST-dezz.status.widget.integration.IntentScenarioControllerTest.xml": {
+        "sha256": "8925c9b606fa321e3fb88614066e76e6916ffe5315bb5888ffff693da758c225",
+        "size": 966
+      },
+      "TEST-dezz.status.widget.integration.LocalScenarioControllerTest.xml": {
+        "sha256": "72f43e0a317a9857167a20266d0d6152840e6240b40204b0646b3892c150caac",
+        "size": 2167
+      },
+      "TEST-dezz.status.widget.integration.SystemConditionResolverTest.xml": {
+        "sha256": "fe18a2bd219b6dcc88ca1e116b4cf19ddfa1f706fa145993be4651af47975f1e",
+        "size": 967
+      },
+      "TEST-dezz.status.widget.launcher.AliceMusicResumeTest.xml": {
+        "sha256": "e02daedfb8133db554601fa10fbca88b99fb4018e645eed0cb5e8c1c38bd508f",
+        "size": 891
+      },
+      "TEST-dezz.status.widget.launcher.AliceVoiceContinuationTest.xml": {
+        "sha256": "e00d5066359778c7b5bfb3228ee99adc220ecc50864ded040eb06e2d7bc16588",
+        "size": 1116
+      },
+      "TEST-dezz.status.widget.launcher.AppUninstallLauncherContractTest.xml": {
+        "sha256": "48da812ae6af3b441616f65b8dc983056bad6a66a768ee06746f0360a872c1e8",
+        "size": 502
+      },
+      "TEST-dezz.status.widget.launcher.BoundedCatalogSearchTest.xml": {
+        "sha256": "0e99f9cec5da5f3e7db6501780e3edaf96460b553a756f1a78dac62b7116a56f",
+        "size": 755
+      },
+      "TEST-dezz.status.widget.launcher.ClimateSurfaceIsolationContractTest.xml": {
+        "sha256": "27517562958bbd511a9f85d9860a63e70cbdca57387d191014624fc2bda7cab3",
+        "size": 505
+      },
+      "TEST-dezz.status.widget.launcher.CombinedNavigationPanelPolicyTest.xml": {
+        "sha256": "824b70cecd3adca42fc8a012bea977fd8d662d1e0eea6c3b91cf5fa7194d99f3",
+        "size": 966
+      },
+      "TEST-dezz.status.widget.launcher.HorizontalGroupLayoutTest.xml": {
+        "sha256": "14b5ed9f4fcbdd083f5a63d2bd8ea14aeae712832cfe82c789915215394e522e",
+        "size": 638
+      },
+      "TEST-dezz.status.widget.launcher.LauncherActionsGridConfigStoreTest.xml": {
+        "sha256": "5b0f2e7aa5f9c884152ba33aff4cd88a684df9478a8ec96749f4254575ddf87b",
+        "size": 831
+      },
+      "TEST-dezz.status.widget.launcher.LauncherActionsGridConfigTest.xml": {
+        "sha256": "74580f492c951eb704e557e172bce6b8417fcffc5ea6acce08d7d22d660c7a2d",
+        "size": 984
+      },
+      "TEST-dezz.status.widget.launcher.LauncherActionsPanelEditorContractTest.xml": {
+        "sha256": "8572b05126f47a8edec84d6940b73d896e4f3dc3c7e736749f4283b4e4e0403e",
+        "size": 1004
+      },
+      "TEST-dezz.status.widget.launcher.LauncherAllAppsOverlayContractTest.xml": {
+        "sha256": "9b42eee0d902ce344468176500491b49de6881fe63475ddf766900f7e8ccdd84",
+        "size": 671
+      },
+      "TEST-dezz.status.widget.launcher.LauncherGlobalElementContractTest.xml": {
+        "sha256": "a36eb75c974721240e28f9791c06e28304b4ad0d07f86353a1eba3748e4cec29",
+        "size": 817
+      },
+      "TEST-dezz.status.widget.launcher.LauncherGlobalElementLayoutStoreTest.xml": {
+        "sha256": "d42c7ebbdec2a92b1e09cbb422598c18fa579652a81de4274a4ba0d14e969705",
+        "size": 819
+      },
+      "TEST-dezz.status.widget.launcher.LauncherInformationGeometryTest.xml": {
+        "sha256": "bf7e97ef1e6dc2bca363fa83bd1d6bc5c5246c87e8da9de1c8b27a619c7241ee",
+        "size": 651
+      },
+      "TEST-dezz.status.widget.launcher.LauncherPanelResizeMathTest.xml": {
+        "sha256": "056ffd39c31ba71e379c6c58c5c2c5338155c2f56472abf53785dcc6b705685e",
+        "size": 1790
+      },
+      "TEST-dezz.status.widget.launcher.LauncherRuleIconPolicyTest.xml": {
+        "sha256": "c77456cdd081179c8a3ada8f458eb4320a0d41ded1c9f5837e028707908b51fb",
+        "size": 624
+      },
+      "TEST-dezz.status.widget.launcher.LauncherRuleIdPolicyTest.xml": {
+        "sha256": "fb850500e04765c7b369510b3c0ec90ede96fec392d33a6b0e2919765bdd3c93",
+        "size": 880
+      },
+      "TEST-dezz.status.widget.launcher.LauncherRuntimeProbePolicyTest.xml": {
+        "sha256": "5aff48b5748d18be353e0cbdd0eef3974e0a0af33a433b6ae32f794c8baa465a",
+        "size": 636
+      },
+      "TEST-dezz.status.widget.launcher.LauncherSafeAreaPolicyTest.xml": {
+        "sha256": "7368c480b10f4ac7f0c1027c6a14e420291fff34257548fc6a18d7a100a792da",
+        "size": 1234
+      },
+      "TEST-dezz.status.widget.launcher.LauncherSettingsMigrationRegistryTest.xml": {
+        "sha256": "bfdc74528ee34304a9df178b00ca8bc3a9e33569a933f871e7114e58a30bb8e3",
+        "size": 679
+      },
+      "TEST-dezz.status.widget.launcher.LauncherStartupPriorityContractTest.xml": {
+        "sha256": "c82bcfcecbc3090a649b8cac7038f08b4341832485ed45259159c56832cd4d4a",
+        "size": 999
+      },
+      "TEST-dezz.status.widget.launcher.LiveClimateIconPolicyTest.xml": {
+        "sha256": "7b265892d126326ecf152e7ef357b46db13d8fa9f59be0ef24e596d65604d2dc",
+        "size": 935
+      },
+      "TEST-dezz.status.widget.launcher.MediaArtworkPolicyTest.xml": {
+        "sha256": "f4edd9a9165bffc027d557b95f025081b2634e962e5b6a41069536b951ede9e8",
+        "size": 1183
+      },
+      "TEST-dezz.status.widget.launcher.MediaArtworkProxyClipContractTest.xml": {
+        "sha256": "033f7f37b7cc6b2131c464bbdf6559344ba226e29fc3ffc6fd0d9f14ab1cc68f",
+        "size": 654
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeContractTest.xml": {
+        "sha256": "2e829e15587cad954399c3fdce9bf55a7f5781db697bbdc702353cb5a55fd46c",
+        "size": 1120
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeLifecyclePolicyTest.xml": {
+        "sha256": "6de1306758926dd498dc927159b8f482f7519e68d3cf2e200a35f43beb551f12",
+        "size": 1107
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeRouteKickContractTest.xml": {
+        "sha256": "fb48b791286ba02c77b0c45a52ffc6971c2df91d7cbd223348daaef0f0c8e129",
+        "size": 507
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeWifiTest.xml": {
+        "sha256": "6bffe29689b33724bcd29afd8b41c4ac1b97f1a3639f5beb76890d0ce66b7c7a",
+        "size": 929
+      },
+      "TEST-dezz.status.widget.launcher.MediaBroadcastFreshnessTest.xml": {
+        "sha256": "cc65798b172110dbb9ca61e739ca943103ae4e39dc02a8ec3017d2c2c53eb833",
+        "size": 904
+      },
+      "TEST-dezz.status.widget.launcher.MediaBroadcastMergePolicyTest.xml": {
+        "sha256": "9d032def59a137a50fc0f9dd048b2291f6fc386a3a84d0bbf4d7df383493f325",
+        "size": 791
+      },
+      "TEST-dezz.status.widget.launcher.MediaLikeActionPolicyTest.xml": {
+        "sha256": "762a8eda881a74c792b8e4be52316459adfacb1f6c623d20ffb33110931ed62d",
+        "size": 1779
+      },
+      "TEST-dezz.status.widget.launcher.MediaPlaybackTargetPolicyTest.xml": {
+        "sha256": "daf200e623c7d511946082f58e2bc18733a1394c0c6a4401d96b30758d1ff052",
+        "size": 798
+      },
+      "TEST-dezz.status.widget.launcher.MediaResumeObservationTest.xml": {
+        "sha256": "c44a31bc358212cfdb1c53e9a2f710328a7bdd494835bdf6fddfca3505b58da2",
+        "size": 646
+      },
+      "TEST-dezz.status.widget.launcher.MediaSourceStabilityContractTest.xml": {
+        "sha256": "f92683fcf5d8ba9f515e8c31d0f6950741388ad8d9d3d303a9f2fc99e35e7ed7",
+        "size": 1159
+      },
+      "TEST-dezz.status.widget.launcher.MediaStateFreshnessTest.xml": {
+        "sha256": "1af617240d0c05c5aaaa0f63442c2a8acac6510ff3dd16aec68b4fc8c28c3a94",
+        "size": 3309
+      },
+      "TEST-dezz.status.widget.launcher.MediaTimelineIdentityTest.xml": {
+        "sha256": "1369497b202ed2c5bc9134c881d7305d9016f33368accaac35cc8416705f7dd8",
+        "size": 929
+      },
+      "TEST-dezz.status.widget.launcher.MediaTimelineTest.xml": {
+        "sha256": "f4485d9db6ee9c99541dfcf5053d40f22ae509b26b54ef7870f5cae4720fe0bc",
+        "size": 715
+      },
+      "TEST-dezz.status.widget.launcher.MediaTitleDisplayTest.xml": {
+        "sha256": "b9e82936f2885e16f2b78d2b37c51b175946165aac1c12350a875eea6f24f4cb",
+        "size": 814
+      },
+      "TEST-dezz.status.widget.launcher.MediaTouchRoutingTest.xml": {
+        "sha256": "7a6a232370af68dbec6e8321357b7e840c553adf48a3498c9c4cba476f1a944d",
+        "size": 965
+      },
+      "TEST-dezz.status.widget.launcher.MediaVolumeStepsTest.xml": {
+        "sha256": "0ae0b07344fc5eadec2c835f32a85e17d151a7c8d6bff2d135718bfe353fabb2",
+        "size": 623
+      },
+      "TEST-dezz.status.widget.launcher.NativeAliceCoordinatorTest.xml": {
+        "sha256": "a11b45aab266de5c2abbaf3bc2e622e5cad15f490efbc219d0c0a9979cec86b8",
+        "size": 1229
+      },
+      "TEST-dezz.status.widget.launcher.NavigationCacheEpochTest.xml": {
+        "sha256": "5e3d194b28174d4e5afc1638b70395ca43d8bea67e8e2e91525d127c1e3a92a6",
+        "size": 474
+      },
+      "TEST-dezz.status.widget.launcher.NavigationChangeDispatcherTest.xml": {
+        "sha256": "deacc3429e58cab8c3f998d8ed7f0f3f392a8de11cee222f0023f870da691b5a",
+        "size": 2463
+      },
+      "TEST-dezz.status.widget.launcher.NavigationCollectionPolicyTest.xml": {
+        "sha256": "41c0cbe96eb3c0e0102dc08a2d208f941fc4cb663affad7a4296cf45166d932a",
+        "size": 796
+      },
+      "TEST-dezz.status.widget.launcher.NavigationDataParserAndroid9Test.xml": {
+        "sha256": "9773dd826c47631cc07ff815756e1179a26b231e19f8ee4c7b68f2a42da9c876",
+        "size": 832
+      },
+      "TEST-dezz.status.widget.launcher.NavigationDataParserTest.xml": {
+        "sha256": "5444b57d4f11091e0ecfbd51cf958888bf4ba69a7808f9647d3c9eaf9f5c007a",
+        "size": 2071
+      },
+      "TEST-dezz.status.widget.launcher.NavigationDirectSnapshotAdapterTest.xml": {
+        "sha256": "8c71d8fb3d8c0e585a4e26dea99e0f016bcac13a982098fbda4e445beaea339e",
+        "size": 674
+      },
+      "TEST-dezz.status.widget.launcher.NavigationRouteLivenessContractTest.xml": {
+        "sha256": "503e6a0d918a5db7e269d8b6f8119a20f00b2422bc0be6c62702e50f4cf5d1d5",
+        "size": 1320
+      },
+      "TEST-dezz.status.widget.launcher.NavigationRouteStatePolicyTest.xml": {
+        "sha256": "77cb670669d8e44d6b1c16411f3b26989fa664c9069938bf226e46db87b57752",
+        "size": 2389
+      },
+      "TEST-dezz.status.widget.launcher.NavigationSignalPolicyTest.xml": {
+        "sha256": "ad431c3089d439ec6b1fd35368aa4d6c98ee5fcbdcfd0fc0ad6c12aeb8187804",
+        "size": 1215
+      },
+      "TEST-dezz.status.widget.launcher.NavigationWorkerFailurePolicyTest.xml": {
+        "sha256": "08ae672d43ab5f1921dabbe97594fc617261e219f3289129a88c2f94745fc411",
+        "size": 805
+      },
+      "TEST-dezz.status.widget.launcher.NavigatorAliceActionTest.xml": {
+        "sha256": "49f05d2f3e8e997fb5824731c60eec539edf545e9a37b439214d7026c45f0403",
+        "size": 1257
+      },
+      "TEST-dezz.status.widget.launcher.NavigatorAliceRequestTest.xml": {
+        "sha256": "599d5b1c6d764573a1e4ea8563dc159a456c4074d387c9d0bb3c2dc40e31b873",
+        "size": 1471
+      },
+      "TEST-dezz.status.widget.launcher.PassengerHomeOverlayTest.xml": {
+        "sha256": "263d65e83f79c1bae22c6669dd4dfdb7f2c2c0dccfaa3e47e606e8af41caef6a",
+        "size": 1940
+      },
+      "TEST-dezz.status.widget.launcher.PassiveMediaKeyContractTest.xml": {
+        "sha256": "c3250e6615544704bddd0c9a0a86d6c8a015b3237fafe13223ac056fd60ccffe",
+        "size": 951
+      },
+      "TEST-dezz.status.widget.launcher.SingleFlightRefreshTest.xml": {
+        "sha256": "d788d87d256f52d87765676b63dbcf14df6cdfff2a16f09d00681978f07f569c",
+        "size": 588
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeIconResolverTest.xml": {
+        "sha256": "84e53a1c6a2d252f3a2eb050a759b0d5f30dcea80700076c3599fe9edb5bfbe3",
+        "size": 763
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeShortcutLiveContractTest.xml": {
+        "sha256": "6a1110d5203721ff14532b118b6f7772830a2cf176e27b04e797c2669815345d",
+        "size": 1010
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeShortcutStateBindingPolicyTest.xml": {
+        "sha256": "1e9a1431a3458ce376737cff5c71834a0c48efb6fe6b1165d7ee79c341a48fed",
+        "size": 1023
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeShortcutStatePolicyTest.xml": {
+        "sha256": "d51ab26e708de62670ee087e15fdebd551507bb286eb245eb4b6af8179bab3d4",
+        "size": 1934
+      },
+      "TEST-dezz.status.widget.launcher.VectorIconQualityContractTest.xml": {
+        "sha256": "325d45d1953940021ad3398eda9bd42b5f3c92e94446232444342ddf585dedc9",
+        "size": 646
+      },
+      "TEST-dezz.status.widget.launcher.YandexBrowserRetryPolicyTest.xml": {
+        "sha256": "84f64a93bd4be7aa09393d3ac5a22c823339e28aa88b270d1464479081440588",
+        "size": 621
+      },
+      "TEST-dezz.status.widget.launcher.YandexBrowserServiceResolverTest.xml": {
+        "sha256": "051905da557be4bc223a5a05957b513fe0b3e83bb207cff85f0d674a8c9d56d8",
+        "size": 819
+      },
+      "TEST-dezz.status.widget.launcher.YandexColdSessionPolicyTest.xml": {
+        "sha256": "0a152eb83c1a1a48094600117d80f95d2233fe939f0785d406f5a741326f7613",
+        "size": 495
+      },
+      "TEST-dezz.status.widget.launcher.YandexWindowLauncherContractTest.xml": {
+        "sha256": "b10e1e45502b048f2f934d68648c82c55a8d80af54dc4ef0898be4207b0ecdcc",
+        "size": 1012
+      },
+      "TEST-dezz.status.widget.launcher.apps.FavoriteAppConfigTest.xml": {
+        "sha256": "c79828979b9c17b346fdbbb455b350857df5b668dcd5e10353fb863422204105",
+        "size": 602
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateFanIndicatorPolicyTest.xml": {
+        "sha256": "80fdc4ef915aca905b122b5c4da9b2751d346efd4077ef462aea580b109bfdca",
+        "size": 975
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateFanScaleGeometryTest.xml": {
+        "sha256": "fab893281694ba16193acf9b8e377c2142c626ff90e72ecba2b8b71046cab706",
+        "size": 646
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateLevelCycleContractTest.xml": {
+        "sha256": "c9629531ddb135628c4b9096fc27ea22326d02499f8fbb9d6bce1f5149eac57f",
+        "size": 973
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateLevelCyclePlannerTest.xml": {
+        "sha256": "3132f3b72a2e9944453206cc6052c63f8c42762f9d17105fe72062c30d34699f",
+        "size": 1600
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePanelConfigTest.xml": {
+        "sha256": "c31bae08eb162fd0446be6a6bd40427fdf6abbdedf779df79cf88ce926553570",
+        "size": 3112
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePanelServiceContextSafetyTest.xml": {
+        "sha256": "acbda0cf02c8b273c2a6e3989a8adf67d8cfe1a3d602c8698d553bc410cfd961",
+        "size": 709
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePanelThemeIsolationTest.xml": {
+        "sha256": "07d11e0825fd337e9d1152717b37ca53cfcd97261ab154b3d6ce37955ae476f1",
+        "size": 521
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePowerStatePolicyTest.xml": {
+        "sha256": "7cc9f352bb32230b68541d171349dea04cce8f78386a8e50be60432d0bf879f3",
+        "size": 653
+      },
+      "TEST-dezz.status.widget.launcher.information.ConnectorValueSubscriptionHubContractTest.xml": {
+        "sha256": "9030eabf96f8566042e0f3fe33b1c7ddc60ed6f688030eaa92500ec51edba999",
+        "size": 550
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationIconPolicyTest.xml": {
+        "sha256": "ab1d14ffc74ac9e0c64597350210d45f517e7d2aa3d6fde23c755638afc19102",
+        "size": 828
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationPanelConfigStoreTest.xml": {
+        "sha256": "0b5e90ad0f76e669394baab133aeb8d6772b2a5ae3eb5c987bb70b3a3784983e",
+        "size": 1352
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationPanelLifecycleContractTest.xml": {
+        "sha256": "40b557ab575614d240382551718004b3a0aae97ab101201f493fafb02c01d4ed",
+        "size": 1261
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationSourcePickerPhoneCatalogContractTest.xml": {
+        "sha256": "73c82264272ad74197190d5ab2c5051301b43c506839abcecd9a8318082f8e03",
+        "size": 912
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationValuePolicyTest.xml": {
+        "sha256": "c4b30c6785535f7c73bd6a4702107803a9cc2b4e53bba084545f1ea5e4fbefb0",
+        "size": 846
+      },
+      "TEST-dezz.status.widget.launcher.information.PhoneCellularDisplayPolicyTest.xml": {
+        "sha256": "1fb8ab535a313ca7e7622340023bc20a5d5ff2258bed18e47fdbce5c5124eeab",
+        "size": 1140
+      },
+      "TEST-dezz.status.widget.launcher.information.PhoneInformationSourcePolicyTest.xml": {
+        "sha256": "1595379b3dbffe099574b5ae252ce725563b50923be32285c221c5d4f316dc41",
+        "size": 2059
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaAppLauncherTest.xml": {
+        "sha256": "63465b36ef6672b367f9797bb90e7c1c5576eb5c58d55a835cc241740c607519",
+        "size": 756
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaArtworkBindingPolicyTest.xml": {
+        "sha256": "e43d05d31e202dcda8703a2590c1608ec8dca4904077fbd2b6a734373dcc8e70",
+        "size": 1123
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaGridLayoutMathTest.xml": {
+        "sha256": "cb512cae1a33bfb0c41026ef80dedca90de54fc1e0c5a8c8d553e7e024380fb9",
+        "size": 914
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelConfigMigrationTest.xml": {
+        "sha256": "ba4f93cb7cc643a8dc393c35afd6948560a80a2cf751b94a7b37f442bc07f427",
+        "size": 1466
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelConfigTest.xml": {
+        "sha256": "47640758d46e7ac2ffcb534c37bd6d119b04ce1eb665d4a41d9e3278e770c83e",
+        "size": 1797
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelInteractionContractTest.xml": {
+        "sha256": "febfe10a5561732def4d6a40e36768092dbfccd89271bccb1dea15bc4bbfb0f8",
+        "size": 3873
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelSettingsLifecycleContractTest.xml": {
+        "sha256": "f2bbec48da0ad342926d9364b1ad69b026def6065c44713718cb8b50992fb851",
+        "size": 868
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaVolumeMathTest.xml": {
+        "sha256": "2765d38908bb269c5e166be43f42f98b99162a01e95e2b87ac04ac90270788a0",
+        "size": 621
+      },
+      "TEST-dezz.status.widget.launcher.navigation.NavigationPanelConfigStoreTest.xml": {
+        "sha256": "30a9d2c6a3bad504f9678ca6c397173f5bca9862710a3cffcbeba6541bce2cfc",
+        "size": 836
+      },
+      "TEST-dezz.status.widget.launcher.navigation.NavigationPanelConfigTest.xml": {
+        "sha256": "b17c89e1c1cf8e12fb2e44b9d5973bf5ea3f7972f68d4a7358090e2e9629c9f0",
+        "size": 1114
+      },
+      "TEST-dezz.status.widget.launcher.navigation.NavigationPanelEditorContractTest.xml": {
+        "sha256": "45529c193d7b5d6bea37688ef2dbeec35479effc114441795e35460db323b57e",
+        "size": 1349
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelContentEditOverlayContractTest.xml": {
+        "sha256": "6c80c6a256e274cfc1741752784a17a64ff4c16faf884d889564334df578472b",
+        "size": 704
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelContentResizeMathTest.xml": {
+        "sha256": "18527d7ddef61990da197b502c4813feeffa67581625b8cc4e1c3adfae6fd3be",
+        "size": 1138
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelEditSchedulerTest.xml": {
+        "sha256": "36436e7387c1f81f204ce5d8b91a6d8cd752ade78013d4f6ca864a285cc485b0",
+        "size": 632
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelElementConfigStoreTest.xml": {
+        "sha256": "d304fbbd145de631f84ee226342a5e07048bb0bb9946937bd80384b80a250194",
+        "size": 660
+      },
+      "TEST-dezz.status.widget.launcher.routes.FavoriteRoutesAppearanceContractTest.xml": {
+        "sha256": "6cec632867855293487d48b1e688a3be55c5a6d4ce07166d41e060cc5d287c84",
+        "size": 706
+      },
+      "TEST-dezz.status.widget.launcher.routes.FavoriteRoutesSettingsOwnershipContractTest.xml": {
+        "sha256": "6c95e97596a7418278ed2e6d78a12755f891a05b5a4bf48b6b48234c434cfb05",
+        "size": 547
+      },
+      "TEST-dezz.status.widget.launcher.routes.RouteDestinationParserTest.xml": {
+        "sha256": "83f4a6e2ac0e5fca211477dd421798b78bc8bcbff8cda8fffb525bebad21721e",
+        "size": 1013
+      },
+      "TEST-dezz.status.widget.launcher.routes.YandexRouteWindowContractTest.xml": {
+        "sha256": "1c2868335dfa82dab3a6acf98be1cc38f808ee0348d3be83f3b4b0ee4ff1cb5b",
+        "size": 979
+      },
+      "TEST-dezz.status.widget.launcher.vehicle.VehicleDerivedMetricsTest.xml": {
+        "sha256": "787cdd45faacd92c4cc0ef8501db4bc4b637199847eae4d4a7ab62c51a01304e",
+        "size": 1277
+      },
+      "TEST-dezz.status.widget.launcher.vehicle.VehicleInfoPanelConfigStoreTest.xml": {
+        "sha256": "a6fb9df7719a8c1759fd1df81dfad1c9426d7c7ac397b1282446024e711e305c",
+        "size": 662
+      },
+      "TEST-dezz.status.widget.launcher.vehicle.VehicleNavigationReadPathTest.xml": {
+        "sha256": "97a4d7d42403140faaf10595d8f4a66674657b37359d08eecfb755b36d3af013",
+        "size": 676
+      },
+      "TEST-dezz.status.widget.media.ButtonRouteResultTest.xml": {
+        "sha256": "8e9e7b47fb746917ce86aa08c5faea544b2e58ddfbb9da13626184c072b9ca6e",
+        "size": 753
+      },
+      "TEST-dezz.status.widget.mqtt.MqttActionRequestTest.xml": {
+        "sha256": "660dcce1d882aad90e21246940c312fd5f19579b7aa086348694e99a58dd047f",
+        "size": 876
+      },
+      "TEST-dezz.status.widget.mqtt.MqttClientPolicyTest.xml": {
+        "sha256": "f5f20b64e1a6dcd82e5f02262385cfb377556c4f2f2221b9d69f4b8b1630fb76",
+        "size": 997
+      },
+      "TEST-dezz.status.widget.mqtt.MqttShortcutCatalogStoreTest.xml": {
+        "sha256": "6466d408d345fd9918c6250abf1206ca1cde1de5083e6aaed5136877fcba52a6",
+        "size": 795
+      },
+      "TEST-dezz.status.widget.navigation.ManeuverCardDiagnosticsTest.xml": {
+        "sha256": "4a0f91e525b86408f8123c67c26efac936e560a913d4b0c77500a9757aea6fc6",
+        "size": 2528
+      },
+      "TEST-dezz.status.widget.navigation.ManeuverCardLayoutJournalTest.xml": {
+        "sha256": "9569cf69d6f0865de78bde6c1204f7c34856577124ea4a928ff0f38d6cb3d90a",
+        "size": 2538
+      },
+      "TEST-dezz.status.widget.navigation.ManeuverCardLayoutStateTest.xml": {
+        "sha256": "7bb1590cf6e5ab2727e43d718c0e14bf8359a3d68cdb2bc46583f12c467b31aa",
+        "size": 1786
+      },
+      "TEST-dezz.status.widget.navigation.MapEdgeFadePolicyTest.xml": {
+        "sha256": "1d2f1c3de901e64fab3f49f3e38bfa5fa53e96a01f7fa6b5a0063e7e644c12f1",
+        "size": 892
+      },
+      "TEST-dezz.status.widget.navigation.MapFirstFrameDetectorTest.xml": {
+        "sha256": "7c6a52f3994be7f0d638adb4552c2cc99a463ea0a46b4c433ed8c5fc046616ee",
+        "size": 955
+      },
+      "TEST-dezz.status.widget.navigation.NavigationBridgeStateStoreTest.xml": {
+        "sha256": "85fb152887e4406a5140be8e065befe7c5615fb8d91084d4b54456cc6fd04e26",
+        "size": 955
+      },
+      "TEST-dezz.status.widget.navigation.NavigationHudV2ContractTest.xml": {
+        "sha256": "648f7bb601188c4092991b0b3d1dbd8301bc064b016ec9d4a3e7fc6dab6a864b",
+        "size": 5086
+      },
+      "TEST-dezz.status.widget.navigation.NavigationLayerPriorityMigrationTest.xml": {
+        "sha256": "eedd9eb2bc691d8b905572a9ff8d3269ebf5bfccffec96ce5cad60661ad2c848",
+        "size": 846
+      },
+      "TEST-dezz.status.widget.navigation.NavigationSignAppearanceTest.xml": {
+        "sha256": "e40e0ad66a2c903ca069de0f11f7ce95d5bb1cf8bd75c456994228fdcbb31ef4",
+        "size": 789
+      },
+      "TEST-dezz.status.widget.navigation.StockManeuverCardStateTest.xml": {
+        "sha256": "7cd3e2753abd52e57abc03a06b74b815d21218d1f3135f2035de5ad8f169bd31",
+        "size": 1888
+      },
+      "TEST-dezz.status.widget.navigation.StockManeuverPackageTest.xml": {
+        "sha256": "ef41aec3c59005a20107cb60ad4a777cf3ead6ef9ba261261d7b3efa09df2f72",
+        "size": 979
+      },
+      "TEST-dezz.status.widget.phone.AncsControllerDiagnosticsTest.xml": {
+        "sha256": "5d08af2296e2f5f7a5043c0935b5a34347e6208fc3d2c2c6680b65f28cd6cd7d",
+        "size": 795
+      },
+      "TEST-dezz.status.widget.phone.AncsControllerWorkDiagnosticsTest.xml": {
+        "sha256": "2acb091eb58175c358bf8a3cfff3c3f42580fa88612bfbd9337330e1c720dfb8",
+        "size": 2381
+      },
+      "TEST-dezz.status.widget.phone.AncsProtocolTest.xml": {
+        "sha256": "e19f35e77bd74dd726d8f1498071344da0bd1d5e28a06de1610ff112d1beb56f",
+        "size": 2165
+      },
+      "TEST-dezz.status.widget.phone.AncsReadinessGateV2Test.xml": {
+        "sha256": "796a93297742a39a36940831ce6d630797720eef64d6d0715aa6ffeac3d04e78",
+        "size": 1739
+      },
+      "TEST-dezz.status.widget.phone.AncsStartupTraceTest.xml": {
+        "sha256": "4595d37f8e8bca8d34c66c1795b7db00e7ea2191f38f3a48379bd24ba826003c",
+        "size": 1049
+      },
+      "TEST-dezz.status.widget.phone.Ha1215ClassicAncsRecoveryContractTest.xml": {
+        "sha256": "97a74b52aaa1809ec1453df5d5c3841b8f5c72476b743f5cfe2493a5e8b59f4e",
+        "size": 984
+      },
+      "TEST-dezz.status.widget.phone.IconAlphaMaskTest.xml": {
+        "sha256": "e153a5506f467329a082a74a8103cf8cd6c6b10cb9c77f247189afcc4c6ab128",
+        "size": 591
+      },
+      "TEST-dezz.status.widget.phone.JournalWriteQueueTest.xml": {
+        "sha256": "cdab389397f889362fc59bfea7a963385c54bf829a32b233ce436c5260d96361",
+        "size": 1198
+      },
+      "TEST-dezz.status.widget.phone.LocalImageFilesTest.xml": {
+        "sha256": "f450591565c22177502049acfd04dead7f4e6dcc19f7934dce267f9d2270eaf9",
+        "size": 589
+      },
+      "TEST-dezz.status.widget.phone.LocalImagePickerTest.xml": {
+        "sha256": "87cc7254b3c4bac92c3df823ad32c6cbeefae5aafe40f67fc23af293ed1acecf",
+        "size": 708
+      },
+      "TEST-dezz.status.widget.phone.PackageReplaceBleRecoveryGateTest.xml": {
+        "sha256": "58991cb4ada634acad06f35a28194de8d485084fd18b21c1917e5d6eb958f406",
+        "size": 1313
+      },
+      "TEST-dezz.status.widget.phone.PackageReplaceEarlyStartTest.xml": {
+        "sha256": "d68d116bec0d9a8e273c0bdd0b4ca9c46afca3e12a1f11a7bd8ce74e5e8f6a73",
+        "size": 504
+      },
+      "TEST-dezz.status.widget.phone.PhoneAppCatalogTest.xml": {
+        "sha256": "856748255ea070e59fb547bad405c29c2be809d809aad415a9c137646aaa43ee",
+        "size": 1269
+      },
+      "TEST-dezz.status.widget.phone.PhoneAppIconStoreConcurrencyTest.xml": {
+        "sha256": "6ed0b15f3f520d125a98ce7aada904b28e92a2ac7357621a2ae866762d00ffef",
+        "size": 2712
+      },
+      "TEST-dezz.status.widget.phone.PhoneAppIconStoreNameTest.xml": {
+        "sha256": "199a171bcba38c2d3a7563ed662a3bf78b63969d14fc0963213a2898d094be18",
+        "size": 795
+      },
+      "TEST-dezz.status.widget.phone.PhoneBatteryLevelPolicyTest.xml": {
+        "sha256": "e0cdfd8b796cb17f075ced3d0795166a1772fbfb8f3982a1f059da7a674e37e2",
+        "size": 1028
+      },
+      "TEST-dezz.status.widget.phone.PhoneBleRoleTest.xml": {
+        "sha256": "ccd5fa604dc2dbce58750da87dcc8f2ab01786c5c85a2f7533dc7a4cfee06df1",
+        "size": 587
+      },
+      "TEST-dezz.status.widget.phone.PhoneBluetoothIndicatorPolicyTest.xml": {
+        "sha256": "4f3adcbabe1d15cea63d7f1f42e992641fa4d2dd8147004293af538c30ccda6c",
+        "size": 964
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectionJournalIncidentTest.xml": {
+        "sha256": "201f85bc22d80d78ca3f9212d82d3eb7fd1998ebfbf14fa0500b82bd628ad77c",
+        "size": 2147
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectionJournalStartupTest.xml": {
+        "sha256": "87eb90e15dd72b3092a253bcde99f2ce08bddaa791c6da73c707c4380201a8c2",
+        "size": 526
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectorControllerContractTest.xml": {
+        "sha256": "21023f1a402a5ee4c4d86990d6edf13f573aaed19b4c7efb6ce178192b563500",
+        "size": 2135
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectorPolicyTest.xml": {
+        "sha256": "c331acdf9af01386430ab7f44b6933c91e91d74a96a3d1a9f582692913b463ba",
+        "size": 902
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectorSettingsContractTest.xml": {
+        "sha256": "303d63b4257adfa7762e01fc22d03186c89e01933b4e06dc880cd71341fcb38c",
+        "size": 1634
+      },
+      "TEST-dezz.status.widget.phone.PhoneDeliveryDiagnosticsTest.xml": {
+        "sha256": "ed8c26836d60b64d6dfced77e4a37030c67e4e15569f593dd2a22b07cc1dc8c2",
+        "size": 945
+      },
+      "TEST-dezz.status.widget.phone.PhoneIconOverridesSelectionTest.xml": {
+        "sha256": "86208459f8907ae6af7e0617e445ee5e7e9e4ccdc0e3b2982284412bc4b3b3d5",
+        "size": 962
+      },
+      "TEST-dezz.status.widget.phone.PhoneIncidentBufferTest.xml": {
+        "sha256": "d2c8093db9bc477a79756c40579cbff399bd6f89e103458707bee8c054e99131",
+        "size": 1079
+      },
+      "TEST-dezz.status.widget.phone.PhoneIndicatorVisualPolicyTest.xml": {
+        "sha256": "87869d3e93ba230a7586f17255a92a3985db5aa300dd02fc384e32abd066aebc",
+        "size": 777
+      },
+      "TEST-dezz.status.widget.phone.PhoneJournalBackgroundContractTest.xml": {
+        "sha256": "9570f070944faee7be7c66161e5e5a52660a1f7bda396328099a3df9465b9936",
+        "size": 668
+      },
+      "TEST-dezz.status.widget.phone.PhoneJournalRecordsTest.xml": {
+        "sha256": "f200b016381d7ca2c15ec438d6feebec6fc8180a5f6903df1cbd7d91abd16daf",
+        "size": 1197
+      },
+      "TEST-dezz.status.widget.phone.PhoneJournalUiGateTest.xml": {
+        "sha256": "d1b8703355f406502194d73bdac2139f80e00d43793a948317c2a06a7c7d3d52",
+        "size": 1231
+      },
+      "TEST-dezz.status.widget.phone.PhoneLowBatteryAlertPolicyTest.xml": {
+        "sha256": "274f7c2a5c11695080f92cc665a628e29d39ccbcfe472ea48d2c48e3461a2afc",
+        "size": 1360
+      },
+      "TEST-dezz.status.widget.phone.PhoneNetworkTypePolicyTest.xml": {
+        "sha256": "4a5a6a744cb958250880637da1d66102e1cb1ca1e3739356380b53e7acdca08b",
+        "size": 460
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationAsyncIconTest.xml": {
+        "sha256": "545e2dc7eb6e662ebd607fdc2b15f07c576460516b1291fa481d8886938db46a",
+        "size": 497
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationDeferralPolicyTest.xml": {
+        "sha256": "19d3945959f64782386cef9a3262c8a15fbfc0383939852660536308acc93ae8",
+        "size": 655
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationDeferralQueueTest.xml": {
+        "sha256": "38180ec66d751ae998506fab23c41cfa1445226fd20a77db5ec2a48d9ac751eb",
+        "size": 820
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationFilterTest.xml": {
+        "sha256": "fce9391d8daad2f4433661e3a21fd482e0e0d3b08e5bd057482e69b132f93be0",
+        "size": 887
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationLayoutConfigTest.xml": {
+        "sha256": "6d757038ffe01f13991ca2423805258a2c7a6b71b38ec47f98154f97502cc825",
+        "size": 1267
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationLowBatteryIconContractTest.xml": {
+        "sha256": "592e6f8b16ecba48f03135d1d198f3be97902697d6c29592f54574500a0db68d",
+        "size": 522
+      },
+      "TEST-dezz.status.widget.phone.PhoneSelectedIphoneIsolationContractTest.xml": {
+        "sha256": "f8169abe1872c0a747c03f02c5f465787ed9c677cb246151eff73f4254497904",
+        "size": 1004
+      },
+      "TEST-dezz.status.widget.phone.PhoneSprutPresenceExporterTest.xml": {
+        "sha256": "455f02271cc068327341b2826d9621477c56e973cf6c2e64af37284d1634290e",
+        "size": 1660
+      },
+      "TEST-dezz.status.widget.phone.PhoneStartupExportTest.xml": {
+        "sha256": "1491414578e05e4217c765a99168e2e8a29b39773c94e5ec36067d4c414657d6",
+        "size": 1639
+      },
+      "TEST-dezz.status.widget.phone.PhoneStartupHistoryTest.xml": {
+        "sha256": "09fc85e6a2b26c17fd5c44d51e8354ce2f6a591c944ea6fa0d8997abf218687d",
+        "size": 1915
+      },
+      "TEST-dezz.status.widget.phone.PhoneStartupWritePolicyTest.xml": {
+        "sha256": "c2321733b8b8b505c7e9300bf9ea7db8d96b834cedb09d8db5c9312133383823",
+        "size": 1285
+      },
+      "TEST-dezz.status.widget.phone.PhoneStatusBarPolicyTest.xml": {
+        "sha256": "2b4a4b4274bb8fde783ede4b3a5d563a3026c8904610e1e50f712176d57795ed",
+        "size": 2414
+      },
+      "TEST-dezz.status.widget.phone.PhoneTelemetryStoreTest.xml": {
+        "sha256": "1ed797c32a15dd201f401b413ccd737792156664f32468831e374380dc5dc171",
+        "size": 766
+      },
+      "TEST-dezz.status.widget.phone.PhoneWidgetServiceIntegrationContractTest.xml": {
+        "sha256": "0fb3b92657af9214c7e657c8192fb06cd83b850bb31d3dac4ecfc63d1cebc953",
+        "size": 2172
+      },
+      "TEST-dezz.status.widget.phone.liveactivity.LiveActivityPushProtocolV1Test.xml": {
+        "sha256": "666768d46f6421d5b303c394158086a270e94b9ec94d9d486f7978ce9ed2e09b",
+        "size": 822
+      },
+      "TEST-dezz.status.widget.phone.transport.switching.BleRoleSwitchCoordinatorTest.xml": {
+        "sha256": "14e246383c9672818dacf7afb56dd64d45563a70c8dfff83a45bffc5686d7501",
+        "size": 5375
+      },
+      "TEST-dezz.status.widget.phone.transport.switching.BleRoleSwitchReducerTest.xml": {
+        "sha256": "d738262e5869d1fcbc472d5e8ebabb3bcaf3cfd35ca7ec804ad781142f1c4a97",
+        "size": 4778
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2Test.xml": {
+        "sha256": "062b3a2e7e66ecf6a4d3600b5eb3b711ef3df6cd2e8979800ea36c99d11ea3cf",
+        "size": 1392
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.xml": {
+        "sha256": "ae1d95d8c6543d9c320e1a9fda9b47b35cf26e0ab67c0e5094bdcba78469137b",
+        "size": 2129
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2Test.xml": {
+        "sha256": "42baff6253aa45a98d9ae9dce6cc39fa893eb2734d8311bd12364655b5e43512",
+        "size": 1841
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsDiagnosticRateLimitV2Test.xml": {
+        "sha256": "2b39619163c5ec199efbfe1dc1477554c771769ff2a5e0e1da3f5872862b65f5",
+        "size": 845
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsRegisteredRecoveryV2Test.xml": {
+        "sha256": "d425a1da67f37be1ccc6568728f9f80c8ea8ca43988c1bee7a1ba4640ade5492",
+        "size": 4020
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsRequestDiagnosticsV2Test.xml": {
+        "sha256": "fa25f1ce3d42495eb5d3128372fde3c9280c33c423c0ecc97cb41815336612bb",
+        "size": 1916
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidAncsIoThreadContractTest.xml": {
+        "sha256": "44c9d207c0e4b364d285e610ce00fd5b9269d59dbfab302c2554f24d4d16ec1e",
+        "size": 696
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidCentralRouteTest.xml": {
+        "sha256": "030f5964a5e36945014db3f96175f1f45ec6b90b15037206ea292fbf3c1521a5",
+        "size": 7601
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.xml": {
+        "sha256": "401d180aec1c6d8a2b33ad69f57a0b8c42e95634e7f84b118e21600396ec45d1",
+        "size": 3711
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidPeripheralRouteTest.xml": {
+        "sha256": "365889bea01eaa8b9719666cb7eb6309e974ef1eb50514a2f8891fe93f9d5dfc",
+        "size": 2971
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidPeripheralTransportV2SourceTest.xml": {
+        "sha256": "5b21f7623ad3902c15041995f10f2575694000c3aea295d0448686a54dc7179f",
+        "size": 2889
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.CarRemoteFrameQueueV1Test.xml": {
+        "sha256": "001e9db506cfcf3d9d150350d1d053e32c10e3377c58bf2dd2705dc96cd1282d",
+        "size": 664
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.ClassicAncsRecoveryPolicyTest.xml": {
+        "sha256": "155a7841976cb6d72264c4f683f7e2f574c8c935b0a4c732fae465213ba00dd5",
+        "size": 1615
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.DualRouteEpochIsolationTest.xml": {
+        "sha256": "69a43f6069ae685d4f1849db5c8f99f6837bf5ec1e1bf9118f252f9545990c49",
+        "size": 682
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.ExactCallbackAttemptFenceV2Test.xml": {
+        "sha256": "7124cf3c549db5d87a5fa504bdc0de614403f58e2fa7fa590c0bc5f1a67f19e7",
+        "size": 679
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2Test.xml": {
+        "sha256": "623069f4f3f0d634b80c376f9a1975454a3576d9b9f9f2a0e365b034366ad1c1",
+        "size": 1002
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneBleControlProtocolV2Test.xml": {
+        "sha256": "17d5f81b5485fe28211a47fc6db6f5b6c82ce905633a50f7c8389182f48adc09",
+        "size": 1142
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneBleIdentityRegistryV2Test.xml": {
+        "sha256": "5a7608b4f88a721f71fbf12d5f73521e548e142dff54f82891788f60a1cf63f7",
+        "size": 1137
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneBleInstallationIdentityV2Test.xml": {
+        "sha256": "1ad478ab68341e5b5726dcd58cd4e1d44300ed34b59e93f8612c93b4884d9a48",
+        "size": 824
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneCarRemoteProtocolV1Test.xml": {
+        "sha256": "12176093920c1a343b5c730847a61dd774eec9ad8c3b1a75c1fac234747855b8",
+        "size": 994
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneControlBoundaryV2Test.xml": {
+        "sha256": "5ecc8dbc7bc0fd19653d05d19e7f261c17df3d772beda4c4e10888d1f00409b2",
+        "size": 677
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneDualRuntimeControllerIntegrationContractTest.xml": {
+        "sha256": "92f6104e84ec300486cc166d39fec1c8d2b2498c02a612b958dcd5afff650024",
+        "size": 2064
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneDualTransportRuntimeV2Test.xml": {
+        "sha256": "1a2281288e04686eca2bd4a6838550bfdf487813f599165090b0d22f355a460c",
+        "size": 6036
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneSwitchTransportV2ContractTest.xml": {
+        "sha256": "1a242bb9b5b47e37e09d17d17f38a20cbc0a034e8c97ab0a96699da49b2fdfeb",
+        "size": 529
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneTelemetryProtocolV2Test.xml": {
+        "sha256": "73f4cc3034b44f03bc190df41529ecf7a334fca45439ccb61ee9f2b93dadbb96",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.MonotonicSessionCursorV2Test.xml": {
+        "sha256": "881fd757b15aede7544cdafc43a0901514df277b942ef1be5f2bf1623bd8da6b",
+        "size": 500
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.PieReverseGattObserverV2SourceTest.xml": {
+        "sha256": "85fd3a3ac8e716a5c1348ed6ba49a1f0cd8a13a0ef7127f4af1a63d8a8608410",
+        "size": 1061
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.RecoveryPresenceBudgetV2Test.xml": {
+        "sha256": "5d0b45c1ad4dbda1bf03874a7211a867446033a6b8aa8e2a1de433a52c6e2ea6",
+        "size": 838
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.SelectedBondIdentityResolverV2Test.xml": {
+        "sha256": "5445596a235367eac0ef89fc1a1f93493fd9b4e747d768e17820d201fb09bb97",
+        "size": 1506
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.AndroidCentralC5PriorityTest.xml": {
+        "sha256": "a9e7c35592c1b15b16457e31551d403bc83c0ef239274ac73a6f1df992166c3e",
+        "size": 1269
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.ProcessGattRegistrationGateV2Test.xml": {
+        "sha256": "706c9f76a637c11042b5776b3327a604e893320cb8877cfe708e47ef2a4102a7",
+        "size": 1777
+      },
+      "TEST-dezz.status.widget.popup.PhonePopupImmediateRefreshTest.xml": {
+        "sha256": "99c4989efb39e318864f68213e9a7d5315818acf3ba15341367ab75889dd5660",
+        "size": 497
+      },
+      "TEST-dezz.status.widget.popup.PopupOverlayConfigTest.xml": {
+        "sha256": "79e9b735f6e8486d801801a429ee4c920a0d087cc68c25d29c749e4b1024bf61",
+        "size": 884
+      },
+      "TEST-dezz.status.widget.popup.SmartHomeTileColorPolicyTest.xml": {
+        "sha256": "2fc8bea108b6149ee18c4187cd82136cd505ff0ee3d613d0a6dcefaac4219110",
+        "size": 630
+      },
+      "TEST-dezz.status.widget.qnx.QnxSshProfileTest.xml": {
+        "sha256": "9b5bb2e2e7bba7c31c59800d0d192ec7a405f7792780afa40d5fafd10b447087",
+        "size": 462
+      },
+      "TEST-dezz.status.widget.qnx.QnxSshTest.xml": {
+        "sha256": "0ff84d60e42c541dbd0feaca914ef1bf517f89b8b04a1e27c6121282f291220c",
+        "size": 1252
+      },
+      "TEST-dezz.status.widget.scenario.IntentActionRuleStoreTest.xml": {
+        "sha256": "fa5fe66ed45f4ae32ebf70ed092c10649d6165f59b50db1a8a4a442edfc6ffa6",
+        "size": 1570
+      },
+      "TEST-dezz.status.widget.scenario.IntentActionRuleTest.xml": {
+        "sha256": "c727203f1933414e51f779df00f495d688f47a5edddc00ffb43eb82b7017bc45",
+        "size": 2127
+      },
+      "TEST-dezz.status.widget.scenario.IntentScenarioSafetyContractTest.xml": {
+        "sha256": "16e89264f996aced05d312a4b956dd4c59058e275b8f8389f72827cf742c2950",
+        "size": 825
+      },
+      "TEST-dezz.status.widget.scenario.LocalActionTest.xml": {
+        "sha256": "b46d802a591d30f071c12ea2a198e016f792e59d876981a27ef50b6276252639",
+        "size": 966
+      },
+      "TEST-dezz.status.widget.scenario.RuleSetTest.xml": {
+        "sha256": "2c8892a9b7cb9652e00eb6f75f554585e3a7de9b5aea677c1e7cbb0858349553",
+        "size": 1617
+      },
+      "TEST-dezz.status.widget.scenario.ScenarioCrossConnectorTest.xml": {
+        "sha256": "313b8c6826db102b144041ef4cbca0c5e44ad352886a7bd5b429feac8655aad5",
+        "size": 1220
+      },
+      "TEST-dezz.status.widget.scenario.ScenarioJsonTest.xml": {
+        "sha256": "23c8e75539adb8b6e1b4d0adad0885e0f19a46da8158a7943cae0f8446ce1ea9",
+        "size": 1178
+      },
+      "TEST-dezz.status.widget.scenario.ScenarioPhoneSourceContractTest.xml": {
+        "sha256": "3d4afa08b781f63446a4f4e43c98f5ce86c4f217b43e7efc1a4ff4efb54772c1",
+        "size": 962
+      },
+      "TEST-dezz.status.widget.settings.AllAppsThemeRegressionTest.xml": {
+        "sha256": "28b8e261f55b0a80d5dd7027643606e74852177d706ec5f4f762bc9bd304d07e",
+        "size": 495
+      },
+      "TEST-dezz.status.widget.settings.ApnsDraftInteractionTest.xml": {
+        "sha256": "a9ede2ab99306889bfef967f58161fe3a999c69213eeb0d2f629b87afd78a1b1",
+        "size": 499
+      },
+      "TEST-dezz.status.widget.settings.AppleColorPickerIntegrationContractTest.xml": {
+        "sha256": "d2c706dc5c9c67fec3ab8f61fa956ccc3167ad87e3493bcdf1704b925c441afd",
+        "size": 1153
+      },
+      "TEST-dezz.status.widget.settings.ButtonSettingsDraftTest.xml": {
+        "sha256": "bf49df08d1c29a338d390582c5b026b39605a96d69f0e922d7baa51f2e0e64ba",
+        "size": 660
+      },
+      "TEST-dezz.status.widget.settings.ConnectionDraftInteractionTest.xml": {
+        "sha256": "53c640755a69d6e1ad84689e88fd1c60ac960cbeab420e0ce32994a0b2ce706d",
+        "size": 1015
+      },
+      "TEST-dezz.status.widget.settings.InformationStatusDialogContractTest.xml": {
+        "sha256": "f8b09d79be98cdab39b40bf9f685afcfd742ef98401be9fd8967aeb3496a1f5b",
+        "size": 650
+      },
+      "TEST-dezz.status.widget.settings.LauncherShortcutSettingsGridContractTest.xml": {
+        "sha256": "6bc80cbfef14470f7adb6073f123de76adcf6572367da2e14f5657d8b2e7f680",
+        "size": 1309
+      },
+      "TEST-dezz.status.widget.settings.MediaExtraActionsTest.xml": {
+        "sha256": "2ac49a7a8d0fed9737d55c45340b7a3960349ed304a66d01f16b9082fc0ee155",
+        "size": 476
+      },
+      "TEST-dezz.status.widget.settings.NavigatorWindowEditorInteractionTest.xml": {
+        "sha256": "357389e6f86c2b47caf76a071f1842f2e89d0239be1137ee1a16d7cf4edecdb4",
+        "size": 1001
+      },
+      "TEST-dezz.status.widget.settings.PresetMergeContractTest.xml": {
+        "sha256": "d5369ea4b2a923affceeb830635e3566f514c28d983b177cef5b5cd44f775b72",
+        "size": 481
+      },
+      "TEST-dezz.status.widget.settings.SettingsApplyJournalTest.xml": {
+        "sha256": "dfc5f754c9164847b2c1d4290aac24d9381784a6f41f722c3d50c1f71d6c4afc",
+        "size": 1239
+      },
+      "TEST-dezz.status.widget.settings.SettingsBackNavigationContractTest.xml": {
+        "sha256": "640070b3851c24a041f28be015496b916079bc3a083f6675b4037a6a6f8b8a6e",
+        "size": 2065
+      },
+      "TEST-dezz.status.widget.settings.SettingsColorValueTest.xml": {
+        "sha256": "82354eeab98b4cdfe9cc9349fabf5417e0b94af105521e920a1e9509d9419427",
+        "size": 992
+      },
+      "TEST-dezz.status.widget.settings.SettingsDestinationCatalogTest.xml": {
+        "sha256": "a9054dec4fef743899162c0bbc167365aafb06c9c910c95dd49165b3c877960d",
+        "size": 1218
+      },
+      "TEST-dezz.status.widget.settings.SettingsDraftTest.xml": {
+        "sha256": "7c02655f9e68b558116b971038d6a176ddc0148fc76875610a3d685dc927477f",
+        "size": 1022
+      },
+      "TEST-dezz.status.widget.settings.SettingsEditorInteractionTest.xml": {
+        "sha256": "5016fba22c62a7c9bccbc170a071da870a90b8c30e130c0a5c886f781889dec8",
+        "size": 1028
+      },
+      "TEST-dezz.status.widget.settings.SettingsHubLayoutRegressionTest.xml": {
+        "sha256": "2194d92096821312828a9e20bbeefa5aaca61b911dd4348e94c2d1d09168c5f9",
+        "size": 502
+      },
+      "TEST-dezz.status.widget.settings.SettingsHubRuntimeContractTest.xml": {
+        "sha256": "7dda41bcccdebef5d9c468465c58ccb24153c8551836f0dc7bc4e99145e7a6cf",
+        "size": 786
+      },
+      "TEST-dezz.status.widget.settings.SettingsHudInteractionTest.xml": {
+        "sha256": "e9097602f6dae50e7ee0dfd6a168adb1094e0fe49c79fa85904f26ca03e47c2a",
+        "size": 689
+      },
+      "TEST-dezz.status.widget.settings.SettingsResourceDraftTest.xml": {
+        "sha256": "85d65de6cb523294a48fba0956e0d3469cd531f7406e4340533e468553c4e351",
+        "size": 642
+      },
+      "TEST-dezz.status.widget.settings.SettingsResponsiveLayoutPolicyTest.xml": {
+        "sha256": "5867faac02d74386a4170fc5390be41a7ce0995152c36c2b24fa06bf16749e05",
+        "size": 1116
+      },
+      "TEST-dezz.status.widget.settings.SettingsScreensInteractionTest.xml": {
+        "sha256": "f2decc9ab15fdd1d3c5ef48c46972c4cc372eee44b736ab3f492fff86e56f395",
+        "size": 27099
+      },
+      "TEST-dezz.status.widget.settings.SettingsSessionInteractionTest.xml": {
+        "sha256": "8406675582f74d6e008ef1c84363aed87a7fb3e53e5a5eddd440396247ed19c5",
+        "size": 1330
+      },
+      "TEST-dezz.status.widget.settings.SettingsSwitchVisibilityContractTest.xml": {
+        "sha256": "2396bbb73c4a4823658cba43762c9dd2500d85e8be35af3612f61328d05b4832",
+        "size": 523
+      },
+      "TEST-dezz.status.widget.shade.SystemShadeConfigTest.xml": {
+        "sha256": "8797c5aae7642589f65c2ab82703167e0e4e1e18228af2a3588b90cf2a017065",
+        "size": 889
+      },
+      "TEST-dezz.status.widget.shell.AdbEndpointMigrationTest.xml": {
+        "sha256": "47ed96a09e9b382454b1b5c7f67920cadd9bd15c14cfbcef009716d6839c47ec",
+        "size": 473
+      },
+      "TEST-dezz.status.widget.shell.AdbOperationDeadlineTest.xml": {
+        "sha256": "3e93a54de5bc8141f3edb10e63f8abf8eda0c040282638f018fbdfe08d02732e",
+        "size": 618
+      },
+      "TEST-dezz.status.widget.shell.AdbShellCommandTest.xml": {
+        "sha256": "403c012e70de3b77cec68fdf5a198506b8efb56d73996e67f0cd40644411155d",
+        "size": 1010
+      },
+      "TEST-dezz.status.widget.sprut.SprutActionTargetResolverTest.xml": {
+        "sha256": "d3c4857f6a86a76b19a610c63ade0ca9cdf4f6a3b3aabf91e0e0e5bb7064168d",
+        "size": 1549
+      },
+      "TEST-dezz.status.widget.sprut.SprutActionValueTest.xml": {
+        "sha256": "89f3a9d118b1e0fc4851aec5a21cecac5b55433b8b2b860beea52e5c79cbc98c",
+        "size": 1661
+      },
+      "TEST-dezz.status.widget.sprut.SprutActionabilityTest.xml": {
+        "sha256": "82f37d6035f1481e3e600cc4e2bceb604895079885dc50c5ccf93bd4d6dee49a",
+        "size": 631
+      },
+      "TEST-dezz.status.widget.sprut.SprutAuthAttemptTest.xml": {
+        "sha256": "d8667c8024eb11c9aa831bbc9000f629f64bee1e9bce3a1151c8d2e37f9f749c",
+        "size": 1468
+      },
+      "TEST-dezz.status.widget.sprut.SprutAuthWorkTest.xml": {
+        "sha256": "24b50fa8122ee03b8a6e2c290bc406221e82243102c2be6022c91a1dbecd59cd",
+        "size": 1791
+      },
+      "TEST-dezz.status.widget.sprut.SprutAuthenticationSocketTest.xml": {
+        "sha256": "10e685116016c58cb5f75b92aa19dba230f5cad1e50acba8760ac2076095e91e",
+        "size": 1613
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogControllerPersistenceTest.xml": {
+        "sha256": "8dce13353c4a23f18a60ddb17dc973c27253d10bfcdbedc6df136fa472670b55",
+        "size": 860
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogExpansionTest.xml": {
+        "sha256": "175eca25fe85a58531f31d53718af81e0945ebf3e389c90a68dc8d14a8972a39",
+        "size": 1237
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogIndexTest.xml": {
+        "sha256": "cd40739cbc9d6b616c5d31ca12e7ca67d818e9a71238bec0b32728b563e7b203",
+        "size": 1054
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogPersistenceTest.xml": {
+        "sha256": "7f9b87d3b475df3af65f53d3eb43f3fb68a425fdbb984d7df5a8d9f6f8c12ddd",
+        "size": 1706
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogReadTest.xml": {
+        "sha256": "54955ab48af6f92b1d5bd8269cbc89f95409a974db6e28d76c90d276969d5b30",
+        "size": 869
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogSnapshotTest.xml": {
+        "sha256": "6ae396ed2d0d061cb8088d62b31f988aa2fb0aa09293ce481b167ea4a244da82",
+        "size": 482
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogSocketTest.xml": {
+        "sha256": "4af32c8cf7c93090799d1ac58956e140ba6b92cfc4ab7fa4d8173a03ff6ec329",
+        "size": 638
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogStoreTest.xml": {
+        "sha256": "fcf6fd1c79b554b7e29df9bb1c690b699fedba69a9994f3cbcb585202d59921d",
+        "size": 1063
+      },
+      "TEST-dezz.status.widget.sprut.SprutChallengeCompatibilityTest.xml": {
+        "sha256": "3d644f6a4ad3c0b2a2ad6c0ba21ab023ef2b43679024817dd7657658c67b8ba8",
+        "size": 1124
+      },
+      "TEST-dezz.status.widget.sprut.SprutCloudChallengeTest.xml": {
+        "sha256": "208b9f4843f55171d524bc37d09d49496752d04dadfa2b48fe72b92ab25e72ca",
+        "size": 2092
+      },
+      "TEST-dezz.status.widget.sprut.SprutConnectionRegressionContractTest.xml": {
+        "sha256": "c49e681b78e39b4fe08cb07a203525fb03e5321ac1e7d008732b692531857991",
+        "size": 1330
+      },
+      "TEST-dezz.status.widget.sprut.SprutDiagnosticOwnershipTest.xml": {
+        "sha256": "3ce67f5e4da081c9137b8722d7619d3401a9977d287242c385541a286d5d6161",
+        "size": 2941
+      },
+      "TEST-dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.xml": {
+        "sha256": "5eafa70659797a04f1c59c486ee51f3699891e4494ad947d5a7ef0a1a7b03e30",
+        "size": 1742
+      },
+      "TEST-dezz.status.widget.sprut.SprutDnsRecoverySocketTest.xml": {
+        "sha256": "2c06b1cccee8031740ad02be7a9573f9fcae5f25c3ea7441e6473dc33fef6a37",
+        "size": 818
+      },
+      "TEST-dezz.status.widget.sprut.SprutDnsRecoveryTest.xml": {
+        "sha256": "f5420b383e271340caa64d7a3f6834fd4596126394f2a63bb653ee3dd4d372f7",
+        "size": 1454
+      },
+      "TEST-dezz.status.widget.sprut.SprutEarlyTransportJournalTest.xml": {
+        "sha256": "2b101e66d9c14cd2325cebc14e77603f0dadb8aa4216d5b729d3e59d463b3e64",
+        "size": 1680
+      },
+      "TEST-dezz.status.widget.sprut.SprutHubRpcClientTest.xml": {
+        "sha256": "7d681ca8cda31b0d51be8a877c1ccd1ddbb9e17c2f522af4a4a9a602548c170a",
+        "size": 1703
+      },
+      "TEST-dezz.status.widget.sprut.SprutHubSelectionTest.xml": {
+        "sha256": "5e918320aea42f61a223fed5a89b984d1abcd7e8a744041df5fdbaf2735914c4",
+        "size": 1786
+      },
+      "TEST-dezz.status.widget.sprut.SprutNetworkDiagnosticsTest.xml": {
+        "sha256": "0e5a53c5125365cd1e4894749b7b0d0e2d178230a8f3d4e4f895eb88a85952fc",
+        "size": 1251
+      },
+      "TEST-dezz.status.widget.sprut.SprutNetworkObservationTest.xml": {
+        "sha256": "967cdac24f904e8e45fe56f5a089213d2498da4508e6cbbf8ea3493852bad7e0",
+        "size": 1543
+      },
+      "TEST-dezz.status.widget.sprut.SprutPathTest.xml": {
+        "sha256": "b3b1bfe6ff79637aa510d33f193e97a2f73c6417ad52aef6c885f2da1f3ef603",
+        "size": 543
+      },
+      "TEST-dezz.status.widget.sprut.SprutPhaseTraceTest.xml": {
+        "sha256": "ef823f672e8d94c0eabf3fd652c352067ca06cff65179ef29ec0b8e853c8fb3e",
+        "size": 907
+      },
+      "TEST-dezz.status.widget.sprut.SprutPopupPresetEngineTest.xml": {
+        "sha256": "2df9a661dcf6674a9a03c21699fbc3c6364f986395bbe28f87ee342c402dcc49",
+        "size": 1765
+      },
+      "TEST-dezz.status.widget.sprut.SprutProofGuardTest.xml": {
+        "sha256": "983b2056de9f978d886e4f5601d1d3874cb3c7188649c8717b41d81f7a946ed9",
+        "size": 780
+      },
+      "TEST-dezz.status.widget.sprut.SprutProtocolAdapterTest.xml": {
+        "sha256": "4a08f725a5f79da9b89fdab4d6d99a585c0ada4de86d381c63073e83daf45ed9",
+        "size": 1905
+      },
+      "TEST-dezz.status.widget.sprut.SprutReconnectGateTest.xml": {
+        "sha256": "6d6d6e5a72d32dc234f5ca4391c221f5039161632eb6709c5139e78a4bbdfe88",
+        "size": 619
+      },
+      "TEST-dezz.status.widget.sprut.SprutStartupTraceTest.xml": {
+        "sha256": "a28c46a48aa51628ecfaa8e30b8e2498fdee8dbf5e0b69d8f0806bf68803d782",
+        "size": 905
+      },
+      "TEST-dezz.status.widget.sprut.SprutTransportSocketTest.xml": {
+        "sha256": "d99bbde115e839494bbf77e5a7e1438de1827f4819ceaf619975f54e3b8a3122",
+        "size": 631
+      },
+      "TEST-dezz.status.widget.sprut.SprutTransportTraceTest.xml": {
+        "sha256": "752d6d7626978852e133c9d8819f90a35129a13c3b1e6a031544d3daffe38c20",
+        "size": 1955
+      },
+      "TEST-dezz.status.widget.sprut.SprutValueMapperTest.xml": {
+        "sha256": "10280ad72f1eaed9c2a98e55af3d6cdee4b77626497ce169470048ef96a0ebce",
+        "size": 716
+      },
+      "TEST-dezz.status.widget.systemui.SystemStatusBarContentStateTest.xml": {
+        "sha256": "dccac61a4aca7ebc5216843645baae0a9280f112b86deeb9e141d79f56ab478c",
+        "size": 675
+      },
+      "TEST-dezz.status.widget.update.MultiAppUpdaterTest.xml": {
+        "sha256": "729fe7f0e062d9a57e4fc0350c60ec5e9ab8e158093f9584327981ca26cf58ca",
+        "size": 1552
+      },
+      "TEST-dezz.status.widget.update.NatroSelfUpdateIntentTest.xml": {
+        "sha256": "cd56ebbe32cf14142a42ea579241dcebdfef4a9277c03842574f1067219809a2",
+        "size": 782
+      },
+      "TEST-dezz.status.widget.update.NatroSignerPolicyTest.xml": {
+        "sha256": "dad289769b5acb5325f834be9bb2fe75912e4fa5a2ff1fb714d4d8cae626f13b",
+        "size": 1536
+      },
+      "TEST-dezz.status.widget.update.NatroUpdaterAndroid9Test.xml": {
+        "sha256": "d66cb696e43d518e25e5f9eae7633d03f66bbe592f6a050f0c0edc530f17c6f2",
+        "size": 1202
+      },
+      "TEST-dezz.status.widget.update.UpdateActivityFlowTest.xml": {
+        "sha256": "d19e662fd4fa0c2570e0f12f0c420227d3e54ccbdff3b70e01a1d4fda2085da2",
+        "size": 1131
+      },
+      "TEST-ru.natro.music.BootstrapProviderTest.xml": {
+        "sha256": "b61e545ce77f21802158cea55f6832863e4b079802d116793748bce4dad92b26",
+        "size": 1237
+      },
+      "TEST-ru.natro.music.NativeMusicSessionTest.xml": {
+        "sha256": "af7686806b8aba295e11344e53504d6c2650e22093b59b6b8546e8c217aa16d7",
+        "size": 1048
+      },
+      "TEST-ru.natro.music.NativeWaveDiagnosticsTest.xml": {
+        "sha256": "0636dac3578ca3e2f17ea6b9784b7d098a75c4f903b1b3c2c33fbc12ce7082f2",
+        "size": 1294
+      },
+      "TEST-ru.natro.navigation.CombinedLaneArtworkTest.xml": {
+        "sha256": "806f60d9df3ea5bcb9c2ad0d6164f6674b2dd0c4d0cc7cca44be20f8cfd8aeaa",
+        "size": 1072
+      },
+      "TEST-ru.natro.navigation.NavigatorAliceReceiverTest.xml": {
+        "sha256": "76d5276533004ffe981f3ebb71a78f26af4cffe7ff32b5bbd64bcaccfb11d081",
+        "size": 1332
+      },
+      "TEST-ru.natro.navigation.NavigatorAliceSessionTest.xml": {
+        "sha256": "ef738b910cd056e33bb742c0871c88e0465fe60bc326f0b57a8aa4e7bcfdeb27",
+        "size": 715
+      },
+      "TEST-ru.natro.navigation.NavigatorDiagnosticComponentFactoryTest.xml": {
+        "sha256": "1bbf3977e12624ffe41458e54ca4324d75ac1b08277b8aae90cfc905aface364",
+        "size": 831
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupClockTest.xml": {
+        "sha256": "9c0963904f6051bad4117e292dbf1228e30fe9edb2fa584261346e7ed520785f",
+        "size": 1091
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupHooksTest.xml": {
+        "sha256": "6e9f4479cdafa86f9c5e20d2063c51133d1c5cfa8ef537674dd836afc86e060f",
+        "size": 664
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupMilestoneBudgetTest.xml": {
+        "sha256": "3d3a393867002faf8e031837f4ebdc45f47636498d451bb585815456e9999903",
+        "size": 1189
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupSpansTest.xml": {
+        "sha256": "ad639433bdfafbb7f5943c7dc056c0eff73be5cca71b3fe4a5e7fcf01786070c",
+        "size": 1551
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupTraceTest.xml": {
+        "sha256": "57862c53f1d03992afda387fbfddf9f085104843e67873ae9b652b64bf4dcc94",
+        "size": 1202
+      }
+    },
+    "critical_class_case_counts": {
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest": 78,
+      "dezz.status.widget.update.NatroSelfUpdateIntentTest": 3,
+      "dezz.status.widget.update.UpdateActivityFlowTest": 4,
+      "dezz.status.widget.update.NatroUpdaterAndroid9Test": 6
+    },
+    "required_migration_case": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+    "migration_cases": [
+      {
+        "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+        "name": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+        "passed": true
+      }
+    ]
+  },
+  "retained_android": {
+    "suite_count": 540,
+    "suite_attributes": {
+      "tests": 2894,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "testcase_nodes": {
+      "tests": 2894,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "unique_case_identities": 2894,
+    "duplicate_case_identities": [],
+    "per_suite_mismatches": [],
+    "suite_seconds_sum": 117.748,
+    "critical_class_case_counts": {
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest": 78,
+      "dezz.status.widget.update.NatroSelfUpdateIntentTest": 3,
+      "dezz.status.widget.update.UpdateActivityFlowTest": 4,
+      "dezz.status.widget.update.NatroUpdaterAndroid9Test": 6
+    },
+    "required_migration_case": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+    "migration_cases": [
+      {
+        "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+        "name": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+        "passed": true
+      }
+    ]
+  },
+  "copies_byte_identical": true,
+  "python": {
+    "sourceCommit": "317ec1db814dc778b7908f86b401747c52ee70fe",
+    "sourceTree": "88214ad126936e8cfe85d878d851236f292be504",
+    "orchestratorCommit": "4215cb2f554e8fed085ad7bc83112d7958bf8439",
+    "ciRunId": "48486058783",
+    "tests": 618,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "candidate_json_sha256": "beb7c7f89f2ae642214a31ad4595653a68c06fda9cd3fb4260535d5bc4916fa7",
+  "python_report_sha256": "e6f151a0f5a95d079b3e86024bf70a798cd250b6e58f9af334c2f7e52c661f7b",
+  "limits": [
+    "Android counts are independently recounted XML testcase nodes; Python is verified CI summary metadata.",
+    "Repeated artifact copies and focused/local tests are not additive to full CI counts.",
+    "This report does not certify signed APKs, native Android installer behavior or KX11 FIELD."
+  ]
+}
