@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [10.12.2026 — кандидат3.8.1: исправления после FIELD380](tasks/2026-12-10-improvements-381.md): USER «Дорабатывай»; prerecord causal first-proof/geometry/handoff, bounded decision telemetry, main journal retention и harmless Sprut origin. Guards/privacy/transport policy прежние; SOURCE/TEST/APK/PUBLISH381 OPEN, опубликованная380 и отрицательный FIELD сохранены.
+
 - [10.12.2026 — FIELD3.8.0: основная карточка всё ещё пропадает](diagnostics/FIELD_3_8_0_2026_12_10_RU.md): USER отрицательный handoff без точного экрана/времени; три active epoch4 gaps69,434с logical-source, compact SECONDARY захвачен, после PRIMARY ещё12,930с до proof. Candidate/pattern/pixel cause OPEN; ANCS warm31,555с/новая Android delivery, Sprut/Music scoped positive, старые379 ошибки отдельно. Retention и harmless redaction зафиксированы. [Prerecord](tasks/2026-12-10-field-380-review.md); runtime/прошлые receipts прежние.
 
 - [09.12.2026 — выпуск3.8.0: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN](tasks/2026-12-09-release-closeout-380.md): runtimeb7774037/tree3231ba49, CI48339822655:2888Android/538XML+605Python all0; independent signed pair/actual native API13classes32declarations, publisher48344439877/release475458176/latest19:07:46МСК, anonymous updater/APK54/26 PASS. Первый failedCI и fixture-only correction сохранены; физические CARD/ANCS/карта/restore не приняты.

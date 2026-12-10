@@ -20,6 +20,17 @@ Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair che
 новая диагностика и causal CARD/retention fix не закрывают отрицательный FIELD379.
 Документационный commit публикуется отдельно; runtime tag/archive остаютсяb777.
 
+## В работе —3.8.1 после FIELD380
+
+USER «Дорабатывай» разрешил исправления и улучшение логов с новым выпуском.
+[Prerecord381](tasks/2026-12-10-improvements-381.md), branch release/natro-3.8.1
+от a2c9d26e: causal first-proof/geometry/handoff, bounded reason telemetry,
+main journal retention и harmless timing_origin. Гипотезы не выдаются за причины,
+source/identity/freshness/ABA/competitor/opacity/details/budgets и privacy прежние.
+План414/658, backup335…413→414; Music8/Helper71/direct installer/transport policy
+прежние. SOURCE/TEST/APK/PUBLISH381 OPEN;380 остаётся опубликованным, отрицательный
+FIELD380 и физическая приёмка не отменены. Точные правки определяются replay/review.
+
 ## FIELD10.12.2026 — карточка продолжает пропадать в3.8.0
 
 [Новый разбор](diagnostics/FIELD_3_8_0_2026_12_10_RU.md): USER подтвердил исчезновение

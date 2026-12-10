@@ -8833,3 +8833,34 @@ LONG_CREDENTIAL в O1129; числовые времена сохранены. Li
 публикуются. Выпущенные SOURCE/TEST/APK/PUBLISH380 PASS неизменны; отрицательные
 FIELD379/380 и внешние133/DNS/physical display/restore остаются отдельно.
 Docs publication/remote check выполняется после этого локального checkpoint.
+
+
+## 10.12.2026 — USER «Дорабатывай»: кандидат3.8.1 после FIELD380
+
+[Prerecord381](docs/tasks/2026-12-10-improvements-381.md) создан до production edits;
+ветка release/natro-3.8.1 от a2c9d26edf86c41567a2ff55bb05322569cbb93e, remote создан
+и проверен. Новое поручение разрешает причинные исправления, улучшение логов и
+проверенный выпуск; предыдущий read-only scope остаётся историей исследования.
+Применяются прежние CARD/MAP/NAV/DIAG/ANCS/NATRO-031/MUSIC/REL/BASE/backup и gates,
+без новых canonical IDs и функциональных отмен.
+
+Нужно воспроизвести и устранить доказанные first-proof/geometry/handoff отказы,
+разделить candidate/pattern/pixel причины bounded telemetry, улучшить retention
+main journal и сохранить harmless timing_origin при прежней credential redaction.
+Маленький SECONDARY уже захвачен; неизвестная geometry причина не объявляется
+установленной. Same-current native handoff возможен только при доказанной owner
+identity, не по похожим текстам/стрелкам. Не продлевать старые данные; сохранить
+source/epoch/identity/freshness/ABA/competitors/opacity/details/work/deadline guards,
+NAV-019/постоянную основную карточку, DIAG privacy/async/reserve/clear/rotation/export.
+Runtime ANCS/радио/retry/direct installer/DNS/auth/nativeMusic8 не менять без нового
+causal основания; старые379 и положительный warm380 не закрывают FIELD133/BT.
+
+План381: Natro208021414/Navigator739564658, Music8/Helper71 прежние. Exact public
+source/fullCI/recount/actual stable signed pair/API28/install-over380/native/API/IPC/
+public updater+APK+source readback обязательны; packagingbaseline отдельно от
+previouspair380. Backup explicit335…413→414/same/reject/schema/no-mutation и review
+каждого changed storage owner до fingerprints. SOURCE/TEST/APK/PUBLISH381 OPEN,
+последний опубликованный380 и его отрицательный CARD FIELD сохраняются. Scoped
+baselineRED→GREEN/negative guards не заменяют physical обоих экранов/30мин/
+performance/update/новое уведомление/restore/powerloss. Последующие evidence и
+причинные ограничения фиксируются в tasks до общего source freeze/closeout.
