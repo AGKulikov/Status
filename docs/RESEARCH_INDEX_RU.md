@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [10 декабря 2026 — два провала таблички и восстановление ANCS после обновления 3.8.1](diagnostics/FIELD_3_8_1_2026_12_10_RU.md).
+
 - [10.12.2026 — выпуск3.8.1: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN](tasks/2026-12-10-release-closeout-381.md): runtime317ec1db/tree88214ad1, CI48486058783:2894Android/540XML+618Python all0; independent recount/signed pair/native API PASS. Publisher48581683163/release476897914/latest18:35:34МСК,14assets/13SUMS, anonymous updater/APK55/27 и source5610files/647dirs/48exec/125264584blob bytes PASS. Предыдущий отрицательный FIELD380 и scoped evidence сохранены.
 
 - [10.12.2026 — кандидат 3.8.1: causal geometry fix и bounded journal](releases/3.8.1/README_RU.md): prerecord 2728eb7b опубликован; CARD 117 scoped PASS и отдельные 13 independent PASS (baseline 8 PASS / 5 RED), новая candidate/pattern/pixel telemetry; journal baseline 3 FAIL → 16 PASS + 7 JUnit отдельно, независимый review/complete-line export PASS. Backup 79 версий/3-owner review/inventory 101 PASS; полный local Python 618 PASS, 0 failures/errors/skips после исправления окружения. [Checkpoint](tasks/2026-12-10-improvements-381.md), [local evidence](releases/3.8.1/local-verification.md); на стадии source checkpoint exact source/fullCI/APK/PUBLISH/FIELD были OPEN; итог программного выпуска указан выше, FIELD остаётся OPEN и причина всех FIELD380 gaps не объявлена.

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "2e3eec78f29942b342b42e234a8c5e00b45436223f4a1823b5e3cfbf57bf2009",
+  "ledger_sha256": "804e9255d442cf380f5193b466b7049ba1bb8033cef52112f197091a90a386cd",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5438,9 +5438,19 @@
     {
       "key": "S359",
       "start": 8927,
-      "end": 8963,
+      "end": 8964,
       "level": 2,
       "title": "10.12.2026 — 3.8.1: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S360",
+      "start": 8965,
+      "end": 8967,
+      "level": 2,
+      "title": "10.12.2026 — исправления после отрицательной проверки 3.8.1",
       "parents": [
         "S000"
       ]
