@@ -1,6 +1,6 @@
 # Действующие уточнения требований Natro
 
-Редакция09.12.2026. Текущий опубликованный выпуск —3.8.0.
+Редакция10.12.2026. Текущий опубликованный выпуск —3.8.0.
 09.12.2026 опубликован stable/latest **Natro/Navigator3.8.0**, release475458176/tag
 `natro-v3.8.0`, **19:07:46МСК**. Runtime `b7774037f10cc88e5476e34bf977105d23b1beef`,
 tree `3231ba49b17e4f43330db122fbc8c6095c4b052e`. Полный CI48339822655:
@@ -19,6 +19,24 @@ Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair che
 кdd8. Source guards/direct installer/ANCS retry/радио/nativeMusic8 прежние;
 новая диагностика и causal CARD/retention fix не закрывают отрицательный FIELD379.
 Документационный commit публикуется отдельно; runtime tag/archive остаютсяb777.
+
+## FIELD10.12.2026 — карточка продолжает пропадать в3.8.0
+
+[Новый разбор](diagnostics/FIELD_3_8_0_2026_12_10_RU.md): USER подтвердил исчезновение
+основной при переходе штатной подсказки к повороту; экран/время не уточнены.
+Три active epoch4 logical-source gaps16,466/24,576/28,392с: fixed HIDDEN→stale,
+map proof ещё отсутствует. Compact SECONDARY187×93 захвачен; даже после первой
+PRIMARY322×163 ещё12,930с до proof. Пропущенный small factory не подтверждён;
+причина candidate/pattern/pixel verification неизвестна, guards не ослабляются.
+CARD FIELD отрицательный; software intervals не равны измеренным pixels.
+
+Текущий warm ANCS380 READY31,555с от installer/15,434с от latest process и свежая
+доставка с2Android submissions одного delivery_id; physical popup OPEN.
+Sprut ONLINE3,632с от configuration, Music fresh appliedONLINE/currentplaybackUNKNOWN.
+Старые133/DNS/coldMusic относятся379. Новых retained ANR/crash нет; slowcache
+4,248/4,472с не доказывает UIfreeze. Retention253,928с и redacted harmless field
+ограничивают диагностику. [Checkpoint](tasks/2026-12-10-field-380-review.md).
+Runtime/релиз не меняются: SOURCE/TEST/APK/PUBLISH380 PASS, FIELD acceptance OPEN.
 
 ## История опубликованного выпуска3.7.9
 

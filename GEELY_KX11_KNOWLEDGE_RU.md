@@ -3402,3 +3402,28 @@ native133/56с или текущий режим Музыки. NAV_GUIDANCE и BL
 новое уведомление/update безreboot/штатный Bluetooth и fullrestore/powerloss
 требуют физических данныхKX11. Новых vehicle IDs/команд/физических эффектов нет;
 старые отрицательные FIELD сохранены. Последующий docs commit не меняет runtime tag.
+
+
+## 10.12.2026 — FIELD380: fixed→map acquisition и ограниченная положительная health-проверка
+
+[Отчёт](docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md), архив SHA256
+`4cd0bfde15aca9b3d6220f9dbd2c00de314937386c7d2974eb6fbc5bd732ec8a`,11channel hashes PASS.
+USER подтвердил отсутствие основной при переходе к turn-adjacent подсказке;
+время/целевой экран неизвестны. Три log gaps16,466/24,576/28,392с имеют active
+route epoch4: fixed HIDDEN→stale, нового map proof нет. Это software-state,
+не physical-duration. Native SECONDARY187×93 захвачен, затем PRIMARY322×163,
+ещё12,930с до proof. Small factory не пропущен; причина candidate/pattern/pixel
+verification OPEN. no_on_screen и pixel_mismatch имеют несколько source причин,
+включая pattern=null, READY/no_proof после binding не означает исчезновение.
+Cluster main cards0 не подтверждает физическую карточку по PARSE.
+
+Currentwarm380 ANCS READY15,434с latest/24,239с firstprocess/31,555с installer,
+свежая доставка с2submission одного delivery_id; late milestone после120с trace
+сохранён. Нет current133/reassert; historical133/cold379 отдельно. Причина двух380
+процессов неизвестна. CurrentSprut ONLINE3,632с configuration, Music freshappliedONLINE
+age23,371с/currentplaybackUNKNOWN. ColdMusic33,138с379 включает mandatedWiFigate.
+Новых retained ANR/crash нет; slowcache4248/4472мс не доказывают UI/CARD cause.
+Retention253,928с/60,8%lifecycle+causal bytes и редактирование harmless timing_origin
+ограничивают анализ; writer loss не установлен. NAV_GUIDANCE FIELD отрицательный,
+BLUETOOTH_COEXISTENCE/physicalpopup/performance/restore OPEN. Новых vehicle IDs,
+команд или runtime изменений нет; software release380 PASS не отменён.

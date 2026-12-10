@@ -1521,6 +1521,12 @@
           "evidence": "docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md",
           "status": "OPEN; bounded warm recovery and cold notification evidence",
           "finding": "Warm379 READY after133 in sameuptime:56.028s wall from installer,42.346s monotonic from latest process/49.933s from firstnewprocess. No retained fresh warm notification submission. ColdREADY13.223s monotonic with6distinct accepted+Androidmirror notifications; physicalpopup/native133cause/fullBluetoothcoexistence unknown."
+        },
+        {
+          "date": "2026-12-10",
+          "evidence": "docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md",
+          "status": "Scoped current380 warm READY and Android submission positive; full coexistence/physical popup/native133 OPEN",
+          "finding": "DELIVERY_READY15.434s after latest process marker,24.239s after first380 process,31.555s after installer dispatch, same boot. Two Android mirror submissions share one delivery identity; not two unique notifications/pixels. Late outcome297737ms retained beyond120s startup trace. Current tail has no133/reassert; older133/cold sessions are379. First380 process replacement reason unknown; repeated8s gate is consistent with expired prior window, not established prefs or transport defect. No policy/radio/Helper changes."
         }
       ],
       "source_observations": [
@@ -1628,6 +1634,12 @@
           "evidence": "docs/diagnostics/FIELD_3_7_9_2026_12_09_RU.md",
           "status": "OPEN; FIELD379 primary-card delay persists; visual cause unproven",
           "finding": "USER distinguishes compact distant hint from larger near hint, not standalone versus combined lanes. Both known factory hooks exist. Current journal has33closed HUD unavailable intervals, max28.266s; these are software states, not measured pixels. Confirmed native visual can coexist with zero current-primary bindings; selected proof identity/type/raw payload readiness are not logged. Repeated mask2 structural changes identify nextRoadName invalidation; why values change remains unknown. No new vehicle IDs or commands. Actualpublished379APK confirms SECONDARY scale0.75 is baked into returned bitmap before ourcapture; mappingthataccent to userfar/near scene is OPEN."
+        },
+        {
+          "date": "2026-12-10",
+          "evidence": "docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md",
+          "status": "FIELD380 primary-card continuity negative by USER; exact screen/time/cause and full acceptance OPEN",
+          "finding": "USER reports primary card disappears at native fixed-to-turn-adjacent transition and returns later; no exact target/time. Three same-active-epoch4 logical source gaps16.466/24.576/28.392s sum69.434s, not measured pixel duration. Fixed hidden commands expire while map acquisition lacks proof. Native SECONDARY187x93 captured with ready fields; PRIMARY322x163 follows, proof another12.930s later. Missing compact factory unsupported; candidate geometry/pattern/pixel cause unknown, READY/no_proof after binding is not an outage. Cluster main cards0 not accepted via PARSE. No runtime/vehicle-command changes."
         }
       ],
       "source_observations": [
@@ -2407,6 +2419,13 @@
       "buildRunId": 48339822655,
       "publishRunId": 48344439877,
       "finding": "Append independent final signed pair/native API/public updater/source inventory receipts without rewriting original FIELD379 or failed first CI. No new vehicle IDs/commands/physical-effects acceptance; runtime tag/archive remain frozen across separate docs closeout."
+    },
+    {
+      "date": "2026-12-10",
+      "scope": "FIELD3.8.0 read-only diagnostics after published release",
+      "evidence": "docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md",
+      "status": "CARD FIELD negative; ANCS/network/Music scoped positive; physical/general gates OPEN",
+      "finding": "Preserve USER observation separately from log timestamps/target, both native forms and before-binding diagnostic boundary. Keep historical379 errors separate. Record short retention, harmless timing-origin redaction and slow nonblocking cache writes without asserting writer loss or UI causality. SOURCE/TEST/APK/PUBLISH380 remain PASS; no production edits."
     }
   ]
 }

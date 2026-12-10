@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [10.12.2026 — FIELD3.8.0: основная карточка всё ещё пропадает](diagnostics/FIELD_3_8_0_2026_12_10_RU.md): USER отрицательный handoff без точного экрана/времени; три active epoch4 gaps69,434с logical-source, compact SECONDARY захвачен, после PRIMARY ещё12,930с до proof. Candidate/pattern/pixel cause OPEN; ANCS warm31,555с/новая Android delivery, Sprut/Music scoped positive, старые379 ошибки отдельно. Retention и harmless redaction зафиксированы. [Prerecord](tasks/2026-12-10-field-380-review.md); runtime/прошлые receipts прежние.
+
 - [09.12.2026 — выпуск3.8.0: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN](tasks/2026-12-09-release-closeout-380.md): runtimeb7774037/tree3231ba49, CI48339822655:2888Android/538XML+605Python all0; independent signed pair/actual native API13classes32declarations, publisher48344439877/release475458176/latest19:07:46МСК, anonymous updater/APK54/26 PASS. Первый failedCI и fixture-only correction сохранены; физические CARD/ANCS/карта/restore не приняты.
 - [Исходники выпуска3.8.0 — независимый public source inventory](releases/3.8.0/source-publication-verification.json): anonymous archive asset856136200,5503files/636dirs/47exec/124412810blob bytes, exact tag/branchb777 до docs advance; [metadata](releases/3.8.0/public-source-metadata.json), [25postpublication receipts](releases/3.8.0/postpublication-evidence.json). Документационный closeout не меняет runtime/archive.
 

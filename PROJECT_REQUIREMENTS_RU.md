@@ -8782,3 +8782,54 @@ SOURCE/fullTEST/APK/PUBLISH380 PASS заменяет прежние OPEN тол�
 OPEN. [Closeout](docs/tasks/2026-12-09-release-closeout-380.md) публикует docs
 отдельно от runtimeb777; tag/source archive/APK не меняются, remote docs commit/tree
 проверяется после push. Исторический ledger prefix/архивы не переписываются.
+
+
+## 10.12.2026 — FIELD3.8.0: основная карточка всё ещё пропадает
+
+USER «Смотри новые логи», затем подтвердил временное исчезновение основной
+карточки при переходе штатной подсказки к повороту и её поздний возврат.
+HUD/приборка и точное время не уточнены: наблюдение не привязано автоматически
+к конкретному log interval. [Отчёт](docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md),
+[checkpoint](docs/tasks/2026-12-10-field-380-review.md). Новых canonical IDs или
+замены functional guards нет; CARD/MAP/NAV/ANCS/DIAG/NATRO-031/MUSIC/KNOW/REL
+и связанные gates сохраняются. Read-only, без нового production/test/APK.
+
+Архив8319824906983197346, SHA256
+`4cd0bfde15aca9b3d6220f9dbd2c00de314937386c7d2974eb6fbc5bd732ec8a`:
+CRC/11present-channel hashes PASS, current обе380 подтверждены. Три длинных HUD
+unavailable при прежнем active epoch4 —16,466/24,576/28,392с, суммарно69,434с —
+показывают fixed HIDDEN→COMMAND_STALE и отсутствие map proof до возврата.
+Это logical-source gaps, не measured pixel duration; прочие интервалы содержат
+startup/route/identity transitions и не объявляются целиком дефектами.
+
+SECONDARY187×93 действительно захвачен native wrapper с готовыми command fields;
+после первого PRIMARY322×163 proof приходит ещё через12,930с. Гипотеза пропущенного
+маленького factory-варианта не подтверждается. Новый diagnostic boundary —
+candidate acquisition/pixel verification ДО binding, не sampled identity/payload
+rejection. READY/no_proof при действующем binding не ошибка. no_on_screen скрывает
+несколько preflight причин, pixel_mismatch включает pattern=null; geometry/pixel
+cause неизвестна. Следующий шаг — причинный fixed→map replay/точная eligibility
+и pattern telemetry либо прямо доказуемая native same-current owner association;
+не продлевать старые данные и не выводить identity из похожего текста/стрелки.
+Cluster main layout cards0 не принят по PARSE. CARD FIELD отрицательный,
+acceptance GATE-035/041/058/060 и физические карта/performance OPEN.
+
+Текущий warm380 ANCS DELIVERY_READY:15,434с от latest process/24,239с от первого
+процесса380/31,555с от installer dispatch. Свежая прослеженная доставка имеет
+2Android submissions с одним delivery_id; это не2уведомления/physical popup.
+Late outcome после120с trace сохранён. В currenttail нет133/reassert; старый133
+и cold истории —379. Причина двух380процессов неизвестна; повторы8с защитного
+окна согласуются с истечением первого, не доказан prefs/retry defect.
+Current Sprut ONLINE3,556с connect/3,632с configuration, DNS2мс; native Music
+fresh appliedONLINE age23,371с, currentplayback UNKNOWN. Cold33,138с Music379
+включает предусмотренный S261 Wi-Fi gate, не новый timer regression380.
+Новых retained ANR/crash нет; cache writes4248/4472мс успешны, live_reads_blocked=false,
+причинность CARD/UI freeze не установлена.
+
+Диагностические ограничения: harmless56char timing_origin редактируется как
+LONG_CREDENTIAL в O1129; числовые времена сохранены. Lifecycle/causal summaries
+занимают60,8% journal bytes, retained window253,928с. Нулевые dropped/errors не
+равны полной поездке; writer loss не доказан. Raw logs/адреса/уведомления не
+публикуются. Выпущенные SOURCE/TEST/APK/PUBLISH380 PASS неизменны; отрицательные
+FIELD379/380 и внешние133/DNS/physical display/restore остаются отдельно.
+Docs publication/remote check выполняется после этого локального checkpoint.

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "77019d3bbb50464fa6b2bbb4e553c17b307ba1762b4cd55c1cb465a7ec055f4c",
+  "ledger_sha256": "3dedb35015791a27d787b6d9279a6414cb508fa109b53264d2f88e6783f9ac7c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5398,9 +5398,19 @@
     {
       "key": "S355",
       "start": 8731,
-      "end": 8784,
+      "end": 8786,
       "level": 2,
       "title": "09.12.2026 — 3.8.0 опубликована: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S356",
+      "start": 8787,
+      "end": 8835,
+      "level": 2,
+      "title": "10.12.2026 — FIELD3.8.0: основная карточка всё ещё пропадает",
       "parents": [
         "S000"
       ]
