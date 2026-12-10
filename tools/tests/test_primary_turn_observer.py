@@ -242,6 +242,7 @@ public class PrimaryTurnReplay {
     Bitmap screen;
 
     PrimaryTurnReplay(String mode){
+        if(mode.equals("crowded_edge_large") || mode.equals("revised_anchor_competitor")){window.w=1176;window.h=597;}
         if(mode.equals("budget")||mode.equals("far_unique")||mode.equals("large_budget")||mode.equals("unknown_other_tile")||mode.startsWith("dual_segment_64")||mode.equals("large_cold_history")){window.w=1280;window.h=720;}
         view.width=window.w;view.height=window.h;screen=new Bitmap(window.w,window.h);
         if(mode.equals("textureView")||mode.equals("texture_buffer_swap")) view.children.add(new PlatformGLTextureView.TextureViewImpl(screen));
@@ -379,7 +380,157 @@ public class PrimaryTurnReplay {
         return blank;
     }
     void advance(long millis){SystemClock.now+=millis;Handler.drain();}
+    List<StockTurnTextures.Texture> distinctTextures() {
+        List<StockTurnTextures.Texture> arts = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            StockTurnTextures.Texture art = texture(1);
+            for (int y = 19; y < 22; y++) art.bitmap.pixels[y * 32 + 3 + 3 * i] = 0xfff0f2ea;
+            arts.add(art);
+        }
+        return arts;
+    }
+
+    void deliverTileAndWaitForNext()throws Exception {
+        PixelCopy.Request first = last();
+        first.finish(PixelCopy.SUCCESS);
+        long deadline = System.nanoTime() + 2_000_000_000L;
+        while (last() == first && System.nanoTime() < deadline) {
+            Handler.drain();
+            Thread.sleep(1);
+        }
+        check(last() != first, "next tile must start after the previous one completes");
+    }
+
+    void revisedAnchorCompetitor()throws Exception {
+        List<RouteTurnFrame> points = new ArrayList<>();
+        points.add(turn(10, 200, 250));
+        points.add(turn(11, 410, 300));
+        for (int i = 0; i < 8; i++) points.add(turn(12 + i, window.w - 18, 50 + 55 * i));
+        List<StockTurnTextures.Texture> arts = distinctTextures();
+        arts.set(0, new StockTurnTextures.Texture(arts.get(0).bitmap, 2, .5f, 0, true));
+        StockTurnTextures.Texture revision = new StockTurnTextures.Texture(texture(2).bitmap, 9, .34f, 0, true);
+        revision.source = arts.get(0).source;
+        turns = points;
+        StockTurnTextures.byWindow.put(window, arts);
+        Arrays.fill(screen.pixels, 0xff040506);
+        paint(points.get(0), arts.get(1));
+        paintFiltered(points.get(2), revision, -4, 0);
+        poll();
+        check(!PixelCopy.requests.isEmpty(), "start the crowded capture with the original anchor");
+        List<StockTurnTextures.Texture> updated = new ArrayList<>(arts);
+        updated.set(0, revision);
+        StockTurnTextures.byWindow.put(window, updated);
+        // A new anchor makes the edge competitor observable with the first
+        // measurement. Its eligible pixels change before subsequent tiles are read.
+        window.dx = -4;
+        deliverTileAndWaitForNext();
+        window.dx = 0;
+        complete(PixelCopy.SUCCESS);
+        check(stored() == null, "the later geometry cannot certify that the central hit is unique");
+        check(NavigationBridgeClient.diagnostics.stream().anyMatch(x -> x.contains("outcome=match_incomplete")),
+                "the revised anchor has to reach the measured conflict check");
+    }
+
+    // One on-screen turn, nine near the right edge and eight distinct live textures.
+    // All points go through observe()/candidates(); movement only changes the public projection.
+    void crowdedEdge(String mode)throws Exception {
+        boolean large = mode.equals("crowded_edge_large");
+        boolean edgeWinner = mode.equals("crowded_edge_winner");
+        boolean lateConflict = mode.equals("crowded_edge_late_conflict");
+        boolean conflict = mode.equals("crowded_edge_conflict") || lateConflict;
+        boolean exactLimit = mode.equals("crowded_edge_at_limit");
+        boolean replacementAtLimit = mode.equals("crowded_edge_revision_at_limit");
+        boolean overflow = mode.equals("crowded_edge_overflow");
+        boolean timeout = mode.equals("crowded_edge_timeout");
+        List<StockTurnTextures.Texture> arts = distinctTextures();
+        List<RouteTurnFrame> points = new ArrayList<>();
+        points.add(turn(10, large ? window.w / 2 : 32, large ? window.h / 2 : 24));
+        int edgePoints = replacementAtLimit ? 7 : 9;
+        for (int i = 0; i < edgePoints; i++) {
+            int y = large ? 50 + 55 * i : 24 + 8 * (i % 3);
+            points.add(turn(11 + i, window.w - 12 - i, y));
+        }
+        if (lateConflict) {
+            // The edge is copied first, the central turn last.
+            turns = new ArrayList<>(points.subList(1, points.size()));
+            turns.add(points.get(0));
+        } else {
+            turns = points;
+        }
+        StockTurnTextures.byWindow.put(window, arts);
+        Arrays.fill(screen.pixels, 0xff040506);
+        StockTurnTextures.Texture centerArt = arts.get(0);
+        if (replacementAtLimit) {
+            centerArt = texture(2);
+            centerArt.source = arts.get(0).source;
+        }
+        if (!edgeWinner) paint(points.get(0), centerArt);
+        if (edgeWinner || conflict) {
+            // The queued frame already contains the last edge image at this offset.
+            window.dx = -12;
+            paint(points.get(9), arts.get(7));
+            window.dx = 0;
+        }
+        poll();
+        check(!PixelCopy.requests.isEmpty(), "speculative edge pairs must not starve a fully visible candidate");
+        if (replacementAtLimit) {
+            // PixelCopy already sampled the new native image. Its command arrives
+            // before callback. Keep the other seven original owners in scope.
+            List<StockTurnTextures.Texture> withReplacement = new ArrayList<>(arts);
+            withReplacement.set(0, centerArt);
+            StockTurnTextures.byWindow.put(window, withReplacement);
+        }
+        if (timeout) {
+            PixelCopy.Request late = last();
+            advance(1000);
+            late.finish(PixelCopy.SUCCESS);
+            Handler.drain();
+            check(stored() == null && late.target.isRecycled(), "late readback cannot publish expired proof");
+        } else {
+            // With 24 px of measured motion all eighty pairs can fit. With 12 only
+            // a subset fits, and its first and last positive must both participate.
+            if (lateConflict) {
+                PixelCopy.Request edgeRequest = last();
+                check(edgeRequest.crop.left > 32, "edge tile must precede the center tile");
+                deliverTileAndWaitForNext();
+                check(last() != edgeRequest && last().crop.left <= 32, "center tile follows stationary edge read");
+            }
+            // At -17 the +/-1 matcher tolerance admits seven edge points. Together
+            // with the center this gives exactly 64 (eight points x eight textures).
+            if (overflow) window.dx = -24;
+            else if (exactLimit) window.dx = -17;
+            else if (edgeWinner || conflict) window.dx = -12;
+            complete(PixelCopy.SUCCESS);
+            PrimaryTurnSample found = stored();
+            int pixels = 0;
+            for (PixelCopy.Request request : PixelCopy.requests) {
+                pixels += request.target.w * request.target.h;
+            }
+            check(pixels <= 512 * 1024, "whole readback must stay inside the production pixel cap");
+            if (overflow || conflict) {
+                check(found == null, overflow ? "an untested eligible rival blocks proof" : "two real winners are ambiguous");
+            } else {
+                int point = edgeWinner ? 9 : 0;
+                StockTurnTextures.Texture expected = edgeWinner ? arts.get(7) : centerArt;
+                check(found != null && found.turn == points.get(point) && found.texture == expected,
+                        "fresh exact pixels select the correct turn and native source");
+            }
+        }
+        if (overflow || timeout) {
+            window.dx = 0;
+            advance(1000);
+            int requests = PixelCopy.requests.size();
+            poll();
+            check(PixelCopy.requests.size() > requests, "next stationary frame can be captured after rejection");
+            complete(PixelCopy.SUCCESS);
+            PrimaryTurnSample recovered = stored();
+            check(recovered != null && recovered.turn == points.get(0) && recovered.texture == arts.get(0),
+                    "a later eligible scene can recover after budget or deadline");
+        }
+    }
     void run(String which)throws Exception {
+        if (which.equals("revised_anchor_competitor")) { revisedAnchorCompetitor(); return; }
+        if (which.startsWith("crowded_edge_")) { crowdedEdge(which); return; }
         paint(second,original);PrimaryTurnSample s;
         switch(which) {
         case "dual_segment_64":
@@ -1132,6 +1283,14 @@ class PrimaryTurnObserverTest(unittest.TestCase):
                      'surface_swap','buffer_resize','buffer_destroy','texture_buffer_swap',
                      'confirmed_motion','wrong_projection','competitor_moved','ambiguous','adjacent','anchor','lane_site','view_hidden','secure','detached','passed','age',
                      'budget','far_unique','large_budget','hung','outstanding','busy_worker','request_throw','cached_scope','added_alternative','added_texture']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_crowded_edge_trial_budget(self):
+        for case in ("crowded_edge_small", "crowded_edge_large", "crowded_edge_winner",
+                     "crowded_edge_conflict", "crowded_edge_late_conflict",
+                     "crowded_edge_at_limit", "crowded_edge_revision_at_limit",
+                     "crowded_edge_overflow", "crowded_edge_timeout", "revised_anchor_competitor"):
             with self.subTest(case=case):
                 self.run_case(case)
 
