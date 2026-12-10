@@ -1,0 +1,39 @@
+{
+  "pass": true,
+  "script_sha256": "efbb7f3f073d36cd06f307c1eb02cc60183ff853f43f9d86e06e15bdd7b8dd2f",
+  "sourceCommit": "4100b84bb878662aaa03dd7637faa4d4b61ea6a3",
+  "sourceTree": "180ba5a6d132b883f0473569d5d76039d87e6f51",
+  "orchestratorCommit": "a1e9b2da2db5773b3794795018097b85d6b7fb99",
+  "ciRunId": 48588623302,
+  "android": {
+    "junit_xml_files": 540,
+    "tests": 2895,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "identical_duplicate": true,
+    "previous_case_count": 2894,
+    "new_case_count": 1,
+    "required_migration": {
+      "className": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "test": "restores381AndOlderDefaultsOn382WithoutMutatingRejectedSnapshots",
+      "xml": "TEST-dezz.status.widget.backup.BackupDefaultsMigrationTest.xml",
+      "sha256": "d8a95cb3c5972bdbfc146982927a8ad01c3163fc6268e9f6e6e93ef9473d9805"
+    },
+    "xml_inventory_sha256": "ed9b73c377297097a4329663af3cac73896aedbf0f6145ec967ca1662933aaf1"
+  },
+  "python": {
+    "tests": 622,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "discovered_in_frozen_source": 622,
+    "passed_ids_sha256": "22fc100e7f41ebfe02f4993e0acc700ea0d5a10f2c8e4480a4f7bd1531242311",
+    "required_replays": [
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_133_presence_wait_survives_epoch_and_falls_back",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_projection_acquisition_during_source_handoff",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_acquires_new_owner_with_current_maneuver_on_both_destinations"
+    ]
+  },
+  "scope": "Executed full CI only. Does not assert APK signing, publication, hardware pixels or notification delivery."
+}

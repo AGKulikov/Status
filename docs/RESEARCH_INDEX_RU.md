@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [10.12.2026 — проверка и публикация комплекта 3.8.2](releases/3.8.2/README_RU.md).
+
 - [10 декабря 2026 — два провала таблички и восстановление ANCS после обновления 3.8.1](diagnostics/FIELD_3_8_1_2026_12_10_RU.md).
 
 - [10.12.2026 — выпуск3.8.1: SOURCE/TEST/APK/PUBLISH PASS, FIELD OPEN](tasks/2026-12-10-release-closeout-381.md): runtime317ec1db/tree88214ad1, CI48486058783:2894Android/540XML+618Python all0; independent recount/signed pair/native API PASS. Publisher48581683163/release476897914/latest18:35:34МСК,14assets/13SUMS, anonymous updater/APK55/27 и source5610files/647dirs/48exec/125264584blob bytes PASS. Предыдущий отрицательный FIELD380 и scoped evidence сохранены.
