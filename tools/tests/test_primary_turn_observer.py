@@ -729,6 +729,57 @@ public class PrimaryTurnReplay {
             advance(350);Arrays.fill(screen.pixels,0);poll();complete(0);
             advance(350);poll();complete(0);check(poll()==null,"real disappearance remains observable without diagnostics");
             break;
+        case "edge_capture_motion":
+        case "edge_shift_only":
+        case "edge_unmeasured": {
+            RouteTurnFrame site=turn(13,208,32);turns=Collections.singletonList(site);
+            Arrays.fill(screen.pixels,0);paint(site,original);
+            window.dx=which.equals("edge_shift_only")?1:12;
+            poll();check(!PixelCopy.requests.isEmpty(),"reserve visible portion of bounded edge envelope");
+            if(which.equals("edge_capture_motion"))window.dx=0;
+            complete(0);s=stored();
+            if(which.equals("edge_unmeasured"))check(s==null,"crop contains full image but its offset is unmeasured");
+            else check(s!=null && s.turn==site && s.sampledAt==SystemClock.now,
+                "accept complete in-frame artwork at a measured or one-pixel raster offset");break;
+        }
+        case "handoff_projection_no_first_tile": {
+            RouteTurnFrame site=turn(12,204,32);turns=Collections.singletonList(site);
+            StockTurnTextures.Texture large=new StockTurnTextures.Texture(new Bitmap(64,24),1);
+            select(large);Arrays.fill(screen.pixels,0);poll();
+            check(PixelCopy.requests.isEmpty()&&stored()==null,"first clipped source has no pixels or proof");
+            StockTurnTextures.Texture small=texture(2);
+            StockTurnTextures.byWindow.put(window,Arrays.asList(large,small));
+            paint(site,small);window.dx=16;advance(350);poll();
+            check(!PixelCopy.requests.isEmpty(),"measure new compact source at previous screen projection");
+            complete(0);s=stored();
+            check(s!=null && s.turn==site && s.texture==small && s.sampledAt==SystemClock.now,
+                "only the second capture's full visible bitmap establishes the first binding");break;
+        }
+        case "handoff_projection_edge":
+        case "handoff_projection_added":
+        case "handoff_projection_ambiguous":
+        case "handoff_projection_changed_action": {
+            boolean edge=which.equals("handoff_projection_edge");
+            RouteTurnFrame site=edge ? turn(12,204,32) : second;
+            turns=Arrays.asList(first,site);
+            Arrays.fill(screen.pixels,0);poll();complete(0);
+            check(stored()==null,"first capture only measures camera coordinates");
+            StockTurnTextures.Texture fresh=texture(2);
+            StockTurnTextures.byWindow.put(window,Arrays.asList(original,fresh));
+            if(which.equals("handoff_projection_changed_action"))
+                turns=Collections.singletonList(new RouteTurnFrame(site.id,"RIGHT",site.latitude,
+                    site.longitude,0,site.routeSegmentIndex,site.routeSegmentPosition));
+            else turns=Arrays.asList(site,first);
+            paint(site,fresh);
+            if(which.equals("handoff_projection_ambiguous"))paint(first,original);
+            window.dx=16;
+            advance(350);poll();complete(0);s=stored();
+            if(which.equals("handoff_projection_ambiguous")||which.equals("handoff_projection_changed_action"))
+                check(s==null,"competing pixels or different route action cannot become proof");
+            else check(s!=null && s.turn==site && s.texture==fresh && s.sampledAt==SystemClock.now,
+                "new owner must be proved against fresh pixels at the retained route projection");
+            break;
+        }
         case "initial_projection_lag":
         case "initial_projection_expired":
         case "initial_projection_owner_changed":
@@ -1081,6 +1132,12 @@ class PrimaryTurnObserverTest(unittest.TestCase):
                      'surface_swap','buffer_resize','buffer_destroy','texture_buffer_swap',
                      'confirmed_motion','wrong_projection','competitor_moved','ambiguous','adjacent','anchor','lane_site','view_hidden','secure','detached','passed','age',
                      'budget','far_unique','large_budget','hung','outstanding','busy_worker','request_throw','cached_scope','added_alternative','added_texture']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_projection_acquisition_during_source_handoff(self):
+        for case in ['handoff_projection_no_first_tile', 'handoff_projection_edge', 'handoff_projection_added', 'handoff_projection_ambiguous',
+                     'handoff_projection_changed_action', 'edge_capture_motion', 'edge_shift_only', 'edge_unmeasured']:
             with self.subTest(case=case):
                 self.run_case(case)
 

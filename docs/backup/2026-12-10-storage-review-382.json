@@ -1,0 +1,26 @@
+{
+  "baseCommit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
+  "reviewedOwners": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "oldSha256": "baddbbc348ed221a986aeaf6f4fce914bb4b01fa5a134ea3df66ea1d6947cbb4",
+      "newSha256": "19b055687526be162e33de4c1e48e0db3147513b90de138a2808a5dc88cc5814",
+      "accessKinds": [
+        "files"
+      ],
+      "review": "Расширен диапазон target для совместимых резервных копий. Схема метаданных, материализация XML и приоритет пользовательских значений прежние. Проверка восстановления 80 предыдущих версий записана в docs/releases/3.8.2/migration-verification.json."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java",
+      "oldSha256": "c2a3b04e4d0b3bf7f157ae473c3edc7274099460639ee588f1827dd5646a1a4f",
+      "newSha256": "f9eb9df8b9a974bbaffa89007a30fda51b4cfa86f9a4476f18b8df33eed59fbb",
+      "accessKinds": [
+        "keystore"
+      ],
+      "review": "Проверен diff от выпущенного 3.8.1. История последовательных ошибок GATT и данные о начале сканирования хранятся только в оперативной памяти. Новая EnrolledConnectionRecoveryV2 не читает и не пишет файлы или настройки. Доступ к прежней записи сопряжения и путь обработки настроек сохранены."
+    }
+  ],
+  "ownersTotal": 101,
+  "otherOwnerRecordsUnchanged": 99,
+  "physicalRestore": "OPEN"
+}

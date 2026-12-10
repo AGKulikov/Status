@@ -76,7 +76,8 @@ public final class AndroidCentralRoute {
         RETRY_WAIT,
         STOPPING,
         STOPPED,
-        FAILED
+        FAILED,
+        WAIT_ENROLLED_PRESENCE
     }
 
     public enum AuthorizationStep {
@@ -194,7 +195,8 @@ public final class AndroidCentralRoute {
 
     public static BleRouteTransition<State> advertisement(State state, BleRouteToken token,
                                                            IphoneBleAdvertisement advertisement) {
-        if (!expects(state, Phase.SCANNING, token) || advertisement == null
+        if ((!expects(state, Phase.SCANNING, token)
+                && !expects(state, Phase.WAIT_ENROLLED_PRESENCE, token)) || advertisement == null
                 || !advertisement.matchesForAndroidCentral()) {
             return BleRouteTransition.ignored(state);
         }
@@ -780,6 +782,13 @@ public final class AndroidCentralRoute {
         if (state.expected == null || !state.expected.equals(token)) {
             return BleRouteTransition.ignored(state);
         }
+        if (state.phase == Phase.WAIT_ENROLLED_PRESENCE) {
+            BleRouteTransition<State> direct = beginDirectConnect(state);
+            List<BleRouteEffect> effects = new ArrayList<>();
+            effects.add(op(BleRouteEffect.Type.STOP_SCAN, token, "enrolled presence window elapsed"));
+            effects.addAll(direct.effects);
+            return new BleRouteTransition<>(direct.state, effects, direct.accepted);
+        }
         if (state.phase == Phase.WAIT_HELPER_REDISCOVERY) {
             BleRouteToken operation = nextOperation(token);
             if (operation == null) return counterExhausted(state, token, "operation");
@@ -1033,6 +1042,28 @@ public final class AndroidCentralRoute {
 
     private static int incrementReassertions(int count) {
         return count == Integer.MAX_VALUE ? count : count + 1;
+    }
+
+    /** Only idle, post-drain acquisition may replace a blind retry with an exact presence scan. */
+    public static BleRouteTransition<State> acquisitionTimerElapsed(State state, BleRouteToken token,
+            boolean radioEnabled, long remainingPresenceMs) {
+        boolean startup = expects(state, Phase.STARTUP_QUIET, token);
+        if (!startup && !expects(state, Phase.RETRY_WAIT, token)) return BleRouteTransition.ignored(state);
+        if (radioEnabled && remainingPresenceMs > 0
+                && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            if (!canAllocateOwner(state.nextOwnerId)) return counterExhausted(state, token, "owner");
+            long owner = state.nextOwnerId;
+            BleRouteToken scan = token(state, owner, 1L);
+            State waiting = copy(state, Phase.WAIT_ENROLLED_PRESENCE, scan, owner,
+                    afterOwnerAllocation(owner), state.consecutiveFailures,
+                    "distinct enrolled GATT clients returned 133; awaiting exact BLE presence");
+            return BleRouteTransition.accepted(waiting,
+                    op(BleRouteEffect.Type.START_SCAN, scan, "exact enrolled BLE before fallback"),
+                    BleRouteEffect.deadline(scan, Math.min(remainingPresenceMs,
+                            EnrolledConnectionRecoveryV2.PRESENCE_WINDOW_MS)));
+        }
+        return startup ? startupQuietElapsed(state, token, radioEnabled)
+                : retryElapsed(state, token, radioEnabled);
     }
 
     public static BleRouteTransition<State> retryElapsed(State state, BleRouteToken token,
@@ -1372,7 +1403,7 @@ public final class AndroidCentralRoute {
                     && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
                 effects.add(op(BleRouteEffect.Type.STOP_SCAN, owner, reason));
             }
-            if (state.phase == Phase.SCANNING) {
+            if (state.phase == Phase.SCANNING || state.phase == Phase.WAIT_ENROLLED_PRESENCE) {
                 effects.add(op(BleRouteEffect.Type.STOP_SCAN, owner, reason));
             } else if (ownsGatt(state.phase)) {
                 effects.add(op(BleRouteEffect.Type.RESET_SESSION_STATE, owner,

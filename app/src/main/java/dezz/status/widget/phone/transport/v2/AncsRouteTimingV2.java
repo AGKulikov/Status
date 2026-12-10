@@ -50,7 +50,7 @@ public final class AncsRouteTimingV2 {
         switch (phase) {
             case WAIT_RADIO: return Group.RADIO;
             case STARTUP_QUIET: return Group.QUIET;
-            case SCANNING: return Group.SCAN;
+            case SCANNING: case WAIT_ENROLLED_PRESENCE: return Group.SCAN;
             case CONNECTING: case WAIT_REASSERT: case WAIT_SYSTEM_CONNECTION: return Group.CONNECT;
             case DISCOVERING: case WAIT_HELPER_REDISCOVERY: return Group.DISCOVERY;
             case SUBSCRIBING_SERVICE_CHANGED: case WAIT_SERVICE_CHANGED_RETRY:

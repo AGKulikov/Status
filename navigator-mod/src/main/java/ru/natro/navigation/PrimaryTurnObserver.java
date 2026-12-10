@@ -255,7 +255,7 @@ final class PrimaryTurnObserver {
         StockTurnPixelMatcher.WorkBudget work;
         int trialCount, precedingTrials, cropPixels, historicalTrials, callbackTrials;
         int callbackGeometryTrials;
-        int candidatePairs, projectionMissing, projectionOutside, laneExcluded, recycledExcluded,
+        int edgeTrials, candidatePairs, projectionMissing, projectionOutside, laneExcluded, recycledExcluded,
                 clippedExcluded, clippedSides;
         int patternReadyTrials, patternRejectedTrials, patternRejectMask, pixelMismatchTrials,
                 pixelUnknownTrials;
@@ -345,20 +345,8 @@ final class PrimaryTurnObserver {
         if (validateSources && !sameSources(scene.validationSources, StockTurnTextures.forWindow(window), allowRevision))
             return allowRevision ? "source_or_association_changed" : "source_revision_changed";
         try {
-            View source = mapSurface(primaryView);
-            if (source != scene.source || source.getWidth() != scene.width || source.getHeight() != scene.height
-                    || scene.bufferGeneration != bufferGeneration) return "surface_or_buffer_changed";
-            if (source instanceof SurfaceView) {
-                SurfaceHolder holder = ((SurfaceView)source).getHolder();
-                if (holder != watchedHolder || holder.getSurface() != scene.backing || !holder.getSurface().isValid()
-                        || holder.getSurfaceFrame().width() != scene.width
-                        || holder.getSurfaceFrame().height() != scene.height) return "surface_backing_changed";
-            } else {
-                TextureView view = (TextureView)source;
-                if (!view.isAvailable() || view.getSurfaceTexture() != scene.backing) return "surface_backing_changed";
-            }
-            if (((Number) get(window, "width")).intValue() != scene.width
-                    || ((Number) get(window, "height")).intValue() != scene.height) return "window_size_changed";
+            String change = surfaceChange(scene);
+            if (!change.equals("none")) return change;
             for (int i = 0; i < currentTurns.size(); i++) {
                 RouteTurnFrame current = currentTurns.get(i);
                 RouteTurnFrame previous = scene.turns.get(i);
@@ -375,10 +363,45 @@ final class PrimaryTurnObserver {
         }
     }
 
+    private String surfaceChange(ObservedScene scene) throws ReflectiveOperationException {
+        View source = mapSurface(primaryView);
+        if (source != scene.source || source.getWidth() != scene.width || source.getHeight() != scene.height
+                || scene.bufferGeneration != bufferGeneration) return "surface_or_buffer_changed";
+        if (source instanceof SurfaceView) {
+            SurfaceHolder holder = ((SurfaceView)source).getHolder();
+            if (holder != watchedHolder || holder.getSurface() != scene.backing || !holder.getSurface().isValid()
+                    || holder.getSurfaceFrame().width() != scene.width
+                    || holder.getSurfaceFrame().height() != scene.height) return "surface_backing_changed";
+        } else {
+            TextureView view = (TextureView)source;
+            if (!view.isAvailable() || view.getSurfaceTexture() != scene.backing) return "surface_backing_changed";
+        }
+        if (((Number) get(window, "width")).intValue() != scene.width
+                || ((Number) get(window, "height")).intValue() != scene.height) return "window_size_changed";
+        return "none";
+    }
+
+    // Camera coordinates are input to a NEW capture. An added native view or a
+    // changed list of upcoming turns does not move a surviving route point.
+    // Preserve the backing and every old owner's association. The caller reuses
+    // coordinates only for a current turn with the same position and action.
+    private boolean canReuseProjection(ObservedScene previous, List<StockTurnTextures.Texture> current) {
+        try {
+            return containsSources(current, previous.validationSources)
+                    && surfaceChange(previous).equals("none");
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
     private static boolean sameSources(List<StockTurnTextures.Texture> before,
             List<StockTurnTextures.Texture> after, boolean allowRevision) {
         if (!allowRevision) return before.equals(after);
-        if (before.size() != after.size()) return false;
+        return before.size() == after.size() && containsSources(after, before);
+    }
+
+    private static boolean containsSources(List<StockTurnTextures.Texture> after,
+                                           List<StockTurnTextures.Texture> before) {
         for (StockTurnTextures.Texture old : before) {
             boolean found = false;
             for (StockTurnTextures.Texture next : after)
@@ -576,7 +599,8 @@ final class PrimaryTurnObserver {
                 if (!inViewport(point, captured.width, captured.height)
                         || !candidate.combined && turn.action.equals("LANE_SITE")) continue;
                 Trial next = new Trial(turn, candidate, point);
-                if (!viewport.contains(next.bounds)) {
+                setPreceding(next, captured.precedingPoints.get(i));
+                if (!callbackCanFit(next, viewport)) {
                     if (!geometryChanged) continue;
                     captured.incomplete = true;
                     captured.callbackRevisionStatus = "geometry_unavailable";
@@ -599,7 +623,6 @@ final class PrimaryTurnObserver {
                     captured.callbackRevisionStatus = "trial_budget";
                     return;
                 }
-                setPreceding(next, captured.precedingPoints.get(i));
                 additions.add(next);
                 destinations.add(destination);
                 if (geometryChanged) geometryTrials++;
@@ -640,6 +663,34 @@ final class PrimaryTurnObserver {
         }
     }
 
+    // The worker only tests measured offsets plus the exact matcher's one-pixel
+    // raster shift. At request time the callback offset is not known: reserve
+    // pixels up to its existing motion cap, including for every competing turn.
+    private static boolean canFit(Trial trial, Rect viewport, int minX, int maxX,
+                                  int minY, int maxY) {
+        Rect box = trial.bounds;
+        return Math.max(minX - 1, viewport.left - box.left)
+                    <= Math.min(maxX + 1, viewport.right - box.right)
+                && Math.max(minY - 1, viewport.top - box.top)
+                    <= Math.min(maxY + 1, viewport.bottom - box.bottom);
+    }
+
+    private boolean callbackCanFit(Trial next, Rect viewport) {
+        if (canFit(next, viewport, Math.min(0, next.precedingDx), Math.max(0, next.precedingDx),
+                Math.min(0, next.precedingDy), Math.max(0, next.precedingDy))) return true;
+        try {
+            PointF after = project(window, next.turn);
+            if (!inViewport(after, viewport.width(), viewport.height())) return false;
+            int dx = Math.round(after.x) - Math.round(next.point.x);
+            int dy = Math.round(after.y) - Math.round(next.point.y);
+            return Math.abs(dx) <= MAX_CAPTURE_MOTION && Math.abs(dy) <= MAX_CAPTURE_MOTION
+                    && canFit(next, viewport, Math.min(0, dx), Math.max(0, dx),
+                            Math.min(0, dy), Math.max(0, dy));
+        } catch (ReflectiveOperationException unavailable) {
+            return false;
+        }
+    }
+
     // Adjacent candidates share a readback. Distant turns use separate small reads, and
     // all eligible candidates participate or the entire sample is discarded.
     private static boolean addTrial(ArrayList<Tile> tiles, Rect viewport, Trial trial) {
@@ -671,7 +722,7 @@ final class PrimaryTurnObserver {
         next.points.clear();
         next.precedingPoints.clear();
         next.precedingTrials = next.historicalTrials = next.cropPixels = next.trialCount = 0;
-        next.candidatePairs = next.projectionMissing = next.projectionOutside = next.laneExcluded
+        next.edgeTrials = next.candidatePairs = next.projectionMissing = next.projectionOutside = next.laneExcluded
                 = next.recycledExcluded = next.clippedExcluded = next.clippedSides = 0;
         int count = 0;
         for (RouteTurnFrame turn : currentTurns) {
@@ -679,7 +730,9 @@ final class PrimaryTurnObserver {
             next.points.add(point);
             PointF preceding = null;
             if (precedingScene != null) for (int i = 0; i < precedingScene.turns.size(); i++) {
-                if (samePosition(turn, precedingScene.turns.get(i))) {
+                RouteTurnFrame previousTurn = precedingScene.turns.get(i);
+                if (samePosition(turn, previousTurn) && turn.action.equals(previousTurn.action)
+                        && inViewport(precedingScene.points.get(i), next.width, next.height)) {
                     preceding = precedingScene.points.get(i);
                     break;
                 }
@@ -699,12 +752,14 @@ final class PrimaryTurnObserver {
                 // camera segment, bounded by the same capture margin. This is another
                 // exact pixel measurement, not a grace period for an old proof.
                 setPreceding(trial, preceding);
-                if (!viewport.contains(trial.bounds)) {
+                if (!canFit(trial, viewport, -MAX_CAPTURE_MOTION, MAX_CAPTURE_MOTION,
+                        -MAX_CAPTURE_MOTION, MAX_CAPTURE_MOTION)) {
                     next.clippedExcluded++;
                     next.clippedSides |= (trial.bounds.left < 0 ? 1 : 0) | (trial.bounds.top < 0 ? 2 : 0)
                             | (trial.bounds.right > next.width ? 4 : 0) | (trial.bounds.bottom > next.height ? 8 : 0);
                     continue;
                 }
+                if (!viewport.contains(trial.bounds)) next.edgeTrials++;
                 if (++count > 64 || !addTrial(tiles, viewport, trial)) {
                     return false;
                 }
@@ -752,7 +807,7 @@ final class PrimaryTurnObserver {
             next.requestedRevisionMax = Math.max(next.requestedRevisionMax, texture.revision);
         ObservedScene precedingScene = precedingProjection != null && capturedAt >= precedingProjectionAt
                 && capturedAt - precedingProjectionAt <= CAPTURE_MS
-                && sceneStillCurrent(precedingProjection, false, true) ? precedingProjection : null;
+                && canReuseProjection(precedingProjection, textures) ? precedingProjection : null;
         if (!collectTrials(tiles, viewport, renderTextures, next, precedingScene)) {
             // Histories are optional acquisition aids. Never let their additional
             // variants starve a scene the original all-current-source budget covered.
@@ -763,7 +818,6 @@ final class PrimaryTurnObserver {
                 discard("capture_budget"); reportAcquisition(next, "capture_budget"); reason("turn sample exceeded budget"); return;
             }
         }
-        if (tiles.isEmpty()) { discard("no_on_screen_source"); reportAcquisition(next, "no_eligible_trials"); reason("no on-screen source"); return; }
         Surface surface;
         boolean owned = false;
         if (source instanceof SurfaceView) {
@@ -789,6 +843,18 @@ final class PrimaryTurnObserver {
             return;
         }
         next.bufferGeneration = bufferGeneration;
+        if (tiles.isEmpty()) {
+            if (owned) surface.release();
+            // Even a completely clipped first layout measured route points on
+            // this backing. A smaller incoming variant may fit those positions.
+            // No bitmap or source binding is authorized by this preflight.
+            precedingProjection = next;
+            precedingProjectionAt = capturedAt;
+            discard("no_on_screen_source");
+            reportAcquisition(next, "no_eligible_trials");
+            reason("no on-screen source");
+            return;
+        }
         // While this read is in flight a cached result remains tied to its own camera.
         long ticket = ++generation;
         next.work = new StockTurnPixelMatcher.WorkBudget(MAX_CAPTURE_WORK,
@@ -975,8 +1041,14 @@ final class PrimaryTurnObserver {
 
     private static StockTurnPixelMatcher.Result matchesSweep(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
             int w, int h, Trial trial, Rect crop, int dx, int dy, StockTurnPixelMatcher.WorkBudget work) {
-        int minX = Math.min(0, dx), maxX = Math.max(0, dx);
-        int minY = Math.min(0, dy), maxY = Math.max(0, dy);
+        // Skip offsets where no complete image can be read. The matcher still
+        // checks every observable alignment within the measured sweep (+/-1).
+        int left = trial.bounds.left - crop.left, top = trial.bounds.top - crop.top;
+        int minX = Math.max(Math.min(0, dx), -1 - left);
+        int maxX = Math.min(Math.max(0, dx), w - trial.bounds.width() + 1 - left);
+        int minY = Math.max(Math.min(0, dy), -1 - top);
+        int maxY = Math.min(Math.max(0, dy), h - trial.bounds.height() + 1 - top);
+        if (minX > maxX || minY > maxY) return StockTurnPixelMatcher.Result.MISMATCH;
         // At most two measured segments, never a full +/-24px search. Every competing
         // route point participates, including the preceding GPU projection segment.
         // The matcher tests integer shifts -1/0/+1 and positive bilinear phases.
@@ -1151,7 +1223,7 @@ final class PrimaryTurnObserver {
     }
 
     private static String eligibilityDiagnostic(ObservedScene captured) {
-        return "; turn_points=" + captured.turns.size() + "; candidate_pairs=" + captured.candidatePairs
+        return "; turn_points=" + captured.turns.size() + "; edge_trials=" + captured.edgeTrials + "; candidate_pairs=" + captured.candidatePairs
                 + "; projection_missing=" + captured.projectionMissing + "; projection_outside=" + captured.projectionOutside
                 + "; lane_excluded=" + captured.laneExcluded + "; recycled_excluded=" + captured.recycledExcluded
                 + "; clipped_excluded=" + captured.clippedExcluded + "; clipped_sides=" + captured.clippedSides;

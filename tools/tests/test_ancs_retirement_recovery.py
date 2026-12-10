@@ -72,6 +72,8 @@ public class AncsRetirementReplay {
   void onLocalTerminal(IphoneBleMode mode,BleRouteEpoch epoch){terminals++;}
  }
  static class Transport {
+  final EnrolledConnectionRecoveryV2 enrolledRecovery = new EnrolledConnectionRecoveryV2();
+  IphoneLeEnrollmentRecordV2 enrollmentRecord;
   AndroidCentralRoute.State state;GattOwner owner;Adapter adapter=new Adapter();
   final AncsRouteTimingV2 routeTiming=new AncsRouteTimingV2();
   Handler main=new Handler();Listener listener=new Listener();

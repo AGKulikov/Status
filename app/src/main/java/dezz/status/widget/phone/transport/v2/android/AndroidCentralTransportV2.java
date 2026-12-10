@@ -43,6 +43,7 @@ import dezz.status.widget.phone.transport.v2.AncsRequestTokenV2;
 import dezz.status.widget.phone.transport.v2.AncsRequestDiagnosticsV2;
 import dezz.status.widget.phone.transport.v2.AncsSessionTokenV2;
 import dezz.status.widget.phone.transport.v2.AndroidCentralRoute;
+import dezz.status.widget.phone.transport.v2.EnrolledConnectionRecoveryV2;
 import dezz.status.widget.phone.transport.v2.RecoveryPresenceBudgetV2;
 import dezz.status.widget.phone.transport.v2.BlePeerRole;
 import dezz.status.widget.phone.transport.v2.BleRouteEffect;
@@ -113,6 +114,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return thread;
         }
     }
+    // Runtime recovery may construct a new adapter in the same process after a failed epoch.
+    // Access is confined to the process-wide Route A worker.
+    private static final EnrolledConnectionRecoveryV2 enrolledRecovery = new EnrolledConnectionRecoveryV2();
     private static final long CONTROL_RETRY_DELAY_MS = 150L;
     private static final long IDENTITY_COMMIT_TIMEOUT_MS = 5_000L;
     private static final long BATTERY_PROBE_RETRY_MS = 500L;
@@ -303,6 +307,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private final class ScanAttempt extends ScanCallback {
         final BleRouteToken token;
         final BluetoothLeScanner exactScanner;
+        final long startedNanos = SystemClock.elapsedRealtimeNanos();
         boolean retired;
 
         ScanAttempt(BleRouteToken token, BluetoothLeScanner exactScanner) {
@@ -515,6 +520,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     @Override public void radioOff(BleRouteEpoch epoch) {
         Objects.requireNonNull(epoch, "epoch");
         main.post(() -> {
+            enrolledRecovery.clearFor(epoch);
             radioResetProven = true;
             ingressFrozen = true;
             selectedPhonePresencePending = false;
@@ -759,6 +765,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         this.listener = newListener;
         this.startRequest = request;
+        enrolledRecovery.activate(request.epoch, request.acquisitionMode);
         resetRoutineAuthState();
         this.ingressFrozen = false;
         clearTelemetrySubscription();
@@ -1032,12 +1039,19 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void startBootstrapScan(BleRouteToken token) {
         if (ingressFrozen || !currentEpoch(token) || adapter == null
                 || !adapter.isEnabled() || scanRunning) {
-            if (!retainsEnrolledSystemOwner(token)) postRouteDeadline(token);
+            if (!optionalEnrolledScan(token)) postRouteDeadline(token);
             return;
         }
-        BluetoothLeScanner exactScanner = adapter.getBluetoothLeScanner();
+        BluetoothLeScanner exactScanner;
+        try {
+            exactScanner = adapter.getBluetoothLeScanner();
+        } catch (RuntimeException unavailable) {
+            reportPlatformDiagnostic(token, "BLE scanner unavailable: " + unavailable.getClass().getSimpleName());
+            if (!optionalEnrolledScan(token)) postRouteDeadline(token);
+            return;
+        }
         if (exactScanner == null) {
-            if (!retainsEnrolledSystemOwner(token)) postRouteDeadline(token);
+            if (!optionalEnrolledScan(token)) postRouteDeadline(token);
             return;
         }
         boolean enrolledRecovery = state != null
@@ -1053,7 +1067,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 .build();
         ScanAttempt attempt = new ScanAttempt(token, exactScanner);
         if (!scanAttemptFence.begin(attempt)) {
-            if (!retainsEnrolledSystemOwner(token)) postRouteDeadline(token);
+            if (!optionalEnrolledScan(token)) postRouteDeadline(token);
             return;
         }
         scanner = exactScanner;
@@ -1071,7 +1085,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 retireScanAttempt(attempt);
                 reportError(IphoneTransportErrorV2.Kind.GATT,
                         "bootstrap scan start failed: " + error.getClass().getSimpleName(), true);
-                if (!retainsEnrolledSystemOwner(token)) postRouteDeadline(token);
+                if (!optionalEnrolledScan(token)) postRouteDeadline(token);
             }
         }
     }
@@ -1081,6 +1095,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
      * advance an unproven sole GATT wrapper into drain.  Only a real owner callback may prove
      * that wrapper terminal; until then recovery is same-wrapper-only.
      */
+    private boolean optionalEnrolledScan(BleRouteToken token) {
+        return (state != null && state.phase == AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE
+                && token != null && token.equals(state.expected)) || retainsEnrolledSystemOwner(token);
+    }
+
     private boolean retainsEnrolledSystemOwner(BleRouteToken token) {
         AndroidCentralRoute.State current = state;
         GattOwner exact = owner;
@@ -1838,8 +1857,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             traceLifecycle("route_deadline", "armed_phase="+armedPhase+", planned_ms="+boundedDelay+", actual_ms="+Math.max(0L,firedAt-armedAt));
             switch (current.phase) {
                 case STARTUP_QUIET:
-                    apply(AndroidCentralRoute.startupQuietElapsed(
-                            current, token, radioEnabled()));
+                case RETRY_WAIT:
+                    apply(AndroidCentralRoute.acquisitionTimerElapsed(current, token, radioEnabled(),
+                            enrolledRecovery.remaining(current.epoch, enrollmentRecord, firedAt)));
                     break;
                 case CONNECTING:
                     GattOwner exact = owner;
@@ -1884,9 +1904,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         apply(AndroidCentralRoute.systemConnectionRecoveryElapsed(current, token));
                     }
                     break;
-                case RETRY_WAIT:
-                    apply(AndroidCentralRoute.retryElapsed(current, token, radioEnabled()));
-                    break;
+
                 case WAIT_ANCS_RETRY:
                     PendingGattOperation pending = pendingGatt;
                     if (pending != null && (pending.type == RawOperation.SUBSCRIBE_NOTIFICATION_SOURCE
@@ -3267,6 +3285,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         switch (phase) {
             case WAIT_RADIO: return IphoneTransportLifecycle.WAIT_RADIO;
             case STARTUP_QUIET:
+            case WAIT_ENROLLED_PRESENCE:
             case SCANNING: return IphoneTransportLifecycle.STARTING;
             case CONNECTING:
             case WAIT_REASSERT:
@@ -3539,6 +3558,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             reportPlatformDiagnostic(token,
                     "optional_presence_scan unavailable code=" + errorCode
                             + "; retained GATT recovery continues");
+        } else if (optionalEnrolledScan(token)) {
+            reportPlatformDiagnostic(token, "enrolled_presence_scan unavailable code=" + errorCode
+                    + "; timed fallback remains armed");
         } else {
             reportError(IphoneTransportErrorV2.Kind.GATT,
                     "bootstrap scan failed: " + errorCode, true);
@@ -3550,6 +3572,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void handleScanResult(ScanAttempt attempt, ScanResult result) {
         if (ingressFrozen || !isCurrentScanAttempt(attempt)
                 || result == null || state == null) return;
+        if (state.phase == AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE) {
+            long observed = result.getTimestampNanos();
+            if (observed < attempt.startedNanos || observed > SystemClock.elapsedRealtimeNanos()) return;
+        }
         if (state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
             IphoneTransportStartRequest request = startRequest;
             if (request == null) return;
@@ -3770,6 +3796,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     connectionTransitionDecision(retained) + ", "
                             + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
             if (retained.accepted) {
+                if (!current.connectionError133
+                        && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+                    enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt);
+                }
                 apply(retained);
                 return;
             }
@@ -3782,7 +3812,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-            apply(AndroidCentralRoute.connected(current, owner.ownerToken, true));
+            BleRouteTransition<AndroidCentralRoute.State> progress =
+                    AndroidCentralRoute.connected(current, owner.ownerToken, true);
+            if (progress.accepted) enrolledRecovery.clearFor(current.epoch);
+            apply(progress);
         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
             if (current.phase == AndroidCentralRoute.Phase.CONNECTING
                     || current.phase == AndroidCentralRoute.Phase.WAIT_REASSERT

@@ -15,7 +15,37 @@ def sources():
     result = native_sources()
     result['android/view/PixelCopy.java'] = async_sources()['android/view/PixelCopy.java']
     key = 'ru/natro/navigation/TurnCardIntegrationReplay.java'
+    result[key] = result[key].replace('public int width(){return 240;}', 'int cameraDx; public int width(){return 240;}')
+    result[key] = result[key].replace('new Projected((float)p.longitude,', 'new Projected((float)p.longitude+cameraDx,')
     result[key] = result[key].replace(' public static void main(', r'''
+ void compactHandoff()throws Exception { sourceHandoff(true); }
+ void expandedHandoff()throws Exception { sourceHandoff(false); }
+ void sourceHandoff(boolean compactNext)throws Exception {
+  RouteTurnFrame next=new RouteTurnFrame("next","RIGHT",36,205,0,12,0);
+  turns=Arrays.asList(target,next);
+  if(!compactNext)nativeView.setAccent(Accent.SECONDARY);
+  prepareHistory();poll();complete();PrimaryTurnSample previous=poll();
+  check(previous!=null&&previous.turn==target&&!source(previous).isEmpty(),"first native owner bound");
+  Factory replacement=new Factory();
+  Turn nextView=((BalloonFactory)StockTurnTextures.wrapFactory(window,replacement)).createManeuverBalloonView();
+  if(compactNext)nextView.setAccent(Accent.SECONDARY);
+  nextView.setManeuverImage(new ResourceId("context_ra_turn_right"));nextView.setNextRoadName("Next native road");
+  nextView.setDistance("65","м");nextView.createTexture();
+  java.util.List<StockTurnTextures.Texture> textures=StockTurnTextures.forWindow(window);
+  StockTurnTextures.Texture fresh=textures.get(textures.size()-1);
+  check(fresh.bitmap.w==(compactNext?24:32),"incoming native layout is the requested size");
+  Arrays.fill(screen.pixels,0);paint(next,fresh);window.cameraDx=18;turns=Collections.singletonList(next);
+  SystemClock.now+=350;Handler.drain();
+  check(StockTurnTextures.currentCard(window,3,true,nextIdentity,previous,SystemClock.now).isEmpty(),
+      "passing old proof to new maneuver cannot bind it");
+  poll();complete();PrimaryTurnSample proof=poll();
+  check(proof!=null&&proof.turn==next&&proof.texture==fresh,"new full artwork was measured on the current capture");
+  String card=StockTurnTextures.currentCard(window,3,true,nextIdentity,proof,SystemClock.now);
+  check(distance(card).equals("65"),"new maneuver's own live distance reaches producer");
+  String root=new JSONObject().put("maneuverIdentity",nextIdentity).put("maneuverCardJson",card).toString();
+  JSONObject routed=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,"","")).getString("maneuverCardJson"));
+  check(routed.getBoolean("hudVisible")&&routed.getBoolean("clusterVisible"),"new source published to both configured destinations");
+ }
  void compactDuringFirstCopy()throws Exception {
   prepareHistory();poll();long requested=SystemClock.now;
   SystemClock.now+=50;nativeView.setAccent(Accent.SECONDARY);
@@ -42,7 +72,7 @@ def sources():
     &&!d.contains("pixel_mismatch_trials=0"),"real prepared-pattern mismatch is explicit");
  }
  void clippedPreflightDiagnostic()throws Exception {
-  prepareHistory();turns=Arrays.asList(new RouteTurnFrame("clipped","RIGHT",32,230,0,11,0));
+  prepareHistory();turns=Arrays.asList(new RouteTurnFrame("clipped","RIGHT",32,239,0,11,0));
   poll();check(PixelCopy.requests.isEmpty(),"clipped complete bitmap still cannot enter matching");
   String d=NavigationBridgeClient.diagnostics.stream().filter(v->v.startsWith("turn-acquisition ")).findFirst().orElse("");
   check(d.contains("outcome=no_eligible_trials")&&d.contains("turn_points=1")
@@ -91,6 +121,11 @@ class GeometryCallbackPipelineTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_acquires_new_owner_with_current_maneuver_on_both_destinations(self):
+        for case in ['compactHandoff', 'expandedHandoff']:
+            with self.subTest(case=case):
+                self.replay(case)
 
     def test_compact_first_proof_during_copy(self):
         self.replay('compactDuringFirstCopy')
