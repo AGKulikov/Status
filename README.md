@@ -4,9 +4,14 @@ Natro — приложение для Geely Monjaro KX11 / ECARX Android9: ос�
 приборка, навигация, медиа, уведомления и умный дом. Пакет `ru.natro.statuswidget`.
 
 Разработка: [release/natro-3.8.1](https://github.com/AGKulikov/Status/tree/release/natro-3.8.1).
-[Кандидат3.8.1](docs/tasks/2026-12-10-improvements-381.md) ещё не выпущен:
-исследуются причинные first-proof/handoff исправления и улучшение диагностики/
-retention после отрицательного FIELD380. Ниже последний опубликованный комплект.
+[Кандидат 3.8.1](docs/releases/3.8.1/README_RU.md) ещё не выпущен. В исходниках
+исправлен воспроизведённый отказ первого proof при смене native размера/anchor
+в уже захваченном кадре; добавлены причины candidate/pattern/pixel отказов.
+Повторные receipt-записи журнала агрегируются с сохранением количества и времён,
+без потери causal transitions в проверенном replay. Scoped проверки и полный
+локальный Python набор (618 tests, без ошибок/пропусков) пройдены; exact published
+source, полный Android/Python CI, APK и публикация ещё открыты.
+Это не подтверждение устранения всех пропаданий FIELD380. Ниже опубликованный комплект.
 Точные исходники выпуска закреплены отдельным runtime commit; последующий
 документационный closeout не меняет APK, tag или опубликованный source archive.
 

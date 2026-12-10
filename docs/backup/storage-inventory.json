@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
-  "baseline_commit": "2e3fa29e38924bcfab434135d87958f9be10fa51",
-  "scope": "3.8.0 source candidate: reviewed BackupDefaultsMigration ceiling412 to413 and diagnostic-only PhoneConnectionJournal/AndroidCentralTransportV2 changes. Exactly3 fingerprints updated; other98 owners and all storage policies unchanged. Persistent keys/effective defaults/payload schemas/roots/resources/adapters unchanged. Static inventory does not certify full runtime or FIELD restore.",
+  "baseline_commit": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "scope": "3.8.1 source candidate: reviewed explicit defaults ceiling413 to414 and DiagnosticJournal/DiagnosticBundle bounded receipt aggregation/metadata. Exactly3 fingerprints updated; other98 owners and all storage policies unchanged. No persistent keys/effective defaults/payload schemas/roots/resources/adapters changed. Static inventory does not certify runtime or FIELD restore.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "e769ccda43a0db1645b625b70409aa69fb36ad6994bffdfaf0bfb5bcd8bd2d82",
+      "sha256": "baddbbc348ed221a986aeaf6f4fce914bb4b01fa5a134ea3df66ea1d6947cbb4",
       "access_kinds": [
         "files"
       ]
@@ -462,7 +462,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java": {
-      "sha256": "f1c2a7226fedc7f735dd55e8f5702ed0544e5f1c366cfdc78580d8f291057c01",
+      "sha256": "35263aa05dd00d638a9128e9af2e989e610f27451159114f53b5e6662a25e8a3",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "f65848831d612eb68e36b2eceb17d29fd52f852949b2f00964b3e9a6ba613eae",
+      "sha256": "c497a191f14b39a39f71f9fbc5bde3cb89466b4f95e0e886cdacfdcf3d12faa0",
       "access_kinds": [
         "files"
       ]

@@ -186,7 +186,7 @@ class JournalAsyncTest(unittest.TestCase):
             target.write_text(text)
             sources.append(str(target))
         sources.extend(str(ROOT / "app/src/main/java/dezz/status/widget/diagnostics" / name) for name in (
-            "DiagnosticJournal.java", "DiagnosticWriteQueue.java", "DiagnosticFileSnapshot.java",
+            "DiagnosticJournal.java", "RoutineReceiptAggregation.java", "DiagnosticWriteQueue.java", "DiagnosticFileSnapshot.java",
             "CompleteJournalFile.java", "DiagnosticRecordFormat.java"))
         compiler = [shutil.which("javac")] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
         subprocess.run([*compiler, "-d", str(cls.root), *sources], check=True, capture_output=True)

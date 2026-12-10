@@ -3427,3 +3427,34 @@ Retention253,928с/60,8%lifecycle+causal bytes и редактирование h
 ограничивают анализ; writer loss не установлен. NAV_GUIDANCE FIELD отрицательный,
 BLUETOOTH_COEXISTENCE/physicalpopup/performance/restore OPEN. Новых vehicle IDs,
 команд или runtime изменений нет; software release380 PASS не отменён.
+
+
+## 10.12.2026 — кандидат 3.8.1: source geometry и границы диагностики
+
+[Протокол](docs/releases/3.8.1/README_RU.md) и
+[CARD production replay](docs/releases/3.8.1/card-callback/README_RU.md): смена
+native размера/anchor во время первого readback ранее безусловно отклонялась,
+даже если новая полная геометрия помещалась в старый capture. Кандидат проверяет
+точные native pixels всех eligible current/future turns, сохраняя старых
+конкурентов; непокрытая motion/shift область или конкурент оставляет UNKNOWN.
+Не меняются TTL, scaling, opacity/details, route/owner/non-road ABA, freshness,
+work/deadline limits. Author 117 PASS и отдельные independent 13 PASS
+(baseline 8 PASS / 5 RED) доказывают source boundary, не все FIELD380 gaps.
+Native compact bitmap уже захватывался; direct current-owner identity API не
+найден, handoff по сходству текста/стрелки не добавлен. Семь field geometry-unknown
+samples — корреляция; физическая причина остальных mismatch неизвестна.
+
+Новые bounded acquisition/pattern/pixel причины различают непригодность образца,
+projection/full-bounds exclusions и результаты matcher. Actual writer/TXT-export
+сохранил полную synthetic CARD строку 1471 символ; Binder runtime не исполнялся.
+[Journal review](docs/releases/3.8.1/journal-independent/README.md) подтверждает
+агрегацию только трёх точных receipt-форматов, counts/firstlast, causal/transition
+сохранность, clear/disable/export и operations reserve без ANCS transport changes.
+Снижение bytes на 35,184% измерено replay старого FIELD380 input, а не поездкой381;
+новая CARD нагрузка и потеря незавершённого RAM окна при process death отдельно.
+Short Sprut origin сохраняет прежнюю redaction; DNS/auth/Music policy прежние.
+
+Exact source publication/full CI/APK/public channel и FIELD ещё OPEN. Новых
+vehicle IDs/команд/физических эффектов нет; NAV_GUIDANCE/BLUETOOTH_COEXISTENCE,
+непрерывность HUD/приборки, CPU/GC/frame pacing, update/notification/BT/restore
+не приняты. Отрицательный FIELD380 и старые133/DNS findings сохранены.

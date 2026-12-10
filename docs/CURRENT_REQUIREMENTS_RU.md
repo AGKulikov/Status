@@ -20,16 +20,32 @@ Independent signedAPK/API28/stable signer/payload/native boundary/11DEX pair che
 новая диагностика и causal CARD/retention fix не закрывают отрицательный FIELD379.
 Документационный commit публикуется отдельно; runtime tag/archive остаютсяb777.
 
-## В работе —3.8.1 после FIELD380
+## В работе — 3.8.1 после FIELD380
 
-USER «Дорабатывай» разрешил исправления и улучшение логов с новым выпуском.
-[Prerecord381](tasks/2026-12-10-improvements-381.md), branch release/natro-3.8.1
-от a2c9d26e: causal first-proof/geometry/handoff, bounded reason telemetry,
-main journal retention и harmless timing_origin. Гипотезы не выдаются за причины,
-source/identity/freshness/ABA/competitor/opacity/details/budgets и privacy прежние.
-План414/658, backup335…413→414; Music8/Helper71/direct installer/transport policy
-прежние. SOURCE/TEST/APK/PUBLISH381 OPEN;380 остаётся опубликованным, отрицательный
-FIELD380 и физическая приёмка не отменены. Точные правки определяются replay/review.
+[Протокол кандидата](releases/3.8.1/README_RU.md),
+[поручение и prerecord](tasks/2026-12-10-improvements-381.md). Prerecord 2728eb7b
+опубликован до production edits. Scoped SOURCE/local TEST: исправлен blanket
+geometry отказ callback при полном покрытии точного native bitmap и motion
+footprint исходным crop. Полный current/future candidate universe и прежние
+source/identity/owner/epoch/non-road ABA/opacity/details/freshness/budgets сохранены.
+117 author tests PASS; отдельная independent матрица baseline 8 PASS / 5 RED →
+13 PASS. Новые bounded причины acquisition/pattern/pixel не равны FIELD cause.
+
+Журнал агрегирует три точных receipt-формата за 30 с, сохраняет counts/firstlast,
+causal и другие transitions, защищает system-process в operations. Short Sprut
+origin проходит прежний secret filter. Baseline 3 FAIL → 16 actual-journal PASS
+и 7 JUnit отдельно; independent review и complete CARD line export PASS.
+Replay старого input дал −35,184% bytes, не измерение всей нагрузки 381/KX11.
+Пара 414/658, backup 79 версий 335…413→414; 3-owner review/inventory 101 PASS,
+98 owners/policies/defaults/schema прежние. Music8/Helper71/ANCS/радио/direct
+installer/DNS/auth/native Music не менялись.
+
+[Полный local Python](releases/3.8.1/local-python-suite.json): 618 PASS, 0 failures/
+errors/skips после восстановления prerequisites; первая environmental попытка
+сохранена отдельно. Полный CI/APK/PUBLISH381 и exact published runtime остаются
+OPEN до отдельных receipts. [Local evidence](releases/3.8.1/local-verification.md)
+не складывается с CI. 380 остаётся опубликованным; отрицательный FIELD380,
+физические оба экрана/30мин/performance/update/BT/restore остаются OPEN.
 
 ## FIELD10.12.2026 — карточка продолжает пропадать в3.8.0
 

@@ -8864,3 +8864,61 @@ previouspair380. Backup explicit335…413→414/same/reject/schema/no-mutation �
 baselineRED→GREEN/negative guards не заменяют physical обоих экранов/30мин/
 performance/update/новое уведомление/restore/powerloss. Последующие evidence и
 причинные ограничения фиксируются в tasks до общего source freeze/closeout.
+
+
+## 10.12.2026 — 3.8.1 SOURCE checkpoint: geometry callback и bounded journal
+
+[Задача](docs/tasks/2026-12-10-improvements-381.md) и
+[протокол](docs/releases/3.8.1/README_RU.md) дополняют USER «Дорабатывай».
+Prerecord 2728eb7b/tree9b8a4b83 опубликован до production edits. Действуют прежние
+CARD-011/017/018/019/020/026, MAP-033/054, NAV-019/020/021, MAP-017/032/034/040,
+NATRO-023/031, DIAG-001…004/007…009, ANCS/NOTIF/UPDATE, MUSIC, REL/BASE/backup,
+KNOW-002/003 и referenced gates; новых canonical IDs/функциональных отмен нет.
+
+SOURCE replay установил избыточный blanket geometry отказ: native размер/anchor
+успел измениться до первого callback, но новая полная геометрия уже покрыта старым
+capture. Кандидат проверяет точные native pixels полного current/future eligible
+universe, сохраняет старых конкурентов, uncovered competitor оставляет UNKNOWN.
+Полная motion/shift область должна помещаться в исходном crop; source/route/epoch/
+owner/non-road ABA/identity/opacity/details/freshness/TTL/scaling/work/deadline guards
+не ослаблены. Native API прямой current identity не дал; handoff по похожим данным
+не добавлен. Author 117 scoped PASS и отдельные independent baseline 8 PASS / 5 RED
+→ 13 PASS; это не FIELD replay и не доказательство причины всех 69,434 с gaps.
+Обе формы уже захватывались; 7 geometry-unknown samples — только корреляция.
+
+Новые bounded acquisition/pattern/pixel reasons различают исключение до копии,
+непригодный образец и actual match/unknown; shared throttle, без новых probes/raw
+дорог/географии. Actual writer/TXT-export сохранил synthetic CARD line 1471 символ,
+Binder runtime отдельно не проверен. Журнал агрегирует только 3 точных INFO
+receipt-формата за 30 s, сохраняет counts/firstlast; causal и прочие transitions
+не агрегируются. System-process защищён в operations, clear/disable/export/loss
+проверены; unfinished RAM window может теряться при process death. Harmless Sprut
+origin укорочен при прежнем secret filter; DNS/auth/retry/nativeMusic8/PLAY прежние.
+
+Journal baseline 3 FAIL → 16 production replays PASS + 7 JUnit отдельно,
+[independent review](docs/releases/3.8.1/journal-independent/README.md) PASS.
+Actual old FIELD380 input replay −35,184% bytes, все 1778 receipts учтены и 1876
+прочих records сохранены; это не новая381 поездка/whole-traffic measurement или
+гарантия30мин. Два actual Android ZIP cases ждут fullCI. Local/scoped/repeated
+счётчики не суммируются с общим набором. [Полный local Python](docs/releases/3.8.1/local-python-suite.json)
+618 PASS, 0 failures/errors/skips. Первый запуск 514 tests / 1 failure / 11 errors /
+13 skips отклонён из-за пропущенных prerequisites javac/PATH/workflow link/JSON_JAR;
+после исправления окружения весь набор повторён без ослабления assertions.
+Это local suite, не полный Android/Python CI выпуска.
+
+Пара Natro208021414/Navigator739564658; Music8/Helper71 прежние. Release scoped
+35 version/tooling + 10 source helper + 7 backup tests PASS отдельно, invalid
+29 evidence/6 summaries отвергнуты. Migration actual body baselineRED→GREEN:
+79 source versions335…413→414/same414/reject334/415/schema/no mutation, historical
+methods unchanged. [Root storage review](docs/backup/2026-12-10-storage-review-381.json)
+3 changed owners/98 unchanged, inventory101/unit6/actual archive core1 PASS;
+policies/settings/defaults/schema/roots прежние. ANCS/радио/direct installer
+поведение не менялось. Root release-critical/source review не заменяет APK checks.
+
+Scoped SOURCE/local TEST подтверждены в своих границах; exact published runtime/
+полный CI/recount/actual signed pair/API28/native/IPC/PUBLISH/readback381 OPEN.
+Последний опубликованный380 остаётся прежним. FIELD380 отрицательный сохранён;
+FIELD381 оба экрана/compact transitions/30мин/route/coldstart/resize/CPU/GC/frame
+pacing/update безreboot/свежая notification/штатный Bluetooth/fullrestore/powerloss
+OPEN. Native133/DNS/общая скорость старта и причина всех card gaps не объявлены
+исправленными. Исторические release receipts/ledger prefix не переписываются.

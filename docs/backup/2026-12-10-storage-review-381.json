@@ -1,0 +1,71 @@
+{
+  "version": "3.8.1",
+  "baselineCommit": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "owners": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "previous": {
+        "sha256": "e769ccda43a0db1645b625b70409aa69fb36ad6994bffdfaf0bfb5bcd8bd2d82",
+        "access_kinds": [
+          "files"
+        ]
+      },
+      "reviewed": {
+        "sha256": "baddbbc348ed221a986aeaf6f4fce914bb4b01fa5a134ea3df66ea1d6947cbb4",
+        "access_kinds": [
+          "files"
+        ]
+      },
+      "reason": "Only reviewed ceiling413 to414 and comments;79sources335..413/same414/reject334,415/schema/no mutation portable actual-body test PASS; historical tests retained."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java",
+      "previous": {
+        "sha256": "f65848831d612eb68e36b2eceb17d29fd52f852949b2f00964b3e9a6ba613eae",
+        "access_kinds": [
+          "files"
+        ]
+      },
+      "reviewed": {
+        "sha256": "c497a191f14b39a39f71f9fbc5bde3cb89466b4f95e0e886cdacfdcf3d12faa0",
+        "access_kinds": [
+          "files"
+        ]
+      },
+      "reason": "Three exact routine INFO receipt families aggregate in fixed RAM30s windows; first record and first/last/count retained, unknown/error/causal remain. Export flush, disable/clear generation accounting, critical queue reserve, existing file roots/rotation/redaction preserved. system-process added to existing operations channel."
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java",
+      "previous": {
+        "sha256": "f1c2a7226fedc7f735dd55e8f5702ed0544e5f1c366cfdc78580d8f291057c01",
+        "access_kinds": [
+          "files"
+        ]
+      },
+      "reviewed": {
+        "sha256": "35263aa05dd00d638a9128e9af2e989e610f27451159114f53b5e6662a25e8a3",
+        "access_kinds": [
+          "files"
+        ]
+      },
+      "reason": "README only describes routine receipt aggregation and process evidence; existing ZIP channels/manifests/paths/clear/restore unchanged."
+    }
+  ],
+  "reviewedOwners": 3,
+  "unchangedOwners": 98,
+  "newOwners": 0,
+  "removedOwners": 0,
+  "policiesChanged": false,
+  "settingsDefaultsOrSchemasChanged": false,
+  "ramOnlyHelper": "RoutineReceiptAggregation:3 fixed slots, no IO; lost unfinished window possible on process death, explicitly documented.",
+  "evidence": [
+    "../releases/3.8.1/migration-verification.json",
+    "../releases/3.8.1/journal-retention/local-verification.json"
+  ],
+  "checks": {
+    "inventory": "PASS after explicit reviewed fingerprints",
+    "inventoryUnit": "PASS root rerun6tests,0failures/errors/skips",
+    "actualArchiveCore": "PASS in release-backup-tests.txt; physical restore/powerloss OPEN"
+  },
+  "limits": "No complete runtime archive/restore or vehicle acceptance claim."
+}

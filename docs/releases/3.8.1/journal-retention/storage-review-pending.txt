@@ -1,0 +1,3 @@
+CHANGED storage owner (review data/defaults/adapters): app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java
+CHANGED storage owner (review data/defaults/adapters): app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java
+CHANGED storage owner (review data/defaults/adapters): app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java

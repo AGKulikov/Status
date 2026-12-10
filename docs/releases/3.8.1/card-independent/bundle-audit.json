@@ -1,0 +1,32 @@
+{
+  "baseline-red.json": {
+    "passed": 8,
+    "total": 13,
+    "stable": true,
+    "runner_matches": true
+  },
+  "candidate-green.json": {
+    "passed": 13,
+    "total": 13,
+    "stable": true,
+    "runner_matches": true,
+    "production_matches": true
+  },
+  "observer-baseline.json": {
+    "stable": true,
+    "runner_matches": true
+  },
+  "observer-candidate.json": {
+    "stable": true,
+    "runner_matches": true
+  },
+  "cancel-deadline.json": {
+    "stable": true,
+    "runner_matches": true
+  },
+  "cancel-generation.json": {
+    "stable": true,
+    "runner_matches": true
+  },
+  "missing_readme_links": []
+}

@@ -85,9 +85,16 @@ final class StockTurnPixelMatcher {
     static final class Preparation {
         final Pattern pattern;
         final boolean complete;
+        // 1 invalid shape/size, 2 opaque blocks, 4 detail count, 8 detail spread.
+        // Zero with complete=false means interrupted work, never a known exclusion.
+        final int rejectionMask;
         private Preparation(Pattern pattern, boolean complete) {
+            this(pattern, complete, 0);
+        }
+        private Preparation(Pattern pattern, boolean complete, int rejectionMask) {
             this.pattern = pattern;
             this.complete = complete;
+            this.rejectionMask = rejectionMask;
         }
     }
 
@@ -98,7 +105,7 @@ final class StockTurnPixelMatcher {
     static Preparation prepare(int[] texture, int width, int height, WorkBudget budget) {
         if (budget == null || budget.stopped()) return new Preparation(null, false);
         if (!valid(texture, width, height) || width < 8 || height < 8)
-            return new Preparation(null, true);
+            return new Preparation(null, true, 1);
         int opaqueBlocks = 0, details = 0;
         int first = -1, last = -1, leftmost = -1, rightmost = -1;
         int minX = width, minY = height, maxX = -1, maxY = -1;
@@ -121,8 +128,9 @@ final class StockTurnPixelMatcher {
             }
         }
         // A blank panel, a shadow or a single horizontal/vertical edge cannot identify a sign.
-        if (opaqueBlocks < 64 || details < 16 || maxX - minX < 4 || maxY - minY < 4)
-            return new Preparation(null, !budget.stopped());
+        int rejected = (opaqueBlocks < 64 ? 2 : 0) | (details < 16 ? 4 : 0)
+                | (maxX - minX < 4 || maxY - minY < 4 ? 8 : 0);
+        if (rejected != 0) return new Preparation(null, !budget.stopped(), rejected);
         int[] probes = new int[Math.min(details, PROBES)];
         int seen = 0, used = 0;
         for (int y = 0; y < height - 1 && used < probes.length; y++) {

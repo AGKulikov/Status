@@ -122,6 +122,7 @@ public final class DiagnosticJournal {
                 return thread;
             });
     private static final DiagnosticWriteQueue WRITES = new DiagnosticWriteQueue(256, 64, ASYNC::execute);
+    private static final RoutineReceiptAggregation RECEIPTS = new RoutineReceiptAggregation();
 
     private DiagnosticJournal() {
     }
@@ -180,6 +181,7 @@ public final class DiagnosticJournal {
         synchronized (LOCK) {
             if (initialPreferencesRead && enabled == initiallyEnabled) return;
             asyncGeneration++;
+            RECEIPTS.discard();
             appContext = context.getApplicationContext();
             enabled = initiallyEnabled;
             finishEarlyEntriesLocked();
@@ -199,6 +201,7 @@ public final class DiagnosticJournal {
             appContext = context.getApplicationContext();
             if (enabled == value && initialPreferencesRead) return;
             asyncGeneration++;
+            RECEIPTS.discard();
             enabled = value;
             finishEarlyEntriesLocked();
             if (value) {
@@ -279,6 +282,8 @@ public final class DiagnosticJournal {
         final long timestamp = System.currentTimeMillis(), uptime = SystemClock.elapsedRealtime();
         final String bounded = message.length() > MAX_MESSAGE_CHARS ? message.substring(0, MAX_MESSAGE_CHARS) : message;
         synchronized (LOCK) {
+            enqueueReceiptSummariesLocked(RECEIPTS.observe("WARN", component, bounded, timestamp, uptime).summaries,
+                    timestamp, uptime);
             final long generation = asyncGeneration;
             WRITES.submit(true, () -> {
                 synchronized (DISK_LOCK) {
@@ -304,16 +309,32 @@ public final class DiagnosticJournal {
                 + ", last_disk_failure=" + lastDiskFailure + ", last_persisted_elapsed_ms=" + lastPersistedElapsed
                 + ", repaired_tails=" + repairedTails.get() + ", partial_tail_bytes_discarded=" + repairedTailBytes.get()
                 + ", tail_repair_failures=" + repairFailures.get()
-                + ", malformed_read_observations=" + malformedReadObservations.get();
+                + ", malformed_read_observations=" + malformedReadObservations.get() + RECEIPTS.state();
     }
 
     /** LOCK protects only admission/epochs; the disk worker never takes it. */
     private static void enqueueLocked(Level level, String component, String message,
                                       long timestamp, long uptime) {
+        RoutineReceiptAggregation.Outcome receipt = RECEIPTS.observe(level.name(), component, message, timestamp, uptime);
+        enqueueReceiptSummariesLocked(receipt.summaries, timestamp, uptime);
+        if (!receipt.omit) submitLocked(level, component, message, timestamp, uptime, false);
+    }
+
+    private static void enqueueReceiptSummariesLocked(RoutineReceiptAggregation.Summary[] summaries,
+                                                       long timestamp, long uptime) {
+        if (summaries == null) return;
+        for (RoutineReceiptAggregation.Summary summary : summaries) if (summary != null)
+            // At most three per flush; protect counts with the existing boundary reserve.
+            // Bypass aggregation, preserving the summary's original first/last event clocks.
+            submitLocked(Level.INFO, "journal-receipts", summary.message, timestamp, uptime, true);
+    }
+
+    private static void submitLocked(Level level, String component, String message,
+                                     long timestamp, long uptime, boolean boundary) {
         long generation = asyncGeneration;
         String bounded = message.length() > MAX_MESSAGE_CHARS
                 ? message.substring(0, MAX_MESSAGE_CHARS) : message;
-        WRITES.submit(level == Level.WARN || level == Level.ERROR, () -> {
+        WRITES.submit(boundary || level == Level.WARN || level == Level.ERROR, () -> {
             synchronized (DISK_LOCK) {
                 if (!enabled || generation != asyncGeneration) { invalidatedWrites.incrementAndGet(); return; }
                 long dropped = WRITES.dropped();
@@ -372,6 +393,7 @@ public final class DiagnosticJournal {
         synchronized (DISK_LOCK) {
             synchronized (LOCK) {
                 asyncGeneration++;
+                RECEIPTS.discard();
                 WRITES.clear();
                 // Queue the boundary before admitting new producers; the worker waits only on
                 // DISK_LOCK until deletion finishes, never the other way around.
@@ -439,7 +461,11 @@ public final class DiagnosticJournal {
     /** Best-effort bounded export barrier. Queue saturation cannot turn into CallerRuns disk IO. */
     public static boolean awaitPendingWrites() {
         CountDownLatch barrier = new CountDownLatch(1);
-        synchronized (LOCK) { WRITES.submit(true, barrier::countDown); }
+        synchronized (LOCK) {
+            if (enabled) enqueueReceiptSummariesLocked(RECEIPTS.flush(SystemClock.elapsedRealtime()),
+                    System.currentTimeMillis(), SystemClock.elapsedRealtime());
+            WRITES.submit(true, barrier::countDown);
+        }
         try { return barrier.await(1500L, TimeUnit.MILLISECONDS); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return false; }
     }
@@ -474,7 +500,8 @@ public final class DiagnosticJournal {
                 || "launcher-navigation".equals(component) || "navigator-launch".equals(component)
                 || "navigator-window".equals(component) || "navigator-startup".equals(component)
                 || "maneuver-consumer".equals(component)
-                || "ancs-lifecycle".equals(component) || "runtime".equals(component) || "updater".equals(component)
+                || "ancs-lifecycle".equals(component) || "system-process".equals(component)
+                || "runtime".equals(component) || "updater".equals(component)
                 || "startup".equals(component) || "spruthub.state".equals(component)
                 || "spruthub.recovery".equals(component) || "spruthub.transport".equals(component)
                 || "spruthub.session".equals(component);

@@ -1,0 +1,8 @@
+{
+  "tests": 618,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "scope": "local complete Python suite with CI fixture and compiler/JSON prerequisites",
+  "firstInvocation": "environment setup failure retained separately"
+}

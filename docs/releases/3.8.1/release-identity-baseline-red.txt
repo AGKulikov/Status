@@ -1,0 +1,46 @@
+FFFE
+======================================================================
+ERROR: test_381_requires_current_bridge_identity_and_exact_published_previous (tools.tests.test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_381_requires_current_bridge_identity_and_exact_published_previous)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_navigation_startup_candidate.py", line 346, in test_381_requires_current_bridge_identity_and_exact_published_previous
+    record = pack.provenance(self.args(version="3.8.1"))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/navigation_startup_candidate.py", line 251, in provenance
+    options = release_options(getattr(args, "version", "3.6.3"))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/navigation_startup_candidate.py", line 197, in release_options
+    raise ValueError("Navigator release has not been reviewed: " + str(version))
+ValueError: Navigator release has not been reviewed: 3.8.1
+
+======================================================================
+FAIL: test_381_requires_current_bridge_identity_and_exact_published_previous (tools.tests.test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_381_requires_current_bridge_identity_and_exact_published_previous) (prefix='')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_navigation_startup_candidate.py", line 343, in test_381_requires_current_bridge_identity_and_exact_published_previous
+    with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_381_requires_current_bridge_identity_and_exact_published_previous (tools.tests.test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_381_requires_current_bridge_identity_and_exact_published_previous) (prefix='v=1;mod=3.8.0;format=3;role=')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_navigation_startup_candidate.py", line 343, in test_381_requires_current_bridge_identity_and_exact_published_previous
+    with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_381_requires_current_bridge_identity_and_exact_published_previous (tools.tests.test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_381_requires_current_bridge_identity_and_exact_published_previous) (prefix='v=1;mod=3.8.1;format=2;role=')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_navigation_startup_candidate.py", line 343, in test_381_requires_current_bridge_identity_and_exact_published_previous
+    with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=3, errors=1)

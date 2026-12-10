@@ -1,0 +1,96 @@
+{
+  "source_root": "natro380-review",
+  "production_sha256": {
+    "PrimaryTurnObserver": "157eb185670da73b633c968ca07693441ff98100abd3a04ee723b6328549b301",
+    "PrimaryTurnSample": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "StockTurnPixelMatcher": "9971ebfbdfd6a1250c842c6331e2747e80cc1ac222e3764bccc2fc6f45ec2c20",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "StockTurnTextures": "634d32884808b97e3375408cbc50cc452364fea15869a925966e90c06b09c80d",
+    "StockManeuverCommands": "2186f92cee0710c696fb665eba8d77a85ea19a9cd3b44237b8ed1a069f54bc8f",
+    "ManeuverDestinationVisibility": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09"
+  },
+  "runner_sha256": "0b9cb0b9e656aa748e07dd60db4aaa17af2d6bc4bd1d7cf852edacfad135ef24",
+  "cases": [
+    {
+      "case": "shrink",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" org.json.JSONException: A JSONObject text must begin with '{' at 0 [character 1 line 1]\n\tat org.json.JSONTokener.syntaxError(JSONTokener.java:503)\n\tat org.json.JSONObject.<init>(JSONObject.java:213)\n\tat org.json.JSONObject.<init>(JSONObject.java:430)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.distance(TurnCardIntegrationReplay.java:59)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:254)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "shrink_anchor",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" org.json.JSONException: A JSONObject text must begin with '{' at 0 [character 1 line 1]\n\tat org.json.JSONTokener.syntaxError(JSONTokener.java:503)\n\tat org.json.JSONObject.<init>(JSONObject.java:213)\n\tat org.json.JSONObject.<init>(JSONObject.java:430)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.distance(TurnCardIntegrationReplay.java:59)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:254)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "expand_covered",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" org.json.JSONException: A JSONObject text must begin with '{' at 0 [character 1 line 1]\n\tat org.json.JSONTokener.syntaxError(JSONTokener.java:503)\n\tat org.json.JSONObject.<init>(JSONObject.java:213)\n\tat org.json.JSONObject.<init>(JSONObject.java:430)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.distance(TurnCardIntegrationReplay.java:59)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:254)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "edge_exact",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" org.json.JSONException: A JSONObject text must begin with '{' at 0 [character 1 line 1]\n\tat org.json.JSONTokener.syntaxError(JSONTokener.java:503)\n\tat org.json.JSONObject.<init>(JSONObject.java:213)\n\tat org.json.JSONObject.<init>(JSONObject.java:430)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.distance(TurnCardIntegrationReplay.java:59)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:254)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "edge_one_out",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "newly_eligible_competitor",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "clipped_competitor",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "new_owner",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "arrow_aba",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "route_epoch",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: unknown coverage, new owner, ABA, route or late revision must remain unproved: route_epoch\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:243)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "expired",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "later_tile_geometry",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "old_pixels",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" org.json.JSONException: A JSONObject text must begin with '{' at 0 [character 1 line 1]\n\tat org.json.JSONTokener.syntaxError(JSONTokener.java:503)\n\tat org.json.JSONObject.<init>(JSONObject.java:213)\n\tat org.json.JSONObject.<init>(JSONObject.java:430)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.distance(TurnCardIntegrationReplay.java:59)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:254)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    }
+  ],
+  "passed": 7,
+  "total": 13,
+  "scope": "Synthetic native/Android, production chain. Not FIELD pixel replay."
+}

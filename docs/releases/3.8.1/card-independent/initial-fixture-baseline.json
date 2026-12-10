@@ -1,0 +1,96 @@
+{
+  "source_root": "native381-research/baseline380",
+  "production_sha256": {
+    "PrimaryTurnObserver": "f3d3af2a846ce0921312bb7a6e4cf54b149a1164080a486de1892140f8fe610a",
+    "PrimaryTurnSample": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "StockTurnPixelMatcher": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "StockTurnTextures": "634d32884808b97e3375408cbc50cc452364fea15869a925966e90c06b09c80d",
+    "StockManeuverCommands": "2186f92cee0710c696fb665eba8d77a85ea19a9cd3b44237b8ed1a069f54bc8f",
+    "ManeuverDestinationVisibility": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09"
+  },
+  "runner_sha256": "0b9cb0b9e656aa748e07dd60db4aaa17af2d6bc4bd1d7cf852edacfad135ef24",
+  "cases": [
+    {
+      "case": "shrink",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: shrink\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:247)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": "[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/29 because it is locked by another process (errno = 11)\n"
+    },
+    {
+      "case": "shrink_anchor",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: shrink_anchor\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:247)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "expand_covered",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: expand_covered\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:247)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "edge_exact",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: edge_exact\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:247)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "edge_one_out",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/111 because it is locked by another process (errno = 11)\n"
+    },
+    {
+      "case": "newly_eligible_competitor",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/131 because it is locked by another process (errno = 11)\n"
+    },
+    {
+      "case": "clipped_competitor",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "new_owner",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "arrow_aba",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "route_epoch",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: unknown coverage, new owner, ABA, route or late revision must remain unproved: route_epoch\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:243)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "expired",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "case": "later_tile_geometry",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: fixture needs two separate original crops\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:233)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    },
+    {
+      "case": "old_pixels",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: old_pixels\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:247)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:256)\n",
+      "stdout": ""
+    }
+  ],
+  "passed": 6,
+  "total": 13,
+  "scope": "Synthetic native/Android, production chain. Not FIELD pixel replay."
+}

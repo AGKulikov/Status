@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "7199a0a1a3a889a505401f0c51a5a833359a53f80283d777d0ef86ede1d0f667",
+  "ledger_sha256": "ee533b818f301b0e1f0ea3f7f16af61253e6f2114db4155c00ccef602a6fe3b8",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5418,9 +5418,19 @@
     {
       "key": "S357",
       "start": 8838,
-      "end": 8866,
+      "end": 8868,
       "level": 2,
       "title": "10.12.2026 — USER «Дорабатывай»: кандидат3.8.1 после FIELD380",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S358",
+      "start": 8869,
+      "end": 8924,
+      "level": 2,
+      "title": "10.12.2026 — 3.8.1 SOURCE checkpoint: geometry callback и bounded journal",
       "parents": [
         "S000"
       ]

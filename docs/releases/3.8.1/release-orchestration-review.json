@@ -1,0 +1,80 @@
+{
+  "version": "3.8.1",
+  "scope": "Release identities/tooling and explicit defaults compatibility only; source/local checks are separate from full CI/APK/publication/FIELD.",
+  "baseSource": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "prerecordCommit": "2728eb7b586b162b5a57235f9b822f020b37c129",
+  "previousReviewedPublisher": "15141e756bed0ab17a6a7f9ec316caaa5a455bdf",
+  "natroVersionCode": 208021414,
+  "navigatorVersionCode": 739564658,
+  "previousNatroSha256": "7becadc62b8b2a45db99d82b87ba6de3bb7c1296a615a10fbe42d07e8810c436",
+  "previousNavigatorSha256": "91dd3294d58b3a90c9f87bd6a6a0f1b7032029495e22ccee27db8af669202da1",
+  "packagingBaseline358Unchanged": true,
+  "music8Unchanged": true,
+  "helper71Unchanged": true,
+  "preparationChecks": {
+    "navigationStartupCandidateAndVersionTests": {
+      "tests": 35,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "receipt": "release-python-tests.txt"
+    },
+    "releaseSummaryMutations": {
+      "validPairAccepted": true,
+      "invalidEvidenceRejected": 29,
+      "invalidSummaryRejected": 6,
+      "receipt": "release-summary-tests.txt"
+    },
+    "publicSourceVerificationHelper": {
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "receipt": "release-source-helper-tests.txt"
+    },
+    "backupInventoryUnitAndActualArchiveCore": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "receipt": "release-backup-tests.txt"
+    },
+    "templateNormalizedComparison": "orchestration-normalized-comparison.json",
+    "previousPublisherConnectorBlobComparison": "previous-publisher-template-verification.json",
+    "identityAndSyntax": "release-identity-syntax.json",
+    "migration": "migration-verification.json"
+  },
+  "baselineEvidence": {
+    "identity": {
+      "receipt": "release-identity-baseline-red.txt",
+      "tests": 1,
+      "negativeSubcaseFailures": 3,
+      "unreviewedReleaseErrors": 1,
+      "expected": true
+    },
+    "migration": "migration-baseline-red.json"
+  },
+  "historicalFixtureAdjustment": {
+    "file": "tools/tests/test_navigation_startup_candidate.py",
+    "change": "Only unsupported future negative input3.8.1 becomes3.8.2; original historical provenance assertions retained. Separate381 positive/negative identity case added.",
+    "reason": "3.8.1 is now an explicitly reviewed release; old expected rejection of future381 would no longer be correct."
+  },
+  "storageReview": {
+    "owner": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+    "previousSha256": "e769ccda43a0db1645b625b70409aa69fb36ad6994bffdfaf0bfb5bcd8bd2d82",
+    "reviewedSha256": "baddbbc348ed221a986aeaf6f4fce914bb4b01fa5a134ea3df66ea1d6947cbb4",
+    "scope": "Only compatibility ceiling413→414 and comments. Validate precedes materialize; historical Android tests byte-identical, new79sources335..413/same414/reject334,415/schema/no-mutation actual-body portable replay baselineRED/currentGREEN. No new settings/defaults/schema/roots/adapters.",
+    "inventoryFingerprintsUpdated": false,
+    "inventoryStatus": "OPEN: coordinated root owner review/fingerprint update; static check currently detects migration plus two diagnostic owners."
+  },
+  "gates": {
+    "SOURCE": "Implemented in working tree, exact published source freeze pending root",
+    "LOCAL_TEST": "Scoped checks PASS; portable/mutation evidence does not substitute full CI",
+    "TEST_CI": "OPEN",
+    "APK": "OPEN",
+    "PUBLISH": "OPEN",
+    "FIELD": "OPEN; prior negative380 preserved",
+    "storageInventory": "OPEN pending coordinated root fingerprint review"
+  },
+  "limits": "No workflow, signing, publishing or device action performed by preparation. No fixed full-CI test count; fresh actual evidence required. Stable signer and all verification predicates unchanged. Physical restore/powerloss/card/ANCS independent."
+}

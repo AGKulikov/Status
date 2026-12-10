@@ -65,10 +65,11 @@ public final class DiagnosticBundle {
             add(zip, channels, "README.txt", "Natro diagnostic bundle\n"
                     + "journal*.log: wall_ms, elapsed_ms, level, component, message separated by TAB; escaped \\n inside messages.\n"
                     + "Correlate process session + trace/root/parent; do not compare uptime across reboots.\n"
+                    + "journal-receipts counts three allowlisted routine broadcast receipt envelopes, not equal payloads; first receipt stays, repeat_count excludes it. First/last repeat clocks describe the event window, not the later flush. Pending RAM counts flush on export; process loss can lose an unfinished window.\n"
                     + "incidents*.log retain state/thread snapshots separately from routine rotation.\n"
                     + "phone-incidents.txt retains the last three ANCS failure snapshots with up to 128 preceding redacted lines, even without full debug.\n"
                     + "phone-startup.txt independently retains four process starts: first 64, last 128 and reserved 64 startup milestones within 120 seconds, at most 768 characters per record; seven timed checkpoints plus one first READY flush.\n"
-                    + "operations*.log retain bounded startup, HUD/LCA, TSR, Navigator and ANCS lifecycle evidence; debug must be enabled.\n"
+                    + "operations*.log retain bounded startup, HUD/LCA, TSR, Navigator, ANCS and external-process lifecycle evidence; debug must be enabled.\n"
                     + "manifest.json lists permissions, writer losses, limits, missing channels and SHA-256.\n"
                     + "Snapshots are not atomic between processes; absent events are not proof of no event.\n"
                     + "Shell/API acknowledgement does not prove physical effect; old/missing samples are unknown.\n");

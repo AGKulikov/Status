@@ -1,0 +1,155 @@
+{
+  "source_root": ".",
+  "source_revision": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "production_sha256": {
+    "PrimaryTurnObserver": "f3d3af2a846ce0921312bb7a6e4cf54b149a1164080a486de1892140f8fe610a",
+    "PrimaryTurnSample": "e8973acff8e918304a0fb9e10c15c58b790f6ead416ea0a5879d7093a84d2e26",
+    "StockTurnPixelMatcher": "29fef7d00357ff594b4c2cbdb1b9183510f9bd2c2c16252d051ab877aa91c0f9",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "StockTurnTextures": "634d32884808b97e3375408cbc50cc452364fea15869a925966e90c06b09c80d",
+    "StockManeuverCommands": "2186f92cee0710c696fb665eba8d77a85ea19a9cd3b44237b8ed1a069f54bc8f",
+    "ManeuverDestinationVisibility": "1835695bade89aac4ed21ce4f14cada90a26cdad2eebaff02af9f84df2f1af09"
+  },
+  "source_unchanged_during_run": true,
+  "fixture_sha256": {
+    "android/os/SystemClock.java": "f494734a92184ea44137f9caed206140aca36647bccd44734acf6b6cd17535a2",
+    "android/os/Looper.java": "a16914791e6b7423e9de9a29ac646a766e79e7a3f38d666e405e37d6e2901127",
+    "android/content/res/Resources.java": "d9f0ebfb5c6a4c8ce3421c372edf5e164e944b19de4f237ac44210d2e412d0e6",
+    "android/content/Context.java": "ae20d8bd497a345dd56d6d485019059b5c97e956d6c32f98e3a58b906c18c44e",
+    "android/view/ViewParent.java": "eaf405e64589911e0366907fafcd0af3e289b20c1b461ab72b335d356c49f4ef",
+    "android/view/View.java": "b5679707211b77a1e8c0f3cd1d0daf6625286086a98d5660964c68e980474ae4",
+    "android/view/ViewGroup.java": "1c2d00441aaf3fb8ef474ddb9df67abc1525e972a2a404145906bd78d284d01e",
+    "android/widget/TextView.java": "d84a6a31eaf8599838ad977c127723b088431c4b2d93ddf00a3ae5f5abc9d33e",
+    "android/view/Window.java": "954979189bc80aceb7f48cba69f1f477d6a6f436a06dab45009f308dd06fab73",
+    "android/app/Activity.java": "5fa6e65e9bc3aa5e56d771097543fce6531a14cf03102900be31003f5c3888cb",
+    "ru/yandex/yandexnavi/ui/guidance/maneuver/ContextManeuverView.java": "f1773462071ebbedec5b07cde598bf5afaad3b2d5b31c0f7b31c9ad62f974699",
+    "ru/natro/navigation/CommandsReplay.java": "8b5a2c13e35acc6e73e57675ab8bd35ef01b84e046142e2dc52cbff5cf5540df",
+    "android/graphics/Bitmap.java": "cca0feb4416368967aee99d49a4494b7adcc7be6129fed324b17a35052743951",
+    "com/yandex/runtime/image/ImageProvider.java": "910ac28551e4a9ab183ea23a18f5728e77ed5049b491dac3d4cde08b22226522",
+    "com/yandex/mapkit/ScreenPoint.java": "b54b4e92bdab5b7ce65f4ba6790298574271e5b0ac427f2820aff37a7738f2fc",
+    "com/yandex/navikit/resources/ResourceId.java": "0d1c6c512ba658b0299a99e149ec66cf59c9a3aea597a00e8b45af13322404fc",
+    "com/yandex/navikit/ui/guidance/context/Turn.java": "73d889fdb7b22d52c6c243a05e4cc15935302089d6a2a3af0b8c86b94cc0b669",
+    "com/yandex/navikit/ui/balloons/BalloonFactory.java": "885683f1269bcee9cc357896d0b9101c042cc3f91d52e9b237fd44db7ef9eb85",
+    "ru/yandex/yandexnavi/ui/guidance/context/ManeuverBalloonViewImpl.java": "32e0447ed075be6d6ecf38f84e29d55014ef279dc3498539fc24177147ec1cef",
+    "ru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl.java": "13f68c48ccaeeda571e54dc937bf54f65a9c94f929275984439db4165c5be1f1",
+    "ru/natro/navigation/NavigatorStatePublisher.java": "14eb08969a2aa0864ff3d523bf5b063d4497e7f7ae1bb9e420257f7030730d9a",
+    "ru/natro/navigation/CombinedLaneArtwork.java": "2e3b90eee91a9a5f8357c98a858ad9d9db1c41c4d941528d1188a5fda22ba0a0",
+    "android/os/Handler.java": "ecb5acceffaa6d84030ddf08511f8286314b8a2087b4e8aeff5a8d029285344b",
+    "android/graphics/PointF.java": "d12c942cf8960239662a9b077e73fca90ea6a06950af976acd69e43db9029d04",
+    "android/graphics/Rect.java": "27b44000b6145d0c7f2d4daaf1afeea26a37bb3d9be82e45d0f94236fd61d887",
+    "android/graphics/Matrix.java": "3934ee9d7b312874928459092ad9d8b5eea62dfb1d8442dd423fedd77bcce1dc",
+    "android/graphics/SurfaceTexture.java": "c57bb1d2a63419d36d12e1d3e5c3e3f6a39afd9ae460e88f7149c4f6cc19871e",
+    "android/content/ContextWrapper.java": "58fc976abf241d6a512069aaa6324cf57e19f66653babf3a102a647041efc1e4",
+    "android/view/WindowManager.java": "70fa04cfb8ef53accbb78d76593ffa836785e1907a4cbd90d31911d4f554d783",
+    "android/view/Surface.java": "5f5327ad5b69ac8bed0af66b949143085a87c80fe5f4b0f018cd577db74ddb27",
+    "android/view/SurfaceHolder.java": "45ab1c2f7f4da4633cadb64396dda4a2d2a0226276c60e257809c1c16baed473",
+    "android/view/SurfaceView.java": "747796d5fef6e99f54c555dd07c5be1c9364cc8aed863b94d2a96c24365baca0",
+    "android/view/TextureView.java": "c2bebbad08ee2bb6b670ac674cd72037bfe1d7a7365315c80a8c2b6bc9533d99",
+    "com/yandex/runtime/view/PlatformGLSurfaceView.java": "02bb5609069dd8647e18aeaf098cde022c9ea5568bfeac5103ffc6c513e145e1",
+    "com/yandex/runtime/view/PlatformGLSurfaceViewBelowApi34Workaround.java": "7ffbe1d9b62d23338bb3497f2fd25cad0c9109d7e3f9c8994d4e4a96de90776e",
+    "com/yandex/runtime/view/PlatformVulkanSurfaceView.java": "0070539507b7ef8ee8c1461c4994fdfc4a8cfdb0da029693dc2f927742013025",
+    "com/yandex/runtime/view/PlatformGLTextureView.java": "090a9a73489c9be73bcb12916283cb0b1b270f3bcafa3c44e833ffad4c55cc7c",
+    "android/view/PixelCopy.java": "82f97e5157f418ccba4822644ed19bdf9ffc41146a3e450fd2b1b2dd2263b79c",
+    "android/util/Log.java": "30270ca207a09008fcc748dab6e3c17b3c4ad8f65936b42d6b20b4fbde73101a",
+    "ru/natro/navigation/NavigationBridgeClient.java": "1049ace142470427b9dd4ecfd2debd6223906d88e3a76425b6cd6c392272cb18",
+    "com/yandex/mapkit/geometry/Point.java": "0594e5e0821d156b1d33ce3ec625b0e425e42caabb15afa474c1b89c53e1b07b",
+    "ru/natro/navigation/TurnCardIntegrationReplay.java": "02b2623979672c2d42a7fc03f94dbbcd563235667ee8b653f857f62b46f8844c"
+  },
+  "runner_sha256": "cd9421c437806d43a51f8567bd008d4708ac427dc10fd9eedfcca2ef0406170b",
+  "cases": [
+    {
+      "case": "shrink",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: shrink\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:270)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:279)\n",
+      "stdout": "GEOMETRY_WORK case=shrink used=19663 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.233048
+    },
+    {
+      "case": "shrink_anchor",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: shrink_anchor\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:270)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:279)\n",
+      "stdout": "GEOMETRY_WORK case=shrink_anchor used=18455 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.203959
+    },
+    {
+      "case": "expand_covered",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: expand_covered\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:270)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:279)\n",
+      "stdout": "GEOMETRY_WORK case=expand_covered used=41375 trials=3 stopped=false\n",
+      "executor_elapsed_seconds": 0.197593
+    },
+    {
+      "case": "edge_exact",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: edge_exact\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:270)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:279)\n",
+      "stdout": "GEOMETRY_WORK case=edge_exact used=19663 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.192083
+    },
+    {
+      "case": "edge_one_out",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "GEOMETRY_WORK case=edge_one_out used=19763 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.18642
+    },
+    {
+      "case": "newly_eligible_competitor",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "GEOMETRY_WORK case=newly_eligible_competitor used=19663 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.209111
+    },
+    {
+      "case": "clipped_competitor",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "GEOMETRY_WORK case=clipped_competitor used=19663 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.22745
+    },
+    {
+      "case": "new_owner",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "GEOMETRY_WORK case=new_owner used=19663 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.217983
+    },
+    {
+      "case": "arrow_aba",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "GEOMETRY_WORK case=arrow_aba used=19663 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.21857
+    },
+    {
+      "case": "route_epoch",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "",
+      "executor_elapsed_seconds": 0.120297
+    },
+    {
+      "case": "expired",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "GEOMETRY_WORK case=expired used=6384 trials=2 stopped=true\n",
+      "executor_elapsed_seconds": 0.173735
+    },
+    {
+      "case": "later_tile_geometry",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "later_tile_geometry: stopped before second crop\n",
+      "executor_elapsed_seconds": 2.126447
+    },
+    {
+      "case": "old_pixels",
+      "exit_code": 1,
+      "stderr": "Exception in thread \"main\" java.lang.AssertionError: exact fresh native pixels must acquire current turn proof: old_pixels\n\tat ru.natro.navigation.TurnCardIntegrationReplay.check(TurnCardIntegrationReplay.java:20)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.independentGeometry(TurnCardIntegrationReplay.java:270)\n\tat ru.natro.navigation.TurnCardIntegrationReplay.main(TurnCardIntegrationReplay.java:279)\n",
+      "stdout": "GEOMETRY_WORK case=old_pixels used=21306 trials=2 stopped=false\n",
+      "executor_elapsed_seconds": 0.182638
+    }
+  ],
+  "passed": 8,
+  "total": 13,
+  "scope": "Synthetic native/Android, frozen production chain. Not FIELD pixel replay; executor elapsed includes JVM and fixture startup, not KX11 performance."
+}

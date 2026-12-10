@@ -1,0 +1,164 @@
+{
+  "scope": "Independent read-only native geometry review before381; own summaries, no foreign code",
+  "apk": {
+    "filename": "Navigator-30.3.0-Natro-3.8.0-signed.apk",
+    "sha256": "91dd3294d58b3a90c9f87bd6a6a0f1b7032029495e22ccee27db8af669202da1",
+    "bytes": 156477034
+  },
+  "dex_sha256": {
+    "classes8.dex": "afb6338af1600dd67a7a56ca638b74f6dd7de59ff5517c6f7f4ae76204f0e798",
+    "classes13.dex": "5c73add5bfd864b4357b9328099f4cae23ebcd134ebbadc7e7ebb5b6611bc46f"
+  },
+  "selected_methods": [
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonFactoryImpl;",
+      "name": "createLaneAndManeuverBalloonView",
+      "signature": "(Z)Lcom/yandex/navikit/ui/guidance/context/LaneAndManeuverBalloonView;",
+      "access": 1,
+      "code_sha256": "1272408a2b6e40b335bdf2e59988e4d11e5c0508231fc3aaea3b183f992ef0de",
+      "code_offset": 8538148
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonTextureImpl;",
+      "name": "create",
+      "signature": "()Lcom/yandex/runtime/image/ImageProvider;",
+      "access": 1,
+      "code_sha256": "858a8a4ec4dc31c7bc51a71121cfb04066fddac8fef8174ca724dfd722d5eb73",
+      "code_offset": 8542252
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonTextureImpl;",
+      "name": "getAnchor",
+      "signature": "()Lcom/yandex/mapkit/ScreenPoint;",
+      "access": 1,
+      "code_sha256": "81ae9ebf5577c94f97f4d6ca58eb82ca250ce1a2081cc402750398ba8153011c",
+      "code_offset": 8542616
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonTextureImpl;",
+      "name": "getBalloonSize",
+      "signature": "(Lcom/yandex/navikit/ui/balloons/LegPlacement;)Landroid/graphics/PointF;",
+      "access": 1,
+      "code_sha256": "cd973757abe01e387ddf10e81015b85c8311c18ee08c72d70606dd046e5293fb",
+      "code_offset": 8542776
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonView;",
+      "name": "createTexture",
+      "signature": "()Lcom/yandex/runtime/image/ImageProvider;",
+      "access": 1,
+      "code_sha256": "3dde3b6a0ccd2d4ffefcda7c27a1e4118a83945dd0f4ed5973475fd7e83d3cab",
+      "code_offset": 8543884
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonView;",
+      "name": "getAnchor",
+      "signature": "()Lcom/yandex/mapkit/ScreenPoint;",
+      "access": 17,
+      "code_sha256": "c84c833c6ce298dc19c1d410f16652b3a430718ff252bf21fede933b5831dd88",
+      "code_offset": 8543920
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/balloons/BalloonView;",
+      "name": "getSize",
+      "signature": "(Lcom/yandex/navikit/ui/balloons/LegPlacement;)Lcom/yandex/mapkit/ScreenPoint;",
+      "access": 17,
+      "code_sha256": "a664399f41c7006d1b71b80bf648864803e74b4e600893c30ced502629d80709",
+      "code_offset": 8544076
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "<init>",
+      "signature": "(Landroid/content/Context;FLjava/lang/Integer;ZZ)V",
+      "access": 65537,
+      "code_sha256": "58442d151d652387b5974d76d9e40ba88d21a7bd6320e0cc6d0e7191d894c665",
+      "code_offset": 8556628
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "<init>",
+      "signature": "(Landroid/content/Context;FLjava/lang/Integer;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V",
+      "access": 69633,
+      "code_sha256": "a8ebd87f8b117f14c2fa42e1eddaf81b901981da3775ded7bbde8f4fc9f3c6ea",
+      "code_offset": 8556864
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "createTexture",
+      "signature": "()Lcom/yandex/runtime/image/ImageProvider;",
+      "access": 1,
+      "code_sha256": "c0e64853685d996567dc564111383b91f8f39ec149b733cd9ae07d8dcb3259ec",
+      "code_offset": 8558644
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "getAnchor",
+      "signature": "()Lcom/yandex/mapkit/ScreenPoint;",
+      "access": 1,
+      "code_sha256": "c6c8a28060478f3b10a6403e2aab9187fc98fd63b36e640720c813fa4877af5c",
+      "code_offset": 8558716
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "getContainer",
+      "signature": "()Lru/yandex/yandexnavi/ui/guidance/context/JointBalloonContainer;",
+      "access": 17,
+      "code_sha256": "07472bcf1e24a6137e9557a94d381cd1a95ed684c311f0bf5d48c51be7c3bd19",
+      "code_offset": 8558752
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "getSize",
+      "signature": "(Lcom/yandex/navikit/ui/balloons/LegPlacement;)Lcom/yandex/mapkit/ScreenPoint;",
+      "access": 1,
+      "code_sha256": "7ee9f938d087d98ed5f32778ef0ec89e87da3e965513910c25eb881482b76030",
+      "code_offset": 8558792
+    },
+    {
+      "dex": "classes8.dex",
+      "class": "Lru/yandex/yandexnavi/ui/guidance/context/LaneAndManeuverBalloonViewImpl;",
+      "name": "setLegPlacement",
+      "signature": "(Lcom/yandex/navikit/ui/balloons/LegPlacement;)V",
+      "access": 1,
+      "code_sha256": "7e6541d7a97b3bdd7db44fc312215982009f2fefe084f37afd2ee97984eacfdf",
+      "code_offset": 8559108
+    }
+  ],
+  "observations": [
+    "BalloonTextureImpl.getAnchor normalizes body anchor relative to the complete texture envelope; create uses that same envelope for bitmap allocation and scaled Canvas. No body/texture anchor mix-up is established in current Trial placement.",
+    "getSize(leg) is the native layout size method. It is not a replacement for the observed bitmap dimensions when matching actual native pixels.",
+    "Combined createTexture, getAnchor and getSize delegate to the same currently selected JointBalloonContainer; setLegPlacement updates every container before updating selected layout/visibility.",
+    "BalloonFactoryImpl.createLaneAndManeuverBalloonView(boolean) passes the boolean as fakeManeuverAsLanesOnPolyline. It is not a current-versus-next maneuver identity parameter.",
+    "Actual ManeuverBalloonView and LaneAndManeuverBalloonView interfaces have no route/maneuver identity, route point or owner-to-current mapping getter. Data setters, accent, anchor and size alone cannot authorize current identity.",
+    "Official MapWindow documentation describes width/height and screen coordinates in physical pixels relative to map top-left. Current source additionally requires identical MapWindow/native surface dimensions before PixelCopy; a generic dp/px repair is unsupported."
+  ],
+  "limits": [
+    "The inspected Java methods do not establish final C++ placement/scale or physical pixels in the three FIELD380 gaps.",
+    "Full bounds, pattern preparation and projection remain possible contributors until a causal replay or new field telemetry distinguishes them.",
+    "Absence of identity in the inspected public interfaces is not an exhaustive proof that no private native route association exists.",
+    "Early chat inference callback_trials=0 meant no geometry rejection was corrected: it only means no appended trials. J2987/3059/3343 window counters show geometry rejection2/1/1; not proof of sole28s cause."
+  ],
+  "official_reference": {
+    "url": "https://yandex.com/maps-api/docs/mapkit/com/yandex/mapkit/map/MapWindow.html",
+    "checked_date": "2026-12-10",
+    "sections": [
+      "width",
+      "height",
+      "worldToScreen",
+      "screenToWorld"
+    ]
+  }
+}

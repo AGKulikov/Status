@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "scope": "Independent source review and scoped synthetic JVM evidence for journal retention, Sprut origin and complete CARD message preservation",
+  "overall": "PASS_SCOPED",
+  "production": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/RoutineReceiptAggregation.java",
+      "sha256": "c82f2efa43f2a43a83a6f524dc7e2822c6f360eb4f715d5f932f981b141c121b"
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java",
+      "sha256": "c497a191f14b39a39f71f9fbc5bde3cb89466b4f95e0e886cdacfdcf3d12faa0"
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java",
+      "sha256": "35263aa05dd00d638a9128e9af2e989e610f27451159114f53b5e6662a25e8a3"
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/sprut/SprutStartupTrace.java",
+      "sha256": "1badef6bd6b5c13b17dd9b14f7a7781a0bc641361c56bb39e739cfc05b20ef6d"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "docs/releases/3.8.1/journal-independent/README.md",
+      "sha256": "b901821c1c0a6d81e99492862682f000da607ea89db0d437484515311b5fe635"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/extra-review.json",
+      "sha256": "785ca9aaadf4bb3dd0e0ff0106acde5cdebab50c3b4c9a7a5d510b210be9736b"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/journal-line-review.json",
+      "sha256": "164fc2d6f8d8ca8a10573bec4e3096ba796a4df7def7ce21ae071c62a8d7d873"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/journal-repeat.txt",
+      "sha256": "b56704b94c908febcdc81d77353f16f31620143e81fd56416d1e442f0b4e4a9d"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/junit-review.json",
+      "sha256": "075a1c4deddf4ed6defd67d206f9eaf21cfae7279f122b5c469ebce0db910897"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/reproduce_extra_checks.py",
+      "sha256": "ffdbacf7fec049886677cd4e4794a136ca30d3055bf775a5e59b5061d4058554"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/reproduce_journal_line.py",
+      "sha256": "17ec07dfab06f17682091451d26eb2e18b57ffbf4f1b0e2045d37cd889e5986e"
+    },
+    {
+      "path": "docs/releases/3.8.1/journal-independent/review.md",
+      "sha256": "444440462d53872d2eceb95e6d59c7094b2d25b68a677b2e1af4bd102c4b896e"
+    }
+  ],
+  "input": {
+    "path": "docs/releases/3.8.1/card-callback/candidate-green.json",
+    "sha256": "d37d6a60f61286af2956f93753c0e7742a5c3da2878682f067995f97e551d974",
+    "messageSha256": "284ddf9a28853654c40b3e5e13d4dffbbd42439c444375a4bb02a2ab3d78f4db",
+    "characters": 1471,
+    "synthetic": true
+  },
+  "junitDependencies": [
+    {
+      "name": "junit-4.13.2.jar",
+      "sha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"
+    },
+    {
+      "name": "hamcrest-core-1.3.jar",
+      "sha256": "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9"
+    }
+  ],
+  "preservation": {
+    "originalReceiptBytesUnchanged": true,
+    "embeddedJavaScenarioBodiesUnchanged": true,
+    "portableHarnessPythonSyntax": "PASS",
+    "alreadyPassingScenariosRerunForRelocation": false
+  },
+  "limits": [
+    "Scoped execution counts are not additive to full CI.",
+    "Android platform seams stubbed in portable runners; actual journal and file IO execute.",
+    "No actual Binder execution, Android ZIP execution, signed APK or FIELD proof from this review.",
+    "No production or test files changed by this independent review; new documentation harnesses only.",
+    "Storage inventory closure is a separate coordinated root review receipt."
+  ]
+}

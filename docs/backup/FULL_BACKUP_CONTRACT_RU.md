@@ -1653,3 +1653,23 @@ Inventory unit6 и actual archive/restore-interruption core1 проверяют�
 результаты записаны в review. Static 101 owners не доказывает runtime полноту.
 Полный Android CI, physical archive/restore и power-loss на KX11 остаются
 отдельными gates; локальный portable replay их не закрывает.
+
+
+### 10.12.2026 — кандидат 3.8.1: совместимость defaults и агрегирование receipt
+
+Root пересмотрел final diff трёх существующих owners от a2c9d26.
+BackupDefaultsMigration расширяет только ceiling413→414: отдельное фактическое
+тело теста проверило79версий335…413, same414, reject334/415/schema и отсутствие
+мутации, historical tests сохранены. Форматы, effective defaults и adapters прежние.
+DiagnosticJournal агрегирует только три точных INFO broadcast receipt envelopes
+в3RAM slots/30с с немедленной первой записью и first/last/count. Payload equality
+не утверждается; остальные causal/transition/error записи остаются. Export flush,
+clear/disable fences и счётчики потерь проверены; незавершённое RAM окно может
+потеряться при process death и не является восстанавливаемым состоянием.
+System-process добавлен в прежний operations канал. DiagnosticBundle меняет
+лишь описание этих данных; roots, byte limits, redaction, ZIP и restore прежние.
+RoutineReceiptAggregation не владеет файлами или preferences. Новых keys/defaults/
+schemas/roots/adapters нет. После этого review изменены ровно3fingerprints,
+98прочих owners и все политики сохранены. [Review и hashes](2026-12-10-storage-review-381.json).
+Scoped production journal/export/rotation и archive-core проверки не закрывают
+физический backup/restore/powerloss наKX11; эти gates остаются OPEN.

@@ -1,0 +1,25 @@
+{
+  "exitCode": 0,
+  "stdout": "JUnit version 4.13.2\n.......\nTime: 0.038\n\nOK (7 tests)\n\n",
+  "stderr": "",
+  "pass": true,
+  "scope": "Actual seven JVM JUnit methods; not Android ZIP tests/full CI",
+  "sources": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/diagnostics/RoutineReceiptAggregation.java",
+      "sha256": "c82f2efa43f2a43a83a6f524dc7e2822c6f360eb4f715d5f932f981b141c121b"
+    },
+    {
+      "path": "app/src/main/java/dezz/status/widget/sprut/SprutStartupTrace.java",
+      "sha256": "1badef6bd6b5c13b17dd9b14f7a7781a0bc641361c56bb39e739cfc05b20ef6d"
+    },
+    {
+      "path": "app/src/test/java/dezz/status/widget/diagnostics/RoutineReceiptAggregationTest.java",
+      "sha256": "dee6ad6a39412c933872fef18bbabe5564cdda28f5d4caf4859daae49564f125"
+    },
+    {
+      "path": "app/src/test/java/dezz/status/widget/sprut/SprutStartupTraceTest.java",
+      "sha256": "32ed9f67f211b91f2c9d8e7da1a8ae1551fa8831e6d682dd5ae461ce93af0de7"
+    }
+  ]
+}

@@ -90,3 +90,89 @@ PASS и отрицательный FIELD380 сохраняются. Ни source 
 Новые findings/negative results записываются исполнителями до общего freeze.
 Scoped/repeated counts не складываются с fullCI; production/version/tooling
 владельцы отдельные, root выполняет публикацию и remote verification.
+
+
+## Сводный SOURCE checkpoint — 10.12.2026
+
+Prerecord опубликован до production edits: commit
+`2728eb7b586b162b5a57235f9b822f020b37c129`, tree
+`9b8a4b83e699c129a1f1bca9e190f53e08f10816`, remote проверен root.
+Последующие работы не расширяют FIELD acceptance и не вводят новых canonical IDs.
+[Протокол кандидата](../releases/3.8.1/README_RU.md),
+[матрица](../releases/3.8.1/acceptance-summary.md),
+[отдельные local receipts](../releases/3.8.1/local-verification.md).
+
+### Реализация и причинные границы
+
+- [CARD owner](2026-12-10-card-first-proof-381.md): воспроизведён blanket отказ
+  callback при изменении native размера/anchor внутри уже захваченной области.
+  Новый trial разрешён только при полном покрытии точного bitmap и motion/shift
+  footprint исходным crop. Полное множество eligible current/future turns,
+  старые конкуренты и UNKNOWN для uncovered rivals сохранены. Не меняются
+  1500 ms TTL, opacity/details/scaling, identity/owner/route/epoch/non-road ABA,
+  freshness, sampledAt и 64 trials/512 KiPixels/25,165,824 work/900 ms budgets.
+  Диагностика разделяет acquisition/pattern preparation/pixel match с прежним
+  bounded throttle. Native direct current identity не найдена; handoff по тексту
+  не добавлен. Семь geometry-unknown field samples не доказывают причину всех gaps.
+- [Journal owner](2026-12-10-journal-retention-381.md): три точных INFO receipt
+  семейства агрегируются за 30 s с first/repeat counts/firstlast times; causal,
+  остальные lifecycle и severity/transitions остаются. System-process защищён
+  в operations; clear/disable/export и quality/loss counters проверены. Три RAM
+  slots без timers/probes; process death может потерять незавершённое окно.
+  Actual replay FIELD380 input: 940317→609476 bytes (−35,184%), все 1778 receipts
+  учтены, все 1876 прочих records сохранены. Это не measured on-car381 объём и
+  не гарантия 30 min. Short `timing_origin=configuration` проходит прежний secret
+  filter, DNS/auth/retry/native Music/PLAY policy прежние.
+- [Release owner](2026-12-10-release-preparation-381.md): пара 414/658, previous380
+  отдельно от packaging358, 16 новых inactive templates с прежними predicates.
+  Backup explicit 79 версий 335…413→414, same414/reject334/415/schema/no mutation,
+  historical Android methods byte-identical. Settings/defaults/schema/roots не
+  меняются. ANCS/радио/Helper71/direct installer не меняются по этой диагностике.
+
+### Проверки и review на этом этапе
+
+CARD author 117 tests / 15 modules PASS, 0 failures/errors/skips; в этот счёт
+входят 5 новых author cases и 18 прежних structural cases. Новая independent
+geometry матрица отдельно: baseline 8 PASS / 5 expected RED → final 13 PASS.
+[Hashes/production-chain receipts](../releases/3.8.1/card-callback/README_RU.md)
+фиксируют Observer `157eb185670da73b633c968ca07693441ff98100abd3a04ee723b6328549b301`
+и Matcher `9971ebfbdfd6a1250c842c6331e2747e80cc1ac222e3764bccc2fc6f45ec2c20`.
+
+Journal baseline 3 FAIL → 16 actual-production/file/export tests PASS, отдельно
+7 JUnit PASS; [independent review](../releases/3.8.1/journal-independent/README.md)
+повторил 16 и 7, добавил 2 queue/ANCS retention scenarios и complete synthetic
+CARD line через actual writer/TXT-export (1471 символ). Повторы не складываются
+с author/fullCI; Binder runtime не исполнялся. Два новых actual Android ZIP cases
+добавлены, их исполнение остаётся gate полного CI.
+
+Release suites 35 version/tooling, 10 public-source helper, 7 backup unit/core
+PASS отдельно; valid pair принята, 29 bad evidence / 6 bad summaries отклонены.
+16 templates normalized/syntax/modes PASS; actual new migration body baseline
+RED→GREEN, предыдущие методы сохранены. Root проверил release-critical diff и
+pinned references. [Storage review](../backup/2026-12-10-storage-review-381.json):
+3 owners reviewed, 98 fingerprints/policies неизменны, inventory 101 PASS и root
+6 unit repeat PASS; actual archive core 1 PASS в owner suite. Fingerprints
+обновлены после смыслового review, не вместо него.
+
+[Независимый CARD bundle](../releases/3.8.1/card-independent/README.md) закреплён:
+13 cases PASS, 3 выбранных прежних scenarios × 10 measurements на каждой версии
+дали по 30 fresh / 0 retained и равные work/worker allocation counters; 2 cooperative
+cancellation PASS. Это не main/UI/KX11 performance и не hard 900 ms bound.
+Native API metadata / 14 method fingerprints сохранены без foreign code.
+
+Первый общий local Python запуск: 514 tests, 1 failure / 11 errors / 13 skips;
+root установил отсутствие javac/PATH, historical workflows link и JSON_JAR.
+Первичный stdout сохранён вне Git, причина кратко отражена в receipt. После
+восстановления окружения полный повтор без изменения assertions дал
+[618 PASS, 0 failures/errors/skips](../releases/3.8.1/local-python-suite.json).
+Первая environmental попытка не переименована в PASS или production defect.
+Это локальный полный Python набор, не полный Android/Python CI выпуска.
+
+Docs/requirements согласованы: build/check 24 modules / 449 canonical rows и full
+coverage PASS; diffcheck, Markdown links, JSON syntax, append-only ledger prefix
+PASS. Прежние release380 evidence не изменены. Component receipts/reviews и
+production hashes закреплены; root проверяет exact tree и публикует source.
+Runtime commit/tree ещё не назначены; полный CI/recount/APK/API28/install-over380/
+native/IPC/publication/updater/APK/source readback OPEN. FIELD380 continuity отрицательный,
+FIELD381/физические оба экрана/performance/30 min/update/notification/BT/restore
+OPEN. Root публикует проверенный source, затем выполняет оставшиеся gates.

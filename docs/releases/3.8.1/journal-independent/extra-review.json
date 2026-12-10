@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "cases": [
+    {
+      "case": "independentQueuePressure",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "independentAncsOperationRetention",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "limits": "Independent JVM execution of actual journal/queue/files; existing Android platform seams, not Robolectric or vehicle proof."
+}

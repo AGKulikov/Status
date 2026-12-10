@@ -1,0 +1,43 @@
+{
+  "base_commit": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "source_changes": "diagnostic-only",
+  "source_hashes": {
+    "app/src/main/java/dezz/status/widget/diagnostics/RoutineReceiptAggregation.java": "c82f2efa43f2a43a83a6f524dc7e2822c6f360eb4f715d5f932f981b141c121b",
+    "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": "c497a191f14b39a39f71f9fbc5bde3cb89466b4f95e0e886cdacfdcf3d12faa0",
+    "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticBundle.java": "35263aa05dd00d638a9128e9af2e989e610f27451159114f53b5e6662a25e8a3",
+    "app/src/main/java/dezz/status/widget/sprut/SprutStartupTrace.java": "1badef6bd6b5c13b17dd9b14f7a7781a0bc641361c56bb39e739cfc05b20ef6d",
+    "app/src/test/java/dezz/status/widget/diagnostics/RoutineReceiptAggregationTest.java": "dee6ad6a39412c933872fef18bbabe5564cdda28f5d4caf4859daae49564f125",
+    "app/src/test/java/dezz/status/widget/diagnostics/RoutineReceiptExportTest.java": "8a2b1e236b815467035e4c3b41aab30efb933b2a7493b7c2349f39af2c8ce2ca",
+    "app/src/test/java/dezz/status/widget/sprut/SprutStartupTraceTest.java": "32ed9f67f211b91f2c9d8e7da1a8ae1551fa8831e6d682dd5ae461ce93af0de7",
+    "app/src/test/java/dezz/status/widget/sprut/SprutEarlyTransportJournalTest.java": "238c3b130561837f50bab5b8703034432322bca2a8ba35f28d915fe500c40b94",
+    "tools/tests/test_journal_async.py": "f3aeeef8be5772415bbeb3b023a7efa1dfe67d3620380b9798ce42ead70ee682",
+    "tools/tests/test_journal_retention.py": "11c836db070c997b81ff1a3c1923d3124c6da5a9f8f74da834501878457153bf"
+  },
+  "portable_actual_journal_tests": {
+    "tests": 16,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "pure_actual_junit_tests": {
+    "tests": 7,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "baseline_red": {
+    "expected_failures": 3,
+    "scenarios": [
+      "Sprut harmless origin export",
+      "external process lifecycle retention after actual rotation",
+      "routine receipt volume"
+    ]
+  },
+  "android_zip_tests": "added; full Android CI pending, not counted locally",
+  "storage_owners": [
+    "DiagnosticJournal.java",
+    "DiagnosticBundle.java"
+  ],
+  "storage_review": "no new keys/defaults/schema/files/roots/adapters; existing archived diagnostics only; root final fingerprint review pending",
+  "limits": "original file budgets and all causal/ANCS histories unchanged; current FIELD380 negative CARD not closed"
+}

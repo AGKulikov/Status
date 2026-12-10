@@ -1,0 +1,21 @@
+test_clearDisableAndClockReset (tools.tests.test_journal_retention.JournalRetentionTest.test_clearDisableAndClockReset) ... ok
+test_fieldVolumePreservesAllOtherRecords (tools.tests.test_journal_retention.JournalRetentionTest.test_fieldVolumePreservesAllOtherRecords) ... ok
+test_firstLastPeriodAndExport (tools.tests.test_journal_retention.JournalRetentionTest.test_firstLastPeriodAndExport) ... ok
+test_producerDoesNotWaitForDiskAndCountsAreBounded (tools.tests.test_journal_retention.JournalRetentionTest.test_producerDoesNotWaitForDiskAndCountsAreBounded) ... ok
+test_sprutOriginAndSecretExport (tools.tests.test_journal_retention.JournalRetentionTest.test_sprutOriginAndSecretExport) ... ok
+test_systemProcessSurvivesActualRotation (tools.tests.test_journal_retention.JournalRetentionTest.test_systemProcessSurvivesActualRotation) ... ok
+test_unknownMetadataErrorsAndCausalPass (tools.tests.test_journal_retention.JournalRetentionTest.test_unknownMetadataErrorsAndCausalPass) ... ok
+test_clearAndDisableFenceQueuedWrites (tools.tests.test_journal_async.JournalAsyncTest.test_clearAndDisableFenceQueuedWrites) ... ok
+test_crashStillPersistsWhenDebugDisabled (tools.tests.test_journal_async.JournalAsyncTest.test_crashStillPersistsWhenDebugDisabled) ... ok
+test_failedBoundedRepairDoesNotAppendIntoUnknownTail (tools.tests.test_journal_async.JournalAsyncTest.test_failedBoundedRepairDoesNotAppendIntoUnknownTail) ... ok
+test_joinedLegacyHeadersAreSkippedAndCountedByReader (tools.tests.test_journal_async.JournalAsyncTest.test_joinedLegacyHeadersAreSkippedAndCountedByReader) ... ok
+test_normalProducersNeverWaitForDisk (tools.tests.test_journal_async.JournalAsyncTest.test_normalProducersNeverWaitForDisk) ... ok
+test_operationHistorySurvivesNoiseAndRespectsClear (tools.tests.test_journal_async.JournalAsyncTest.test_operationHistorySurvivesNoiseAndRespectsClear) ... ok
+test_orderAndPrivacySurviveAsyncExport (tools.tests.test_journal_async.JournalAsyncTest.test_orderAndPrivacySurviveAsyncExport) ... ok
+test_queueIsBoundedAndReportsLoss (tools.tests.test_journal_async.JournalAsyncTest.test_queueIsBoundedAndReportsLoss) ... ok
+test_tornFilesAreRepairedBeforeEveryChannelAppend (tools.tests.test_journal_async.JournalAsyncTest.test_tornFilesAreRepairedBeforeEveryChannelAppend) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 5.927s
+
+OK

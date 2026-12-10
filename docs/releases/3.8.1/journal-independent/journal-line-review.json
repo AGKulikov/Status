@@ -1,0 +1,14 @@
+{
+  "pass": true,
+  "exitCode": 0,
+  "stdout": "",
+  "stderr": "",
+  "inputCharacters": 1471,
+  "inputFileSha256": "69e21287547e84ad747a89abacbeeb194b2c6197af3bab25d1a76b728350a7b3",
+  "messageSha256": "284ddf9a28853654c40b3e5e13d4dffbbd42439c444375a4bb02a2ab3d78f4db",
+  "component": "navigation-runtime",
+  "journalExactMessagePreserved": true,
+  "txtExactMessagePreserved": true,
+  "requiredFieldCount": 10,
+  "scope": "Synthetic production-generated Observer line; actual Java journal/queue/sanitizer/files/TXT export, Android platform seams stubbed. Sender/wire path source-reviewed, no physical device proof."
+}

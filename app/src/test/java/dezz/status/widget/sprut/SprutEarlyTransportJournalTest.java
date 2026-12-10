@@ -77,6 +77,34 @@ public class SprutEarlyTransportJournalTest {
         assertTrue(transportEntries().isEmpty());
     }
 
+    @Test public void startupOriginSurvivesActualZipWhileCredentialFiltersStayActive() throws Exception {
+        DiagnosticJournal.initialize(context, true);
+        SprutStartupTrace trace = new SprutStartupTrace();
+        trace.configured(1, 1000);
+        trace.attempt(1, 2, 1200);
+        DiagnosticJournal.info("spruthub.recovery", "online" + trace.online(1, 2, 2000));
+        String secret = "AbCdEf0123456789AbCdEf0123456789AbCdEf0123456789AbCdEf0123456789";
+        DiagnosticJournal.warn("fixture", "password=private-origin-test token=private-token " + secret);
+        java.io.File bundle = dezz.status.widget.diagnostics.DiagnosticBundle.create(context);
+        assertNotNull(bundle);
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(bundle)) {
+            for (String name : new String[]{"journal.log", "operations.log"}) {
+                String text;
+                try (java.io.InputStream input = zip.getInputStream(zip.getEntry(name))) {
+                    java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+                    byte[] buffer = new byte[2048]; int length;
+                    while ((length = input.read(buffer)) >= 0) output.write(buffer, 0, length);
+                    text = output.toString("UTF-8");
+                }
+                assertTrue(text, text.contains("timing_origin=configuration"));
+                assertTrue(text, text.contains("since_configuration_ms=1000"));
+                assertFalse(text.contains("private-origin-test"));
+                assertFalse(text.contains("private-token"));
+                assertFalse(text.contains(secret));
+            }
+        } finally { bundle.delete(); }
+    }
+
     private void openEarly() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {

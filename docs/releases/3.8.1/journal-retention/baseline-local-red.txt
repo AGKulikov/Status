@@ -1,0 +1,68 @@
+test_sprutOriginAndSecretExport (tools.tests.test_journal_retention.JournalRetentionTest.test_sprutOriginAndSecretExport) ... FAIL
+test_systemProcessSurvivesActualRotation (tools.tests.test_journal_retention.JournalRetentionTest.test_systemProcessSurvivesActualRotation) ... FAIL
+test_fieldVolumePreservesAllOtherRecords (tools.tests.test_journal_retention.JournalRetentionTest.test_fieldVolumePreservesAllOtherRecords) ... FAIL
+
+======================================================================
+FAIL: test_sprutOriginAndSecretExport (tools.tests.test_journal_retention.JournalRetentionTest.test_sprutOriginAndSecretExport)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_journal_retention.py", line 200, in <lambda>
+    setattr(JournalRetentionTest, "test_" + case, lambda self, name=case: self.replay(name))
+                                                                          ^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_journal_retention.py", line 193, in replay
+    self.assertEqual(0, result.returncode, result.stderr)
+AssertionError: 0 != 1 : Exception in thread "main" java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at dezz.status.widget.diagnostics.RetentionReplay.main(RetentionReplay.java:141)
+Caused by: java.lang.AssertionError: origin survives actual logger/export
+	at dezz.status.widget.diagnostics.RetentionReplay.check(RetentionReplay.java:12)
+	at dezz.status.widget.diagnostics.RetentionReplay.sprutOriginAndSecretExport(RetentionReplay.java:124)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	... 2 more
+
+
+======================================================================
+FAIL: test_systemProcessSurvivesActualRotation (tools.tests.test_journal_retention.JournalRetentionTest.test_systemProcessSurvivesActualRotation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_journal_retention.py", line 200, in <lambda>
+    setattr(JournalRetentionTest, "test_" + case, lambda self, name=case: self.replay(name))
+                                                                          ^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_journal_retention.py", line 193, in replay
+    self.assertEqual(0, result.returncode, result.stderr)
+AssertionError: 0 != 1 : Exception in thread "main" java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at dezz.status.widget.diagnostics.RetentionReplay.main(RetentionReplay.java:141)
+Caused by: java.lang.AssertionError: lifecycle retained separately
+	at dezz.status.widget.diagnostics.RetentionReplay.check(RetentionReplay.java:12)
+	at dezz.status.widget.diagnostics.RetentionReplay.systemProcessSurvivesActualRotation(RetentionReplay.java:85)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	... 2 more
+
+
+======================================================================
+FAIL: test_fieldVolumePreservesAllOtherRecords (tools.tests.test_journal_retention.JournalRetentionTest.test_fieldVolumePreservesAllOtherRecords)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_journal_retention.py", line 200, in <lambda>
+    setattr(JournalRetentionTest, "test_" + case, lambda self, name=case: self.replay(name))
+                                                                          ^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/8f1492be5210/natro380-review/tools/tests/test_journal_retention.py", line 193, in replay
+    self.assertEqual(0, result.returncode, result.stderr)
+AssertionError: 0 != 1 : Exception in thread "main" java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:118)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at dezz.status.widget.diagnostics.RetentionReplay.main(RetentionReplay.java:141)
+Caused by: java.lang.AssertionError: bounded record volume
+	at dezz.status.widget.diagnostics.RetentionReplay.check(RetentionReplay.java:12)
+	at dezz.status.widget.diagnostics.RetentionReplay.fieldVolumePreservesAllOtherRecords(RetentionReplay.java:108)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	... 2 more
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.185s
+
+FAILED (failures=3)

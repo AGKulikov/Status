@@ -1,0 +1,15 @@
+{
+  "version": "3.8.1",
+  "natroCode": 208021414,
+  "navigatorCode": 739564658,
+  "previousPair": "3.8.0",
+  "packagingBaseline": "3.5.8",
+  "musicChanged": false,
+  "helperChanged": false,
+  "pythonSyntaxFiles": 12,
+  "yamlSyntaxFiles": 2,
+  "frozenGradleDefaultsUnchanged": true,
+  "old380ToolingUnchanged": true,
+  "inactiveTemplatesOnly": true,
+  "pass": true
+}

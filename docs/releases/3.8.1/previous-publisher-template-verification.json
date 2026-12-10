@@ -1,0 +1,19 @@
+{
+  "publisherCommit": "15141e756bed0ab17a6a7f9ec316caaa5a455bdf",
+  "method": "GitHub connector fetch_file at exact publisher commit; Git blob identity matched local immutable380 templates",
+  "files": [
+    {
+      "path": ".github/workflows/build-natro-3.8.0.yml",
+      "blobSha": "e5d4b69c8de2d5116bfee9bdac8aa0875d3002a3",
+      "localSha256": "c43f12102ca49bf6d7fe7399a32bf0d9d2ff0553de881a7f3be13710f7f51aad",
+      "equal": true
+    },
+    {
+      "path": ".github/workflows/publish-natro-3.8.0.yml",
+      "blobSha": "0cc0ffa0d7083173f425c5f6792c86ffd5762962",
+      "localSha256": "1863524dbdb244cee580c6b6ca2f69d91f05f5d3cf28b612e1aea5b3ee41813c",
+      "equal": true
+    }
+  ],
+  "pass": true
+}

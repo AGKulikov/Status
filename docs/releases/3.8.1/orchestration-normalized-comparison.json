@@ -1,0 +1,121 @@
+{
+  "baseRuntime": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "previousReviewedPublisher": "15141e756bed0ab17a6a7f9ec316caaa5a455bdf",
+  "oldTemplatesUnmodified": true,
+  "allowedChanges": "Only release version/identity, previous380 APK pins, paths/names/temp-folder labels and required migration381 testcase; readback historical table gains381 without altering old targets. Permissions/actions/source/CI/signing validation unchanged.",
+  "files": [
+    {
+      "path": "tools/release381/README.md",
+      "previousPath": "tools/release380/README.md",
+      "previousSha256": "3adc19a9af71875739b81413c6324f8ad86126d371a3c2cc66ddf363ac393381",
+      "sha256": "b7ba38c754ea73b44ad04db85e020274ec642e34cdf4421b1e56c5d41183fea6",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/independent_apk_review.py",
+      "previousPath": "tools/release380/independent_apk_review.py",
+      "previousSha256": "68cdd2a47a2154d0384deb7ea7b6a1ba82a4d5aa0618a034544107542f8d814a",
+      "sha256": "fadec4f2a888772d54d207dc6e543bbb8205127b824d2d450cbab5874f17f757",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/inputs.json",
+      "previousPath": "tools/release380/inputs.json",
+      "previousSha256": "45c350e2d995a742036c4746572bc90ec57eca2f63350b6e3b0df97512d5a733",
+      "sha256": "adcff91186abc23042b03eb0cc60d965bb3f71a3e2a404fc238a713cc0e480ce",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/prepare_orchestration.py",
+      "previousPath": "tools/release380/prepare_orchestration.py",
+      "previousSha256": "5e5221f4d4f24be4ebf2140e1bab10c509307b22058bd17819fdb2b1c11a0856",
+      "sha256": "61ddf9cd0f934584cb0cacf556e3af797dd3f1632d2e5c54eaa4a1f9c8003255",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/sign_release.py",
+      "previousPath": "tools/release380/sign_release.py",
+      "previousSha256": "84d5a2f422f13f5e66ac788f88d4111a9d72d4eb0f72a0cca999724ba6f29afc",
+      "sha256": "efbdf29de446a17e8f6bff1d344f1de1a022639e6293eefb1bf7527fa827638c",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/template/.github/scripts/read_back_public_351.py",
+      "previousPath": "tools/release380/template/.github/scripts/read_back_public_351.py",
+      "previousSha256": "70afbaeeca7ad54c6f4582132b306ad58df96accafb79ba08d392c22863c5c0d",
+      "sha256": "d4f2f9af35d596b64c8d888578e93135b98c469c65b8411a42c0f8c143f6c472",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/template/.github/scripts/test_release_summary_381.py",
+      "previousPath": "tools/release380/template/.github/scripts/test_release_summary_380.py",
+      "previousSha256": "33c0d29fdec3f11365bd9ddc52afee0d6b818078774ece67281270d60bce9fc6",
+      "sha256": "001a32a34ab1012034162612e8e9d01d4715fa3bb143ce7dbe32c31e8f61e1f7",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/template/.github/scripts/verify_release_summary_381.py",
+      "previousPath": "tools/release380/template/.github/scripts/verify_release_summary_380.py",
+      "previousSha256": "34c0c464cd57984e53971d116e2155de8dee974ce141a846cc86bd7377a0dabc",
+      "sha256": "9480963a67e0a384d12c6912946c9da645199be3da235b701320f362e32ec927",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/template/.github/workflows/build-natro-3.8.1.yml",
+      "previousPath": "tools/release380/template/.github/workflows/build-natro-3.8.0.yml",
+      "previousSha256": "c43f12102ca49bf6d7fe7399a32bf0d9d2ff0553de881a7f3be13710f7f51aad",
+      "sha256": "4c38ad7d153f43b320dcd2c44447af373d45c87340b14bc3996faf7daa8c5c0c",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/template/.github/workflows/publish-natro-3.8.1.yml",
+      "previousPath": "tools/release380/template/.github/workflows/publish-natro-3.8.0.yml",
+      "previousSha256": "1863524dbdb244cee580c6b6ca2f69d91f05f5d3cf28b612e1aea5b3ee41813c",
+      "sha256": "8514cbc6e397a13a27dccee2a839e665cb160a21e3824e05e183988066160bd0",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/verification/check_public_source.py",
+      "previousPath": "tools/release380/verification/check_public_source.py",
+      "previousSha256": "ad80652371a9afeb573961c0ec049d210305a805770f43f449ff6cceb0697a6e",
+      "sha256": "f05a7162ed8c0c95cd3e4686f7c293e471cccec5fcff50a9a2d7d2367a9e5154",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/verification/download_public_source.py",
+      "previousPath": "tools/release380/verification/download_public_source.py",
+      "previousSha256": "8f512d348fc02a9132f30bff3571d0517b895286fe0a875e73e66ce0b833d97d",
+      "sha256": "c7769ad873947255281360860ea3d9953ab19e17bad142065e13be5a58b90c0d",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/verification/recount_ci_tests.py",
+      "previousPath": "tools/release380/verification/recount_ci_tests.py",
+      "previousSha256": "c90098ad552d55984daee482ee01140912b6ced136f28e9fab3efb72590e0035",
+      "sha256": "3c8e2645d813497275cdf9827dab91641e1e50dfea4af6b512fcba8247e4d734",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/verification/test_check_public_source.py",
+      "previousPath": "tools/release380/verification/test_check_public_source.py",
+      "previousSha256": "7a55bf024ace6ae56e477dc2101b292721717342e9ec8a7720a3d440f76a8232",
+      "sha256": "dfefd25e8a4960eda6f797ba9c4ee7f851b398aa1291fc1c1e438182cfbbd972",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/verification/verify_ci_archives.py",
+      "previousPath": "tools/release380/verification/verify_ci_archives.py",
+      "previousSha256": "9080358962f9a66db497ea286cbd397412fecb3fb4e9eaee358580cee3b25f05",
+      "sha256": "8b13adf657b456ffdbf5207925d8bfaa1b4eadbb41ba1ea5229b9f070fa9cf3f",
+      "normalizedEqual": true
+    },
+    {
+      "path": "tools/release381/verification/verify_publisher_archives.py",
+      "previousPath": "tools/release380/verification/verify_publisher_archives.py",
+      "previousSha256": "603c95ba7f478b491eaa10736a492423996e1dedd1d9838949f823a880d98491",
+      "sha256": "7597a4995190a1dfb476746d148667fd3fa354f4cea1ba91ac9aebc3b47dee73",
+      "normalizedEqual": true
+    }
+  ],
+  "pass": true
+}

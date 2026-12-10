@@ -1,0 +1,24 @@
+{
+  "baseCommit": "a2c9d26edf86c41567a2ff55bb05322569cbb93e",
+  "case": "restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots",
+  "sourceSha256": "baddbbc348ed221a986aeaf6f4fce914bb4b01fa5a134ea3df66ea1d6947cbb4",
+  "baselineSourceSha256": "e769ccda43a0db1645b625b70409aa69fb36ad6994bffdfaf0bfb5bcd8bd2d82",
+  "testSha256": "1b6d5c488245faa0240fe86f0e954ef6411d84f70f6a8187330e4081506c4816",
+  "harnessSha256": "fdc157686cffaccd6b7da85d0083e35c45cb76f424cf1283bced1c983bece84f",
+  "historicalTestMethodsByteIdentical": true,
+  "jsonJarSha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+  "junitJarSha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
+  "limits": "Portable exact new test body and production XML/JSON/files; full Android CI and FIELD separate.",
+  "baseline": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Exception in thread \"main\" java.io.IOException: Для этой версии копии ещё нет миграции; рабочие данные не изменены\n\tat dezz.status.widget.backup.BackupDefaultsMigration.validate(BackupDefaultsMigration.java:15)\n\tat dezz.status.widget.backup.BackupDefaultsMigration.materialize(BackupDefaultsMigration.java:19)\n\tat dezz.status.widget.backup.Migration381Replay.restores380AndOlderDefaultsOn381WithoutMutatingRejectedSnapshots(Migration381Replay.java:20)\n\tat dezz.status.widget.backup.Migration381Replay.main(Migration381Replay.java:51)",
+    "expectedFailure": true
+  },
+  "current": {
+    "exitCode": 0,
+    "stdout": "PASS: actual new381 test body; 79 source versions335..413, same414, reject334/415/schema mismatch; explicit/effective/unknown values and rejected bytes preserved",
+    "stderr": ""
+  },
+  "pass": true
+}

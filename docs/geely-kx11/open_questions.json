@@ -1,6 +1,6 @@
 {
   "version": "2.1",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "note": "Рабочая очередь приоритетных вопросов, а не исчерпывающий перечень и не расписание автоматических действий. Подробные неизвестные, аппаратные ограничения, необходимые артефакты и следующие шаги остаются в 94 связанных карточках. Сначала используются уже собранные исходники и архивы; новые наблюдения запрашиваются только для конкретного остаточного пробела. Ревизия17.10.2026 переносит результаты сохранённого отчёта3.2.2 и статус SOURCE/CI3.2.3; новые первичные байты не проверялись. Верхняя дата относится к этому обновлению, не к повторной проверке всех вопросов. Дополнение по первичному ZIP8283 (3.2.3): CRC/SHA и Android metadata проверены; QNX FIELD blocked by TCP Connection refused. Это не повторная верификация остальных тем.",
   "coverage": {
     "question_count": 56,
@@ -1685,6 +1685,12 @@
           "evidence": "docs/releases/3.8.0/README_RU.md",
           "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD379 preserved",
           "finding": "Exact runtime b7774037/tree3231ba49 full CI48339822655:2888Android/538XML+605Python all0; independent signed pair/native13classes32declarations and publisher48344439877/release475458176/latest19:07:46MSK PASS. Independent anonymous updater/APK54/26 and source5503files/636dirs/47exec/124412810blob bytes PASS before docs branch advance. First failedCI48336370381 preserved; correction test-only, production unchanged. Road-only callback fix and compact/prebinding diagnostics do not prove every FIELD379 gap,28.266s cause, far/near accent mapping, physical continuity or CPU/GC/frame pacing. No new vehicle commands; FIELD OPEN."
+        },
+        {
+          "date": "2026-12-10",
+          "evidence": "docs/releases/3.8.1/README_RU.md",
+          "status": "Scoped SOURCE/local TEST PASS; exact source/full CI/APK/PUBLISH/FIELD OPEN",
+          "finding": "Callback native size/anchor blanket rejection is reproduced even when the exact new bitmap and full motion footprint fit an existing crop. Candidate checks the full current/future eligible universe with old competitors and unchanged owner/route/epoch/nonroad ABA/pixel/freshness/budgets. Author117 PASS; separate independent baseline8 PASS/5 RED to13 PASS. Both forms were captured in FIELD380; seven geometry-unknown samples do not establish every gap cause. Bounded acquisition/pattern/pixel reasons and journal receipt aggregation improve observability without new vehicle commands or physical continuity acceptance."
         }
       ]
     },
@@ -2426,6 +2432,13 @@
       "evidence": "docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md",
       "status": "CARD FIELD negative; ANCS/network/Music scoped positive; physical/general gates OPEN",
       "finding": "Preserve USER observation separately from log timestamps/target, both native forms and before-binding diagnostic boundary. Keep historical379 errors separate. Record short retention, harmless timing-origin redaction and slow nonblocking cache writes without asserting writer loss or UI causality. SOURCE/TEST/APK/PUBLISH380 remain PASS; no production edits."
+    },
+    {
+      "date": "2026-12-10",
+      "scope": "Candidate381 source geometry and bounded diagnostics; existing field questions remain open",
+      "evidence": "docs/releases/3.8.1/README_RU.md",
+      "status": "Scoped SOURCE/local TEST PASS; exact source/full CI/APK/PUBLISH/FIELD OPEN",
+      "finding": "Append scoped source evidence separately from negative FIELD380 and unmeasured KX11 performance. Journal replay retention is not new physical evidence; ANCS transport/radio/installer and vehicle commands remain unchanged."
     }
   ]
 }

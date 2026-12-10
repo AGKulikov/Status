@@ -16,7 +16,9 @@ public class SprutStartupTraceTest {
         assertTrue(online.contains("since_first_connect_ms=7800"));
         assertTrue(online.contains("configuration_attempts=3"));
         assertTrue(online.contains("first_online_for_configuration=true"));
-        assertTrue(online.contains("timing_origin=controller_configuration_not_process_start"));
+        assertTrue(online.contains("timing_origin=configuration"));
+        assertTrue(online.contains("configured_elapsed_ms=1000"));
+        assertFalse(online.contains("timing_origin=process"));
         assertTrue(trace.online(4, 10, 9500).contains("first_online_for_configuration=false"));
     }
     @Test public void oldGenerationAndConnectionCannotClaimFirstOnline() {

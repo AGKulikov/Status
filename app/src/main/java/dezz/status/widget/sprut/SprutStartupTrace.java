@@ -30,7 +30,7 @@ final class SprutStartupTrace {
         boolean first = !reachedOnline;
         reachedOnline = true;
         return describe(now) + ", first_online_for_configuration=" + first
-                + ", timing_origin=controller_configuration_not_process_start";
+                + ", timing_origin=configuration";
     }
 
     private String describe(long now) {
