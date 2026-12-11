@@ -1,0 +1,44 @@
+{
+  "pass": true,
+  "sourceCommit": "685be445152f568a8ec614441afbcf307fde13a7",
+  "sourceTree": "ff63473d78645eab3f8802988021c974a895a1e0",
+  "orchestratorCommit": "629c481a85c59389299fbdd2f08f461d2cedbdda",
+  "ciRunId": "48816898861",
+  "expectedVersionName": "3.8.5",
+  "expectedVersionCode": 208021418,
+  "fullRecountSha256": "510e7e0f5328cdf7cec1bb798d9e06ae6914f49b46d7e017be48a375d6bace53",
+  "pythonReportSha256": "828c124853b73ff7da8e1e965187bd64c3d3be897d610641df43cda67c2424c3",
+  "androidSuiteCount": 540,
+  "androidTestCases": {
+    "tests": 2898,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "androidCopiesByteIdentical": true,
+  "migrationCases": [
+    {
+      "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+      "name": "restores384AndOlderDefaultsOn385WithoutMutatingRejectedSnapshots",
+      "passed": true
+    }
+  ],
+  "pythonCases": {
+    "tests": 635,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "release385Regressions": [
+    "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_requires_fresh_connectable_exact_bond",
+    "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_scanner_failure_retains_bounded_fallback",
+    "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_385_requires_current_bridge_identity_and_exact_published_previous",
+    "test_primary_turn_observer.PrimaryTurnObserverTest.test_complete_upper_edge_artwork_and_competing_turns",
+    "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_upper_edge_handoff_publishes_live_card"
+  ],
+  "limits": [
+    "Android counts are independently recounted XML testcase nodes; Python is verified CI summary metadata.",
+    "Repeated artifact copies and focused/local tests are not additive to full CI counts.",
+    "This report does not certify signed APKs, native Android installer behavior or KX11 FIELD."
+  ]
+}
