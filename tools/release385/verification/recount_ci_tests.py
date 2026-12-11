@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Independently recount existing CI reports; never execute application tests.
+
+Inputs are extracted artifacts. Paths in the public result are relative and no test
+stdout/stderr is copied. The two artifact report copies must match byte for byte.
+"""
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+COUNTERS = ('tests', 'failures', 'errors', 'skipped')
+REQUIRED_REGRESSION_TESTS = (
+    'test_primary_turn_observer.PrimaryTurnObserverTest.test_crowded_edge_trial_budget',
+    'test_route_annotation_anchor.RouteAnnotationAnchorTest.test_publisher_route_annotation_anchors',
+    'test_route_annotation_anchor.RouteAnnotationAnchorTest.test_current_anchor_delta_diagnostic',
+    'test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_publisher_anchor_opens_live_card_at_actual_route_turn',
+    'test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_pending_field_owners_report_distance_age_without_binding',
+    'test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_mixed_placement_texture_is_never_admitted',
+    'test_primary_turn_observer.PrimaryTurnObserverTest.test_complete_upper_edge_artwork_and_competing_turns',
+    'test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_upper_edge_handoff_publishes_live_card',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_requires_fresh_connectable_exact_bond',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_scanner_failure_retains_bounded_fallback',
+    'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_385_requires_current_bridge_identity_and_exact_published_previous',
+)
+MIGRATION_CLASS = 'dezz.status.widget.backup.BackupDefaultsMigrationTest'
+MIGRATION_CASE = 'restores384AndOlderDefaultsOn385WithoutMutatingRejectedSnapshots'
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def recount(root, migration_case):
+    paths = sorted(root.rglob('TEST-*.xml'))
+    if not paths:
+        raise ValueError('No Android XML reports')
+    aggregate = Counter({key: 0 for key in COUNTERS})
+    nodes = Counter({key: 0 for key in COUNTERS})
+    identities = Counter()
+    class_counts = Counter()
+    manifest = {}
+    mismatches = []
+    special_cases = []
+    total_seconds = 0.0
+    for path in paths:
+        if path.is_symlink() or path.stat().st_size > 32 * 1024 * 1024:
+            raise ValueError('Unexpected report file type/size: ' + path.name)
+        data = path.read_bytes()
+        if b'<!DOCTYPE' in data or b'<!ENTITY' in data:
+            raise ValueError('DTD/entity declaration is not allowed')
+        if path.name in manifest:
+            raise ValueError('Duplicate report filename: ' + path.name)
+        manifest[path.name] = {'sha256': sha(data), 'size': len(data)}
+        suite = ET.fromstring(data)
+        if suite.tag != 'testsuite':
+            raise ValueError('Unexpected report root: ' + suite.tag)
+        declared = {key: int(suite.attrib.get(key, '0')) for key in COUNTERS}
+        if any(value < 0 for value in declared.values()):
+            raise ValueError('Negative suite count')
+        found = Counter({key: 0 for key in COUNTERS})
+        for case in suite.findall('./testcase'):
+            identity = (case.attrib.get('classname', ''), case.attrib.get('name', ''))
+            if not all(identity):
+                raise ValueError('Missing classname/name')
+            identities[identity] += 1
+            class_counts[identity[0]] += 1
+            found['tests'] += 1
+            for plural, child in [('failures', 'failure'), ('errors', 'error'), ('skipped', 'skipped')]:
+                children = case.findall('./' + child)
+                if len(children) > 1:
+                    raise ValueError('Repeated result node in one testcase')
+                found[plural] += len(children)
+            if identity[0] == MIGRATION_CLASS and (
+                    identity[1] == migration_case or identity[1].startswith(migration_case + '[')):
+                special_cases.append({'class': identity[0], 'name': identity[1],
+                                      'passed': not any(case.findall('./' + kind)
+                                                        for kind in ('failure', 'error', 'skipped'))})
+        if declared != dict(found):
+            mismatches.append({'file': path.name, 'attributes': declared, 'nodes': dict(found)})
+        aggregate.update(declared)
+        nodes.update(found)
+        total_seconds += float(suite.attrib.get('time', '0'))
+    duplicates = [{'class': key[0], 'name': key[1], 'count': count}
+                  for key, count in sorted(identities.items()) if count > 1]
+    return {'suite_count': len(paths), 'suite_attributes': dict(aggregate),
+            'testcase_nodes': dict(nodes), 'unique_case_identities': len(identities),
+            'duplicate_case_identities': duplicates, 'per_suite_mismatches': mismatches,
+            'suite_seconds_sum': round(total_seconds, 6), 'files': manifest,
+            'critical_class_case_counts': {name: class_counts[name] for name in (
+                MIGRATION_CLASS, 'dezz.status.widget.update.NatroSelfUpdateIntentTest',
+                'dezz.status.widget.update.UpdateActivityFlowTest',
+                'dezz.status.widget.update.NatroUpdaterAndroid9Test')},
+            'required_migration_case': migration_case, 'migration_cases': special_cases}
+
+
+def verify_identity(metadata, label, wanted):
+    for key, expected in wanted.items():
+        if str(metadata.get(key)) != expected:
+            raise ValueError(label + ' identity mismatch: ' + key)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--candidate', required=True, type=Path)
+    parser.add_argument('--test-reports', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path)
+    for name in ('source', 'tree', 'orchestrator'):
+        parser.add_argument('--' + name, required=True)
+    parser.add_argument('--run', required=True, type=int)
+    parser.add_argument('--version', default='3.8.5')
+    parser.add_argument('--version-code', default=208021418, type=int)
+    parser.add_argument('--migration-case', default=MIGRATION_CASE)
+    args = parser.parse_args()
+    if not all(re.fullmatch('[0-9a-f]{40}', value) for value in
+               (args.source, args.tree, args.orchestrator)) or args.run <= 0:
+        parser.error('Full source/tree/orchestrator SHAs and a positive run ID are required')
+    wanted = {'sourceCommit': args.source, 'sourceTree': args.tree,
+              'orchestratorCommit': args.orchestrator, 'ciRunId': str(args.run)}
+    result = {'pass': False, **wanted,
+              'expectedVersionName': args.version, 'expectedVersionCode': args.version_code,
+              'requiredMigrationCase': args.migration_case,
+              'review_kind': 'Independent recount of existing artifacts; no tests rerun',
+              'script': 'recount_ci_tests.py',
+              'script_sha256': sha(Path(__file__).read_bytes())}
+    try:
+        candidate = recount(args.candidate / 'test-results', args.migration_case)
+        retained = recount(args.test_reports, args.migration_case)
+        result['android'] = candidate
+        result['retained_android'] = {key: value for key, value in retained.items() if key != 'files'}
+        result['copies_byte_identical'] = candidate['files'] == retained['files']
+        for report in (candidate, retained):
+            if report['per_suite_mismatches'] or report['duplicate_case_identities']:
+                raise ValueError('XML count mismatch or duplicate testcase identity')
+            if any(report['testcase_nodes'][key] for key in COUNTERS if key != 'tests'):
+                raise ValueError('Nonpassing Android testcase')
+            if not report['migration_cases'] or not all(x['passed'] for x in report['migration_cases']):
+                raise ValueError('Actual Android required migration testcase missing/nonpassing')
+        if not result['copies_byte_identical']:
+            raise ValueError('Candidate and retained Android reports differ')
+        manifest_path = args.candidate / 'candidate.json'
+        manifest = json.loads(manifest_path.read_text())
+        verify_identity(manifest, 'candidate', wanted)
+        if (manifest.get('versionName'), manifest.get('versionCode')) != (args.version, args.version_code):
+            raise ValueError('Candidate release version mismatch')
+        if manifest.get('unitTests') != candidate['suite_attributes']:
+            raise ValueError('Candidate unitTests differ from independent recount')
+        python_path = args.candidate / 'python-test-result.json'
+        python_result = json.loads(python_path.read_text())
+        verify_identity(python_result, 'python', wanted)
+        if (any(type(python_result.get(key)) is not int for key in COUNTERS)
+                or python_result['tests'] <= 0
+                or any(python_result.get(key) != 0 for key in ('failures', 'errors', 'skipped'))):
+            raise ValueError('Python report missing counts or nonpassing')
+        passed = python_result.get('passedTestIds')
+        if (not isinstance(passed, list) or not all(isinstance(item, str) for item in passed)
+                or len(set(passed)) != len(passed) or len(passed) != python_result['tests']
+                or not set(REQUIRED_REGRESSION_TESTS).issubset(passed)):
+            raise ValueError('Missing navigation or ANCS regression or incomplete Python test identities')
+        result['python'] = python_result
+        result['candidate_json_sha256'] = sha(manifest_path.read_bytes())
+        result['python_report_sha256'] = sha(python_path.read_bytes())
+        result['pass'] = True
+    except Exception as failure:
+        result['error'] = str(failure)
+    result['limits'] = [
+        'Android counts are independently recounted XML testcase nodes; Python is verified CI summary metadata.',
+        'Repeated artifact copies and focused/local tests are not additive to full CI counts.',
+        'This report does not certify signed APKs, native Android installer behavior or KX11 FIELD.'
+    ]
+    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+    print(json.dumps({key: result.get(key) for key in ('pass', 'ciRunId', 'copies_byte_identical', 'error')}))
+    return 0 if result['pass'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
