@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "084f901f4546f92b8a27604b2e98aada2be9af3aeb805f8c12c63418a3924b05",
+  "ledger_sha256": "42ede0fcf499b9ec9390a20163c640ca952f9dc329b8273e12a2e82f5d3e4ad5",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5518,9 +5518,19 @@
     {
       "key": "S367",
       "start": 8995,
-      "end": 8997,
+      "end": 8998,
       "level": 2,
       "title": "11.12.2026 — опубликованный комплект 3.8.4",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S368",
+      "start": 8999,
+      "end": 9001,
+      "level": 2,
+      "title": "11.12.2026 — полевая проверка таблички и ANCS на 3.8.4",
       "parents": [
         "S000"
       ]
