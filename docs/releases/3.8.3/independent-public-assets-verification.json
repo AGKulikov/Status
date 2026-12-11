@@ -1,0 +1,194 @@
+{
+  "status": "PASS",
+  "checkedAt": "2026-12-11T04:03:06.490782+00:00",
+  "mode": "anonymous-direct-release-assets-and-api",
+  "metadataFilesSha256": {
+    "release": "53bf810f8c8d7d0a85aed18e3374d7a69330a530f953eaeeff5302dfb3aa848c",
+    "latest": "53bf810f8c8d7d0a85aed18e3374d7a69330a530f953eaeeff5302dfb3aa848c",
+    "tag": "bd09414eccf3f8585f3281639b5167f8c14afc653764cf90289db8dfa7c6f800",
+    "branch": "6e7bade4aa8c75aadf58e0dc3976b6b8b9bd9b716d0a257e5b8575d59bada11c"
+  },
+  "releaseId": 477656426,
+  "tag": "natro-v3.8.3",
+  "sourceCommit": "a6165cd7b0b547e8a59aef4302a13c2bad3eefcb",
+  "sourceTree": "4d583486e208f88f6b8d4242bf757753b955f6fc",
+  "ciRunId": "48708102214",
+  "publishedAt": "2026-12-11T04:02:07Z",
+  "draft": false,
+  "prerelease": false,
+  "latest": true,
+  "apiTagAndBranchPointToExactSource": true,
+  "all14AssetSizesAndHashesMatched": true,
+  "sha256sums13EntriesMatched": true,
+  "localReleaseListEnumerated": false,
+  "selectionEvidence": "Tagged and latest APIs select the same release. This readback does not enumerate and select updater candidates.",
+  "downloadedManifestReportApkWithAuthorization": false,
+  "downloadedManifestReportApkWithCookies": false,
+  "physicalKx11Verification": false,
+  "assets": [
+    {
+      "name": "map-protected-pair-verification.json",
+      "assetId": 863628238,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/map-protected-pair-verification.json",
+      "bytes": 1603,
+      "sha256": "56b7ba011d883fc98ac60e212e555f0ab7ca577969e1ed3bee3fe4e9aac738d7",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "Natro-3.8.3-signed.apk",
+      "assetId": 863627534,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/Natro-3.8.3-signed.apk",
+      "bytes": 30698226,
+      "sha256": "32a7beab2dc89c16befda9b8b739a19d50f774f955fb078f5541c7f5028dc386",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "Natro-3.8.3-source.tar.gz",
+      "assetId": 863627648,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/Natro-3.8.3-source.tar.gz",
+      "bytes": 52400546,
+      "sha256": "4be6190c92eaf43c7f227a095cc48de344f67da28d0cb3273eb7acd81a6a256a",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "natro-update.json",
+      "assetId": 863628275,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/natro-update.json",
+      "bytes": 426,
+      "sha256": "a1d00c3c5d80f06799c14c8f2f3814e3d6352ae083197511ea187c4a84b483d4",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-3.8.3-signed.apk",
+      "assetId": 863627800,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/Navigator-30.3.0-Natro-3.8.3-signed.apk",
+      "bytes": 156481130,
+      "sha256": "00d4ff03de10e433d3af7cd1072b3413488e96a47509e231bd650aa8bcd28797",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "navigator-release-notes.md",
+      "assetId": 863628335,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/navigator-release-notes.md",
+      "bytes": 890,
+      "sha256": "43063294398ca2a766b436d8b0ee6d578f66686bb245ea61d7acdcbf9d8906c0",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "navigator-release-report.json",
+      "assetId": 863628374,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/navigator-release-report.json",
+      "bytes": 3755,
+      "sha256": "cb9711f9a4cfc66f043da0761d828219d699197972f485c3fd94f02673056edf",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "navigator-signature-verification.txt",
+      "assetId": 863628408,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/navigator-signature-verification.txt",
+      "bytes": 2984,
+      "sha256": "1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "navigator-update.json",
+      "assetId": 863628457,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/navigator-update.json",
+      "bytes": 456,
+      "sha256": "dab5723fdcb341c27b10dbda898657e9df38af3cfa1a20d03418ee173c7d70a0",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "README_RU.md",
+      "assetId": 863628166,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/README_RU.md",
+      "bytes": 1311,
+      "sha256": "ee7e82ae90e89f5170b8b945d2e00bb7e69f6ce8bd47bf04be8b6215173d5630",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "release-report.json",
+      "assetId": 863628524,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/release-report.json",
+      "bytes": 2470,
+      "sha256": "7148ab002e9a14d292e88c7987f3e6f4955ac28906ed60adff756c7debe99841",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "assetId": 863628204,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/SHA256SUMS.txt",
+      "bytes": 1204,
+      "sha256": "209c10914a861ab18bf777286541f337edb1db48270f66c8130c3f5d91166a13",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "signature-verification.txt",
+      "assetId": 863628563,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/signature-verification.txt",
+      "bytes": 2341,
+      "sha256": "64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    },
+    {
+      "name": "verification-summary.json",
+      "assetId": 863628602,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/verification-summary.json",
+      "bytes": 1724,
+      "sha256": "dd8084467ed4d810bc655170ad4e5a80d14b87058f1065e38392b54657ddf738",
+      "httpStatus": 200,
+      "authorizationSent": false,
+      "cookiesSent": false
+    }
+  ],
+  "targets": {
+    "natro": {
+      "sha256": "32a7beab2dc89c16befda9b8b739a19d50f774f955fb078f5541c7f5028dc386",
+      "bytes": 30698226,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/natro-update.json",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/Natro-3.8.3-signed.apk",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/release-report.json",
+      "package": "ru.natro.statuswidget",
+      "versionName": "3.8.3",
+      "versionCode": 208021416,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+    },
+    "navigator": {
+      "sha256": "00d4ff03de10e433d3af7cd1072b3413488e96a47509e231bd650aa8bcd28797",
+      "bytes": 156481130,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/navigator-update.json",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/Navigator-30.3.0-Natro-3.8.3-signed.apk",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.3/navigator-release-report.json",
+      "package": "ru.yandex.yandexnavi",
+      "versionName": "30.3.0 Natro 3.8.3",
+      "versionCode": 739564660,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+    }
+  }
+}

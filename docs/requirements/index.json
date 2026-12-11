@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "e2e8d97681f310969accdc9da0fcc80b4fed9898d6f00568c2c49392834ab208",
+  "ledger_sha256": "9e3b194302cccadce0a1b86e8c1040849db7f76e4d7d77ca4448f61c148d84f6",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5478,9 +5478,19 @@
     {
       "key": "S363",
       "start": 8979,
-      "end": 8981,
+      "end": 8982,
       "level": 2,
       "title": "11.12.2026 — подготовка 3.8.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S364",
+      "start": 8983,
+      "end": 8985,
+      "level": 2,
+      "title": "11.12.2026 — опубликованный комплект 3.8.3",
       "parents": [
         "S000"
       ]

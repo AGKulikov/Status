@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "sourceCommit": "a6165cd7b0b547e8a59aef4302a13c2bad3eefcb",
+  "sourceTree": "4d583486e208f88f6b8d4242bf757753b955f6fc",
+  "orchestratorCommit": "969231f1664f6b775a48074aef74196567dc699d",
+  "ciRunId": 48708102214,
+  "scriptSha256": "bac5607e0450eea3f94d8d0f7a864c09580065f03e2e65b0203c340b827ef674",
+  "android": {
+    "suites": 540,
+    "cases": {
+      "tests": 2896,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "migration": [
+      {
+        "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+        "name": "restores382AndOlderDefaultsOn383WithoutMutatingRejectedSnapshots",
+        "passed": true
+      }
+    ],
+    "byteIdenticalDuplicate": true,
+    "previousTests": 2895
+  },
+  "python": {
+    "discoveredAndPassed": 624,
+    "addedComparedWith382": [
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_383_requires_current_bridge_identity_and_exact_published_previous",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_crowded_edge_trial_budget"
+    ],
+    "required": [
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_133_presence_wait_survives_epoch_and_falls_back",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_383_requires_current_bridge_identity_and_exact_published_previous",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_acquires_new_owner_with_current_maneuver_on_both_destinations",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_crowded_edge_trial_budget",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_projection_acquisition_during_source_handoff"
+    ],
+    "passedIdsSha256": "33bcfdf32b102082698b5dad1947bff18d3ea61efca3cf557daa5b987d8724ad",
+    "replaySha256": "d9e2a83d54cd2250f013983cfb8d2d68d080810f7cb51fb7964c3bc1724ab7fb",
+    "cardSubtests": [
+      "crowded_edge_small",
+      "crowded_edge_large",
+      "crowded_edge_winner",
+      "crowded_edge_conflict",
+      "crowded_edge_late_conflict",
+      "crowded_edge_at_limit",
+      "crowded_edge_revision_at_limit",
+      "crowded_edge_overflow",
+      "crowded_edge_timeout",
+      "revised_anchor_competitor"
+    ]
+  },
+  "limits": "Android XML cases and complete Python passed IDs; ten embedded subtests count as one Python test. No physical KX11 or installer run."
+}
