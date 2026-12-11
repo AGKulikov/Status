@@ -177,7 +177,14 @@
       "package": "ru.natro.statuswidget",
       "versionName": "3.8.3",
       "versionCode": 208021416,
-      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28": true,
+      "api28SignerCount": 1,
+      "zipalign16KiB": true,
+      "directAndroidSdkToolReadback": true,
+      "offlineReviewedSignatureFileHashMatched": true
     },
     "navigator": {
       "sha256": "00d4ff03de10e433d3af7cd1072b3413488e96a47509e231bd650aa8bcd28797",
@@ -188,7 +195,15 @@
       "package": "ru.yandex.yandexnavi",
       "versionName": "30.3.0 Natro 3.8.3",
       "versionCode": 739564660,
-      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28": true,
+      "api28SignerCount": 1,
+      "zipalign16KiB": true,
+      "directAndroidSdkToolReadback": true,
+      "offlineReviewedSignatureFileHashMatched": true
     }
-  }
+  },
+  "directAndroidSdkToolSource": "Build tools from the verified CI SDK archive of this release"
 }
