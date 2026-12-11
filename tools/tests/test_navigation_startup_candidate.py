@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.8.3", "3.6.40", "", None):
+        for version in ("3.8.4", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -336,6 +336,20 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                          ("30.3.0 Natro 3.7.5", 739564652))
         self.assertEqual(record["previousSha256"],
                          "d5ca3b3301789b0c113f82b5dbb4c674c9aa734d3ef698770859db8e05a5d172")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
+
+    def test_383_requires_current_bridge_identity_and_exact_published_previous(self):
+        for prefix in ("", "v=1;mod=3.8.2;format=3;role=", "v=1;mod=3.8.3;format=2;role="):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                pack.verify_build_identity(dex_fixture([], (prefix,)), "3.8.3")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.8.3;format=3;role=",)), "3.8.3")
+        record = pack.provenance(self.args(version="3.8.3"))
+        self.assertEqual((record["versionName"], record["versionCode"]),
+                         ("30.3.0 Natro 3.8.3", 739564660))
+        self.assertEqual((record["previousVersionName"], record["previousVersionCode"]),
+                         ("30.3.0 Natro 3.8.2", 739564659))
+        self.assertEqual(record["previousSha256"],
+                         "92de2bdebad51a0f2860b662e940f01962bc2bc25e9601ba08ac0b2e744a99e1")
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
 
     def test_382_requires_current_bridge_identity_and_exact_published_previous(self):

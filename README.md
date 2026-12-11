@@ -3,7 +3,7 @@
 Natro — приложение для Geely Monjaro KX11 / ECARX Android9: основной экран, HUD,
 приборка, навигация, медиа, уведомления и умный дом. Пакет `ru.natro.statuswidget`.
 
-Разработка: [release/natro-3.8.2](https://github.com/AGKulikov/Status/tree/release/natro-3.8.2).
+Разработка — [release/natro-3.8.3](https://github.com/AGKulikov/Status/tree/release/natro-3.8.3). [Подготовка версии 3.8.3](docs/releases/3.8.3/README_RU.md).
 
 Проверка 3.8.1 в автомобиле выявила пропуски таблички HUD и отказ ANCS после обновления. [Полевой отчёт](docs/diagnostics/FIELD_3_8_1_2026_12_10_RU.md).
 
