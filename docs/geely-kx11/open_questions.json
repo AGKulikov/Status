@@ -2461,6 +2461,13 @@
       "buildRunId": 48486058783,
       "finding": "Append independent final signed pair/native API/public updater/source inventory receipts without rewriting negative FIELD380 or prior environmental failures. No new vehicle IDs/commands/physical-effects acceptance; runtime tag/archive remain frozen across separate docs closeout.",
       "publishRunId": 48581683163
+    },
+    {
+      "date": "2026-12-11",
+      "scope": "3.8.5 source follow-up for NAV_GUIDANCE and BLUETOOTH_COEXISTENCE",
+      "evidence": "docs/tasks/2026-12-11-field-fixes-385.md",
+      "status": "FIELD OPEN",
+      "finding": "Check a complete map image aligned at the upper edge under existing capture bounds. On Android 9 distinguish a recent connectable advertisement from presence of the saved phone before early retry. Confirm delivery on HUD and cluster and a fresh notification after an in-place update on KX11."
     }
   ]
 }

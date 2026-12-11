@@ -79,8 +79,9 @@ import ru.natro.navigation.NavigatorStatePublisher.*;
 public class TurnCardIntegrationReplay {
  public static final class Projected {final float x,y;Projected(float a,float b){x=a;y=b;}public float getX(){return x;}public float getY(){return y;}}
  public static final class Window {
+  int cameraDy;
   public int width(){return 240;}public int height(){return 100;}
-  public Projected worldToScreen(Point p){return new Projected((float)p.longitude,(float)p.latitude);}
+  public Projected worldToScreen(Point p){return new Projected((float)p.longitude,(float)p.latitude+cameraDy);}
  }
  static class Factory implements BalloonFactory {
   final ManeuverBalloonViewImpl single=new ManeuverBalloonViewImpl();
@@ -146,6 +147,28 @@ public class TurnCardIntegrationReplay {
  void initialAmbiguityRejected()throws Exception {
   prepareHistory();paint(first,old);poll();complete();check(poll()==null,"old native texture at two route points is ambiguous");
   check(source(null).isEmpty(),"ambiguous historical source never creates live card");
+ }
+ void upperEdgeHandoffPublishesLiveCard()throws Exception {
+  prepareHistory();
+  StockTurnTextures.Texture current=StockTurnTextures.forWindow(window).get(0);
+  Arrays.fill(screen.pixels,0xff040506);
+  paint(new RouteTurnFrame("drawn","RIGHT",0,104,0,11,0),current);
+  window.cameraDy=-36;
+  check(poll()==null,"current native owner must still wait for captured pixels");
+  complete();PrimaryTurnSample proof=poll();
+  check(proof!=null&&proof.turn==target&&proof.texture==current,"full upper-edge frame binds the correct same-arrow turn");
+  long owner=StockTurnTextures.diagnosticSourceToken(current);
+  check(owner>0&&NavigationBridgeClient.diagnostics.stream().anyMatch(d->d.contains("; upper_edge_source="+owner+";")),
+      "proof diagnostic uses the same process-local native owner token as source summaries");
+  nativeView.setDistance("80","м");
+  String selected=StockManeuverCommands.freshest(CommandsReplay.external(identity).toString(),source(proof));
+  check(distance(selected).equals("80"),"current native distance reaches the existing primary card after handoff");
+  String root=new JSONObject().put("maneuverIdentity",identity).put("maneuverCardJson",selected).toString();
+  JSONObject routed=new JSONObject(new JSONObject(ManeuverDestinationVisibility.apply(root,"","")).getString("maneuverCardJson"));
+  check(routed.getBoolean("visible")&&routed.getBoolean("hudVisible")&&routed.getBoolean("clusterVisible"),
+      "the existing primary card is available to both destinations");
+  check(StockTurnTextures.currentCard(window,3,true,"maneuver:3:10:0:RIGHT",proof,SystemClock.now).isEmpty(),
+      "a different turn cannot inherit the edge proof");
  }
  void ownerReplacementDuringCopy()throws Exception {
   prepareHistory();poll();nativeView=wrapped.createManeuverBalloonView();
@@ -274,6 +297,9 @@ class TurnCardSourceIntegrationTest(unittest.TestCase):
 
     def replay(self, case):
         subprocess.run(['java', '-cp', self.classpath, 'ru.natro.navigation.TurnCardIntegrationReplay', case], check=True)
+
+    def test_upper_edge_handoff_publishes_live_card(self):
+        self.replay('upperEdgeHandoffPublishesLiveCard')
 
     def test_publisher_anchor_opens_live_card_at_actual_route_turn(self):
         from test_route_annotation_anchor import compile_replay, publisher_fixture

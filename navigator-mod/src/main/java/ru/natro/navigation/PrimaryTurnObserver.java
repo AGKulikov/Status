@@ -77,7 +77,8 @@ final class PrimaryTurnObserver {
     private int proofConflictDifferenceMask, proofWithinTileConflicts, proofCrossTileConflicts;
     private int proofCallbackTrials, proofCallbackExpanded, proofCallbackGeometry,
             proofCallbackBudget, proofCallbackLate;
-    private int proofPatternRejected, proofPatternMask, proofPixelMismatches, preflightSamples;
+    private int proofPatternRejected, proofPatternMask, proofPixelMismatches, proofGeometryUnobservable,
+            preflightSamples;
     private String bindingChange = "none";
     private List<RouteTurnFrame> currentTurns = Collections.emptyList();
     private String lastReason = "";
@@ -201,7 +202,7 @@ final class PrimaryTurnObserver {
         final PointF point;
         final Rect bounds;
         int dx, dy, precedingDx, precedingDy;
-        boolean matchedPreceding;
+        boolean comparedPixels, matchedPreceding, matchedUpperEdge;
         StockTurnPixelMatcher.Result result = StockTurnPixelMatcher.Result.UNKNOWN;
         Trial(RouteTurnFrame turn, int turnIndex, StockTurnTextures.Texture texture, PointF point) {
             this.turn = turn;
@@ -263,8 +264,7 @@ final class PrimaryTurnObserver {
         int callbackGeometryTrials;
         int edgeTrials, candidatePairs, projectionMissing, projectionOutside, laneExcluded, recycledExcluded,
                 clippedExcluded, clippedSides;
-        int patternReadyTrials, patternRejectedTrials, patternRejectMask, pixelMismatchTrials,
-                pixelUnknownTrials;
+        int patternReadyTrials, patternRejectedTrials, patternRejectMask, pixelUnknownTrials;
         int reservedPairs, measuredPairs = -1;
         boolean measuredPlan;
         String budgetReason = "none";
@@ -285,7 +285,11 @@ final class PrimaryTurnObserver {
         String conflictScope = "none";
         // Written only by the serialized pixel worker, read after its main callback.
         final ArrayList<Trial> positives = new ArrayList<>();
+        final ArrayList<Trial> pixelMismatches = new ArrayList<>();
         final ArrayList<StockTurnTextures.Texture> proofGroup = new ArrayList<>();
+        // Admission and matching run sequentially. Both can exclude a reserved
+        // trial whose complete image has no placement in the measured pixels.
+        final ArrayList<Trial> unobservableGeometry = new ArrayList<>();
         boolean equivalentOwners;
         Trial positive;
         final ArrayList<PointF> points = new ArrayList<>();
@@ -304,6 +308,11 @@ final class PrimaryTurnObserver {
 
     private static boolean inViewport(PointF point, int width, int height) {
         return point != null && point.x >= 0 && point.y >= 0 && point.x < width && point.y < height;
+    }
+
+    private static boolean withinCaptureArea(PointF point, int width, int height) {
+        return point != null && point.x >= 0 && point.x < width
+                && point.y >= -MAX_CAPTURE_MOTION && point.y < height;
     }
 
     // Removing a disproved source cannot create another positive. Keep the original
@@ -373,7 +382,10 @@ final class PrimaryTurnObserver {
                 if (measurements != null) measurements.add(after);
                 boolean visible = inViewport(after, scene.width, scene.height);
                 if (visible != inViewport(before, scene.width, scene.height)) return "turn_visibility_changed";
-                if (validateCaptureProjection && visible && (Math.abs(before.x - after.x) > MAX_CAPTURE_MOTION
+                boolean withinCapture = withinCaptureArea(after, scene.width, scene.height);
+                if (withinCapture != withinCaptureArea(before, scene.width, scene.height))
+                    return "turn_visibility_changed";
+                if (validateCaptureProjection && withinCapture && (Math.abs(before.x - after.x) > MAX_CAPTURE_MOTION
                         || Math.abs(before.y - after.y) > MAX_CAPTURE_MOTION)) return "capture_motion_exceeded";
             }
             return "none";
@@ -615,7 +627,7 @@ final class PrimaryTurnObserver {
             for (int i = 0; i < captured.turns.size(); i++) {
                 RouteTurnFrame turn = captured.turns.get(i);
                 PointF point = captured.points.get(i);
-                if (!inViewport(point, captured.width, captured.height)
+                if (!withinCaptureArea(point, captured.width, captured.height)
                         || !candidate.combined && turn.action.equals("LANE_SITE")) continue;
                 Trial next = new Trial(turn, i, candidate, point);
                 setPreceding(next, captured.precedingPoints.get(i));
@@ -708,11 +720,26 @@ final class PrimaryTurnObserver {
     }
 
     private static boolean fitsMeasuredMotion(Trial trial, Rect viewport, PointF after) {
-        if (canFit(trial, viewport, Math.min(0, trial.precedingDx), Math.max(0, trial.precedingDx),
-                Math.min(0, trial.precedingDy), Math.max(0, trial.precedingDy))) return true;
         int dx = Math.round(after.x) - Math.round(trial.point.x);
         int dy = Math.round(after.y) - Math.round(trial.point.y);
-        return canFit(trial, viewport, Math.min(0, dx), Math.max(0, dx), Math.min(0, dy), Math.max(0, dy));
+        return fitsSegment(trial, viewport, dx, dy)
+                || fitsSegment(trial, viewport, trial.precedingDx, trial.precedingDy);
+    }
+
+    private static boolean fitsSegment(Trial trial, Rect viewport, int dx, int dy) {
+        int minX = Math.min(0, dx), maxX = Math.max(0, dx);
+        if (canFit(trial, viewport, minX, maxX, Math.min(0, dy), Math.max(0, dy))) return true;
+        int edgeShift = upperEdgeShift(trial, viewport.height());
+        return edgeShift != 0 && canFit(trial, viewport, minX, maxX, edgeShift, edgeShift);
+    }
+
+    // The projected anchor can leave an intact stock image clipped above the map.
+    // Check an additional placement only at the upper boundary, in the existing
+    // capture envelope and over the same measured horizontal motion. A projection
+    // alone does not establish that the SDK placed this owner at the boundary.
+    private static int upperEdgeShift(Trial trial, int height) {
+        int top = trial.bounds.top;
+        return top < -1 && top >= -MAX_CAPTURE_MOTION && trial.bounds.height() <= height ? -top : 0;
     }
 
     // Rectangles for a possible 24px camera displacement reserve readback area
@@ -727,6 +754,7 @@ final class PrimaryTurnObserver {
                 Trial trial = it.next();
                 if (!viewport.contains(trial.bounds)) scene.guardedEdges.add(trial);
                 if (!fitsMeasuredMotion(trial, viewport, scene.callbackPoints.get(trial.turnIndex))) {
+                    scene.unobservableGeometry.add(trial);
                     it.remove();
                 } else {
                     scene.trialCount++;
@@ -806,16 +834,15 @@ final class PrimaryTurnObserver {
             if (precedingScene != null) for (int i = 0; i < precedingScene.turns.size(); i++) {
                 RouteTurnFrame previousTurn = precedingScene.turns.get(i);
                 if (samePosition(turn, previousTurn) && turn.action.equals(previousTurn.action)
-                        && inViewport(precedingScene.points.get(i), next.width, next.height)) {
+                        && withinCaptureArea(precedingScene.points.get(i), next.width, next.height)) {
                     preceding = precedingScene.points.get(i);
                     break;
                 }
             }
             next.precedingPoints.add(preceding);
-            if (!inViewport(point, next.width, next.height)) {
-                if (point == null) next.projectionMissing++; else next.projectionOutside++;
-                continue;
-            }
+            if (point == null) { next.projectionMissing++; continue; }
+            if (!inViewport(point, next.width, next.height)) next.projectionOutside++;
+            if (!withinCaptureArea(point, next.width, next.height)) continue;
             for (StockTurnTextures.Texture texture : renderTextures) {
                 next.candidatePairs++;
                 if (!texture.combined && turn.action.equals("LANE_SITE")) { next.laneExcluded++; continue; }
@@ -1050,6 +1077,16 @@ final class PrimaryTurnObserver {
             if (trial.result == StockTurnPixelMatcher.Result.UNKNOWN
                     && (captured.equivalentOwners || hit == null || !sameMatch(hit, trial)
                     || !hit.turn.action.equals(trial.turn.action))) captured.incomplete = true;
+        if (hit != null && hit.matchedUpperEdge) {
+            // A boundary placement is an additional hypothesis, so only use it
+            // when no different reserved owner or turn was left unobservable.
+            for (Trial candidate : captured.unobservableGeometry) {
+                if (captured.equivalentOwners || !sameMatch(hit, candidate)) {
+                    captured.incomplete = true;
+                    break;
+                }
+            }
+        }
         finish(ticket, capturedAt, hit, captured);
     }
 
@@ -1093,8 +1130,11 @@ final class PrimaryTurnObserver {
                 continue;
             }
             captured.patternReadyTrials++;
-            t.result = matchesMotion(pattern, pixels, w, h, t, crop, work);
-            if (t.result == StockTurnPixelMatcher.Result.MISMATCH) captured.pixelMismatchTrials++;
+            t.result = matchesMotion(pattern, pixels, w, h, t, crop, captured.height, work);
+            if (t.result == StockTurnPixelMatcher.Result.MISMATCH) {
+                if (t.comparedPixels) captured.pixelMismatches.add(t);
+                else captured.unobservableGeometry.add(t);
+            }
             else if (t.result == StockTurnPixelMatcher.Result.UNKNOWN) captured.pixelUnknownTrials++;
             if (t.result != StockTurnPixelMatcher.Result.MATCH) continue;
             if (!addPositive(captured, tile, t)) return true;
@@ -1106,33 +1146,50 @@ final class PrimaryTurnObserver {
     }
 
     private static StockTurnPixelMatcher.Result matchesMotion(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
-            int w, int h, Trial trial, Rect crop, StockTurnPixelMatcher.WorkBudget work) {
+            int w, int h, Trial trial, Rect crop, int viewportHeight, StockTurnPixelMatcher.WorkBudget work) {
         if (Math.abs(trial.dx) > MAX_CAPTURE_MOTION || Math.abs(trial.dy) > MAX_CAPTURE_MOTION)
             return StockTurnPixelMatcher.Result.UNKNOWN;
-        StockTurnPixelMatcher.Result result = matchesSweep(pattern, pixels, w, h, trial, crop, trial.dx, trial.dy, work);
+        StockTurnPixelMatcher.Result result = matchesProjectedMotion(pattern, pixels, w, h, trial, crop,
+                trial.dx, trial.dy, work);
         if (result == StockTurnPixelMatcher.Result.MATCH) return result;
         if (trial.precedingDx != 0 || trial.precedingDy != 0) {
-            StockTurnPixelMatcher.Result preceding = matchesSweep(pattern, pixels, w, h, trial, crop,
+            StockTurnPixelMatcher.Result preceding = matchesProjectedMotion(pattern, pixels, w, h, trial, crop,
                     trial.precedingDx, trial.precedingDy, work);
             trial.matchedPreceding = preceding == StockTurnPixelMatcher.Result.MATCH;
             if (trial.matchedPreceding) return preceding;
             if (preceding == StockTurnPixelMatcher.Result.UNKNOWN) result = preceding;
         }
+        int edgeShift = upperEdgeShift(trial, viewportHeight);
+        if (edgeShift != 0) {
+            if (work.stopped()) return StockTurnPixelMatcher.Result.UNKNOWN;
+            int minX = Math.min(0, Math.min(trial.dx, trial.precedingDx));
+            int maxX = Math.max(0, Math.max(trial.dx, trial.precedingDx));
+            StockTurnPixelMatcher.Result edge = matchesSweep(pattern, pixels, w, h, trial, crop,
+                    minX, maxX, edgeShift, edgeShift, work);
+            trial.matchedUpperEdge = edge == StockTurnPixelMatcher.Result.MATCH;
+            if (trial.matchedUpperEdge || edge == StockTurnPixelMatcher.Result.UNKNOWN) return edge;
+        }
         return result;
     }
 
-    private static StockTurnPixelMatcher.Result matchesSweep(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
+    private static StockTurnPixelMatcher.Result matchesProjectedMotion(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
             int w, int h, Trial trial, Rect crop, int dx, int dy, StockTurnPixelMatcher.WorkBudget work) {
+        return matchesSweep(pattern, pixels, w, h, trial, crop,
+                Math.min(0, dx), Math.max(0, dx), Math.min(0, dy), Math.max(0, dy), work);
+    }
+
+    private static StockTurnPixelMatcher.Result matchesSweep(StockTurnPixelMatcher.Pattern pattern, int[] pixels,
+            int w, int h, Trial trial, Rect crop, int fromX, int toX, int fromY, int toY,
+            StockTurnPixelMatcher.WorkBudget work) {
         // Skip offsets where no complete image can be read. The matcher still
         // checks every observable alignment within the measured sweep (+/-1).
         int left = trial.bounds.left - crop.left, top = trial.bounds.top - crop.top;
-        int minX = Math.max(Math.min(0, dx), -1 - left);
-        int maxX = Math.min(Math.max(0, dx), w - trial.bounds.width() + 1 - left);
-        int minY = Math.max(Math.min(0, dy), -1 - top);
-        int maxY = Math.min(Math.max(0, dy), h - trial.bounds.height() + 1 - top);
+        int minX = Math.max(fromX, -1 - left);
+        int maxX = Math.min(toX, w - trial.bounds.width() + 1 - left);
+        int minY = Math.max(fromY, -1 - top);
+        int maxY = Math.min(toY, h - trial.bounds.height() + 1 - top);
         if (minX > maxX || minY > maxY) return StockTurnPixelMatcher.Result.MISMATCH;
-        // At most two measured segments, never a full +/-24px search. Every competing
-        // route point participates, including the preceding GPU projection segment.
+        trial.comparedPixels = true;
         // The matcher tests integer shifts -1/0/+1 and positive bilinear phases.
         // Their asymmetric coverage leaves fractional holes between four-pixel
         // steps. Three-pixel steps overlap without expanding the measured sweep.
@@ -1140,7 +1197,7 @@ final class PrimaryTurnObserver {
         for (int y = minY; ; y = Math.min(y + 3, maxY)) {
             for (int x = minX; ; x = Math.min(x + 3, maxX)) {
                 StockTurnPixelMatcher.Result result = StockTurnPixelMatcher.match(pattern, pixels, w, h,
-                        trial.bounds.left - crop.left + x, trial.bounds.top - crop.top + y, work);
+                        left + x, top + y, work);
                 if (result == StockTurnPixelMatcher.Result.MATCH) return result;
                 incomplete |= result == StockTurnPixelMatcher.Result.UNKNOWN;
                 if (work.stopped()) return StockTurnPixelMatcher.Result.UNKNOWN;
@@ -1149,6 +1206,23 @@ final class PrimaryTurnObserver {
             if (y == maxY) break;
         }
         return incomplete ? StockTurnPixelMatcher.Result.UNKNOWN : StockTurnPixelMatcher.Result.MISMATCH;
+    }
+
+    private static boolean confirmedAbsence(PrimaryTurnSample prior, List<Trial> mismatches) {
+        // A visible rival's mismatch says nothing about the previous command when
+        // its exact source revision and route position could not be compared.
+        for (StockTurnTextures.Texture member : prior.proofGroup) {
+            boolean compared = false;
+            for (Trial trial : mismatches) {
+                if (trial.texture == member && samePosition(prior.turn, trial.turn)
+                        && prior.turn.action.equals(trial.turn.action)) {
+                    compared = true;
+                    break;
+                }
+            }
+            if (!compared) return false;
+        }
+        return true;
     }
 
     private void finish(long ticket, long at, Trial hit, ObservedScene captured) {
@@ -1202,6 +1276,7 @@ final class PrimaryTurnObserver {
             consecutiveMisses = 0;
         } else if (latest != null && captureCurrent && !captured.failed && !captured.ambiguous && !captured.incomplete
                 && !captured.revisionsChanged
+                && confirmedAbsence(latest, captured.pixelMismatches)
                 && SystemClock.elapsedRealtime() - at <= CAPTURE_MS && ++consecutiveMisses >= 2) {
             discard("two_confirmed_absences");
         }
@@ -1221,6 +1296,7 @@ final class PrimaryTurnObserver {
                 : captured.incomplete ? "match_incomplete"
                 : hit != null ? hit.matchedPreceding ? "matched_preceding" : "matched"
                 : captured.revisionsChanged ? "revision_changed"
+                : !captured.unobservableGeometry.isEmpty() && captured.pixelMismatches.isEmpty() ? "geometry_unobservable"
                 : captured.patternReadyTrials == 0 && captured.patternRejectedTrials > 0 ? "pattern_unusable" : "pixel_mismatch";
         proofSamples++;
         if (outcome.equals("matched") || outcome.equals("matched_preceding")) {
@@ -1240,13 +1316,16 @@ final class PrimaryTurnObserver {
         proofCallbackTrials += captured.callbackTrials;
         proofPatternRejected += captured.patternRejectedTrials;
         proofPatternMask |= captured.patternRejectMask;
-        proofPixelMismatches += captured.pixelMismatchTrials;
+        proofPixelMismatches += captured.pixelMismatches.size();
+        proofGeometryUnobservable += captured.unobservableGeometry.size();
         if (captured.callbackTrials > 0) proofCallbackExpanded++;
         if (captured.callbackRevisionStatus.equals("geometry_unavailable")) proofCallbackGeometry++;
         else if (captured.callbackRevisionStatus.equals("trial_budget")) proofCallbackBudget++;
         else if (captured.callbackRevisionStatus.equals("later_tile_revision")) proofCallbackLate++;
         if (lastProofLog != Long.MIN_VALUE && now >= lastProofLog && now - lastProofLog < 2000) return;
         lastProofLog = now;
+        long edgeSource = outcome.equals("matched") && hit != null && hit.matchedUpperEdge && !captured.equivalentOwners
+                ? StockTurnTextures.diagnosticSourceToken(hit.texture) : -1;
         try { NavigationBridgeClient.reportDiagnostic("turn-proof outcome=" + outcome
                 + "; epoch=" + epoch + "; samples=" + proofSamples + "; matched=" + proofMatches
                 + "; matched_preceding=" + proofPrecedingMatches + "; mismatched=" + proofMismatches
@@ -1280,8 +1359,12 @@ final class PrimaryTurnObserver {
                 + "; pattern_ready_trials=" + captured.patternReadyTrials
                 + "; pattern_rejected_trials=" + captured.patternRejectedTrials
                 + "; pattern_reject_mask=" + captured.patternRejectMask
-                + "; pixel_mismatch_trials=" + captured.pixelMismatchTrials
+                + "; pixel_mismatch_trials=" + captured.pixelMismatches.size()
                 + "; pixel_unknown_trials=" + captured.pixelUnknownTrials
+                + "; geometry_unobservable_trials=" + captured.unobservableGeometry.size()
+                + "; window_geometry_unobservable_trials=" + proofGeometryUnobservable
+                + "; matched_upper_edge=" + (hit != null && hit.matchedUpperEdge)
+                + "; upper_edge_source=" + edgeSource
                 + "; window_pattern_rejected_trials=" + proofPatternRejected
                 + "; window_pattern_reject_mask=" + proofPatternMask
                 + "; window_pixel_mismatch_trials=" + proofPixelMismatches
@@ -1303,7 +1386,7 @@ final class PrimaryTurnObserver {
         proofConflictDifferenceMask = proofWithinTileConflicts = proofCrossTileConflicts = 0;
         proofCallbackTrials = proofCallbackExpanded = proofCallbackGeometry
                 = proofCallbackBudget = proofCallbackLate = 0;
-        proofPatternRejected = proofPatternMask = proofPixelMismatches = 0;
+        proofPatternRejected = proofPatternMask = proofPixelMismatches = proofGeometryUnobservable = 0;
     }
 
     private static String eligibilityDiagnostic(ObservedScene captured) {

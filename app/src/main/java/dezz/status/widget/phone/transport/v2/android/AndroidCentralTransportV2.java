@@ -3572,40 +3572,52 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void handleScanResult(ScanAttempt attempt, ScanResult result) {
         if (ingressFrozen || !isCurrentScanAttempt(attempt)
                 || result == null || state == null) return;
-        if (state.phase == AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE) {
-            long observed = result.getTimestampNanos();
-            if (observed < attempt.startedNanos || observed > SystemClock.elapsedRealtimeNanos()) return;
-        }
         if (state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
-            IphoneTransportStartRequest request = startRequest;
-            if (request == null) return;
-            SelectedBondFacade selected = selectedSystemBondFacade(
-                    request.selectedSystemBondAddress);
-            if (selected.matches != 1 || selected.device == null
-                    || selected.device.getBondState() != BluetoothDevice.BOND_BONDED) return;
             // Immutable epoch snapshot: scan callbacks must never block the main looper in
             // SecretStore/Android Keystore while the route deadline is armed.
             IphoneLeEnrollmentRecordV2 record = enrollmentRecord;
             BluetoothDevice device = result.getDevice();
             if (record == null || device == null
-                    || !samePublicAddress(device.getAddress(), record.leIdentityAddress)
-                    || device.getBondState() != BluetoothDevice.BOND_BONDED) return;
-            reportPlatformDiagnostic(attempt.token,
-                    "enrolled_recovery_scan exact_saved_identity=true, bonded=true, "
-                            + "unique_selected_classic=true, advertisement_untrusted=true");
+                    || !samePublicAddress(device.getAddress(), record.leIdentityAddress)) return;
+            long observed = result.getTimestampNanos();
+            long now = SystemClock.elapsedRealtimeNanos();
+            long maxAdvertisementAgeNanos = 3_000_000_000L;
+            if (observed < attempt.startedNanos || observed > now
+                    || now - observed > maxAdvertisementAgeNanos) {
+                diagnosticDecision("enrolled_scan_result", "stale_timestamp",
+                        "exact_saved_identity=true; waiting for fresh advertisement");
+                return;
+            }
+            if (!result.isConnectable()) {
+                diagnosticDecision("enrolled_scan_result", "non_connectable",
+                        "exact_saved_identity=true; waiting for connectable advertisement");
+                return;
+            }
+            IphoneTransportStartRequest request = startRequest;
+            if (request == null || device.getBondState() != BluetoothDevice.BOND_BONDED) return;
+            SelectedBondFacade selected = selectedSystemBondFacade(request.selectedSystemBondAddress);
+            if (selected.matches != 1 || selected.device == null
+                    || selected.device.getBondState() != BluetoothDevice.BOND_BONDED) return;
+            // iOS can omit the Helper UUID from the public scan payload in the background.
+            // Connectability qualifies the retry only. GATT still authenticates the peer.
+            ScanRecord advertisedRecord = result.getScanRecord();
+            List<ParcelUuid> advertisedServices = advertisedRecord == null
+                    ? null : advertisedRecord.getServiceUuids();
+            boolean helperServiceAdvertised = advertisedServices != null && advertisedServices.contains(
+                    new ParcelUuid(IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE));
+            diagnosticDecision("enrolled_scan_result", "connectable",
+                    "exact_saved_identity=true, bonded=true, unique_selected_classic=true, "
+                            + "helper_service_advertised=" + helperServiceAdvertised
+                            + ", advertisement_untrusted=true");
             if (state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION) {
                 apply(AndroidCentralRoute.systemConnectionAdvertisement(
                         state, attempt.token));
                 return;
             }
-            IphoneBleAdvertisement advertisement = new IphoneBleAdvertisement(
-                    IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE,
-                    IphoneBleProtocolV2.VERSION, BlePeerRole.IPHONE_HELPER_PERIPHERAL,
-                    true, true);
             matchedBootstrapDevice = device;
             matchedBootstrapAttribution = null;
             BleRouteTransition<AndroidCentralRoute.State> transition =
-                    AndroidCentralRoute.advertisement(state, attempt.token, advertisement);
+                    AndroidCentralRoute.enrolledConnectableAdvertisement(state, attempt.token);
             if (!transition.accepted) matchedBootstrapDevice = null;
             else apply(transition);
             return;

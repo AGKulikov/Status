@@ -195,11 +195,27 @@ public final class AndroidCentralRoute {
 
     public static BleRouteTransition<State> advertisement(State state, BleRouteToken token,
                                                            IphoneBleAdvertisement advertisement) {
-        if ((!expects(state, Phase.SCANNING, token)
-                && !expects(state, Phase.WAIT_ENROLLED_PRESENCE, token)) || advertisement == null
-                || !advertisement.matchesForAndroidCentral()) {
+        if (!expects(state, Phase.SCANNING, token)
+                || state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                || advertisement == null || !advertisement.matchesForAndroidCentral()) {
             return BleRouteTransition.ignored(state);
         }
+        return connectScannedDevice(state, token, "attributed v2 Helper advertisement");
+    }
+
+    /** Adapter has verified a fresh connectable advertisement from the exact enrolled bond. */
+    public static BleRouteTransition<State> enrolledConnectableAdvertisement(State state,
+                                                                              BleRouteToken token) {
+        if ((!expects(state, Phase.SCANNING, token)
+                && !expects(state, Phase.WAIT_ENROLLED_PRESENCE, token))
+                || state.acquisitionMode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            return BleRouteTransition.ignored(state);
+        }
+        return connectScannedDevice(state, token, "connectable advertisement from enrolled bond");
+    }
+
+    private static BleRouteTransition<State> connectScannedDevice(State state, BleRouteToken token,
+                                                                 String detail) {
         if (!canAllocateOwner(state.nextOwnerId)) {
             return counterExhausted(state, token, "owner");
         }
@@ -207,7 +223,7 @@ public final class AndroidCentralRoute {
         BleRouteToken connect = token(state, gattOwner, 1L);
         State next = copyWithReassertions(state, Phase.CONNECTING, connect,
                 gattOwner, afterOwnerAllocation(gattOwner), state.consecutiveFailures, 0,
-                "exact v2 Helper advertisement");
+                detail);
         return BleRouteTransition.accepted(next,
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "scan matched"),
                 op(BleRouteEffect.Type.STOP_SCAN, token, "first exact match wins"),
@@ -1058,9 +1074,9 @@ public final class AndroidCentralRoute {
                     afterOwnerAllocation(owner), state.consecutiveFailures,
                     "distinct enrolled GATT clients returned 133; awaiting exact BLE presence");
             return BleRouteTransition.accepted(waiting,
-                    op(BleRouteEffect.Type.START_SCAN, scan, "exact enrolled BLE before fallback"),
+                    op(BleRouteEffect.Type.START_SCAN, scan, "connectable enrolled BLE before fallback"),
                     BleRouteEffect.deadline(scan, Math.min(remainingPresenceMs,
-                            EnrolledConnectionRecoveryV2.PRESENCE_WINDOW_MS)));
+                            EnrolledConnectionRecoveryV2.MAX_PRESENCE_WINDOW_MS)));
         }
         return startup ? startupQuietElapsed(state, token, radioEnabled)
                 : retryElapsed(state, token, radioEnabled);

@@ -3,19 +3,20 @@ package dezz.status.widget.phone.transport.v2;
 
 /** Recent pre-connection 133s for the sole enrolled phone on the serialized Route A worker. */
 public final class EnrolledConnectionRecoveryV2 {
-    public static final long PRESENCE_WINDOW_MS = 30_000L;
+    private static final long FIRST_PRESENCE_WINDOW_MS = 30_000L;
+    public static final long MAX_PRESENCE_WINDOW_MS = 60_000L;
     private static final long HISTORY_TTL_MS = 120_000L;
+    private static final int PERSISTENT_FAILURE_COUNT = 3;
     private BleRouteEpoch activeEpoch;
     private String enrollment;
+    private BleRouteToken failedOwner;
+    private long lastFailureMs;
+    private int distinctFailures;
 
     public void activate(BleRouteEpoch epoch, IphoneAcquisitionModeV2 mode) {
         activeEpoch = epoch;
         if (mode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) clear();
     }
-
-    private BleRouteToken failedOwner;
-    private long lastFailureMs;
-    private boolean repeated;
 
     // Keep only binding metadata in RAM, never the encryption key or a BluetoothGatt.
     private static String identity(IphoneLeEnrollmentRecordV2 record) {
@@ -33,7 +34,7 @@ public final class EnrolledConnectionRecoveryV2 {
         if (record == null || owner == null || !owner.epoch.equals(activeEpoch) || now < 0) return;
         boolean recent = current(record, now);
         if (recent && failedOwner.sameOwner(owner)) return;
-        repeated = recent;
+        distinctFailures = recent ? Math.min(PERSISTENT_FAILURE_COUNT, distinctFailures + 1) : 1;
         failedOwner = owner;
         enrollment = identity(record);
         lastFailureMs = now;
@@ -45,7 +46,10 @@ public final class EnrolledConnectionRecoveryV2 {
             clear();
             return 0;
         }
-        return repeated ? Math.max(0L, PRESENCE_WINDOW_MS - (now - lastFailureMs)) : 0;
+        if (distinctFailures < 2) return 0;
+        long window = distinctFailures == PERSISTENT_FAILURE_COUNT
+                ? MAX_PRESENCE_WINDOW_MS : FIRST_PRESENCE_WINDOW_MS;
+        return Math.max(0L, window - (now - lastFailureMs));
     }
 
     public void clearFor(BleRouteEpoch epoch) {
@@ -55,6 +59,6 @@ public final class EnrolledConnectionRecoveryV2 {
     private void clear() {
         failedOwner = null;
         enrollment = null;
-        repeated = false;
+        distinctFailures = 0;
     }
 }

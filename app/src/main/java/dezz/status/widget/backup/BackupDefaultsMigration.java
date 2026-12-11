@@ -4,14 +4,17 @@ import java.io.*;
 import java.util.*;
 import org.json.JSONObject;
 
-/** Explicit 3.0.2…3.8.3 -> 3.8.4 compatibility; unknown future schemas remain rejected. */
+/** Compatibility across the verified, contiguous backup schemas. */
 final class BackupDefaultsMigration {
+    private static final int FIRST_COMPATIBLE_VERSION = 208021335;
+    private static final int LAST_COMPATIBLE_VERSION = 208021418;
+
     private BackupDefaultsMigration(){}
     static void validate(JSONObject metadata,int target)throws Exception{
         int source=metadata.getInt("sourceVersionCode"),schema=metadata.getInt("defaultsSchema");
-        // Public schemas from 3.0.2 through 3.8.4 are contiguous and backward-compatible.
         if (source != schema || source > target
-                || (source != target && (source < 208021335 || target > 208021417)))
+                || (source != target && (source < FIRST_COMPATIBLE_VERSION
+                        || target > LAST_COMPATIBLE_VERSION)))
             throw new IOException("Для этой версии копии ещё нет миграции; рабочие данные не изменены");
         BackupPreferencesXml.decode(metadata.getJSONArray("declaredMainDefaults"));
     }

@@ -29,7 +29,8 @@ class AncsAttemptRecoveryReplay(unittest.TestCase):
             "private void cancelWaitingGattOwner(GattOwner candidate,",
             "private void maybeCompleteTeardown()", "private void retainOrReleaseProcessDrain()",
             "private boolean retainsEnrolledSystemOwner(", "private boolean optionalEnrolledScan(",
-            "private void handleScanFailure(",
+            "private void handleScanFailure(", "private void handleScanResult(",
+            "private static boolean samePublicAddress(",
 
         ]
         if "private void cancelQuarantinedRegistrationProbe(" in source:
@@ -48,7 +49,11 @@ public class AncsAttemptReplay {
   void close(){closes++;}
  }
  static class BluetoothDevice {
-  static final int TRANSPORT_LE=2;int nativeCalls;BluetoothGatt result=new BluetoothGatt();long callMillis;boolean throwsConnect;
+  static final int TRANSPORT_LE=2,BOND_BONDED=12;int nativeCalls;
+  BluetoothGatt result=new BluetoothGatt();long callMillis;boolean throwsConnect;
+  String address="AA:BB:CC:DD:EE:FF";int bondState=BOND_BONDED;
+  String getAddress(){return address;}
+  int getBondState(){return bondState;}
   BluetoothGatt connectGatt(Object c,boolean auto,Object callback,int transport){nativeCalls++;SystemClock.now+=callMillis;if(throwsConnect)throw new IllegalStateException();return result;}
  }
  static class Adapter {boolean isEnabled(){return true;}}
@@ -66,7 +71,28 @@ public class AncsAttemptReplay {
  static class PendingGattOperation {RawOperation type;BleRouteToken routeToken;long startedElapsedMs;}
  static class ScanAttempt {
   final BleRouteToken token;
+  final long startedNanos=SystemClock.elapsedRealtimeNanos();
   ScanAttempt(BleRouteToken token){this.token=token;}
+ }
+ record ParcelUuid(UUID value) {}
+ record ScanRecord(List<ParcelUuid> services) {
+  List<ParcelUuid> getServiceUuids(){return services;}
+ }
+ record ScanResult(BluetoothDevice device,long observed,boolean connectable,ScanRecord record) {
+  BluetoothDevice getDevice(){return device;}
+  long getTimestampNanos(){return observed;}
+  boolean isConnectable(){return connectable;}
+  ScanRecord getScanRecord(){return record;}
+ }
+ static class SelectedBondFacade {
+  int matches=1;
+  BluetoothDevice device=new BluetoothDevice();
+ }
+ static class BondAttribution {
+  SelectedBondIdentityResolverV2.Candidate begin(BluetoothDevice device,String address,int matches,String installation){
+   return SelectedBondIdentityResolverV2.begin(address,matches,device.getAddress(),
+     device.getBondState()==BluetoothDevice.BOND_BONDED,installation);
+  }
  }
  static class Transport {
   AndroidCentralRoute.State state;GattOwner owner;boolean selectedPhonePresencePending,closed,ingressFrozen;
@@ -74,6 +100,13 @@ public class AncsAttemptReplay {
   java.util.concurrent.atomic.AtomicLong diagnosticSinkFailures=new java.util.concurrent.atomic.AtomicLong();
   static final EnrolledConnectionRecoveryV2 enrolledRecovery=new EnrolledConnectionRecoveryV2();
   IphoneLeEnrollmentRecordV2 enrollmentRecord;
+  IphoneTransportStartRequest startRequest;
+  BluetoothDevice matchedBootstrapDevice;
+  SelectedBondIdentityResolverV2.Candidate matchedBootstrapAttribution;
+  final SelectedBondFacade selected=new SelectedBondFacade();
+  final BondAttribution bondAttribution=new BondAttribution();
+  SelectedBondFacade selectedSystemBondFacade(String address){return selected;}
+  int selectedSystemBondMatchCount(String address){return selected.matches;}
   RecoveryPresenceBudgetV2 recoveryPresenceBudget=new RecoveryPresenceBudgetV2();
   Handler main=new Handler();Map<BleRouteToken,Runnable> routeTimers=new HashMap<>();
   ScanAttempt activeScan;
@@ -518,9 +551,12 @@ public class AncsAttemptReplay {
   }
  }
  static AndroidCentralRoute.State enrolledStartup(long epoch) {
-  return AndroidCentralRoute.start(new IphoneTransportStartRequest(new BleRouteEpoch(11,epoch),
+  return AndroidCentralRoute.start(enrolledRequest(epoch)).state;
+ }
+ static IphoneTransportStartRequest enrolledRequest(long epoch) {
+  return new IphoneTransportStartRequest(new BleRouteEpoch(11,epoch),
     "AA:BB:CC:DD:EE:FF","11111111-1111-1111-1111-111111111111",true,0,
-    IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY)).state;
+    IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY);
  }
  static IphoneLeEnrollmentRecordV2 enrolledRecord(String le) {
   byte[] key=new byte[32];Arrays.fill(key,(byte)1);
@@ -561,9 +597,7 @@ public class AncsAttemptReplay {
   BleRouteTransition<AndroidCentralRoute.State> radioOff=AndroidCentralRoute.radioOff(resumed.state,resumed.state.epoch);
   check(radioOff.effects.stream().anyMatch(e->e.type==BleRouteEffect.Type.STOP_SCAN),"radio off cancels exact scan");
   check(!AndroidCentralRoute.deadline(radioOff.state,scan).accepted,"radio off rejects queued fallback");
-  IphoneBleAdvertisement ad=new IphoneBleAdvertisement(IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE,
-    IphoneBleProtocolV2.VERSION,BlePeerRole.IPHONE_HELPER_PERIPHERAL,true,true);
-  BleRouteTransition<AndroidCentralRoute.State> advertised=AndroidCentralRoute.advertisement(resumed.state,scan,ad);
+  BleRouteTransition<AndroidCentralRoute.State> advertised=AndroidCentralRoute.enrolledConnectableAdvertisement(resumed.state,scan);
   check(advertised.accepted && advertised.effects.stream().anyMatch(e->e.type==BleRouteEffect.Type.CONNECT_GATT),
     "resolved exact scan result can start immediately");
   check(!AndroidCentralRoute.deadline(advertised.state,scan).accepted,"late timer cannot start second wrapper");
@@ -576,7 +610,7 @@ public class AncsAttemptReplay {
   check(!resumed.scanRunning && resumed.state.phase==AndroidCentralRoute.Phase.CONNECTING
     && resumed.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND).count()==1,
     "one fallback direct connect without advertisement");
-  check(!AndroidCentralRoute.advertisement(resumed.state,scan,ad).accepted,"late scan cannot start another wrapper");
+  check(!AndroidCentralRoute.enrolledConnectableAdvertisement(resumed.state,scan).accepted,"late scan cannot start another wrapper");
   ProcessGattRegistrationGateV2.radioReset(); resumed.owner=new GattOwner(resumed.state.expected);
   check(ProcessGattRegistrationGateV2.tryAcquire(resumed.owner),"fallback owns exact client");
   resumed.handleConnectionState(resumed.owner.gatt,0,2,90_001);
@@ -594,11 +628,92 @@ public class AncsAttemptReplay {
   Transport.enrolledRecovery.failed(record,resumed.owner.ownerToken,230_000);
   check(Transport.enrolledRecovery.remaining(resumed.state.epoch,record,230_001)==0,"old failure no longer counts");
  }
+ static Transport waitingAfterPersistent133(){
+  Handler.reset();SystemClock.now=90_000;
+  Transport transport=new Transport();
+  transport.startRequest=enrolledRequest(20);
+  transport.state=AndroidCentralRoute.start(transport.startRequest).state;
+  transport.enrollmentRecord=enrolledRecord("12:34:56:78:9A:BC");
+  BleRouteEpoch epoch=transport.state.epoch;
+  Transport.enrolledRecovery.activate(epoch,transport.state.acquisitionMode);
+  Transport.enrolledRecovery.clearFor(epoch);
+  for(int owner=1;owner<=3;owner++){
+   Transport.enrolledRecovery.failed(transport.enrollmentRecord,
+      new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL,epoch,owner,1),30_000L*owner);
+  }
+  transport.armRouteTimer(transport.state.expected,3_000);
+  Handler.advance(93_000);
+  check(transport.scanRunning && transport.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,
+    "third distinct 133 opens a new post-drain presence window");
+  return transport;
+ }
+ static void persistent133OnlyAcceptsFreshConnectableExactBond(){
+  Transport t=waitingAfterPersistent133();
+  ScanAttempt scan=t.activeScan;
+  long observed=SystemClock.elapsedRealtimeNanos();
+  BluetoothDevice wrong=new BluetoothDevice();
+  BluetoothDevice enrolled=new BluetoothDevice();enrolled.address=t.enrollmentRecord.leIdentityAddress;
+  ScanRecord helper=new ScanRecord(List.of(new ParcelUuid(IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE)));
+  t.handleScanResult(scan,new ScanResult(wrong,observed,true,helper));
+  t.handleScanResult(scan,new ScanResult(enrolled,observed-1,true,helper));
+  t.handleScanResult(scan,new ScanResult(enrolled,observed+1,true,helper));
+  t.handleScanResult(scan,new ScanResult(enrolled,observed,false,helper));
+  Handler.advance(96_001);
+  t.handleScanResult(scan,new ScanResult(enrolled,observed,true,helper));
+  check(t.scanRunning && t.matchedBootstrapDevice==null
+    && t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,
+    "unrelated, stale, future and non-connectable results do not open a client");
+  check(t.decisions.stream().anyMatch(v->v.contains("enrolled_scan_result:non_connectable")),
+    "journal distinguishes presence without permission to initiate an early connection");
+  IphoneBleAdvertisement synthetic=new IphoneBleAdvertisement(IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE,
+    IphoneBleProtocolV2.VERSION,BlePeerRole.IPHONE_HELPER_PERIPHERAL,true,true);
+  check(!AndroidCentralRoute.advertisement(t.state,scan.token,synthetic).accepted,
+    "generic Helper advertisement cannot stand in for connectable enrolled presence");
+  observed=SystemClock.elapsedRealtimeNanos();
+  enrolled.bondState=10;
+  t.handleScanResult(scan,new ScanResult(enrolled,observed,true,null));
+  enrolled.bondState=BluetoothDevice.BOND_BONDED;t.selected.matches=2;
+  t.handleScanResult(scan,new ScanResult(enrolled,observed,true,null));
+  check(t.scanRunning && t.matchedBootstrapDevice==null,"ambiguous or no longer bonded phone cannot trigger early connect");
+  t.selected.matches=1;
+  t.handleScanResult(scan,new ScanResult(enrolled,observed,true,null));
+  check(!t.scanRunning && t.matchedBootstrapDevice==enrolled
+    && t.state.phase==AndroidCentralRoute.Phase.CONNECTING
+    && t.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_GATT).count()==1,
+    "connectable exact bond connects promptly even with no visible Helper UUID");
+  check(t.decisions.stream().anyMatch(v->v.contains("helper_service_advertised=false")),
+    "diagnostic does not manufacture Helper advertisement evidence");
+  t.handleScanResult(scan,new ScanResult(enrolled,observed,true,helper));
+  Handler.advance(150_000);
+  check(t.effects.stream().noneMatch(e->e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND),
+    "late advertisement and canceled fallback cannot open a second client");
+ }
+ static void persistent133KeepsOneBoundedFallbackWhenScannerFails(){
+  Transport t=waitingAfterPersistent133();
+  t.handleScanFailure(t.activeScan,2);
+  Handler.advance(149_999);
+  check(t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,
+    "scanner failure does not consume persistent backoff or restart its clock");
+  Handler.advance(150_000);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING
+    && t.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND).count()==1,
+    "bounded fallback attempts the exact saved bond once with unavailable scan");
+  Transport.enrolledRecovery.clearFor(t.state.epoch);
+  Transport normal=new Transport();normal.startRequest=enrolledRequest(21);
+  normal.state=AndroidCentralRoute.start(normal.startRequest).state;
+  normal.enrollmentRecord=t.enrollmentRecord;
+  Transport.enrolledRecovery.activate(normal.state.epoch,normal.state.acquisitionMode);
+  normal.armRouteTimer(normal.state.expected,3_000);
+  Handler.advance(153_000);
+  check(!normal.scanRunning && normal.state.phase==AndroidCentralRoute.Phase.CONNECTING
+    && normal.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND).count()==1,
+    "healthy startup does not wait for scan or the persistent recovery window");
+ }
  public static void main(String[] args)throws Exception{AncsAttemptReplay.class.getDeclaredMethod(args[0]).invoke(null);}
 }'''.replace("METHODS", methods)
         clock = cls.path / "android/os/SystemClock.java"
         clock.parent.mkdir(parents=True)
-        clock.write_text("package android.os; public class SystemClock {public static long now;public static long elapsedRealtime(){return now;}}")
+        clock.write_text("package android.os; public class SystemClock {public static long now;public static long elapsedRealtime(){return now;}public static long elapsedRealtimeNanos(){return now*1_000_000L;}}")
         handler = clock.parent / "Handler.java"
         handler.write_text(HANDLER)
         looper = clock.parent / "Looper.java"
@@ -627,6 +742,12 @@ public class AncsAttemptReplay {
 
     def test_repeated_133_presence_wait_survives_epoch_and_falls_back(self):
         self.replay("repeated133PresenceAcrossAdapterEpochs")
+
+    def test_persistent_133_requires_fresh_connectable_exact_bond(self):
+        self.replay("persistent133OnlyAcceptsFreshConnectableExactBond")
+
+    def test_persistent_133_scanner_failure_retains_bounded_fallback(self):
+        self.replay("persistent133KeepsOneBoundedFallbackWhenScannerFails")
 
     def test_pending_hint_and_actual_retry_clock(self):
         self.replay("pendingHintSchedulesOnlyOneRealRetry")

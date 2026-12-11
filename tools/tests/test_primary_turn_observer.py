@@ -203,6 +203,7 @@ final class StockTurnTextures {
         Texture(Bitmap b,long r,float x,float y,boolean c){bitmap=b;revision=r;anchorX=x;anchorY=y;combined=c;}
     }
     static final IdentityHashMap<Object,List<Texture>> byWindow=new IdentityHashMap<>();
+    static long diagnosticSourceToken(Texture texture){return -1;}
     static List<Texture> forWindow(Object key){return byWindow.getOrDefault(key,Collections.emptyList());}
     static final IdentityHashMap<Object,List<Texture>> recent=new IdentityHashMap<>();
     static List<Texture> recentForWindow(Object key,long now){return recent.getOrDefault(key,Collections.emptyList());}
@@ -880,6 +881,61 @@ public class PrimaryTurnReplay {
             advance(350);Arrays.fill(screen.pixels,0);poll();complete(0);
             advance(350);poll();complete(0);check(poll()==null,"real disappearance remains observable without diagnostics");
             break;
+        case "upper_edge_visible":
+        case "upper_edge_anchor_outside":
+        case "upper_edge_competing_turn":
+        case "upper_edge_unobservable_rival":
+        case "upper_edge_partial":
+        case "upper_edge_unmeasured": {
+            int projectedY = which.equals("upper_edge_anchor_outside") ? -4 : 15;
+            RouteTurnFrame site = turn(13, 104, projectedY);
+            StockTurnTextures.Texture art = new StockTurnTextures.Texture(original.bitmap, 2, 0, .75f, true);
+            select(art);
+            turns = which.equals("upper_edge_competing_turn")
+                    ? Arrays.asList(site, turn(14, 104, projectedY - 2)) : Collections.singletonList(site);
+            if (which.equals("upper_edge_unobservable_rival"))
+                turns = Arrays.asList(site, turn(14, 220, 65));
+            Arrays.fill(screen.pixels, 0xff040506);
+            int top = Math.round(projectedY - art.anchorY * art.bitmap.h);
+            if (which.equals("upper_edge_partial")) {
+                for (int row = -top; row < art.bitmap.h; row++)
+                    System.arraycopy(art.bitmap.pixels, row * art.bitmap.w, screen.pixels,
+                            (row + top) * screen.w + 104, art.bitmap.w);
+            } else {
+                int gap = which.equals("upper_edge_unmeasured") ? 5 : 0;
+                paintFiltered(site, art, 0, -top + gap);
+            }
+            poll();
+            check(!PixelCopy.requests.isEmpty(), "a nearby viewport boundary can still contain complete artwork");
+            complete(0);s = stored();
+            if (which.equals("upper_edge_visible") || which.equals("upper_edge_anchor_outside")) {
+                check(s != null && s.turn == site && s.texture == art && s.sampledAt == SystemClock.now,
+                        "full stock bitmap at the upper boundary proves the current native turn");
+                check(NavigationBridgeClient.diagnostics.stream().anyMatch(d -> d.contains("matched_upper_edge=true")),
+                        "upper-edge proof is identified without recording placement or image data");
+            } else {
+                check(s == null, "partial, displaced or competing upper-edge artwork cannot become proof");
+                String outcome = which.equals("upper_edge_competing_turn") ? "ambiguous"
+                        : which.equals("upper_edge_unobservable_rival") ? "match_incomplete" : "pixel_mismatch";
+                check(NavigationBridgeClient.diagnostics.stream().anyMatch(d -> d.contains("outcome=" + outcome)),
+                        "upper-edge rejection has the correct proof reason");
+            }
+            break;
+        }
+        case "unobservable_bound_absence": {
+            poll();complete(0);s = stored();
+            check(s != null && s.turn == second, "first capture establishes a current binding");
+            Arrays.fill(screen.pixels, 0xff040506);
+            window.dx = 116;
+            for (int i = 0; i < 2; i++) {
+                advance(350);poll();complete(0);
+                check(stored() == s && misses() == 0,
+                        "a checked rival cannot prove absence when the confirmed owner's position is unobservable");
+            }
+            advance(PrimaryTurnSample.FRESH_MS - 700);poll();
+            check(stored() == null, "unobservable trials cannot renew the prior proof");
+            break;
+        }
         case "edge_capture_motion":
         case "edge_shift_only":
         case "edge_unmeasured": {
@@ -889,7 +945,12 @@ public class PrimaryTurnReplay {
             poll();check(!PixelCopy.requests.isEmpty(),"reserve visible portion of bounded edge envelope");
             if(which.equals("edge_capture_motion"))window.dx=0;
             complete(0);s=stored();
-            if(which.equals("edge_unmeasured"))check(s==null,"crop contains full image but its offset is unmeasured");
+            if(which.equals("edge_unmeasured")){
+                check(s==null,"crop contains full image but its offset is unmeasured");
+                check(NavigationBridgeClient.diagnostics.stream().anyMatch(d -> d.contains("outcome=geometry_unobservable")
+                        && d.contains("geometry_unobservable_trials=1") && d.contains("pixel_mismatch_trials=0")),
+                        "no measured complete position is a geometry exclusion, distinct from a checked pixel mismatch");
+            }
             else check(s!=null && s.turn==site && s.sampledAt==SystemClock.now,
                 "accept complete in-frame artwork at a measured or one-pixel raster offset");break;
         }
@@ -1297,6 +1358,13 @@ class PrimaryTurnObserverTest(unittest.TestCase):
     def test_projection_acquisition_during_source_handoff(self):
         for case in ['handoff_projection_no_first_tile', 'handoff_projection_edge', 'handoff_projection_added', 'handoff_projection_ambiguous',
                      'handoff_projection_changed_action', 'edge_capture_motion', 'edge_shift_only', 'edge_unmeasured']:
+            with self.subTest(case=case):
+                self.run_case(case)
+
+    def test_complete_upper_edge_artwork_and_competing_turns(self):
+        for case in ('upper_edge_visible', 'upper_edge_anchor_outside', 'upper_edge_competing_turn',
+                     'upper_edge_unobservable_rival', 'upper_edge_partial', 'upper_edge_unmeasured',
+                     'unobservable_bound_absence'):
             with self.subTest(case=case):
                 self.run_case(case)
 

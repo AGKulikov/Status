@@ -558,6 +558,10 @@ public final class StockTurnTextures {
                 + "; unrecognized_views=" + unrecognizedViews + "; factory_observation_failures=" + factoryObservationFailures;
     }
 
+    static long diagnosticSourceToken(Texture texture) {
+        return texture.source instanceof Source ? ((Source) texture.source).token : -1;
+    }
+
     static String safeAction(String action) {
         if (action == null || action.isEmpty() || action.length() > 40) return "unknown";
         for (int i = 0; i < action.length(); i++) {
