@@ -1,0 +1,83 @@
+{
+  "status": "PASS",
+  "sourceCommit": "f73f93d0e3b770c7a1f399b4da4a26c6ecd446f8",
+  "sourceTree": "276ccea1052b568767fb34f575b7302e1a7e07a4",
+  "orchestratorCommit": "43302fbee147d14e6d55420c0d45abe2e3a8a138",
+  "ciRunId": 48722987061,
+  "scriptSha256": "03106ae190fb2b2693505ebb89575b7955182a07754b180ea98498362e4d831d",
+  "baseline": {
+    "version": "3.8.3",
+    "sourceCommit": "a6165cd7b0b547e8a59aef4302a13c2bad3eefcb",
+    "ciRunId": "48708102214"
+  },
+  "android": {
+    "suites": 540,
+    "cases": {
+      "tests": 2897,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "migration": [
+      {
+        "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+        "name": "restores383AndOlderDefaultsOn384WithoutMutatingRejectedSnapshots",
+        "passed": true
+      }
+    ],
+    "previousTests": 2896,
+    "all383CaseIdsRetained": true,
+    "addedComparedWith383": [
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest#restores383AndOlderDefaultsOn384WithoutMutatingRejectedSnapshots"
+    ],
+    "caseIdsSha256": "982a9e17851c3c7887e0c72015b207a2f342a495860e75de2d9edfaef3ce2f7f",
+    "byteIdenticalDuplicate": true
+  },
+  "python": {
+    "discoveredAndPassed": 630,
+    "addedComparedWith383": [
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_384_requires_current_bridge_identity_and_exact_published_previous",
+      "test_route_annotation_anchor.RouteAnnotationAnchorTest.test_current_anchor_delta_diagnostic",
+      "test_route_annotation_anchor.RouteAnnotationAnchorTest.test_publisher_route_annotation_anchors",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_mixed_placement_texture_is_never_admitted",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_pending_field_owners_report_distance_age_without_binding",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_publisher_anchor_opens_live_card_at_actual_route_turn"
+    ],
+    "required": [
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_133_presence_wait_survives_epoch_and_falls_back",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_384_requires_current_bridge_identity_and_exact_published_previous",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_acquires_new_owner_with_current_maneuver_on_both_destinations",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_crowded_edge_trial_budget",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_projection_acquisition_during_source_handoff",
+      "test_route_annotation_anchor.RouteAnnotationAnchorTest.test_current_anchor_delta_diagnostic",
+      "test_route_annotation_anchor.RouteAnnotationAnchorTest.test_publisher_route_annotation_anchors",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_mixed_placement_texture_is_never_admitted",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_pending_field_owners_report_distance_age_without_binding",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_epoch_route_and_window_reset",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_publisher_anchor_opens_live_card_at_actual_route_turn",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_same_arrow_neighbor_ambiguity"
+    ],
+    "passedIdsSha256": "b2e820213e43ee1d23370d98ababe8f9dbce79f7f8de9d5c4ba08a59f9983a31",
+    "routeGeometryScenarios": [
+      "coincident",
+      "compatible",
+      "geometryUnavailable",
+      "laneAnchor",
+      "malformed",
+      "outOfRange",
+      "turnAnchor",
+      "unboundIdentity",
+      "unboundLane"
+    ],
+    "scopedSourceSha256": {
+      "tools/tests/test_ancs_attempt_recovery.py": "ccddfead6a4fe26786f929c4f9aeb7fe28837536902854b8a3ebc8d6c5246999",
+      "tools/tests/test_navigation_startup_candidate.py": "011a102638c266d73c21b3177827626a696e862c08996bbf8a9d62741511e703",
+      "tools/tests/test_primary_turn_geometry_callback.py": "6faf852b76a6e4469321c975b7fe31595148f7999a04ee9067b72f970e60300d",
+      "tools/tests/test_primary_turn_observer.py": "d9e2a83d54cd2250f013983cfb8d2d68d080810f7cb51fb7964c3bc1724ab7fb",
+      "tools/tests/test_route_annotation_anchor.py": "112f6c434255671cedce351244db99be98feba0c4cbdf698df02a0f6e2f1a473",
+      "tools/tests/test_turn_card_admission_diagnostics.py": "e37b0be52408b630e5b6c11953f2668f98b98b0f91fa41cd6d849242d70eae62",
+      "tools/tests/test_turn_card_source_integration.py": "2f4113bbc4d065e60e934ee5b62c1b1a3a2b99a6c3ea22fc8ff2032840195f50"
+    }
+  },
+  "limits": "Android and Python CI reports. Geometry scenarios share one passed Python method. No physical head unit or installation was exercised by this audit."
+}
