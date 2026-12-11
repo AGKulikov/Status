@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "9e3b194302cccadce0a1b86e8c1040849db7f76e4d7d77ca4448f61c148d84f6",
+  "ledger_sha256": "8d1ce42c2b1100efb4133c23634a38cb0b401c3cbdbd5c457fea27a4052cb8bf",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5488,9 +5488,19 @@
     {
       "key": "S364",
       "start": 8983,
-      "end": 8985,
+      "end": 8986,
       "level": 2,
       "title": "11.12.2026 — опубликованный комплект 3.8.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S365",
+      "start": 8987,
+      "end": 8989,
+      "level": 2,
+      "title": "11.12.2026 — полевой результат после установки 3.8.3",
       "parents": [
         "S000"
       ]
