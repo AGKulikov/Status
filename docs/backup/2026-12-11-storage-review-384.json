@@ -1,0 +1,16 @@
+{
+  "version": "3.8.4",
+  "baseCommit": "a6165cd7b0b547e8a59aef4302a13c2bad3eefcb",
+  "ownersTotal": 101,
+  "otherOwnerRecordsUnchanged": 100,
+  "reviewed": [
+    {
+      "path": "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java",
+      "before": "ec8d460130fe8a32c122bc58f13223ba39b7bc55ff47558e53b75982f84da546",
+      "after": "41ed148cb9d2c0d8bf11d4e6022de6415838d6c1aa30169c94e1e856caaf7cd0",
+      "change": "Верхняя граница совместимых версий повышена до 208021417. Формат, ключи, значения по умолчанию и расположение данных прежние.",
+      "evidence": "../releases/3.8.4/migration-verification.json"
+    }
+  ],
+  "physicalRestore": "OPEN"
+}

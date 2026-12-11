@@ -54,6 +54,7 @@ class StockTurnTexturesTest(unittest.TestCase):
                     String text="";boolean observe(String name,Object[] args,Object view){
                       if(name.equals("setDistance"))text=args[0]+" "+args[1];return true;}
                     long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}
+                    long distanceCallbacks(){return 0;}int requiredFieldMask(boolean combined){return 0;}
                     long associationRevision(boolean combined){return 0;}long nonRoadAssociationRevision(){return 0;}long contentRevision(){return 1;}
                     boolean invalidateNativeCommand(String name){return false;}
                     String associationKey(){return "structure";}int takeStructuralFields(){return 0;}

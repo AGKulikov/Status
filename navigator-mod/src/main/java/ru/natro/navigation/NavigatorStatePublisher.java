@@ -194,10 +194,19 @@ final class NavigatorStatePublisher {
         final float bearingDegrees;
         final int routeSegmentIndex;
         final double routeSegmentPosition;
+        final String anchorDeltaMeters;
 
         RouteTurnFrame(String id, String action, double latitude, double longitude,
                        float bearingDegrees, int routeSegmentIndex,
                        double routeSegmentPosition) {
+            this(id, action, latitude, longitude, bearingDegrees, routeSegmentIndex,
+                    routeSegmentPosition, "unavailable");
+        }
+
+        RouteTurnFrame(String id, String action, double latitude, double longitude,
+                       float bearingDegrees, int routeSegmentIndex, double routeSegmentPosition,
+                       String anchorDeltaMeters) {
+            this.anchorDeltaMeters = anchorDeltaMeters;
             this.id = id == null ? "" : id;
             this.action = action == null ? "" : action;
             this.latitude = latitude;
@@ -443,6 +452,9 @@ final class NavigatorStatePublisher {
     private int alternativePaletteCaptureMisses;
     private final NavigationPositionPolicy navigationPositionPolicy = new NavigationPositionPolicy();
     private String lastPositionDiagnostic = "";
+    private Object annotationRouteGeometry;
+    private int annotationRoutePointCount;
+    private Method annotationPointAt;
     private Object activeRoutePolylineIndex;
     private long activeRoutePolylineIndexEpoch = Long.MIN_VALUE;
     private Object conditionsRoute;
@@ -914,7 +926,9 @@ final class NavigatorStatePublisher {
             }
             return false;
         }
-        String nextEncoded = nextRoute == null ? "" : encodeRoute(nextRoute);
+        Object nextGeometry = nextRoute == null ? null : invoke(nextRoute, "getGeometry");
+        List<?> routePoints = invokeList(nextGeometry, "getPoints");
+        String nextEncoded = encodeRoute(routePoints);
         String nextKey = nextRoute == null ? ""
                 : routeId + ':' + nextEncoded.length() + ':' + nextEncoded.hashCode();
         boolean initial = activeRouteKey == null;
@@ -930,6 +944,8 @@ final class NavigatorStatePublisher {
         activeRouteId = routeId;
         activeRouteKey = nextKey;
         encodedRoute = nextEncoded;
+        annotationRoutePointCount = routePoints.size();
+        annotationRouteGeometry = annotationRoutePointCount >= 2 ? nextGeometry : null;
         if (initial || changed) {
             // Require a fresh native maneuver command after the route transition.
             StockManeuverCommands.reset(routeEpoch);
@@ -1061,7 +1077,53 @@ final class NavigatorStatePublisher {
         }
     }
 
-    /** Exact active-route segment for a Windshield balloon; geographic nearest is only fallback. */
+    /** Position on the owning route; RoutePosition.getPoint() is independent of route ID. */
+    private RouteProgressSample readAnnotationRouteProgress(
+            Object route, Object annotationPosition, boolean needMapPoint) {
+        if (route == null || annotationPosition == null) return RouteProgressSample.INVALID;
+        try {
+            Object routeId = invoke(route, "getRouteId");
+            if (!(routeId instanceof String) || ((String) routeId).isEmpty()) {
+                return RouteProgressSample.INVALID;
+            }
+            Object position = invoke(annotationPosition, "positionOnRoute",
+                    new Class<?>[]{String.class}, routeId);
+            if (position == null) return RouteProgressSample.INVALID;
+            int index = ((Number) invoke(position, "getSegmentIndex")).intValue();
+            double fraction = ((Number) invoke(position, "getSegmentPosition")).doubleValue();
+            if (index < 0 || !finite(fraction) || fraction < 0d || fraction > 1d) {
+                return RouteProgressSample.INVALID;
+            }
+            if (needMapPoint && annotationRouteGeometry == null) {
+                // The initial route callback can precede its geometry. Recover once it is ready.
+                Object geometry = invoke(route, "getGeometry");
+                int count = invokeList(geometry, "getPoints").size();
+                if (count < 2) return RouteProgressSample.INVALID;
+                annotationRoutePointCount = count;
+                annotationRouteGeometry = geometry;
+            }
+            if (annotationRouteGeometry != null && index >= annotationRoutePointCount - 1) {
+                return RouteProgressSample.INVALID;
+            }
+            Object point = null;
+            if (needMapPoint) {
+                if (annotationPointAt == null) {
+                    annotationPointAt = ReflectMethods.publicMethod(
+                            Class.forName("com.yandex.mapkit.geometry.geo.PolylineUtils"),
+                            "pointByPolylinePosition", new Class<?>[]{
+                                    Class.forName("com.yandex.mapkit.geometry.Polyline"),
+                                    Class.forName("com.yandex.mapkit.geometry.PolylinePosition")});
+                }
+                point = annotationPointAt.invoke(null, annotationRouteGeometry, position);
+                if (point == null) return RouteProgressSample.INVALID;
+            }
+            return new RouteProgressSample(true, index, fraction, point);
+        } catch (Throwable unavailable) {
+            return RouteProgressSample.INVALID;
+        }
+    }
+
+    /** Route position for ordinary map events, which may fall back to geographic nearest. */
     private RouteProgressSample readEventRouteProgress(Object route, Object eventPosition) {
         if (route == null || eventPosition == null) return RouteProgressSample.INVALID;
         try {
@@ -1163,7 +1225,10 @@ final class NavigatorStatePublisher {
         String captured = StockTurnTextures.currentCard(primaryWindow, routeEpoch, routeActive,
                 manoeuvre.identity, turnProof, commandNow);
         String mapDiagnostic = StockTurnTextures.diagnostic(commandNow);
-        if (!mapDiagnostic.isEmpty()) sink.onDiagnostic(mapDiagnostic);
+        if (!mapDiagnostic.isEmpty()) {
+            sink.onDiagnostic(mapDiagnostic + "; current_anchor_delta_m="
+                    + currentAnchorDelta(manoeuvre.identity, commandNow));
+        }
         card = StockManeuverCommands.freshest(card, captured);
         JSONObject result = new JSONObject()
                 .put("schema", 1)
@@ -1487,10 +1552,9 @@ final class NavigatorStatePublisher {
 
     /** One stable key owns action, text and every optional card region for the whole frame. */
     private String manoeuvreIdentity(String type, Object position) {
-        RouteProgressSample progress = readEventRouteProgress(activeRoute, position);
+        RouteProgressSample progress = readAnnotationRouteProgress(activeRoute, position, false);
         if (progress.valid) {
-            return "maneuver:" + routeEpoch + ':' + progress.segmentIndex + ':'
-                    + Math.round(progress.segmentPosition * 1_000_000d) + ':' + type;
+            return routeManoeuvreIdentity(progress.segmentIndex, progress.segmentPosition, type);
         }
         try {
             Object point = position == null ? null : invoke(position, "getPoint");
@@ -1498,7 +1562,7 @@ final class NavigatorStatePublisher {
                 double latitude = number(invoke(point, "getLatitude"), Double.NaN);
                 double longitude = number(invoke(point, "getLongitude"), Double.NaN);
                 if (finite(latitude) && finite(longitude)) {
-                    return "maneuver:" + routeEpoch + ':'
+                    return "maneuver:" + routeEpoch + ":geo:"
                             + Math.round(latitude * 100_000d) + ':'
                             + Math.round(longitude * 100_000d) + ':' + type;
                 }
@@ -1647,6 +1711,35 @@ final class NavigatorStatePublisher {
         return 12_742_000d * Math.asin(Math.min(1d, Math.sqrt(value)));
     }
 
+    private String routeManoeuvreIdentity(int segmentIndex, double segmentPosition, String action) {
+        return "maneuver:" + routeEpoch + ':' + segmentIndex + ':'
+                + Math.round(segmentPosition * 1_000_000d) + ':' + action;
+    }
+
+    /** Geodesic distance between both points of the same sampled annotation; telemetry only. */
+    private static String anchorDeltaMeters(Object position, double latitude, double longitude) {
+        Object point = tryInvoke(position, "getPoint");
+        double genericLat = number(tryInvoke(point, "getLatitude"), Double.NaN);
+        double genericLon = number(tryInvoke(point, "getLongitude"), Double.NaN);
+        if (!finite(genericLat) || Math.abs(genericLat) > 90d
+                || !finite(genericLon) || Math.abs(genericLon) > 180d) return "unavailable";
+        double meters = geoDistanceMeters(latitude, longitude, genericLat, genericLon);
+        if (meters < 1d) return "lt_1";
+        if (meters < 5d) return "1_to_5";
+        if (meters < 20d) return "5_to_20";
+        return "ge_20";
+    }
+
+    private String currentAnchorDelta(String identity, long nowMs) {
+        long ageMs = nowMs - activeRouteTurnsSampleElapsedMs;
+        if (ageMs < 0 || ageMs > ROUTE_TURN_INTERVAL_MS) return "unavailable";
+        for (RouteTurnFrame turn : activeRouteTurns) {
+            if (routeManoeuvreIdentity(turn.routeSegmentIndex, turn.routeSegmentPosition,
+                    turn.action).equals(identity)) return turn.anchorDeltaMeters;
+        }
+        return "unavailable";
+    }
+
     /** Uses the same Windshield manoeuvre positions as Navigator's own route turn overlay. */
     private List<RouteTurnFrame> readRouteTurns(Object routePosition,
                                                 double fallbackBearingDegrees) {
@@ -1669,8 +1762,9 @@ final class NavigatorStatePublisher {
                 String action = annotation == null ? ""
                         : enumName(invoke(annotation, "getAction"));
                 if (!isVisibleRouteTurn(action)) continue;
-                Object point = position == null ? null : invoke(position, "getPoint");
-                if (point == null) continue;
+                RouteProgressSample anchor = readAnnotationRouteProgress(activeRoute, position, true);
+                if (!anchor.valid) continue;
+                Object point = anchor.currentPoint;
                 double latitude = number(invoke(point, "getLatitude"), Double.NaN);
                 double longitude = number(invoke(point, "getLongitude"), Double.NaN);
                 if (!finite(latitude) || !finite(longitude)) continue;
@@ -1679,30 +1773,15 @@ final class NavigatorStatePublisher {
                     bearing = normalizeBearing((float) number(
                             invoke(position, "heading"), bearing));
                 } catch (Throwable ignored) {}
-                int routeSegmentIndex = -1;
-                double routeSegmentPosition = Double.NaN;
-                try {
-                    Object route = activeRoute;
-                    String routeId = route == null ? ""
-                            : String.valueOf(invoke(route, "getRouteId"));
-                    Object polylinePosition = routeId.isEmpty() || position == null ? null
-                            : invoke(position, "positionOnRoute",
-                            new Class<?>[]{String.class}, routeId);
-                    if (polylinePosition != null) {
-                        routeSegmentIndex = ((Number) invoke(
-                                polylinePosition, "getSegmentIndex")).intValue();
-                        routeSegmentPosition = ((Number) invoke(
-                                polylinePosition, "getSegmentPosition")).doubleValue();
-                    }
-                } catch (Throwable ignored) {}
                 String key = action + ':' + Math.round(latitude * 100_000d)
                         + ':' + Math.round(longitude * 100_000d)
-                        + ':' + routeSegmentIndex + ':' + routeSegmentPosition;
+                        + ':' + anchor.segmentIndex + ':' + anchor.segmentPosition;
                 if (!seen.add(key)) continue;
                 RouteTurnFrame frame = new RouteTurnFrame(
                         "route-turn:" + routeEpoch + ':' + key,
                         action, latitude, longitude, bearing,
-                        routeSegmentIndex, routeSegmentPosition);
+                        anchor.segmentIndex, anchor.segmentPosition,
+                        anchorDeltaMeters(position, latitude, longitude));
                 if (frame.hasContent()) result.add(frame);
             } catch (Throwable malformedItem) {
                 // A single incomplete manoeuvre never interrupts route/camera publication.
@@ -1783,10 +1862,13 @@ final class NavigatorStatePublisher {
             }
         }
         if (mapLanes.isEmpty()) return new LaneState(result, distanceMeters, null);
+        RouteProgressSample anchor = readAnnotationRouteProgress(route, position, true);
         double latitude = Double.NaN;
         double longitude = Double.NaN;
         try {
-            Object point = position == null ? null : invoke(position, "getPoint");
+            // A standalone lane sign may still have a geographic point during a reroute.
+            // Only the route-specific projection can supply the native turn's segment key.
+            Object point = anchor.valid ? anchor.currentPoint : tryInvoke(position, "getPoint");
             if (point != null) {
                 latitude = number(invoke(point, "getLatitude"), Double.NaN);
                 longitude = number(invoke(point, "getLongitude"), Double.NaN);
@@ -1800,11 +1882,10 @@ final class NavigatorStatePublisher {
                 ? "lane-sign:" + Math.round(latitude * 100_000d)
                         + ':' + Math.round(longitude * 100_000d)
                 : "";
-        RouteProgressSample eventProgress = readEventRouteProgress(route, position);
         LaneGuidanceFrame frame = new LaneGuidanceFrame(id, latitude, longitude,
                 distanceMeters, bearing,
-                eventProgress.valid ? eventProgress.segmentIndex : -1,
-                eventProgress.valid ? eventProgress.segmentPosition : Double.NaN,
+                anchor.valid ? anchor.segmentIndex : -1,
+                anchor.valid ? anchor.segmentPosition : Double.NaN,
                 sign, Collections.unmodifiableList(mapLanes));
         return new LaneState(result, distanceMeters, frame.hasContent() ? frame : null);
     }
@@ -2261,9 +2342,7 @@ final class NavigatorStatePublisher {
         conditionsListener = null;
     }
 
-    private static String encodeRoute(Object route) throws Exception {
-        Object geometry = invoke(route, "getGeometry");
-        List<?> points = invokeList(geometry, "getPoints");
+    private static String encodeRoute(List<?> points) throws Exception {
         if (points.isEmpty()) return "";
         int stride = Math.max(1, (points.size() + MAX_POLYLINE_POINTS - 1)
                 / MAX_POLYLINE_POINTS);
@@ -2340,6 +2419,8 @@ final class NavigatorStatePublisher {
         completeAlternativePaletteObserved = false;
         alternativePaletteCaptureMisses = 0;
         clearRouteMatchedPosition();
+        annotationRouteGeometry = null;
+        annotationRoutePointCount = 0;
         activeRoutePolylineIndex = null;
         activeRoutePolylineIndexEpoch = Long.MIN_VALUE;
         activityReference = new WeakReference<>(null);

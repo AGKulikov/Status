@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "8d1ce42c2b1100efb4133c23634a38cb0b401c3cbdbd5c457fea27a4052cb8bf",
+  "ledger_sha256": "0b3dde61f19af5837faee64f00bd9055228afa9e7bb09a3c9ebd48c6c1635e72",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5498,9 +5498,19 @@
     {
       "key": "S365",
       "start": 8987,
-      "end": 8989,
+      "end": 8990,
       "level": 2,
       "title": "11.12.2026 — полевой результат после установки 3.8.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S366",
+      "start": 8991,
+      "end": 8993,
+      "level": 2,
+      "title": "11.12.2026 — переход к подсказке у поворота в исходниках 3.8.4",
       "parents": [
         "S000"
       ]

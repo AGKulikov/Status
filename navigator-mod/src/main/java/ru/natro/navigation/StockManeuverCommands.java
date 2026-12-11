@@ -160,7 +160,7 @@ public final class StockManeuverCommands {
         private String distance = "", unit = "", road = "", image = "";
         private JSONArray laneItems = new JSONArray(), signItems = new JSONArray();
         private boolean screenSaver;
-        private long revision, distanceRevision, distanceUpdatedAtMs = -1;
+        private long revision, distanceRevision, distanceUpdatedAtMs = -1, distanceCallbacks;
         private long associationRevision;
         // Road text may change during rendering; all other structural mutations,
         // including ABA and failed native setters, keep an independent hard fence.
@@ -206,6 +206,7 @@ public final class StockManeuverCommands {
             try {
                 switch (name) {
                     case "setDistance":
+                        distanceCallbacks++;
                         distance = unit = "";
                         distanceUpdatedAtMs = -1;
                         distance = bounded(args[0]);
@@ -272,6 +273,7 @@ public final class StockManeuverCommands {
         }
 
         synchronized long revision() { return revision; }
+        synchronized long distanceCallbacks() { return distanceCallbacks; }
         synchronized long distanceUpdatedAtMs() { return distanceUpdatedAtMs; }
         synchronized long distanceRevision() { return distanceRevision; }
         synchronized long associationRevision(boolean combined) { return associationRevision; }
@@ -309,15 +311,19 @@ public final class StockManeuverCommands {
             catch (NoSuchMethodException standalone) { return view; }
         }
 
+        // Required fields can be inspected without accessing views or serializing their payload.
+        // 1 distance, 2 road, 4 signs, 8 lanes, 16 arrow, 32 empty combined lanes.
+        // Successful setters clear their corresponding native failure bits (shifted by 8).
+        synchronized int requiredFieldMask(boolean combined) {
+            return (distance.isEmpty() ? 1 : 0) | (road == null ? 2 : 0)
+                    | (signItems == null ? 4 : 0) | (laneItems == null ? 8 : 0)
+                    | (combined ? laneItems != null && laneItems.length() == 0 ? 32 : 0 : image.isEmpty() ? 16 : 0)
+                    | (nativeFailureMask << 8);
+        }
+
         synchronized String freeze(Object view, boolean combined) {
             try {
-                // Required-field mask; diagnostic only, never raw native text.
-                // 1 distance,2 road decode,4 sign decode,8 lane decode,16 arrow,
-                // 32 empty lanes,64 geometry/serialization,128 size; native failures <<8.
-                lastPayloadFailureMask = (distance.isEmpty() ? 1 : 0) | (road == null ? 2 : 0)
-                        | (signItems == null ? 4 : 0) | (laneItems == null ? 8 : 0)
-                        | (combined ? laneItems != null && laneItems.length() == 0 ? 32 : 0 : image.isEmpty() ? 16 : 0)
-                        | (nativeFailureMask << 8);
+                lastPayloadFailureMask = requiredFieldMask(combined);
                 if (lastPayloadFailureMask != 0) return "";
                 JSONArray measured = combined ? geometry(
                         (ViewGroup) call(container(view), "getLaneItemsView"), laneItems, true) : new JSONArray();

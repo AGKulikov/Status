@@ -275,6 +275,58 @@ class TurnCardSourceIntegrationTest(unittest.TestCase):
     def replay(self, case):
         subprocess.run(['java', '-cp', self.classpath, 'ru.natro.navigation.TurnCardIntegrationReplay', case], check=True)
 
+    def test_publisher_anchor_opens_live_card_at_actual_route_turn(self):
+        from test_route_annotation_anchor import compile_replay, publisher_fixture
+
+        # Compose the real Windshield reader with the real pixel observer and card producer.
+        # The rendered position is specified independently of the publisher's output.
+        body = r'''
+    public static void verifyHandoff() throws Exception {
+        PublisherReplay publisher = new PublisherReplay();
+        publisher.activeRoute = new Route("A", new Polyline(80));
+        Windshield windshield = new Windshield();
+        publisher.windshield = windshield;
+        RoutePosition cursor = new RoutePosition("A", 0, 0, null);
+        Point raw = new Point(50, 180);
+        RoutePosition primary = new RoutePosition("A", 11, 0, raw);
+        RoutePosition next = new RoutePosition("A", 62, 0, raw);
+        windshield.events = Arrays.asList(new Event(primary), new Event(next));
+        TurnCardIntegrationReplay r = new TurnCardIntegrationReplay();
+        r.epoch = publisher.routeEpoch;
+        r.turns = new ArrayList<>();
+        for (RouteTurnFrame turn : publisher.readRouteTurns(cursor, 10)) {
+            r.turns.add(new NavigatorStatePublisher.RouteTurnFrame(turn.id, turn.action,
+                    turn.latitude, turn.longitude, turn.bearingDegrees, turn.routeSegmentIndex, turn.routeSegmentPosition));
+        }
+        String identity = publisher.manoeuvreIdentity("RIGHT", primary);
+        String other = publisher.manoeuvreIdentity("RIGHT", next);
+        expect(!identity.equals(other), "adjacent identical turns have distinct identities");
+        r.nativeView.setManeuverImage(new com.yandex.navikit.resources.ResourceId("context_ra_turn_right"));
+        r.nativeView.setNextRoadName("Native road");
+        r.nativeView.setDistance("160","м");
+        r.nativeView.createTexture();
+        r.paint(new NavigatorStatePublisher.RouteTurnFrame("screen","RIGHT",50,91,0,11,0),
+                StockTurnTextures.forWindow(r.window).get(0));
+        expect(r.poll()==null, "no initial binding");
+        r.complete();
+        PrimaryTurnSample sample = r.poll();
+        expect(sample!=null && identity.equals(sample.maneuverIdentity()),
+                "pixels at the route anchor identify the primary native turn");
+        r.nativeView.setDistance("140","м");
+        String card = StockTurnTextures.currentCard(r.window,r.epoch,true,identity,sample,android.os.SystemClock.now);
+        expect(r.distance(card).equals("140"), "handoff selects fresh native distance");
+        expect(StockTurnTextures.currentCard(r.window,r.epoch,true,other,sample,android.os.SystemClock.now).isEmpty(),
+                "a neighboring same-action turn cannot reuse primary proof");
+    }
+'''
+        source = (ROOT / 'navigator-mod/src/main/java/ru/natro/navigation/NavigatorStatePublisher.java').read_text()
+        harness = publisher_fixture(source).replace('    public static void main(', body + '    public static void main(')
+        harness = harness.replace('new PublisherReplay().replay(args[0]);', 'verifyHandoff();')
+        with tempfile.TemporaryDirectory() as tmp:
+            compile_replay(Path(tmp), source, harness=harness, classpath=self.classpath)
+            subprocess.run(['java', '-cp', tmp + os.pathsep + self.classpath,
+                            'ru.natro.navigation.PublisherReplay'], check=True, timeout=10)
+
     def test_structural_restoration_measures_fresh_pixels(self):
         self.replay('restoredStructureWithFreshPixels')
 
