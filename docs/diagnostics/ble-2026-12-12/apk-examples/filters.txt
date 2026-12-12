@@ -1,0 +1,5 @@
+Natro MY_PACKAGE_REPLACED=1081344 PACKAGE_REPLACED(package:lab.updated)=false
+shuangqiao MY_PACKAGE_REPLACED=1081344 PACKAGE_REPLACED(package:lab.updated)=false
+android-sync MY_PACKAGE_REPLACED=1081344 PACKAGE_REPLACED(package:lab.updated)=false
+iPhone-Bridge MY_PACKAGE_REPLACED=-2 PACKAGE_REPLACED(package:lab.updated)=true
+Tests=1 failures=0 ignored=0 assumptions=0

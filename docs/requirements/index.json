@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "6f8a97c39e867921a77ac4b1fb3695aae26bed355b84a4ff065841ef72029c8b",
+  "ledger_sha256": "e7f910306e045aee43b042e8a21835ce74ebda96a53be662035755eabbb1870f",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5728,9 +5728,19 @@
     {
       "key": "S388",
       "start": 9085,
-      "end": 9087,
+      "end": 9088,
       "level": 2,
       "title": "12.12.2026 — 1 000 парных проверок состояния GATT при обновлении",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S389",
+      "start": 9089,
+      "end": 9091,
+      "level": 2,
+      "title": "12.12.2026 — сравнение клиентов ANCS при обновлении Android-приложения",
       "parents": [
         "S000"
       ]
