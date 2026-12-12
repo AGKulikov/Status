@@ -1,0 +1,197 @@
+{
+  "sha256": {
+    "BOOTCLASSPATH_framework.jar": "f97f15765c2ff9ac6d4ffd9c30f42d7fb277bf5ccab1bac59fee1bc72ada99b6",
+    "SYSTEMSERVERCLASSPATH_services.jar": "4dabfeb1740bb12544d86c668c3f32c204057133eef111f46114f5f20670b441",
+    "Bluetooth.apk": "e16dd214f4967d8870d54d08c6d8b483cbf68286dcbbb695605ccce6faf93f95",
+    "ts-dm-foundation-lib.jar": "0d16660234e6eab5ed615155fafeb087dabb6618d87ba6fe8922826f5c338617"
+  },
+  "offsets": {
+    "app_rule": "1c3f28",
+    "client": "295e6c",
+    "enforce": "1eb1e4",
+    "who": "1e9c78",
+    "permission": "1e9d70",
+    "ams": "258ff4",
+    "ams_rule": "258b08",
+    "caller": "18ca44",
+    "binder": "1bc594",
+    "response": "1be8a0",
+    "HFP": "1eb3a0",
+    "A2DP": "1957f0",
+    "dm": "0121d0",
+    "HFP_write": "1e72f0",
+    "A2DP_write": "1932ac",
+    "HFP_read": "1e7d08",
+    "A2DP_read": "1937b4",
+    "HFP_reject": "29d4c4",
+    "A2DP_reject": "28ced8",
+    "HFP_native": "1e7220",
+    "A2DP_native": "193264"
+  },
+  "pairing_result_and_native_choices": {
+    "root_foreground_0": [
+      1,
+      [
+        1
+      ]
+    ],
+    "root_other_foreground": [
+      0,
+      []
+    ],
+    "ordinary_no_grant": [
+      "denied",
+      []
+    ],
+    "shell_without_grant": [
+      "denied",
+      []
+    ],
+    "shell_with_grant_fixture": [
+      1,
+      [
+        1
+      ]
+    ],
+    "system": [
+      1,
+      [
+        1
+      ]
+    ],
+    "service_absent": [
+      0,
+      []
+    ],
+    "no_device": [
+      0,
+      []
+    ],
+    "not_pairing": [
+      0,
+      []
+    ],
+    "already_paired": [
+      0,
+      []
+    ],
+    "user_declined": [
+      1,
+      [
+        0
+      ]
+    ],
+    "native_failed": [
+      0,
+      [
+        1
+      ]
+    ]
+  },
+  "priority_columns": [
+    -1,
+    0,
+    100
+  ],
+  "incoming": [
+    {
+      "profile": "HFP",
+      "bond": 10,
+      "admitted": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "profile": "HFP",
+      "bond": 11,
+      "admitted": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "profile": "HFP",
+      "bond": 12,
+      "admitted": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "profile": "A2DP",
+      "bond": 10,
+      "admitted": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "profile": "A2DP",
+      "bond": 11,
+      "admitted": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "profile": "A2DP",
+      "bond": 12,
+      "admitted": [
+        1,
+        0,
+        1
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "role": "HFP",
+      "isolated": true,
+      "setter_true_after_failed_write": true,
+      "dm_failed_storage": [
+        0,
+        [
+          100,
+          "connect"
+        ],
+        0
+      ],
+      "dm_working_storage": [
+        1,
+        [
+          100,
+          "connect"
+        ],
+        100
+      ]
+    },
+    {
+      "role": "A2DP",
+      "isolated": true,
+      "setter_true_after_failed_write": true,
+      "dm_failed_storage": [
+        0,
+        [
+          100,
+          "connect"
+        ],
+        0
+      ],
+      "dm_working_storage": [
+        1,
+        [
+          100,
+          "connect"
+        ],
+        100
+      ]
+    }
+  ],
+  "live_radio": false
+}

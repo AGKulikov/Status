@@ -1,0 +1,22 @@
+{
+  "XCSettings2.apk": "4fe63822f44d6f6dfb77564d1b0f9b4aec9fb725c6e1a590862efc1c0ac570e5",
+  "504c08": "ecarx.settings.ui.connect.bluetooth.BTDeviceListFrag$AvailableDeviceListAdapter.startBound",
+  "3d1e84": "ecarx.settings.proxy.branch.BluetoothProxy.isHeadsetBondedMax",
+  "3d2b24": "ecarx.settings.proxy.branch.BluetoothProxy.queryDbOrder",
+  "3d2128": "ecarx.settings.proxy.branch.BluetoothProxy.reqPair",
+  "3d1720": "ecarx.settings.proxy.branch.BluetoothProxy$BondTimeOutRunnable.run",
+  "507248": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.onStart",
+  "507314": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.onStop",
+  "506388": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment$6.onReceive",
+  "5064e4": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.access$1302",
+  "507130": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.onBondStatusChange",
+  "507438": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.setPairingConfirmation",
+  "507388": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.preCheck",
+  "5075a0": "ecarx.settings.ui.connect.bluetooth.BtPairingListFragment.surePinCodeDialog",
+  "CarService.apk": "caddf76eb3c5fbb55b650cc5fe4e85e03a9e929e3b4b9e75fa8e6f5cc4358dc1",
+  "1e366c": "com.android.car.BluetoothDeviceConnectionPolicy.setupBluetoothEventsIntentFilterLocked",
+  "1e048c": "com.android.car.BluetoothDeviceConnectionPolicy$BluetoothBroadcastReceiver.onReceive",
+  "1e2b44": "com.android.car.BluetoothDeviceConnectionPolicy.access$500",
+  "1e2ab4": "com.android.car.BluetoothDeviceConnectionPolicy.access$1100",
+  "1e18d4": "com.android.car.BluetoothDeviceConnectionPolicy.findDeviceToConnect"
+}

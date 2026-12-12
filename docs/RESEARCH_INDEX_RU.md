@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [12.12.2026 — стенд Android 9 и KX11, окно сопряжения, права UID 0, автоподключение, адресные приоритеты](diagnostics/phone-profiles-2026-12-12/offline/README.md)
+
 - [12.12.2026 — управление парой KX11, ADB root, проверка полномочий и причины отсутствия запроса кода](diagnostics/phone-profiles-2026-12-12/pairing.md)
 
 - [12.12.2026 — подключение, отключение и отклонение HFP Client и A2DP Sink на KX11](diagnostics/phone-profiles-2026-12-12/README.md)

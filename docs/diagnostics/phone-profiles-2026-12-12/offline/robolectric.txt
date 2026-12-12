@@ -1,0 +1,9 @@
+RUN lab.Pair28Test.negativeReplyCanAlsoBeAccepted
+RUN lab.Pair28Test.acceptedReplyIsNotBondEvent
+RUN lab.Pair28Test.permissionFailurePropagates
+RUN lab.Pair28Test.absentService
+RUN lab.Pair28Test.rejectedByService
+RUN lab.Pair28Test.failedTransport
+RUN lab.Pair28Test.frameworkRootUid
+RUN lab.Pair28Test.frameworkSystemUid
+Tests=8 failures=0 ignored=0 assumptions=0

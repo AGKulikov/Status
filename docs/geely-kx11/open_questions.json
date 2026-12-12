@@ -1577,6 +1577,12 @@
           "evidence": "docs/diagnostics/phone-profiles-2026-12-12/pairing.md",
           "status": "SOURCE/TEST and historical ADB FIELD, Bluetooth FIELD OPEN",
           "finding": "Three of six August captures show UID 0. Seven distinct October Natro HUD timestamps confirm prior ADB root verification. Test actual Bluetooth authority separately. Busy pairing and a full list can precede a missing system dialog. Neither was proven in the migration."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/phone-profiles-2026-12-12/offline/README.md",
+          "status": "SOURCE/TEST, Bluetooth FIELD OPEN",
+          "finding": "KX11 offline branch replay reaches the native reply boundary for UID 0 with foreground user 0 and a pending pairing. The stock screen has an eight-entry gate and a 20 s timer. Per-device priority zero gates HFP Client and A2DP Sink. DM can restore priority 100 before connect. No proof of a persistent incoming-only deny or of the October cause."
         }
       ]
     },
@@ -2533,6 +2539,13 @@
       "evidence": "docs/diagnostics/phone-profiles-2026-12-12/pairing.md",
       "status": "SOURCE/TEST and historical ADB FIELD, Bluetooth FIELD OPEN",
       "finding": "Three of six August captures show UID 0. Seven distinct October Natro HUD timestamps confirm prior ADB root verification. Test actual Bluetooth authority separately. Busy pairing and a full list can precede a missing system dialog. Neither was proven in the migration."
+    },
+    {
+      "scope": "Offline KX11 profile priority and pairing for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/phone-profiles-2026-12-12/offline/README.md",
+      "status": "SOURCE/TEST, Bluetooth FIELD OPEN",
+      "finding": "KX11 offline branch replay reaches the native reply boundary for UID 0 with foreground user 0 and a pending pairing. The stock screen has an eight-entry gate and a 20 s timer. Per-device priority zero gates HFP Client and A2DP Sink. DM can restore priority 100 before connect. No proof of a persistent incoming-only deny or of the October cause."
     }
   ]
 }

@@ -1,0 +1,62 @@
+{
+  "ecarx.adaptapi.jar": {
+    "sha256": "87a6fcf44f2a3a2dab7575d6e7a50396b980794074fd5fb5843162fbbde62ef0",
+    "code": {
+      "11bb84": "com.ecarx.xui.adaptapi.device.ext.BtExtension.setBluetoothAutoConnect",
+      "11bbe4": "com.ecarx.xui.adaptapi.device.ext.BtExtension.setBluetoothPassiveConnect"
+    }
+  },
+  "_system_framework_ecarx.jar": {
+    "sha256": "126048eceb47a640ad3d96dbdcca0fa754b589799cd5876c472a713b8042dfd7",
+    "code": {
+      "009b50": "ecarx.bluetooth.IEcarxBluetoothServiceExtension$Stub$Proxy.setBluetoothAutoConnect",
+      "009be4": "ecarx.bluetooth.IEcarxBluetoothServiceExtension$Stub$Proxy.setBluetoothPassiveConnect"
+    }
+  },
+  "_system_framework_ts-carplay-adapter.jar": {
+    "sha256": "d2ce4c7cf0c35a12622f52342cbd33d5a6ae123c837a66a0dfff5c4e15364279",
+    "code": {
+      "143c04": "com.ts.carplay.adapter.bluetooth.BluetoothAdapter.setBluetoothCoexistence",
+      "142c84": "com.ts.carplay.adapter.bluetooth.BluetoothAdapter.setBluetoothAutoConnectEnabled",
+      "1436ac": "com.ts.carplay.adapter.bluetooth.BluetoothAdapter.enableProfileConnect",
+      "142870": "com.ts.carplay.adapter.bluetooth.BluetoothAdapter.connectBtClassicProfile"
+    }
+  },
+  "XCSettings2.apk": {
+    "sha256": "4fe63822f44d6f6dfb77564d1b0f9b4aec9fb725c6e1a590862efc1c0ac570e5",
+    "code": {
+      "416964": "com.ecarx.settings.bluetooth.settingslib.profile.A2dpSinkProfile.setPreferred",
+      "416f18": "com.ecarx.settings.bluetooth.settingslib.profile.HfpClientProfile.setPreferred"
+    }
+  },
+  "Bluetooth.apk": {
+    "sha256": "e16dd214f4967d8870d54d08c6d8b483cbf68286dcbbb695605ccce6faf93f95",
+    "code": {
+      "1932ac": "com.android.bluetooth.a2dpsink.A2dpSinkService.setPriority",
+      "1e72f0": "com.android.bluetooth.hfpclient.HeadsetClientService.setPriority",
+      "192c98": "com.android.bluetooth.a2dpsink.A2dpSinkService.connect",
+      "1e6580": "com.android.bluetooth.hfpclient.HeadsetClientService.connect",
+      "1957f0": "com.android.bluetooth.a2dpsink.A2dpSinkStateMachine.okToConnect",
+      "1eb3a0": "com.android.bluetooth.hfpclient.HeadsetClientStateMachine.okToConnect",
+      "194984": "com.android.bluetooth.a2dpsink.A2dpSinkStateMachine$Disconnected.processConnectionEvent",
+      "1eab1c": "com.android.bluetooth.hfpclient.HeadsetClientStateMachine$Disconnected.processConnectionEvent",
+      "1c28dc": "com.android.bluetooth.btservice.BondStateMachine.clearProfilePriority"
+    }
+  },
+  "ts-dm-foundation-lib.jar": {
+    "sha256": "0d16660234e6eab5ed615155fafeb087dabb6618d87ba6fe8922826f5c338617",
+    "code": {
+      "0121d0": "com.ts.car.dm.fsdk.bluetooth.api.profile.BaseBluetoothProfileImpl.connect"
+    }
+  },
+  "CarService.apk": {
+    "sha256": "caddf76eb3c5fbb55b650cc5fe4e85e03a9e929e3b4b9e75fa8e6f5cc4358dc1",
+    "code": {
+      "1e048c": "com.android.car.BluetoothDeviceConnectionPolicy$BluetoothBroadcastReceiver.onReceive",
+      "1e2a9c": "com.android.car.BluetoothDeviceConnectionPolicy.access$1000",
+      "1e3608": "com.android.car.BluetoothDeviceConnectionPolicy.setProfilePriorities",
+      "1e34d8": "com.android.car.BluetoothDeviceConnectionPolicy.setBluetoothProfilePriorityIfUuidFound",
+      "1e9104": "com.android.car.CarBluetoothUserService.setProfilePriority"
+    }
+  }
+}
