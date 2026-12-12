@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "8b174acec5ab8150da0d99c17552af10913c4b4e3e0f0d4342cd3d63bcccbe45",
+  "ledger_sha256": "ab1bcf0f5796701c86c2bc91f5c6526eb2d1b5d01cfc87080db22182e9e0c030",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5578,7 +5578,7 @@
     {
       "key": "S373",
       "start": 9019,
-      "end": 9023,
+      "end": 9025,
       "level": 2,
       "title": "12.12.2026 — источник табличек и переподключение ANCS после установки",
       "parents": [
