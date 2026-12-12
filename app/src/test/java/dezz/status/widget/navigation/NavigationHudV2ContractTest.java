@@ -1480,9 +1480,15 @@ public final class NavigationHudV2ContractTest {
         assertTrue(publisher.contains("isStockTrafficJamPanelVisible()"));
         assertTrue(publisher.contains("text_statuspanel"));
         assertTrue(publisher.contains("status_panel_text"));
-        assertTrue(publisher.contains("text_nextstreet"));
-        assertTrue(publisher.contains("roadsign_container"));
-        assertTrue(publisher.contains("exit_number_text"));
+        String commands = read(navigatorModRoot().resolve("StockManeuverCommands.java"));
+        assertTrue(publisher.contains("StockManeuverCommands.directSnapshot(routeEpoch)"));
+        assertTrue(publisher.contains("StockTurnTextures.directCard("));
+        assertTrue(commands.contains("getNextRoadName"));
+        assertTrue(commands.contains("onSigns(Object owner, Object items)"));
+        assertTrue(commands.contains("getExitNumber"));
+        assertFalse(publisher.contains("text_nextstreet"));
+        assertFalse(publisher.contains("roadsign_container"));
+        assertFalse(publisher.contains("exit_number_text"));
         assertTrue(publisher.contains("getItems"));
         assertTrue(publisher.contains(
                 "activeRouteTotalDistanceMeters = readRouteTotalDistance"));
@@ -1620,9 +1626,18 @@ public final class NavigationHudV2ContractTest {
         assertTrue(store.contains("identity.equals(current.maneuverIdentity)"));
         assertTrue(store.contains("maneuverArtworkFor("));
         assertTrue(runtime.contains("NavigationBridgeStateStore.maneuverArtworkFor(direct)"));
-        assertTrue(publisher.contains("image_maneuverballoon_maneuver"));
-        assertTrue(publisher.contains("distanceMatches(displayDistance, expectedDistanceMeters)"));
-        assertTrue(publisher.contains("maneuverArtwork.capture((ImageView) image)"));
+        String commands = read(navigatorModRoot().resolve("StockManeuverCommands.java"));
+        String card = read(navigatorModRoot().resolve("DirectManeuverCard.java"));
+        assertTrue(publisher.contains("GuidanceTurn.select("));
+        assertTrue(publisher.contains("directCard.update(routeEpoch, identity"));
+        assertTrue(commands.contains("resource(call(regular, \"getImageId\"))"));
+        assertTrue(card.contains("TurnCommandDistance.matches("));
+        assertTrue(card.contains("!turn.equals(identity)"));
+        assertFalse(publisher.contains("image_maneuverballoon_maneuver"));
+        assertFalse(publisher.contains("distanceMatches(displayDistance, expectedDistanceMeters)"));
+        assertFalse(publisher.contains("maneuverArtwork.capture("));
+        assertFalse(publisher.contains("PrimaryTurnObserver"));
+        // Keep the historical artwork IPC contract independently covered for older peers.
         String artwork = read(navigatorModRoot().resolve("StockManeuverArtwork.java"));
         assertTrue(artwork.contains("image.draw(canvas)"));
         assertTrue(artwork.contains("scratch.sameAs(publishedArtwork)"));
