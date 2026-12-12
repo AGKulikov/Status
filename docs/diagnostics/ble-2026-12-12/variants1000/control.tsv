@@ -1,0 +1,54 @@
+case	elapsed_ms	event
+error_295	1295	REASSERT_SAME_GATT
+error_295	9295	CLOSE_GATT
+error_295	9295	end=RETRY_DRAINING reasserts=1 closes=1
+error_30012	8000	START_SCAN
+error_30012	9000	STOP_SCAN
+error_30012	9000	REASSERT_SAME_GATT
+error_30012	17000	START_SCAN
+error_30012	20000	STOP_SCAN
+error_30012	20000	REASSERT_SAME_GATT
+error_30012	28000	START_SCAN
+error_30012	30012	STOP_SCAN
+error_30012	30012	CLOSE_GATT
+error_30012	30012	end=RETRY_DRAINING reasserts=2 closes=1
+silent_registered	8000	START_SCAN
+silent_registered	9000	STOP_SCAN
+silent_registered	9000	REASSERT_SAME_GATT
+silent_registered	17000	START_SCAN
+silent_registered	20000	STOP_SCAN
+silent_registered	20000	REASSERT_SAME_GATT
+silent_registered	28000	START_SCAN
+silent_registered	33000	STOP_SCAN
+silent_registered	33000	REASSERT_SAME_GATT
+silent_registered	41000	CLOSE_GATT
+silent_registered	41000	end=RETRY_DRAINING reasserts=3 closes=1
+connected_14327	8000	START_SCAN
+connected_14327	9000	STOP_SCAN
+connected_14327	9000	REASSERT_SAME_GATT
+connected_14327	14327	end=DISCOVERING reasserts=1 closes=0
+connected_15520	8000	START_SCAN
+connected_15520	9000	STOP_SCAN
+connected_15520	9000	REASSERT_SAME_GATT
+connected_15520	15520	end=DISCOVERING reasserts=1 closes=0
+silent_unproven	8000	START_SCAN
+silent_unproven	13000	STOP_SCAN
+silent_unproven	13000	REASSERT_SAME_GATT
+silent_unproven	26000	STOP_SCAN
+silent_unproven	26000	REASSERT_SAME_GATT
+silent_unproven	39000	STOP_SCAN
+silent_unproven	39000	REASSERT_SAME_GATT
+silent_unproven	90000	end=WAIT_SYSTEM_CONNECTION reasserts=3 closes=0
+probe_after_two_slow	32000	CLOSE_GATT
+probe_after_two_slow	32000	end=RETRY_DRAINING reasserts=0 closes=1
+scan_after_two_slow_no_ad	0	START_SCAN
+scan_after_two_slow_no_ad	8000	STOP_SCAN
+scan_after_two_slow_no_ad	8000	CONNECT_SELECTED_BOND
+scan_after_two_slow_exact_ad	0	START_SCAN
+scan_after_two_slow_exact_ad	100	STOP_SCAN
+scan_after_two_slow_exact_ad	100	CONNECT_GATT
+retry_after_drain_1	500	delay
+retry_after_drain_2	1000	delay
+retry_after_drain_3	2000	delay
+retry_after_drain_4	4000	delay
+retry_after_drain_5	8000	delay

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "e7f910306e045aee43b042e8a21835ce74ebda96a53be662035755eabbb1870f",
+  "ledger_sha256": "199b4fdde921cfd147d50965bfb2159c9d24f6f682ec91927cbe788316a8a878",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5738,9 +5738,19 @@
     {
       "key": "S389",
       "start": 9089,
-      "end": 9091,
+      "end": 9092,
       "level": 2,
       "title": "12.12.2026 — сравнение клиентов ANCS при обновлении Android-приложения",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S390",
+      "start": 9093,
+      "end": 9095,
+      "level": 2,
+      "title": "12.12.2026 — парное моделирование 40 алгоритмов ANCS",
       "parents": [
         "S000"
       ]
