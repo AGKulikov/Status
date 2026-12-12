@@ -64,6 +64,40 @@ public final class AncsConnectionAttemptV2Test {
         assertTrue(attempt.snapshot(20_020).contains("attempt_age_ms=20"));
     }
 
+    @Test public void slow133UsesFirstCallAndFirstReceiptRatherThanLatestRetryOrWorkerTime() {
+        for (long age : new long[]{28_999L, 29_000L, 30_012L, 31_999L, 32_000L}) {
+            AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+            attempt.started(token(1), 1_000L, false);
+            attempt.started(token(3), 10_000L, true);
+            attempt.started(token(5), 21_000L, true);
+            attempt.callback(133, 1_000L + age, 41_000L);
+            assertEquals(age >= 29_000L && age < 32_000L, attempt.firstResponseIsSlow133());
+            attempt.callback(133, 1_000L + age, 41_001L);
+            assertFalse(attempt.firstResponseIsSlow133());
+        }
+    }
+
+    @Test public void probeCannotRenewItsDeadlineOrExtendLaterConnectCalls() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 1_000L, false);
+        attempt.returned(true, 1_200L);
+        attempt.beginSingleCallProbe();
+        assertEquals(23_800L, attempt.remainingMillis(token(1), 9_200L, 8_000L));
+        attempt.callback(133, 31_012L, 31_017L);
+        assertTrue(attempt.holdProbeFailure());
+        assertEquals(1_983L, attempt.remainingMillis(token(1), 31_017L, 8_000L));
+        attempt.callback(0, 31_500L, 31_600L);
+        assertFalse(attempt.probeFailurePending());
+
+        AncsConnectionAttemptV2 silent = new AncsConnectionAttemptV2();
+        silent.started(token(1), 1_000L, false);
+        silent.beginSingleCallProbe();
+        assertTrue(silent.expired(token(1), 33_000L, 8_000L));
+        silent.started(token(3), 34_000L, true);
+        silent.beginSingleCallProbe();
+        assertTrue(silent.expired(token(3), 42_000L, 8_000L));
+    }
+
     @Test public void olderReceiptCannotBeAttributedToNewAttemptByHandlingTime() {
         AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
         attempt.started(token(1), 10_000, false);

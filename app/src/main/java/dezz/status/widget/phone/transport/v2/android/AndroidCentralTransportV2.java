@@ -1306,6 +1306,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             postConnected(candidate.ownerToken, false);
             return;
         }
+        if (candidate.gatt != null && !autoConnect
+                && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                && enrolledRecovery.takeSingleCallProbe(enrollmentRecord, candidate.ownerToken,
+                        candidate.connectGattStartedAtMillis)) {
+            candidate.connectionAttempt.beginSingleCallProbe();
+            diagnosticDecision("single_call_probe", "two_slow_first_responses",
+                    connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+        }
         reportPlatformDiagnostic(candidate.ownerToken,
                 "connect_gatt returned=" + (candidate.gatt == null ? "null" : "wrapper")
                         + ", autoConnect=" + autoConnect + ", transport=LE, "
@@ -1870,8 +1878,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     if (remaining > 0L) {
                         diagnosticDecision("connect_deadline_deferred", "current_connect_in_flight",
                                 "remaining_ms=" + remaining + ", " + connectionRecoverySnapshot(firedAt));
-                        // Preserve one absolute deadline at actual start+8s, never a new window.
+                        // Preserve the original deadline, including the one bounded single-call probe.
                         armRouteTimer(token, remaining);
+                        break;
+                    }
+                    if (remaining == 0L && exact.connectionAttempt.probeFailurePending()
+                            && exact.registrationProven && ProcessGattRegistrationGateV2.owns(exact)) {
+                        diagnosticDecision("single_call_probe", "slow_133_without_progress",
+                                connectionRecoverySnapshot(firedAt));
+                        apply(AndroidCentralRoute.linkLost(current, exact.ownerToken,
+                                "single-call probe returned 133; await proven teardown before retry"));
                         break;
                     }
                     if (exact != null && exact.ownerToken.sameOwner(token)
@@ -1952,6 +1968,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         return current != null && current.phase == AndroidCentralRoute.Phase.CONNECTING
                 && exact != null && exact.gatt != null && !exact.closing
                 && exact.ownerToken.sameOwner(token)
+                && !exact.connectionAttempt.probeFailurePending()
                 && exact.connectionAttempt.expired(token, SystemClock.elapsedRealtime(),
                         AndroidCentralRoute.CONNECT_TIMEOUT_MS);
     }
@@ -3800,6 +3817,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
                 return;
             }
+            if (current.phase == AndroidCentralRoute.Phase.CONNECTING
+                    && newState == BluetoothProfile.STATE_DISCONNECTED
+                    && exact.connectionAttempt.holdProbeFailure()) {
+                enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt, true);
+                diagnosticDecision("single_call_probe", "awaiting_deadline_after_133",
+                        connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+                return;
+            }
             BleRouteTransition<AndroidCentralRoute.State> retained =
                     AndroidCentralRoute.registeredConnectionError133(
                             current, owner.ownerToken,
@@ -3810,7 +3835,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             if (retained.accepted) {
                 if (!current.connectionError133
                         && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
-                    enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt);
+                    enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt,
+                            newState == BluetoothProfile.STATE_DISCONNECTED
+                                    && exact.connectionAttempt.firstResponseIsSlow133());
                 }
                 apply(retained);
                 return;

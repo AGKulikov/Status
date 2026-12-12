@@ -134,7 +134,7 @@ class CardAdmissionDiagnosticsTest(unittest.TestCase):
             paths.append(str(path))
         mod = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
         names = ['PrimaryTurnObserver', 'PrimaryTurnSample', 'StockTurnPixelMatcher', 'ReflectMethods',
-                 'StockTurnTextures', 'StockManeuverCommands', 'ManeuverDestinationVisibility']
+                 'TurnCommandDistance', 'StockTurnTextures', 'CommandResources', 'StockManeuverCommands', 'ManeuverDestinationVisibility']
         compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
         subprocess.run(compiler + ['-cp', jar, '-d', str(out), *paths,
                                   *[str(mod / (name + '.java')) for name in names]], check=True)

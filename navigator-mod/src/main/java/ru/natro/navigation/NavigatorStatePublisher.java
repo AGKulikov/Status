@@ -11,7 +11,6 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -397,12 +396,8 @@ final class NavigatorStatePublisher {
 
     private Object primaryMap;
     private Object primaryWindow;
-    private View primaryView;
-    private final PrimaryTurnObserver turnObserver = new PrimaryTurnObserver(() -> {
-        if (guidanceReady()) publishState(false, false, false);
-    });
-
-    private boolean guidanceReady() { return guidance != null && naviKitGuidance != null; }
+    private final DirectManeuverCard directCard = new DirectManeuverCard();
+    private PrimaryTurnSample activeTurnSample;
     private Object cameraListener;
     private WeakReference<Object> cameraListenerReference;
     private CameraState pendingCamera;
@@ -470,7 +465,6 @@ final class NavigatorStatePublisher {
     private int builtManeuverArtworkSignature;
     private String lastSentManeuverArtworkIdentity = "";
     private int lastSentManeuverArtworkSignature;
-    private final StockManeuverArtwork maneuverArtwork = new StockManeuverArtwork();
 
     private final Runnable dispatchManeuverCommands = () -> publishState(false, false, true);
 
@@ -531,7 +525,6 @@ final class NavigatorStatePublisher {
                     throw bindingFailure;
                 }
                 primaryWindow = mapWindow;
-                primaryView = mapView instanceof View ? (View) mapView : null;
                 sink.onPrimaryMap(mapWindow, nextMap);
                 resolvedSomething = true;
                 Log.i(TAG, "Primary Navigator MapWindow resolved");
@@ -777,20 +770,16 @@ final class NavigatorStatePublisher {
                     lastTrafficLightsReadElapsedMs = elapsedNow;
                 }
             }
-            PrimaryTurnSample turnProof = turnObserver.observe(primaryView, primaryWindow, routeEpoch,
-                    activeRouteTurns, activeLaneState.mapFrame, inputs.frame);
+            // Select the command from the current route before placing any optional map
+            // artwork. No primary-map capture or destination render callback drives this path.
+            String snapshot = snapshotDue
+                    ? buildSnapshot(currentGuidance, currentNaviKitGuidance,
+                            activeRoute, inputs, activeTrafficLights, activeLaneState, routeStatus).toString() : null;
             NavigationFrame navigationFrame = inputs.frame.withMapOverlays(
                     activeTrafficLights, activeTrafficLightsSampleElapsedMs,
                     activeCameraDirections, activeCameraDirectionsSampleElapsedMs,
                     activeLaneState.mapFrame, activeLaneSampleElapsedMs)
-                    // Equal immutable commands do not identify which owner's captured
-                    // artwork/geometry may be reused on a destination map.
-                    .withRouteTurns(activeRouteTurns, activeRouteTurnsSampleElapsedMs,
-                            turnProof == null ? null : turnProof.forMap());
-            String snapshot = snapshotDue
-                    ? buildSnapshot(currentGuidance, currentNaviKitGuidance,
-                            activeRoute, inputs,
-                            activeTrafficLights, activeLaneState, turnProof).toString() : null;
+                    .withRouteTurns(activeRouteTurns, activeRouteTurnsSampleElapsedMs, activeTurnSample);
             if (snapshotDue) lastSnapshotDispatchElapsedMs = elapsedNow;
             String route = routeChanged || forceRoute ? buildRoutePayload().toString() : null;
             sink.onNavigationState(snapshot, route, activeRoute, routeEpoch,
@@ -800,7 +789,7 @@ final class NavigatorStatePublisher {
             lastStateDispatchElapsedMs = elapsedNow;
         } catch (Throwable failure) {
             Log.w(TAG, "Could not publish Navigator state", failure);
-            turnObserver.clear();
+            resetCardSources();
             detachGuidanceListeners();
             activeTrafficLights = Collections.emptyList();
             activeTrafficLightsSampleElapsedMs = 0L;
@@ -908,6 +897,13 @@ final class NavigatorStatePublisher {
         return result;
     }
 
+    private void resetCardSources() {
+        activeTurnSample = null;
+        directCard.clear();
+        StockManeuverCommands.reset(routeEpoch);
+        StockTurnTextures.resetDirect(routeEpoch);
+    }
+
     private boolean updateRoute(Object nextRoute, boolean routeMayHaveChanged) throws Exception {
         if (activeRouteKey != null && nextRoute == activeRoute && !routeMayHaveChanged) {
             if (activeRouteTotalDistanceMeters <= 0 && nextRoute != null) {
@@ -948,7 +944,7 @@ final class NavigatorStatePublisher {
         annotationRouteGeometry = annotationRoutePointCount >= 2 ? nextGeometry : null;
         if (initial || changed) {
             // Require a fresh native maneuver command after the route transition.
-            StockManeuverCommands.reset(routeEpoch);
+            resetCardSources();
             cachedDestinationEpoch = Long.MIN_VALUE;
             cachedDestination = "";
             clearRouteMatchedPosition();
@@ -1182,7 +1178,7 @@ final class NavigatorStatePublisher {
                                      Object route,
                                      SnapshotInputs inputs,
                                      List<TrafficLightFrame> trafficLights,
-                                     LaneState lanes, PrimaryTurnSample turnProof)
+                                     LaneState lanes, String routeStatus)
             throws Exception {
         long now = System.currentTimeMillis();
         Object routePosition = inputs.routePosition;
@@ -1199,8 +1195,14 @@ final class NavigatorStatePublisher {
         TrafficJamForecast trafficJam = readTrafficJamForecast(
                 currentNaviKitGuidance, routeActive);
 
-        Manoeuvre manoeuvre = routeActive && routePosition != null
-                ? readManoeuvre(routePosition) : Manoeuvre.EMPTY;
+        List<?> annotations = routeActive && routePosition != null
+                ? invokeList(windshield, "getManoeuvres") : Collections.emptyList();
+        GuidanceTurn turn = GuidanceTurn.select(currentNaviKitGuidance, routePosition, annotations);
+        if ("unavailable".equals(turn.reason) && !annotations.isEmpty()) {
+            turn = GuidanceTurn.fallback(routePosition, annotations,
+                    nearest(annotations, routePosition, "getPosition"));
+        }
+        Manoeuvre manoeuvre = readManoeuvre(turn);
         JSONArray trafficLightJson = new JSONArray();
         if (routeActive) {
             for (TrafficLightFrame light : trafficLights) trafficLightJson.put(light.toJson());
@@ -1214,22 +1216,7 @@ final class NavigatorStatePublisher {
         builtManeuverArtworkIdentity = manoeuvre.identity;
         builtManeuverArtwork = manoeuvre.artwork;
         builtManeuverArtworkSignature = manoeuvre.artworkSignature;
-        // Observe the pinned command identity even on frames presented by the map turn.
-        String card = StockManeuverCommands.snapshotForDestinations(
-                activityReference.get(), routeEpoch, routeActive, manoeuvre.identity);
-        long commandNow = SystemClock.elapsedRealtime();
-        String fixedDiagnostic = StockManeuverCommands.diagnostic(commandNow);
-        if (!fixedDiagnostic.isEmpty()) sink.onDiagnostic(fixedDiagnostic);
-        // A pixel proof establishes which native owner belongs to this turn. Subsequent commands
-        // from that owner do not wait for another texture or for either destination's viewport.
-        String captured = StockTurnTextures.currentCard(primaryWindow, routeEpoch, routeActive,
-                manoeuvre.identity, turnProof, commandNow);
-        String mapDiagnostic = StockTurnTextures.diagnostic(commandNow);
-        if (!mapDiagnostic.isEmpty()) {
-            sink.onDiagnostic(mapDiagnostic + "; current_anchor_delta_m="
-                    + currentAnchorDelta(manoeuvre.identity, commandNow));
-        }
-        card = StockManeuverCommands.freshest(card, captured);
+        String card = routeCard(turn, manoeuvre, routeStatus);
         JSONObject result = new JSONObject()
                 .put("schema", 1)
                 .put("sequence", snapshotSequence)
@@ -1373,9 +1360,42 @@ final class NavigatorStatePublisher {
         return cachedDestination;
     }
 
-    private Manoeuvre readManoeuvre(Object routePosition) throws Exception {
-        List<?> upcomingManoeuvres = invokeList(windshield, "getManoeuvres");
-        Object upcoming = nearest(upcomingManoeuvres, routePosition, "getPosition");
+    private String routeCard(GuidanceTurn turn, Manoeuvre manoeuvre, String routeStatus) {
+        long now = SystemClock.elapsedRealtime();
+        activeTurnSample = null;
+        boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(activeRoute != null, routeStatus);
+        String identity = onRoute ? manoeuvre.identity : "";
+        int meters = onRoute ? manoeuvre.distanceMeters : -1;
+        String fixed = StockManeuverCommands.directSnapshot(routeEpoch);
+        String balloon = "";
+        try {
+            balloon = StockTurnTextures.directCard(primaryWindow, routeEpoch, identity, meters,
+                    turn.nextMeters, turn.otherMeters, manoeuvre.nextRoad, now);
+            if (!balloon.isEmpty()) {
+                for (RouteTurnFrame frame : activeRouteTurns) {
+                    if (identity.equals(routeManoeuvreIdentity(frame.routeSegmentIndex,
+                            frame.routeSegmentPosition, frame.action))) {
+                        activeTurnSample = StockTurnTextures.directSample(primaryWindow, routeEpoch, frame, now);
+                        break;
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            // A missing optional map layer must not detach Guidance or block the fixed card.
+            activeTurnSample = null;
+        }
+        String card = directCard.update(routeEpoch, identity, meters, turn.nextMeters, turn.otherMeters,
+                manoeuvre.displayDistance, fixed, balloon, now);
+        String event = directCard.diagnostic(onRoute ? turn.reason : "inactive", activeTurnSample != null, now);
+        if (!event.isEmpty()) sink.onDiagnostic(event);
+        String diagnostic = StockTurnTextures.diagnostic(now);
+        if (!diagnostic.isEmpty()) sink.onDiagnostic(diagnostic + "; current_anchor_delta_m="
+                + currentAnchorDelta(identity, now));
+        return card;
+    }
+
+    private Manoeuvre readManoeuvre(GuidanceTurn turn) throws Exception {
+        Object upcoming = turn.manoeuvre;
         if (upcoming == null) return Manoeuvre.EMPTY;
         Object position = invoke(upcoming, "getPosition");
         Object annotation = invoke(upcoming, "getAnnotation");
@@ -1385,124 +1405,9 @@ final class NavigatorStatePublisher {
         String toponym = text(invoke(annotation, "getToponym"));
         String title = description.isEmpty() ? toponym : description;
         String subtext = title.equals(toponym) ? "" : toponym;
-        int distance = nonNegativeInt(distance(routePosition, position));
-        String identity = manoeuvreIdentity(type, position);
-        // Native commands own the card. Windshield semantics remain available for other modules.
-        StockManeuverCard stockCard = StockManeuverCard.EMPTY;
-        return new Manoeuvre(identity, type, title, subtext,
-                stockCard.nextRoad, stockCard.directionSigns, stockCard.auxiliary, distance,
-                stockCard.displayDistance, stockCard.artwork, stockCard.artworkSignature);
-    }
-
-    /**
-     * Reads the public content of the exact stock ContextManeuverView currently on screen.
-     * Unlike a proximity guess, these values have already passed Navigator's own presenter rules,
-     * including whether a road sign or the attached auxiliary row is actually selected.
-     */
-    private StockManeuverCard readStockManeuverCard(int expectedDistanceMeters,
-                                                    String maneuverIdentity) {
-        Activity activity = activityReference.get();
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-            return StockManeuverCard.EMPTY;
-        }
-        try {
-            View card = viewByName(activity, "contextmaneuverview");
-            if (!visibleThroughParents(card)) return StockManeuverCard.EMPTY;
-            String nextRoad = visibleText(card, activity, "text_nextstreet");
-            JSONArray signs = new JSONArray();
-            View signView = viewByName(card, activity, "roadsign_container");
-            if (visibleThroughParents(signView)) {
-                Object raw = invoke(signView, "getItems");
-                if (raw instanceof List<?>) encodeDirectionSignItems((List<?>) raw, signs);
-            }
-
-            ManeuverAuxiliary auxiliary = ManeuverAuxiliary.EMPTY;
-            View underBalloon = viewByName(card, activity, "under_balloon");
-            if (visibleThroughParents(underBalloon)) {
-                String exitNumber = visibleText(card, activity, "exit_number_text");
-                if (!exitNumber.isEmpty()) {
-                    auxiliary = new ManeuverAuxiliary(
-                            "EXIT_NUMBER", exitNumber, "", -1);
-                } else {
-                    View nextGroup = viewByName(card, activity,
-                            "under_balloon_next_maneuver_group");
-                    if (visibleThroughParents(nextGroup)) {
-                        String value = visibleText(card, activity,
-                                "next_maneuver_distance_value");
-                        String unit = visibleText(card, activity,
-                                "next_maneuver_distance_unit");
-                        String label = (value + (value.isEmpty() || unit.isEmpty() ? "" : " ")
-                                + unit).trim();
-                        if (!label.isEmpty()) {
-                            auxiliary = new ManeuverAuxiliary(
-                                    "NEXT_MANEUVER", label, "", -1);
-                        }
-                    }
-                }
-            }
-            String distanceValue = visibleText(card, activity,
-                    "text_maneuverballoon_distance");
-            String distanceUnit = visibleText(card, activity,
-                    "text_maneuverballoon_metrics");
-            String displayDistance = joinDistanceLabel(distanceValue, distanceUnit);
-            Bitmap artwork = null;
-            int artworkSignature = 0;
-            View image = viewByName(card, activity, "image_maneuverballoon_maneuver");
-            if (image instanceof ImageView && visibleThroughParents(image)
-                    && distanceMatches(displayDistance, expectedDistanceMeters)) {
-                artwork = maneuverArtwork.capture((ImageView) image);
-                artworkSignature = maneuverArtwork.revision();
-            }
-            if (nextRoad.isEmpty() && signs.length() == 0
-                    && auxiliary == ManeuverAuxiliary.EMPTY && artwork == null) {
-                return StockManeuverCard.EMPTY;
-            }
-            return new StockManeuverCard(nextRoad, signs, auxiliary,
-                    artwork == null ? "" : displayDistance, artwork, artworkSignature);
-        } catch (Throwable unavailable) {
-            return StockManeuverCard.EMPTY;
-        }
-    }
-
-    private static String joinDistanceLabel(String value, String unit) {
-        String left = value == null ? "" : value.trim();
-        String right = unit == null ? "" : unit.trim();
-        if (left.isEmpty() || right.isEmpty()) return (left + right).trim();
-        return left + ' ' + right;
-    }
-
-    private static boolean distanceMatches(String label, int expectedMeters) {
-        if (label == null || label.isEmpty() || expectedMeters < 0) return false;
-        String normalized = label.replace('\u00a0', ' ').trim().toLowerCase(Locale.ROOT);
-        StringBuilder number = new StringBuilder();
-        for (int index = 0; index < normalized.length(); index++) {
-            char value = normalized.charAt(index);
-            if ((value >= '0' && value <= '9') || value == '.' || value == ',') {
-                number.append(value == ',' ? '.' : value);
-            }
-        }
-        if (number.length() == 0) return false;
-        try {
-            double displayed = Double.parseDouble(number.toString());
-            if (normalized.contains("км") || normalized.contains("km")) displayed *= 1_000d;
-            double tolerance = Math.max(60d, expectedMeters * .2d);
-            return Math.abs(displayed - expectedMeters) <= tolerance;
-        } catch (NumberFormatException invalid) {
-            return false;
-        }
-    }
-
-    private static View viewByName(Activity activity, String name) {
-        int id = activity.getResources().getIdentifier(
-                name, "id", activity.getPackageName());
-        return id == 0 ? null : visibleViewById(activity, id);
-    }
-
-    private static View viewByName(View root, Activity activity, String name) {
-        int id = activity.getResources().getIdentifier(name, "id", activity.getPackageName());
-        if (id == 0 || root == null) return null;
-        View result = root.findViewById(id);
-        return visibleThroughParents(result) ? result : null;
+        return new Manoeuvre(manoeuvreIdentity(type, position), type, title, subtext,
+                toponym, new JSONArray(), ManeuverAuxiliary.EMPTY, nonNegativeInt(turn.meters),
+                GuidanceTurn.displayDistance(turn.meters), null, 0);
     }
 
     /** Chooses the actually displayed instance when portrait/landscape balloons share an id. */
@@ -1524,18 +1429,6 @@ final class NavigatorStatePublisher {
             if (match != null) return match;
         }
         return null;
-    }
-
-    private static String visibleText(Activity activity, String name) {
-        View value = viewByName(activity, name);
-        return value instanceof TextView && visibleThroughParents(value)
-                ? String.valueOf(((TextView) value).getText()).trim() : "";
-    }
-
-    private static String visibleText(View root, Activity activity, String name) {
-        View value = viewByName(root, activity, name);
-        return value instanceof TextView && visibleThroughParents(value)
-                ? String.valueOf(((TextView) value).getText()).trim() : "";
     }
 
     private static void encodeDirectionSignItems(List<?> values, JSONArray target)
@@ -2386,11 +2279,9 @@ final class NavigatorStatePublisher {
 
     private void detachOnMain() {
         if (primaryWindow != null) StockTurnTextures.clearWindow(primaryWindow);
-        turnObserver.clear();
         primaryWindow = null;
-        primaryView = null;
         StockManeuverCommands.listen(null);
-        StockManeuverCommands.reset(routeEpoch);
+        resetCardSources();
         main.removeCallbacks(dispatchManeuverCommands);
         main.removeCallbacks(resolveRetry);
         main.removeCallbacks(dispatchCamera);
@@ -2591,28 +2482,6 @@ final class NavigatorStatePublisher {
             this.text = text;
             this.maneuverType = maneuverType;
             this.distanceMeters = distanceMeters;
-        }
-    }
-
-    private static final class StockManeuverCard {
-        static final StockManeuverCard EMPTY = new StockManeuverCard(
-                "", new JSONArray(), ManeuverAuxiliary.EMPTY, "", null, 0);
-        final String nextRoad;
-        final JSONArray directionSigns;
-        final ManeuverAuxiliary auxiliary;
-        final String displayDistance;
-        final Bitmap artwork;
-        final int artworkSignature;
-
-        StockManeuverCard(String nextRoad, JSONArray directionSigns,
-                          ManeuverAuxiliary auxiliary, String displayDistance,
-                          Bitmap artwork, int artworkSignature) {
-            this.nextRoad = nextRoad;
-            this.directionSigns = directionSigns;
-            this.auxiliary = auxiliary;
-            this.displayDistance = displayDistance;
-            this.artwork = artwork;
-            this.artworkSignature = artworkSignature;
         }
     }
 

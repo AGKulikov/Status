@@ -207,7 +207,7 @@ class EquivalentGroupPipelineTest(unittest.TestCase):
             path.write_text(body)
             paths.append(str(path))
         mod = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
-        production = ['StockTurnTextures', 'StockManeuverCommands',
+        production = ['TurnCommandDistance', 'StockTurnTextures', 'CommandResources', 'StockManeuverCommands',
                       'ManeuverDestinationVisibility', 'PrimaryTurnSample',
                       'PrimaryTurnObserver', 'StockTurnPixelMatcher', 'ReflectMethods']
         compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']

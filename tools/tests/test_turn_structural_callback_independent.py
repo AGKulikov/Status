@@ -17,7 +17,7 @@ from test_turn_card_source_integration import SOURCES as BASE_FIXTURES, ROOT
 
 
 PRODUCTION = ('PrimaryTurnObserver', 'PrimaryTurnSample', 'StockTurnPixelMatcher',
-              'ReflectMethods', 'StockTurnTextures', 'StockManeuverCommands',
+              'ReflectMethods', 'TurnCommandDistance', 'StockTurnTextures', 'CommandResources', 'StockManeuverCommands',
               'ManeuverDestinationVisibility')
 CASES = (
     'fresh_road', 'fresh_empty_road', 'gpu_old_structure', 'no_native_texture',

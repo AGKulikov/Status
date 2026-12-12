@@ -324,7 +324,7 @@ class TurnCommandFreshnessTest(unittest.TestCase):
         compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
         sources = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
         subprocess.run(compiler + ['-cp', jar, '-d', str(cls.root), *paths,
-                       *[str(sources / name) for name in ('StockTurnTextures.java', 'StockManeuverCommands.java',
+                       *[str(sources / name) for name in ('TurnCommandDistance.java', 'StockTurnTextures.java', 'CommandResources.java','StockManeuverCommands.java',
                                                          'ManeuverDestinationVisibility.java', 'PrimaryTurnSample.java')]], check=True)
         cls.classpath = str(cls.root) + os.pathsep + jar
 

@@ -709,6 +709,97 @@ public class AncsAttemptReplay {
     && normal.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND).count()==1,
     "healthy startup does not wait for scan or the persistent recovery window");
  }
+ // Each acquisition starts after the previous test owner's terminal drain. Use a new epoch
+ // with the same numeric owner to exercise identity checks across adapter replacements.
+ static Transport acquiredClient(int epoch,long now,IphoneLeEnrollmentRecordV2 record){
+  Handler.reset();SystemClock.now=now;
+  ProcessGattRegistrationGateV2.radioReset();
+  Transport t=new Transport();
+  t.startRequest=enrolledRequest(epoch); t.enrollmentRecord=record;
+  AndroidCentralRoute.State s=AndroidCentralRoute.start(t.startRequest).state;
+  t.state=AndroidCentralRoute.startupQuietElapsed(s,s.expected,true).state;
+  Transport.enrolledRecovery.activate(t.state.epoch,t.state.acquisitionMode);
+  t.owner=new GattOwner(t.state.expected); t.owner.gatt=null;
+  t.acquireProcessGateAndConnect(t.owner,false);
+  t.armRouteTimer(t.state.expected,AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+  check(t.owner.device.nativeCalls==1,"one direct start");
+  return t;
+ }
+ static Transport twoSlowFailures(long secondAge,long nextStart){
+  IphoneLeEnrollmentRecordV2 record=enrolledRecord("12:34:56:78:9A:BC");
+  Transport.enrolledRecovery.activate(new BleRouteEpoch(11,31),IphoneAcquisitionModeV2.EXPLICIT_BOOTSTRAP_SCAN);
+  for(int i=0;i<2;i++){
+   long start=10_000+i*40_000L;
+   Transport t=acquiredClient(31+i,start,record);
+   Handler.advance(start+(i==0?30_012:secondAge));
+   t.handleConnectionState(t.owner.gatt,133,0,SystemClock.now);
+   if(i==0||secondAge>=29_000){
+    check(t.owner.gatt.connects==2 && t.closeRequests==1,"ordinary failures use existing ladder");
+   }else{
+    t.handleConnectionState(t.owner.gatt,133,0,SystemClock.now);
+    check(t.state.phase==AndroidCentralRoute.Phase.WAIT_REASSERT,"early duplicate does not consume retry");
+    Handler.advance(SystemClock.now+9_000);
+    check(t.closeRequests==1,"fast failure retires after ordinary retry");
+   }
+  }
+  return acquiredClient(33,nextStart,record);
+ }
+ static void oneQuietClientAfterTwoSlowFailures(){
+  long base=111_000;
+  Transport t=twoSlowFailures(30_036,base);
+  GattOwner owner=t.owner;
+  Handler.advance(base+9_500);
+  t.selectedPhonePresencePending=true;t.applySelectedPhonePresenceIfPossible();
+  Handler.advance(base+28_100);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING && owner.gatt.connects==0
+    && !t.scanRunning && t.closeRequests==0,"probe waits for platform without overlapping calls or scans");
+  t.handleConnectionState(new BluetoothGatt(),133,0,SystemClock.now);
+  Handler.advance(base+30_008);t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+  Handler.advance(base+31_000);t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+  Handler.advance(base+31_999);
+  check(owner.gatt.connects==0&&t.closeRequests==0,"duplicate callback does not spend or extend quiet interval");
+  Handler.advance(base+32_000);
+  check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1
+    &&owner.gatt.connects==0&&!allocatedReplacement(t)&&ProcessGattRegistrationGateV2.owns(owner),
+    "bounded terminal path awaits real teardown");
+  check(t.decisions.stream().anyMatch(x->x.contains("single_call_probe")),"probe diagnostic");
+  Transport next=acquiredClient(34,base+91_000,t.enrollmentRecord);
+  Handler.advance(base+101_000);
+  check(next.owner.gatt.connects==1,"subsequent client in the same failure series restores fast policy");
+ }
+ static void quietClientControls(){
+  long base=111_000;
+  for(long success:new long[]{909,15_520,26_417,31_000}){
+   Transport t=twoSlowFailures(30_008,base);
+   if(success==31_000){Handler.advance(base+30_012);t.handleConnectionState(t.owner.gatt,133,0,SystemClock.now);}
+   Handler.advance(base+success);
+   t.handleConnectionState(t.owner.gatt,0,2,SystemClock.now);
+   check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING && t.owner.gatt.connects==0
+     && t.closeRequests==0,"success immediately starts discovery including late progress");
+   check(Transport.enrolledRecovery.remaining(t.state.epoch,t.enrollmentRecord,SystemClock.now)==0,
+     "success clears recovery history");
+  }
+  Transport t=twoSlowFailures(30_010,base);
+  Handler.advance(base+400);t.handleConnectionState(t.owner.gatt,133,0,SystemClock.now);
+  Handler.advance(base+1400);
+  check(t.owner.gatt.connects==1 && t.state.post133Reassertions==1,"early failure uses active recovery");
+  Handler.advance(base+9400);
+  check(t.closeRequests==1,"reassert retains normal 8s budget");
+  t=twoSlowFailures(30_010,base);Handler.advance(base+31_999);
+  check(t.owner.gatt.connects==0,"no speculative call under silence");
+  Handler.advance(base+33_000);
+  check(t.owner.gatt.connects==1&&t.closeRequests==0,"silence returns to bounded registered retry");
+  t=twoSlowFailures(30_010,base);Handler.advance(base+30_100);
+  t.handleConnectionState(t.owner.gatt,133,0,SystemClock.now);
+  t.apply(AndroidCentralRoute.radioOff(t.state,t.state.epoch));
+  Handler.advance(base+60_000);
+  check(t.state.phase==AndroidCentralRoute.Phase.WAIT_RADIO&&t.owner.gatt.connects==0,
+    "radio-off fences stale probe timer");
+  t=twoSlowFailures(500,base);Handler.advance(base+10_000);
+  check(t.owner.gatt.connects==1,"short 133 interrupts slow sequence despite duplicate");
+  t=twoSlowFailures(30_000,201_000);Handler.advance(211_000);
+  check(t.owner.gatt.connects==1,"expired history cannot delay a normal connection");
+ }
  public static void main(String[] args)throws Exception{AncsAttemptReplay.class.getDeclaredMethod(args[0]).invoke(null);}
 }'''.replace("METHODS", methods)
         clock = cls.path / "android/os/SystemClock.java"
@@ -748,6 +839,12 @@ public class AncsAttemptReplay {
 
     def test_persistent_133_scanner_failure_retains_bounded_fallback(self):
         self.replay("persistent133KeepsOneBoundedFallbackWhenScannerFails")
+
+    def test_single_call_probe_after_two_slow_133s(self):
+        self.replay("oneQuietClientAfterTwoSlowFailures")
+
+    def test_single_call_probe_preserves_fast_retry_and_boundaries(self):
+        self.replay("quietClientControls")
 
     def test_pending_hint_and_actual_retry_clock(self):
         self.replay("pendingHintSchedulesOnlyOneRealRetry")

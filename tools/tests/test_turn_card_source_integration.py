@@ -286,7 +286,7 @@ class TurnCardSourceIntegrationTest(unittest.TestCase):
         mod = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
         compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
         production = ['PrimaryTurnObserver', 'PrimaryTurnSample', 'StockTurnPixelMatcher', 'ReflectMethods',
-                      'StockTurnTextures', 'StockManeuverCommands', 'ManeuverDestinationVisibility']
+                      'TurnCommandDistance', 'StockTurnTextures', 'CommandResources', 'StockManeuverCommands', 'ManeuverDestinationVisibility']
         subprocess.run(compiler + ['-cp', jar, '-d', str(out), *paths,
                                    *[str(mod / (name + '.java')) for name in production]], check=True)
         cls.classpath = str(out) + os.pathsep + jar

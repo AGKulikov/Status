@@ -6,6 +6,12 @@ package dezz.status.widget.phone.transport.v2;
 
 /** One wrapper's bounded, monotonic connection-attempt facts. No framework calls or peer data. */
 public final class AncsConnectionAttemptV2 {
+    // KX11 repeatedly reported the first status 133 about 30 s from the original call,
+    // even after same-wrapper retries. These are bounds for one probe, not a platform timeout.
+    private static final long SLOW_RESPONSE_MIN_MS = 29_000L;
+    private static final long SINGLE_CALL_PROBE_MS = 32_000L;
+    private boolean singleCallProbe;
+    private boolean probeFailurePending;
     private BleRouteToken token;
     private long startedAt = -1L;
     private long firstStartedAt = -1L;
@@ -22,6 +28,8 @@ public final class AncsConnectionAttemptV2 {
     /** Called immediately before the actual connectGatt/connect invocation, including retries. */
     public void started(BleRouteToken current, long now, boolean reassert) {
         if (current == null || now < 0L) throw new IllegalArgumentException("attempt identity/time");
+        singleCallProbe = false;
+        probeFailurePending = false;
         token = current;
         startedAt = now;
         if (firstStartedAt < 0L) firstStartedAt = now;
@@ -53,10 +61,29 @@ public final class AncsConnectionAttemptV2 {
         lastStatus = status;
         lastReceivedAt = receivedAt;
         lastHandledAt = handledAt;
+        if (status == 0) probeFailurePending = false;
         if (status != 0 && initialFailureStatus < 0) initialFailureStatus = status;
     }
 
     public boolean hasStarted() { return startedAt >= 0L; }
+
+    public void beginSingleCallProbe() {
+        singleCallProbe = attempts == 1 && reassertCalls == 0 && callbackCount == 0;
+    }
+
+    public boolean firstResponseIsSlow133() {
+        long age = lastReceivedAt - firstStartedAt;
+        return firstStartedAt >= 0L && callbackCount == 1 && lastStatus == 133
+                && age >= SLOW_RESPONSE_MIN_MS && age < SINGLE_CALL_PROBE_MS;
+    }
+
+    /** Keep accepting late success up to the original absolute deadline, even on duplicate 133. */
+    public boolean holdProbeFailure() {
+        if (singleCallProbe && firstResponseIsSlow133()) probeFailurePending = true;
+        return probeFailurePending;
+    }
+
+    public boolean probeFailurePending() { return probeFailurePending; }
 
     /** Actual connect() invocations on the same wrapper owner; unknown/mismatched is not zero. */
     public int reassertCallsFor(BleRouteToken expectedOwner) {
@@ -69,13 +96,13 @@ public final class AncsConnectionAttemptV2 {
     }
 
     public boolean expired(BleRouteToken expected, long now, long timeoutMillis) {
-        return startedFor(expected) && now >= startedAt
-                && now - startedAt >= Math.max(0L, timeoutMillis);
+        return remainingMillis(expected, now, timeoutMillis) == 0L;
     }
 
     public long remainingMillis(BleRouteToken expected, long now, long timeoutMillis) {
         if (!startedFor(expected) || now < startedAt) return -1L;
-        return Math.max(0L, timeoutMillis - (now - startedAt));
+        long budget = singleCallProbe ? SINGLE_CALL_PROBE_MS : timeoutMillis;
+        return Math.max(0L, budget - (now - startedAt));
     }
 
     public boolean callbackPredatesAttempt(long receivedAt) {
@@ -92,6 +119,7 @@ public final class AncsConnectionAttemptV2 {
                 + ", attempt_age_ms=" + age(now, startedAt)
                 + ", connect_calls=" + attempts + ", reassert_calls=" + reassertCalls
                 + ", call_result=" + callResult + ", connection_callbacks=" + callbackCount
+                + (singleCallProbe ? ", single_call_probe=true, probe_failure_pending=" + probeFailurePending : "")
                 + ", initial_failure_status=" + initialFailureStatus + ", last_status=" + lastStatus
                 + ", last_callback_received_age_ms=" + age(now, lastReceivedAt)
                 + ", last_callback_handled_age_ms=" + age(now, lastHandledAt)

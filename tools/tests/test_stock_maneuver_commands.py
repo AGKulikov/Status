@@ -313,7 +313,7 @@ class StockManeuverCommandsTest(unittest.TestCase):
         for name, source in SOURCES.items():
             path = cls.root / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(source); paths.append(str(path))
         compiler = [shutil.which('javac')] if shutil.which('javac') else ['java','com.sun.tools.javac.Main']
-        subprocess.run(compiler + ['-cp',jar,'-d',str(cls.root),*paths,*[str(ROOT/'navigator-mod/src/main/java/ru/natro/navigation'/n) for n in ('StockManeuverCommands.java','ManeuverDestinationVisibility.java')]],check=True,capture_output=True)
+        subprocess.run(compiler + ['-cp',jar,'-d',str(cls.root),*paths,*[str(ROOT/'navigator-mod/src/main/java/ru/natro/navigation'/n) for n in ('CommandResources.java','StockManeuverCommands.java','ManeuverDestinationVisibility.java')]],check=True,capture_output=True)
         cls.classpath = str(cls.root) + os.pathsep + jar
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()

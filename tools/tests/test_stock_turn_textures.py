@@ -37,8 +37,18 @@ class StockTurnTexturesTest(unittest.TestCase):
                     Object createLaneBalloonView();
                 }
             """,
+            "org.json.JSONObject": """
+                public class JSONObject {
+                    public JSONObject(String value) {}
+                    public JSONObject getJSONObject(String key){return this;}
+                    public String optString(String key,String fallback){return fallback;}
+                }""",
+            "ru.natro.navigation.NavigatorStatePublisher": """
+                class NavigatorStatePublisher {static class RouteTurnFrame {}}
+            """,
             "ru.natro.navigation.PrimaryTurnSample": """
                 class PrimaryTurnSample {static final long FRESH_MS=1500;
+                 PrimaryTurnSample(NavigatorStatePublisher.RouteTurnFrame turn,StockTurnTextures.Texture texture,long at,long epoch){}
                  static class Turn {String action="RIGHT";} Turn turn=new Turn();
                  long routeEpoch,sampledAt; StockTurnTextures.Texture texture;
                  java.util.List<StockTurnTextures.Texture> proofGroup=java.util.Collections.emptyList(),captureSources=java.util.Collections.emptyList();
@@ -60,6 +70,7 @@ class StockTurnTexturesTest(unittest.TestCase):
                     String associationKey(){return "structure";}int takeStructuralFields(){return 0;}
                     static class Frozen {String payload,associationKey="structure";int payloadFailureMask;long nonRoadAssociationRevision,associationRevision,commandUpdatedAtMs=1,commandRevision=1,contentRevision=1;Frozen(String p){payload=p;}}
                     Frozen snapshot(Object view,boolean combined){return new Frozen(freeze(view,combined));}
+                    String directPayload(boolean combined){return "";}
                     String freeze(Object view,boolean combined){return text;}
                 }}""",
             "ru.yandex.yandexnavi.ui.guidance.context.ManeuverBalloonViewImpl": """
@@ -178,7 +189,8 @@ class StockTurnTexturesTest(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("package " + pkg + ";\n" + body)
                 files.append(str(path))
-            subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(tmp), str(SOURCE), *files], check=True)
+            subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(tmp), str(SOURCE),
+                            str(SOURCE.with_name("TurnCommandDistance.java")), *files], check=True)
             subprocess.run(["java", "-cp", os.fspath(tmp), "ru.natro.navigation.TurnSourceTest"], check=True)
 
 

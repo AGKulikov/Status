@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** One native maneuver texture observed on the primary map at this route position. */
+/** Optional native artwork for a route turn. The main card does not consume this object. */
 final class PrimaryTurnSample {
-    // A short render transition may miss one capture. Only a new pixel confirmation
-    // renews this deadline; route/view invalidations are still immediate.
+    // A current native distance command renews the map sample. Only artwork with the
+    // matching command content can be attached. Route invalidations remain immediate.
     static final long FRESH_MS = 1500L;
     final NavigatorStatePublisher.RouteTurnFrame turn;
     final StockTurnTextures.Texture texture;

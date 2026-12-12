@@ -1,0 +1,227 @@
+"""Replay NaviKit selection against the Navigator 30.3.0 public SDK method signatures."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+MOD = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
+
+SDK = {
+    'com.yandex.mapkit.geometry.Point': '''
+        public final class Point {
+            public final double lat, lon;
+            public Point(double lat, double lon) { this.lat = lat; this.lon = lon; }
+            public double getLatitude() { return lat; }
+            public double getLongitude() { return lon; }
+        }
+    ''',
+    'com.yandex.mapkit.geometry.Geo': '''
+        public final class Geo {
+            public static double distance(Point a, Point b) {
+                return Math.hypot(a.lat - b.lat, a.lon - b.lon) * 111000d;
+            }
+        }
+    ''',
+    'com.yandex.mapkit.navigation.RoutePosition': '''
+        import com.yandex.mapkit.geometry.Point;
+        public interface RoutePosition {
+            boolean onRoute(String id);
+            Double distanceTo(RoutePosition to);
+            Point getPoint();
+        }
+    ''',
+    'com.yandex.navikit.FormatUtils': '''
+        public final class FormatUtils {
+            public static String metersToString(double meters) {
+                if (meters == 0) return null;
+                if (meters == 1) throw new UnsatisfiedLinkError();
+                if (meters == 2) return "   ";
+                return "native " + meters + "\u00a0ед.";
+            }
+        }
+    ''',
+}
+
+REPLAY = '''
+package ru.natro.navigation;
+
+import com.yandex.mapkit.geometry.Point;
+import com.yandex.mapkit.navigation.RoutePosition;
+import java.util.Arrays;
+import java.util.List;
+
+public class GuidanceTurnReplay {
+    static final Point CROSSING = new Point(50, 30);
+    static final Point NEAR = new Point(50.00001, 30);
+    static final Point FAR = new Point(50.0001, 30);
+    static final Point BAD = new Point(Double.NaN, 30);
+    static final Position CURSOR = new Position("A", 0, FAR);
+
+    static class Position implements RoutePosition {
+        final String route;
+        final double meters;
+        final Point point;
+        Position(String id, double ahead, Point where) {
+            route = id;
+            meters = ahead;
+            point = where;
+        }
+        public boolean onRoute(String id) { return route.equals(id); }
+        public Point getPoint() { return point; }
+        public Double distanceTo(RoutePosition to) {
+            if (!to.onRoute(route)) return null;
+            return ((Position) to).meters - meters;
+        }
+    }
+
+    static class Entry {
+        final Position position;
+        Entry(double ahead, Point point) { this("A", ahead, point); }
+        Entry(String id, double ahead, Point point) { position = new Position(id, ahead, point); }
+        public RoutePosition getPosition() { return position; }
+        public Object getAnnotation() { return this; }
+    }
+
+    static class Guidance {
+        final Point point;
+        final double meters;
+        Guidance(double ahead, Point where) { meters = ahead; point = where; }
+        public String getRouteId() { return "A"; }
+        public Guidance route() { return this; }
+        public Guidance getNextManeuver() { return this; }
+        public double getDistance() { return meters; }
+        public Point getPoint() { return point; }
+    }
+
+    static GuidanceTurn select(Object guidance, Entry... entries) {
+        return GuidanceTurn.select(guidance, CURSOR, Arrays.asList(entries));
+    }
+
+    static void expect(boolean ok, String label) {
+        if (!ok) throw new AssertionError(label);
+    }
+
+    static void reject(GuidanceTurn turn, String reason) {
+        expect(turn.manoeuvre == null && Double.isNaN(turn.meters) && turn.nextMeters == -1
+                && turn.otherMeters == -1 && reason.equals(turn.reason),
+                "wanted " + reason + ", got " + turn.reason);
+    }
+
+    public static void main(String[] args) {
+        Entry selected = new Entry(102, NEAR);
+        Guidance guidance = new Guidance(100.25, CROSSING);
+        switch (args[0]) {
+        case "loop":
+            Entry passed = new Entry(-1, CROSSING);
+            Entry first = new Entry(20, CROSSING);
+            Entry wrongRoute = new Entry("B", 101, CROSSING);
+            GuidanceTurn turn = select(guidance, passed, first, wrongRoute, selected, selected);
+            expect(turn.manoeuvre == selected && turn.meters == 100.25 && turn.reason.equals("matched"),
+                    "loop selects the engine's turn and keeps its unrounded distance");
+            expect(turn.nextMeters == 20 && turn.otherMeters == -1, "only valid rival");
+            Entry wrongPoint = new Entry(100, FAR);
+            expect(select(guidance, wrongPoint, selected).manoeuvre == selected, "different points");
+            reject(select(guidance, wrongPoint), "unmatched");
+            reject(select(guidance, first, wrongRoute), "unmatched");
+            reject(GuidanceTurn.select(guidance, new Position("B", 0, FAR), Arrays.asList(selected)),
+                    "off_route");
+            break;
+        case "ambiguity":
+            Entry alias = new Entry(102, NEAR);
+            reject(select(guidance, alias, selected), "ambiguous");
+            reject(select(guidance, selected, new Entry(98, CROSSING)), "ambiguous");
+            reject(GuidanceTurn.fallback(CURSOR, Arrays.asList(alias, selected), selected), "ambiguous");
+            reject(select(guidance, new Entry(100, null), selected), "ambiguous");
+            reject(select(guidance, new Entry(100, null), new Entry(103, FAR)), "ambiguous");
+            Guidance noPoint = new Guidance(100, null);
+            expect(select(noPoint, selected).reason.equals("distance"), "unique engine distance");
+            expect(select(guidance, new Entry(102, null)).reason.equals("distance"),
+                    "unique annotation distance");
+            expect(select(new Guidance(100, NEAR) {
+                public Point getPoint() { throw new IllegalStateException(); }
+            }, selected).reason.equals("distance"), "optional point failure");
+            reject(select(noPoint, alias, selected), "ambiguous");
+            break;
+        case "invalid":
+            reject(select(guidance), "unmatched");
+            reject(select(guidance, new Entry(100, BAD)), "invalid");
+            reject(select(new Guidance(100, BAD), selected), "invalid");
+            reject(select(new Guidance(100, new Point(50, 181)), selected), "invalid");
+            reject(select(guidance, new Entry(101, NEAR) {
+                public Object getAnnotation() { return null; }
+            }), "invalid");
+            reject(select(guidance, new Entry(80, FAR), new Entry(101, NEAR) {
+                public RoutePosition getPosition() { throw new IllegalStateException(); }
+            }), "invalid");
+            for (double invalid : new double[] {-1d, Double.NaN, Double.POSITIVE_INFINITY, 3e9}) {
+                reject(select(new Guidance(invalid, NEAR), selected), "invalid");
+                reject(select(guidance, new Entry(invalid, NEAR)), "unmatched");
+            }
+            Entry zero = new Entry(0, NEAR);
+            expect(select(new Guidance(0, CROSSING), zero).manoeuvre == zero, "zero is valid");
+            break;
+        case "rivals":
+            Entry current = new Entry(104, NEAR);
+            Entry before = new Entry(98, FAR);
+            Entry after = new Entry(109, FAR);
+            List<Entry> list = Arrays.asList(after, new Entry(140, FAR), current, before,
+                    new Entry(5, FAR), new Entry("B", 104, NEAR));
+            GuidanceTurn choice = GuidanceTurn.select(new Guidance(104, CROSSING), CURSOR, list);
+            GuidanceTurn fallback = GuidanceTurn.fallback(CURSOR, list, current);
+            expect(fallback.reason.equals("windshield"), "explicit fallback");
+            for (GuidanceTurn t : new GuidanceTurn[]{choice, fallback}) {
+                expect(t.manoeuvre == current && t.meters == 104, "selected");
+                expect(t.nextMeters == 109 && t.otherMeters == 98, "both sides of rounded label");
+            }
+            expect(select(guidance, selected, selected).nextMeters == -1, "repeated same object");
+            break;
+        case "missing":
+            reject(select(null, selected), "unavailable");
+            reject(select(new Object(), selected), "unavailable");
+            reject(select(new Guidance(100, NEAR) {
+                public Guidance getNextManeuver() { return null; }
+            }, selected), "unavailable");
+            reject(select(new Guidance(100, NEAR) {
+                public Guidance getNextManeuver() { throw new IllegalStateException(); }
+            }, selected), "unavailable");
+            reject(GuidanceTurn.fallback(CURSOR, Arrays.asList(selected), null), "unavailable");
+            break;
+        case "format":
+            expect(GuidanceTurn.displayDistance(125.25).equals("native 125.25\u00a0ед."),
+                    "retain native formatting");
+            for (double meters : new double[]{-1, 0, 1, 2, Double.NaN, Double.POSITIVE_INFINITY}) {
+                expect(GuidanceTurn.displayDistance(meters).isEmpty(), "no invented distance");
+            }
+            break;
+        default: throw new AssertionError(args[0]);
+        }
+    }
+}
+'''
+
+
+class GuidanceTurnTest(unittest.TestCase):
+    def test_guidance_selection(self):
+        with tempfile.TemporaryDirectory() as work:
+            out = Path(work)
+            sources = [MOD / 'GuidanceTurn.java', MOD / 'ReflectMethods.java']
+            for qualified, declaration in SDK.items():
+                package, name = qualified.rsplit('.', 1)
+                path = out / (name + '.java')
+                path.write_text(f'package {package};\n{declaration}', encoding='utf-8')
+                sources.append(path)
+            replay = out / 'GuidanceTurnReplay.java'
+            replay.write_text(REPLAY, encoding='utf-8')
+            subprocess.run(['java', 'com.sun.tools.javac.Main', '-source', '8', '-target', '8',
+                            '-Xlint:-options', '-d', out,
+                            *sources, replay], check=True, timeout=30)
+            for scenario in ['loop', 'ambiguity', 'invalid', 'rivals', 'missing', 'format']:
+                with self.subTest(scenario=scenario):
+                    subprocess.run(['java', '-cp', out, 'ru.natro.navigation.GuidanceTurnReplay',
+                                    scenario], check=True, timeout=10)
+
+
+if __name__ == '__main__':
+    unittest.main()

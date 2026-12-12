@@ -12,6 +12,8 @@ public final class EnrolledConnectionRecoveryV2 {
     private BleRouteToken failedOwner;
     private long lastFailureMs;
     private int distinctFailures;
+    private int consecutiveSlowFailures;
+    private boolean singleCallProbeUsed;
 
     public void activate(BleRouteEpoch epoch, IphoneAcquisitionModeV2 mode) {
         activeEpoch = epoch;
@@ -31,13 +33,30 @@ public final class EnrolledConnectionRecoveryV2 {
     }
 
     public void failed(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now) {
+        failed(record, owner, now, false);
+    }
+
+    public void failed(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now,
+                       boolean slowFirstResponse) {
         if (record == null || owner == null || !owner.epoch.equals(activeEpoch) || now < 0) return;
         boolean recent = current(record, now);
         if (recent && failedOwner.sameOwner(owner)) return;
+        if (!recent) clear();
         distinctFailures = recent ? Math.min(PERSISTENT_FAILURE_COUNT, distinctFailures + 1) : 1;
+        consecutiveSlowFailures = slowFirstResponse ? Math.min(2, consecutiveSlowFailures + 1) : 0;
         failedOwner = owner;
         enrollment = identity(record);
         lastFailureMs = now;
+    }
+
+    /** Consume at most one probe per failure series, only after connectGatt returned a wrapper. */
+    public boolean takeSingleCallProbe(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now) {
+        if (!owner.epoch.equals(activeEpoch) || !current(record, now)
+                || singleCallProbeUsed || consecutiveSlowFailures < 2 || failedOwner.sameOwner(owner)) {
+            return false;
+        }
+        singleCallProbeUsed = true;
+        return true;
     }
 
     public long remaining(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record, long now) {
@@ -60,5 +79,7 @@ public final class EnrolledConnectionRecoveryV2 {
         failedOwner = null;
         enrollment = null;
         distinctFailures = 0;
+        consecutiveSlowFailures = 0;
+        singleCallProbeUsed = false;
     }
 }

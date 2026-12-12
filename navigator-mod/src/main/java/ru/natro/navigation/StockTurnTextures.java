@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** The original turn texture is a candidate until it also matches this window's visible map. */
+/** Tracks native commands and original artwork independently for each turn view. */
 public final class StockTurnTextures {
     private static final String FACTORY = "com.yandex.navikit.ui.balloons.BalloonFactory";
     private static final String VIEWS = "ru.yandex.yandexnavi.ui.guidance.context.";
@@ -27,6 +27,8 @@ public final class StockTurnTextures {
     private static final ArrayList<Source> sources = new ArrayList<>();
     private static final ArrayList<Binding> bindings = new ArrayList<>();
     private static long sequence;
+    private static long directEpoch = -1, directMutation;
+    private static Source directSource;
     private static long diagnosticAtMs = Long.MIN_VALUE;
     private static String selectionReason = "INACTIVE";
     private static int sourceCount, bindingCount, availableCount, rejectedMask;
@@ -124,6 +126,8 @@ public final class StockTurnTextures {
         final long token = nextSourceToken();
         final ArrayList<PrecedingTexture> reacquisition = new ArrayList<>();
         long structuralCallbacks, structuralChanges, observedAssociationRevision;
+        long routeBoundary, distanceGeneration, artworkGeneration, directDistanceRevision = -1;
+        String assignedIdentity = "";
         int changedFields;
         boolean selected;
         String accent = "unknown";
@@ -201,7 +205,7 @@ public final class StockTurnTextures {
                 // Native views can be reused for the next turn with an identical arrow.
                 // Resource equality is not identity: changed arrow/road/lanes/signs
                 // require a new association. Redundant setters and distance stay live.
-                observedCommand(source, owner, method.getName());
+                observedCommand(source, owner, method.getName(), generation);
                 StockManeuverCommands.changed();
             }
             if (method.getName().equals("createTexture") && window.get() != null) {
@@ -246,7 +250,8 @@ public final class StockTurnTextures {
         if (source.accentCallbacks < Long.MAX_VALUE) source.accentCallbacks++;
     }
 
-    private static synchronized void observedCommand(Source source, Object owner, String method) {
+    private static synchronized void observedCommand(Source source, Object owner, String method, long generation) {
+        if (method.equals("setDistance")) source.distanceGeneration = generation;
         if (!sources.contains(source)) return;
         if (!method.equals("setDistance") && !method.equals("setScreenSaverModeEnabled")) {
             source.structuralCallbacks++;
@@ -302,7 +307,7 @@ public final class StockTurnTextures {
             // A later unrelated native view must not evict the live command owner
             // merely because that owner was registered first.
             for (Source candidate : sources) {
-                boolean bound = false;
+                boolean bound = candidate == directSource;
                 for (Binding binding : bindings) if (binding.source == candidate) { bound = true; break; }
                 if (!bound) { retired = candidate; break; }
             }
@@ -328,7 +333,168 @@ public final class StockTurnTextures {
             if (!sources.contains(it.next().source)) it.remove();
     }
 
-    /** A pixel match establishes the native owner/turn association, not a recurring data gate.
+    /** Forget all earlier route distances, including ones set at the same clock tick. */
+    static synchronized void resetDirect(long epoch) {
+        directEpoch = epoch;
+        directSource = null;
+        for (Source source : sources) {
+            source.routeBoundary = source.nativeGeneration.get();
+            source.assignedIdentity = "";
+            source.directDistanceRevision = -1;
+        }
+    }
+
+    /** Read actual callbacks, even before the native renderer requests a texture. */
+    static synchronized String directCard(Object window, long epoch, String identity,
+                                          int meters, int nextMeters, String road, long nowMs) {
+        return directCard(window, epoch, identity, meters, nextMeters, -1, road, nowMs);
+    }
+
+    static synchronized String directCard(Object window, long epoch, String identity,
+                                          int meters, int nextMeters, int otherMeters, String road, long nowMs) {
+        directSource = null;
+        pruneSources();
+        sourceCount = bindingCount = availableCount = rejectedMask = 0;
+        structuralCallbacks = structuralChanges = distanceCallbacks = 0;
+        diagnosticWindow = new WeakReference<>(window);
+        selectionReason = "DIRECT_INACTIVE";
+        proofAdmission = "direct_command";
+        proofKind = "none";
+        proofAccent = "unknown";
+        proofAction = "none";
+        proofIdentityMatches = false;
+        diagnosticProofAge = -1;
+        proofWidth = proofHeight = 0;
+        proofPayloadMask = -1;
+        if (window == null || epoch != directEpoch || epoch < 0 || meters < 0
+                || identity == null || !identity.startsWith("maneuver:" + epoch + ':')) return "";
+
+        long mutation = nativeMutationEpoch.get();
+        ArrayList<DirectCandidate> matching = new ArrayList<>();
+        boolean conflict = false;
+        for (Source source : sources) {
+            if (source.window.get() != window) continue;
+            source.selected = false;
+            sourceCount++;
+            structuralCallbacks += source.structuralCallbacks;
+            structuralChanges += source.structuralChanges;
+            distanceCallbacks += source.commands.distanceCallbacks();
+            if (source.mutationsInFlight.get() != 0) {
+                selectionReason = "DIRECT_UPDATING";
+                return "";
+            }
+            DirectCandidate card = directCandidate(source, identity, meters, nextMeters, otherMeters, road, nowMs);
+            if (card == null) continue;
+            if (!matching.isEmpty() && !matching.get(0).payload.equals(card.payload)) conflict = true;
+            matching.add(card);
+        }
+        // A setter of any competing owner invalidates the entire selection.
+        if (mutation != nativeMutationEpoch.get()) {
+            selectionReason = "DIRECT_UPDATING";
+            return "";
+        }
+        availableCount = matching.size();
+        if (matching.isEmpty() || conflict) {
+            selectionReason = conflict ? "DIRECT_AMBIGUOUS" : "DIRECT_NO_MATCH";
+            return "";
+        }
+        // Identical complete commands can feed one immutable main card. Equal content
+        // does not identify a unique source for an additional sign on the map.
+        DirectCandidate oldest = matching.get(0);
+        for (DirectCandidate card : matching) {
+            card.source.assignedIdentity = identity;
+            card.source.directDistanceRevision = card.distanceRevision;
+            if (card.updated < oldest.updated || card.updated == oldest.updated
+                    && card.distanceRevision < oldest.distanceRevision) oldest = card;
+        }
+        if (matching.size() == 1) {
+            directSource = oldest.source;
+            directSource.selected = true;
+            directMutation = mutation;
+            bindingCount = 1;
+            proofKind = directSource.combined ? "combined" : "standalone";
+            proofAccent = directSource.accent;
+        }
+        proofIdentityMatches = true;
+        diagnosticProofAge = nowMs - oldest.updated;
+        selectionReason = directSource == null ? "DIRECT_EQUIVALENT" : "DIRECT_READY";
+        return StockManeuverCommands.mapCard(oldest.payload, oldest.revision, epoch, identity,
+                oldest.updated, nowMs, oldest.distanceRevision);
+    }
+
+    private static final class DirectCandidate {
+        final Source source;
+        final String payload;
+        final long revision, distanceRevision, updated;
+
+        DirectCandidate(Source source, String payload) {
+            this.source = source;
+            this.payload = payload;
+            revision = source.commands.revision();
+            distanceRevision = source.commands.distanceRevision();
+            updated = source.commands.distanceUpdatedAtMs();
+        }
+    }
+
+    private static DirectCandidate directCandidate(Source source, String identity, int meters,
+            int nextMeters, int otherMeters, String road, long nowMs) {
+        StockManeuverCommands.MapCard commands = source.commands;
+        synchronized (commands) {
+            long updated = commands.distanceUpdatedAtMs();
+            if (source.distanceGeneration <= source.routeBoundary || updated < 0 || nowMs < updated
+                    || nowMs - updated > StockManeuverCommands.COMMAND_FRESH_MS) {
+                rejectedMask |= 4;
+                return null;
+            }
+            if (source.directDistanceRevision == commands.distanceRevision()
+                    && !identity.equals(source.assignedIdentity)) return null;
+            String payload = commands.directPayload(source.combined);
+            if (payload.isEmpty()) {
+                rejectedMask |= 1;
+                return null;
+            }
+            try {
+                org.json.JSONObject main = new org.json.JSONObject(payload).getJSONObject("main");
+                String distance = main.optString("distance", "");
+                String unit = main.optString("unit", "");
+                if (!TurnCommandDistance.matches(distance, unit, meters, nextMeters)) return null;
+                if (otherMeters >= 0 && !TurnCommandDistance.matches(distance, unit, meters, otherMeters)) return null;
+                String supplied = main.optString("nextRoad", "").trim();
+                if (road != null && !road.trim().isEmpty() && !supplied.isEmpty()
+                        && !road.trim().equalsIgnoreCase(supplied)) return null;
+            } catch (Exception malformed) {
+                rejectedMask |= 1;
+                return null;
+            }
+            return new DirectCandidate(source, payload);
+        }
+    }
+
+    /** Use the matched command's original artwork only while its full content is current. */
+    static synchronized PrimaryTurnSample directSample(Object window, long epoch,
+            NavigatorStatePublisher.RouteTurnFrame turn, long nowMs) {
+        Source source = directSource;
+        if (source == null || epoch != directEpoch || turn == null || window == null
+                || source.window.get() != window || !source.alive() || !sources.contains(source)
+                || source.artworkGeneration <= source.routeBoundary
+                || source.mutationsInFlight.get() != 0 || nativeMutationEpoch.get() != directMutation) return null;
+        synchronized (source.commands) {
+            long updated = source.commands.distanceUpdatedAtMs();
+            if (updated < 0 || nowMs < updated || nowMs - updated >= PrimaryTurnSample.FRESH_MS) return null;
+            for (Capture capture : captures) {
+                Texture image = capture.texture;
+                if (image.source != source || capture.window.get() != window || image.bitmap.isRecycled()
+                        || image.contentRevision != source.commands.contentRevision()
+                        || image.associationRevision != source.commands.associationRevision(source.combined)) continue;
+                PrimaryTurnSample sample = new PrimaryTurnSample(turn, image, updated, epoch);
+                if (source.assignedIdentity.equals(sample.maneuverIdentity())
+                        && directMutation == nativeMutationEpoch.get()) return sample;
+            }
+        }
+        return null;
+    }
+
+    /** Original capture-based API used by historical replay fixtures.
      * The native API has no route identity: an unbound/replaced view can never be selected merely
      * because its distance looks plausible. Once bound, all commands from that same owner are
      * read together until route/turn/window/owner or structural command generation changes.
@@ -532,7 +698,7 @@ public final class StockTurnTextures {
             nativeStates.append(source.token).append(':').append(source.combined ? "combined" : "standalone")
                     .append(':').append(source.accent).append(':').append(source.textureWidth).append('x').append(source.textureHeight)
                     .append(':').append(source.payloadFailureMask).append(':').append(source.accentCallbacks);
-            if (selectionReason.equals("AWAITING_FIRST_PROOF")) synchronized (source.commands) {
+            if (selectionReason.equals("AWAITING_FIRST_PROOF") || selectionReason.startsWith("DIRECT_")) synchronized (source.commands) {
                 if (pendingDistances.length() != 0) pendingDistances.append('|');
                 long updatedAtMs = source.commands.distanceUpdatedAtMs();
                 long ageMs = updatedAtMs >= 0 && nowMs >= updatedAtMs ? nowMs - updatedAtMs : -1;
@@ -675,6 +841,7 @@ public final class StockTurnTextures {
                                             Source source, long generation, StockManeuverCommands.MapCard.Frozen frame) {
         if (!source.uninterrupted(generation) || !sources.contains(source)
                 || source.commands.associationRevision(combined) != frame.associationRevision) return;
+        source.artworkGeneration = generation;
         String card = frame.payload;
         source.textureWidth = bitmap.getWidth(); source.textureHeight = bitmap.getHeight();
         source.payloadFailureMask = frame.payloadFailureMask;
@@ -852,6 +1019,7 @@ public final class StockTurnTextures {
     }
 
     static synchronized void clearWindow(Object primaryMapWindow) {
+        if (directSource != null && directSource.window.get() == primaryMapWindow) directSource = null;
         for (Iterator<Capture> it = captures.iterator(); it.hasNext();) {
             Capture c = it.next();
             if (c.window.get() == null || c.window.get() == primaryMapWindow || c.view.get() == null) it.remove();

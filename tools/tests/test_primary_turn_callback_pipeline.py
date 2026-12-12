@@ -73,7 +73,7 @@ class CallbackRevisionPipelineTest(unittest.TestCase):
             path.write_text(body)
             paths.append(str(path))
         mod = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
-        production = ['StockTurnTextures', 'StockManeuverCommands', 'ManeuverDestinationVisibility',
+        production = ['TurnCommandDistance', 'StockTurnTextures', 'CommandResources', 'StockManeuverCommands', 'ManeuverDestinationVisibility',
                       'PrimaryTurnSample', 'StockTurnPixelMatcher', 'ReflectMethods']
         paths += [str(mod / (name + '.java')) for name in production]
         paths.append(os.environ.get('PRIMARY_TURN_OBSERVER_SOURCE', str(mod / 'PrimaryTurnObserver.java')))

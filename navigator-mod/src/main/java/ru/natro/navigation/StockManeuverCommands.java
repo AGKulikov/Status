@@ -160,6 +160,7 @@ public final class StockManeuverCommands {
         private String distance = "", unit = "", road = "", image = "";
         private JSONArray laneItems = new JSONArray(), signItems = new JSONArray();
         private boolean screenSaver;
+        private Object resources;
         private long revision, distanceRevision, distanceUpdatedAtMs = -1, distanceCallbacks;
         private long associationRevision;
         // Road text may change during rendering; all other structural mutations,
@@ -227,6 +228,8 @@ public final class StockManeuverCommands {
                     case "setItems":
                         laneItems = null;
                         laneItems = lanes(args[0]);
+                        try { resources = ((View) call(container(view), "getView")).getResources(); }
+                        catch (Exception unavailable) { resources = null; }
                         break;
                     case "setDirectionSignItems":
                         signItems = null;
@@ -321,6 +324,19 @@ public final class StockManeuverCommands {
                     | (nativeFailureMask << 8);
         }
 
+        /** The command is complete before layout and without createTexture(). */
+        synchronized String directPayload(boolean combined) {
+            if (requiredFieldMask(combined) != 0) return "";
+            try {
+                JSONObject main = new JSONObject().put("distance", distance).put("unit", unit)
+                        .put("nextRoad", road).put("imageVisible", !combined).put("image", image)
+                        .put("lanes", combined ? CommandResources.lanes(resources, laneItems, false) : new JSONArray());
+                String payload = new JSONObject().put("main", main).put("signs", signItems)
+                        .put("screenSaver", screenSaver).toString();
+                return payload.length() < 30000 ? payload : "";
+            } catch (Exception invalid) { return ""; }
+        }
+
         synchronized String freeze(Object view, boolean combined) {
             try {
                 lastPayloadFailureMask = requiredFieldMask(combined);
@@ -382,6 +398,54 @@ public final class StockManeuverCommands {
         return card.put("sourceUpdatedAtElapsedMs", updatedAtMs)
                 .put("sourceCommandRevision", commandRevision)
                 .put("sourceAgeMs", Math.max(0, nowMs - updatedAtMs));
+    }
+
+    /** Read original command arguments only. Presenter ownership is a lifecycle fence.
+     * No Activity, attachment, orientation, measured children, rendered text or alpha required. */
+    static String directSnapshot(long routeEpoch) {
+        if (routeEpoch != epoch) return hidden(routeEpoch, "ROUTE_EPOCH");
+        try {
+            State selected = null;
+            View owner = null;
+            for (Map.Entry<View, State> e : STATES.entrySet()) {
+                State candidate = e.getValue();
+                if (e.getKey() == null) continue;
+                if (selected == null || candidate.maneuverAttemptRevision > selected.maneuverAttemptRevision
+                        || candidate.maneuverAttemptRevision == selected.maneuverAttemptRevision
+                        && candidate.revision > selected.revision) {
+                    selected = candidate;
+                    owner = e.getKey();
+                }
+            }
+            if (selected == null || owner == null) return hidden(routeEpoch, "OWNER_ABSENT");
+            if (selected.presenter.get() == null || selected.presenter.get() != call(owner, "getPresenter"))
+                return hidden(routeEpoch, "OWNER_ABSENT");
+            if (selected.invalidFields != 0) return hidden(routeEpoch, "COMMAND_INVALID");
+            if (!selected.maneuverReceived) return hidden(routeEpoch, "COMMAND_PENDING");
+            Object resources = owner.getResources();
+            JSONObject main = new JSONObject(selected.maneuver.toString());
+            boolean withLanes = selected.lanes.length() > 0
+                    && "LANES_AND_MANEUVER".equals(bounded(field(owner, "viewMode")));
+            main.put("imageVisible", !withLanes).put("lanes",
+                    withLanes ? CommandResources.lanes(resources, selected.lanes, false) : new JSONArray());
+            JSONObject aux = new JSONObject(selected.auxiliary.toString());
+            String kind = aux.optString("kind");
+            if ("NEXT_UPCOMING_LANES".equals(kind))
+                aux.put("lanes", CommandResources.lanes(resources, aux.getJSONArray("lanes"), true));
+            if (kind.startsWith("NEXT_UPCOMING")) aux.put("prefix", CommandResources.then(resources));
+            if (aux.has("number")) aux.put("text", CommandResources.number(resources,
+                    "EXIT_NUMBER".equals(kind), aux.optString("number")));
+            JSONObject card = timing(new JSONObject(), selected.maneuverUpdatedAtMs,
+                    SystemClock.elapsedRealtime(), selected.maneuverRevision)
+                    .put("schema", 1).put("visible", true).put("routeEpoch", epoch)
+                    .put("generation", selected.generation).put("revision", selected.revision)
+                    .put("package", "ru.yandex.yandexnavi").put("source", "fixed_command")
+                    .put("screenSaver", field(owner, "screenSaverMode"))
+                    .put("main", main).put("signs", selected.signs)
+                    .put("followingSigns", selected.followingSigns).put("auxiliary", aux);
+            String json = card.toString();
+            return json.length() < 32000 ? json : hidden(epoch, "PAYLOAD_LIMIT");
+        } catch (Throwable unavailable) { return hidden(routeEpoch, "SOURCE_UNAVAILABLE"); }
     }
 
     /** One route-epoch snapshot; unavailable command data is explicit, never legacy fallback. */
@@ -565,7 +629,8 @@ public final class StockManeuverCommands {
             if (i == 1) result.put("lanes", lanes(call(value, "getLaneItems")));
             if (i == 2) result.put("text", (bounded(call(value, "getDistance")) + " "
                     + bounded(call(value, "getUnit"))).trim());
-            // Number wording is read from the original localized TextView after the setter.
+            if (i == 3) result.put("number", bounded(call(value, "getExitNumber")));
+            if (i == 4) result.put("number", bounded(call(value, "getTurnNumber")));
             return result;
         }
         return result;

@@ -281,7 +281,7 @@ class EquivalentGroupConsumerTest(unittest.TestCase):
             paths.append(str(path))
         mod = ROOT / 'navigator-mod/src/main/java/ru/natro/navigation'
         compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
-        production = ['StockTurnTextures', 'StockManeuverCommands', 'ManeuverDestinationVisibility', 'PrimaryTurnSample']
+        production = ['TurnCommandDistance', 'StockTurnTextures', 'CommandResources', 'StockManeuverCommands', 'ManeuverDestinationVisibility', 'PrimaryTurnSample']
         subprocess.run(compiler + ['-cp', jar, '-d', str(out), *paths,
                                    *[str(mod / (name + '.java')) for name in production]], check=True)
         cls.classpath = str(out) + os.pathsep + jar
