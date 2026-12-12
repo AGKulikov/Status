@@ -1,0 +1,9 @@
+main
+JUnit version 4.13.2
+OK (12 tests)
+hold
+JUnit version 4.13.2
+OK (22 tests)
+KX11 probes
+JUnit version 4.13.2
+OK (3 tests)

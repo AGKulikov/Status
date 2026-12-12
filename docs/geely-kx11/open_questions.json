@@ -1583,6 +1583,12 @@
           "evidence": "docs/diagnostics/phone-profiles-2026-12-12/offline/README.md",
           "status": "SOURCE/TEST, Bluetooth FIELD OPEN",
           "finding": "KX11 offline branch replay reaches the native reply boundary for UID 0 with foreground user 0 and a pending pairing. The stock screen has an eight-entry gate and a 20 s timer. Per-device priority zero gates HFP Client and A2DP Sink. DM can restore priority 100 before connect. No proof of a persistent incoming-only deny or of the October cause."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/phone-profiles-2026-12-12/third-party/README.md",
+          "status": "SOURCE/TEST and third-party KX11 report, Natro FIELD OPEN",
+          "finding": "DiPlay reports selective A2DP Sink control with HFP preserved on a separate KX11. Its experimental policy has two modeled restore risks with an initial -1 or a write acknowledged but not persisted. PHONE and MUSIC device ordering differs from permission to connect. No test establishes an ANCS 133 fix."
         }
       ]
     },
@@ -2546,6 +2552,13 @@
       "evidence": "docs/diagnostics/phone-profiles-2026-12-12/offline/README.md",
       "status": "SOURCE/TEST, Bluetooth FIELD OPEN",
       "finding": "KX11 offline branch replay reaches the native reply boundary for UID 0 with foreground user 0 and a pending pairing. The stock screen has an eight-entry gate and a 20 s timer. Per-device priority zero gates HFP Client and A2DP Sink. DM can restore priority 100 before connect. No proof of a persistent incoming-only deny or of the October cause."
+    },
+    {
+      "scope": "Bluetooth application comparison for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/phone-profiles-2026-12-12/third-party/README.md",
+      "status": "SOURCE/TEST and third-party KX11 report, Natro FIELD OPEN",
+      "finding": "DiPlay reports selective A2DP Sink control with HFP preserved on a separate KX11. Its experimental policy has two modeled restore risks with an initial -1 or a write acknowledged but not persisted. PHONE and MUSIC device ordering differs from permission to connect. No test establishes an ANCS 133 fix."
     }
   ]
 }

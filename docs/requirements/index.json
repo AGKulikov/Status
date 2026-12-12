@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "0a47d016bf7d5bd5637a21c1dd37c28acb1cad5bcb1c79a4824fbdb7288bbaa6",
+  "ledger_sha256": "001e93e28d4c2373864ed32c6506b709671c50883ba8b5785f846a33eb32d529",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5658,9 +5658,19 @@
     {
       "key": "S381",
       "start": 9057,
-      "end": 9059,
+      "end": 9060,
       "level": 2,
       "title": "12.12.2026 — офлайн-проверка полномочий и приоритетов KX11",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S382",
+      "start": 9061,
+      "end": 9063,
+      "level": 2,
+      "title": "12.12.2026 — сторонние приложения для управления Bluetooth",
       "parents": [
         "S000"
       ]
