@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "044ea8e6b3440c4e393a88a5d82ba9f875cd9b4ad4adc75646bcec5501223572",
+  "ledger_sha256": "b53b1efef542cac0607345901583eebce5463619b257ab3e6c819c90465d4213",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5588,9 +5588,19 @@
     {
       "key": "S374",
       "start": 9025,
-      "end": 9029,
+      "end": 9030,
       "level": 2,
       "title": "12.12.2026 — публикация Natro и Навигатора 3.8.6",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S375",
+      "start": 9031,
+      "end": 9033,
+      "level": 2,
+      "title": "12.12.2026 — ANCS после замены APK и два коротких ожидания при долгом 133",
       "parents": [
         "S000"
       ]

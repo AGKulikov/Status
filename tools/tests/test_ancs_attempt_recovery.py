@@ -647,6 +647,43 @@ public class AncsAttemptReplay {
     "third distinct 133 opens a new post-drain presence window");
   return transport;
  }
+ static void replacementClampsOnlyTheScanAndKeepsEarlyAdvertisement() {
+  for(boolean advertised:new boolean[]{false,true}){
+   Handler.reset();SystemClock.now=90_000;
+   Transport t=new Transport();
+   t.startRequest=enrolledRequest(26);
+   t.enrollmentRecord=enrolledRecord("12:34:56:78:9A:BC");
+   t.state=AndroidCentralRoute.start(t.startRequest).state;
+   BleRouteEpoch epoch=t.state.epoch;
+   Transport.enrolledRecovery.activate(epoch,IphoneAcquisitionModeV2.EXPLICIT_BOOTSTRAP_SCAN);
+   Transport.enrolledRecovery.activate(epoch,t.state.acquisitionMode,()->true);
+   for(int id=1;id<=2;id++){
+    Transport.enrolledRecovery.failed(t.enrollmentRecord,
+      new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL,epoch,id,1),40_000L*id,true);
+   }
+   t.armRouteTimer(t.state.expected,3_000);
+   Handler.advance(93_000);
+   check(t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,"scan expected");
+   check(t.decisions.stream().anyMatch(x->x.contains("package_replaced_slow_133:delay_ms=8000")),
+      "visible replacement reason and deadline");
+   check(!Transport.enrolledRecovery.shortReplacementScan(epoch),"one scan per slow owner");
+   if(advertised) {
+    Handler.advance(93_100);
+    BluetoothDevice enrolled=new BluetoothDevice();enrolled.address=t.enrollmentRecord.leIdentityAddress;
+    t.handleScanResult(t.activeScan,new ScanResult(enrolled,SystemClock.elapsedRealtimeNanos(),true,null));
+    check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"connect as soon as phone appears");
+   }else{
+    t.handleScanFailure(t.activeScan,2);
+    Handler.advance(100_999);
+    check(t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,"no early blind retry");
+   }
+   Handler.advance(101_000);
+   check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"bounded fallback even if scanner fails");
+   check(t.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_GATT
+     ||e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND).count()==1,"only one new client request");
+   Transport.enrolledRecovery.clearFor(epoch);
+  }
+ }
  static void persistent133OnlyAcceptsFreshConnectableExactBond(){
   Transport t=waitingAfterPersistent133();
   ScanAttempt scan=t.activeScan;
@@ -833,6 +870,9 @@ public class AncsAttemptReplay {
 
     def test_repeated_133_presence_wait_survives_epoch_and_falls_back(self):
         self.replay("repeated133PresenceAcrossAdapterEpochs")
+
+    def test_replacement_scan_has_eight_second_fallback_and_accepts_early_advertisement(self):
+        self.replay("replacementClampsOnlyTheScanAndKeepsEarlyAdvertisement")
 
     def test_persistent_133_requires_fresh_connectable_exact_bond(self):
         self.replay("persistent133OnlyAcceptsFreshConnectableExactBond")

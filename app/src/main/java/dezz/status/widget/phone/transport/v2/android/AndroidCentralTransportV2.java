@@ -28,6 +28,7 @@ import android.os.ParcelUuid;
 import android.os.SystemClock;
 
 import dezz.status.widget.Preferences;
+import dezz.status.widget.phone.PackageReplaceBleRecoveryGate;
 import dezz.status.widget.phone.PhoneConnectionJournal;
 import dezz.status.widget.phone.transport.AncsProtocol;
 import dezz.status.widget.phone.PhoneConnectorPolicy;
@@ -765,7 +766,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         this.listener = newListener;
         this.startRequest = request;
-        enrolledRecovery.activate(request.epoch, request.acquisitionMode);
+        enrolledRecovery.activate(request.epoch, request.acquisitionMode,
+                PackageReplaceBleRecoveryGate::claimRecentReplacement);
         resetRoutineAuthState();
         this.ingressFrozen = false;
         clearTelemetrySubscription();
@@ -1596,6 +1598,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void noteCacheSensitiveFailure(GattOwner exact, int status, String stage) {
         if (exact == null || status == BluetoothGatt.GATT_SUCCESS) return;
+        // handleConnectionState still exposes the previous link state here. A timeout
+        // before connection says nothing about the remote service database.
+        if (status == 133 && !exact.connected && "connection".equals(stage)) return;
         GattResultV2 result = GattResultV2.fromAndroidStatus(status);
         if (status != 133 && result != GattResultV2.INVALID_HANDLE) return;
         cacheSensitiveFailures = Math.min(Integer.MAX_VALUE, cacheSensitiveFailures + 1);
@@ -1866,8 +1871,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             switch (current.phase) {
                 case STARTUP_QUIET:
                 case RETRY_WAIT:
-                    apply(AndroidCentralRoute.acquisitionTimerElapsed(current, token, radioEnabled(),
-                            enrolledRecovery.remaining(current.epoch, enrollmentRecord, firedAt)));
+                    long presenceMs = enrolledRecovery.remaining(current.epoch, enrollmentRecord, firedAt);
+                    boolean enabled = radioEnabled();
+                    if (enabled && presenceMs > 0L
+                            && enrolledRecovery.consumeShortReplacementScan(current.epoch)) {
+                        diagnosticDecision("enrolled_presence_window", "package_replaced_slow_133",
+                                "delay_ms=" + presenceMs);
+                    }
+                    apply(AndroidCentralRoute.acquisitionTimerElapsed(current, token, enabled, presenceMs));
                     break;
                 case CONNECTING:
                     GattOwner exact = owner;

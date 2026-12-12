@@ -68,10 +68,27 @@ public class StartupReplay {
  static void yes(boolean value){if(!value)throw new AssertionError();}
  static void set(String name,Object value)throws Exception {Field f=PackageReplaceBleRecoveryGate.class.getDeclaredField(name);f.setAccessible(true);f.set(null,value);}
  static void processDeath()throws Exception {set("inProcessMarkElapsed",Long.MIN_VALUE);set("packageChecked",false);set("packageUpdated",-1L);set("bootCount",-1);set("recentPackageReplacement",false);set("packageProbeFailed",false);set("resolvedReceiverMark",Long.MIN_VALUE);
-  Field f=PackageReplaceBleRecoveryGate.class.getDeclaredField("RECEIVER_MARK");f.setAccessible(true);((java.util.concurrent.atomic.AtomicLong)f.get(null)).set(Long.MIN_VALUE);}
+  for(String name:new String[]{"RECEIVER_MARK","REPLACED_AT"}){
+   Field f=PackageReplaceBleRecoveryGate.class.getDeclaredField(name);f.setAccessible(true);
+   ((java.util.concurrent.atomic.AtomicLong)f.get(null)).set(Long.MIN_VALUE);
+  }}
  public static void main(String[] args)throws Exception {
   Context c=new Context();String scenario=args[0];
-  if(scenario.equals("two_processes")){
+  if(scenario.equals("replacement_claim")){
+   eq(8000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
+   yes(!PackageReplaceBleRecoveryGate.claimRecentReplacement());
+   SystemClock.now+=5000;PackageReplaceBleRecoveryGate.mark(c);
+   eq(3000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
+   yes(PackageReplaceBleRecoveryGate.claimRecentReplacement());
+   PackageReplaceBleRecoveryGate.mark(c);
+   yes(!PackageReplaceBleRecoveryGate.claimRecentReplacement());
+   processDeath();yes(!PackageReplaceBleRecoveryGate.claimRecentReplacement());
+   PackageReplaceBleRecoveryGate.mark(c);SystemClock.now+=60001;
+   yes(!PackageReplaceBleRecoveryGate.claimRecentReplacement());
+   PackageReplaceBleRecoveryGate.mark(c);yes(!PackageReplaceBleRecoveryGate.claimRecentReplacement());
+   processDeath();PackageReplaceBleRecoveryGate.mark(c);
+   SystemClock.now-=1000;yes(!PackageReplaceBleRecoveryGate.claimRecentReplacement());
+  }else if(scenario.equals("two_processes")){
    eq(8000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
    SystemClock.now=453049;processDeath();PackageReplaceBleRecoveryGate.mark(c);
    eq(3297,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
@@ -181,6 +198,9 @@ public class StartupReplay {
 
     def test_ordinary_boot_and_duplicate_broadcast_policy_is_preserved(self):
         self.run_scenario("ordinary_boot_and_late_broadcast")
+
+    def test_replacement_claim_is_explicit_recent_and_once_per_process(self):
+        self.run_scenario("replacement_claim")
 
     def test_timing_bounds_and_sink_failure_do_not_control_startup(self):
         self.run_scenario("trace")

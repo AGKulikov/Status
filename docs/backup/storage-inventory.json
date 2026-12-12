@@ -590,7 +590,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PackageReplaceBleRecoveryGate.java": {
-      "sha256": "2cafa2c4236431ecc1e328dcff93320bf7e26bbea22004b0c8d08f2b17a398df",
+      "sha256": "03fb2e7576f5732dffa871b87710291bba8681b3ab82adea1af6f827e05875be",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "51f35b9dcc3344920b8fedd4b5254f6728e08348014426e09f4543508be51d1c",
+      "sha256": "3936a39648b82e06b4a158c8fbe1bc4d2797783d4d818a5922a2ebf06b8fec76",
       "access_kinds": [
         "keystore"
       ]
