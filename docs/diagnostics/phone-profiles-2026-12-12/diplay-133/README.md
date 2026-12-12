@@ -1,5 +1,7 @@
 # Обрабатывает ли DiPlay для Monjaro ошибку GATT 133
 
+См. также [проверку данных iPhone через iAP2 и CarPlay на KX11](../carplay/README.md).
+
 12.12.2026 · Geely Monjaro KX11, ECARX, Android 9 · SOURCE и статическая проверка · APK и FIELD открыты.
 
 В опубликованных исходниках [DiPlay-Monjaro](https://github.com/harms-danil/DiPlay-Monjaro/blob/v1.0.15/README.ru.md#L1-L6) версий [1.0.14](https://github.com/harms-danil/DiPlay-Monjaro/tree/1563d186e7804302b88f9d2b0e3db4b0387293d2) и [1.0.15](https://github.com/harms-danil/DiPlay-Monjaro/tree/593c55fe1bc4ba2f61577ec18acde523e505d800) не найден клиент BLE GATT, подписка ANCS или обработчик Android GATT 133. В [Android](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/9afa02435692ca52952fe7158fcc162e05cff0fc/system/stack/include/gatt_api.h) 0x85 соответствует GATT_ERROR. Само число не объясняет причину сбоя.
