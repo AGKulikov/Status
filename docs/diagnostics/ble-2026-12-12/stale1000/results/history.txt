@@ -1,0 +1,17 @@
+snapshot 61118 package_seen=1 registered=1 slot=6 label=R1 connections=0 other_registered=1 6592a380f915da85bd70828d79af7a4e4713e79adffb66127484be549ffd7f94
+snapshot 64290 package_seen=1 registered=0 slot=- label=- connections=- other_registered=1 52f5f34b2ce667c5c64f0e869b5b0497318a28b16b13be82f1e2d2ae26f07df5
+reused 64290 slot=6 lines=29056,30593,43312 delay_ms=41726
+reused 64290 slot=6 lines=43312,44488,49342 delay_ms=7099
+snapshot 69107 package_seen=1 registered=1 slot=6 label=R2 connections=1 other_registered=1 756615e16394415b655111908d04c9ccd9de896e705737be55705e5758c18240
+reused 69107 slot=5 lines=2508,9802,9941 delay_ms=822
+reused 69107 slot=5 lines=9941,11702,11718 delay_ms=1065
+reused 69107 slot=6 lines=13201,46513,47888 delay_ms=18126
+reused 69107 slot=6 lines=47888,48563,48750 delay_ms=3081
+snapshot 71773 package_seen=1 registered=1 slot=6 label=R3 connections=1 other_registered=1 53b2974cd4069aa18a168e0d76d37962a77f5224c3ca3da98aa34eb7a1bd3d03
+snapshot 74834 package_seen=1 registered=0 slot=- label=- connections=- other_registered=1 2e4947745aefe28f7ed9caf4a415f50255fdfc1545d47198e95dfea3df55f7b0
+reused 74834 slot=5 lines=5012,6022,6039 delay_ms=1059
+snapshot 76337 package_seen=1 registered=0 slot=- label=- connections=- other_registered=1 2a6df18ecfbb42fc3057c98a4180710aeac69caea02011ac3919f55a86b34ef8
+diagnostics 64 unique 62 text_members 612
+GATT Client Map archives_with_marker 0
+GattService: onClientRegistered() archives_with_marker 0
+GattService: unregisterClient() archives_with_marker 0

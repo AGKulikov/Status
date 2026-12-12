@@ -1,0 +1,7 @@
+initial	other_holder	cancel_pending_first	idle_s	acl_idle_s	cancel_requests	closing	id_reused	open_accepted	new_l2cap_opens	stale_id_removes_new
+pending	0	0	-1	-1	0	0	1	1	0	1
+pending	0	1	-1	-1	1	1	1	0	0	1
+pending	1	0	-1	-1	0	0	1	1	0	1
+pending	1	1	-1	-1	0	0	1	1	0	1
+open	0	0	1	1	0	0	1	1	1	1
+open	1	0	-1	-1	0	0	1	1	0	1
