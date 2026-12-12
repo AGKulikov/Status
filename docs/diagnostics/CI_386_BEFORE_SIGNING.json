@@ -1,0 +1,120 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-12T02:52:18.863007+00:00",
+  "repository": "AGKulikov/Status",
+  "ciRunId": 48920652022,
+  "ciRunAttempt": 1,
+  "ciConclusion": "success",
+  "orchestratorCommit": "37330eb949ca473443e45adafc027151d195c9b9",
+  "sourceCommit": "6e8d335634d5d637ac20b631b59fad8fa75da555",
+  "sourceTree": "1268ef553041ed8ecec20fa537fa343a9aa7b344",
+  "version": "3.8.6",
+  "candidateProvenanceMatched": true,
+  "metadataSha256": "538e583aa9a00d6e7be0ae73ef3dc60ce3c27b1014968defb308a68aa2fa67cc",
+  "verifierSha256": "8c709c29e61b549e53ea8477affec7fa99620e0345ef636c4ecb15f921a5b012",
+  "artifacts": [
+    {
+      "id": 16593855739,
+      "name": "Natro-3.8.6-signing-tools-2",
+      "archive": "sdk.zip",
+      "sizeBytes": 23987605,
+      "sha256": "dccddff47b5ce2aae9d81ee26a17d7820556d5f17ce69ef74d83283dfd93ba91",
+      "apiDigest": "sha256:dccddff47b5ce2aae9d81ee26a17d7820556d5f17ce69ef74d83283dfd93ba91",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "extractionDirectory": "sdk",
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 11,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 62921368,
+      "filePermissions": "normalized 0644; SDK execution bits set separately"
+    },
+    {
+      "id": 16593731141,
+      "name": "Natro-3.8.6-test-reports-2",
+      "archive": "test-reports.zip",
+      "sizeBytes": 1246059,
+      "sha256": "e1ecf812478740a60670ab62116b28e0b0a8c4741a3e4e12182f8313149870c8",
+      "apiDigest": "sha256:e1ecf812478740a60670ab62116b28e0b0a8c4741a3e4e12182f8313149870c8",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "extractionDirectory": "test-reports",
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 1130,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 2961124,
+      "filePermissions": "normalized 0644; SDK execution bits set separately"
+    },
+    {
+      "id": 16593476358,
+      "name": "Natro-3.8.6-offline-signing-2",
+      "archive": "candidate.zip",
+      "sizeBytes": 175257950,
+      "sha256": "30640f0413e2e90ca8c40b2eb6c5f5634470ee10671ddcb117647a972668c489",
+      "apiDigest": "sha256:30640f0413e2e90ca8c40b2eb6c5f5634470ee10671ddcb117647a972668c489",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "extractionDirectory": "candidate",
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 554,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 215682379,
+      "filePermissions": "normalized 0644; SDK execution bits set separately"
+    }
+  ],
+  "scope": "API archive identity, compressed size/SHA256, ZIP CRC, safe extraction. Test recount, APK review and signing are separate gates.",
+  "unsignedPair": {
+    "natro": {
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021419,
+      "versionName": "3.8.6",
+      "sha256": "4af7a7d215b8a335392fda1dc5d94205322f0f7ca103a1c2ac7d76ed3cd97c42",
+      "size": 30573375,
+      "sdk": {
+        "sdkVersion": 28,
+        "targetSdkVersion": 28
+      },
+      "unchangedPermissions": true,
+      "changedItems": 5,
+      "previousSha256": "aba08401d29379e97555907eb99077b30d12d3a607dba66de50ba37e1f6557fb",
+      "singleCallProbe": true
+    },
+    "navigator": {
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564663,
+      "versionName": "30.3.0 Natro 3.8.6",
+      "sha256": "53dda3c3491c6a6270ee8d25defb64c3c89504ed0f4ec43fa7a325fdd74bde0c",
+      "size": 155069900,
+      "sdk": {
+        "sdkVersion": 26,
+        "targetSdkVersion": 29
+      },
+      "unchangedPermissions": true,
+      "changedItems": 2,
+      "previousSha256": "8db5f20c54f56e48245281d06da5ecaa86226e779f97be9de0b6d586595c658c",
+      "changedEntries": [
+        "AndroidManifest.xml",
+        "classes19.dex"
+      ],
+      "dexSha256": "e1df5068b48d21fc586c82eb728805484a9bd36d382f31dff2faf6291bfa507f",
+      "initialD8": "8.10.9-dev",
+      "reproducedWithD8": "9.2.4-dev",
+      "matchesReproducedDex": true
+    }
+  },
+  "signed": false,
+  "publishedToChannel": false,
+  "fieldVerified": false
+}

@@ -1,0 +1,34 @@
+{
+  "releaseId": 479110929,
+  "tag": "natro-v3.8.6",
+  "target": "6e8d335634d5d637ac20b631b59fad8fa75da555",
+  "draft": false,
+  "prerelease": false,
+  "publishedAt": "2026-12-12T03:04:42Z",
+  "tagObject": {
+    "sha": "6e8d335634d5d637ac20b631b59fad8fa75da555",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/6e8d335634d5d637ac20b631b59fad8fa75da555"
+  },
+  "branch": "release/natro-3.8.6",
+  "branchObject": {
+    "sha": "6e8d335634d5d637ac20b631b59fad8fa75da555",
+    "type": "commit",
+    "url": "https://api.github.com/repos/AGKulikov/Status/git/commits/6e8d335634d5d637ac20b631b59fad8fa75da555"
+  },
+  "asset": {
+    "id": 868347579,
+    "name": "Natro-3.8.6-source.tar.gz",
+    "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.6/Natro-3.8.6-source.tar.gz",
+    "size": 52723113,
+    "digest": "sha256:3fc8d2cf3854dacf6b8993aeb548417ac99d99e692196c48ce86438391fc3c11"
+  },
+  "anonymousDownload": {
+    "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.8.6/Natro-3.8.6-source.tar.gz",
+    "httpStatus": 200,
+    "sha256": "3fc8d2cf3854dacf6b8993aeb548417ac99d99e692196c48ce86438391fc3c11",
+    "bytes": 52723113,
+    "authorizationSent": false,
+    "cookiesSent": false
+  }
+}
