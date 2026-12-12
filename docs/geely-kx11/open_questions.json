@@ -1571,6 +1571,12 @@
           "evidence": "docs/diagnostics/phone-profiles-2026-12-12/README.md",
           "status": "SOURCE/TEST only, FIELD OPEN",
           "finding": "DM 4.5.9.0 has separate HFP Client and A2DP Sink paths and two normal permissions missing from the app manifest. ECARX HFP reject forwards a boolean, A2DP reject is stubbed despite native paths in Bluetooth.apk. Check Natro access, selected address, sink events, reconnection and effect on the other profile. No verified per-device incoming rejection."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/phone-profiles-2026-12-12/pairing.md",
+          "status": "SOURCE/TEST and historical ADB FIELD, Bluetooth FIELD OPEN",
+          "finding": "Three of six August captures show UID 0. Seven distinct October Natro HUD timestamps confirm prior ADB root verification. Test actual Bluetooth authority separately. Busy pairing and a full list can precede a missing system dialog. Neither was proven in the migration."
         }
       ]
     },
@@ -2520,6 +2526,13 @@
       "evidence": "docs/diagnostics/phone-profiles-2026-12-12/README.md",
       "status": "SOURCE/TEST only, FIELD OPEN",
       "finding": "DM 4.5.9.0 has separate HFP Client and A2DP Sink paths and two normal permissions missing from the app manifest. ECARX HFP reject forwards a boolean, A2DP reject is stubbed despite native paths in Bluetooth.apk. Check Natro access, selected address, sink events, reconnection and effect on the other profile. No verified per-device incoming rejection."
+    },
+    {
+      "scope": "KX11 pairing and ADB authority for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/phone-profiles-2026-12-12/pairing.md",
+      "status": "SOURCE/TEST and historical ADB FIELD, Bluetooth FIELD OPEN",
+      "finding": "Three of six August captures show UID 0. Seven distinct October Natro HUD timestamps confirm prior ADB root verification. Test actual Bluetooth authority separately. Busy pairing and a full list can precede a missing system dialog. Neither was proven in the migration."
     }
   ]
 }
