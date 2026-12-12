@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [12.12.2026 — DiPlay-Monjaro 1.0.14 и 1.0.15, различия RFCOMM, A2DP и GATT 133](diagnostics/phone-profiles-2026-12-12/diplay-133/README.md)
+
 - [12.12.2026 — приложения для Bluetooth, Magisk, Shizuku, DiPlay на KX11 и проверка восстановления профиля](diagnostics/phone-profiles-2026-12-12/third-party/README.md)
 
 - [12.12.2026 — стенд Android 9 и KX11, окно сопряжения, права UID 0, автоподключение, адресные приоритеты](diagnostics/phone-profiles-2026-12-12/offline/README.md)

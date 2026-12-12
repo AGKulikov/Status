@@ -1,0 +1,51 @@
+{
+  "harms-danil/DiPlay-Monjaro": {
+    "v1.0.14": "1563d186e7804302b88f9d2b0e3db4b0387293d2",
+    "v1.0.15": "593c55fe1bc4ba2f61577ec18acde523e505d800"
+  },
+  "kuanysh-baltagarayev/DiPlay": {
+    "a2dp-sink-drop": "9d5e32191de588636e87fd970cb74fb57318740b",
+    "a2dp-sink-hold": "73e4e2a549b73e78b1aaf8ba25fa0192593d4a78",
+    "ecarx-sensor-retry": "1b28c5e0f76d8f0cc71b8d5a35f3dddd4fc77e65",
+    "geely": "6564d14ea8822d8d4fa0bbc20049a7c40ed4a9d8",
+    "geely-0.2.22": "b1ea1c836d40a6a9383d797d65953769805e4e14",
+    "geely-callmic": "fd5c73e3dc39bc86f0399329eee1977164d810ae",
+    "geely-clustermap": "bca87e325634bbdc4766e9b5637009b6365066b1",
+    "geely-cpmap": "5bd6254ad81d7a5d632b1faef6283859dca977a4",
+    "geely-hud": "c4da19e5caca70e80db04e215152a49ea46854de",
+    "geely-hud-docs": "dc9588093048e91cfa252832a17526423a75e404",
+    "geely-hudinfo": "23633b0df8c7267a6443ac893f988d7ab06d709d",
+    "geely-hudsrc": "c138b4881e4c912c154e7edd1c69e1fc55367666",
+    "geely-hudtest": "affd356c7a09f23e92f95cced399776dde62634c",
+    "geely-imu": "57de7e7b5b073ad2ac6559189b7c4ea7bcfecd40",
+    "geely-main": "40ae05c9e4783174e2cbbe3ee064665ec7be17c2",
+    "geely-main-11c0ae8f": "11c0ae8fd7be884c15e0de84d263e685fe673613",
+    "geely-pascd": "6059738249f1267cd585764012ad2386dff3109d",
+    "geely-routeask": "9cd082ae13a29930564f3858663d22c91a327c61",
+    "geely-stability": "dafe902eca6875c463324cda02b5eb4115b6d16e",
+    "geely-wireless": "dd36f6238b1041834227147a04c10b965d0ac07a",
+    "hotspot-scan-pause": "a3fa52ec92ade5f923ca8e6e33363f29113ab3c5",
+    "iap2-control-burst": "0589027d24ccb5703a5d2530c442b09fccfde581",
+    "late-diagnostics": "2e59863dff410f4688481df02478c7bbaa2382cc",
+    "main": "615b32ce0b40cd0b99ce94ba23a512001553684f",
+    "wireless-call-rate": "d86fd34a22923b3cf40220974ad1fbadb496b241",
+    "wireless-voice-buffer": "7be353ca0fb9b87ce463b004ed9780cf83807256"
+  },
+  "FrancisDuan104/DiPlay": {
+    "main": "615b32ce0b40cd0b99ce94ba23a512001553684f",
+    "xingyue-l-2021": "615b32ce0b40cd0b99ce94ba23a512001553684f"
+  },
+  "carlito12345/DiPlay": {
+    "development/vehicle-map-20261007": "e28c2c423e6ff48a11b21f47a920dc1af470ae85",
+    "fix/geely-auto-connect-apk-20261008": "3c96bff6b5805670c29d316a5a4390d51b0b130c",
+    "integrate/geely-0.2.16-20261009": "505d34a2d6995e7194d645e96bbd1a5769135b7a",
+    "main": "505d34a2d6995e7194d645e96bbd1a5769135b7a"
+  },
+  "tianwenbro/DiPlay-GeeLy": {
+    "main": "f955b91323f7bb96f5d33c3d0f579ad499feb13c",
+    "tianwen_dev": "f955b91323f7bb96f5d33c3d0f579ad499feb13c"
+  },
+  "shihabal3amri/DiPlay": {
+    "main": "bf1238ee49dde1f23dd0b8ced1f46893107095f8"
+  }
+}

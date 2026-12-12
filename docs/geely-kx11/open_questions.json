@@ -1589,6 +1589,12 @@
           "evidence": "docs/diagnostics/phone-profiles-2026-12-12/third-party/README.md",
           "status": "SOURCE/TEST and third-party KX11 report, Natro FIELD OPEN",
           "finding": "DiPlay reports selective A2DP Sink control with HFP preserved on a separate KX11. Its experimental policy has two modeled restore risks with an initial -1 or a write acknowledged but not persisted. PHONE and MUSIC device ordering differs from permission to connect. No test establishes an ANCS 133 fix."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/phone-profiles-2026-12-12/diplay-133/README.md",
+          "status": "SOURCE/static TEST only, APK and FIELD OPEN",
+          "finding": "DiPlay-Monjaro v1.0.14 and v1.0.15 have no identified ANCS/GATT 133 handler. Their Classic RFCOMM check and targeted A2DP Sink disconnect do not establish BLE recovery. Verify both ANCS subscriptions in the new session after a Natro update."
         }
       ]
     },
@@ -2559,6 +2565,13 @@
       "evidence": "docs/diagnostics/phone-profiles-2026-12-12/third-party/README.md",
       "status": "SOURCE/TEST and third-party KX11 report, Natro FIELD OPEN",
       "finding": "DiPlay reports selective A2DP Sink control with HFP preserved on a separate KX11. Its experimental policy has two modeled restore risks with an initial -1 or a write acknowledged but not persisted. PHONE and MUSIC device ordering differs from permission to connect. No test establishes an ANCS 133 fix."
+    },
+    {
+      "scope": "DiPlay Monjaro and 133 for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/phone-profiles-2026-12-12/diplay-133/README.md",
+      "status": "SOURCE/static TEST only, APK and FIELD OPEN",
+      "finding": "DiPlay-Monjaro v1.0.14 and v1.0.15 have no identified ANCS/GATT 133 handler. Their Classic RFCOMM check and targeted A2DP Sink disconnect do not establish BLE recovery. Verify both ANCS subscriptions in the new session after a Natro update."
     }
   ]
 }
