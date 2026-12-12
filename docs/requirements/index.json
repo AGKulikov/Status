@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "c3be2ba76ec4e84e9fd7118c53ee2a23a202eb2cac3ec0a5ee732eec17c047c1",
+  "ledger_sha256": "8a01f479ec7d3ef2d2b4c286b20fb9dc8c76a07741c8756bfcccea5cd1691b18",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5688,9 +5688,19 @@
     {
       "key": "S384",
       "start": 9069,
-      "end": 9071,
+      "end": 9072,
       "level": 2,
       "title": "12.12.2026 — возможности CarPlay для данных iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S385",
+      "start": 9073,
+      "end": 9075,
+      "level": 2,
+      "title": "12.12.2026 — системные дампы Bluetooth KX11",
       "parents": [
         "S000"
       ]

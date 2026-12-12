@@ -1595,6 +1595,12 @@
           "evidence": "docs/diagnostics/phone-profiles-2026-12-12/diplay-133/README.md",
           "status": "SOURCE/static TEST only, APK and FIELD OPEN",
           "finding": "DiPlay-Monjaro v1.0.14 and v1.0.15 have no identified ANCS/GATT 133 handler. Their Classic RFCOMM check and targeted A2DP Sink disconnect do not establish BLE recovery. Verify both ANCS subscriptions in the new session after a Natro update."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/ble-2026-12-12/system/README.md",
+          "status": "SOURCE/TEST and historical HCI only, current FIELD OPEN",
+          "finding": "KX11 unregisters dead GATT clients. Ten August LE attempts to the public address were cancelled while Classic ACL remained up. A later trace shows resolution of a private address, success in 136 ms and a subsequent ATT Invalid Handle. Need a paired Android/HCI timeline before attributing December 133."
         }
       ]
     },
@@ -2587,6 +2593,13 @@
       "evidence": "docs/diagnostics/phone-profiles-2026-12-12/carplay/README.md",
       "status": "SOURCE/static TEST only, APK and FIELD OPEN",
       "finding": "KX11 SDK declares iAP2 power and communications features. No named ANCS-like delivery found across 56 CarPlay service methods and 10 callback interfaces. Verify permissions, field validity, session loss and HFP coexistence on the actual unit before relying on telemetry."
+    },
+    {
+      "scope": "KX11 historical HCI and GATT client lifetime",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/ble-2026-12-12/system/README.md",
+      "status": "SOURCE/TEST and historical HCI only, current FIELD OPEN",
+      "finding": "KX11 unregisters dead GATT clients. Ten August LE attempts to the public address were cancelled while Classic ACL remained up. A later trace shows resolution of a private address, success in 136 ms and a subsequent ATT Invalid Handle. Need a paired Android/HCI timeline before attributing December 133."
     }
   ]
 }
