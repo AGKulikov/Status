@@ -3,6 +3,10 @@
 Natro — приложение для Geely Monjaro KX11 / ECARX Android9: основной экран, HUD,
 приборка, навигация, медиа, уведомления и умный дом. Пакет `ru.natro.statuswidget`.
 
+## Диагностика ошибок Bluetooth
+
+Ветка [feature/natro-bluetooth-error-diagnostics](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics) основана на `fix/ancs-package-update-133`. В журнал подключения телефона добавлен `ancs-bt-error` с кодом, этапом и временем сбоя. При включённой подробной записи и доступном сохранённом локальном ADB в диагностическом ZIP можно сопоставить ошибку соединения с `ancs-stack`. Полнота системных сведений зависит от прошивки. [Как читать результаты и что проверить на KX11](docs/tasks/2026-12-12-bluetooth-error-diagnostics.md). Логика переподключения исходной ветки сохранена. Это изменения в исходниках, в выпущенной 3.8.6 их нет.
+
 ## Разработка ANCS после обновления
 
 [Приложения Bluetooth и тесты DiPlay](docs/diagnostics/phone-profiles-2026-12-12/third-party/README.md). Стороннее отключение музыки с сохранением HFP проверено владельцем другой KX11. В Natro эта функция не добавлялась.

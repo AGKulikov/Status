@@ -109,6 +109,16 @@ public final class AncsConnectionAttemptV2 {
         return startedAt >= 0L && receivedAt >= 0L && receivedAt < startedAt;
     }
 
+    /** Observed before the callback reducer. Ages stop at receipt, excluding queue delay. */
+    public String failureTiming(long receivedAt) {
+        return "first_call_to_rx_ms=" + age(receivedAt, firstStartedAt)
+                + ", last_call_to_rx_ms=" + age(receivedAt, startedAt)
+                + ", connect_calls=" + attempts + ", reassert_calls=" + reassertCalls
+                + ", prior_connection_callbacks=" + callbackCount
+                + ", predates_last_call=" + callbackPredatesAttempt(receivedAt)
+                + ", attribution=wrapper_only";
+    }
+
     public String snapshot(long now) {
         return "attempt_ref=" + (token == null ? "none" : token)
                 + ", owner_first_call_elapsed_ms=" + firstStartedAt

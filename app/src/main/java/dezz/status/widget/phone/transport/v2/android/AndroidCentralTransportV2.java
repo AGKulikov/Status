@@ -28,6 +28,7 @@ import android.os.ParcelUuid;
 import android.os.SystemClock;
 
 import dezz.status.widget.Preferences;
+import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.phone.PackageReplaceBleRecoveryGate;
 import dezz.status.widget.phone.PhoneConnectionJournal;
 import dezz.status.widget.phone.transport.AncsProtocol;
@@ -247,6 +248,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         SelectedBondIdentityResolverV2.Candidate bondAttribution;
         BluetoothGatt gatt;
         long connectGattStartedAtMillis;
+        long diagnosticClockOffset;
         final AncsConnectionAttemptV2 connectionAttempt = new AncsConnectionAttemptV2();
         long disconnectRequestedAtMillis;
         boolean callbackObserved;
@@ -328,7 +330,25 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
 
         @Override public void onScanFailed(int errorCode) {
-            dispatchMain(() -> handleScanFailure(this, errorCode));
+            long received = SystemClock.elapsedRealtime();
+            dispatchMain(() -> {
+                try {
+                    long now = SystemClock.elapsedRealtime();
+                    boolean current = isCurrentScanAttempt(this);
+                    long skipped = diagnosticRate.acquire("scan_error:" + current, now, 1000L);
+                    if (skipped >= 0L) {
+                        appendDiagnostic("ancs-bt-error", "event=SCAN, status=" + errorCode
+                                + ", status_name=" + AncsBluetoothErrorV2.scanName(errorCode)
+                                + ", received_ms=" + received + ", queue_delay_ms=" + Math.max(0L, now - received)
+                                + ", scan_age_ms=" + Math.max(0L, received - startedNanos / 1_000_000L)
+                                + ", scan_ref=" + token + ", current_scan=" + current
+                                + ", suppressed=" + skipped + ", cause=unknown");
+                    }
+                } catch (RuntimeException ignored) {
+                    diagnosticSinkFailures.incrementAndGet();
+                }
+                handleScanFailure(this, errorCode);
+            });
         }
     }
 
@@ -3455,6 +3475,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void rememberCallbackOwner(GattOwner exact) {
         try {
             if (exact.gatt == null) return;
+            exact.diagnosticClockOffset = System.currentTimeMillis() - SystemClock.elapsedRealtime();
             while (callbackOwners.size() >= 8) callbackOwners.removeFirst();
             callbackOwners.addLast(new CallbackOwnerRecord(exact.gatt, exact.ownerToken));
         } catch (RuntimeException ignored) {
@@ -3477,7 +3498,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                   Object attribute, int status, int length, int argument,
                                   long receivedAt, Runnable body) {
         AncsCallbackDiagnosticsV2.Ticket observed = null;
+        long recording = -1L, wall = 0L;
         try {
+            if (status != 0 && event == AncsCallbackDiagnosticsV2.Event.CONNECTION) {
+                recording = DiagnosticJournal.recordingGeneration();
+                wall = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - receivedAt);
+            }
             observed = callbackDiagnostics.received(event, receivedAt, status, length);
             if (observed.logReceipt) appendDiagnostic("ancs-callback-in", observed.receipt()
                     + ", wrapper=" + diagnosticObject(gatt)
@@ -3486,10 +3512,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             diagnosticSinkFailures.incrementAndGet();
         }
         final AncsCallbackDiagnosticsV2.Ticket ticket = observed;
+        final long generation = recording, wallAtReceipt = wall;
         // Preserve the original conditional dispatch and exact FIFO/inline behavior.
         dispatchMain(() -> {
             long handledAt = SystemClock.elapsedRealtime();
-            recordCallbackHandling(ticket, gatt, attribute, handledAt);
+            recordCallbackHandling(ticket, gatt, attribute, handledAt, argument, generation, wallAtReceipt);
             long previousCallbackId = diagnosticCallbackId;
             diagnosticCallbackId = ticket == null ? 0L : ticket.id;
             try {
@@ -3507,7 +3534,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void recordCallbackHandling(AncsCallbackDiagnosticsV2.Ticket ticket,
-                                        BluetoothGatt gatt, Object attribute, long handledAt) {
+                                        BluetoothGatt gatt, Object attribute, long handledAt,
+                                        int argument, long generation, long wallAtReceipt) {
         if (ticket == null) return;
         try {
             GattOwner exact = owner;
@@ -3537,9 +3565,46 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 PhoneConnectionJournal.captureIncident("ancs_callback_queue_" + ticket.event
                         + " callback_id=" + ticket.id + " delay_ms=" + timing.queueDelay);
             }
+            if (ticket.status != 0) {
+                recordBluetoothError(ticket, argument, generation, wallAtReceipt, timing.queueDelay,
+                        original, exactWrapper && gatt != null ? exact : null, current, pending);
+            }
         } catch (RuntimeException ignored) {
             diagnosticSinkFailures.incrementAndGet();
         }
+    }
+
+    // Take only the pre-reducer snapshot. The observer never owns or retains a Bluetooth object.
+    private void recordBluetoothError(AncsCallbackDiagnosticsV2.Ticket ticket, int argument,
+                                      long generation, long wallAtReceipt, long queueMs,
+                                      BleRouteToken original, GattOwner exact,
+                                      AndroidCentralRoute.State current, PendingGattOperation pending) {
+        boolean same = exact != null && original != null && exact.ownerToken.sameOwner(original);
+        boolean live = same && current != null && original.epoch.equals(current.epoch);
+        String scope = AncsBluetoothErrorV2.scope(same, live, live && exact.closing,
+                closed || ingressFrozen, live && exact.connectionAttempt.callbackPredatesAttempt(ticket.receivedAt));
+        String id = "callback_id=" + ticket.id + ", received_ms=" + ticket.receivedAt
+                + ", callback_owner=" + (original == null ? "unknown" : original);
+        String capture = "not_connection";
+        if (ticket.event == AncsCallbackDiagnosticsV2.Event.CONNECTION) {
+            capture = "ineligible";
+            if ("current_wrapper".equals(scope)) {
+                // Use the existing locator in RAM only. Never query the controller or enumerate peers.
+                String peer = exact.bondAttribution != null ? exact.bondAttribution.observedAddress
+                        : current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                                && enrollmentRecord != null ? enrollmentRecord.leIdentityAddress : null;
+                capture = AncsBluetoothCaptureV2.request(context, id, generation, peer, ticket.status,
+                        exact.connectGattStartedAtMillis, ticket.receivedAt, wallAtReceipt,
+                        exact.diagnosticClockOffset);
+            }
+        }
+        appendDiagnostic("ancs-bt-error", id + ", "
+                + AncsBluetoothErrorV2.describe(ticket.event, ticket.status, argument)
+                + ", queue_delay_ms=" + queueMs + ", scope=" + scope + ", stack=" + capture
+                + (live ? ", phase_before=" + current.phase + ", pending_before="
+                        + (pending == null ? "none" : pending.type) + ", connected_before=" + exact.connected
+                        + ", registration_proven_before=" + exact.registrationProven
+                        + ", " + exact.connectionAttempt.failureTiming(ticket.receivedAt) : ""));
     }
 
     private void assertMain() {

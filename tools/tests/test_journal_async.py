@@ -82,6 +82,25 @@ STUBS = {
           }
           check(!exported().contains("must-not-survive-disable"));
         }
+        static void bluetoothEvidenceFollowsOriginalRecordingSession()throws Exception{
+          DiagnosticJournal.initialize(context,false);
+          long disabled=DiagnosticJournal.recordingGeneration();
+          check(disabled<0L);
+          DiagnosticJournal.setEnabled(context,true);
+          long first=DiagnosticJournal.recordingGeneration();
+          DiagnosticJournal.clear();
+          DiagnosticJournal.recordBluetoothEvidence(first,"discard-after-clear");
+          long beforeDisable=DiagnosticJournal.recordingGeneration();
+          DiagnosticJournal.setEnabled(context,false);
+          DiagnosticJournal.setEnabled(context,true);
+          DiagnosticJournal.recordBluetoothEvidence(disabled,"discard-no-consent");
+          DiagnosticJournal.recordBluetoothEvidence(beforeDisable,"discard-after-disable");
+          DiagnosticJournal.recordBluetoothEvidence(DiagnosticJournal.recordingGeneration(),
+              "callback_id=42, native_reason=256, cause=unknown");
+          String text=exported();
+          check(!text.contains("discard-"));
+          check(text.contains("ancs-stack") && text.contains("callback_id=42, native_reason=256"));
+        }
         static void orderAndPrivacySurviveAsyncExport()throws Exception{
           DiagnosticJournal.initialize(context,true);
           DiagnosticJournal.debug("test","event-A");DiagnosticJournal.warn("test","event-B");
@@ -203,7 +222,8 @@ class JournalAsyncTest(unittest.TestCase):
 
 
 for case in ("normalProducersNeverWaitForDisk", "queueIsBoundedAndReportsLoss",
-             "clearAndDisableFenceQueuedWrites", "orderAndPrivacySurviveAsyncExport",
+             "clearAndDisableFenceQueuedWrites", "bluetoothEvidenceFollowsOriginalRecordingSession",
+             "orderAndPrivacySurviveAsyncExport",
              "crashStillPersistsWhenDebugDisabled", "operationHistorySurvivesNoiseAndRespectsClear",
              "tornFilesAreRepairedBeforeEveryChannelAppend", "joinedLegacyHeadersAreSkippedAndCountedByReader",
              "failedBoundedRepairDoesNotAppendIntoUnknownTail"):
