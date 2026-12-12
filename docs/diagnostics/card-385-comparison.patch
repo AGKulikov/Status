@@ -1,0 +1,125 @@
+--- a/navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java
++++ b/navigator-mod/src/main/java/ru/natro/navigation/PrimaryTurnObserver.java
+@@ -202,7 +202,7 @@
+         final PointF point;
+         final Rect bounds;
+         int dx, dy, precedingDx, precedingDy;
+-        boolean comparedPixels, matchedPreceding, matchedUpperEdge;
++        boolean comparedPixels, matchedPreceding, matchedUpperEdge, matchedAdditional, stablePlacement;
+         StockTurnPixelMatcher.Result result = StockTurnPixelMatcher.Result.UNKNOWN;
+         Trial(RouteTurnFrame turn, int turnIndex, StockTurnTextures.Texture texture, PointF point) {
+             this.turn = turn;
+@@ -929,6 +929,28 @@
+                 discard("capture_budget"); reportAcquisition(next, "capture_budget"); reason("turn sample exceeded budget"); return;
+             }
+         }
++        if (precedingScene != null && !precedingScene.failed && !precedingScene.incomplete
++                && !precedingScene.ambiguous && !precedingScene.revisionsChanged
++                && precedingScene.work != null && precedingScene.work.used() < MAX_CAPTURE_WORK / 2
++                && next.trialCount <= 32 && precedingScene.turns.size() == next.turns.size()
++                && precedingScene.callbackPoints.size() == next.turns.size()
++                && sameSources(precedingScene.validationSources, textures, true)) {
++            boolean stable = true;
++            for (int i = 0; i < next.turns.size(); i++) {
++                PointF p = next.points.get(i);
++                PointF q = precedingScene.points.get(i);
++                PointF r = precedingScene.callbackPoints.get(i);
++                if (!samePosition(next.turns.get(i), precedingScene.turns.get(i))
++                        || !next.turns.get(i).action.equals(precedingScene.turns.get(i).action)
++                        || p == null || q == null || r == null
++                        || Math.round(p.x) != Math.round(q.x) || Math.round(p.x) != Math.round(r.x)
++                        || Math.abs(Math.round(p.y)-Math.round(q.y)) > 1 || Math.abs(Math.round(p.y)-Math.round(r.y)) > 1) {
++                    stable = false;
++                    break;
++                }
++            }
++            if (stable) for (Tile tile : tiles) for (Trial trial : tile.trials) trial.stablePlacement = true;
++        }
+         Surface surface;
+         boolean owned = false;
+         if (source instanceof SurfaceView) {
+@@ -1077,7 +1099,7 @@
+             if (trial.result == StockTurnPixelMatcher.Result.UNKNOWN
+                     && (captured.equivalentOwners || hit == null || !sameMatch(hit, trial)
+                     || !hit.turn.action.equals(trial.turn.action))) captured.incomplete = true;
+-        if (hit != null && hit.matchedUpperEdge) {
++        if (hit != null && (hit.matchedUpperEdge || hit.matchedAdditional)) {
+             // A boundary placement is an additional hypothesis, so only use it
+             // when no different reserved owner or turn was left unobservable.
+             for (Trial candidate : captured.unobservableGeometry) {
+@@ -1168,6 +1190,13 @@
+                     minX, maxX, edgeShift, edgeShift, work);
+             trial.matchedUpperEdge = edge == StockTurnPixelMatcher.Result.MATCH;
+             if (trial.matchedUpperEdge || edge == StockTurnPixelMatcher.Result.UNKNOWN) return edge;
++        }
++        if (trial.stablePlacement && result == StockTurnPixelMatcher.Result.MISMATCH && !work.stopped()
++                && trial.dx == 0 && trial.dy == 0 && trial.precedingDx == 0 && Math.abs(trial.precedingDy) <= 1) {
++            // Experimental search in the same captured rectangle. The matcher adds +/-1.
++            result = matchesSweep(pattern, pixels, w, h, trial, crop, -5, 5,
++                    edgeShift, edgeShift == 0 ? 0 : edgeShift + 3, work);
++            trial.matchedAdditional = result == StockTurnPixelMatcher.Result.MATCH;
+         }
+         return result;
+     }
+--- a/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java
++++ b/navigator-mod/src/main/java/ru/natro/navigation/StockTurnTextures.java
+@@ -124,6 +124,9 @@
+         final long token = nextSourceToken();
+         final ArrayList<PrecedingTexture> reacquisition = new ArrayList<>();
+         long structuralCallbacks, structuralChanges, observedAssociationRevision;
++        long lastRouteProofAt = -1;
++        long lastRouteEpoch = -1;
++        String lastRouteIdentity = "";
+         int changedFields;
+         boolean selected;
+         String accent = "unknown";
+@@ -391,7 +394,7 @@
+             if (proofAdmission.equals("scope_pending")) proofAdmission = frozen.isEmpty() ? "equivalent_group_invalid" : "accepted_frozen";
+             return frozen;
+         }
+-        if (verified != null && verified.routeEpoch == epoch && identity.equals(verified.maneuverIdentity())
++        if (verified != null && verified.routeEpoch == epoch
+                 && verified.sampledAt > 0 && nowMs >= verified.sampledAt
+                 && nowMs - verified.sampledAt < PrimaryTurnSample.FRESH_MS
+                 && verified.texture.source instanceof Source && !verified.texture.card.isEmpty()) {
+@@ -402,15 +405,31 @@
+                     ? "window_mismatch" : !currentGeneration ? "association_changed" : "accepted_live";
+             if (!currentGeneration) rejectedMask |= 8;
+             if (sources.contains(candidate) && candidate.window.get() == window && currentGeneration) {
+-                Binding current = null;
+-                for (Binding value : bindings) if (value.source == candidate) { current = value; break; }
+-                if (current == null) {
+-                    current = new Binding(candidate, epoch, identity);
+-                    bindings.add(current);
+-                }
+-                if (verified.sampledAt >= current.proofAtMs) {
+-                    current.proof = verified.texture;
+-                    current.proofAtMs = verified.sampledAt;
++                String observedIdentity = verified.maneuverIdentity();
++                boolean identifiesTurn = !verified.turn.action.equals("LANE_SITE");
++                boolean currentProof = candidate.lastRouteEpoch != epoch
++                        || verified.sampledAt > candidate.lastRouteProofAt
++                        || verified.sampledAt == candidate.lastRouteProofAt
++                            && observedIdentity.equals(candidate.lastRouteIdentity);
++                if (identifiesTurn && currentProof) {
++                    candidate.lastRouteEpoch = epoch;
++                    candidate.lastRouteProofAt = verified.sampledAt;
++                    candidate.lastRouteIdentity = observedIdentity;
++                    Binding current = null;
++                    for (Binding value : bindings) if (value.source == candidate) { current = value; break; }
++                    if (!identity.equals(observedIdentity)) {
++                        proofAdmission = "identity_mismatch";
++                        if (current != null) bindings.remove(current);
++                    } else {
++                        if (current == null) {
++                            current = new Binding(candidate, epoch, identity);
++                            bindings.add(current);
++                        }
++                        current.proof = verified.texture;
++                        current.proofAtMs = verified.sampledAt;
++                    }
++                } else {
++                    proofAdmission = identifiesTurn ? "older_route_proof" : "identity_mismatch";
+                 }
+             }
+         }

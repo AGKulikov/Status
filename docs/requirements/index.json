@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "1e69cb7cd0ed21ad111b0ee6eefc4acc9ca8344be79c83183540bae0217bc10b",
+  "ledger_sha256": "f1425a3a1b28fdb26e1651406e1894a4e2d03a9d82d16d92b79a7c162094fa4c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5548,9 +5548,19 @@
     {
       "key": "S370",
       "start": 9007,
-      "end": 9009,
+      "end": 9010,
       "level": 2,
       "title": "11.12.2026 — опубликованный комплект 3.8.5",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S371",
+      "start": 9011,
+      "end": 9013,
+      "level": 2,
+      "title": "12.12.2026 — уточнение по журналам и коду 3.8.5",
       "parents": [
         "S000"
       ]
