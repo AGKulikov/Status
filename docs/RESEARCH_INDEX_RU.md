@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [12.12.2026 — подключение, отключение и отклонение HFP Client и A2DP Sink на KX11](diagnostics/phone-profiles-2026-12-12/README.md)
+
 - [12.12.2026 — переход со старого iPhone на новый, поиск, код, смена адреса, журналы октября и ноября](diagnostics/iphone-switch-2026-12-12/README.md)
 
 - [12.12.2026 — первичная привязка iPhone, выбор Classic и Helper, подтверждение, восстановление и 50 проверок Android](diagnostics/enrollment-2026-12-12/README.md)

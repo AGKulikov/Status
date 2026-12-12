@@ -1,0 +1,26 @@
+{
+  "adaptapi_a2dp_reject": "false stubs",
+  "adaptapi_hfp_reject": "forwarded, boolean only",
+  "bluetooth_apk_calls_native_reject": [
+    "A2DP Sink",
+    "HFP Client"
+  ],
+  "dm_declared_permissions": "normal",
+  "dm_profile_branches": [
+    5,
+    6
+  ],
+  "dm_version": "4.5.9.0",
+  "live_test": false,
+  "natro_manifest_requests_dm": false,
+  "natro_watches_sink_action": false,
+  "sha256": {
+    "Bluetooth.apk": "e16dd214f4967d8870d54d08c6d8b483cbf68286dcbbb695605ccce6faf93f95",
+    "KX11-Cruise-Trace-20260809-001402.zip": "bbb4b7bb8c2f04864ef41777c6679e2881d2db3084563c9d10518a20cb61bc05",
+    "KX11_Bluetooth_Collect_20260815-134614_76337.tar.gz": "3039f0adb2b3e50d40a7dde70f0de5e9e0bcc9e391ec3cccc9e3cb04277ac05a",
+    "dumpsys_package_com.ts.dm.service.txt": "4d0b8d325244a2162e2bbc93c720d4883a5829f578792df7524fa87689f0d7ff",
+    "ecarx.adaptapi.jar": "87a6fcf44f2a3a2dab7575d6e7a50396b980794074fd5fb5843162fbbde62ef0",
+    "ts-dm-foundation-lib.jar": "0d16660234e6eab5ed615155fafeb087dabb6618d87ba6fe8922826f5c338617",
+    "ts-dm-service.apk": "b42926770416f0e05778a04aaa69b0b69c5dd9f1572babe88813a253df7aa8c1"
+  }
+}

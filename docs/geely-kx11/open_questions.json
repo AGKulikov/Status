@@ -1565,6 +1565,12 @@
           "evidence": "docs/diagnostics/iphone-switch-2026-12-12/README.md",
           "status": "SOURCE/TEST and partial FIELD, initial migration OPEN",
           "finding": "Selected Classic address suffix changed between Oct 25 and Nov 7. Both selections experienced 133. On Nov 7 Natro 3.4.1 used an active record, then reached READY 349.310 s after process start. No direct trace of the initial switch. Replayed stale selection, an expired or occupied Helper enrollment window and a bond event arriving before the new address enters the list. Verify on KX11 with two devices and correlated, redacted timestamps."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/phone-profiles-2026-12-12/README.md",
+          "status": "SOURCE/TEST only, FIELD OPEN",
+          "finding": "DM 4.5.9.0 has separate HFP Client and A2DP Sink paths and two normal permissions missing from the app manifest. ECARX HFP reject forwards a boolean, A2DP reject is stubbed despite native paths in Bluetooth.apk. Check Natro access, selected address, sink events, reconnection and effect on the other profile. No verified per-device incoming rejection."
         }
       ]
     },
@@ -2507,6 +2513,13 @@
       "evidence": "docs/diagnostics/iphone-switch-2026-12-12/README.md",
       "status": "SOURCE/TEST and partial FIELD, initial migration OPEN",
       "finding": "Selected Classic address suffix changed between Oct 25 and Nov 7. Both selections experienced 133. On Nov 7 Natro 3.4.1 used an active record, then reached READY 349.310 s after process start. No direct trace of the initial switch. Replayed stale selection, an expired or occupied Helper enrollment window and a bond event arriving before the new address enters the list. Verify on KX11 with two devices and correlated, redacted timestamps."
+    },
+    {
+      "scope": "Bluetooth Classic HFP and A2DP control for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/phone-profiles-2026-12-12/README.md",
+      "status": "SOURCE/TEST only, FIELD OPEN",
+      "finding": "DM 4.5.9.0 has separate HFP Client and A2DP Sink paths and two normal permissions missing from the app manifest. ECARX HFP reject forwards a boolean, A2DP reject is stubbed despite native paths in Bluetooth.apk. Check Natro access, selected address, sink events, reconnection and effect on the other profile. No verified per-device incoming rejection."
     }
   ]
 }

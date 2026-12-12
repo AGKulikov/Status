@@ -1,0 +1,28 @@
+{
+  "archives": 64,
+  "connection_rows_by_true_flags": {
+    "acl": 88,
+    "disconnected": 132,
+    "gatt": 34,
+    "hfp": 98
+  },
+  "phone_rows": 83773,
+  "session_count": 216,
+  "terms_in_all_archives": {
+    "a2dp": 0,
+    "phone_not_registered": 0,
+    "phoneoemconnectionbridge": 0,
+    "profiles.a2dp": 0,
+    "profiles.hfp": 0,
+    "psdbluetoothmanager": 0,
+    "reqbtconnect": 0,
+    "reqbtdisconnect": 0,
+    "reqbtpair": 0,
+    "reqbtunpair": 0,
+    "retry_disabled_by_adb_setting": 0,
+    "stock ecarx bluetooth connect request is unavailable": 0,
+    "stock_connection": 0,
+    "stockconnection": 0
+  },
+  "unique": 62
+}
