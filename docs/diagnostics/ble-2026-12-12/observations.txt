@@ -1,0 +1,156 @@
+KX11 historical BLE observations (relative milliseconds)
+archives 64 unique 62 sessions 216 both diagnostics grants 62
+history 0 ms 3.8.1 #480 status=40, newState=0
+history 1 ms 3.8.1 #481 READY→RETRY_DRAINING owner=3
+history 2458 ms 3.8.1 #517 RETRY_WAIT→CONNECTING owner=5
+history 2462 ms 3.8.1 #523 connect_gatt returned=wrapper reassert_calls=0 connection_callbacks=0
+history 10466 ms 3.8.1 #526 CONNECTING→WAIT_SYSTEM_CONNECTION owner=5
+history 10467 ms 3.8.1 #527 silent_registration_probe result=not_registered owner=5
+history 10475 ms 3.8.1 #532 scan_start mode=
+history 12471 ms 3.8.1 #541 route_timer_armed phase=WAIT_SYSTEM_CONNECTION delayMs=4000
+history 12508 ms 3.8.1 #542 optional_presence_scan unavailable code=2
+3.8.1 #544 retire after positive probe owner=5 known_133_recovery_active=false scheduled_reasserts=3 connect_calls=1 reassert_calls=0 connection_callbacks=0 owner_first_call_age_ms=14014
+history 16474 ms 3.8.1 #544 registration_proof=positive_client_if owner=5 reassert_calls=0 connection_callbacks=0 action=retire
+history 16475 ms 3.8.1 #545 WAIT_SYSTEM_CONNECTION→RETRY_DRAINING owner=6
+history 18484 ms 3.8.1 #571 route_timer_armed phase=RETRY_WAIT delayMs=1130
+history 19616 ms 3.8.1 #575 route_timer_fired armedPhase=RETRY_WAIT
+history 29250 ms 3.8.1 #577 RETRY_WAIT→SCANNING owner=8
+history 31154 ms 3.8.1 #598 connect_gatt returned=wrapper reassert_calls=0 connection_callbacks=0
+history 32484 ms 3.8.1 #605 status=0, newState=2
+records {'not_registered': 17, 'positive_retire': 1, 'retire_without_reassert': 1}
+update sessions 13 sessions with 133 8
+window, reassertions, visible positive decisions {('29-31s', 2, 3): 30, 'windows_with_gaps': 31, ('29-31s', 1, 2): 1, ('other', 0, 0): 2}
+29-31s delays 31 30007 30036
+CCCD responses {('SUBSCRIBE_NOTIFICATION_SOURCE', '0'): 111, ('SUBSCRIBE_DATA_SOURCE', '0'): 111}
+
+Simulated events and controls for 3fea6e8
+case0
+0 controller применение настроек: enabled=true, BLE/ANCS=true, role=0, iPhone=
+0 controller запуск сессии generation=2
+0 classic-ancs Ensure autonomous 0 ANCS route without bond/radio mutation; classic=false
+0 ECARX accepted=false
+0 START_V2_ENTER with stock pending=true role=0
+1000 ECARX accepted=false
+3500 ECARX accepted=true
+6100 started=0 stock_in_progress=false
+8100 requested=0 startedRole=0 config=0 signature=0
+case1
+0 controller применение настроек: enabled=true, BLE/ANCS=true, role=0, iPhone=
+0 controller BLE start deferred after package replacement for 8000 ms; generation=2
+6100 started=-1 stock_in_progress=false
+8000 controller запуск сессии generation=2
+8000 classic-ancs Ensure autonomous 0 ANCS route without bond/radio mutation; classic=false
+8000 ECARX accepted=true
+8000 START_V2_ENTER with stock pending=true role=0
+8100 requested=0 startedRole=0 config=0 signature=0
+case2
+0 controller применение настроек: enabled=true, BLE/ANCS=true, role=0, iPhone=
+0 controller BLE start deferred after package replacement for 8000 ms; generation=2
+1000 controller ручное чистое переподключение без сброса пары
+1000 classic-ancs Ensure autonomous 0 ANCS route without bond/radio mutation; classic=false
+1000 ECARX accepted=true
+3500 START_V2_ENTER with stock pending=false role=0
+6100 started=3500 stock_in_progress=false
+8000 controller запуск сессии generation=2
+8000 classic-ancs Ensure autonomous 0 ANCS route without bond/radio mutation; classic=false
+8000 ECARX accepted=true
+8100 requested=0 startedRole=0 config=0 signature=0
+case3
+0 controller применение настроек: enabled=true, BLE/ANCS=true, role=0, iPhone=
+0 controller BLE start deferred after package replacement for 8000 ms; generation=2
+1000 controller применение настроек: enabled=true, BLE/ANCS=true, role=1, iPhone=
+1000 controller v2 role switch retained controller generation=2
+6100 started=-1 stock_in_progress=false
+8000 controller запуск сессии generation=2
+8000 classic-ancs Ensure autonomous 0 ANCS route without bond/radio mutation; classic=false
+8000 ECARX accepted=true
+8000 START_V2_ENTER with stock pending=true role=0
+8100 requested=1 startedRole=0 config=0 signature=1
+0 classic-ancs ANCS owner is down; fresh autonomous same-route generation (command 1, classic=true)
+0 kind=BOND_TRANSPORT_UNAVAILABLE retryable=false initial=le_enrollment_required required=true final=classic_connected_ancs_recovery recoveryCalls=1
+0 classic-ancs ANCS owner is down; fresh autonomous same-route generation (command 1, classic=true)
+0 kind=PEER_PROOF_REJECTED retryable=false initial=le_enrollment_required required=true final=classic_connected_ancs_recovery recoveryCalls=1
+state=12 held=true resetProven=false closing=0
+state=10 held=false resetProven=true closing=1
+state=11 held=false resetProven=true closing=1
+state=13 held=false resetProven=true closing=1
+state=-1 held=false resetProven=true closing=1
+state=99 held=false resetProven=true closing=1
+injected_133_ms=30012 single_call_probe=false before_response_reasserts=2 immediate_close=1 close_at_32s=1
+injected_133_ms=30012 single_call_probe=true before_response_reasserts=0 immediate_close=0 close_at_32s=1
+mode=0 elapsed_ms=13000 clientIf=0 at_8s_counter=3 reasserts=1 closeRequests=0 phase=CONNECTING
+mode=1 elapsed_ms=13000 clientIf=12 at_8s_counter=3 reasserts=0 closeRequests=1 phase=RETRY_DRAINING
+mode=2 elapsed_ms=8100 clientIf=12 at_8s_counter=3 reasserts=0 closeRequests=1 phase=RETRY_DRAINING
+mode=3 elapsed_ms=13000 clientIf=12 at_8s_counter=0 reasserts=1 closeRequests=0 phase=CONNECTING
+RUN lab.Auto28Test.directFailureCloseThenFreshDirect
+TRACE A/register > A/clientConnect/12/direct=true > A/inject/133/false > A/app/133/0 > A/unregisterClient/12 > B/register > B/clientConnect/13/direct=true > B/inject/0/true > B/app/0/2 > B/unregisterClient/13
+RUN lab.Auto28Test.staleOwnerCannotNotifyNewClient
+TRACE A/register > A/clientConnect/12/direct=true > A/inject/133/false > A/app/133/0 > A/clientConnect/12/direct=false > A/clientDisconnect/12 > A/unregisterClient/12 > B/register > B/clientConnect/13/direct=true > A/inject/0/true > A/inject/133/false > B/inject/0/true > B/app/0/2 > B/unregisterClient/13
+RUN lab.Auto28Test.disconnectAloneIsNotClose
+TRACE A/register > A/clientConnect/12/direct=true > A/inject/133/false > A/app/133/0 > A/clientConnect/12/direct=false > A/clientDisconnect/12 > A/inject/0/true > A/app/0/2 > A/unregisterClient/12
+RUN lab.Auto28Test.whileStillWaitingForRegistration
+TRACE A/register > A/clientConnect/0/direct=false > A/reassertReturned/true > A/clientConnect/12/direct=true > A/unregisterClient/12
+RUN lab.Auto28Test.initial133ThenConnectUsesSameClient
+TRACE A/register > A/clientConnect/12/direct=true > A/inject/133/false > A/app/133/0 > A/clientConnect/12/direct=false > A/inject/0/true > A/app/0/2 > A/unregisterClient/12
+RUN lab.Auto28Test.registrationFailed
+TRACE A/register > A/app/257/0
+RUN lab.Auto28Test.lateRegistrationAfterPrematureClose
+TRACE A/register > A/clientConnect/12/direct=true > A/unregisterClient/12
+RUN lab.Auto28Test.silentAutoAfter133ThenCancel
+TRACE A/register > A/clientConnect/12/direct=true > A/inject/133/false > A/app/133/0 > A/clientConnect/12/direct=false > A/clientDisconnect/12 > A/unregisterClient/12
+RUN lab.Auto28Test.lossAfterConnectionThenReconnect
+TRACE A/register > A/clientConnect/12/direct=true > A/inject/0/true > A/app/0/2 > A/inject/8/false > A/app/8/0 > A/clientConnect/12/direct=false > A/inject/0/true > A/app/0/2 > A/inject/8/false > A/app/8/0 > A/inject/0/true > A/app/0/2 > A/unregisterClient/12
+RUN lab.Auto28Test.initialBackgroundIsNotDirect
+TRACE A/register > A/clientConnect/12/direct=false > A/clientDisconnect/12 > A/unregisterClient/12
+Tests=10 failures=0 ignored=0 assumptions=0
+RUN lab.C4Audit.earlyNotification
+EARLY queued=1 writes_before_both=0 dispatched_after_both=true
+RUN lab.C4Audit.descriptorStatus
+CCCD NS status=5 result=AUTHENTICATION_REQUIRED responses=1 elapsed_timer_ms=0 phase=WAIT_AUTHORIZATION
+CCCD NS status=8 result=AUTHORIZATION_DENIED responses=1 elapsed_timer_ms=0 phase=WAIT_AUTHORIZATION
+CCCD NS status=15 result=AUTHENTICATION_REQUIRED responses=1 elapsed_timer_ms=0 phase=WAIT_AUTHORIZATION
+CCCD NS status=12 result=TRANSIENT_FAILURE responses=10 elapsed_timer_ms=404000 phase=SUBSCRIBING_NOTIFICATION_SOURCE
+CCCD NS status=133 result=TRANSIENT_FAILURE responses=10 elapsed_timer_ms=404000 phase=SUBSCRIBING_NOTIFICATION_SOURCE
+CCCD DS status=5 result=AUTHENTICATION_REQUIRED responses=1 elapsed_timer_ms=0 phase=WAIT_AUTHORIZATION
+CCCD DS status=8 result=AUTHORIZATION_DENIED responses=1 elapsed_timer_ms=0 phase=WAIT_AUTHORIZATION
+CCCD DS status=15 result=AUTHENTICATION_REQUIRED responses=1 elapsed_timer_ms=0 phase=WAIT_AUTHORIZATION
+CCCD DS status=12 result=TRANSIENT_FAILURE responses=10 elapsed_timer_ms=404000 phase=SUBSCRIBING_DATA_SOURCE
+CCCD DS status=133 result=TRANSIENT_FAILURE responses=10 elapsed_timer_ms=404000 phase=SUBSCRIBING_DATA_SOURCE
+RUN lab.C4Audit.delayedCallback
+STALE CTRL status=0 stage=HELLO_WRITE -> HELLO_WRITE phase=VERIFYING_PEER -> VERIFYING_PEER closing=false
+STALE C4 status=0 stage=HELLO_WRITE -> NONE phase=VERIFYING_PEER -> RETRY_WAIT closing=true
+STALE CTRL status=0 stage=PROOF_READ -> PROOF_READ phase=VERIFYING_PEER -> VERIFYING_PEER closing=false
+STALE C4 status=0 stage=PROOF_READ -> NONE phase=VERIFYING_PEER -> RETRY_WAIT closing=true
+STALE CTRL status=0 stage=CONFIRM_WRITE -> CONFIRM_WRITE phase=VERIFYING_PEER -> VERIFYING_PEER closing=false
+STALE C4 status=0 stage=CONFIRM_WRITE -> NONE phase=VERIFYING_PEER -> RETRY_WAIT closing=true
+STALE CTRL status=0 stage=ACK_READ -> ACK_READ phase=VERIFYING_PEER -> VERIFYING_PEER closing=false
+STALE C4 status=0 stage=ACK_READ -> NONE phase=VERIFYING_PEER -> RETRY_WAIT closing=true
+RUN lab.C4Audit.disappearedUid
+UID_REMOVED status=0 phase=READY -> READY closing=false pendingNotifications=1
+UID_REMOVED status=162 phase=READY -> RETRY_WAIT closing=true pendingNotifications=0
+UID_REMOVED status=133 phase=READY -> RETRY_WAIT closing=true pendingNotifications=0
+Tests=4 failures=0 ignored=0 assumptions=0
+RUN lab.Peripheral28Audit.actualAndroid9ConnectionAndDisconnection
+CCCD devices=2 statuses=[3]
+CCCD after positive control=[3, 0]
+DISCONNECT equal=true sameInstance=false retired=false
+RUN lab.Peripheral28Audit.reverseClientCloseThrows
+REVERSE unregister SecurityException, mClientIf=11; nextOwnerAllowed=true
+Tests=2 failures=0 ignored=0 assumptions=0
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.missedRadioOffDuringEnrollment
+OBSERVED injected STATE_OFF to controller with enrollment only, silent GATT lease still blocked after timeout
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.timeoutNoCallback
+OBSERVED silent owner retains lease, late callback unsticks
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.queuedEnrollmentCancel
+OBSERVED start followed by cancel before allocation still ran enrollment to prerequisite failure
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.staleReadyOnFailure
+OBSERVED enrollment failed, runtime absent, stale ancsReady and gattConnected true
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.concurrentRequests
+OBSERVED both requests before worker dispatch created independent sessions
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.closeException
+OBSERVED close threw, but another client acquired lease
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.lostHfpAfterEncryptedReadIssued
+OBSERVED HFP false, SMP failure 5, still attempts createBond()
+RUN dezz.status.widget.phone.transport.v2.android.EnrollmentAudit.lateDisconnectedAudioReopensHfp
+OBSERVED HFP disconnect followed by AUDIO disconnected resets both HFP flags to true
+Tests=8 failures=0 ignored=0 assumptions=0
