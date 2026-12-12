@@ -1,5 +1,7 @@
 # Проверка BLE и ANCS в Natro на Android 9
 
+См. [сопоставление декабрьских попыток с августовским сопряжением и проверку адресов на Android 9](address/README.md).
+
 См. также [проверку системного Bluetooth.apk и трёх августовских HCI-трасс KX11](system/README.md).
 
 12 декабря 2026 года · Geely KX11 · [Исходники 3fea6e8](https://github.com/AGKulikov/Status/tree/3fea6e81b93625bb82b9b13bfe4205b36763b261) · [Программы проверки](repeat.sh) · [Результаты](observations.txt)

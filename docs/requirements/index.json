@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "8a01f479ec7d3ef2d2b4c286b20fb9dc8c76a07741c8756bfcccea5cd1691b18",
+  "ledger_sha256": "d778ad01cb9df988bcba988dd54d5f3206856c7e204887dd013d0fe5f6d23c72",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5698,9 +5698,19 @@
     {
       "key": "S385",
       "start": 9073,
-      "end": 9075,
+      "end": 9076,
       "level": 2,
       "title": "12.12.2026 — системные дампы Bluetooth KX11",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S386",
+      "start": 9077,
+      "end": 9079,
+      "level": 2,
+      "title": "12.12.2026 — распознавание адресов BLE и 133",
       "parents": [
         "S000"
       ]

@@ -1,0 +1,85 @@
+AOSP c14502c0076a552f1cd9b0ab4ca6dd13991e96a5
+public_no_entry create=legacy peer=requested type=0 resolution_request=off timer_ms=30000
+allow_list_only create=legacy peer=requested type=0 resolution_request=off timer_ms=30000
+current_rpa_input_public create=legacy peer=current type=0 resolution_request=off timer_ms=30000
+current_rpa_input_random create=legacy peer=current type=1 resolution_request=off timer_ms=30000
+listed_public create=legacy peer=identity type=2 resolution_request=on timer_ms=30000
+listed_public_and_current create=legacy peer=identity type=2 resolution_request=on timer_ms=30000
+listed_static_random create=legacy peer=identity type=3 resolution_request=on timer_ms=30000
+listed_without_controller_privacy create=legacy peer=identity type=0 resolution_request=on timer_ms=30000
+listed_extended create=extended peer=identity type=0 resolution_request=on timer_ms=30000
+listed_random_extended create=extended peer=identity type=1 resolution_request=on timer_ms=30000
+AOSP c14502c0076a552f1cd9b0ab4ca6dd13991e96a5
+timeout cancel_count=1 release_reason=256 injected_disconnect=w4_conn open_status=133
+w4_conn injected_reason=8 open_status=133
+w4_conn injected_reason=19 open_status=133
+w4_conn injected_reason=40 open_status=133
+state=2 open_callback=none close_action=1
+state=3 open_callback=none close_action=1
+state=0 open_callback=none close_action=0
+Natro selectors 3.8.4
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.savedClassicOnlyStillAttempts
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.exactNonConnectablePolicy
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.staleReportPolicy
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.newUnmappedAddressDoesNotReplaceSaved
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.lostLeBondNoClassicFallback
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.exactScanSameTarget
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.sameDualAccepted
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.distinctLeUsesSavedLe
+Tests=8 failures=0 ignored=0 assumptions=0
+Natro selectors current
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.savedClassicOnlyStillAttempts
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.exactNonConnectablePolicy
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.staleReportPolicy
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.newUnmappedAddressDoesNotReplaceSaved
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.lostLeBondNoClassicFallback
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.exactScanSameTarget
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.sameDualAccepted
+RUN dezz.status.widget.phone.transport.v2.android.AddressRouteTest.distinctLeUsesSavedLe
+Tests=8 failures=0 ignored=0 assumptions=0
+61118 3605 iPhone label types ['BR/EDR']
+64290 81687 iPhone label types ['BR/EDR']
+client6 onConnected #29205@08-15 08:57:44.983 #43592@08-15 08:58:37.152 #49968@08-15 08:58:47.138
+client6 onDisconnected #30599@08-15 08:57:55.047 #44492@08-15 08:58:39.353 #56180@08-15 08:59:23.093
+bond started #52679@08-15 08:58:53.086
+bond failed or cancelled #56087@08-15 08:59:23.083
+69107 51913 iPhone label types ['BR/EDR', 'LE']
+client6 onConnected #13274@08-15 10:40:01.583 #47959@08-15 10:41:17.801 #48804@08-15 10:41:29.546
+client6 onDisconnected #46511@08-15 10:40:59.500 #48567@08-15 10:41:26.348
+bond started #17450@08-15 10:40:06.730
+pairing confirmed #19120@08-15 10:40:08.763
+bond complete #19593@08-15 10:40:09.054 #20040@08-15 10:40:09.345
+clear success #493@08-15 10:39:14.291
+add success #20070@08-15 10:40:09.347
+read success #47916@08-15 10:41:17.719 #48775@08-15 10:41:29.460
+71773 16820 iPhone label types ['DUAL']
+client6 onConnected #9879@08-15 11:45:52.726
+clear success #227@08-15 11:45:32.383
+add success #286@08-15 11:45:32.431
+read success #9831@08-15 11:45:52.369
+74834 83990 iPhone label types ['DUAL']
+76337 10351 iPhone label types ['DUAL']
+archives 64 unique 62 sessions 216
+3.7.0 first connected first connected (attempt, source, ms) (1, 'saved', 12017) first ROUTE_READY ms None first DELIVERY_READY ms None helper wait True
+133 near matching scan 3.7.1 before scan line 3429 scan ms from update 485728 wrapper line 3433 callback line 3438 callback delay ms 681
+133 near matching scan 3.7.1 during scan line 14001 scan ms from update 2962759 wrapper line 13939 callback line 14028 callback delay ms 30007
+3.7.1 first connected first connected (attempt, source, ms) (1, 'saved', 110255) first ROUTE_READY ms None first DELIVERY_READY ms None helper wait True
+3.7.2 first 133_near_30s first connected (attempt, source, ms) (7, 'saved', 310269) first ROUTE_READY ms None first DELIVERY_READY ms None helper wait True
+3.7.3 first 133_near_30s first connected (attempt, source, ms) None first ROUTE_READY ms None first DELIVERY_READY ms None helper wait False
+3.7.4 first 133_near_30s first connected (attempt, source, ms) (2, 'saved', 47855) first ROUTE_READY ms 50257 first DELIVERY_READY ms 50279 helper wait False
+3.7.5 first connected first connected (attempt, source, ms) (1, 'saved', 13102) first ROUTE_READY ms 14835 first DELIVERY_READY ms 14840 helper wait False
+3.7.7 first 133_near_30s first connected (attempt, source, ms) (2, 'saved', 60736) first ROUTE_READY ms 64080 first DELIVERY_READY ms 64122 helper wait False
+3.7.8 first connected first connected (attempt, source, ms) (1, 'saved', 7141) first ROUTE_READY ms 9203 first DELIVERY_READY ms 9211 helper wait False
+3.7.9 first 133_near_30s first connected (attempt, source, ms) (2, 'saved', 38894) first ROUTE_READY ms 42069 first DELIVERY_READY ms 42082 helper wait False
+3.8.0 first connected first connected (attempt, source, ms) (1, 'saved', 12486) first ROUTE_READY ms 14789 first DELIVERY_READY ms 14822 helper wait False
+3.8.1 first 133_near_30s first connected (attempt, source, ms) None first ROUTE_READY ms None first DELIVERY_READY ms None helper wait False
+3.8.3 first connected first connected (attempt, source, ms) (1, 'saved', 7140) first ROUTE_READY ms 9885 first DELIVERY_READY ms 9907 helper wait False
+133 near matching scan 3.8.4 before scan line 1223 scan ms from update 432808 wrapper line 1229 callback line 1326 callback delay ms 30010
+3.8.4 first 133_near_30s first connected (attempt, source, ms) None first ROUTE_READY ms None first DELIVERY_READY ms None helper wait False
+update sessions 13 first observed HFP true, GATT false 13
+first observed attempt per session [(('saved', '133_near_30s'), 7), (('saved', 'connected'), 6)]
+saved {'connected': 31, '133_near_30s': 29, '133_other': 1, 'unfinished': 2}
+scan {'connected': 9, '133_near_30s': 1, '133_other': 1, 'unfinished': 0}
+unknown {'connected': 0, '133_near_30s': 1, '133_other': 0, 'unfinished': 0}
+long 133 31 range ms 30007 30036
+Visible first callbacks only. CONNECTED is not ANCS READY. No HCI identity inference.

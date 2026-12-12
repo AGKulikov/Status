@@ -1601,6 +1601,12 @@
           "evidence": "docs/diagnostics/ble-2026-12-12/system/README.md",
           "status": "SOURCE/TEST and historical HCI only, current FIELD OPEN",
           "finding": "KX11 unregisters dead GATT clients. Ten August LE attempts to the public address were cancelled while Classic ACL remained up. A later trace shows resolution of a private address, success in 136 ms and a subsequent ATT Invalid Handle. Need a paired Android/HCI timeline before attributing December 133."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/ble-2026-12-12/address/README.md",
+          "status": "SOURCE/TEST and historical HCI only, current FIELD OPEN",
+          "finding": "Между августовскими трассами прошли сопряжение и загрузка записи распознавания. На стенде Pie 10 вариантов выбора адреса имеют одинаковый таймер 30 с. После семи первичных отказов 133 при замене пакета в трёх сеансах вторая попытка по сохранённой записи довела ANCS до DELIVERY_READY. Состояние контроллера KX11 при декабрьском 133 не установлено."
         }
       ]
     },
@@ -2600,6 +2606,13 @@
       "evidence": "docs/diagnostics/ble-2026-12-12/system/README.md",
       "status": "SOURCE/TEST and historical HCI only, current FIELD OPEN",
       "finding": "KX11 unregisters dead GATT clients. Ten August LE attempts to the public address were cancelled while Classic ACL remained up. A later trace shows resolution of a private address, success in 136 ms and a subsequent ATT Invalid Handle. Need a paired Android/HCI timeline before attributing December 133."
+    },
+    {
+      "scope": "KX11 RPA and Pie timeout comparison",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/ble-2026-12-12/address/README.md",
+      "status": "SOURCE/TEST and historical HCI only, current FIELD OPEN",
+      "finding": "Между августовскими трассами прошли сопряжение и загрузка записи распознавания. На стенде Pie 10 вариантов выбора адреса имеют одинаковый таймер 30 с. После семи первичных отказов 133 при замене пакета в трёх сеансах вторая попытка по сохранённой записи довела ANCS до DELIVERY_READY. Состояние контроллера KX11 при декабрьском 133 не установлено."
     }
   ]
 }
