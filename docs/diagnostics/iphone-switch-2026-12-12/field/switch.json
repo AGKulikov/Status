@@ -1,0 +1,159 @@
+{
+  "by_day": {
+    "2026-10-25": {
+      "callbacks_133": 3,
+      "incomplete_retries": 0,
+      "inventory_helper_missing_ancs_present": 0,
+      "pending": 0,
+      "presented": 3,
+      "ready_entries": 2,
+      "reports_with_active_record": 8,
+      "selected": [
+        "phone_1"
+      ],
+      "setup_rows": 0
+    },
+    "2026-11-07": {
+      "callbacks_133": 7,
+      "incomplete_retries": 0,
+      "inventory_helper_missing_ancs_present": 0,
+      "pending": 0,
+      "presented": 102,
+      "ready_entries": 13,
+      "reports_with_active_record": 23,
+      "selected": [
+        "phone_2"
+      ],
+      "setup_rows": 0
+    },
+    "2026-11-12": {
+      "callbacks_133": 1,
+      "incomplete_retries": 38,
+      "inventory_helper_missing_ancs_present": 77,
+      "pending": 0,
+      "presented": 0,
+      "ready_entries": 0,
+      "reports_with_active_record": 28,
+      "selected": [
+        "phone_2"
+      ],
+      "setup_rows": 0
+    }
+  },
+  "nov7_first_fragment": {
+    "presented_before_084752": 54,
+    "selected_report_in_fragment": false
+  },
+  "nov7_process": {
+    "consecutive_numbers": true,
+    "events": {
+      "callback_133": [
+        {
+          "at": "08:48:42.589",
+          "elapsed_ms": 30006
+        },
+        {
+          "at": "08:49:28.159",
+          "elapsed_ms": 30010
+        },
+        {
+          "at": "08:50:23.874",
+          "elapsed_ms": 30009
+        },
+        {
+          "at": "08:51:28.035",
+          "elapsed_ms": 30009
+        },
+        {
+          "at": "08:52:17.922",
+          "elapsed_ms": 30013
+        }
+      ],
+      "discover": [
+        "08:53:02.206",
+        "08:53:46.026"
+      ],
+      "generic_rejection": [
+        "08:53:09.853"
+      ],
+      "id_accepted_log": [
+        "08:53:09.835",
+        "08:53:48.818"
+      ],
+      "matching_ad": [
+        "08:53:02.187"
+      ],
+      "presented": [
+        "09:00:04.789"
+      ],
+      "ready": [
+        "08:53:49.229"
+      ],
+      "refresh_accepted": [
+        "08:49:40.990",
+        "08:51:40.461"
+      ],
+      "saved_active": [
+        "08:48:12.580",
+        "08:48:58.151",
+        "08:49:53.865",
+        "08:50:58.028",
+        "08:51:47.915",
+        "08:52:32.601",
+        "08:53:20.521"
+      ],
+      "search_timeout": [
+        "08:49:51.993",
+        "08:50:50.823",
+        "08:53:18.545"
+      ],
+      "selected": [
+        "08:48:00.913"
+      ],
+      "verification_retry": [
+        "08:53:09.646"
+      ],
+      "verification_timer_5s": [
+        "08:53:03.118",
+        "08:53:47.921"
+      ],
+      "verify_accepted": [
+        "08:53:48.819"
+      ]
+    },
+    "first_saved_to_ready_ms": 336649,
+    "from_time": "2026-11-07 08:47:59.919",
+    "metrics": {
+      "callbacks_133": 5,
+      "incomplete_retries": 0,
+      "inventory_helper_missing_ancs_present": 0,
+      "pending": 0,
+      "presented": 1,
+      "ready_entries": 1,
+      "reports_with_active_record": 7,
+      "selected": [
+        "phone_2"
+      ],
+      "setup_rows": 0
+    },
+    "retry_to_id_log_ms": 189,
+    "rows": 685,
+    "start_to_ready_ms": 349310,
+    "through": "2026-11-07 09:02:31.287",
+    "version": "3.4.1"
+  },
+  "selected_by_masked_suffix": [
+    {
+      "alias": "phone_1",
+      "first": "2026-10-05 08:13:05.694",
+      "last": "2026-10-25 09:21:18.190",
+      "reports": 85
+    },
+    {
+      "alias": "phone_2",
+      "first": "2026-11-07 08:47:52.476",
+      "last": "2026-12-11 16:18:33.658",
+      "reports": 133
+    }
+  ]
+}

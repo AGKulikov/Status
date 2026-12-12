@@ -1559,6 +1559,12 @@
           "evidence": "docs/diagnostics/enrollment-2026-12-12/README.md",
           "status": "SOURCE and TEST observed, field enrollment OPEN",
           "finding": "On 1bafa77, delayed configuration can target the previous Classic phone, responses can cross two enrollment attempts, and recovered credentials can stay stale in memory. All 13 observed replacement sessions accessed an active binding. No explicit enrollment trace in 62 unique bundles. No causal link to status 133 established. Verify two phones and a reconnect after an interrupted commit on KX11."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/iphone-switch-2026-12-12/README.md",
+          "status": "SOURCE/TEST and partial FIELD, initial migration OPEN",
+          "finding": "Selected Classic address suffix changed between Oct 25 and Nov 7. Both selections experienced 133. On Nov 7 Natro 3.4.1 used an active record, then reached READY 349.310 s after process start. No direct trace of the initial switch. Replayed stale selection, an expired or occupied Helper enrollment window and a bond event arriving before the new address enters the list. Verify on KX11 with two devices and correlated, redacted timestamps."
         }
       ]
     },
@@ -2494,6 +2500,13 @@
       "evidence": "docs/diagnostics/enrollment-2026-12-12/README.md",
       "status": "SOURCE and TEST observed, field enrollment OPEN",
       "finding": "On 1bafa77, delayed configuration can target the previous Classic phone, responses can cross two enrollment attempts, and recovered credentials can stay stale in memory. All 13 observed replacement sessions accessed an active binding. No explicit enrollment trace in 62 unique bundles. No causal link to status 133 established. Verify two phones and a reconnect after an interrupted commit on KX11."
+    },
+    {
+      "scope": "iPhone replacement and setup for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/iphone-switch-2026-12-12/README.md",
+      "status": "SOURCE/TEST and partial FIELD, initial migration OPEN",
+      "finding": "Selected Classic address suffix changed between Oct 25 and Nov 7. Both selections experienced 133. On Nov 7 Natro 3.4.1 used an active record, then reached READY 349.310 s after process start. No direct trace of the initial switch. Replayed stale selection, an expired or occupied Helper enrollment window and a bond event arriving before the new address enters the list. Verify on KX11 with two devices and correlated, redacted timestamps."
     }
   ]
 }

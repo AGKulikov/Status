@@ -1,0 +1,11 @@
+Запускается одна ограниченная по времени безопасная настройка…
+IDLE, WAITING_FOR_GATT_OWNER
+
+Поиск ровно одного Helper на переднем плане (не более 60 секунд)…
+SCANNING, CONNECTING, NEGOTIATING_MTU, DISCOVERING, SENDING_HELLO, READING_RESPONSE
+
+Оба защитных кода подтверждены; Android завершает штатное LE-сопряжение.
+READING_ENCRYPTED_H, WAITING_FOR_BOND, STAGING_FINAL_COMMIT, SENDING_FINAL_COMMIT, READING_FINAL_ACK, SENDING_PENDING_ROUTINE_HELLO, READING_PENDING_ROUTINE_PROOF, SENDING_PENDING_ROUTINE_CONFIRM, READING_PENDING_ROUTINE_ACK, READING_PENDING_ROUTINE_H
+
+phone_le_enrollment_not_configured Helper v52
+phone_le_enrollment_prerequisite Helper v52

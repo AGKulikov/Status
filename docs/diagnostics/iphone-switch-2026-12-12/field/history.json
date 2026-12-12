@@ -1,0 +1,238 @@
+{
+  "adjacent_dates": {
+    "2026-10-25": {
+      "exact_saved_identity_indications_unmerged": 1,
+      "ready_entry_rows_unmerged": 2
+    },
+    "2026-11-07": {
+      "exact_saved_identity_indications_unmerged": 6,
+      "ready_entry_rows_unmerged": 26
+    }
+  },
+  "first_active_after_success_ms": [
+    5770
+  ],
+  "input": {
+    "gzip_members": 64,
+    "members_with_explicit_events": 1,
+    "nested_zips": 64,
+    "phone_channel_members": 197,
+    "raw_event_markers": 57,
+    "read_text_members": 1798,
+    "top_raw": 133,
+    "top_zips": 110
+  },
+  "members_with_explicit_events_and_version_hint": 0,
+  "phase_counts": {
+    "CONNECTING": 1,
+    "DISCOVERING": 1,
+    "FAILED": 1,
+    "NEGOTIATING_MTU": 1,
+    "READING_ENCRYPTED_H": 1,
+    "READING_FINAL_ACK": 1,
+    "READING_PENDING_ROUTINE_ACK": 1,
+    "READING_PENDING_ROUTINE_H": 1,
+    "READING_PENDING_ROUTINE_PROOF": 1,
+    "READING_RESPONSE": 1,
+    "SCANNING": 1,
+    "SENDING_CONFIRM": 1,
+    "SENDING_FINAL_COMMIT": 1,
+    "SENDING_HELLO": 1,
+    "SENDING_PENDING_ROUTINE_CONFIRM": 1,
+    "SENDING_PENDING_ROUTINE_HELLO": 1,
+    "STAGING_FINAL_COMMIT": 1,
+    "SUCCEEDED": 1,
+    "WAITING_FOR_BOND": 36,
+    "WAITING_FOR_GATT_OWNER": 1,
+    "WAITING_FOR_HELPER_SAS_CONFIRMATION": 1,
+    "WAITING_FOR_SAS_CONFIRMATION": 1,
+    "waiting_with_verified_H": 36
+  },
+  "trace_groups": [
+    {
+      "day": "2026-08-15",
+      "first": "10:50:27.983",
+      "last": "10:50:46.276",
+      "observations": 36,
+      "phase": "WAITING_FOR_BOND",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:50:46.767",
+      "last": "10:50:46.767",
+      "observations": 1,
+      "phase": "FAILED",
+      "result": "TIMEOUT"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:17.456",
+      "last": "10:51:17.456",
+      "observations": 1,
+      "phase": "SCANNING",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:19.637",
+      "last": "10:51:19.637",
+      "observations": 1,
+      "phase": "CONNECTING",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:19.637",
+      "last": "10:51:19.637",
+      "observations": 1,
+      "phase": "WAITING_FOR_GATT_OWNER",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:19.973",
+      "last": "10:51:19.973",
+      "observations": 1,
+      "phase": "NEGOTIATING_MTU",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:21.431",
+      "last": "10:51:21.431",
+      "observations": 1,
+      "phase": "DISCOVERING",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:21.450",
+      "last": "10:51:21.450",
+      "observations": 1,
+      "phase": "SENDING_HELLO",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:21.541",
+      "last": "10:51:21.541",
+      "observations": 1,
+      "phase": "READING_RESPONSE",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:21.679",
+      "last": "10:51:21.679",
+      "observations": 1,
+      "phase": "WAITING_FOR_SAS_CONFIRMATION",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:23.583",
+      "last": "10:51:23.583",
+      "observations": 1,
+      "phase": "SENDING_CONFIRM",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:23.705",
+      "last": "10:51:23.705",
+      "observations": 1,
+      "phase": "WAITING_FOR_HELPER_SAS_CONFIRMATION",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:24.784",
+      "last": "10:51:24.784",
+      "observations": 1,
+      "phase": "READING_ENCRYPTED_H",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.420",
+      "last": "10:51:25.420",
+      "observations": 1,
+      "phase": "STAGING_FINAL_COMMIT",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.562",
+      "last": "10:51:25.562",
+      "observations": 1,
+      "phase": "SENDING_FINAL_COMMIT",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.636",
+      "last": "10:51:25.636",
+      "observations": 1,
+      "phase": "READING_FINAL_ACK",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.730",
+      "last": "10:51:25.730",
+      "observations": 1,
+      "phase": "SENDING_PENDING_ROUTINE_HELLO",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.816",
+      "last": "10:51:25.816",
+      "observations": 1,
+      "phase": "READING_PENDING_ROUTINE_PROOF",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.907",
+      "last": "10:51:25.907",
+      "observations": 1,
+      "phase": "SENDING_PENDING_ROUTINE_CONFIRM",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:25.995",
+      "last": "10:51:25.995",
+      "observations": 1,
+      "phase": "READING_PENDING_ROUTINE_ACK",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:26.089",
+      "last": "10:51:26.089",
+      "observations": 1,
+      "phase": "READING_PENDING_ROUTINE_H",
+      "result": "NONE"
+    },
+    {
+      "day": "2026-08-15",
+      "first": "10:51:26.414",
+      "last": "10:51:26.414",
+      "observations": 1,
+      "phase": "SUCCEEDED",
+      "result": "NONE"
+    }
+  ],
+  "unique_time_phase_result_rows": 57,
+  "window": {
+    "all_text_members_with_matching_timestamp": 0,
+    "from": "2026-10-26",
+    "nearest_earlier": "2026-10-25",
+    "nearest_later": "2026-11-07",
+    "phone_timestamp_rows": 0,
+    "through": "2026-11-06"
+  }
+}

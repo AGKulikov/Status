@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "38bc409f5284f92a4f54deaebc4b8fa5c5199d4195f38026ef53b028b8e8d89c",
+  "ledger_sha256": "2986d906f24fbcd9307df0f4d943bd09b3ceefcdc51af03b0c60a2ae7d68f68e",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5618,9 +5618,19 @@
     {
       "key": "S377",
       "start": 9041,
-      "end": 9043,
+      "end": 9044,
       "level": 2,
       "title": "12.12.2026 — проверка первоначальной и повторной привязки iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S378",
+      "start": 9045,
+      "end": 9047,
+      "level": 2,
+      "title": "12.12.2026 — замена iPhone, отсутствие телефона и кода",
       "parents": [
         "S000"
       ]

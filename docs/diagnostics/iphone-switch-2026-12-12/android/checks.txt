@@ -1,0 +1,24 @@
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.bothHelpersVisibleWithinWindow
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.visibleCodesDoNotGuaranteeCompletedSystemBond
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.oldHfpOnlyStopsBeforeScanning
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.oldActiveAndPendingBothPreservedWhenBConflicts
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.provisionalReportsBondedButListNeverCatchesUp
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.freshAndroidAttemptUsesDifferentHelloIfOldSessionOnPhoneRemains
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.previousOwnerConsumesRemainingTimeOnIphone
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.pendingOnlyForAIsReplacedBeforeBAcknowledges
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.missingForegroundAnnouncement
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.differentAddressListedAfterEventNeverReevaluatedOnTimer
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.firstHelperWithoutWindowWinsOverLateNewAdvertisement
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.threeTriesOneAndroidInstallationOldRecordThenStaleWindowThenRecovery
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.acceptedHelloButResponseUnavailable
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.oldClassicRetainedAfterLocalForgetIsCompatibleWithNewHelper
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.delayedSameAddressAvailableAtPoll
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.secondEventAfterInventoryUnblocksSameTransaction
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.differentAddressAlreadyVisibleAtEvent
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.oldActiveRecordRejectsBOnlyAfterBothCodesAndBond
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.runningButWindowNotOpen
+RUN dezz.status.widget.phone.transport.v2.android.SwitchFlow.preexistingOtherBondDoesNotBecomeIdentityOnCoincidence
+RUN lab.IdentityTimingTest.lateAcceptanceLeavesGenericRejection
+RUN lab.IdentityTimingTest.inTimeAcceptanceProceeds
+RUN lab.IdentityTimingTest.explicitFailureHasSameGenericRejection
+Tests=23 failures=0 ignored=0 assumptions=0
