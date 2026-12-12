@@ -1,0 +1,10 @@
+// Use -I only during the audit. Writes the selected test task's real runtime classpath.
+allprojects {
+    tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+        if (name == 'testGeelyDebugUnitTest') {
+            doFirst {
+                new File(System.getProperty('enrollment.audit.cp')).text = classpath.asPath + '\n'
+            }
+        }
+    }
+}

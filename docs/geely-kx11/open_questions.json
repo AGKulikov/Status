@@ -1553,6 +1553,12 @@
           "evidence": "docs/diagnostics/ble-2026-12-12/README.md",
           "status": "SOURCE and TEST observed failures, FIELD OPEN",
           "finding": "KX11 3.8.1 retired a late positive registration with zero actual retries after a status 40 disconnect. Reproduced on 3fea6e8. Separately, 31 long post-replacement 133 callbacks had visible early retries with a positive registration signal. Native cause remains unknown. Correlate sanitized registration counts, current owner, Helper and first new ANCS delivery on the same update."
+        },
+        {
+          "date": "2026-12-12",
+          "evidence": "docs/diagnostics/enrollment-2026-12-12/README.md",
+          "status": "SOURCE and TEST observed, field enrollment OPEN",
+          "finding": "On 1bafa77, delayed configuration can target the previous Classic phone, responses can cross two enrollment attempts, and recovered credentials can stay stale in memory. All 13 observed replacement sessions accessed an active binding. No explicit enrollment trace in 62 unique bundles. No causal link to status 133 established. Verify two phones and a reconnect after an interrupted commit on KX11."
         }
       ]
     },
@@ -2481,6 +2487,13 @@
       "evidence": "docs/diagnostics/ble-2026-12-12/README.md",
       "status": "SOURCE and TEST observed failures, FIELD OPEN",
       "finding": "KX11 3.8.1 retired a late positive registration with zero actual retries after a status 40 disconnect. Reproduced on 3fea6e8. Separately, 31 long post-replacement 133 callbacks had visible early retries with a positive registration signal. Native cause remains unknown. Correlate sanitized registration counts, current owner, Helper and first new ANCS delivery on the same update."
+    },
+    {
+      "scope": "iPhone enrollment and recovery for BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-12",
+      "evidence": "docs/diagnostics/enrollment-2026-12-12/README.md",
+      "status": "SOURCE and TEST observed, field enrollment OPEN",
+      "finding": "On 1bafa77, delayed configuration can target the previous Classic phone, responses can cross two enrollment attempts, and recovered credentials can stay stale in memory. All 13 observed replacement sessions accessed an active binding. No explicit enrollment trace in 62 unique bundles. No causal link to status 133 established. Verify two phones and a reconnect after an interrupted commit on KX11."
     }
   ]
 }

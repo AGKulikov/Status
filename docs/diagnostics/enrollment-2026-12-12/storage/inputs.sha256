@@ -1,0 +1,5 @@
+3936a39648b82e06b4a158c8fbe1bc4d2797783d4d818a5922a2ebf06b8fec76  app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java
+622969d5511936bc2f08c4a7805661d2ad489961b4e9a8541c146190f9dbb1d6  app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidIphoneBleStateStoreV2.java
+e4fd431e95509152b2be99a2371b85972e3e9bb69f02a358e323421e9da9f000  app/src/main/java/dezz/status/widget/Preferences.java
+6363ae14f23ceb3b4d912ac2b2902bedf92cac1a0eb406da5b69da24d66213e4  app/src/main/java/dezz/status/widget/phone/transport/v2/IphoneLeEnrollmentProtocolV2.java
+f9eff68422093677c8ce899bc138f5e8e8ec3ca084358afa15fc66b97597bb9b  app/src/main/java/dezz/status/widget/phone/transport/v2/IphoneLeEnrollmentRecordV2.java

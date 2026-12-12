@@ -1,0 +1,4 @@
+active_A_only_select_A selected_enrollment=true selected_pending=false helper_identity_conflict=false
+same_phone_A_reenrollment selected_enrollment=true selected_pending=true helper_identity_conflict=false
+active_A_pending_B_select_A selected_enrollment=true selected_pending=false helper_identity_conflict=true
+active_A_pending_B_select_B selected_enrollment=true selected_pending=true helper_identity_conflict=false
