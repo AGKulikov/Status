@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d778ad01cb9df988bcba988dd54d5f3206856c7e204887dd013d0fe5f6d23c72",
+  "ledger_sha256": "7fd958be37cdbb8bb4971d1cfabe9e21954657c3deb6c3c51c23b2fee73cc6a8",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5708,9 +5708,19 @@
     {
       "key": "S386",
       "start": 9077,
-      "end": 9079,
+      "end": 9080,
       "level": 2,
       "title": "12.12.2026 — распознавание адресов BLE и 133",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S387",
+      "start": 9081,
+      "end": 9083,
+      "level": 2,
+      "title": "12.12.2026 — повторное использование канала GATT",
       "parents": [
         "S000"
       ]

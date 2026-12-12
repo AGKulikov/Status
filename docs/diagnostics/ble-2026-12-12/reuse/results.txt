@@ -1,0 +1,23 @@
+system/bt c14502c0076a552f1cd9b0ab4ca6dd13991e96a5
+held accepted=1 lower_link_requests=0 immediate_id=1
+released accepted=1 lower_link_requests=1 immediate_id=1
+closing accepted=0 lower_link_requests=0 immediate_id=0
+other_peer accepted=1 lower_link_requests=1 immediate_id=0
+no_registration accepted=0 lower_link_requests=0 immediate_id=0
+connecting accepted=1 lower_link_requests=0 immediate_id=0
+RUN dezz.status.widget.phone.ReuseTest.freshProcessHasNoDeliveryUntilItsOwnRouteIsReady
+RUN dezz.status.widget.phone.ReuseTest.pendingOwnerIgnoresPromptBeforeDeadline
+RUN dezz.status.widget.phone.ReuseTest.unchangedConfigRetainsControllerGeneration
+RUN dezz.status.widget.phone.ReuseTest.liveReadyIgnoresRepeatedPresence
+RUN dezz.status.widget.phone.ReuseTest.newOwnerRejectsPreviousSubscriptionCallback
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.freezeAndRouteLossCloseDeliveryImmediately
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.radioOffBeforeAnyStatusStillRetiresQueuedEpoch
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.routeAndCoordinatorMustBelongToSameEpochInEitherOrder
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.radioOffRejectsRetainedAndQueuedReadyThroughRadioOn
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.diagnosticExplainsRadioRetirementAndMismatchedEpochWithoutMutation
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.normalReadyThenActiveOrderOpensDelivery
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.reverseCallbackOrderAlsoOpensDelivery
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.resetCannotRetainEitherHalfOfOldOwner
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.staleLossCannotEraseFreshReadiness
+RUN dezz.status.widget.phone.AncsReadinessGateV2Test.resetAllowsOnlySuccessorButKeepsNormalRetryInSameEpoch
+Tests=15 failures=0 ignored=0 assumptions=0
