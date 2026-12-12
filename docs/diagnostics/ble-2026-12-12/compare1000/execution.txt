@@ -1,0 +1,14 @@
+RUN lab.DescriptorCheck.twoDescriptorsRequireClient
+descriptor_cases=1000 pre_client_reads_sent=0 pairs_enabled=200 automatic_local_registrations=0 explicit_local_requests=2000
+RUN dezz.status.widget.phone.transport.v2.android.Comparison.pairedUpdates
+matched=100
+matched=200
+matched=300
+matched=400
+matched=500
+matched=600
+matched=700
+matched=800
+matched=900
+matched=1000
+Tests=2 failures=0 ignored=0 assumptions=0

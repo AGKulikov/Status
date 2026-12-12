@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "7fd958be37cdbb8bb4971d1cfabe9e21954657c3deb6c3c51c23b2fee73cc6a8",
+  "ledger_sha256": "6f8a97c39e867921a77ac4b1fb3695aae26bed355b84a4ff065841ef72029c8b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5718,9 +5718,19 @@
     {
       "key": "S387",
       "start": 9081,
-      "end": 9083,
+      "end": 9084,
       "level": 2,
       "title": "12.12.2026 — повторное использование канала GATT",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S388",
+      "start": 9085,
+      "end": 9087,
+      "level": 2,
+      "title": "12.12.2026 — 1 000 парных проверок состояния GATT при обновлении",
       "parents": [
         "S000"
       ]
