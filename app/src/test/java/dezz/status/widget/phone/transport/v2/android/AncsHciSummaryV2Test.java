@@ -3,6 +3,7 @@ package dezz.status.widget.phone.transport.v2.android;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -37,10 +38,12 @@ public final class AncsHciSummaryV2Test {
         }
     }
 
-    private String dump() throws IOException {
+    private String dump() throws IOException { return dump(END); }
+
+    private String dump(long end) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN)
-                .put((byte) 2).putLong(END * 1000).array());
+                .put((byte) 2).putLong(end * 1000).array());
         try (DeflaterOutputStream zip = new DeflaterOutputStream(out)) {
             zip.write(records.array(), 0, records.position());
         }
@@ -131,5 +134,75 @@ public final class AncsHciSummaryV2Test {
         assertEquals("hci=unmatched", summary(dump()));
         packet(1, 0x10, "3e1301");
         assertEquals("hci=invalid", summary(dump()));
+    }
+
+    private String post(long end) throws IOException {
+        return AncsHciSummaryV2.summarize(dump(end), PEER, START, END, false, true);
+    }
+
+    private void pending() {
+        packet(0, 0x20, CREATE);
+        packet(3, 0x10, ACCEPT);
+    }
+
+    @Test public void delayedCancellationTracesEveryStepAcross133WithoutAttributingCause() throws IOException {
+        pending();
+        packet(30011, 0x20, "0e2000");
+        packet(8, 0x10, "0e04010e2000");
+        packet(1, 0x10, FAIL.replace("3e13013e", "3e130102"));
+        String text = post(END + 6);
+        assertTrue(text, text.startsWith("hci=cancel_sequence, hci_status=0x00, hci_complete=0x02"));
+        assertTrue(text, text.contains("hci_after_callback_ms=6"));
+        assertTrue(text, text.contains("hci_create_at_ms=0, hci_command_status_at_ms=3, "
+                + "hci_cancel_at_ms=30014, hci_cancel_ack_at_ms=30022, hci_terminal_at_ms=30023"));
+        assertFalse(text.contains("cause="));
+        assertEquals("hci=incomplete", summary(dump(END + 6)));
+        String context = AncsHciSummaryV2.summarize(dump(END + 6), PEER, START, END, true, true);
+        assertTrue(context, context.contains("hci_last_step=CANCEL_SENT"));
+        assertFalse(context.contains("complete="));
+    }
+
+    @Test public void followOnlyAnAlreadyAcceptedRequestAndStopAtFiveHundredMillis() throws IOException {
+        pending();
+        packet(30513, 0x10, FAIL);
+        assertTrue(post(END + 500).contains("hci_after_callback_ms=500"));
+        String beyond = post(END + 501);
+        assertTrue(beyond, beyond.startsWith("hci=incomplete, hci_last_step=ACCEPTED"));
+        assertFalse(beyond.contains("hci_complete="));
+        records.clear();
+        packet(0, 0x20, CREATE);
+        packet(101, 0x10, ACCEPT);
+        packet(1, 0x10, FAIL);
+        assertTrue(post(END + 2).startsWith("hci=incomplete, hci_last_step=COMMAND"));
+        assertEquals("hci=unmatched", post(END + 200));
+    }
+
+    @Test public void newCreateOrForeignPeerCannotCompleteTheEarlierAttempt() throws IOException {
+        pending();
+        packet(30016, 0x20, CREATE);
+        packet(1, 0x10, FAIL);
+        assertTrue(post(END + 3).startsWith("hci=ambiguous, hci_conflict=another_create"));
+        records.clear();
+        pending();
+        packet(30016, 0x10, "3e1301004000000002000000000200000000000000");
+        String text = post(END + 2);
+        assertTrue(text, text.startsWith("hci=ambiguous, hci_conflict=other_peer"));
+        assertFalse(text.contains("hci_complete="));
+        records.clear();
+        pending();
+        packet(30016, 0x10, "3e13013e0000000002000000000200000000000000");
+        assertTrue(post(END + 2).startsWith("hci=ambiguous, hci_conflict=other_peer"));
+    }
+
+    @Test public void duplicateTerminalOrWrongCancelAckCannotReportCancellation() throws IOException {
+        pending();
+        packet(30015, 0x10, FAIL);
+        packet(1, 0x10, FAIL);
+        assertTrue(post(END + 2).startsWith("hci=ambiguous, hci_conflict=completion_order"));
+        records.clear();
+        pending();
+        packet(30015, 0x20, "0e2000");
+        packet(1, 0x10, "0e04010e200c");
+        assertTrue(post(END + 2).startsWith("hci=ambiguous, hci_conflict=cancel_ack"));
     }
 }

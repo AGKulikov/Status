@@ -124,4 +124,46 @@ public final class AncsStackEvidenceV2Test {
         assertEquals("native=oversize", logcat(big, 7, NOW));
         assertEquals(-1, clientIf(big, 678, 133, PEER, NOW));
     }
+
+    @Test public void isolateSingleClientAmongSixWithoutAssigningTheGlobalTimer() {
+        StringBuilder text = new StringBuilder(TIMER + OPEN + CLIENT + NOTICE);
+        for (int id = 1; id <= 5; id++) {
+            text.append(NOTICE.replace("cif=7", "cif=" + id)
+                    .replace("0107", "010" + id).replace("0100", "00fe"));
+        }
+        String report = window(NOW + 7).connectionLogcat(text.toString(), 678, 133, PEER);
+        assertTrue(report, report.startsWith("client_if=7, native=ambiguous"));
+        assertTrue(report, report.contains("client_matches=1, client_scope=single_in_fanout"));
+        assertTrue(report, report.contains("client_notice_reason=256, client_notice_age_ms=7"));
+        assertTrue(report, report.contains("nearby_signal=l2cap_timer_and_open_133"));
+        assertTrue(report, report.contains("native_notices=6, open_133_near=1, timer_near=1"));
+        assertFalse(report.contains("254"));
+        assertFalse(report.contains(PEER));
+        assertFalse(report.contains("cause="));
+    }
+
+    @Test public void duplicateOrConflictingRegistrationCannotBorrowAnotherClientsReason() {
+        String second = NOTICE.replace("cif=7", "cif=8").replace("0107", "0108");
+        for (String text : new String[]{CLIENT + NOTICE + NOTICE, CLIENT + CLIENT + NOTICE + second,
+                CLIENT + CLIENT.replace(PEER, OTHER) + NOTICE + second,
+                CLIENT + CLIENT.replace("678", "950") + NOTICE + second,
+                CLIENT + NOTICE + second.replace("431 990", "400 990"),
+                CLIENT + NOTICE + second.replace("0108", "0109"),
+                NOTICE + second, CLIENT + second + second}) {
+            String result = window(NOW + 3).connectionLogcat(text, 678, 133, PEER);
+            assertFalse(result, result.contains("client_notice_reason="));
+            assertFalse(result, result.contains("native_reason="));
+            assertFalse(result.contains(PEER));
+        }
+    }
+
+    @Test public void dumpCountsOnlyNearDisconnectsAndDoesNotResolveDuplicates() {
+        String other = ROW.replace(PEER, OTHER).replace("256", "777");
+        String one = window(NEW_YEAR).connectionEvents(HEADER + ROW + other, PEER, true);
+        assertEquals("events=peer_near, events_reason=256, events_age_ms=100, event_rows=2, peer_rows=1", one);
+        assertFalse(one.contains("777"));
+        assertFalse(one.contains(OTHER));
+        String duplicate = window(NEW_YEAR).connectionEvents(HEADER + other + ROW + ROW, PEER, true);
+        assertEquals("events=ambiguous, event_rows=3, peer_rows=2", duplicate);
+    }
 }

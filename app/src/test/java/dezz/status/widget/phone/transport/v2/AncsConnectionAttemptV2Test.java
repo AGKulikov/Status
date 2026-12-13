@@ -10,6 +10,36 @@ public final class AncsConnectionAttemptV2Test {
                 new BleRouteEpoch(11, 12), 3, operation);
     }
 
+    @Test public void repeatedTimeoutScanEndsAtOriginalDeadlineWithoutShorteningFreshConnect() {
+        AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
+        a.started(token(1), 1_000, false);
+        a.returned(true, 1_002);
+        assertFalse(a.beginPresenceWindow(token(1), 9_000));
+        assertTrue(a.beginPresenceWindow(token(2), 9_000));
+        assertEquals(23_700, a.timerDelayMillis(token(2), 9_300, 990));
+        assertEquals(990, a.timerDelayMillis(token(3), 9_300, 990));
+        assertEquals(0, a.timerDelayMillis(token(2), 33_100, 990));
+        a.started(token(3), 28_000, true);
+        a.returned(true, 28_002);
+        assertFalse(a.waitingForPresence(token(2)));
+        a.callback(133, 31_006, 31_009);
+        assertTrue(a.holdProbeFailure());
+        assertEquals(3_000, a.remainingMillis(token(3), 33_000, 8_000));
+        assertFalse(a.beginPresenceWindow(token(4), 31_008));
+        a.callback(0, 35_200, 35_201);
+        assertFalse(a.probeFailurePending());
+    }
+
+    @Test public void lateScanAndReceiptCannotArmNewWindow() {
+        AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
+        a.started(token(1), 0, false);
+        a.returned(true, 3);
+        assertFalse(a.beginPresenceWindow(token(2), 32_000));
+        a.noteConnectionReceipt();
+        assertFalse(a.beginPresenceWindow(token(2), 8_000));
+        assertFalse(a.repeatedTimeoutSeries());
+    }
+
     @Test public void queuedUndispatchedOwnerIsNeverAnExpiredAttempt() {
         AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
         assertFalse(attempt.hasStarted());

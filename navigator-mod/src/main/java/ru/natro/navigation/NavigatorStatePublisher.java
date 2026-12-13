@@ -398,6 +398,7 @@ final class NavigatorStatePublisher {
     private Object primaryWindow;
     private final DirectManeuverCard directCard = new DirectManeuverCard();
     private final RouteFactoryCard factoryCard = new RouteFactoryCard();
+    private final RouteTurnProgress turnProgress = new RouteTurnProgress();
     private PrimaryTurnSample activeTurnSample;
     private Object cameraListener;
     private WeakReference<Object> cameraListenerReference;
@@ -902,6 +903,7 @@ final class NavigatorStatePublisher {
         activeTurnSample = null;
         directCard.clear();
         factoryCard.reset();
+        turnProgress.reset();
         StockManeuverCommands.reset(routeEpoch);
         StockTurnTextures.resetDirect(routeEpoch);
     }
@@ -1204,6 +1206,11 @@ final class NavigatorStatePublisher {
             turn = GuidanceTurn.fallback(routePosition, annotations,
                     nearest(annotations, routePosition, "getPosition"));
         }
+        turn = turnProgress.select(routeEpoch, SystemClock.elapsedRealtime(),
+                NavigationPositionPolicy.mayUseRoutePosition(routeActive, routeStatus),
+                remainingDistance, routePosition, annotations, turn, this::annotationKey);
+        String progressEvent = turnProgress.diagnostic();
+        if (!progressEvent.isEmpty()) sink.onDiagnostic(progressEvent);
         Manoeuvre manoeuvre = readManoeuvre(turn);
         JSONArray trafficLightJson = new JSONArray();
         if (routeActive) {

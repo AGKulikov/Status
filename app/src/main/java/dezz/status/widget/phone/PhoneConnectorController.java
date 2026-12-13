@@ -1390,6 +1390,10 @@ public final class PhoneConnectorController {
             } else if (raw != null) {
                 agEventsRead = "unexpected_" + raw.getClass().getSimpleName();
             }
+        } catch (NoSuchMethodException unavailable) {
+            // The profile exists but this ROM does not expose the optional AG getter.
+            // A failure inside a present getter is wrapped and remains retryable.
+            agEventsRead = "missing_ag_getter";
         } catch (Throwable failure) {
             agEventsRead = reflectionFailure(failure);
         }
@@ -1433,6 +1437,11 @@ public final class PhoneConnectorController {
                             + ", read=" + initial.agEventsRead);
             applyHfpEvent(token, event);
         } else {
+            if ("missing_ag_getter".equals(initial.agEventsRead)) {
+                // End only this signal backfill. Live AG broadcasts and the initial
+                // profile read on the next connection remain active.
+                cancelHfpStateBackfill();
+            }
             PhoneConnectionJournal.append("hfp-initial-state",
                     "agBundle=false, read=" + initial.agEventsRead);
         }

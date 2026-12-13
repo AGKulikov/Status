@@ -14,6 +14,23 @@ import java.nio.file.Paths;
 
 /** Source contract for phone selection, profile data and presentation behavior. */
 public final class PhoneConnectorControllerContractTest {
+    @Test public void missingAgMethodStopsOnlySignalBackfill() throws IOException {
+        String source = controller();
+        int lookup = source.indexOf("\"getCurrentAgEvents\"");
+        int miss = source.indexOf("catch (NoSuchMethodException unavailable)", lookup);
+        int retry = source.indexOf("agEventsRead = reflectionFailure(failure)", miss);
+        int calls = source.indexOf("\"getCurrentCalls\"", lookup);
+        assertTrue(lookup > 0 && miss > lookup && retry > miss && calls > retry);
+        assertTrue(source.substring(miss, retry).contains("agEventsRead = \"missing_ag_getter\""));
+        int stop = source.indexOf("if (\"missing_ag_getter\".equals(initial.agEventsRead))");
+        int apply = source.indexOf("if (initial.currentCalls != null)", stop);
+        assertTrue(stop > calls && apply > stop);
+        String missing = source.substring(stop, apply);
+        assertTrue(missing.contains("cancelHfpStateBackfill();"));
+        assertFalse(missing.contains("return;"));
+        assertTrue(source.contains("restartHfpStateBackfill(token);"));
+    }
+
     @Test public void onlyTheExplicitBondedAddressCanOwnAnyPhoneState() throws IOException {
         String source = controller();
         assertTrue(source.contains("if (configuredAddress.isEmpty())"));

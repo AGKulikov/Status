@@ -235,4 +235,54 @@ public final class AncsBluetoothCaptureV2Test {
         assertTrue(facts.failureTiming(16000).contains("last_call_to_rx_ms=-1"));
         assertEquals(before, facts.snapshot(34500));
     }
+
+    @Test public void newOwnerOrReassertDuringReadFencesPostCallbackPackets() {
+        // The fixed trace ends with a controller completion 2 ms before RECEIVED.
+        // Move Android's failure 3 ms earlier. Its pre-receipt prefix is incomplete.
+        for (int mode = 0; mode < 3; mode++) {
+            final int change = mode;
+            AncsBluetoothCaptureV2.Samples current = new AncsBluetoothCaptureV2.Samples();
+            AtomicInteger reads = new AtomicInteger();
+            String report = AncsBluetoothCaptureV2.collect((command, sink, timeout) -> {
+                reads.incrementAndGet();
+                if (command.contains("logcat")) reply(command, sink, LOG, true);
+                else {
+                    if (change == 1) new AncsBluetoothCaptureV2.Samples();
+                    if (change == 2) current.beforeReassert();
+                    reply(command, sink, AncsHciSummaryV2Test.CANCEL, true);
+                }
+            }, () -> true, CONNECTION, PEER, 133, 678, RECEIVED - 30017,
+                    RECEIVED - 3, current.attempt());
+            assertEquals(2, reads.get());
+            assertTrue(report, report.contains("client_if=7"));
+            assertFalse(report.contains(PEER));
+            assertFalse(report.contains("ApiGm9"));
+            if (change == 0) {
+                assertTrue(report, report.contains("hci_after_callback_ms=1"));
+                assertTrue(report, report.contains("hci=cancel_sequence"));
+            } else {
+                assertTrue(report, report.contains("hci_post=attempt_changed"));
+                assertTrue(report, report.contains("hci=incomplete"));
+                assertFalse(report.contains("hci_after_callback_ms"));
+            }
+        }
+    }
+
+    @Test public void invalidationDuringDumpDropsResultAndNoOtherStatusHasPostWindow() {
+        AtomicInteger reads = new AtomicInteger();
+        AncsBluetoothCaptureV2.Reader reader = (command, sink, timeout) -> {
+            reads.incrementAndGet();
+            reply(command, sink, command.contains("logcat") ? LOG : AncsHciSummaryV2Test.CANCEL, true);
+        };
+        long attempt = new AncsBluetoothCaptureV2.Samples().attempt();
+        assertEquals("capture=invalidated", AncsBluetoothCaptureV2.collect(reader, () -> reads.get() < 2,
+                CONNECTION, PEER, 133, 678, RECEIVED - 30017, RECEIVED - 3, attempt));
+        assertEquals(2, reads.get());
+        String result = AncsBluetoothCaptureV2.collect(reader, () -> true, CONNECTION, PEER,
+                8, 678, RECEIVED - 30017, RECEIVED - 3, attempt);
+        assertTrue(result, result.contains("hci=incomplete"));
+        assertFalse(result.contains("hci_post"));
+        assertFalse(result.contains("hci_after_callback"));
+        assertEquals(4, reads.get());
+    }
 }

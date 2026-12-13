@@ -129,6 +129,65 @@ public class SprutDnsRecoveryTest {
         assertEquals("", recovery.takeDiagnostic());
     }
 
+    @Test public void failedValidatedEthernetDoesNotBecomeReadyFromItsOwnRepeatedHint()
+            throws Exception {
+        SprutDnsRecovery.Route ethernet = new SprutDnsRecovery.Route(true, "wired", true,
+                true, Collections.singletonList(InetAddress.getLoopbackAddress()));
+        SprutDnsRecovery recovery = new SprutDnsRecovery(() -> ethernet);
+        assertThrows(UnknownHostException.class, () -> recovery.observe(host -> {
+            throw new UnknownHostException("fixture");
+        }).lookup("fixture.invalid"));
+        assertSame(ethernet, recovery.failedRoute());
+        assertFalse(ethernet.improvesOn(recovery.failedRoute()));
+        assertEquals(5_000L, ethernet.retryDelay(925L));
+        assertEquals(30_000L, ethernet.retryDelay(30_000L));
+        assertEquals(925L, ready("wifi").retryDelay(925L));
+        assertTrue(ready("wifi").improvesOn(ethernet));
+        assertFalse(new SprutDnsRecovery.Route(true, "wifi", false).improvesOn(ethernet));
+        recovery.observe(host -> Collections.singletonList(InetAddress.getLoopbackAddress()))
+                .lookup("fixture.invalid");
+        assertNull("Do not attribute subsequent TLS/auth failures to DNS", recovery.failedRoute());
+    }
+
+    @Test public void completedOldAnswerCannotCrossNetworkBeforeDeferredCheck() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<SprutDnsRecovery.Route> route =
+                new java.util.concurrent.atomic.AtomicReference<>(ready("A"));
+        java.util.concurrent.atomic.AtomicInteger starts = new java.util.concurrent.atomic.AtomicInteger();
+        SprutDnsRecovery recovery = new SprutDnsRecovery(route::get, starts::incrementAndGet);
+        assertThrows(UnknownHostException.class, () -> recovery.observe(host -> {
+            assertTrue(recovery.resolving());
+            route.set(ready("B"));
+            return Collections.singletonList(InetAddress.getLoopbackAddress());
+        }).lookup("fixture.invalid"));
+        assertEquals(1, starts.get());
+        assertTrue(route.get().improvesOn(recovery.failedRoute()));
+        assertFalse(recovery.resolving());
+    }
+
+    @Test public void sameNetworkChangedServersCanRescueButReorderingCannot() throws Exception {
+        InetAddress one = InetAddress.getByAddress(new byte[]{127,0,0,1});
+        InetAddress two = InetAddress.getByAddress(new byte[]{127,0,0,2});
+        SprutDnsRecovery.Route original = new SprutDnsRecovery.Route(true, "A", true,
+                false, java.util.Arrays.asList(one, two));
+        try (Blocked blocked = new Blocked(() -> original, new SprutDnsRecovery.Budget(), false)) {
+            assertFalse(blocked.recovery.retireIfNetworkImproved(
+                    new SprutDnsRecovery.Route(true, "A", true, false, java.util.Arrays.asList(two, one))));
+            assertFalse(blocked.recovery.retireIfNetworkImproved(ready("A")));
+            assertTrue(blocked.recovery.retireIfNetworkImproved(
+                    new SprutDnsRecovery.Route(true, "A", true, false, Collections.singletonList(two))));
+            assertFalse(blocked.recovery.takeDiagnostic().contains(one.getHostAddress()));
+        }
+    }
+
+    @Test public void missingWatchSchedulerDoesNotBreakSuccessfulResolution() throws Exception {
+        SprutDnsRecovery recovery = new SprutDnsRecovery(() -> ready("A"),
+                () -> { throw new RejectedExecutionException(); });
+        recovery.observe(host -> Collections.singletonList(InetAddress.getLoopbackAddress()))
+                .lookup("fixture.invalid");
+        assertFalse(recovery.resolving());
+        assertNull(recovery.failedRoute());
+    }
+
     private static final class Blocked implements AutoCloseable {
         final CountDownLatch release = new CountDownLatch(1);
         final SprutDnsRecovery recovery;

@@ -17,6 +17,8 @@ public final class AncsConnectionAttemptV2 {
     private long advancedByMs;
     private volatile boolean connectionReceived;
     private boolean singleCallProbe;
+    private boolean repeatedTimeoutSeries;
+    private BleRouteToken presenceWindow;
     private boolean probeFailurePending;
     private BleRouteToken token;
     private long startedAt = -1L;
@@ -35,6 +37,7 @@ public final class AncsConnectionAttemptV2 {
     public void started(BleRouteToken current, long now, boolean reassert) {
         if (current == null || now < 0L) throw new IllegalArgumentException("attempt identity/time");
         singleCallProbe = false;
+        presenceWindow = null;
         replacementCheck = false;
         probeFailurePending = false;
         token = current;
@@ -84,9 +87,36 @@ public final class AncsConnectionAttemptV2 {
     }
 
     public long timerDelayMillis(BleRouteToken expected, long now, long requested) {
+        // The deadline belongs to the actual connectGatt call, not the later scan,
+        // worker execution, retry jitter, advertisement or duplicated error.
+        if (waitingForPresence(expected) && now >= firstStartedAt) {
+            return Math.max(0L, SINGLE_CALL_PROBE_MS - (now - firstStartedAt));
+        }
         if (!replacementCheck || !startedFor(expected) || now < startedAt) return requested;
         return Math.min(requested, Math.max(0L, REPLACEMENT_CHECK_MS - (now - startedAt)));
     }
+
+    /**
+     * Only after the usual registration check on the first direct call of a new owner.
+     * Keep its existing scan receptive to fresh bonded advertisements. Defer the blind
+     * connect() timer through the observed slow-response window on this exact scan.
+     */
+    public boolean beginPresenceWindow(BleRouteToken scan, long now) {
+        if (scan == null || token == null || !token.sameOwner(scan) || token.operationId >= scan.operationId
+                || singleCallProbe || connectionReceived || presenceWindow != null
+                || (!repeatedTimeoutSeries && (attempts != 1 || reassertCalls != 0))
+                || !"accepted".equals(callResult) || now < firstStartedAt
+                || now - firstStartedAt >= SINGLE_CALL_PROBE_MS) return false;
+        repeatedTimeoutSeries = true;
+        presenceWindow = scan;
+        return true;
+    }
+
+    public boolean waitingForPresence(BleRouteToken expected) {
+        return presenceWindow != null && presenceWindow.equals(expected);
+    }
+
+    public boolean repeatedTimeoutSeries() { return repeatedTimeoutSeries; }
 
     /** This earlier observation may not itself expire a live connect or wake it via Classic. */
     public boolean takeReplacementCheck(BleRouteToken expected, long now) {
@@ -138,7 +168,9 @@ public final class AncsConnectionAttemptV2 {
 
     /** Keep accepting late success up to the original absolute deadline, even on duplicate 133. */
     public boolean holdProbeFailure() {
-        if (singleCallProbe && firstResponseIsSlow133()) probeFailurePending = true;
+        if ((singleCallProbe || repeatedTimeoutSeries) && firstResponseIsSlow133()) {
+            probeFailurePending = true;
+        }
         return probeFailurePending;
     }
 
@@ -161,6 +193,11 @@ public final class AncsConnectionAttemptV2 {
     public long remainingMillis(BleRouteToken expected, long now, long timeoutMillis) {
         if (!startedFor(expected) || now < startedAt) return -1L;
         long budget = singleCallProbe ? SINGLE_CALL_PROBE_MS : timeoutMillis;
+        // A late advertisement may have just woken the sole wrapper. Neither
+        // the original wait nor that accepted call's deadline may be shortened.
+        if (repeatedTimeoutSeries && probeFailurePending) {
+            budget = Math.max(budget, SINGLE_CALL_PROBE_MS - (startedAt - firstStartedAt));
+        }
         // Move the first same-wrapper wake earlier without moving the next one earlier.
         // KX11 3.8.8 connected 16.833 s after connectGatt. The callback has no attempt ID.
         budget += firstRetryAdvance(timeoutMillis);
@@ -193,6 +230,8 @@ public final class AncsConnectionAttemptV2 {
                 + ", call_result=" + callResult + ", connection_callbacks=" + callbackCount
                 + (advancedByMs > 0L ? ", replacement_advanced_ms=" + advancedByMs : "")
                 + (singleCallProbe ? ", single_call_probe=true, probe_failure_pending=" + probeFailurePending : "")
+                + (repeatedTimeoutSeries ? ", slow_series_presence=true, awaiting_late_success="
+                        + probeFailurePending : "")
                 + ", initial_failure_status=" + initialFailureStatus + ", last_status=" + lastStatus
                 + ", last_callback_received_age_ms=" + age(now, lastReceivedAt)
                 + ", last_callback_handled_age_ms=" + age(now, lastHandledAt)

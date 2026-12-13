@@ -14,6 +14,7 @@ class MusicWaveDecisionReplayTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp=tempfile.TemporaryDirectory();cls.path=Path(cls.tmp.name)
         sources={
+            'dezz/status/widget/diagnostics/MusicWaveNetwork.java':'package dezz.status.widget.diagnostics; final class MusicWaveNetwork {static void request(android.content.Context owner,long generation,long ticket,long at){throw new AssertionError("unexpected network read");}}',
             'android/os/SystemClock.java':'package android.os; public class SystemClock {public static long now=1000; public static boolean fail; public static long elapsedRealtime(){if(fail)throw new AssertionError("clock unavailable");return now;} public static long uptimeMillis(){return now;}}',
             'android/os/Process.java':'package android.os; public class Process {public static int myPid(){return 42;}}',
             'android/util/Log.java':'package android.util; public class Log {public static final java.util.List<String> lines=new java.util.ArrayList<>(); public static boolean fail; public static int i(String tag,String text){if(fail)throw new AssertionError("log unavailable");lines.add(text);return 0;}}',
@@ -152,6 +153,8 @@ public class ObserverReplay {
  }
 }''',
         }
+        recovery='dezz/status/widget/diagnostics/MusicWaveRecovery.java'
+        sources[recovery]=(ROOT/'app/src/main/java'/recovery).read_text()
         for name,path in [('ru/natro/music/NativeWaveDiagnostics.java','music-mod/src/main/java/ru/natro/music/NativeWaveDiagnostics.java'),('dezz/status/widget/diagnostics/MusicWaveDiagnostics.java','app/src/main/java/dezz/status/widget/diagnostics/MusicWaveDiagnostics.java'),('dezz/status/widget/diagnostics/MusicWaveProvenance.java','app/src/main/java/dezz/status/widget/diagnostics/MusicWaveProvenance.java')]:sources[name]=(ROOT/path).read_text()
         for name,text in sources.items():
             p=cls.path/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)

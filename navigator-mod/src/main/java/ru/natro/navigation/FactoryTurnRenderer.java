@@ -22,8 +22,8 @@ final class FactoryTurnRenderer {
             "com.yandex.mapkit.styling.automotivenavigation.balloons.";
     private static final Class<?>[] EMPTY = new Class<?>[0];
     private final Context context;
-    private final boolean extendCenterLeg;
-    private FactoryTurnRenderer extended;
+    private final int variant;
+    private FactoryTurnRenderer extended, far;
     private final HashMap<String, Object> anchors = new HashMap<>();
     private Object factory, texture;
     private boolean combined, night;
@@ -34,12 +34,12 @@ final class FactoryTurnRenderer {
     private List<MapOverlayPlacementCoordinator.Footprint> footprints;
 
     FactoryTurnRenderer(Context context) {
-        this(context, false);
+        this(context, 0);
     }
 
-    private FactoryTurnRenderer(Context context, boolean extendCenterLeg) {
+    private FactoryTurnRenderer(Context context, int variant) {
         this.context = context;
-        this.extendCenterLeg = extendCenterLeg;
+        this.variant = variant;
     }
 
     void reset() {
@@ -47,7 +47,7 @@ final class FactoryTurnRenderer {
         texture = factory = null;
         footprints = null;
         style = null;
-        extended = null;
+        extended = far = null;
     }
 
     List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
@@ -65,7 +65,7 @@ final class FactoryTurnRenderer {
                     ? "ManoeuvreWithLaneSignBalloonTextureFactory" : "ManoeuvreBalloonTextureFactory"));
             Class<?> colors = Class.forName("com.yandex.mapkit.styling.automotive.balloons.BalloonColors");
             Object candidate = type.getConstructor(Context.class, colors).newInstance(context, null);
-            style.configureTurnFactory(candidate, extendCenterLeg);
+            style.configureTurnFactory(candidate, variant + 1);
             factory = candidate;
         }
         if (prepared == input && requestedScale == percent && width == windowWidth
@@ -100,11 +100,24 @@ final class FactoryTurnRenderer {
      */
     List<MapOverlayPlacementCoordinator.Footprint> prepareExtended(
             MapOverlayPlacementCoordinator coordinator) throws Exception {
-        if (extendCenterLeg || prepared == null) return Collections.emptyList();
-        if (extended == null) extended = new FactoryTurnRenderer(context, true);
-        List<MapOverlayPlacementCoordinator.Footprint> result = extended.prepare(
+        return prepareOther(coordinator, 1);
+    }
+
+    /** Only for a crowded point: the same factory and body, up to three stock leg lengths. */
+    List<MapOverlayPlacementCoordinator.Footprint> prepareFar(
+            MapOverlayPlacementCoordinator coordinator) throws Exception {
+        return prepareOther(coordinator, 2);
+    }
+
+    private List<MapOverlayPlacementCoordinator.Footprint> prepareOther(
+            MapOverlayPlacementCoordinator coordinator, int index) throws Exception {
+        if (variant != 0 || prepared == null) return Collections.emptyList();
+        if (index == 1 && extended == null) extended = new FactoryTurnRenderer(context, 1);
+        if (index == 2 && far == null) far = new FactoryTurnRenderer(context, 2);
+        FactoryTurnRenderer other = index == 1 ? extended : far;
+        List<MapOverlayPlacementCoordinator.Footprint> result = other.prepare(
                 prepared, combined, night, style, requestedScale, coordinator);
-        if (extended.scale != scale) return Collections.emptyList();
+        if (other.scale != scale) return Collections.emptyList();
         return result;
     }
 
@@ -136,15 +149,18 @@ final class FactoryTurnRenderer {
             RectF body = new RectF(min.x, min.y, Math.min(max.x, w), Math.min(max.y, h));
             if (body.isEmpty()) throw new IllegalArgumentException("Empty native balloon body");
             result.add(new MapOverlayPlacementCoordinator.Footprint(side, w, h, tip.x, tip.y, body,
-                    extendCenterLeg ? 1 : 0));
+                    variant));
         }
         return result;
     }
 
     Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
-        if (!extendCenterLeg && footprint.variant == 1 && extended != null
-                && prepared != null && extended.prepared == prepared && extended.scale == scale)
-            return extended.render(footprint);
+        if (variant == 0 && footprint.variant != 0) {
+            FactoryTurnRenderer other = footprint.variant == 1 ? extended : far;
+            if (other != null && other.prepared == prepared && prepared != null && other.scale == scale)
+                return other.render(footprint);
+            throw new IllegalStateException("Maneuver leg changed before draw");
+        }
         if (prepared == null || !footprints.contains(footprint))
             throw new IllegalStateException("Maneuver texture changed before draw");
         Object anchor = anchors.get(footprint.legName);

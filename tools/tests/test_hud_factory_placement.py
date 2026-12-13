@@ -32,6 +32,11 @@ public final class HudFactoryPlacement {
             return shapes(1);
         }
 
+        List<MapOverlayPlacementCoordinator.Footprint> prepareFar(MapOverlayPlacementCoordinator c) {
+            if (unavailable) throw new NoSuchMethodError("optional factory parameters");
+            return shapes(2);
+        }
+
         private List<MapOverlayPlacementCoordinator.Footprint> shapes(int variant) {
             // Measured stock body 136 x 75, corner offset 16, centre height 16 + offset 6.
             List<MapOverlayPlacementCoordinator.Footprint> shapes = new ArrayList<>();
@@ -52,7 +57,7 @@ public final class HudFactoryPlacement {
     private final LaneGuidanceAppearance style = new LaneGuidanceAppearance();
     private final Renderer renderer = new Renderer();
     private PrimaryTurnSample sample;
-    private boolean light;
+    private boolean light, camera, signal;
 
     private HudFactoryPlacement() {
         window.x = 364;
@@ -68,6 +73,10 @@ public final class HudFactoryPlacement {
         c.beginLayout();
         if (light) c.reserveFixed(MapOverlayPlacementCoordinator.OWNER_ROUTE_TRAFFIC_LIGHTS,
                 "pin",55.015,37,32,50,.5f,34f/36f);
+        if (camera) c.reserveCentered(MapOverlayPlacementCoordinator.OWNER_CAMERAS,
+                "camera",55,37,74,60);
+        if (signal) c.reserveExact(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS,
+                "display",55,37,new MapOverlayPlacementCoordinator.Footprint("LEFT_CENTER",100,60,0,.5f));
         p.show(map,sample,100,5f,c,style,()->{});
         p.reserve(c);
     }
@@ -157,7 +166,97 @@ public final class HudFactoryPlacement {
         check(map.pin!=null && !map.pin.visible && map.pin.image.bitmap.getWidth()==158);
     }
 
+    private void testCameraAndDelayedCallback() throws Exception {
+        camera=true;
+        frame(1000);
+        frame(1400);
+        RecordingMap.Pin pin=map.pin;
+        // The 45 px protected half-width leaves only a 54 px factory leg clear.
+        check(pin != null && !pin.visible && pin.image.bitmap.getWidth()==190);
+        pin.loaded.onTaskFinished();
+        frame(1450);
+        check(pin.visible && p.replacesCard(sample,c));
+        RecordingMap.Pin pending=map.pin;
+        check(pending!=pin && !pending.visible);
+        c.setProtectedAreas(null,new float[]{0,0,728,190});
+        frame(1500);
+        pending.loaded.onTaskFinished();
+        frame(1550);
+        check(!pin.visible && !pending.visible && map.pins.isEmpty() && !p.replacesCard(sample,c));
+    }
+
+    private void testApproachingAppPanel() throws Exception {
+        c.setProtectedAreas(null,new float[]{555,0,728,190});
+        frame(1000);
+        frame(1400);
+        RecordingMap.Pin first=map.pin;
+        check(first!=null && first.style.anchor.x==0f);
+        first.loaded.onTaskFinished();
+        frame(1410);
+        check(first.visible && p.replacesCard(sample,c));
+        window.x=376;
+        frame(1610);
+        // The right body still fits. 450 ms ahead it would hit the app panel.
+        RecordingMap.Pin next=map.pin;
+        check(first.visible && !next.visible && next.style.anchor.x==1f && p.replacesCard(sample,c));
+        next.loaded.onTaskFinished();
+        window.x=387;
+        frame(1810);
+        check(!first.visible && next.visible && p.replacesCard(sample,c));
+        window.x=402;
+        frame(2010);
+        check(next.visible && p.replacesCard(sample,c));
+    }
+
+    private void testClosingGapWhileLoading() throws Exception {
+        c.setProtectedAreas(null,new float[]{0,0,326,190,0,0,728,26,555,0,728,190});
+        frame(1000);
+        frame(1400);
+        RecordingMap.Pin pending=map.pin;
+        check(pending!=null && !pending.visible);
+        pending.loaded.onTaskFinished();
+        window.x=376;
+        frame(1600);
+        check(!pending.visible && map.pins.isEmpty() && "approach_moving".equals(p.placementReason()));
+    }
+
+    private void testSignalPreference(boolean blocked) throws Exception {
+        c.setProtectedAreas(null,new float[]{0,0,326,190,0,0,728,26});
+        signal=true;
+        frame(2000);
+        frame(2400);
+        check(map.pins.isEmpty());
+        // The light layer now selects its own next placement. It may keep its old
+        // slot when a fixed object forbids yielding. No live pin is evicted.
+        c.clearOwner(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS);
+        if (blocked) c.reserveCentered(MapOverlayPlacementCoordinator.OWNER_CAMERAS,
+                "camera",55,36.98,18,18);
+        MapOverlayPlacementCoordinator.Placement choice=c.reserve(
+                MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS,"candidate",55,37,50,24,true,
+                2,0,null,java.util.Arrays.asList(
+                    new MapOverlayPlacementCoordinator.Footprint("LEFT_CENTER",50,24,0,.5f),
+                    new MapOverlayPlacementCoordinator.Footprint("RIGHT_CENTER",30,24,1,.5f)),true);
+        check(choice.legName.equals(blocked?"LEFT_CENTER":"RIGHT_CENTER"));
+        if (blocked) return;
+        frame(2450);
+        check(map.pins.isEmpty());
+        signal=false;
+        frame(2500);
+        frame(2899);
+        check(map.pins.isEmpty());
+        frame(2900);
+        check(map.pin!=null && !map.pin.visible);
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length>0) {
+            new HudFactoryPlacement().testCameraAndDelayedCallback();
+            new HudFactoryPlacement().testApproachingAppPanel();
+            new HudFactoryPlacement().testClosingGapWhileLoading();
+            new HudFactoryPlacement().testSignalPreference(false);
+            new HudFactoryPlacement().testSignalPreference(true);
+            return;
+        }
         new HudFactoryPlacement().testBodyHeight();
         new HudFactoryPlacement().testCrowding(true);
         new HudFactoryPlacement().testCrowding(false);
@@ -174,6 +273,12 @@ public final class HudFactoryPlacement {
 
 class HudFactoryPlacementTest(unittest.TestCase):
     def test_measured_body_height_and_longer_stock_leg(self):
+        self.run_replay()
+
+    def test_anticipate_movement_and_coordinate_signals(self):
+        self.run_replay('moving')
+
+    def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()
         fixtures['ru.natro.navigation.HudFactoryPlacement'] = REPLAY
         with tempfile.TemporaryDirectory() as working:
@@ -189,4 +294,4 @@ class HudFactoryPlacementTest(unittest.TestCase):
                 'MapOverlayPlacementCoordinator')]
             subprocess.run(['java', 'com.sun.tools.javac.Main', '-d', str(root),
                             *paths, *production], check=True)
-            subprocess.run(['java', '-cp', str(root), 'ru.natro.navigation.HudFactoryPlacement'], check=True)
+            subprocess.run(['java', '-cp', str(root), 'ru.natro.navigation.HudFactoryPlacement', *args], check=True)

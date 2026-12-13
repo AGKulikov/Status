@@ -912,6 +912,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case WAIT_REASSERT:
             case WAIT_SYSTEM_CONNECTION:
                 selectedPhonePresencePending = false;
+                if (owner != null && owner.connectionAttempt.waitingForPresence(state.expected)) {
+                    // HFP stayed connected throughout the 3.8.9 failure series. In this
+                    // window only fresh, connectable, enrolled LE presence can advance it.
+                    diagnosticDecision("presence_deferred", "slow_series_waiting_for_le", "");
+                    return;
+                }
                 if (!recoverRegisteredSilentGatt(state, state.expected)) {
                     BleRouteTransition<AndroidCentralRoute.State> prompt =
                             state.phase == AndroidCentralRoute.Phase.CONNECTING
@@ -1396,6 +1402,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         boolean accepted = false;
         RuntimeException failure = null;
+        exact.evidenceSamples.beforeReassert();
         exact.connectionAttempt.started(token, SystemClock.elapsedRealtime(), true);
         try {
             accepted = exact.gatt.connect();
@@ -1888,7 +1895,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         cancelRouteTimer(token);
         long armedAt = SystemClock.elapsedRealtime();
         GattOwner armedOwner = owner;
-        if (armedOwner != null && state != null && state.phase == AndroidCentralRoute.Phase.CONNECTING) {
+        if (armedOwner != null && state != null
+                && (state.phase == AndroidCentralRoute.Phase.CONNECTING
+                    || state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION)) {
             delayMillis = armedOwner.connectionAttempt.timerDelayMillis(token, armedAt, delayMillis);
         }
         long boundedDelay = Math.max(0L, delayMillis);
@@ -1949,10 +1958,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     }
                     if (remaining == 0L && exact.connectionAttempt.probeFailurePending()
                             && exact.registrationProven && ProcessGattRegistrationGateV2.owns(exact)) {
-                        diagnosticDecision("single_call_probe", "slow_133_without_progress",
+                        diagnosticDecision(exact.connectionAttempt.repeatedTimeoutSeries()
+                                        ? "slow_series" : "single_call_probe", "slow_133_without_progress",
                                 connectionRecoverySnapshot(firedAt));
                         apply(AndroidCentralRoute.linkLost(current, exact.ownerToken,
-                                "single-call probe returned 133; await proven teardown before retry"));
+                                "slow 133 without progress; await proven teardown before retry"));
                         break;
                     }
                     if (exact != null && exact.ownerToken.sameOwner(token)
@@ -1981,6 +1991,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     }
                     break;
                 case WAIT_SYSTEM_CONNECTION:
+                    GattOwner seriesOwner = owner;
+                    if (seriesOwner != null && seriesOwner.connectionAttempt.waitingForPresence(token)
+                            && seriesOwner.connectionAttempt.probeFailurePending()
+                            && seriesOwner.registrationProven && ProcessGattRegistrationGateV2.owns(seriesOwner)) {
+                        diagnosticDecision("slow_series", "no_progress_after_133",
+                                connectionRecoverySnapshot(firedAt));
+                        apply(AndroidCentralRoute.linkLost(current, seriesOwner.ownerToken,
+                                "slow 133 after enrolled presence window; drain before retry"));
+                        break;
+                    }
                     if (!recoverRegisteredSilentGatt(current, token)) {
                         apply(AndroidCentralRoute.systemConnectionRecoveryElapsed(current, token));
                     }
@@ -2116,6 +2136,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         BleRouteTransition<AndroidCentralRoute.State> retained =
                 AndroidCentralRoute.registeredSilentConnection(current, token,
                         exact.connectionAttempt.reassertCallsFor(token));
+        long observed = SystemClock.elapsedRealtime();
+        if (retained.accepted && retained.state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
+                && current.phase == AndroidCentralRoute.Phase.CONNECTING && !current.connectionError133
+                && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                && !enrollmentRecordPending && !replacementCheck
+                && enrolledRecovery.repeatedTimeouts(enrollmentRecord, exact.ownerToken, observed)
+                && exact.connectionAttempt.beginPresenceWindow(retained.state.expected, observed)) {
+            diagnosticDecision("slow_series", "fresh_le_or_absolute_deadline",
+                    connectionRecoverySnapshot(observed));
+        }
         diagnosticDecision("silent_registration_probe", "registered",
                 "registration_proof=" + (callbackProof ? "connection_133_callback" : "positive_client_if")
                         + silentEvidence(current, exact)
@@ -3797,6 +3827,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                             + "helper_service_advertised=" + helperServiceAdvertised
                             + ", advertisement_untrusted=true");
             if (state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION) {
+                if (owner != null && owner.connectionAttempt.waitingForPresence(attempt.token)
+                        && (owner.connectionAttempt.probeFailurePending()
+                            || owner.connectionAttempt.firstResponseQueued())) {
+                    diagnosticDecision("slow_series", "callback_already_received", "");
+                    return;
+                }
                 apply(AndroidCentralRoute.systemConnectionAdvertisement(
                         state, attempt.token));
                 return;
@@ -3993,11 +4029,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
                 return;
             }
-            if (current.phase == AndroidCentralRoute.Phase.CONNECTING
+            boolean waitingForPresence = current.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
+                    && exact.connectionAttempt.waitingForPresence(current.expected);
+            if ((current.phase == AndroidCentralRoute.Phase.CONNECTING || waitingForPresence)
                     && newState == BluetoothProfile.STATE_DISCONNECTED
                     && exact.connectionAttempt.holdProbeFailure()) {
                 enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt, true);
-                diagnosticDecision("single_call_probe", "awaiting_deadline_after_133",
+                diagnosticDecision(exact.connectionAttempt.repeatedTimeoutSeries()
+                                ? "slow_series" : "single_call_probe",
+                        "awaiting_deadline_after_133",
                         connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
                 return;
             }

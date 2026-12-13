@@ -100,6 +100,9 @@ STUBS = {
           String text=exported();
           check(!text.contains("discard-"));
           check(text.contains("ancs-stack") && text.contains("callback_id=42, native_reason=256"));
+          String retained=Files.readString(context.getFilesDir().toPath().resolve("diagnostics/operations.log"));
+          check(retained.contains("ancs-stack") && retained.contains("callback_id=42, native_reason=256"));
+          check(!retained.contains("discard-"));
         }
         static void orderAndPrivacySurviveAsyncExport()throws Exception{
           DiagnosticJournal.initialize(context,true);
@@ -116,6 +119,8 @@ STUBS = {
         }
         static void operationHistorySurvivesNoiseAndRespectsClear()throws Exception{
           DiagnosticJournal.initialize(context,true);
+          DiagnosticJournal.recordBluetoothEvidence(DiagnosticJournal.recordingGeneration(),
+              "callback_id=41, trigger=connection, status=133");
           DiagnosticJournal.info("hud-lca","stage=module_context operation_id=lca-7 password=hidden-test");
           check(DiagnosticJournal.awaitPendingWrites());
           for(int batch=0;batch<30;batch++){
@@ -127,6 +132,7 @@ STUBS = {
           Path pinned=directory.resolve("operations.log");
           String focused=Files.readString(pinned);
           check(!normal.contains("operation_id=lca-7"));check(focused.contains("operation_id=lca-7"));
+          check(!normal.contains("callback_id=41") && focused.contains("callback_id=41, trigger=connection"));
           check(!focused.contains("hidden-test"));check(!focused.contains("routine-"));
           DiagnosticJournal.setEnabled(context,false);
           DiagnosticJournal.info("hud-lca","disabled-operation");

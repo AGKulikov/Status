@@ -3,7 +3,9 @@ package dezz.status.widget.sprut;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -20,18 +22,42 @@ final class SprutDnsRecovery {
         final boolean known;
         final Object network;
         final boolean ready;
+        private final boolean ethernet;
+        // Only equality is used. Never serialize a network identity or DNS address.
+        private final Set<InetAddress> servers;
 
         Route(boolean known, Object network, boolean ready) {
+            this(known, network, ready, false, null);
+        }
+
+        Route(boolean known, Object network, boolean ready, boolean ethernet,
+              List<InetAddress> servers) {
             this.known = known;
             this.network = network;
             this.ready = ready;
+            this.ethernet = ethernet;
+            this.servers = servers == null ? null : new HashSet<>(servers);
         }
 
         static Route unknown() { return new Route(false, null, false); }
 
         boolean improvesOn(Route previous) {
             return known && previous.known && network != null && ready
-                    && (!Objects.equals(network, previous.network) || !previous.ready);
+                    && (previous.network == null || !previous.ready || replaces(previous));
+        }
+
+        boolean replaces(Route previous) {
+            if (!known || !previous.known || network == null || previous.network == null)
+                return false;
+            return !Objects.equals(network, previous.network)
+                    || (servers != null && !servers.isEmpty() && previous.servers != null
+                            && !servers.equals(previous.servers));
+        }
+
+        /** A real DNS failure is stronger evidence than VALIDATED on the car's Ethernet.
+         * Skip the immediate 1s/2s retries there. A new default can still wake us early. */
+        long retryDelay(long normalMillis) {
+            return ethernet && ready ? Math.max(normalMillis, 5_000L) : normalMillis;
         }
     }
 
@@ -51,7 +77,9 @@ final class SprutDnsRecovery {
 
     private final Supplier<Route> route;
     private final Budget budget;
+    private final Runnable lookupStarted;
     private Lookup active;
+    private Route failedRoute;
     private boolean retired;
     private String decisionReason = "not_evaluated", reportedReason = "";
     private int evaluations, diagnosticRecords, suppressedDiagnostics;
@@ -66,29 +94,58 @@ final class SprutDnsRecovery {
     SprutDnsRecovery(Supplier<Route> route) { this(route, PROCESS_BUDGET); }
 
     SprutDnsRecovery(Supplier<Route> route, Budget budget) {
+        this(route, budget, () -> {});
+    }
+
+    SprutDnsRecovery(Supplier<Route> route, Runnable lookupStarted) {
+        this(route, PROCESS_BUDGET, lookupStarted);
+    }
+
+    SprutDnsRecovery(Supplier<Route> route, Budget budget, Runnable lookupStarted) {
         this.route = route;
         this.budget = budget;
+        this.lookupStarted = lookupStarted;
+    }
+
+    synchronized Route failedRoute() { return failedRoute; }
+    synchronized boolean resolving() { return active != null && !retired; }
+
+    private Route sample() {
+        try {
+            Route value = route.get();
+            if (value != null) return value;
+        } catch (RuntimeException unavailable) { /* ConnectivityManager unavailable. */ }
+        return Route.unknown();
     }
 
     Dns observe(Dns delegate) {
         return hostname -> {
-            Route origin;
-            try { origin = route.get(); }
-            catch (RuntimeException unavailable) { origin = Route.unknown(); }
-            if (origin == null) origin = Route.unknown();
+            Route origin = sample();
             Lookup lookup = new Lookup(origin);
             synchronized (this) {
                 if (retired) throw superseded();
                 // OkHttp serializes lookups for this one WebSocket. Fail closed if that changes.
                 if (active != null) throw new UnknownHostException("Overlapping Sprut DNS lookup");
                 active = lookup;
+                failedRoute = null;
             }
             try {
+                // Outside the DNS lock. A scheduling failure must not block the system resolver.
+                try { lookupStarted.run(); } catch (RuntimeException ignored) { }
                 List<InetAddress> addresses = delegate.lookup(hostname);
+                // A route switch may beat both the network callback and our delayed check.
+                // Never use an answer from the previous network on the new default.
+                Route latest = sample();
                 synchronized (this) {
-                    if (lookup.retired) throw superseded();
+                    if (lookup.retired || latest.replaces(origin)) throw superseded();
+                    active = null;
+                    return addresses;
                 }
-                return addresses;
+            } catch (UnknownHostException failure) {
+                synchronized (this) {
+                    if (!lookup.retired && origin.known) failedRoute = origin;
+                }
+                throw failure;
             } finally {
                 synchronized (this) {
                     if (active == lookup) active = null;
@@ -144,6 +201,6 @@ final class SprutDnsRecovery {
     }
 
     private static UnknownHostException superseded() {
-        return new UnknownHostException("Sprut DNS superseded by a ready default network");
+        return new UnknownHostException("Sprut DNS superseded by a route change");
     }
 }
