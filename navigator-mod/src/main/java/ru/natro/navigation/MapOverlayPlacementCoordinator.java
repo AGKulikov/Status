@@ -214,6 +214,16 @@ final class MapOverlayPlacementCoordinator {
         }
     }
 
+    /** A legal body can still have its outer spacing margin touching the cursor guard. */
+    boolean marginTouchesCursor(String owner, String key) {
+        RectF slot = null, cursor = null;
+        for (Reservation item : reservations) {
+            if (OWNER_CURSOR.equals(item.owner)) cursor = item.bounds;
+            if (owner.equals(item.owner) && key.equals(item.key)) slot = item.bounds;
+        }
+        return slot != null && cursor != null && overlapArea(slot, cursor) > 0d;
+    }
+
     /** Retain exactly the body used during selection, including while its texture is uploading. */
     void reserveExact(String owner, String key, double latitude, double longitude, Footprint footprint) {
         clearReservation(owner, key);

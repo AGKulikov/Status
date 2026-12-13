@@ -1,5 +1,9 @@
 # Natro
 
+## Подготовка Natro и Навигатора 3.8.9
+
+[Задача 3.8.9](docs/tasks/2026-12-13-fixes-389.md) охватывает смену знака при появлении полос, размещение на HUD, ожидание подключения iPhone после обновления и расширенную диагностику Bluetooth. Выпуск проходит проверку.
+
 ## Текущий выпуск — 3.8.8
 
 [Обновление Natro и Навигатора](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.8) опубликовано 13.12.2026 в 11:32:27 МСК. Установите оба приложения поверх 3.8.7. Музыка 8 и iPhone Helper 71 без изменений. [Рабочая ветка](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics) · [Исходники выпуска](https://github.com/AGKulikov/Status/tree/baee50eb45487e228616c17f0df22436c23103df) · [Проверки комплекта](docs/releases/3.8.8/README_RU.md).

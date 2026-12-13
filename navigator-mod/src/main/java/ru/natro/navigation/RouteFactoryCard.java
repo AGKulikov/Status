@@ -12,7 +12,7 @@ final class RouteFactoryCard {
     private final RouteBalloonFactory factory = new RouteBalloonFactory();
     private Object owner;
     private String bound = "", structure = "", label = "";
-    private long revision, generation;
+    private long revision, generation, structureRevision;
     private StockTurnTextures.Texture texture;
     PrimaryTurnSample sample;
     String status = "inactive";
@@ -186,6 +186,9 @@ final class RouteFactoryCard {
         if (!bound.equals(identity)) {
             reset();
             bound = identity;
+            // The route owns the sign. Adding lanes or changing its caption creates new
+            // artwork, not a new maneuver. A reset always breaks continuity, even on a revisit.
+            owner = new Object();
             generation++;
         }
         try {
@@ -226,9 +229,9 @@ final class RouteFactoryCard {
                 String caption = exit.isEmpty() ? road : exit;
                 Object sign = exit.isEmpty() ? direction : null;
                 String key = new JSONArray().put(caption).put(sign == null ? "" : signs.toString())
-                        .put(arrows).toString();
+                        .put(laneSign != null).put(arrows).toString();
                 if (!key.equals(structure)) {
-                    owner = new Object();
+                    structureRevision++;
                     structure = key;
                     texture = null;
                 }
@@ -238,7 +241,7 @@ final class RouteFactoryCard {
                         Object balloon = factory.balloon(action, meters, distance, caption, laneSign, sign);
                         Object artwork = new FactoryTurnArtwork(balloon, meters);
                         texture = new StockTurnTextures.Texture(null, artwork, 0.5f, 1f,
-                                laneSign != null, rev, null, owner, "", generation, identity, now, rev, rev);
+                                laneSign != null, rev, null, owner, "", structureRevision, identity, now, rev, rev);
                         label = distance;
                     }
                     sample = new PrimaryTurnSample(turn, texture, now, epoch);

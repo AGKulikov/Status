@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import static dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2.Trigger.*;
 import static org.junit.Assert.*;
 
 public final class AncsBluetoothCaptureV2Test {
@@ -38,7 +39,7 @@ public final class AncsBluetoothCaptureV2Test {
     }
 
     private static String read(AncsBluetoothCaptureV2.Reader reader) {
-        return AncsBluetoothCaptureV2.collect(reader, () -> true, PEER, 133, 678, RECEIVED - 30017, RECEIVED);
+        return AncsBluetoothCaptureV2.collect(reader, () -> true, CONNECTION, PEER, 133, 678, RECEIVED - 30017, RECEIVED);
     }
 
     @Test public void actualAdbFramesGiveOnlyAllowlistedMetadata() {
@@ -102,20 +103,95 @@ public final class AncsBluetoothCaptureV2Test {
             reply(command, sink, LOG, true);
         };
         assertEquals("capture=invalidated", AncsBluetoothCaptureV2.collect(reader,
-                () -> false, PEER, 133, 678, RECEIVED - 30017, RECEIVED));
+                () -> false, CONNECTION, PEER, 133, 678, RECEIVED - 30017, RECEIVED));
         assertEquals(0, count.get());
         assertEquals("capture=invalidated", AncsBluetoothCaptureV2.collect(reader,
-                () -> count.get() == 0, PEER, 133, 678, RECEIVED - 30017, RECEIVED));
+                () -> count.get() == 0, CONNECTION, PEER, 133, 678, RECEIVED - 30017, RECEIVED));
         assertEquals(1, count.get());
     }
 
     @Test public void noQueueOrConcurrentReaderDuringBurst() {
         AncsBluetoothCaptureV2.Gate gate = new AncsBluetoothCaptureV2.Gate();
-        assertEquals("scheduled", gate.acquire(1000));
-        for (int i = 0; i < 1000; i++) assertEquals("busy", gate.acquire(1001 + i));
-        gate.done();
-        assertEquals("cooldown", gate.acquire(15999));
-        assertEquals("scheduled", gate.acquire(16000));
+        AncsBluetoothCaptureV2.Samples owner = new AncsBluetoothCaptureV2.Samples();
+        assertEquals("scheduled", gate.acquire(CONNECTION, owner, 1000));
+        for (int i = 0; i < 1000; i++) assertEquals("busy", gate.acquire(CONNECTION, owner, 1001 + i));
+        gate.done(CONNECTION);
+        assertEquals("cooldown", gate.acquire(CONNECTION, owner, 15999));
+        assertEquals("scheduled", gate.acquire(CONNECTION, owner, 16000));
+    }
+
+    @Test public void silentAndDescriptorNeverConsumeConnectionBudget() {
+        AncsBluetoothCaptureV2.Gate gate = new AncsBluetoothCaptureV2.Gate();
+        AncsBluetoothCaptureV2.Samples owner = new AncsBluetoothCaptureV2.Samples();
+        // Field 3.8.8: a silent registration check and a descriptor error 8,987 ms apart.
+        // Assume the first read has still not completed when both other events arrive.
+        assertEquals("scheduled", gate.acquire(SILENT, owner, 272983));
+        assertEquals("scheduled", gate.acquire(DESCRIPTOR, owner, 281970));
+        assertEquals("scheduled", gate.acquire(CONNECTION, owner, 281971));
+        gate.done(DESCRIPTOR);
+        gate.done(SILENT);
+        assertEquals("busy", gate.acquire(CONNECTION, owner, 281972));
+        gate.done(CONNECTION);
+        assertEquals("cooldown", gate.acquire(CONNECTION, owner, 296970));
+        assertEquals("scheduled", gate.acquire(CONNECTION, owner, 296971));
+    }
+
+    @Test public void repeatedReassertionsDoNotRenewOwnerSamples() {
+        AncsBluetoothCaptureV2.Gate gate = new AncsBluetoothCaptureV2.Gate();
+        AncsBluetoothCaptureV2.Samples owner = new AncsBluetoothCaptureV2.Samples();
+        AncsBluetoothCaptureV2.Samples next = new AncsBluetoothCaptureV2.Samples();
+        assertEquals("scheduled", gate.acquire(SILENT, owner, 3000));
+        assertEquals("scheduled", gate.acquire(DESCRIPTOR, owner, 4000));
+        assertEquals("busy", gate.acquire(DESCRIPTOR, next, 4100));
+        gate.done(SILENT);
+        gate.done(DESCRIPTOR);
+        assertEquals("cooldown", gate.acquire(SILENT, next, 62999));
+        assertEquals("already_sampled", gate.acquire(SILENT, owner, 63000));
+        assertEquals("scheduled", gate.acquire(SILENT, next, 63000));
+        assertEquals("cooldown", gate.acquire(DESCRIPTOR, next, 63999));
+        assertEquals("already_sampled", gate.acquire(DESCRIPTOR, owner, 64000));
+        assertEquals("scheduled", gate.acquire(DESCRIPTOR, next, 64000));
+        assertEquals("scheduled", gate.acquire(CONNECTION, next, 64000));
+    }
+
+    @Test public void descriptorStatusIsNotConnectionEvidence() {
+        String result = AncsBluetoothCaptureV2.collect((command, sink, timeout) -> {
+            assertFalse(command.contains(PEER));
+            assertFalse(command.contains(" su "));
+            if (command.contains("logcat")) {
+                assertTrue(timeout <= 1500);
+                reply(command, sink, LOG.replace("status=133", "status=14") + PRIVATE, true);
+            } else {
+                assertTrue(timeout <= 3000);
+                assertTrue(command.contains("dumpsys -t 2 bluetooth_manager"));
+                reply(command, sink, PRIVATE + "\n" + AncsHciSummaryV2Test.CANCEL, true);
+            }
+        }, () -> true, DESCRIPTOR, PEER, 14, 678, RECEIVED - 30017, RECEIVED);
+        assertTrue(result, result.contains("client_if=not_applicable"));
+        assertTrue(result, result.contains("peer_callbacks=1, peer_last_status=14, peer_last_age_ms=5"));
+        assertTrue(result, result.contains("native=unassigned"));
+        assertTrue(result, result.contains("hci=context, hci_last_step=DONE"));
+        assertFalse(result.contains("hci=cancel_sequence"));
+        assertFalse(result.contains("native=client_near"));
+        assertFalse(result.contains(PEER));
+        assertFalse(result.contains(PRIVATE));
+        assertTrue(result.length() < 1024);
+    }
+
+    @Test public void silentCheckExcludesFutureCompletionAndUnrelatedClients() {
+        String result = AncsBluetoothCaptureV2.collect((command, sink, timeout) -> {
+            String early = LOG.replace("1797095344", "1797095316");
+            reply(command, sink, command.contains("logcat")
+                    ? LOG + early.replace("678", "123") + early.replace(PEER, "02:00:00:00:00:02")
+                            + early.replace("1797095316", "1797095313")
+                    : AncsHciSummaryV2Test.CANCEL, true);
+        }, () -> true, SILENT, PEER, -1, 678, RECEIVED - 30017, RECEIVED - 27017);
+        assertTrue(result, result.contains("peer_callbacks=0"));
+        assertTrue(result, result.contains("hci=context, hci_last_step=ACCEPTED"));
+        assertTrue(result, result.contains("hci_create_age_ms=3000"));
+        assertFalse(result.contains("hci_complete="));
+        assertFalse(result.contains("hci_cancel"));
+        assertFalse(result.contains(PEER));
     }
 
     @Test public void flagsAndNamesAreCallbackSpecific() {
@@ -124,6 +200,10 @@ public final class AncsBluetoothCaptureV2Test {
         assertTrue(AncsBluetoothErrorV2.describe(Event.CONNECTION, 8, 0).contains("GATT_CONN_TIMEOUT"));
         assertTrue(AncsBluetoothErrorV2.describe(Event.DESCRIPTOR, 8, 0).contains("ATT_INSUFFICIENT_AUTHORIZATION"));
         assertTrue(AncsBluetoothErrorV2.describe(Event.READ, 12, 0).contains("ENCRYPTION_KEY_SIZE"));
+        String descriptor = AncsBluetoothErrorV2.describe(Event.DESCRIPTOR, 14, 0);
+        assertTrue(descriptor.contains("status=14, status_hex=0xe, status_name=ATT_UNLIKELY_ERROR"));
+        assertTrue(descriptor.contains("cause=unknown"));
+        assertTrue(AncsBluetoothErrorV2.describe(Event.CONNECTION, 14, 0).contains("status_name=unknown"));
         assertTrue(AncsBluetoothErrorV2.describe(Event.SERVICES, 8, 0).contains("status_name=unknown"));
         assertTrue(AncsBluetoothErrorV2.describe(Event.MTU, 42, 23).contains("mtu=23"));
         String error = AncsBluetoothErrorV2.describe(Event.CONNECTION, 133, 0);

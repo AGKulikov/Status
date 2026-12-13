@@ -40,7 +40,8 @@ public final class AndroidCentralRoute {
     public static final long REGISTERED_ERROR_RECOVERY_MS = 5_000L;
     public static final int MAX_ATTEMPTS_PER_EPOCH = 6;
     private static final long[] SAME_OWNER_REASSERT_MS = {30_000L, 60_000L, 120_000L};
-    private static final long[] REGISTERED_ERROR_REASSERT_MS = {1_000L, 3_000L};
+    static final long FIRST_REGISTERED_REASSERT_MS = 1_000L;
+    private static final long[] REGISTERED_ERROR_REASSERT_MS = {FIRST_REGISTERED_REASSERT_MS, 3_000L};
     /** Present ANCS with a transient CCCD failure needs no Service Changed indication. */
     private static final long[] ANCS_SUBSCRIPTION_RETRY_MS = {1_000L, 3_000L, 10_000L, 30_000L, 60_000L};
     /** Two fast reassertions plus one stack-recovery window, then retire the proven wrapper. */

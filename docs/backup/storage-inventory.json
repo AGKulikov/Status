@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "027a8b00ab912ede2dec3279f75c92a1e68435425c4acffe44c532129a29f75b",
+      "sha256": "b6f54cced25de3f45cc1ccf6392364c3fda1f5ad9de414f3b2e3d786a3861d8d",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "2e7cc149f0d9357262a909f0cf75e77d4dec4cb7ff41aa60c7e0b9fe7eb83859",
+      "sha256": "f7f60c96f2e335f50983877e344a6e1af3af1b266934c0bf235f0d6ce7ac8e31",
       "access_kinds": [
         "keystore"
       ]

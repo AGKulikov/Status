@@ -33,12 +33,14 @@ final class AncsStackEvidenceV2 {
 
     private final long callbackWallMs;
     private final long windowMs;
+    private final long contextMs;
 
     AncsStackEvidenceV2(long firstWallMs, long callbackWallMs) {
         this.callbackWallMs = callbackWallMs;
         // A fast failure must not borrow a previous registration's last message.
-        windowMs = firstWallMs <= 0L || firstWallMs > callbackWallMs ? -1L
-                : Math.min(WINDOW_MS, callbackWallMs - firstWallMs);
+        contextMs = firstWallMs <= 0L || firstWallMs > callbackWallMs ? -1L
+                : Math.min(40_000L, callbackWallMs - firstWallMs);
+        windowMs = Math.min(WINDOW_MS, contextMs);
     }
 
     private static long age(Matcher line, long callbackWallMs) {
@@ -64,6 +66,29 @@ final class AncsStackEvidenceV2 {
             found = id;
         }
         return found;
+    }
+
+    /** Nearby process/peer context only. A registration or GATT wrapper cannot be inferred. */
+    String peerContext(String text, int pid, String peer) {
+        if (text == null || text.length() > MAX_CHARS || contextMs < 0 || pid <= 0
+                || peer == null || !PEER.matcher(peer).matches()) return "peer_context=unavailable";
+        long nearest = Long.MAX_VALUE;
+        int count = 0, last = -1;
+        Matcher line = LOG.matcher(text);
+        while (line.find()) {
+            if (!"BluetoothGatt".equals(line.group(4)) || Integer.parseInt(line.group(3)) != pid) continue;
+            long delta = age(line, callbackWallMs);
+            if (delta < 0 || delta > contextMs) continue;
+            Matcher client = CLIENT.matcher(line.group(5).trim());
+            if (!client.matches() || !peer.equalsIgnoreCase(client.group(3))) continue;
+            count++;
+            if (delta < nearest) {
+                nearest = delta;
+                last = Integer.parseInt(client.group(1));
+            } else if (delta == nearest) last = -1;
+        }
+        return "peer_callbacks=" + count + (count == 0 ? "" : last < 0 ? ", peer_latest=ambiguous"
+                : ", peer_last_status=" + last + ", peer_last_age_ms=" + nearest);
     }
 
     String logcat(String text, int clientIf) {

@@ -111,7 +111,7 @@ final class LaneGuidanceMapLayer {
         expiryPosted = false;
         main.removeCallbacks(expireTurn);
         turnSample = null;
-        turnPlacemark.clear(turnCollection, placementCoordinator);
+        turnPlacemark.clear(turnCollection, placementCoordinator, "detached");
         clearVisual();
         collection = null;
         turnCollection = null;
@@ -137,10 +137,13 @@ final class LaneGuidanceMapLayer {
         zIndex = nextZ;
         if (presentationChanged) {
             // A delayed callback from the previous theme or scale cannot authorize a handoff.
-            turnPlacemark.clear(turnCollection, placementCoordinator);
+            turnPlacemark.clear(turnCollection, placementCoordinator, "profile_changed");
             turnPlacemark.setFactory(factoryTurns, nightMode);
             iconStyle = null;
             renderedFingerprint = Long.MIN_VALUE;
+        } else if (enabledChanged && !turnPlacemark.displayedEnabled(enabled, showRouteTurns)) {
+            // While a replacement loads, its predecessor can belong to the other layer.
+            turnPlacemark.clear(turnCollection, placementCoordinator, "layer_disabled");
         }
         if (!enabled) {
             main.removeCallbacks(expire);
@@ -240,11 +243,12 @@ final class LaneGuidanceMapLayer {
     private void reportTurn(String reason) {
         String state = reason + "; presentation=" + turnPlacemark.presentation()
                 + "; placement=" + turnPlacemark.placementReason()
-                + "; replacement_ready=" + hasManeuverReplacement();
+                + "; replacement_ready=" + hasManeuverReplacement()
+                + turnPlacemark.transitionState(turnSample);
         if (state.equals(lastTurnState)) return;
         lastTurnState = state;
         NavigationBridgeClient.reportDiagnostic("turn-target " + placementCoordinator.diagnosticContext()
-                + "; " + state);
+                + "; " + state + turnPlacemark.progress(turnSample));
     }
 
     private void scheduleExpiryIfNeeded() {
@@ -320,7 +324,7 @@ final class LaneGuidanceMapLayer {
                 turnVisible = true;
             } catch (Exception | LinkageError failure) {
                 Log.w(TAG, "Cannot draw the verified primary maneuver at its route point", failure);
-                turnPlacemark.clear(turnCollection, placementCoordinator);
+                turnPlacemark.clear(turnCollection, placementCoordinator, "draw_failed");
                 reportTurn("draw_failed=" + failure.getClass().getSimpleName()
                         + "; cause=" + (failure.getCause() == null ? "none"
                                 : failure.getCause().getClass().getSimpleName()));

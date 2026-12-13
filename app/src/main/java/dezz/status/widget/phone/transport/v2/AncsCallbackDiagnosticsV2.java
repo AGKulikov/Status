@@ -67,6 +67,8 @@ public final class AncsCallbackDiagnosticsV2 {
         // handling; ordinary route/CCCD/read callbacks retain their complete bounded burst.
         int limit = event == Event.CHANGED || event == Event.WRITE ? 1 : BURST_LIMIT;
         if (status != 0) limit = BURST_LIMIT;
+        // Reserve the last receipt for a failure even after a burst of successful callbacks.
+        else if (event == Event.DESCRIPTOR || event == Event.CONNECTION) limit = BURST_LIMIT - 1;
         boolean emit = c.emitted < limit;
         long suppressed = c.suppressed;
         if (emit) { c.emitted++; c.suppressed = 0L; }

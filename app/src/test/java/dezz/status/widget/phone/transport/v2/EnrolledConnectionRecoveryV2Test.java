@@ -35,6 +35,35 @@ public final class EnrolledConnectionRecoveryV2Test {
         recovery.failed(phone, owner(id), 40_000L * id, true);
     }
 
+    @Test public void earlyCheckIsOncePerConfirmedReplacementAndDoesNotSpend133Recovery() {
+        for (boolean earlyBroadcast : new boolean[]{true, false}) {
+            start(earlyBroadcast);
+            if (!earlyBroadcast) broadcast.set(true);
+            assertFalse(recovery.takeInitialReplacementCheck(new BleRouteEpoch(1, 2)));
+            assertTrue(recovery.takeInitialReplacementCheck(epoch));
+            assertFalse(recovery.takeInitialReplacementCheck(epoch));
+            assertFalse(broadcast.get());
+            slow(1);
+            slow(2);
+            assertTrue(recovery.consumeShortReplacementScan(epoch));
+            assertTrue(recovery.takeSingleCallProbe(phone, owner(3), 110_000));
+            recovery.clearFor(epoch);
+            assertFalse(recovery.takeInitialReplacementCheck(epoch));
+        }
+    }
+
+    @Test public void ordinaryBootDoesNotPromoteReconnectEvenWhenBroadcastArrivesLater() {
+        start(false);
+        assertFalse(recovery.takeInitialReplacementCheck(epoch));
+        broadcast.set(true);
+        assertFalse(recovery.takeInitialReplacementCheck(epoch));
+        slow(1);
+        slow(2);
+        assertTrue(recovery.consumeShortReplacementScan(epoch));
+        recovery.activate(new BleRouteEpoch(2, 1), ENROLLED, () -> true);
+        assertFalse(recovery.takeInitialReplacementCheck(new BleRouteEpoch(2, 1)));
+    }
+
     @Test public void onlySecondAndThirdDistinctSlowOwnersShortenEnrolledPresence() {
         start(true);
         slow(1);

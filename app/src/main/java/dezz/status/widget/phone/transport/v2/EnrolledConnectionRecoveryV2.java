@@ -19,6 +19,7 @@ public final class EnrolledConnectionRecoveryV2 {
 
     // Ordinary 133 history may span adapter epochs. The replacement allowance never does.
     private boolean afterReplacement;
+    private boolean initialCheckUsed;
     private int replacementSlowOwners;
     private boolean shortScanPending;
     private BooleanSupplier lateReplacement;
@@ -42,9 +43,22 @@ public final class EnrolledConnectionRecoveryV2 {
 
     private void resetReplacement() {
         afterReplacement = false;
+        initialCheckUsed = false;
         replacementSlowOwners = 0;
         shortScanPending = false;
         lateReplacement = null;
+    }
+
+    /** One initial direct call, independent of the later slow-133 scan allowance. */
+    public boolean takeInitialReplacementCheck(BleRouteEpoch epoch) {
+        if (!epoch.equals(activeEpoch) || failedOwner != null || initialCheckUsed) return false;
+        initialCheckUsed = true;
+        // The broadcast may race startup. If still absent, leave it for the 133 policy.
+        if (lateReplacement != null && lateReplacement.getAsBoolean()) {
+            afterReplacement = true;
+            lateReplacement = null;
+        }
+        return afterReplacement;
     }
 
     private void observeReplacementFailure(boolean recent, boolean slow) {

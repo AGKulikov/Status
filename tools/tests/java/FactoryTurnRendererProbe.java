@@ -70,7 +70,7 @@ public class FactoryTurnRendererProbe {
         DefaultBalloonImageProvider oracle = new DefaultBalloonImageProvider(context);
         MapOverlayPlacementCoordinator coordinator = new MapOverlayPlacementCoordinator();
         coordinator.attach(null, 1920, 720);
-        int rendered = 0, same = 0, customized = 0;
+        int rendered = 0, same = 0, customized = 0, extensions = 0;
         for (boolean custom : new boolean[]{false, true}) {
             NavigationMapProfile profile = new NavigationMapProfile();
             if (custom) {
@@ -88,6 +88,9 @@ public class FactoryTurnRendererProbe {
                     var shapes = renderer.prepare(source, lanes, night, style, scale, coordinator);
                     assertSame(shapes, renderer.prepare(source, lanes, night, style, scale, coordinator));
                     assertEquals(8, shapes.size());
+                    var extended = renderer.prepareExtended(coordinator);
+                    assertSame(extended, renderer.prepareExtended(coordinator));
+                    assertEquals(8, extended.size());
                     for (var shape : shapes) {
                         Bitmap image = renderer.render(shape);
                         assertEquals(shape.width, image.getWidth());
@@ -115,6 +118,25 @@ public class FactoryTurnRendererProbe {
                             if (image.sameAs(other)) same++;
                             other.recycle();
                         }
+                        var longer = extended.get(shapes.indexOf(shape));
+                        assertEquals(shape.legName, longer.legName);
+                        assertEquals(0, shape.variant);
+                        assertEquals(1, longer.variant);
+                        assertEquals(shape.anchorX, longer.anchorX, 0f);
+                        assertEquals(shape.anchorY, longer.anchorY, 0f);
+                        // Native textures truncate scaled bounds to whole pixels.
+                        assertEquals(shape.collisionBody.width(), longer.collisionBody.width(), 1f);
+                        assertEquals(shape.collisionBody.height(), longer.collisionBody.height(), 1f);
+                        Bitmap alternative = renderer.render(longer);
+                        if (shape.legName.endsWith("_CENTER")) {
+                            assertTrue(longer.width + longer.height > shape.width + shape.height);
+                            assertEquals(longer.width, alternative.getWidth());
+                            assertEquals(longer.height, alternative.getHeight());
+                            extensions++;
+                        } else {
+                            assertTrue(image.sameAs(alternative));
+                        }
+                        alternative.recycle();
                         image.recycle();
                         rendered++;
                     }
@@ -122,6 +144,7 @@ public class FactoryTurnRendererProbe {
             }
         }
         System.out.println("FactoryTurnRenderer rendered=" + rendered + " sameAs=" + same + " customized=" + customized);
+        assertEquals(96, extensions);
         assertEquals(192, rendered);
         assertEquals(96, same);
         assertEquals(96, customized);

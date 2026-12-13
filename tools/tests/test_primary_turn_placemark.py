@@ -9,8 +9,9 @@ SOURCE = (Path(__file__).resolve().parents[2] / "navigator-mod/src/main/java/ru/
 
 
 class TestPrimaryTurnPlacemark(unittest.TestCase):
-    def test_exact_texture_position_and_lane_replacement(self):
-        fixtures = {
+    @staticmethod
+    def recording_sources():
+        return {
             "android.graphics.Bitmap": """public class Bitmap {
               int w=180,h=90; public Bitmap(){} public Bitmap(int w,int h){this.w=w;this.h=h;}
               public boolean isRecycled(){return false;}
@@ -51,7 +52,11 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                 static final class Pin extends MapObject {
                   Point point; ImageProvider image; IconStyle style; boolean visible; Callback loaded;
                   static boolean immediate=true;
-                  public void setVisible(boolean v){visible=v;}
+                  static Pin expectedReplacement;
+                  public void setVisible(boolean v){
+                    if(visible && !v && expectedReplacement!=null)check(expectedReplacement.visible);
+                    visible=v;
+                  }
                   public void setGeometry(Point p){point=p;}
                   public void setIcon(ImageProvider p,IconStyle s,Callback c){image=p;style=s;loaded=c;if(immediate)c.onTaskFinished();}
                 }
@@ -240,6 +245,86 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                   frame(p,map,c,meter,125,style);check(pendingBefore.visible);
                   p.clear(map,c);
                   nativeTurns(map,window,c,p,style);
+                  nativeStructureSwap(map,c,p,style);
+                }
+                static PrimaryTurnSample update(PrimaryTurnSample prior,int meters,long now,
+                                                boolean lanes,long structure){
+                  PrimaryTurnSample s=nativeInput(prior,meters,now);
+                  s.texture.combined=lanes;s.texture.associationRevision=structure;
+                  return s;
+                }
+                static void nativeStructureSwap(RecordingMap map,MapOverlayPlacementCoordinator c,
+                                                PrimaryTurnPlacemark p,LaneGuidanceAppearance style)throws Exception {
+                  p.clear(map,c);Pin.immediate=false;
+                  c.updateNavigationState(true,true,2,0,55.045,37,32);
+                  // Changes before first entry neither bypass nor restart the 400ms gate.
+                  PrimaryTurnSample s=update(null,180,10000,true,1);frame(p,map,c,s,100,style);
+                  s=update(s,179,10399,false,2);p.withdrawInvalid(map,s,c);frame(p,map,c,s,100,style);
+                  check(map.pins.isEmpty() && p.nextEvidenceExpiryElapsedMs()==10400);
+                  android.os.SystemClock.now=10400;frame(p,map,c,s,100,style);Pin old=map.pin;
+                  old.loaded.onTaskFinished();frame(p,map,c,s,100,style);check(old.visible);
+
+                  // Replay the 596ms interval observed on the cluster with successive metre updates.
+                  s=update(s,176,10600,true,3);p.withdrawInvalid(map,s,c);frame(p,map,c,s,100,style);
+                  Pin lanes=map.pin;
+                  check(lanes!=old && old.visible && !lanes.visible && primaryBounds(c).size()==2);
+                  check(p.transitionState(s).contains("structure_pending=true") && p.replacesCard(s,c));
+                  check(!p.displayedEnabled(true,false) && p.displayedEnabled(false,true));
+                  for(int i=1;i<=5;i++){
+                    s=update(s,176-i,10600+i*100,true,3);p.withdrawInvalid(map,s,c);frame(p,map,c,s,100,style);
+                    check(map.pin==lanes && old.visible && !lanes.visible && p.replacesCard(s,c));
+                  }
+                  android.os.SystemClock.now=11196;lanes.loaded.onTaskFinished();
+                  check(old.visible && !lanes.visible);
+                  Pin.expectedReplacement=lanes;frame(p,map,c,s,100,style);Pin.expectedReplacement=null;
+                  check(!old.visible && lanes.visible && p.replacesCard(s,c) && p.replaces(new NavigatorStatePublisher.LaneGuidanceFrame()));
+                  check(p.progress(s).contains("last_upload_ms=596") && !p.displayedEnabled(false,true));
+                  check(!p.transitionState(s).contains("structure_pending=true"));
+
+                  // A new caption supersedes an uncommitted metre callback, even in the same lane mode.
+                  Pin meter=map.pin;check(meter!=lanes && !meter.visible);
+                  s=update(s,168,11200,true,4);p.withdrawInvalid(map,s,c);
+                  meter.loaded.onTaskFinished();frame(p,map,c,s,100,style);Pin caption=map.pin;
+                  check(lanes.visible && !meter.visible && !caption.visible && caption!=meter && map.pins.size()==2);
+                  // And a change back to a plain sign invalidates an already completed hidden upload.
+                  caption.loaded.onTaskFinished();s=update(s,165,11300,false,5);
+                  frame(p,map,c,s,100,style);Pin plain=map.pin;
+                  check(lanes.visible && !caption.visible && !plain.visible && caption!=plain);
+                  plain.loaded.onTaskFinished();Pin.expectedReplacement=plain;
+                  frame(p,map,c,s,100,style);Pin.expectedReplacement=null;
+                  check(plain.visible && !lanes.visible && map.pins.size()==1);
+
+                  // A newer structure cannot extend the displayed image's own 1.5s budget.
+                  s=update(s,160,11900,true,6);frame(p,map,c,s,100,style);Pin slow=map.pin;
+                  s=update(s,158,12799,true,6);p.withdrawInvalid(map,s,c);frame(p,map,c,s,100,style);
+                  check(plain.visible && !slow.visible && p.nextEvidenceExpiryElapsedMs()==12800);
+                  android.os.SystemClock.now=12800;p.withdrawInvalid(map,s,c);
+                  check(!plain.visible && !slow.visible && !p.replacesCard(s,c));
+                  check(p.transitionState(s).contains("last_withdrawal=image_expired"));
+                  slow.loaded.onTaskFinished();s.routeEpoch++;p.withdrawInvalid(map,s,c);
+                  check(!slow.visible && map.pins.isEmpty() && primaryBounds(c).isEmpty());
+
+                  // A conflict during a structural update cancels both images immediately.
+                  s=update(null,150,13000,false,7);frame(p,map,c,s,100,style);
+                  s=update(s,149,13400,false,7);frame(p,map,c,s,100,style);old=map.pin;
+                  old.loaded.onTaskFinished();frame(p,map,c,s,100,style);check(old.visible);
+                  s=update(s,148,13450,true,8);frame(p,map,c,s,100,style);lanes=map.pin;
+                  c.setProtectedAreas(null,new float[]{0,0,728,190});frame(p,map,c,s,100,style);
+                  lanes.loaded.onTaskFinished();
+                  check(!old.visible && !lanes.visible && map.pins.isEmpty() && primaryBounds(c).isEmpty());
+                  check(p.transitionState(s).contains("last_withdrawal=no_room"));
+                  c.setProtectedAreas(null,null);p.clear(map,c);
+
+                  // Inside 20 m a continuous change is allowed. A stale image cannot sponsor reentry.
+                  s=update(null,35,14000,false,9);frame(p,map,c,s,100,style);
+                  s=update(s,22,14400,false,9);frame(p,map,c,s,100,style);old=map.pin;
+                  old.loaded.onTaskFinished();frame(p,map,c,s,100,style);
+                  s=update(s,19,14500,true,10);frame(p,map,c,s,100,style);lanes=map.pin;
+                  check(old.visible && !lanes.visible && old!=lanes);
+                  s=update(s,15,15500,true,10);frame(p,map,c,s,100,style);
+                  android.os.SystemClock.now=15900;lanes.loaded.onTaskFinished();
+                  p.withdrawInvalid(map,s,c);frame(p,map,c,s,100,style);
+                  check(!lanes.visible && !old.visible && map.pins.isEmpty() && p.placementReason().equals("late_entry"));
                 }
                 static void nativeTurns(RecordingMap map,Window window,MapOverlayPlacementCoordinator c,
                                         PrimaryTurnPlacemark p,LaneGuidanceAppearance style)throws Exception {
@@ -311,6 +396,7 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
               }
               class StockTurnTextures {
                 static class Texture {
+                  long associationRevision;
                   Object source=new Object(),provider;CombinedLaneArtwork artwork; Bitmap bitmap=new Bitmap(); boolean combined=true;float anchorX=.15f,anchorY=.85f;
                 }
               }
@@ -318,12 +404,15 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
               class FactoryTurnRenderer {
                 int renders;Bitmap last;
                 void reset(){}
+                java.util.List<MapOverlayPlacementCoordinator.Footprint> prepareExtended(MapOverlayPlacementCoordinator c){
+                  return java.util.Collections.emptyList();
+                }
                 java.util.List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
                            boolean lanes,boolean night,LaneGuidanceAppearance style,int scale,
                            MapOverlayPlacementCoordinator c){
                   java.util.List<MapOverlayPlacementCoordinator.Footprint> result=new java.util.ArrayList<>();
                   for(String side:MapOverlayPlacementCoordinator.placementLegNames()){
-                    TurnBalloonLayout l=new TurnBalloonLayout(100,40,12,side);
+                    TurnBalloonLayout l=new TurnBalloonLayout(lanes?132:100,lanes?48:40,12,side);
                     result.add(new MapOverlayPlacementCoordinator.Footprint(side,l.width,l.height,
                         l.anchorX(),l.anchorY(),new android.graphics.RectF(l.left,l.top,l.right,l.bottom)));
                   }
@@ -348,6 +437,9 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
               }
             """,
         }
+
+    def test_exact_texture_position_and_lane_replacement(self):
+        fixtures = self.recording_sources()
         with tempfile.TemporaryDirectory() as working:
             root = Path(working)
             paths = []
