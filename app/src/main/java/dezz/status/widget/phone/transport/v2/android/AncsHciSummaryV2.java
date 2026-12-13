@@ -26,6 +26,11 @@ final class AncsHciSummaryV2 {
     private AncsHciSummaryV2() {}
 
     static String summarize(String dump, String peer, long firstRequestWallMs, long callbackWallMs) {
+        return summarize(dump, peer, firstRequestWallMs, callbackWallMs, false);
+    }
+
+    static String summarize(String dump, String peer, long firstRequestWallMs, long callbackWallMs,
+                            boolean contextOnly) {
         if (dump == null || peer == null || !PEER.matcher(peer).matches()
                 || "00:00:00:00:00:00".equals(peer) || "FF:FF:FF:FF:FF:FF".equalsIgnoreCase(peer)
                 || firstRequestWallMs <= 0 || callbackWallMs < firstRequestWallMs) {
@@ -56,7 +61,7 @@ final class AncsHciSummaryV2 {
             long firstUs = firstTimestamp(records, lastUs);
             if (firstUs <= 0) return "hci=invalid";
             long target = Long.parseLong(peer.replace(":", ""), 16);
-            return match(records, firstUs, target, firstRequestWallMs, callbackWallMs);
+            return match(records, firstUs, target, firstRequestWallMs, callbackWallMs, contextOnly);
         } catch (RuntimeException | DataFormatException malformed) {
             return "hci=invalid";
         }
@@ -124,7 +129,8 @@ final class AncsHciSummaryV2 {
 
     private enum Step { START, COMMAND, ACCEPTED, CANCEL_SENT, CANCEL_ACK, DONE }
 
-    private static String match(ByteBuffer b, long us, long target, long start, long callback) {
+    private static String match(ByteBuffer b, long us, long target, long start, long callback,
+                                boolean contextOnly) {
         if (callback - start > 40_000L) return "hci=stale";
         Step step = Step.START;
         int createOp = 0, status = -1, complete = -1;
@@ -199,6 +205,14 @@ final class AncsHciSummaryV2 {
             }
         }
         if (step == Step.START) return "hci=unmatched";
+        // The last observed step of a peer-matched direct Create at the probe/descriptor time.
+        // Missing later packets do not prove a pending request, cancellation or failure.
+        if (contextOnly) {
+            return "hci=context, hci_last_step=" + step + ", hci_create_age_ms=" + (callback - created)
+                    + (status < 0 ? "" : ", hci_command_status=" + hex(status))
+                    + (complete < 0 ? "" : ", hci_complete=" + hex(complete))
+                    + (cancel < 0 ? "" : ", hci_cancel_after_ms=" + (cancel - created));
+        }
         if (step != Step.DONE) return "hci=incomplete";
         if (callback - terminal > NEAR_MS || (cancel >= 0 && callback - cancel > NEAR_MS)) {
             return "hci=stale";

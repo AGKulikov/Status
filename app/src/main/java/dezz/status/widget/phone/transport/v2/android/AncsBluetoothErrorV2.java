@@ -54,6 +54,7 @@ final class AncsBluetoothErrorV2 {
                 case 5: return "ATT_INSUFFICIENT_AUTHENTICATION";
                 case 8: return "ATT_INSUFFICIENT_AUTHORIZATION";
                 case 12: return "ATT_INSUFFICIENT_ENCRYPTION_KEY_SIZE";
+                case 14: return "ATT_UNLIKELY_ERROR";
                 case 15: return "ATT_INSUFFICIENT_ENCRYPTION";
                 default: return "unknown";
             }

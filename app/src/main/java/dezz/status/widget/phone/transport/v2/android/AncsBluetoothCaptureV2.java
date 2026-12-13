@@ -21,24 +21,42 @@ final class AncsBluetoothCaptureV2 {
 
     private AncsBluetoothCaptureV2() {}
 
-    // No queue of closures holding peer information. One short-lived worker per accepted incident.
-    static final class Gate {
-        private boolean running;
-        private long last = -1L;
-        synchronized String acquire(long now) {
-            if (running) return "busy";
-            if (last >= 0L && now >= last && now - last < TimeUnit.SECONDS.toMillis(15)) {
-                return "cooldown";
-            }
-            last = now;
-            running = true;
-            return "scheduled";
+    enum Trigger {
+        CONNECTION("connection", 15), SILENT("silent_registration_probe", 60), DESCRIPTOR("descriptor", 60);
+        final String label;
+        final long intervalMs;
+        Trigger(String label, int seconds) {
+            this.label = label;
+            intervalMs = TimeUnit.SECONDS.toMillis(seconds);
         }
-        synchronized void done() { running = false; }
     }
 
-    static String request(Context app, String id, long generation, String peer, int status,
-                          long firstCall, long received, long wallAtReceipt, long startOffset) {
+    /** A second attempt on one GATT is not a new owner. Contains no Android references. */
+    static final class Samples {
+        private final boolean[] taken = new boolean[Trigger.values().length];
+    }
+
+    // One reader per trigger. A long silent-probe read must not suppress a descriptor error,
+    // and neither supplemental reader may use a connection slot. Never queue peer information.
+    static final class Gate {
+        private final boolean[] running = new boolean[Trigger.values().length];
+        private final long[] next = new long[Trigger.values().length];
+        synchronized String acquire(Trigger trigger, Samples samples, long now) {
+            int slot = trigger.ordinal();
+            if (samples.taken[slot]) return "already_sampled";
+            if (running[slot]) return "busy";
+            if (now < next[slot]) return "cooldown";
+            next[slot] = now + trigger.intervalMs;
+            running[slot] = true;
+            if (trigger != Trigger.CONNECTION) samples.taken[slot] = true;
+            return "scheduled";
+        }
+        synchronized void done(Trigger trigger) { running[trigger.ordinal()] = false; }
+    }
+
+    static String request(Context app, Trigger trigger, Samples samples, String id, long generation,
+                          String peer, int status, long firstCall, long received, long wallAtReceipt,
+                          long startOffset) {
         if (generation < 0L) return "disabled";
         if (generation != DiagnosticJournal.recordingGeneration()) return "invalidated";
         if (peer == null || peer.isEmpty()) return "no_peer";
@@ -48,7 +66,7 @@ final class AncsBluetoothCaptureV2 {
         }
         long offset = wallAtReceipt - received;
         if (startOffset == 0L || Math.abs(startOffset - offset) > 100L) return "clock_changed";
-        String admission = GATE.acquire(now);
+        String admission = GATE.acquire(trigger, samples, now);
         if (!"scheduled".equals(admission)) return admission;
         try {
             Thread worker = new Thread(() -> {
@@ -56,37 +74,38 @@ final class AncsBluetoothCaptureV2 {
                     BooleanSupplier current = () -> generation == DiagnosticJournal.recordingGeneration()
                             && Math.abs(System.currentTimeMillis() - SystemClock.elapsedRealtime() - offset) <= 100L;
                     if (!current.getAsBoolean()) {
-                        publish(generation, id, received, "capture=clock_changed");
+                        publish(generation, trigger, id, received, "capture=clock_changed");
                         return;
                     }
                     String detail;
                     try (AdbTransport adb = AdbTransport.connectSavedLocal(app)) {
                         detail = "adb_path=" + adb.evidenceSource() + ", "
-                                + collect(adb::execRaw, current, peer, status, Process.myPid(),
+                                + collect(adb::execRaw, current, trigger, peer, status, Process.myPid(),
                                         firstCall + offset, wallAtReceipt);
                     } catch (AdbTransport.EvidenceUnavailable unavailable) {
                         detail = "capture=adb_" + unavailable.reason;
                     } catch (Exception unavailable) {
                         detail = "capture=adb_unavailable";
                     }
-                    publish(generation, id, received, current.getAsBoolean() ? detail : "capture=clock_changed");
+                    publish(generation, trigger, id, received, current.getAsBoolean() ? detail : "capture=clock_changed");
                 } catch (RuntimeException ignored) {
                     // Failure of diagnostics cannot fail the process or post anything to the BLE reducer.
                 } finally {
-                    GATE.done();
+                    GATE.done(trigger);
                 }
             }, "natro-ancs-evidence");
             worker.setDaemon(true);
             worker.start();
             return admission;
         } catch (RuntimeException failure) {
-            GATE.done();
+            GATE.done(trigger);
             return "worker_unavailable";
         }
     }
 
-    private static void publish(long generation, String id, long received, String detail) {
-        DiagnosticJournal.recordBluetoothEvidence(generation, id + ", evidence_delay_ms="
+    private static void publish(long generation, Trigger trigger, String id, long received, String detail) {
+        DiagnosticJournal.recordBluetoothEvidence(generation, id + ", trigger=" + trigger.label
+                + ", evidence_delay_ms="
                 + Math.max(0L, SystemClock.elapsedRealtime() - received) + ", " + detail
                 + ", cause=unknown");
     }
@@ -95,16 +114,22 @@ final class AncsBluetoothCaptureV2 {
         void read(String command, Consumer<byte[]> sink, long timeoutMs) throws Exception;
     }
 
-    static String collect(Reader reader, BooleanSupplier current, String peer, int status,
-                          int pid, long firstWall, long callbackWall) {
+    static String collect(Reader reader, BooleanSupplier current, Trigger trigger, String peer,
+                          int status, int pid, long firstWall, long callbackWall) {
+        boolean contextOnly = trigger != Trigger.CONNECTION;
         if (!current.getAsBoolean()) return "capture=invalidated";
         AncsStackEvidenceV2 evidence = new AncsStackEvidenceV2(firstWall, callbackWall);
         String log;
         try {
-            AdbShellResult.Result lines = read(reader, LOG, 128 * 1024, 2500L);
+            AdbShellResult.Result lines = read(reader, LOG, 128 * 1024, contextOnly ? 1500L : 2500L);
             String problem = problem(lines);
             if (problem != null) {
                 log = "logcat=" + problem;
+            } else if (contextOnly) {
+                // A descriptor status and the absence of a callback are never connection statuses.
+                log = "logcat=read, client_if=not_applicable, "
+                        + evidence.peerContext(lines.output, pid, peer)
+                        + ", " + evidence.logcat(lines.output, -1);
             } else {
                 int client = evidence.clientIf(lines.output, pid, status, peer);
                 log = "logcat=read, client_if=" + (client > 0 ? Integer.toString(client)
@@ -117,7 +142,8 @@ final class AncsBluetoothCaptureV2 {
         }
         if (!current.getAsBoolean()) return "capture=invalidated";
         try {
-            AdbShellResult.Result dump = read(reader, DUMP, 1024 * 1024, 5500L);
+            AdbShellResult.Result dump = read(reader, contextOnly ? "dumpsys -t 2 bluetooth_manager" : DUMP,
+                    1024 * 1024, contextOnly ? 3000L : 5500L);
             String problem = problem(dump);
             if (problem != null) return log + ", dump=" + problem;
             if (dump.output.contains("DUMP TIMEOUT") || dump.output.contains("DUMP FAILED")) {
@@ -125,7 +151,8 @@ final class AncsBluetoothCaptureV2 {
             }
             return log + ", dump=read, "
                     + evidence.connectionEvents(dump.output, peer)
-                    + ", " + AncsHciSummaryV2.summarize(dump.output, peer, firstWall, callbackWall);
+                    + ", " + AncsHciSummaryV2.summarize(dump.output, peer, firstWall,
+                            callbackWall, contextOnly);
         } catch (Exception unavailable) {
             return log + ", dump=read_failed";
         }

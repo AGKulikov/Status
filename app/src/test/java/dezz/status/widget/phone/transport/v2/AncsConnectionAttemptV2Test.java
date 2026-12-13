@@ -49,6 +49,75 @@ public final class AncsConnectionAttemptV2Test {
         assertTrue(attempt.snapshot(23_368).contains("initial_failure_status=-1"));
     }
 
+    @Test public void replacementSilenceKeepsLate388SuccessOnSameWrapper() {
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        long first = 264_963L; // 3.8.8 field sample, elapsedRealtime
+        attempt.started(token(1), first, false);
+        attempt.returned(true, first + 5);
+        attempt.beginReplacementCheck();
+        assertEquals(2_995, attempt.timerDelayMillis(token(1), first + 5, 8_000));
+        assertFalse(attempt.takeReplacementCheck(token(3), first + 3_000));
+        assertFalse(attempt.takeReplacementCheck(token(1), first + 2_999));
+        assertTrue(attempt.takeReplacementCheck(token(1), first + 3_000));
+        assertFalse(attempt.takeReplacementCheck(token(1), first + 3_001));
+        assertFalse(attempt.expired(token(1), first + 3_000, 8_000));
+        assertTrue(attempt.advanceRegisteredRecovery(token(1), first + 3_000, 8_000));
+        // Same wait/dispatch cost as observed. The first retry moves from 9.277 to 4.277 s.
+        attempt.started(token(3), first + 4_277, true);
+        attempt.returned(true, first + 4_278);
+        assertEquals(5_000L, attempt.remainingMillis(token(3), first + 12_277, 8_000));
+        assertEquals(444L, attempt.remainingMillis(token(3), first + 16_833, 8_000));
+        attempt.noteConnectionReceipt();
+        attempt.callback(0, first + 16_830, first + 16_831);
+        assertEquals(1, attempt.reassertCallsFor(token(1)));
+        assertFalse(attempt.callbackPredatesAttempt(first + 16_830));
+    }
+
+    @Test public void queuedReceiptAndMissingRegistrationKeepTheOriginalWindow() {
+        for (int receipt : new int[]{0, 1, 2}) {
+            AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+            attempt.started(token(1), 1_000, false);
+            attempt.returned(true, 1_006);
+            attempt.beginReplacementCheck();
+            if (receipt == 1) attempt.noteConnectionReceipt();
+            assertEquals(receipt != 1, attempt.takeReplacementCheck(token(1), 4_000));
+            if (receipt == 2) {
+                attempt.noteConnectionReceipt();
+                assertFalse(attempt.advanceRegisteredRecovery(token(1), 4_001, 8_000));
+            }
+            assertEquals(receipt != 0, attempt.firstResponseQueued());
+            assertEquals(5_000, attempt.timerDelayMillis(token(1), 4_000, 5_000));
+            assertFalse(attempt.expired(token(1), 8_999, 8_000));
+            assertTrue(attempt.expired(token(1), 9_000, 8_000));
+            attempt.callback(133, 9_000, 9_001);
+            assertFalse(attempt.firstResponseQueued());
+            attempt.started(token(3), 10_000, true);
+            assertTrue(attempt.expired(token(3), 18_000, 8_000));
+        }
+    }
+
+    @Test public void earlyCheckCannotStealTheQuietProbeOrExtendEveryRetry() {
+        AncsConnectionAttemptV2 quiet = new AncsConnectionAttemptV2();
+        quiet.started(token(1), 0, false);
+        quiet.returned(true, 5);
+        quiet.beginSingleCallProbe();
+        quiet.beginReplacementCheck();
+        assertFalse(quiet.takeReplacementCheck(token(1), 3_000));
+        assertEquals(29_000, quiet.remainingMillis(token(1), 3_000, 8_000));
+        AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
+        attempt.started(token(1), 0, false);
+        attempt.returned(true, 5);
+        attempt.beginReplacementCheck();
+        assertTrue(attempt.takeReplacementCheck(token(1), 4_000));
+        assertTrue(attempt.advanceRegisteredRecovery(token(1), 4_000, 8_000));
+        attempt.started(token(3), 5_000, true);
+        attempt.returned(true, 5_001);
+        assertEquals(12_000, attempt.remainingMillis(token(3), 5_000, 8_000));
+        attempt.started(token(5), 20_000, true);
+        attempt.returned(true, 20_001);
+        assertEquals(8_000, attempt.remainingMillis(token(5), 20_000, 8_000));
+    }
+
     @Test public void eachRealReassertGetsItsOwnClockAndExactOperation() {
         AncsConnectionAttemptV2 attempt = new AncsConnectionAttemptV2();
         attempt.started(token(1), 10_000, false);

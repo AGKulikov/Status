@@ -246,9 +246,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         final BleRouteToken ownerToken;
         final BluetoothDevice device;
         SelectedBondIdentityResolverV2.Candidate bondAttribution;
-        BluetoothGatt gatt;
+        volatile BluetoothGatt gatt;
         long connectGattStartedAtMillis;
         long diagnosticClockOffset;
+        final AncsBluetoothCaptureV2.Samples evidenceSamples = new AncsBluetoothCaptureV2.Samples();
         final AncsConnectionAttemptV2 connectionAttempt = new AncsConnectionAttemptV2();
         long disconnectRequestedAtMillis;
         boolean callbackObserved;
@@ -1336,6 +1337,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             candidate.connectionAttempt.beginSingleCallProbe();
             diagnosticDecision("single_call_probe", "two_slow_first_responses",
                     connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
+        } else if (candidate.gatt != null && !autoConnect && enrollmentRecord != null
+                && !enrollmentRecordPending
+                && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                && state.consecutiveFailures == 0
+                && enrolledRecovery.takeInitialReplacementCheck(candidate.ownerToken.epoch)) {
+            candidate.connectionAttempt.beginReplacementCheck();
+            // A gate waiter can acquire its lease after the route timer was already armed.
+            if (routeTimers.containsKey(candidate.ownerToken)) {
+                armRouteTimer(candidate.ownerToken, AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+            }
         }
         reportPlatformDiagnostic(candidate.ownerToken,
                 "connect_gatt returned=" + (candidate.gatt == null ? "null" : "wrapper")
@@ -1363,19 +1374,29 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void reassertSameGatt(BleRouteToken token) {
-        if (!owns(token) || owner.gatt == null || owner.closing) {
+        if (!owns(token) || owner.gatt == null || owner.closing || closed || ingressFrozen
+                || !ProcessGattRegistrationGateV2.owns(owner)) {
             diagnosticDecision("reassert_skipped", "owner_unavailable_or_closing", "requested=" + token);
             return;
         }
         GattOwner exact = owner;
-        exact.connectionAttempt.started(token, SystemClock.elapsedRealtime(), true);
+        if (exact.connectionAttempt.firstResponseQueued()) {
+            diagnosticDecision("reassert_skipped", "first_callback_queued", "requested=" + token);
+            return;
+        }
         try {
-            traceLifecycle("connect_call_started", "kind=reassert");
+            traceLifecycle("connect_call_pending", "kind=reassert, dispatched=false");
         } catch (RuntimeException ignored) {
             diagnosticSinkFailures.incrementAndGet();
         }
+        // A Binder receipt can race the diagnostic sink. Commit the actual attempt only here.
+        if (exact.connectionAttempt.firstResponseQueued()) {
+            diagnosticDecision("reassert_skipped", "first_callback_queued", "requested=" + token);
+            return;
+        }
         boolean accepted = false;
         RuntimeException failure = null;
+        exact.connectionAttempt.started(token, SystemClock.elapsedRealtime(), true);
         try {
             accepted = exact.gatt.connect();
         } catch (RuntimeException error) {
@@ -1413,7 +1434,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                        boolean exception) {
         // Execute after the enclosing transition has installed its effects/deadline. A false
         // return or exception is an actual call outcome, unlike silence during an accepted call.
-        main.post(() -> {
+        // Only a replacement wake issued ahead of the normal schedule waits for its old slot.
+        long delay = exact.connectionAttempt.rejectedWakeDelayMillis(token,
+                SystemClock.elapsedRealtime(), AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+        main.postDelayed(() -> {
             AndroidCentralRoute.State current = state;
             if (closed || ingressFrozen || owner != exact || exact.gatt == null
                     || exact.closing || !exact.registrationProven
@@ -1429,7 +1453,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     connectionTransitionDecision(failed) + ", "
                             + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
             if (failed.accepted) apply(failed);
-        });
+        }, delay);
     }
 
     private void closeGattOwner(BleRouteToken token, String reason) {
@@ -1863,6 +1887,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void armRouteTimer(BleRouteToken token, long delayMillis) {
         cancelRouteTimer(token);
         long armedAt = SystemClock.elapsedRealtime();
+        GattOwner armedOwner = owner;
+        if (armedOwner != null && state != null && state.phase == AndroidCentralRoute.Phase.CONNECTING) {
+            delayMillis = armedOwner.connectionAttempt.timerDelayMillis(token, armedAt, delayMillis);
+        }
         long boundedDelay = Math.max(0L, delayMillis);
         long deadlineAt = armedAt + boundedDelay;
         AndroidCentralRoute.State armedState = state;
@@ -1908,10 +1936,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                             : exact.connectionAttempt.remainingMillis(token, firedAt,
                                     AndroidCentralRoute.CONNECT_TIMEOUT_MS);
                     if (remaining > 0L) {
+                        if (exact.connectionAttempt.takeReplacementCheck(token, firedAt)
+                                && !closed && !ingressFrozen && !current.connectionError133
+                                && !exact.connected && radioEnabled()
+                                && recoverRegisteredSilentGatt(current, token, true)) break;
                         diagnosticDecision("connect_deadline_deferred", "current_connect_in_flight",
                                 "remaining_ms=" + remaining + ", " + connectionRecoverySnapshot(firedAt));
                         // Preserve the original deadline, including the one bounded single-call probe.
-                        armRouteTimer(token, remaining);
+                        armRouteTimer(token, exact.connectionAttempt.remainingMillis(token,
+                                SystemClock.elapsedRealtime(), AndroidCentralRoute.CONNECT_TIMEOUT_MS));
                         break;
                     }
                     if (remaining == 0L && exact.connectionAttempt.probeFailurePending()
@@ -2043,12 +2076,18 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private boolean recoverRegisteredSilentGatt(AndroidCentralRoute.State current,
                                                  BleRouteToken token) {
+        return recoverRegisteredSilentGatt(current, token, false);
+    }
+
+    private boolean recoverRegisteredSilentGatt(AndroidCentralRoute.State current,
+                                                 BleRouteToken token, boolean replacementCheck) {
         GattOwner exact = owner;
-        if (exact == null || exact.gatt == null
+        if (exact == null || exact.gatt == null || exact.closing
                 || !exact.ownerToken.sameOwner(token)
                 || !ProcessGattRegistrationGateV2.owns(exact)) return false;
+        if (replacementCheck && exact.connectionAttempt.firstResponseQueued()) return false;
         if (current.phase == AndroidCentralRoute.Phase.CONNECTING
-                && !currentConnectionAttemptExpired(current, token)) {
+                && !currentConnectionAttemptExpired(current, token) && !replacementCheck) {
             diagnosticDecision("silent_probe_skipped", "current_connect_in_flight",
                     connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
             return false;
@@ -2061,20 +2100,25 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         boolean callbackProof = current.connectionError133 && exact.registrationProven;
         GattRegistrationProbeV2.Result probe = callbackProof ? null : registeredClientIf(exact.gatt);
         Integer clientIf = probe == null ? null : probe.clientIf;
+        if (replacementCheck && exact.connectionAttempt.firstResponseQueued()) return false;
         if (!callbackProof && (clientIf == null || clientIf <= 0)) {
             reportPlatformDiagnostic(token,
                     "silent_registration_probe result="
                             + (clientIf == null ? "unavailable" : "not_registered")
                             + ", reason=" + probe.reason + ", exception=" + probe.exceptionClass
-                            + ", owner=" + token.ownerId + ", phase=" + current.phase);
+                            + ", owner=" + token.ownerId + ", phase=" + current.phase
+                            + silentEvidence(current, exact));
             return false;
         }
+        if (replacementCheck && !exact.connectionAttempt.advanceRegisteredRecovery(token,
+                SystemClock.elapsedRealtime(), AndroidCentralRoute.CONNECT_TIMEOUT_MS)) return false;
         exact.registrationProven = true;
         BleRouteTransition<AndroidCentralRoute.State> retained =
                 AndroidCentralRoute.registeredSilentConnection(current, token,
                         exact.connectionAttempt.reassertCallsFor(token));
         diagnosticDecision("silent_registration_probe", "registered",
                 "registration_proof=" + (callbackProof ? "connection_133_callback" : "positive_client_if")
+                        + silentEvidence(current, exact)
                         + ", " + connectionTransitionDecision(retained)
                         + ", " + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
         if (!retained.accepted) return false;
@@ -3503,10 +3547,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void dispatchCallback(AncsCallbackDiagnosticsV2.Event event, BluetoothGatt gatt,
                                   Object attribute, int status, int length, int argument,
                                   long receivedAt, Runnable body) {
+        final PendingGattOperation descriptorAtReceipt =
+                event == AncsCallbackDiagnosticsV2.Event.DESCRIPTOR && status != 0 ? pendingGatt : null;
         AncsCallbackDiagnosticsV2.Ticket observed = null;
         long recording = -1L, wall = 0L;
         try {
-            if (status != 0 && event == AncsCallbackDiagnosticsV2.Event.CONNECTION) {
+            if (status != 0 && (event == AncsCallbackDiagnosticsV2.Event.CONNECTION
+                    || event == AncsCallbackDiagnosticsV2.Event.DESCRIPTOR)) {
                 recording = DiagnosticJournal.recordingGeneration();
                 wall = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - receivedAt);
             }
@@ -3522,7 +3569,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         // Preserve the original conditional dispatch and exact FIFO/inline behavior.
         dispatchMain(() -> {
             long handledAt = SystemClock.elapsedRealtime();
-            recordCallbackHandling(ticket, gatt, attribute, handledAt, argument, generation, wallAtReceipt);
+            recordCallbackHandling(ticket, gatt, attribute, handledAt, argument, generation, wallAtReceipt,
+                    descriptorAtReceipt);
             long previousCallbackId = diagnosticCallbackId;
             diagnosticCallbackId = ticket == null ? 0L : ticket.id;
             try {
@@ -3541,7 +3589,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void recordCallbackHandling(AncsCallbackDiagnosticsV2.Ticket ticket,
                                         BluetoothGatt gatt, Object attribute, long handledAt,
-                                        int argument, long generation, long wallAtReceipt) {
+                                        int argument, long generation, long wallAtReceipt,
+                                        PendingGattOperation descriptorAtReceipt) {
         if (ticket == null) return;
         try {
             GattOwner exact = owner;
@@ -3575,10 +3624,45 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 recordBluetoothError(ticket, argument, generation, wallAtReceipt, timing.queueDelay,
                         original, exactWrapper && gatt != null ? exact : null, current, pending,
                         pending != null && pending.type == RawOperation.WRITE_CONTROL_POINT
-                                && attribute != null && pending.characteristic == attribute);
+                                && attribute != null && pending.characteristic == attribute,
+                        pending != null && pending == descriptorAtReceipt && attribute != null
+                                && pending.descriptor == attribute && ticket.receivedAt >= pending.startedElapsedMs
+                                && (pending.routeToken == null || pending.routeToken.sameOwner(original)));
             }
         } catch (RuntimeException ignored) {
             diagnosticSinkFailures.incrementAndGet();
+        }
+    }
+
+    private String silentEvidence(AndroidCentralRoute.State current, GattOwner exact) {
+        try {
+            if (closed || ingressFrozen || exact.closing || exact.callbackObserved || exact.connected
+                    || current.phase != AndroidCentralRoute.Phase.CONNECTING || current.connectionError133
+                    || exact.connectionAttempt.firstResponseQueued()) return ", stack=ineligible";
+            long generation = DiagnosticJournal.recordingGeneration();
+            long now = SystemClock.elapsedRealtime();
+            String id = "probe_ms=" + now + ", callback_owner=" + exact.ownerToken;
+            return ", probe_ms=" + now + ", stack=" + requestEvidence(current, exact,
+                    AncsBluetoothCaptureV2.Trigger.SILENT, id, generation, -1, now, System.currentTimeMillis());
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+            return ", stack=observer_failed";
+        }
+    }
+
+    private String requestEvidence(AndroidCentralRoute.State current, GattOwner exact,
+                                   AncsBluetoothCaptureV2.Trigger trigger, String id, long generation,
+                                   int status, long observed, long wall) {
+        try {
+            // Use the existing locator in RAM only. Never query the controller or enumerate peers.
+            String peer = exact.bondAttribution != null ? exact.bondAttribution.observedAddress
+                    : current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                            && enrollmentRecord != null ? enrollmentRecord.leIdentityAddress : null;
+            return AncsBluetoothCaptureV2.request(context, trigger, exact.evidenceSamples, id, generation,
+                    peer, status, exact.connectGattStartedAtMillis, observed, wall, exact.diagnosticClockOffset);
+        } catch (RuntimeException ignored) {
+            diagnosticSinkFailures.incrementAndGet();
+            return "observer_failed";
         }
     }
 
@@ -3587,7 +3671,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                       long generation, long wallAtReceipt, long queueMs,
                                       BleRouteToken original, GattOwner exact,
                                       AndroidCentralRoute.State current, PendingGattOperation pending,
-                                      boolean controlPoint) {
+                                      boolean controlPoint, boolean exactDescriptor) {
         boolean same = exact != null && original != null && exact.ownerToken.sameOwner(original);
         boolean live = same && current != null && original.epoch.equals(current.epoch);
         String scope = AncsBluetoothErrorV2.scope(same, live, live && exact.closing,
@@ -3595,16 +3679,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         String id = "callback_id=" + ticket.id + ", received_ms=" + ticket.receivedAt
                 + ", callback_owner=" + (original == null ? "unknown" : original);
         String capture = "not_connection";
-        if (ticket.event == AncsCallbackDiagnosticsV2.Event.CONNECTION) {
-            capture = "ineligible";
-            if ("current_wrapper".equals(scope)) {
-                // Use the existing locator in RAM only. Never query the controller or enumerate peers.
-                String peer = exact.bondAttribution != null ? exact.bondAttribution.observedAddress
-                        : current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
-                                && enrollmentRecord != null ? enrollmentRecord.leIdentityAddress : null;
-                capture = AncsBluetoothCaptureV2.request(context, id, generation, peer, ticket.status,
-                        exact.connectGattStartedAtMillis, ticket.receivedAt, wallAtReceipt,
-                        exact.diagnosticClockOffset);
+        boolean descriptor = ticket.event == AncsCallbackDiagnosticsV2.Event.DESCRIPTOR;
+        if (ticket.event == AncsCallbackDiagnosticsV2.Event.CONNECTION || descriptor) {
+            if (!"current_wrapper".equals(scope)) capture = "ineligible";
+            else if (descriptor && (!exactDescriptor || !exact.connected)) capture = "stale_operation";
+            else {
+                AncsBluetoothCaptureV2.Trigger trigger = descriptor
+                        ? AncsBluetoothCaptureV2.Trigger.DESCRIPTOR : AncsBluetoothCaptureV2.Trigger.CONNECTION;
+                capture = requestEvidence(current, exact, trigger, id + ", status=" + ticket.status
+                        + (descriptor ? ", operation=" + pending.type : ""), generation,
+                        ticket.status, ticket.receivedAt, wallAtReceipt);
             }
         }
         appendDiagnostic("ancs-bt-error", id + ", "
@@ -3771,6 +3855,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         @Override public void onConnectionStateChange(BluetoothGatt gatt, int status,
                                                        int newState) {
             long receivedAt = SystemClock.elapsedRealtime();
+            // Only signal receipt across threads. All connection decisions stay on the worker.
+            GattOwner exact = owner;
+            if (exact != null && gatt != null && exact.gatt == gatt) {
+                exact.connectionAttempt.noteConnectionReceipt();
+            }
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.CONNECTION, gatt, null,
                     status, -1, newState, receivedAt,
                     () -> handleConnectionState(gatt, status, newState, receivedAt));

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "4bdd7de5202ff85fb6fa5015ca974c3d3ce501c0ab7e5988a2e332d89aeeffab",
+  "ledger_sha256": "e58f7455cfb106e5deeb6a5bce799ba9ef4748eef5c47fdf138f2c77a0d26c61",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5838,9 +5838,19 @@
     {
       "key": "S399",
       "start": 9133,
-      "end": 9137,
+      "end": 9138,
       "level": 2,
       "title": "13.12.2026 — наблюдения на KX11 после обновления 3.8.8",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S400",
+      "start": 9139,
+      "end": 9143,
+      "level": 2,
+      "title": "13.12.2026 — уточнения по результатам проверки 3.8.8, подготовка 3.8.9",
       "parents": [
         "S000"
       ]

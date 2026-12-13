@@ -46,25 +46,29 @@ final class LaneGuidanceAppearance {
     }
 
     void configureFactory(Object factory) throws Exception {
-        configureFactory(factory, "laneColor");
+        configureFactory(factory, "laneColor", false);
     }
 
-    void configureTurnFactory(Object factory) throws Exception {
+    void configureTurnFactory(Object factory, boolean extendCenterLeg) throws Exception {
         // Both maneuver factories use textColor for distance, road, arrow or lane glyphs.
-        configureFactory(factory, "textColor");
+        configureFactory(factory, "textColor", extendCenterLeg);
     }
 
-    private void configureFactory(Object factory, String foregroundField) throws Exception {
+    private void configureFactory(Object factory, String foregroundField, boolean extendCenterLeg) throws Exception {
         setDayNight(factory, "backgroundColor", cardColor);
         setDayNight(factory, foregroundField, signsColor);
-        if (cornerRadius < 0) return;
+        if (cornerRadius < 0 && !extendCenterLeg) return;
         Field field = field(factory, "balloonParams");
         Object params = field.get(factory);
         String[] getters = {"getSizeCornerLeg", "getSizeCornerLegInnerPart",
                 "getWidthCenterLeg", "getHeightCenterLeg", "getLegOffset"};
         Object[] values = new Object[6];
         for (int i = 0; i < getters.length; i++) values[i] = call(params, getters[i], new Class<?>[0]);
-        values[5] = (float) cornerRadius;
+        // A separate factory can move the body farther from a crowded route point.
+        // Leave the native tip, glyph sizes, width, border and corner positions intact.
+        if (extendCenterLeg) values[3] = 2f * ((Number) values[3]).floatValue();
+        values[5] = cornerRadius < 0 ? call(params, "getCornerRadius", new Class<?>[0])
+                : (float) cornerRadius;
         Object copy = params.getClass().getConstructor(float.class, float.class, float.class,
                 float.class, float.class, float.class).newInstance(values);
         field.set(factory, copy);

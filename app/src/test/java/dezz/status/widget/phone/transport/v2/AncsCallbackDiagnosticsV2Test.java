@@ -58,6 +58,24 @@ public final class AncsCallbackDiagnosticsV2Test {
         assertTrue(recorder.handled(stale, 2_601L, false).log);
     }
 
+    @Test public void descriptorAndConnectionFailuresKeepOneReceiptAfterSuccessBurst() {
+        AncsCallbackDiagnosticsV2 recorder = new AncsCallbackDiagnosticsV2();
+        for (AncsCallbackDiagnosticsV2.Event event : new AncsCallbackDiagnosticsV2.Event[] {
+                AncsCallbackDiagnosticsV2.Event.DESCRIPTOR, AncsCallbackDiagnosticsV2.Event.CONNECTION }) {
+            int successes = 0;
+            for (int i = 0; i < 100; i++) {
+                if (recorder.received(event, 100 + i, 0, -1).logReceipt) successes++;
+            }
+            assertEquals(23, successes);
+            int status = event == AncsCallbackDiagnosticsV2.Event.DESCRIPTOR ? 14 : 133;
+            AncsCallbackDiagnosticsV2.Ticket error = recorder.received(event, 300, status, -1);
+            assertTrue(error.logReceipt);
+            assertTrue(recorder.handled(error, 301, true).log);
+            assertEquals(77L, error.receiptSuppressed);
+            assertFalse(recorder.received(event, 302, status, -1).logReceipt);
+        }
+    }
+
     @Test public void repeatedFailureCallbacksHaveHardBurstLimitAndExplicitCounts() {
         AncsCallbackDiagnosticsV2 recorder = new AncsCallbackDiagnosticsV2();
         int receipts = 0;

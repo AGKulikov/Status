@@ -10,6 +10,12 @@ public final class AncsConnectionAttemptV2 {
     // even after same-wrapper retries. These are bounds for one probe, not a platform timeout.
     private static final long SLOW_RESPONSE_MIN_MS = 29_000L;
     private static final long SINGLE_CALL_PROBE_MS = 32_000L;
+    // First direct call after a confirmed update only. Ordinary deadlines stay intact.
+    private static final long REPLACEMENT_CHECK_MS = 3_000L;
+    private boolean replacementCheck;
+    private long replacementCheckedAt = -1L;
+    private long advancedByMs;
+    private volatile boolean connectionReceived;
     private boolean singleCallProbe;
     private boolean probeFailurePending;
     private BleRouteToken token;
@@ -29,6 +35,7 @@ public final class AncsConnectionAttemptV2 {
     public void started(BleRouteToken current, long now, boolean reassert) {
         if (current == null || now < 0L) throw new IllegalArgumentException("attempt identity/time");
         singleCallProbe = false;
+        replacementCheck = false;
         probeFailurePending = false;
         token = current;
         startedAt = now;
@@ -57,6 +64,7 @@ public final class AncsConnectionAttemptV2 {
 
     /** Callback receipt is an observation of the wrapper, never proof of which attempt caused it. */
     public void callback(int status, long receivedAt, long handledAt) {
+        connectionReceived = true;
         callbackCount = increment(callbackCount);
         lastStatus = status;
         lastReceivedAt = receivedAt;
@@ -66,6 +74,57 @@ public final class AncsConnectionAttemptV2 {
     }
 
     public boolean hasStarted() { return startedAt >= 0L; }
+
+    /** Binder receipt can precede worker dispatch. Never infer connection state from this flag. */
+    public void noteConnectionReceipt() { connectionReceived = true; }
+
+    public void beginReplacementCheck() {
+        replacementCheck = !singleCallProbe && attempts == 1 && reassertCalls == 0
+                && !connectionReceived && "accepted".equals(callResult);
+    }
+
+    public long timerDelayMillis(BleRouteToken expected, long now, long requested) {
+        if (!replacementCheck || !startedFor(expected) || now < startedAt) return requested;
+        return Math.min(requested, Math.max(0L, REPLACEMENT_CHECK_MS - (now - startedAt)));
+    }
+
+    /** This earlier observation may not itself expire a live connect or wake it via Classic. */
+    public boolean takeReplacementCheck(BleRouteToken expected, long now) {
+        if (!replacementCheck || !startedFor(expected) || now - startedAt < REPLACEMENT_CHECK_MS) {
+            return false;
+        }
+        replacementCheck = false;
+        if (connectionReceived || singleCallProbe) return false;
+        replacementCheckedAt = now;
+        return true;
+    }
+
+    /** Call only with fresh, positive registration proof; recheck for a racing receipt. */
+    public boolean advanceRegisteredRecovery(BleRouteToken expected, long now, long timeoutMillis) {
+        if (!startedFor(expected) || connectionReceived || singleCallProbe || attempts != 1
+                || replacementCheckedAt < 0L || now < replacementCheckedAt) return false;
+        replacementCheckedAt = -1L;
+        advancedByMs = remainingMillis(expected, now, timeoutMillis);
+        return true;
+    }
+
+    public boolean firstResponseQueued() {
+        return attempts == 1 && connectionReceived && callbackCount == 0;
+    }
+
+    /** A synchronous rejection of an early wake does not cancel the original connectGatt. */
+    public long rejectedWakeDelayMillis(BleRouteToken expected, long now, long timeoutMillis) {
+        if (!startedFor(expected) || now < startedAt) return 0L;
+        return Math.max(0L, firstRetryAdvance(timeoutMillis) - (now - startedAt));
+    }
+
+    private long firstRetryAdvance(long timeoutMillis) {
+        if (advancedByMs <= 0L || attempts != 2 || reassertCalls != 1 || callbackCount != 0) return 0L;
+        // A Classic hint or exact LE presence can end the first scan immediately.
+        // Keep at least the nominal 8 + 1 + 8 s, even then.
+        long firstRetryAt = timeoutMillis + AndroidCentralRoute.FIRST_REGISTERED_REASSERT_MS;
+        return Math.max(advancedByMs, firstRetryAt - (startedAt - firstStartedAt));
+    }
 
     public void beginSingleCallProbe() {
         singleCallProbe = attempts == 1 && reassertCalls == 0 && callbackCount == 0;
@@ -102,6 +161,9 @@ public final class AncsConnectionAttemptV2 {
     public long remainingMillis(BleRouteToken expected, long now, long timeoutMillis) {
         if (!startedFor(expected) || now < startedAt) return -1L;
         long budget = singleCallProbe ? SINGLE_CALL_PROBE_MS : timeoutMillis;
+        // Move the first same-wrapper wake earlier without moving the next one earlier.
+        // KX11 3.8.8 connected 16.833 s after connectGatt. The callback has no attempt ID.
+        budget += firstRetryAdvance(timeoutMillis);
         return Math.max(0L, budget - (now - startedAt));
     }
 
@@ -129,6 +191,7 @@ public final class AncsConnectionAttemptV2 {
                 + ", attempt_age_ms=" + age(now, startedAt)
                 + ", connect_calls=" + attempts + ", reassert_calls=" + reassertCalls
                 + ", call_result=" + callResult + ", connection_callbacks=" + callbackCount
+                + (advancedByMs > 0L ? ", replacement_advanced_ms=" + advancedByMs : "")
                 + (singleCallProbe ? ", single_call_probe=true, probe_failure_pending=" + probeFailurePending : "")
                 + ", initial_failure_status=" + initialFailureStatus + ", last_status=" + lastStatus
                 + ", last_callback_received_age_ms=" + age(now, lastReceivedAt)

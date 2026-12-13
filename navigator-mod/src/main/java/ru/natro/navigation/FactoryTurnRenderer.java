@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.view.View;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
@@ -21,6 +22,8 @@ final class FactoryTurnRenderer {
             "com.yandex.mapkit.styling.automotivenavigation.balloons.";
     private static final Class<?>[] EMPTY = new Class<?>[0];
     private final Context context;
+    private final boolean extendCenterLeg;
+    private FactoryTurnRenderer extended;
     private final HashMap<String, Object> anchors = new HashMap<>();
     private Object factory, texture;
     private boolean combined, night;
@@ -31,7 +34,12 @@ final class FactoryTurnRenderer {
     private List<MapOverlayPlacementCoordinator.Footprint> footprints;
 
     FactoryTurnRenderer(Context context) {
+        this(context, false);
+    }
+
+    private FactoryTurnRenderer(Context context, boolean extendCenterLeg) {
         this.context = context;
+        this.extendCenterLeg = extendCenterLeg;
     }
 
     void reset() {
@@ -39,6 +47,7 @@ final class FactoryTurnRenderer {
         texture = factory = null;
         footprints = null;
         style = null;
+        extended = null;
     }
 
     List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
@@ -56,7 +65,7 @@ final class FactoryTurnRenderer {
                     ? "ManoeuvreWithLaneSignBalloonTextureFactory" : "ManoeuvreBalloonTextureFactory"));
             Class<?> colors = Class.forName("com.yandex.mapkit.styling.automotive.balloons.BalloonColors");
             Object candidate = type.getConstructor(Context.class, colors).newInstance(context, null);
-            style.configureTurnFactory(candidate);
+            style.configureTurnFactory(candidate, extendCenterLeg);
             factory = candidate;
         }
         if (prepared == input && requestedScale == percent && width == windowWidth
@@ -82,6 +91,21 @@ final class FactoryTurnRenderer {
         windowHeight = height;
         prepared = input;
         return footprints;
+    }
+
+    /**
+     * A second, lazy Yandex texture with a longer centre leg. It must own its own
+     * views: creating this texture cannot invalidate the normal one in the same pass.
+     * Always measure all eight anchors, including the four unchanged diagonals.
+     */
+    List<MapOverlayPlacementCoordinator.Footprint> prepareExtended(
+            MapOverlayPlacementCoordinator coordinator) throws Exception {
+        if (extendCenterLeg || prepared == null) return Collections.emptyList();
+        if (extended == null) extended = new FactoryTurnRenderer(context, true);
+        List<MapOverlayPlacementCoordinator.Footprint> result = extended.prepare(
+                prepared, combined, night, style, requestedScale, coordinator);
+        if (extended.scale != scale) return Collections.emptyList();
+        return result;
     }
 
     private List<MapOverlayPlacementCoordinator.Footprint> measure(FactoryTurnArtwork input)
@@ -111,12 +135,16 @@ final class FactoryTurnRenderer {
                 throw new IllegalArgumentException("Malformed native balloon geometry");
             RectF body = new RectF(min.x, min.y, Math.min(max.x, w), Math.min(max.y, h));
             if (body.isEmpty()) throw new IllegalArgumentException("Empty native balloon body");
-            result.add(new MapOverlayPlacementCoordinator.Footprint(side, w, h, tip.x, tip.y, body));
+            result.add(new MapOverlayPlacementCoordinator.Footprint(side, w, h, tip.x, tip.y, body,
+                    extendCenterLeg ? 1 : 0));
         }
         return result;
     }
 
     Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
+        if (!extendCenterLeg && footprint.variant == 1 && extended != null
+                && prepared != null && extended.prepared == prepared && extended.scale == scale)
+            return extended.render(footprint);
         if (prepared == null || !footprints.contains(footprint))
             throw new IllegalStateException("Maneuver texture changed before draw");
         Object anchor = anchors.get(footprint.legName);

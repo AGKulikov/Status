@@ -37,8 +37,9 @@ class NavigatorStatePublisher {
 class StockTurnTextures {
   static class Texture {
     final Object provider,source;
+    final long associationRevision;
     Texture(Object b,Object p,float x,float y,boolean joint,long rev,Object a,Object token,String s,
-          long gen,String id,long now,long command,long content){provider=p;source=token;}
+          long gen,String id,long now,long command,long content){provider=p;source=token;associationRevision=gen;}
   }
 }
 class RouteBalloonFactory {
@@ -127,11 +128,24 @@ public class RouteFactoryReplay {
     check(p.sample.texture.source!=owner,"token reused");
     check(StockManeuverCardState.parse(fresh,7,true).lanes.isEmpty(),"lanes borrowed");
     check(StockManeuverCardState.parse(fresh,7,true).distance.equals("60 м"),"empty label");
+    owner=p.sample.texture.source;
+    long structure=p.sample.texture.associationRevision;
     lane.routeSegmentIndex=6;
     String joint=p.update(c,7,key,"RIGHT",59,"60 м","Вторая",RouteCardDetails.EMPTY,null,new JSONArray(),lane,turn,"",++at);
     check(StockManeuverCardState.parse(joint,7,true).lanes.size()==1,"joint");
+    check(owner==p.sample.texture.source&&p.sample.texture.associationRevision>structure,"lane change");
+    structure=p.sample.texture.associationRevision;
     p.update(c,7,key,"RIGHT",58,"60 м","Вторая",RouteCardDetails.EMPTY,null,new JSONArray(),lane,turn,"",++at);
     check(((FactoryTurnArtwork)p.sample.texture.provider).meters==58,"rounded label changed placement");
+    check(owner==p.sample.texture.source&&p.sample.texture.associationRevision==structure,"metres changed owner");
+    p.update(c,7,key,"RIGHT",57,"55 м","Указатель",RouteCardDetails.EMPTY,null,new JSONArray(),lane,turn,"",++at);
+    check(owner==p.sample.texture.source&&p.sample.texture.associationRevision>structure,"caption change");
+    structure=p.sample.texture.associationRevision;
+    p.update(c,7,key,"RIGHT",56,"55 м","Указатель",RouteCardDetails.EMPTY,null,new JSONArray(),null,turn,"",++at);
+    check(owner==p.sample.texture.source&&p.sample.texture.associationRevision>structure,"lane removal");
+    p.reset();
+    p.update(c,7,key,"RIGHT",55,"55 м","Указатель",RouteCardDetails.EMPTY,null,new JSONArray(),null,turn,"",++at);
+    check(owner!=p.sample.texture.source,"reset reused identity");
     turn.action="LEAVE_ROUNDABOUT";key="maneuver:7:6:500000:LEAVE_ROUNDABOUT";
     String circle=p.update(c,7,key,turn.action,45,"45 м","Улица",RouteEvents.circle(key,null),null,new JSONArray(),null,turn,"",++at);
     check(StockManeuverCardState.parse(circle,7,true).auxiliaryText.equals("3-й съезд"),"lost exit");
