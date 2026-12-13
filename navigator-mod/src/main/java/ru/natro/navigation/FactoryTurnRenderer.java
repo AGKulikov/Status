@@ -1,0 +1,170 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package ru.natro.navigation;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.PointF;
+import android.graphics.RectF;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+/**
+ * One renderer per destination. The two 30.3.0 factories own detached mutable views.
+ * Only materialized bitmaps leave this object; measured geometry and rendering always
+ * refer to the same texture, scale, theme, and anchor. No second guidance layer.
+ */
+final class FactoryTurnRenderer {
+    private static final String FACTORIES =
+            "com.yandex.mapkit.styling.automotivenavigation.balloons.";
+    private static final Class<?>[] EMPTY = new Class<?>[0];
+    private final Context context;
+    private final HashMap<String, Object> anchors = new HashMap<>();
+    private Object factory, texture;
+    private boolean combined, night;
+    private LaneGuidanceAppearance style;
+    private FactoryTurnArtwork prepared;
+    private int requestedScale, windowWidth, windowHeight;
+    private float scale;
+    private List<MapOverlayPlacementCoordinator.Footprint> footprints;
+
+    FactoryTurnRenderer(Context context) {
+        this.context = context;
+    }
+
+    void reset() {
+        prepared = null;
+        texture = factory = null;
+        footprints = null;
+        style = null;
+    }
+
+    List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
+            boolean withLanes, boolean nightMode, LaneGuidanceAppearance appearance,
+            int percent, MapOverlayPlacementCoordinator coordinator) throws Exception {
+        int width = coordinator.viewportWidth(), height = coordinator.viewportHeight();
+        if (width <= 0 || height <= 0 || percent < 1)
+            throw new IllegalArgumentException("Invalid maneuver viewport");
+        if (factory == null || combined != withLanes || night != nightMode || !appearance.same(style)) {
+            reset();
+            combined = withLanes;
+            night = nightMode;
+            style = appearance;
+            Class<?> type = Class.forName(FACTORIES + (combined
+                    ? "ManoeuvreWithLaneSignBalloonTextureFactory" : "ManoeuvreBalloonTextureFactory"));
+            Class<?> colors = Class.forName("com.yandex.mapkit.styling.automotive.balloons.BalloonColors");
+            Object candidate = type.getConstructor(Context.class, colors).newInstance(context, null);
+            style.configureTurnFactory(candidate);
+            factory = candidate;
+        }
+        if (prepared == input && requestedScale == percent && width == windowWidth
+                && height == windowHeight) return footprints;
+        prepared = null;
+        scale = percent / 100f;
+        footprints = measure(input);
+        float maxWidth = 0f, maxHeight = 0f;
+        for (MapOverlayPlacementCoordinator.Footprint f : footprints) {
+            RectF body = f.collisionBody;
+            maxWidth = Math.max(maxWidth, body.width());
+            maxHeight = Math.max(maxHeight, body.height());
+        }
+        float fit = TurnBalloonLayout.fitScale(maxWidth / scale, maxHeight / scale, width, height, scale);
+        if (fit <= 0f) throw new IllegalArgumentException("No room for maneuver");
+        if (fit < scale) {
+            // Let the factory rasterize at the destination size, never crop a native symbol.
+            scale = fit;
+            footprints = measure(input);
+        }
+        requestedScale = percent;
+        windowWidth = width;
+        windowHeight = height;
+        prepared = input;
+        return footprints;
+    }
+
+    private List<MapOverlayPlacementCoordinator.Footprint> measure(FactoryTurnArtwork input)
+            throws Exception {
+        Class<?> balloon = Class.forName("com.yandex.mapkit.navigation.automotive.layer.Balloon");
+        texture = factory.getClass().getMethod("createTexture", balloon, boolean.class, float.class)
+                .invoke(factory, input.balloon, night, scale);
+        ArrayList<MapOverlayPlacementCoordinator.Footprint> result = new ArrayList<>(8);
+        for (String side : MapOverlayPlacementCoordinator.placementLegNames()) {
+            Object anchor = anchors.get(side);
+            if (anchor == null) {
+                anchor = balloonAnchor(side);
+                anchors.put(side, anchor);
+            }
+            Object geometry = anchored("getBalloonGeometry", anchor);
+            // BalloonTexture.create truncates the scaled dimensions before allocating the bitmap.
+            int w = ((Number) get(geometry, "getWidth")).intValue();
+            int h = ((Number) get(geometry, "getHeight")).intValue();
+            PointF tip = (PointF) get(geometry, "getImageAnchor");
+            Object rect = get(geometry, "getBalloonRect");
+            PointF min = (PointF) get(rect, "getMin");
+            PointF max = (PointF) get(rect, "getMax");
+            if (w < 1 || h < 1 || (long) w * h > 4 * 1024 * 1024
+                    || !(tip.x >= 0 && tip.x <= 1 && tip.y >= 0 && tip.y <= 1)
+                    || !(min.x >= 0 && min.y >= 0 && max.x > min.x && max.y > min.y
+                    && max.x < w + 1f && max.y < h + 1f))
+                throw new IllegalArgumentException("Malformed native balloon geometry");
+            RectF body = new RectF(min.x, min.y, Math.min(max.x, w), Math.min(max.y, h));
+            if (body.isEmpty()) throw new IllegalArgumentException("Empty native balloon body");
+            result.add(new MapOverlayPlacementCoordinator.Footprint(side, w, h, tip.x, tip.y, body));
+        }
+        return result;
+    }
+
+    Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
+        if (prepared == null || !footprints.contains(footprint))
+            throw new IllegalStateException("Maneuver texture changed before draw");
+        Object anchor = anchors.get(footprint.legName);
+        if (style.cornerRadius >= 0 || style.cardColor != null)
+            style.configureView((View) anchored("getView", anchor));
+        Object provider = style.createImage(texture, anchor, scale);
+        Bitmap bitmap = (Bitmap) get(provider, "getImage");
+        if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() != footprint.width
+                || bitmap.getHeight() != footprint.height)
+            throw new IllegalArgumentException("Maneuver image differs from measured footprint");
+        return bitmap;
+    }
+
+    private static Object get(Object target, String method) throws Exception {
+        return ReflectMethods.publicMethod(target.getClass(), method, EMPTY).invoke(target);
+    }
+
+    private Object anchored(String method, Object anchor) throws Exception {
+        return ReflectMethods.publicMethod(texture.getClass(), method, new Class<?>[]{anchor.getClass()})
+                .invoke(texture, anchor);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static Object balloonAnchor(String legName) throws Exception {
+        String[] parts = legName.split("_");
+        String vertical;
+        String horizontal;
+        if (parts.length == 2) {
+            if ("LEFT".equals(parts[0]) || "RIGHT".equals(parts[0])) {
+                horizontal = parts[0];
+                vertical = parts[1];
+            } else {
+                vertical = parts[0];
+                horizontal = parts[1];
+            }
+        } else {
+            vertical = "CENTER";
+            horizontal = "LEFT";
+        }
+        Class<?> verticalClass = Class.forName(
+                "com.yandex.mapkit.navigation.balloons.VerticalPosition");
+        Class<?> horizontalClass = Class.forName(
+                "com.yandex.mapkit.navigation.balloons.HorizontalPosition");
+        Object verticalValue = Enum.valueOf((Class<? extends Enum>) verticalClass, vertical);
+        Object horizontalValue = Enum.valueOf((Class<? extends Enum>) horizontalClass, horizontal);
+        Class<?> anchorClass = Class.forName(
+                "com.yandex.mapkit.navigation.balloons.BalloonAnchor");
+        return anchorClass.getConstructor(verticalClass, horizontalClass)
+                .newInstance(verticalValue, horizontalValue);
+    }
+}

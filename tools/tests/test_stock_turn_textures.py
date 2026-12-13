@@ -114,9 +114,9 @@ class StockTurnTexturesTest(unittest.TestCase):
                     public static void main(String[] args){
                         Object primary=new Object(), other=new Object();
                         Factory stock=new Factory();
-                        check(StockTurnTextures.wrapFactory(null,stock)==stock,"missing window");
-                        check(StockTurnTextures.wrapFactory(primary,other)==other,"unknown factory");
-                        BalloonFactory wrapped=(BalloonFactory)StockTurnTextures.wrapFactory(primary,stock);
+                        check(StockTurnTextures.replayLegacyFactory(null,stock)==stock,"missing window");
+                        check(StockTurnTextures.replayLegacyFactory(primary,other)==other,"unknown factory");
+                        BalloonFactory wrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(primary,stock);
                         check(wrapped!=stock && wrapped.createLaneBalloonView()==stock.ordinary,"plain lane passes through");
                         Turn joint=wrapped.createLaneAndManeuverBalloonView(true);
                         joint.setDistance("500","м");
@@ -166,7 +166,7 @@ class StockTurnTexturesTest(unittest.TestCase):
                         java.util.ArrayList<Turn> retained=new java.util.ArrayList<>();
                         for(int i=0;i<4;i++){
                             Factory large=new Factory();large.single.width=512;large.single.height=512;
-                            BalloonFactory largeWrapped=(BalloonFactory)StockTurnTextures.wrapFactory(primary,large);
+                            BalloonFactory largeWrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(primary,large);
                             Turn largeTurn=largeWrapped.createManeuverBalloonView();retained.add(largeTurn);
                             largeTurn.setDistance("200","м");largeTurn.createTexture();
                             largeTurn.setDistance("190","м");largeTurn.createTexture();

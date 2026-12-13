@@ -46,9 +46,17 @@ final class LaneGuidanceAppearance {
     }
 
     void configureFactory(Object factory) throws Exception {
-        // Change the native palette before LaneSignContainerBuilder builds the original layers.
+        configureFactory(factory, "laneColor");
+    }
+
+    void configureTurnFactory(Object factory) throws Exception {
+        // Both maneuver factories use textColor for distance, road, arrow or lane glyphs.
+        configureFactory(factory, "textColor");
+    }
+
+    private void configureFactory(Object factory, String foregroundField) throws Exception {
         setDayNight(factory, "backgroundColor", cardColor);
-        setDayNight(factory, "laneColor", signsColor);
+        setDayNight(factory, foregroundField, signsColor);
         if (cornerRadius < 0) return;
         Field field = field(factory, "balloonParams");
         Object params = field.get(factory);
@@ -64,7 +72,11 @@ final class LaneGuidanceAppearance {
 
     void configureTexture(Object factory) throws Exception {
         if (cornerRadius < 0 && cardColor == null) return;
-        View view = (View) field(factory, "view").get(factory);
+        configureView((View) field(factory, "view").get(factory));
+    }
+
+    void configureView(View view) {
+        if (cornerRadius < 0 && cardColor == null) return;
         Drawable original = view.getBackground();
         if (cardColor != null && Color.alpha(Color.parseColor(cardColor)) < 255) {
             // Native BalloonTexture already fills body and leg; avoid painting alpha twice.

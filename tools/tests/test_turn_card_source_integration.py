@@ -102,7 +102,7 @@ public class TurnCardIntegrationReplay {
  TurnCardIntegrationReplay(){
   SystemClock.now=10000;CommandsReplay.setup();CommandsReplay.owner.isViewContentVisible=false;
   CommandsReplay.owner.visibility=8;map.add(new PlatformGLSurfaceView(screen));
-  wrapped=(BalloonFactory)StockTurnTextures.wrapFactory(window,factory);nativeView=wrapped.createManeuverBalloonView();
+  wrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,factory);nativeView=wrapped.createManeuverBalloonView();
  }
  void prepareHistory()throws Exception {
   check(CommandsReplay.external(identity).getBoolean("visible"),"initial fixed command binds to current identity");

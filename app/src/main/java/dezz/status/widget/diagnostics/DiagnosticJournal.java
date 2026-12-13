@@ -223,6 +223,20 @@ public final class DiagnosticJournal {
         return enabled;
     }
 
+    /** A delayed system observation may only be published to its original opt-in session. */
+    public static long recordingGeneration() {
+        long generation = asyncGeneration;
+        return enabled ? generation : -1L;
+    }
+
+    public static void recordBluetoothEvidence(long generation, @NonNull String summary) {
+        synchronized (LOCK) {
+            if (!enabled || generation < 0L || generation != asyncGeneration) return;
+            enqueueLocked(Level.WARN, "ancs-stack", summary,
+                    System.currentTimeMillis(), SystemClock.elapsedRealtime());
+        }
+    }
+
     /** Pending means preferences have not been read; only bounded early RAM metadata is allowed. */
     public enum RecordingState { PENDING, ENABLED, DISABLED }
 

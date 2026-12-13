@@ -251,6 +251,18 @@ final class MapOverlayPlacementCoordinator {
                 new Candidate(footprint.anchorX, footprint.anchorY, footprint.legName)));
     }
 
+    /** Readiness can be queried between a protected-area update and its queued placement pass. */
+    boolean stillClear(String owner, double latitude, double longitude, Footprint footprint) {
+        float[] p = projectOrNull(latitude, longitude);
+        if (p == null || p[0] < 0f || p[1] < 0f || p[0] >= viewportWidth || p[1] >= viewportHeight)
+            return false;
+        RectF body = exactBody(latitude, longitude, footprint);
+        if (body == null || !insideSafeViewport(body) || overlappingOwner(body, owner) != null)
+            return false;
+        for (RectF area : protectedAreas) if (overlapArea(body, area) > 0d) return false;
+        return true;
+    }
+
     Placement reserve(String owner, String key, double latitude, double longitude,
                       int bitmapWidth, int bitmapHeight, boolean preferRight) {
         return reserve(owner, key, latitude, longitude, bitmapWidth, bitmapHeight,
@@ -444,6 +456,30 @@ final class MapOverlayPlacementCoordinator {
         if (screen == null) return true;
         return screen[0] >= 0f && screen[0] <= viewportWidth
                 && screen[1] >= 0f && screen[1] <= viewportHeight;
+    }
+
+    /**
+     * Entry guard for a new route maneuver sign. A bend can put a distant turn inside the
+     * window for just one frame. Estimate the vertical pixels per metre at the car in this
+     * camera's projection from two perpendicular ground offsets. This also accounts for yaw.
+     * The actual candidate still has to pass the complete viewport and obstacle checks.
+     */
+    boolean hasApproachRoom(double latitude, double longitude, double meters, int height) {
+        if (!routeActive || height <= 0 || !Double.isFinite(meters) || meters < 0d
+                || !validCoordinate(vehicleLatitude, vehicleLongitude)) return false;
+        float[] target = projectOrNull(latitude, longitude);
+        if (target == null || target[1] < safeTop() + height) return false;
+        float[] car = projectOrNull(vehicleLatitude, vehicleLongitude);
+        if (car == null) return false;
+        final double offset = 5d;
+        double dLat = Math.toDegrees(offset / 6378137d);
+        double dLon = dLat / Math.cos(Math.toRadians(vehicleLatitude));
+        if (!validCoordinate(vehicleLatitude + dLat, vehicleLongitude + dLon)) return false;
+        float[] north = projectOrNull(vehicleLatitude + dLat, vehicleLongitude);
+        float[] east = projectOrNull(vehicleLatitude, vehicleLongitude + dLon);
+        if (north == null || east == null) return false;
+        double pixelsPerMeter = Math.hypot(north[1] - car[1], east[1] - car[1]) / offset;
+        return pixelsPerMeter > 0d && car[1] - meters * pixelsPerMeter >= safeTop() + height;
     }
 
     boolean isBodyInsideViewport(double latitude, double longitude, float tipX, float tipY,

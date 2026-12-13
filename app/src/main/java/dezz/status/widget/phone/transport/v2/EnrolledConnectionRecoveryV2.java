@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.phone.transport.v2;
 
+import java.util.function.BooleanSupplier;
+
 /** Recent pre-connection 133s for the sole enrolled phone on the serialized Route A worker. */
 public final class EnrolledConnectionRecoveryV2 {
     private static final long FIRST_PRESENCE_WINDOW_MS = 30_000L;
@@ -15,9 +17,48 @@ public final class EnrolledConnectionRecoveryV2 {
     private int consecutiveSlowFailures;
     private boolean singleCallProbeUsed;
 
+    // Ordinary 133 history may span adapter epochs. The replacement allowance never does.
+    private boolean afterReplacement;
+    private int replacementSlowOwners;
+    private boolean shortScanPending;
+    private BooleanSupplier lateReplacement;
+
     public void activate(BleRouteEpoch epoch, IphoneAcquisitionModeV2 mode) {
+        activate(epoch, mode, null);
+    }
+
+    public void activate(BleRouteEpoch epoch, IphoneAcquisitionModeV2 mode,
+                         BooleanSupplier claimReplacement) {
         activeEpoch = epoch;
-        if (mode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) clear();
+        resetReplacement();
+        if (mode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            clear();
+        } else if (claimReplacement != null) {
+            afterReplacement = claimReplacement.getAsBoolean();
+            // The route may already be starting when MY_PACKAGE_REPLACED arrives.
+            if (!afterReplacement) lateReplacement = claimReplacement;
+        }
+    }
+
+    private void resetReplacement() {
+        afterReplacement = false;
+        replacementSlowOwners = 0;
+        shortScanPending = false;
+        lateReplacement = null;
+    }
+
+    private void observeReplacementFailure(boolean recent, boolean slow) {
+        if (lateReplacement != null) {
+            afterReplacement = lateReplacement.getAsBoolean();
+            lateReplacement = null;
+        }
+        if (!afterReplacement) return;
+        if (!slow || (!recent && replacementSlowOwners != 0) || replacementSlowOwners >= 3) {
+            resetReplacement();
+            return;
+        }
+        replacementSlowOwners++;
+        shortScanPending = replacementSlowOwners >= 2;
     }
 
     // Keep only binding metadata in RAM, never the encryption key or a BluetoothGatt.
@@ -41,6 +82,7 @@ public final class EnrolledConnectionRecoveryV2 {
         if (record == null || owner == null || !owner.epoch.equals(activeEpoch) || now < 0) return;
         boolean recent = current(record, now);
         if (recent && failedOwner.sameOwner(owner)) return;
+        observeReplacementFailure(recent, slowFirstResponse);
         if (!recent) clear();
         distinctFailures = recent ? Math.min(PERSISTENT_FAILURE_COUNT, distinctFailures + 1) : 1;
         consecutiveSlowFailures = slowFirstResponse ? Math.min(2, consecutiveSlowFailures + 1) : 0;
@@ -62,17 +104,39 @@ public final class EnrolledConnectionRecoveryV2 {
     public long remaining(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record, long now) {
         if (!epoch.equals(activeEpoch)) return 0;
         if (!current(record, now)) {
+            // Startup also calls remaining() before the first attempt. Keep the unspent
+            // allowance there, but do not transfer a partial series to another identity.
+            if (replacementSlowOwners > 0) resetReplacement();
             clear();
             return 0;
         }
         if (distinctFailures < 2) return 0;
         long window = distinctFailures == PERSISTENT_FAILURE_COUNT
                 ? MAX_PRESENCE_WINDOW_MS : FIRST_PRESENCE_WINDOW_MS;
-        return Math.max(0L, window - (now - lastFailureMs));
+        long remaining = Math.max(0L, window - (now - lastFailureMs));
+        // Called once on entry to a scan, after the previous owner and drain are released.
+        // Keep a shorter existing deadline, and let an eligible advertisement win immediately.
+        return shortReplacementScan(epoch)
+                ? Math.min(remaining, AndroidCentralRoute.ENROLLED_SCAN_TIMEOUT_MS) : remaining;
+    }
+
+    public boolean shortReplacementScan(BleRouteEpoch epoch) {
+        return epoch.equals(activeEpoch) && shortScanPending && consecutiveSlowFailures >= 2;
+    }
+
+    /** Do not grant the same window again after a null connectGatt or a different failure. */
+    public boolean consumeShortReplacementScan(BleRouteEpoch epoch) {
+        if (!shortReplacementScan(epoch)) return false;
+        shortScanPending = false;
+        return true;
     }
 
     public void clearFor(BleRouteEpoch epoch) {
-        if (epoch.equals(activeEpoch)) clear();
+        if (!epoch.equals(activeEpoch)) return;
+        // A late broadcast followed by first-try success must not arm a future reconnect.
+        if (lateReplacement != null) lateReplacement.getAsBoolean();
+        resetReplacement();
+        clear();
     }
 
     private void clear() {

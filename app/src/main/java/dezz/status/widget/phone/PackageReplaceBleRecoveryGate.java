@@ -26,6 +26,10 @@ public final class PackageReplaceBleRecoveryGate {
     private static final String KEY_BOOT_COUNT = "bootCount";
     private static volatile long inProcessMarkElapsed = Long.MIN_VALUE;
     private static final AtomicLong RECEIVER_MARK = new AtomicLong(Long.MIN_VALUE);
+    // Separate from the cleanup barrier: an early PackageManager probe can have armed it
+    // before Android sends MY_PACKAGE_REPLACED. Only that broadcast confirms this recovery.
+    private static final AtomicLong REPLACED_AT = new AtomicLong(Long.MIN_VALUE);
+    private static final long CLAIMED = -1L;
     private static long resolvedReceiverMark = Long.MIN_VALUE;
     private static boolean packageChecked;
     private static long packageUpdated = -1L;
@@ -39,6 +43,7 @@ public final class PackageReplaceBleRecoveryGate {
     /** Called directly at the {@code MY_PACKAGE_REPLACED} receiver boundary. */
     public static void mark(@NonNull Context context) {
         long now = SystemClock.elapsedRealtime();
+        REPLACED_AT.compareAndSet(Long.MIN_VALUE, now);
         // The replacement broadcast can arrive after the new process already started.
         // Do not extend the early startup barrier with a delayed duplicate broadcast.
         for (;;) {
@@ -50,6 +55,13 @@ public final class PackageReplaceBleRecoveryGate {
         // Losing this RAM-only boundary before the phone worker runs safely loses reuse as well.
         AncsStartupDiagnostics.mark(AncsStartupTrace.Event.CLEANUP_BOUNDARY_RECEIVED,
                 now, QUIET_MS, 0L);
+    }
+
+    /** One enrolled session per replacement process, without disk access or blocking MAIN. */
+    public static boolean claimRecentReplacement() {
+        long mark = REPLACED_AT.get();
+        return mark >= 0L && isRecentMark(mark, SystemClock.elapsedRealtime())
+                && REPLACED_AT.compareAndSet(mark, CLAIMED);
     }
 
     private static boolean isRecentMark(long mark, long now) {

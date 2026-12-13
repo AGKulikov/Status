@@ -20,11 +20,13 @@ import org.json.JSONObject;
 public class DirectTurnReplay {
     final Object window = new Object();
     final FreshnessReplay.Factory factory = new FreshnessReplay.Factory();
-    final BalloonFactory wrapped = (BalloonFactory) StockTurnTextures.wrapFactory(window, factory);
+    final BalloonFactory wrapped;
     final String identity = "maneuver:3:11:0:RIGHT";
     final String next = "maneuver:3:12:0:RIGHT";
 
-    DirectTurnReplay() {
+    DirectTurnReplay(boolean commandsOnly) {
+        wrapped = (BalloonFactory) (commandsOnly ? StockTurnTextures.wrapFactory(window, factory)
+                : StockTurnTextures.replayLegacyFactory(window, factory));
         SystemClock.now = 10000;
         CommandsReplay.setup();
         StockTurnTextures.resetDirect(3);
@@ -68,6 +70,9 @@ public class DirectTurnReplay {
         check(main.getString("distance").equals("90") && main.getString("nextRoad").equals("First road"), "live data");
         check(main.getJSONArray("lanes").length() == (combined ? 2 : 0), "original lane command");
         check(sample(11) == null && factory.combined.textures == 0 && factory.single.textures == 0, "no texture needed");
+        owner.createTexture();
+        check(StockTurnTextures.forWindow(window).isEmpty() && sample(11)==null && !active().isEmpty(),
+                "production hook must not retain tablet artwork");
         owner.setDistance("130", "м");
         check(active().isEmpty(), "same road and owner cannot publish future distance");
         check(!StockTurnTextures.directCard(window, 3, next, 130, -1, "First road", SystemClock.now).isEmpty(),
@@ -127,7 +132,7 @@ public class DirectTurnReplay {
         Turn first = create(false);
         first.createTexture();
         FreshnessReplay.Factory secondFactory = new FreshnessReplay.Factory();
-        BalloonFactory other = (BalloonFactory) StockTurnTextures.wrapFactory(window, secondFactory);
+        BalloonFactory other = (BalloonFactory) StockTurnTextures.replayLegacyFactory(window, secondFactory);
         Turn second = other.createManeuverBalloonView();
         second.setManeuverImage(new ResourceId("context_ra_turn_right"));
         second.setNextRoadName("First road");
@@ -157,7 +162,7 @@ public class DirectTurnReplay {
         check(!active().isEmpty(), "first selected owner");
         java.util.ArrayList<Turn> others = new java.util.ArrayList<>();
         for (int i = 0; i < 10; i++) {
-            BalloonFactory another = (BalloonFactory) StockTurnTextures.wrapFactory(
+            BalloonFactory another = (BalloonFactory) StockTurnTextures.replayLegacyFactory(
                     window, new FreshnessReplay.Factory());
             others.add(another.createManeuverBalloonView());
         }
@@ -181,7 +186,7 @@ public class DirectTurnReplay {
     }
 
     public static void main(String[] args) throws Exception {
-        DirectTurnReplay replay = new DirectTurnReplay();
+        DirectTurnReplay replay = new DirectTurnReplay(args[0].equals("single") || args[0].equals("combined"));
         switch (args[0]) {
             case "single": replay.noGraphics(false); break;
             case "combined": replay.noGraphics(true); break;

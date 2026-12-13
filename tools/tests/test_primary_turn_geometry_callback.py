@@ -27,7 +27,7 @@ def sources():
   prepareHistory();poll();complete();PrimaryTurnSample previous=poll();
   check(previous!=null&&previous.turn==target&&!source(previous).isEmpty(),"first native owner bound");
   Factory replacement=new Factory();
-  Turn nextView=((BalloonFactory)StockTurnTextures.wrapFactory(window,replacement)).createManeuverBalloonView();
+  Turn nextView=((BalloonFactory)StockTurnTextures.replayLegacyFactory(window,replacement)).createManeuverBalloonView();
   if(compactNext)nextView.setAccent(Accent.SECONDARY);
   nextView.setManeuverImage(new ResourceId("context_ra_turn_right"));nextView.setNextRoadName("Next native road");
   nextView.setDistance("65","м");nextView.createTexture();

@@ -103,8 +103,28 @@ public class AdbTransport implements ShellTransport {
 
     private static AdbTransport open(Context context, String host, int port,
                                      Consumer<Socket> socketSink, boolean knownKeyOnly) throws Exception {
-        AdbCrypto crypto = getOrCreateCrypto(context);
+        return openWithKey(context, host, port, socketSink, knownKeyOnly, getOrCreateCrypto(context));
+    }
 
+    /** Background evidence must never discover hosts, create keys or request user authorization. */
+    public static AdbTransport connectSavedLocal(Context context) throws Exception {
+        ConnectionStorage.Endpoint endpoint = new ConnectionStorage(context).load();
+        if (endpoint == null || !("127.0.0.1".equals(endpoint.host) || "::1".equals(endpoint.host))
+                || (endpoint.port != 5555 && endpoint.port != 7777)) return null;
+        AdbCrypto crypto = sharedCrypto;
+        if (crypto == null) {
+            File dir = context.createDeviceProtectedStorageContext().getFilesDir();
+            File key = new File(dir, KEY_FILE_PREFIX);
+            File pub = new File(dir, KEY_FILE_PREFIX + ".pub");
+            if (!key.isFile() || !pub.isFile()) return null;
+            crypto = AdbCrypto.loadAdbKeyPair(ADB_BASE64, key, pub);
+        }
+        return openWithKey(context, endpoint.host, endpoint.port, ignored -> {}, true, crypto);
+    }
+
+    private static AdbTransport openWithKey(Context context, String host, int port,
+                                            Consumer<Socket> socketSink, boolean knownKeyOnly,
+                                            AdbCrypto crypto) throws Exception {
         Socket socket = new Socket();
         socketSink.accept(socket);
         AdbConnection connection = null;

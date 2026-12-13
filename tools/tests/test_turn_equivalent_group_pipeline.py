@@ -125,7 +125,7 @@ public class GroupPipelineReplay {
  }
  void addOwner(boolean combined){
   Factory factory=new Factory();factories.add(factory);
-  BalloonFactory wrapped=(BalloonFactory)StockTurnTextures.wrapFactory(window,factory);
+  BalloonFactory wrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,factory);
   Turn owner=combined?wrapped.createLaneAndManeuverBalloonView(false):wrapped.createManeuverBalloonView();owners.add(owner);
   if(combined)owner.setItems(Arrays.asList(new CommandsReplay.Lane(),new CommandsReplay.Lane()));
   owner.setManeuverImage(new ResourceId("context_ra_turn_right"));
