@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "capabilityBit": 17,
+  "capabilityValue": 131072,
+  "message": 23,
+  "natroSha256": "2f9f374c8a6c1350b9c65143b20f1be2f10197894b50331fae7220b9af2d9fc6",
+  "navigatorSha256": "822c281f66f26cb3d23052fbd1a73c06cde373b330d223c8c42929ef5c8b798e",
+  "checks": {
+    "natroContractFields": true,
+    "natroCapabilityGate": true,
+    "natroMessageSend": true,
+    "natroGeometryKeys": true,
+    "natroPublicationPath": true,
+    "natroDrawCollectors": true,
+    "navigatorContractFields": true,
+    "navigatorCapabilityAdvertisement": true,
+    "navigatorMessageDispatch": true,
+    "navigatorGeometryApply": true,
+    "navigatorCoordinatorReserve": true
+  },
+  "verifiedPaths": [
+    "HudCanvasView.onDraw -> MapProtectedAreasCollector.begin/finish",
+    "InstrumentClusterView.onDraw -> MapProtectedAreasCollector.begin/finish",
+    "HudCompositeView -> MapProtectedAreasPublisher.publish",
+    "InstrumentPanelView -> MapProtectedAreasPublisher.publish",
+    "MapProtectedAreasPublisher.publish -> NavigationHudEndpointService.publishMapProtectedAreas",
+    "NavigationHudEndpointService.sendProtectedAreas -> send(message=23)",
+    "NavigationBridgeClient.sendHello -> Bundle.putLong(capabilities & 131072)",
+    "NavigationBridgeClient.onMessage(case=23) -> applyProtectedAreas",
+    "NavigationBridgeClient.applyProtectedAreas -> HudMapRenderer.updateProtectedAreas",
+    "HudMapRenderer.updateProtectedAreas -> MapOverlayPlacementCoordinator.setProtectedAreas",
+    "MapOverlayPlacementCoordinator.beginLayout -> app_overlay reservations"
+  ],
+  "physicalKx11Verification": "pending"
+}
