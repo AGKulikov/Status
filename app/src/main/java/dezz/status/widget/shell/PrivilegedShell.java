@@ -91,6 +91,18 @@ public class PrivilegedShell {
         return local;
     }
 
+    // Published only after a normal shell handshake. Evidence readers never run discovery,
+    // borrow a command socket, initialise this singleton or change either endpoint cache.
+    private volatile ConnectionStorage.Endpoint lastSuccessfulEndpoint;
+
+    @Nullable
+    static ConnectionStorage.Endpoint lastSuccessfulEndpoint() {
+        PrivilegedShell shell = instance;
+        if (shell == null) return null;
+        ConnectionStorage.Endpoint current = shell.lastSuccessfulEndpoint;
+        return current == shell.activeEndpoint.get() ? current : null;
+    }
+
     private final Context appContext;
     private final ConnectionStorage storage;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -537,7 +549,9 @@ public class PrivilegedShell {
             throw new java.io.IOException(appContext.getString(dezz.status.widget.R.string.service_mode_no_connection_detected));
         }
         try {
-            return AdbTransport.connect(appContext, endpoint.host, endpoint.port);
+            AdbTransport connected = AdbTransport.connect(appContext, endpoint.host, endpoint.port);
+            lastSuccessfulEndpoint = endpoint;
+            return connected;
         } catch (Exception failure) {
             activeEndpoint.compareAndSet(endpoint, null);
             throw failure;

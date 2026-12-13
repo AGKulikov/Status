@@ -61,9 +61,11 @@ final class AncsBluetoothCaptureV2 {
                     }
                     String detail;
                     try (AdbTransport adb = AdbTransport.connectSavedLocal(app)) {
-                        detail = adb == null ? "capture=no_saved_local_adb"
-                                : collect(adb::execRaw, current, peer, status, Process.myPid(),
+                        detail = "adb_path=" + adb.evidenceSource() + ", "
+                                + collect(adb::execRaw, current, peer, status, Process.myPid(),
                                         firstCall + offset, wallAtReceipt);
+                    } catch (AdbTransport.EvidenceUnavailable unavailable) {
+                        detail = "capture=adb_" + unavailable.reason;
                     } catch (Exception unavailable) {
                         detail = "capture=adb_unavailable";
                     }

@@ -400,7 +400,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private BluetoothDevice matchedBootstrapDevice;
     private SelectedBondIdentityResolverV2.Candidate matchedBootstrapAttribution;
     private volatile GattOwner owner;
-    private PendingGattOperation pendingGatt;
+    // Only the route FIFO changes the slot. Binder may snapshot its identity on receipt.
+    private volatile PendingGattOperation pendingGatt;
     private BluetoothGattCharacteristic telemetryCharacteristic;
     private BleRouteToken telemetrySubscriptionToken;
     private BluetoothGattCharacteristic carRemoteCharacteristic;
@@ -2772,6 +2773,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                             effect.request, 0);
                     cancelRequestDeadline(effect.request);
                     break;
+                case INVALID_PARAMETER:
+                    diagnosticDecision("request_rejected", "ANCS_INVALID_PARAMETER",
+                            "status=" + AncsProtocol.ERROR_INVALID_PARAMETER + ", request="
+                                    + effect.request + ", " + effect.detail + ", action=continue_queue");
+                    break;
                 case ARM_REPLAY_QUIET:
                     armReplayQuiet(effect.generation);
                     break;
@@ -3567,7 +3573,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             }
             if (ticket.status != 0) {
                 recordBluetoothError(ticket, argument, generation, wallAtReceipt, timing.queueDelay,
-                        original, exactWrapper && gatt != null ? exact : null, current, pending);
+                        original, exactWrapper && gatt != null ? exact : null, current, pending,
+                        pending != null && pending.type == RawOperation.WRITE_CONTROL_POINT
+                                && attribute != null && pending.characteristic == attribute);
             }
         } catch (RuntimeException ignored) {
             diagnosticSinkFailures.incrementAndGet();
@@ -3578,7 +3586,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void recordBluetoothError(AncsCallbackDiagnosticsV2.Ticket ticket, int argument,
                                       long generation, long wallAtReceipt, long queueMs,
                                       BleRouteToken original, GattOwner exact,
-                                      AndroidCentralRoute.State current, PendingGattOperation pending) {
+                                      AndroidCentralRoute.State current, PendingGattOperation pending,
+                                      boolean controlPoint) {
         boolean same = exact != null && original != null && exact.ownerToken.sameOwner(original);
         boolean live = same && current != null && original.epoch.equals(current.epoch);
         String scope = AncsBluetoothErrorV2.scope(same, live, live && exact.closing,
@@ -3599,7 +3608,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             }
         }
         appendDiagnostic("ancs-bt-error", id + ", "
-                + AncsBluetoothErrorV2.describe(ticket.event, ticket.status, argument)
+                + AncsBluetoothErrorV2.describe(ticket.event, ticket.status, argument,
+                        controlPoint && "current_wrapper".equals(scope))
                 + ", queue_delay_ms=" + queueMs + ", scope=" + scope + ", stack=" + capture
                 + (live ? ", phase_before=" + current.phase + ", pending_before="
                         + (pending == null ? "none" : pending.type) + ", connected_before=" + exact.connected
@@ -3810,10 +3820,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,
                                                      BluetoothGattCharacteristic characteristic,
                                                      int status) {
+            PendingGattOperation receivedSlot = pendingGatt;
             long receivedAt = SystemClock.elapsedRealtime();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.WRITE, gatt, characteristic,
                     status, -1, 0, receivedAt,
-                    () -> handleCharacteristicWrite(gatt, characteristic, status));
+                    () -> handleCharacteristicWrite(gatt, characteristic, status, receivedSlot));
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt,
@@ -4257,7 +4268,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void handleCharacteristicWrite(BluetoothGatt callbackGatt,
                                             BluetoothGattCharacteristic characteristic,
-                                            int status) {
+                                            int status, PendingGattOperation receivedSlot) {
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.HELLO_WRITE) {
             if (owner != null && owner.gatt == callbackGatt
                     && status == BluetoothGatt.GATT_SUCCESS) {
@@ -4299,6 +4310,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     "status=" + status + ", pending=" + (pending == null ? "none" : pending.type));
             return;
         }
+        // A preceding callback may already have advanced the queue on the same characteristic.
+        // Do not complete its successor with a second callback queued for the original slot.
+        if (pending.type == RawOperation.WRITE_CONTROL_POINT && pending != receivedSlot) {
+            diagnosticDecision("callback_ignored", "write_stale_request", "status=" + status);
+            return;
+        }
         noteCacheSensitiveFailure(owner, status, "characteristic_write");
         if (ingressFrozen && pending.type != RawOperation.WRITE_ROUTE_CONTROL) {
             diagnosticDecision("callback_ignored", "write_frozen", "pending=" + pending.type);
@@ -4319,16 +4336,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             clearDeferredAncsRequest(pending.ancsRequest);
             traceAncsRequest(AncsRequestDiagnosticsV2.Stage.WRITE_RESULT,
                     pending.ancsRequest, status);
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                applyAncsEffects(ancs.controlPointWriteResult(
-                        pending.ancsRequest, true));
+            if (status == BluetoothGatt.GATT_SUCCESS
+                    || status == AncsProtocol.ERROR_INVALID_PARAMETER) {
+                applyAncsEffects(status == BluetoothGatt.GATT_SUCCESS
+                        ? ancs.controlPointWriteResult(pending.ancsRequest, true)
+                        : ancs.controlPointInvalidParameter(pending.ancsRequest));
                 if (telemetryRefreshTimer == null) scheduleTelemetryRefresh();
             } else {
-                // An asynchronous Android GATT status (notably 133 in the road trace) is a
-                // transport-owner failure, not an ANCS protocol rejection from iOS. Calling the
-                // shared core with false mislabeled it as "Control Point write rejected" and
-                // then waited for the delayed physical disconnect callback. Retire this exact
-                // owner immediately; the reducer keeps enrollment and starts a clean link.
+                // Preserve transport recovery for other errors, including 133.
                 String detail = "ANCS Control Point transport write failed: status=" + status;
                 reportError(IphoneTransportErrorV2.Kind.GATT, detail, true);
                 resetCurrentOwner(detail);

@@ -32,6 +32,8 @@ public final class AncsProtocol {
     public static final int EVENT_ADDED = 0;
     public static final int EVENT_MODIFIED = 1;
     public static final int EVENT_REMOVED = 2;
+    /** ANCS application error on a Control Point write. Not a generic GATT status. */
+    public static final int ERROR_INVALID_PARAMETER = 0xA2;
     /**
      * ANCS {@code EventFlagPreExisting}. iOS sets this bit while replaying notifications that
      * were already present when Notification Source was subscribed; those are not real-time

@@ -1,6 +1,6 @@
 {
   "version": "2.1",
-  "date": "2026-12-10",
+  "date": "2026-12-13",
   "note": "Рабочая очередь приоритетных вопросов, а не исчерпывающий перечень и не расписание автоматических действий. Подробные неизвестные, аппаратные ограничения, необходимые артефакты и следующие шаги остаются в 94 связанных карточках. Сначала используются уже собранные исходники и архивы; новые наблюдения запрашиваются только для конкретного остаточного пробела. Ревизия17.10.2026 переносит результаты сохранённого отчёта3.2.2 и статус SOURCE/CI3.2.3; новые первичные байты не проверялись. Верхняя дата относится к этому обновлению, не к повторной проверке всех вопросов. Дополнение по первичному ZIP8283 (3.2.3): CRC/SHA и Android metadata проверены; QNX FIELD blocked by TCP Connection refused. Это не повторная верификация остальных тем.",
   "coverage": {
     "question_count": 56,
@@ -1527,6 +1527,12 @@
           "evidence": "docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md",
           "status": "Scoped current380 warm READY and Android submission positive; full coexistence/physical popup/native133 OPEN",
           "finding": "DELIVERY_READY15.434s after latest process marker,24.239s after first380 process,31.555s after installer dispatch, same boot. Two Android mirror submissions share one delivery identity; not two unique notifications/pixels. Late outcome297737ms retained beyond120s startup trace. Current tail has no133/reassert; older133/cold sessions are379. First380 process replacement reason unknown; repeated8s gate is consistent with expired prior window, not established prefs or transport defect. No policy/radio/Helper changes."
+        },
+        {
+          "date": "2026-12-13",
+          "evidence": "docs/diagnostics/FIELD_3_8_7_2026_12_13_RU.md",
+          "status": "FIELD 3.8.7, OPEN",
+          "finding": "После замены пакета обе подписки с первой попытки. Позже 162 при запросе атрибутов, сброс соединения, READY, 22 и повторный READY. Проверить изоляцию отказа запроса и новую доставку."
         }
       ],
       "source_observations": [
@@ -1547,6 +1553,12 @@
           "evidence": "docs/tasks/2026-12-10-release-closeout-381.md",
           "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD380 preserved",
           "finding": "Exact runtime317ec1db/tree88214ad1 full CI48486058783:2894Android/540XML+618Python all0; independent recount/signed pair/native32declarations/11DEX IPC checks PASS. Publisher48581683163/release476897914/stable latest18:35:34MSK,14assets/13SUMS; anonymous updater/APK55/27 and source5610files/647dirs/48exec/125264584blob bytes PASS before docs branch advance. Geometry/journal improvements do not establish physical continuity or every FIELD380 gap cause. Transport/radio/directinstaller/Helper71/Music8 unchanged; no new vehicle IDs/commands. Physical NAV_GUIDANCE/BLUETOOTH_COEXISTENCE remain OPEN."
+        },
+        {
+          "date": "2026-12-13",
+          "evidence": "docs/tasks/2026-12-13-fixes-388.md",
+          "status": "SOURCE 3.8.8, FIELD OPEN",
+          "finding": "Проверить следующее новое уведомление после отказа 162 и доступность обезличенного журнала Android при настоящем разрыве. Не считать доступ к локальному ADB доказательством причины."
         }
       ]
     },
@@ -1646,6 +1658,12 @@
           "evidence": "docs/diagnostics/FIELD_3_8_0_2026_12_10_RU.md",
           "status": "FIELD380 primary-card continuity negative by USER; exact screen/time/cause and full acceptance OPEN",
           "finding": "USER reports primary card disappears at native fixed-to-turn-adjacent transition and returns later; no exact target/time. Three same-active-epoch4 logical source gaps16.466/24.576/28.392s sum69.434s, not measured pixel duration. Fixed hidden commands expire while map acquisition lacks proof. Native SECONDARY187x93 captured with ready fields; PRIMARY322x163 follows, proof another12.930s later. Missing compact factory unsupported; candidate geometry/pattern/pixel cause unknown, READY/no_proof after binding is not an outage. Cluster main cards0 not accepted via PARSE. No runtime/vehicle-command changes."
+        },
+        {
+          "date": "2026-12-13",
+          "evidence": "docs/diagnostics/FIELD_3_8_7_2026_12_13_RU.md",
+          "status": "FIELD HUD, OPEN",
+          "finding": "На видео основная строка остаётся при двух появлениях и исчезновениях полос. Фото подтверждает повтор стрелки и расстояния. Нужна проверка второй позиции, возраста команды и причины смены состояния на HUD и приборке."
         }
       ],
       "source_observations": [
@@ -1703,6 +1721,12 @@
           "evidence": "docs/tasks/2026-12-10-release-closeout-381.md",
           "status": "SOURCE/TEST/APK/PUBLISH PASS; FIELD OPEN; negative FIELD380 preserved",
           "finding": "Exact runtime317ec1db/tree88214ad1 full CI48486058783:2894Android/540XML+618Python all0; independent recount/signed pair/native32declarations/11DEX IPC checks PASS. Publisher48581683163/release476897914/stable latest18:35:34MSK,14assets/13SUMS; anonymous updater/APK55/27 and source5610files/647dirs/48exec/125264584blob bytes PASS before docs branch advance. Geometry/journal improvements do not establish physical continuity or every FIELD380 gap cause. Transport/radio/directinstaller/Helper71/Music8 unchanged; no new vehicle IDs/commands. Physical NAV_GUIDANCE/BLUETOOTH_COEXISTENCE remain OPEN."
+        },
+        {
+          "date": "2026-12-13",
+          "evidence": "docs/tasks/2026-12-13-fixes-388.md",
+          "status": "SOURCE 3.8.8, FIELD OPEN",
+          "finding": "Проверить стабильность нижней строки при округлении расстояний, сохранение подтверждённой пары и номера съезда на HUD и панели."
         }
       ]
     },
@@ -2468,6 +2492,34 @@
       "evidence": "docs/tasks/2026-12-11-field-fixes-385.md",
       "status": "FIELD OPEN",
       "finding": "Check a complete map image aligned at the upper edge under existing capture bounds. On Android 9 distinguish a recent connectable advertisement from presence of the saved phone before early retry. Confirm delivery on HUD and cluster and a fresh notification after an in-place update on KX11."
+    },
+    {
+      "scope": "NAV_GUIDANCE 3.8.7",
+      "date": "2026-12-13",
+      "evidence": "docs/diagnostics/FIELD_3_8_7_2026_12_13_RU.md",
+      "status": "FIELD HUD, OPEN",
+      "finding": "На видео основная строка остаётся при двух появлениях и исчезновениях полос. Фото подтверждает повтор стрелки и расстояния. Нужна проверка второй позиции, возраста команды и причины смены состояния на HUD и приборке."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-13",
+      "evidence": "docs/diagnostics/FIELD_3_8_7_2026_12_13_RU.md",
+      "status": "FIELD 3.8.7, OPEN",
+      "finding": "После замены пакета обе подписки с первой попытки. Позже 162 при запросе атрибутов, сброс соединения, READY, 22 и повторный READY. Проверить изоляцию отказа запроса и новую доставку."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-13",
+      "evidence": "docs/tasks/2026-12-13-fixes-388.md",
+      "status": "SOURCE 3.8.8, FIELD OPEN",
+      "finding": "Проверить стабильность нижней строки при округлении расстояний, сохранение подтверждённой пары и номера съезда на HUD и панели."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-13",
+      "evidence": "docs/tasks/2026-12-13-fixes-388.md",
+      "status": "SOURCE 3.8.8, FIELD OPEN",
+      "finding": "Проверить следующее новое уведомление после отказа 162 и доступность обезличенного журнала Android при настоящем разрыве. Не считать доступ к локальному ADB доказательством причины."
     }
   ]
 }

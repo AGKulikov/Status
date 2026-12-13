@@ -126,6 +126,73 @@ public final class AncsConsumerCoreV2Test {
         assertTrue(core.isReady(session));
     }
 
+    @Test public void invalidParameterCancelsOnlyItsOwnDeadlineAndStartsNextRequest() {
+        AncsConsumerCoreV2 core = readyCore(42L);
+        AncsSessionTokenV2 session = session(42L);
+        AncsRequestTokenV2 first = last(core.notificationSource(session,
+                event(0, 0x18, 2, 1, 44L), 500L), AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT).request;
+        core.notificationSource(session, event(2, 0x18, 2, 0, 44L), 509L);
+        // A re-add of the same UID is a new transaction, even if the old write is outstanding.
+        core.notificationSource(session, event(0, 0x18, 2, 1, 44L), 511L);
+        List<AncsConsumerEffectV2> effects = core.controlPointInvalidParameter(first);
+        assertEquals(4, effects.size());
+        assertEquals(AncsConsumerEffectV2.Type.CANCEL_REQUEST_DEADLINE, effects.get(0).type);
+        assertEquals(first, effects.get(0).request);
+        assertEquals(AncsConsumerEffectV2.Type.INVALID_PARAMETER, effects.get(1).type);
+        assertEquals("removed_before_reply=true", effects.get(1).detail);
+        assertEquals(AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT, effects.get(2).type);
+        AncsRequestTokenV2 next = effects.get(2).request;
+        assertEquals(first.requestId + 1, next.requestId);
+        assertEquals(AncsConsumerEffectV2.Type.ARM_REQUEST_DEADLINE, effects.get(3).type);
+        assertEquals(next, effects.get(3).request);
+        assertTrue(core.requestDeadline(first).isEmpty());
+        assertTrue(core.controlPointInvalidParameter(first).isEmpty());
+        assertTrue(core.controlPointWriteResult(first, true).isEmpty());
+        assertTrue(core.controlPointWriteResult(next, true).isEmpty());
+        assertTrue(core.controlPointInvalidParameter(next).isEmpty()); // duplicate after success
+        IphoneNotificationV2 received = last(core.dataSource(session,
+                notificationResponse(44L, "", "New", "", "", "")),
+                AncsConsumerEffectV2.Type.NOTIFICATION).notification;
+        assertEquals(511L, received.observedAtElapsedMillis);
+        assertTrue(core.isReady(session));
+    }
+
+    @Test public void invalidParameterSkipsMissingAppNameAndPreservesNotificationQueue() {
+        AncsConsumerCoreV2 core = readyCore(43L);
+        AncsSessionTokenV2 session = session(43L);
+        AncsRequestTokenV2 item = last(core.notificationSource(session,
+                event(0, 0, 4, 1, 1L), 500L), AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT).request;
+        core.controlPointWriteResult(item, true);
+        AncsRequestTokenV2 app = last(core.dataSource(session,
+                notificationResponse(1L, "app", "Item", "", "", "")),
+                AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT).request;
+        assertEquals(AncsRequestTokenV2.Kind.APP_DISPLAY_NAME, app.kind);
+        core.notificationSource(session, event(0, 0, 4, 1, 2L), 501L);
+        List<AncsConsumerEffectV2> effects = core.controlPointInvalidParameter(app);
+        assertEquals("removed_before_reply=false",
+                last(effects, AncsConsumerEffectV2.Type.INVALID_PARAMETER).detail);
+        AncsRequestTokenV2 next = last(effects, AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT).request;
+        assertEquals(AncsRequestTokenV2.Kind.NOTIFICATION_ATTRIBUTES, next.kind);
+        assertEquals(0, count(effects, AncsConsumerEffectV2.Type.APP_NAME));
+        assertEquals(0, count(core.controlPointInvalidParameter(next),
+                AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT));
+        assertTrue(core.requestDeadline(next).isEmpty());
+        assertTrue(core.isReady(session));
+    }
+
+    @Test public void rejectedWriteWithDataSourceBytesIsAmbiguousAndClosesExactStream() {
+        AncsConsumerCoreV2 core = readyCore(45L);
+        AncsSessionTokenV2 session = session(45L);
+        AncsRequestTokenV2 item = last(core.notificationSource(session,
+                event(0, 0, 4, 1, 1L), 500L), AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT).request;
+        core.notificationSource(session, event(0, 0, 4, 1, 2L), 501L);
+        assertTrue(core.dataSource(session, new byte[] {0, 1}).isEmpty());
+        List<AncsConsumerEffectV2> effects = core.controlPointInvalidParameter(item);
+        assertEquals(1, count(effects, AncsConsumerEffectV2.Type.TERMINATE_SESSION));
+        assertEquals(0, count(effects, AncsConsumerEffectV2.Type.WRITE_CONTROL_POINT));
+        assertFalse(core.isActive(session));
+    }
+
     @Test public void removalBeforeDataSourceSubscriptionPurgesEarlyRealtimeUid() {
         AncsConsumerCoreV2 core = new AncsConsumerCoreV2();
         AncsSessionTokenV2 session = session(41L);
@@ -179,6 +246,7 @@ public final class AncsConsumerCoreV2Test {
         core.begin(replacement);
         core.subscriptionsReady(replacement);
         assertEquals(0, core.controlPointWriteResult(oldRequest, true).size());
+        assertTrue(core.controlPointInvalidParameter(oldRequest).isEmpty());
         assertEquals(0, core.dataSource(oldSession,
                 notificationResponse(77L, "x", "x", "", "x", "D")).size());
         assertTrue(core.isReady(replacement));
