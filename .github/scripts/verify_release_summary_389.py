@@ -1,0 +1,218 @@
+"""Bind the public 3.8.9 summary to the already verified release and CI evidence."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+COUNTS = ("tests", "failures", "errors", "skipped")
+REQUIRED_REGRESSION_TESTS = (
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_rejected_early_replacement_wake_preserves_initial_call',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_confirmed_replacement_388_timings_and_early_presence',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_no_early_reassert_after_receipt_or_without_registration_proof',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_early_replacement_preserves_133_retry_and_radio_fences',
+    'test_hud_factory_placement.HudFactoryPlacementTest.test_measured_body_height_and_longer_stock_leg',
+    'test_primary_turn_placemark.TestPrimaryTurnPlacemark.test_exact_texture_position_and_lane_replacement',
+    'test_primary_turn_observer.PrimaryTurnObserverTest.test_crowded_edge_trial_budget',
+    'test_route_annotation_anchor.RouteAnnotationAnchorTest.test_publisher_route_annotation_anchors',
+    'test_route_annotation_anchor.RouteAnnotationAnchorTest.test_current_anchor_delta_diagnostic',
+    'test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_publisher_anchor_opens_live_card_at_actual_route_turn',
+    'test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_pending_field_owners_report_distance_age_without_binding',
+    'test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_mixed_placement_texture_is_never_admitted',
+    'test_primary_turn_observer.PrimaryTurnObserverTest.test_complete_upper_edge_artwork_and_competing_turns',
+    'test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_upper_edge_handoff_publishes_live_card',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_requires_fresh_connectable_exact_bond',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_scanner_failure_retains_bounded_fallback',
+    'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_385_requires_current_bridge_identity_and_exact_published_previous',
+    'test_guidance_turn.GuidanceTurnTest.test_guidance_selection',
+    'test_direct_guidance_wiring.DirectGuidanceWiring.test_publisher_drives_both_destinations_without_primary_observer',
+    'test_direct_guidance_wiring.DirectGuidanceWiring.test_no_display_read_in_command_path',
+    'test_direct_turn_command.DirectTurnCommandTest.test_direct_command_without_texture',
+    'test_direct_turn_command.DirectTurnCommandTest.test_direct_rounded_distance_excludes_both_neighbours',
+    'test_direct_card_consumer.DirectCardConsumerTest.test_unused_command_precedes_guidance_by_eighty_milliseconds',
+    'test_direct_card_consumer.DirectCardConsumerTest.test_matched_fixed_runner_up_cannot_supply_a_later_turn',
+    'test_command_resources.CommandResourcesTest.test_primary_and_following_geometry',
+    'test_direct_card_consumer.DirectCardConsumerTest.test_hidden_transition_twenty_two_seconds_both_consumers',
+    'test_direct_card_consumer.DirectCardConsumerTest.test_same_arrow_and_distance_never_rebind_across_turn_or_route',
+    'test_direct_card_consumer.DirectCardConsumerTest.test_native_lanes_and_live_distance_without_a_surface',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_single_call_probe_after_two_slow_133s',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_single_call_probe_preserves_fast_retry_and_boundaries',
+    'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_386_requires_current_bridge_identity_and_exact_published_previous',
+    'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_387_requires_current_bridge_identity_and_exact_published_previous',
+    'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_388_requires_current_bridge_identity_and_exact_published_previous',
+    'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_389_requires_current_bridge_identity_and_exact_published_previous',
+    'test_route_factory_auxiliary.RouteFactoryAuxiliaryTest.test_route_owned_auxiliary_and_fallback',
+    'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_replacement_scan_has_eight_second_fallback_and_accepts_early_advertisement',
+    'test_ancs_connection_cache.AncsConnectionCacheTests.test_pre_link_133_does_not_refresh_cache',
+    'test_ancs_connection_cache.AncsConnectionCacheTests.test_pre_link_133_preserves_invalid_handle_history',
+    'test_route_factory.RouteFactoryTest.test_route_factory_without_tablet',
+    'test_route_factory_visibility.RouteFactoryVisibilityTest.test_map_readiness_never_suppresses_either_current_card',
+)
+REQUIRED_ANDROID_TESTS = (
+    ('dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test', 'replacementSilenceKeepsLate388SuccessOnSameWrapper'),
+    ('dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test', 'queuedReceiptAndMissingRegistrationKeepTheOriginalWindow'),
+    ('dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test', 'silentAndDescriptorNeverConsumeConnectionBudget'),
+    ('dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test', 'descriptorStatusIsNotConnectionEvidence'),
+    ('dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test', 'silentCheckExcludesFutureCompletionAndUnrelatedClients'),
+    ("dezz.status.widget.phone.transport.v2.android.AndroidCentralC5PriorityTest",
+     "invalidParameterAfterRemovalPreservesOwnerAndDeliversNextNotification"),
+    ("dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2Test",
+     "invalidParameterCancelsOnlyItsOwnDeadlineAndStartsNextRequest"),
+    ("dezz.status.widget.shell.LocalAdbEndpointTest",
+     "lastSuccessfulLocalInterfaceTakesPriorityOverSavedLoopback"),
+    ("dezz.status.widget.backup.BackupDefaultsMigrationTest",
+     "restores388AndOlderDefaultsOn389WithoutMutatingRejectedSnapshots"),
+    ("dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test",
+     "actualAdbFramesGiveOnlyAllowlistedMetadata"),
+    ("dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test",
+     "invalidationPreventsNextCommandAndDiscardsOldEvidence"),
+    ("dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test",
+     "cancelSequenceRequiresAllFiveEventsAndReturnsOnlyWhitelistedFields"),
+    ("dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test",
+     "nearRowsFromBeforeThisWrapperAreNeverBorrowed"),
+)
+CERT = "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75"
+PAIR_CHECKS = ("natroContractFields", "natroCapabilityGate", "natroMessageSend",
+               "natroGeometryKeys", "natroPublicationPath", "natroDrawCollectors",
+               "navigatorContractFields", "navigatorCapabilityAdvertisement",
+               "navigatorMessageDispatch", "navigatorGeometryApply", "navigatorCoordinatorReserve")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def expected_summary(candidate_dir, release_dir, source, tree, orchestrator, run):
+    candidate = read(candidate_dir / "candidate.json")
+    natro = read(release_dir / "release-report.json")
+    navigator = read(release_dir / "navigator-release-report.json")
+    provenance = dict(sourceCommit=source, sourceTree=tree, ciRunId=str(run))
+    for record in (candidate, natro, navigator):
+        require(all(record.get(key) == value for key, value in provenance.items()), "Wrong summary source/run")
+    require(candidate.get("orchestratorCommit") == natro.get("orchestratorCommit") == orchestrator,
+            "Wrong build orchestration")
+    android = dict.fromkeys(COUNTS, 0)
+    suites = {}
+    passed_android = set()
+    for path in (candidate_dir / "test-results").glob("TEST-*.xml"):
+        suite = ET.parse(path).getroot()
+        for case in suite.findall("testcase"):
+            if not any(case.find(name) is not None for name in ("error", "failure", "skipped")):
+                passed_android.add((case.get("classname"), case.get("name", "").split("[", 1)[0]))
+        counts = {key: int(suite.attrib.get(key, 0)) for key in COUNTS}
+        require(suite.attrib["name"] not in suites, "Duplicate test suite")
+        suites[suite.attrib["name"]] = counts
+        for key in COUNTS:
+            android[key] += counts[key]
+    require(set(REQUIRED_ANDROID_TESTS).issubset(passed_android),
+            "Missing Bluetooth diagnostics or migration evidence")
+    require(android == candidate["unitTests"] == natro["unitTests"] and android["tests"] > 0
+            and not any(android[key] for key in COUNTS[1:]), "Wrong Android test evidence")
+    python_path = candidate_dir / "python-test-result.json"
+    python = read(python_path)
+    require(all(python.get(key) == value for key, value in provenance.items())
+            and python.get("orchestratorCommit") == orchestrator, "Wrong Python provenance")
+    python_counts = {key: python[key] for key in COUNTS}
+    require(all(type(value) is int and value >= 0 for value in python_counts.values())
+            and python_counts["tests"] > 0 and not any(python_counts[key] for key in COUNTS[1:]),
+            "Python tests did not all pass")
+    passed = python.get("passedTestIds")
+    require(isinstance(passed, list) and all(isinstance(item, str) for item in passed)
+            and len(set(passed)) == len(passed) == python_counts["tests"]
+            and set(REQUIRED_REGRESSION_TESTS).issubset(passed),
+            "Missing navigation or ANCS regression or incomplete Python test identities")
+    require((natro["versionName"], natro["versionCode"], natro["signedApk"]) ==
+            ("3.8.9", 208021422, "Natro-3.8.9-signed.apk"), "Wrong Natro version")
+    require((navigator["versionName"], navigator["versionCode"], navigator["apk"]) ==
+            ("30.3.0 Natro 3.8.9", 739564666, "Navigator-30.3.0-Natro-3.8.9-signed.apk"),
+            "Wrong Navigator version")
+    require(natro["certificateSha256"] == navigator["certificateSha256"] == CERT, "Wrong stable signer")
+    require(natro["previous"]["versionName"] == "3.8.8"
+            and navigator["previousVersionName"] == "30.3.0 Natro 3.8.8", "Wrong install-over target")
+    require(natro["previous"]["versionCode"] == 208021421
+            and natro["previous"]["sha256"] == "b9570ad1da8e44500d0526b5892fb56c30296879ddaa9d03c2cad3b90f52c313"
+            and navigator["previousVersionCode"] == 739564665
+            and navigator["previousSha256"] == "2604df4d14e6fc296e7504ded4542e5ef534cbbbfe698e34848e5c7a8d114245",
+            "Wrong pinned previous APKs")
+    require(candidate.get("helperChanged") is False and natro.get("helperChanged") is False
+            and candidate.get("standalone") is True, "Wrong release composition")
+    required_pair = dict(pairRequired=True, versionName="30.3.0 Natro 3.8.9", versionCode=739564666)
+    require(candidate.get("navigator") == natro.get("navigator") == required_pair
+            and natro.get("navigatorPairRequired") is True, "Missing explicit required Navigator pair")
+    require(natro.get("physicalKx11Verification") == navigator.get("physicalKx11Verification") == "pending",
+            "Physical verification cannot be inferred from CI")
+    for report in (natro, navigator):
+        require(all(report.get(key) is True for key in
+                    ("signatureV2", "signatureV3", "zipalign16KiB", "installOverMetadataVerified")),
+                "Missing signature, alignment or install-over evidence")
+    require(natro.get("signerCount") == 1 and navigator.get("exactApi28") is True,
+            "Missing single-signer/API28 evidence")
+    pair_proofs = []
+    for directory, natro_sha, navigator_sha in (
+            (candidate_dir, candidate.get("unsignedSha256"), navigator.get("unsignedSha256")),
+            (release_dir, natro["signedSha256"], navigator["sha256"])):
+        path = directory / "map-protected-pair-verification.json"
+        pair = read(path)
+        require(pair.get("schema") == 1 and pair.get("capabilityBit") == 17
+                and pair.get("capabilityValue") == 131072 and pair.get("message") == 23,
+                "Wrong protected-area IPC version")
+        require(natro_sha and navigator_sha and pair.get("natroSha256") == natro_sha
+                and pair.get("navigatorSha256") == navigator_sha, "Wrong protected-area APK pair")
+        require(all(pair.get("checks", {}).get(key) is True for key in PAIR_CHECKS)
+                and isinstance(pair.get("verifiedPaths"), list) and pair["verifiedPaths"]
+                and pair.get("physicalKx11Verification") == "pending", "Incomplete actual DEX pair evidence")
+        pair_proofs.append((pair, hashlib.sha256(path.read_bytes()).hexdigest()))
+    require(pair_proofs[0][0]["verifiedPaths"] == pair_proofs[1][0]["verifiedPaths"],
+            "Protected-area call paths differ after signing")
+    result = dict(sourceCommit=source, sourceTree=tree, orchestratorCommit=orchestrator,
+                  buildRunId=int(run), buildRunUrl=f"https://github.com/AGKulikov/Status/actions/runs/{run}",
+                  androidTests=android, pythonTests=python_counts,
+                  pythonEvidenceSha256=hashlib.sha256(python_path.read_bytes()).hexdigest(),
+                  releaseApks=[natro["signedApk"], navigator["apk"]],
+                  natroSignedSha256=natro["signedSha256"], navigatorSignedSha256=navigator["sha256"],
+                  stableSigner=CERT, helperVersion=71, helperChanged=False, navigatorChanged=True,
+                  releaseComposition="Natro and Navigator", navigatorPairRequired=True,
+                  requiredNavigatorVersion="30.3.0 Natro 3.8.9", musicVersion=8, musicChanged=False, natroBuildStagedIndependently=True,
+                  installOverNatroVersion="3.8.8", installOverNavigatorVersion="30.3.0 Natro 3.8.8",
+                  protectedAreasIpc=dict(capabilityBit=17, capabilityValue=131072, message=23,
+                      actualDexPairVerified=True, unsignedEvidenceSha256=pair_proofs[0][1],
+                      signedEvidenceSha256=pair_proofs[1][1]),
+                  physicalKx11Verification="pending")
+    return result, suites
+
+
+def verify_summary(summary, expected, suites):
+    for key, value in expected.items():
+        require(summary.get(key) == value, "Verification summary mismatch: " + key)
+    seen = set()
+    for item in summary.get("regressionSuites", []):
+        name = item["name"]
+        require(name not in seen and name in suites and
+                {key: item[key] for key in COUNTS} == suites[name], "Wrong regression suite: " + name)
+        seen.add(name)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("candidate", "release", "summary"):
+        parser.add_argument("--" + key, required=True, type=Path)
+    for key in ("source", "tree", "orchestrator", "run"):
+        parser.add_argument("--" + key, required=True)
+    parser.add_argument("--write", action="store_true", help="Create a new summary from actual evidence")
+    args = parser.parse_args()
+    expected, suites = expected_summary(args.candidate, args.release, args.source, args.tree,
+                                       args.orchestrator, args.run)
+    if args.write:
+        with args.summary.open("x", encoding="utf-8") as stream:
+            stream.write(json.dumps(expected, indent=2) + "\n")
+    verify_summary(read(args.summary), expected, suites)
+    print("Release summary matches verified CI and APK reports")
+
+
+if __name__ == "__main__":
+    main()
