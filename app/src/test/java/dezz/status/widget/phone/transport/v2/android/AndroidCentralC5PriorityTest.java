@@ -4,9 +4,11 @@ package dezz.status.widget.phone.transport.v2.android;
 import android.app.Application;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothProfile;
 import android.os.Handler;
 import android.os.Looper;
 import dezz.status.widget.phone.transport.AncsProtocol;
@@ -26,6 +28,9 @@ import org.robolectric.shadow.api.Shadow;
 import org.robolectric.util.ReflectionHelpers;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -44,6 +49,7 @@ public final class AndroidCentralC5PriorityTest {
     private BleRouteToken ownerToken;
     private AncsRequestTokenV2 request;
     private Object owner;
+    private final List<IphoneNotificationV2> delivered = new ArrayList<>();
 
     @Before public void setUp() throws Exception {
         transport = new AndroidCentralTransportV2(RuntimeEnvironment.getApplication());
@@ -154,6 +160,132 @@ public final class AndroidCentralC5PriorityTest {
         assertNull(ReflectionHelpers.getField(transport, "carRemoteSubscribeTimer"));
     }
 
+    @Test public void invalidParameterAfterRemovalPreservesOwnerAndDeliversNextNotification()
+            throws Exception {
+        BluetoothGattCallback callback = startAncs();
+        source(callback, 0, 1);
+        Runnable firstTimer = requests().get(request);
+        assertNotNull(firstTimer);
+        source(callback, 2, 1);
+        source(callback, 0, 2);
+        assertEquals(1, wire.controlWrites);
+        callback.onCharacteristicWrite(gatt, wire.control, 0xA2);
+        assertFalse(requests().containsKey(request));
+        assertEquals(1, requests().size());
+        assertEquals(2, wire.controlWrites);
+        assertArrayEquals(AncsProtocol.notificationAttributeRequest(2), wire.control.getValue());
+        firstTimer.run(); // Already dequeued at cancellation.
+        assertEquals(1, requests().size());
+        callback.onCharacteristicWrite(gatt, wire.control, BluetoothGatt.GATT_SUCCESS);
+        sendResponse(callback, 2);
+        assertEquals(1, delivered.size());
+        assertEquals(2L, delivered.get(0).uid);
+        assertTrue(requests().isEmpty());
+        assertSame(owner, ReflectionHelpers.getField(transport, "owner"));
+        assertTrue(((AndroidCentralRoute.State) ReflectionHelpers.getField(transport, "state")).isReady());
+        idle(AncsConsumerCoreV2.REQUEST_TIMEOUT_MS + 1);
+        assertTrue(((AndroidCentralRoute.State) ReflectionHelpers.getField(transport, "state")).isReady());
+    }
+
+    @Test public void invalidParameterFromRetiredOwnerOrQueuedTwiceCannotCancelNextWrite()
+            throws Exception {
+        BluetoothGattCallback callback = startAncs();
+        source(callback, 0, 1);
+        source(callback, 0, 2);
+        callback.onCharacteristicWrite(Shadow.newInstanceOf(BluetoothGatt.class), wire.control, 0xA2);
+        callback.onCharacteristicWrite(gatt, new BluetoothGattCharacteristic(
+                AncsProtocol.CONTROL_POINT, 0, 0), 0xA2);
+        assertTrue(requests().containsKey(request));
+        // Both received with the first raw slot active, before the worker FIFO handles either.
+        Thread binder = new Thread(() -> {
+            callback.onCharacteristicWrite(gatt, wire.control, 0xA2);
+            callback.onCharacteristicWrite(gatt, wire.control, 0xA2);
+        });
+        binder.start();
+        binder.join();
+        assertEquals(1, wire.controlWrites);
+        idle(1);
+        assertEquals(2, wire.controlWrites);
+        assertEquals(1, requests().size());
+        callback.onCharacteristicWrite(gatt, wire.control, BluetoothGatt.GATT_SUCCESS);
+        sendResponse(callback, 2);
+        assertEquals(1, delivered.size());
+        assertEquals(2L, delivered.get(0).uid);
+    }
+
+    @Test public void transport133StillClosesOwnerInsteadOfDrainingRequestQueue() throws Exception {
+        BluetoothGattCallback callback = startAncs();
+        source(callback, 0, 1);
+        source(callback, 2, 1);
+        source(callback, 0, 2);
+        callback.onCharacteristicWrite(gatt, wire.control, 133);
+        assertEquals(1, wire.controlWrites);
+        assertFalse(((AndroidCentralRoute.State) ReflectionHelpers.getField(transport, "state")).isReady());
+        assertTrue(requests().isEmpty());
+    }
+
+    @Test public void actualDisconnectAfterRejectionStillRetiresOwner() {
+        BluetoothGattCallback callback = startAncs();
+        assertTrue(ProcessGattRegistrationGateV2.tryAcquire(owner));
+        try {
+            source(callback, 0, 1);
+            source(callback, 0, 2);
+            callback.onCharacteristicWrite(gatt, wire.control, 0xA2);
+            assertTrue(ProcessGattRegistrationGateV2.owns(owner));
+            assertEquals(1, requests().size());
+            callback.onConnectionStateChange(gatt, 22, BluetoothProfile.STATE_DISCONNECTED);
+            assertFalse(((AndroidCentralRoute.State) ReflectionHelpers.getField(transport, "state")).isReady());
+            assertTrue(requests().isEmpty());
+            callback.onCharacteristicWrite(gatt, wire.control, BluetoothGatt.GATT_SUCCESS);
+            sendResponse(callback, 2);
+            assertTrue(delivered.isEmpty());
+        } finally {
+            ProcessGattRegistrationGateV2.release(owner);
+        }
+    }
+
+    @Test public void invalidParameterNameRequiresExactControlPointWrite() {
+        assertTrue(AncsBluetoothErrorV2.describe(AncsCallbackDiagnosticsV2.Event.WRITE,
+                162, 0, true).contains("status_name=ANCS_INVALID_PARAMETER"));
+        assertFalse(AncsBluetoothErrorV2.describe(AncsCallbackDiagnosticsV2.Event.WRITE,
+                162, 0, false).contains("ANCS_INVALID_PARAMETER"));
+        assertFalse(AncsBluetoothErrorV2.describe(AncsCallbackDiagnosticsV2.Event.CONNECTION,
+                162, 0, true).contains("ANCS_INVALID_PARAMETER"));
+    }
+
+    private BluetoothGattCallback startAncs() {
+        wire.ancs = new BluetoothGattService(AncsProtocol.SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY);
+        wire.control = new BluetoothGattCharacteristic(AncsProtocol.CONTROL_POINT,
+                BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE);
+        wire.ancs.addCharacteristic(wire.control);
+        AncsConsumerCoreV2 core = ReflectionHelpers.getField(transport, "ancs");
+        ReflectionHelpers.setField(transport, "ancsSession", request.session);
+        core.begin(request.session);
+        core.subscriptionsReady(request.session);
+        ReflectionHelpers.setField(transport, "listener", Proxy.newProxyInstance(
+                IphoneTransportSessionListenerV2.class.getClassLoader(),
+                new Class<?>[] { IphoneTransportSessionListenerV2.class },
+                (proxy, method, args) -> {
+                    if ("onNotification".equals(method.getName())) delivered.add((IphoneNotificationV2) args[0]);
+                    return null;
+                }));
+        return ReflectionHelpers.getField(transport, "gattCallback");
+    }
+
+    private void source(BluetoothGattCallback callback, int event, int uid) {
+        BluetoothGattCharacteristic source = new BluetoothGattCharacteristic(AncsProtocol.NOTIFICATION_SOURCE, 0, 0);
+        source.setValue(new byte[] {(byte) event, 0x18, 2, 1, (byte) uid, 0, 0, 0});
+        callback.onCharacteristicChanged(gatt, source);
+    }
+
+    private void sendResponse(BluetoothGattCallback callback, int uid) {
+        BluetoothGattCharacteristic data = new BluetoothGattCharacteristic(AncsProtocol.DATA_SOURCE, 0, 0);
+        // Five complete attributes, no display name lookup.
+        data.setValue(new byte[] {0, (byte) uid, 0, 0, 0, 0, 0, 0, 1, 1, 0, 'T', 2, 0, 0,
+                3, 0, 0, 5, 0, 0});
+        callback.onCharacteristicChanged(gatt, data);
+    }
+
     private void subscribe() throws Exception {
         invoke("subscribeCarRemoteIfPresent", BleRouteToken.class, ownerToken);
     }
@@ -206,10 +338,21 @@ public final class AndroidCentralC5PriorityTest {
     @Implements(BluetoothGatt.class)
     public static class Gatt {
         BluetoothGattService service;
+        BluetoothGattService ancs;
+        BluetoothGattCharacteristic control;
+        int controlWrites;
         int descriptorWrites;
         @Implementation protected BluetoothGattService getService(UUID uuid) {
+            if (AncsProtocol.SERVICE.equals(uuid)) return ancs;
             return service != null && service.getUuid().equals(uuid) ? service : null;
         }
+        @Implementation protected boolean writeCharacteristic(BluetoothGattCharacteristic characteristic) {
+            if (characteristic != control) return false;
+            controlWrites++;
+            return true;
+        }
+        @Implementation protected void disconnect() {}
+        @Implementation protected void close() {}
         @Implementation protected boolean setCharacteristicNotification(
                 BluetoothGattCharacteristic characteristic, boolean enabled) { return true; }
         @Implementation protected boolean writeDescriptor(BluetoothGattDescriptor descriptor) {

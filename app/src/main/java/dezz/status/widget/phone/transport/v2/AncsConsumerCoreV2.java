@@ -232,6 +232,33 @@ public final class AncsConsumerCoreV2 {
         return effects;
     }
 
+    /**
+     * The ANCS provider rejected this exact command with Invalid Parameter (0xA2).
+     * A rejected command has no Data Source response. Removal may race the write and a
+     * fresh notification (even one with the same UID) may already be queued behind it.
+     */
+    public synchronized List<AncsConsumerEffectV2> controlPointInvalidParameter(
+            AncsRequestTokenV2 token) {
+        List<AncsConsumerEffectV2> effects = new ArrayList<>();
+        if (!currentMatches(token) || current.writeAccepted) return effects;
+        int received = current.notificationAccumulator != null
+                ? current.notificationAccumulator.size() : current.appNameAccumulator.size();
+        if (received != 0) {
+            // A response and an error for one write contradict each other. ANCS has no
+            // transaction identifier to safely associate any remaining fragments.
+            return terminate(effects, "ANCS Invalid Parameter after Data Source bytes");
+        }
+        effects.add(AncsConsumerEffectV2.request(
+                AncsConsumerEffectV2.Type.CANCEL_REQUEST_DEADLINE,
+                token, null, "ANCS Invalid Parameter"));
+        effects.add(AncsConsumerEffectV2.request(
+                AncsConsumerEffectV2.Type.INVALID_PARAMETER,
+                token, null, "removed_before_reply=" + current.suppressed));
+        current = null;
+        startNext(effects);
+        return effects;
+    }
+
     /** Appends one Data Source fragment to the sole current request. */
     public synchronized List<AncsConsumerEffectV2> dataSource(
             AncsSessionTokenV2 token, byte[] fragment) {

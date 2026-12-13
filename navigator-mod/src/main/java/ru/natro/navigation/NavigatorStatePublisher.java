@@ -1378,7 +1378,7 @@ final class NavigatorStatePublisher {
             // A missing optional map layer must not detach Guidance or block the fixed card.
             activeTurnSample = null;
         }
-        String card = directCard.update(routeEpoch, identity, meters, turn.nextMeters, turn.otherMeters,
+        String direct = directCard.update(routeEpoch, identity, meters, turn.nextMeters, turn.otherMeters,
                 manoeuvre.displayDistance, fixed, balloon, now);
         RouteTurnFrame anchor = null;
         for (RouteTurnFrame frame : activeRouteTurns) {
@@ -1391,12 +1391,13 @@ final class NavigatorStatePublisher {
         Activity context = activityReference.get();
         Object sign = null;
         JSONArray signs = new JSONArray();
-        String exit = "";
-        if (context != null && onRoute && turn.manoeuvre != null && meters >= 0) {
-            exit = routeExit(turn.manoeuvre, manoeuvre.type, cursor, annotations);
+        RouteCardDetails details = RouteCardDetails.EMPTY;
+        if (onRoute && cursor != null && turn.manoeuvre != null && meters >= 0) {
+            details = RouteCardDetails.read(identity, turn.manoeuvre, annotations, windshield,
+                    this::annotationKey, NavigatorStatePublisher::distance);
             try {
                 sign = matchingDirectionSign(identity, manoeuvre.type);
-                if (sign != null) {
+                if (sign != null && context != null) {
                     signs = RouteBalloonFactory.signs(context, sign);
                     if (signs.length() == 0) sign = null;
                 }
@@ -1407,12 +1408,14 @@ final class NavigatorStatePublisher {
         }
         LaneGuidanceFrame lane = lanes == null || now < activeLaneSampleElapsedMs
                 || now - activeLaneSampleElapsedMs >= PrimaryTurnSample.FRESH_MS ? null : lanes.mapFrame;
-        card = factoryCard.update(context, routeEpoch, identity, manoeuvre.type, meters,
-                manoeuvre.displayDistance, manoeuvre.nextRoad, exit, sign, signs, lane, anchor, card, now);
+        String card = factoryCard.update(context, routeEpoch, identity, manoeuvre.type, meters,
+                manoeuvre.displayDistance, manoeuvre.nextRoad, details, sign, signs, lane, anchor, direct, now);
         activeTurnSample = factoryCard.sample;
         String event = directCard.diagnostic(onRoute ? turn.reason + "/" + factoryCard.status : "inactive",
                 activeTurnSample != null, now);
         if (!event.isEmpty()) sink.onDiagnostic(event);
+        String detailEvent = factoryCard.detailDiagnostic(now, direct);
+        if (!detailEvent.isEmpty()) sink.onDiagnostic(detailEvent);
         String diagnostic = StockTurnTextures.diagnostic(now);
         if (!diagnostic.isEmpty()) sink.onDiagnostic(diagnostic + "; current_anchor_delta_m="
                 + currentAnchorDelta(identity, now));
@@ -1429,23 +1432,6 @@ final class NavigatorStatePublisher {
             candidate = invoke(event, "getDirectionSign");
         }
         return candidate;
-    }
-
-    private static String routeExit(Object current, String action, Object cursor, List<?> annotations) {
-        Object metadata = tryInvoke(tryInvoke(current, "getAnnotation"), "getActionMetadata");
-        int number = positiveInt(tryInvoke(tryInvoke(metadata, "getLeaveRoundaboutMetadata"), "getExitNumber"));
-        if (number == 0 && "ENTER_ROUNDABOUT".equals(action)) {
-            try {
-                Object next = nextManoeuvre(annotations, cursor, current);
-                Object annotation = tryInvoke(next, "getAnnotation");
-                if ("LEAVE_ROUNDABOUT".equals(enumName(tryInvoke(annotation, "getAction")))) {
-                    Object exit = tryInvoke(annotation, "getActionMetadata");
-                    number = positiveInt(tryInvoke(tryInvoke(exit, "getLeaveRoundaboutMetadata"), "getExitNumber"));
-                }
-            } catch (Exception | LinkageError unavailable) { return ""; }
-        }
-        if (number == 0) number = positiveInt(tryInvoke(tryInvoke(metadata, "getExitMetadata"), "getSequentialNumber"));
-        return number > 0 ? russianOrdinal(number, "съезд") : "";
     }
 
     private Manoeuvre readManoeuvre(GuidanceTurn turn) throws Exception {
@@ -1571,71 +1557,18 @@ final class NavigatorStatePublisher {
                         tryInvoke(style, "getTextColor"), "#FFFFFFFF"));
     }
 
-    private ManeuverAuxiliary readManeuverAuxiliary(
-            Object annotation, Object routePosition, List<?> upcomingManoeuvres, Object current) {
-        try {
-            Object metadata = tryInvoke(annotation, "getActionMetadata");
-            Object roundabout = tryInvoke(metadata, "getLeaveRoundaboutMetadata");
-            int number = positiveInt(tryInvoke(roundabout, "getExitNumber"));
-            if (number > 0) {
-                return new ManeuverAuxiliary("EXIT_NUMBER",
-                        russianOrdinal(number, "съезд"), "", -1);
-            }
-            Object exit = tryInvoke(metadata, "getExitMetadata");
-            number = positiveInt(tryInvoke(exit, "getSequentialNumber"));
-            if (number > 0) {
-                return new ManeuverAuxiliary("EXIT_NUMBER",
-                        russianOrdinal(number, "съезд"), "", -1);
-            }
-            Object turn = tryInvoke(metadata, "getTurnMetadata");
-            number = positiveInt(tryInvoke(turn, "getTurnNumber"));
-            if (number > 0) {
-                return new ManeuverAuxiliary("TURN_NUMBER",
-                        russianOrdinal(number, "поворот"), "", -1);
-            }
-            if (!Boolean.TRUE.equals(tryInvoke(annotation, "getInSeriesWithNext"))) {
-                return ManeuverAuxiliary.EMPTY;
-            }
-            Object next = nextManoeuvre(upcomingManoeuvres, routePosition, current);
-            if (next == null) return ManeuverAuxiliary.EMPTY;
-            Object nextPosition = invoke(next, "getPosition");
-            Object nextAnnotation = invoke(next, "getAnnotation");
-            if (nextAnnotation == null) return ManeuverAuxiliary.EMPTY;
-            String nextType = enumName(invoke(nextAnnotation, "getAction"));
-            String description = text(invoke(nextAnnotation, "getDescriptionText"));
-            String toponym = text(invoke(nextAnnotation, "getToponym"));
-            String label = description.isEmpty() ? toponym : description;
-            if (label.isEmpty()) label = "Следующий манёвр";
-            return new ManeuverAuxiliary("NEXT_MANEUVER", label, nextType,
-                    nonNegativeInt(distance(routePosition, nextPosition)));
-        } catch (Throwable unavailable) {
-            return ManeuverAuxiliary.EMPTY;
+    /** Same route, segment and fractional precision as the main card, including loop passes. */
+    private long annotationKey(Object position) {
+        RouteProgressSample p = readAnnotationRouteProgress(activeRoute, position, false);
+        if (p.valid) return ((long) p.segmentIndex << 20) | Math.round(p.segmentPosition * 1_000_000d);
+        if (position != null && activeRouteId != null && !activeRouteId.isEmpty()) {
+            try {
+                if (Boolean.FALSE.equals(invoke(position, "onRoute", new Class<?>[]{String.class}, activeRouteId))) {
+                    return RouteCardDetails.Projection.FOREIGN;
+                }
+            } catch (Exception | LinkageError ignored) { /* Unknown is not proof of a foreign route. */ }
         }
-    }
-
-    private static Object nextManoeuvre(List<?> values, Object routePosition, Object current)
-            throws Exception {
-        Object result = null;
-        double resultDistance = Double.MAX_VALUE;
-        double currentDistance = distance(routePosition, invoke(current, "getPosition"));
-        for (Object value : values) {
-            if (value == current) continue;
-            double candidate = distance(routePosition, invoke(value, "getPosition"));
-            if (finite(candidate) && candidate >= Math.max(0d, currentDistance + 1d)
-                    && candidate < resultDistance) {
-                result = value;
-                resultDistance = candidate;
-            }
-        }
-        return result;
-    }
-
-    private static int positiveInt(Object value) {
-        return value instanceof Number ? Math.max(0, ((Number) value).intValue()) : 0;
-    }
-
-    private static String russianOrdinal(int number, String noun) {
-        return number + "-й " + noun;
+        return -1;
     }
 
     private static String colorString(Object value, String fallback) {

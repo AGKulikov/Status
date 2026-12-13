@@ -25,6 +25,7 @@ import androidx.annotation.Nullable;
 
 import dezz.status.widget.qnx.QnxSsh;
 import dezz.status.widget.qnx.QnxSshProfile;
+import com.tananaev.adblib.AdbAuthenticationFailedException;
 import com.tananaev.adblib.AdbBase64;
 import com.tananaev.adblib.AdbConnection;
 import com.tananaev.adblib.AdbCrypto;
@@ -35,7 +36,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.ByteArrayOutputStream;
+import java.net.BindException;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.SocketTimeoutException;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -72,8 +77,14 @@ public class AdbTransport implements ShellTransport {
     private final int port;
 
     private final Context appContext;
+    private final String evidenceSource;
 
-    private AdbTransport(Context context, Socket socket, AdbConnection connection, String host, int port) {
+    /** An allowlisted route label, never the address, port, or command output. */
+    public String evidenceSource() { return evidenceSource; }
+
+    private AdbTransport(Context context, Socket socket, AdbConnection connection, String host, int port,
+                         @Nullable LocalAdbEndpoint local) {
+        this.evidenceSource = local == null ? "none" : local.source;
         this.appContext = context.getApplicationContext();
         this.socket = socket;
         this.connection = connection;
@@ -103,38 +114,76 @@ public class AdbTransport implements ShellTransport {
 
     private static AdbTransport open(Context context, String host, int port,
                                      Consumer<Socket> socketSink, boolean knownKeyOnly) throws Exception {
-        return openWithKey(context, host, port, socketSink, knownKeyOnly, getOrCreateCrypto(context));
+        return openWithKey(context, host, port, socketSink, knownKeyOnly, getOrCreateCrypto(context), null);
     }
 
-    /** Background evidence must never discover hosts, create keys or request user authorization. */
-    public static AdbTransport connectSavedLocal(Context context) throws Exception {
-        ConnectionStorage.Endpoint endpoint = new ConnectionStorage(context).load();
-        if (endpoint == null || !("127.0.0.1".equals(endpoint.host) || "::1".equals(endpoint.host))
-                || (endpoint.port != 5555 && endpoint.port != 7777)) return null;
+    /** Only fixed reason codes cross into the diagnostic journal. */
+    public static final class EvidenceUnavailable extends IOException {
+        public final String reason;
+        EvidenceUnavailable(String reason) { super(reason); this.reason = reason; }
+    }
+
+    /** Background evidence uses one known, device-local endpoint and the existing key only. */
+    public static AdbTransport connectSavedLocal(Context context) throws EvidenceUnavailable {
+        LocalAdbEndpoint endpoint;
+        try {
+            endpoint = LocalAdbEndpoint.select(PrivilegedShell.lastSuccessfulEndpoint(),
+                    () -> new ConnectionStorage(context).load(), LocalAdbEndpoint::onDevice);
+        } catch (EvidenceUnavailable unavailable) {
+            throw unavailable;
+        } catch (IOException | SecurityException unavailable) {
+            throw new EvidenceUnavailable("interfaces_unavailable");
+        } catch (RuntimeException unavailable) {
+            throw new EvidenceUnavailable("endpoint_read_failed");
+        }
         AdbCrypto crypto = sharedCrypto;
         if (crypto == null) {
-            File dir = context.createDeviceProtectedStorageContext().getFilesDir();
-            File key = new File(dir, KEY_FILE_PREFIX);
-            File pub = new File(dir, KEY_FILE_PREFIX + ".pub");
-            if (!key.isFile() || !pub.isFile()) return null;
-            crypto = AdbCrypto.loadAdbKeyPair(ADB_BASE64, key, pub);
+            try {
+                File dir = context.createDeviceProtectedStorageContext().getFilesDir();
+                if (dir == null) throw new EvidenceUnavailable("key_unreadable");
+                File key = new File(dir, KEY_FILE_PREFIX);
+                File pub = new File(dir, KEY_FILE_PREFIX + ".pub");
+                if (!key.isFile() || !pub.isFile()) throw new EvidenceUnavailable("key_missing");
+                crypto = AdbCrypto.loadAdbKeyPair(ADB_BASE64, key, pub);
+            } catch (EvidenceUnavailable unavailable) {
+                throw unavailable;
+            } catch (Exception unreadable) {
+                throw new EvidenceUnavailable("key_unreadable");
+            }
         }
-        return openWithKey(context, endpoint.host, endpoint.port, ignored -> {}, true, crypto);
+        try {
+            // The diagnostic socket uses the pinned InetAddress. Keep the assigned IP out of describe().
+            return openWithKey(context, "local", endpoint.port, ignored -> {}, true, crypto, endpoint);
+        } catch (EvidenceUnavailable unavailable) {
+            throw unavailable;
+        } catch (BindException unavailable) {
+            throw new EvidenceUnavailable("bind_failed");
+        } catch (ConnectException unavailable) {
+            throw new EvidenceUnavailable("connect_failed");
+        } catch (SocketTimeoutException unavailable) {
+            throw new EvidenceUnavailable("timeout");
+        } catch (AdbAuthenticationFailedException denied) {
+            throw new EvidenceUnavailable("key_rejected");
+        } catch (Exception unavailable) {
+            throw new EvidenceUnavailable("handshake_failed");
+        }
     }
 
     private static AdbTransport openWithKey(Context context, String host, int port,
                                             Consumer<Socket> socketSink, boolean knownKeyOnly,
-                                            AdbCrypto crypto) throws Exception {
-        Socket socket = new Socket();
+                                            AdbCrypto crypto, @Nullable LocalAdbEndpoint local) throws Exception {
+        Socket socket = local == null ? new Socket() : new Socket(Proxy.NO_PROXY);
         socketSink.accept(socket);
         AdbConnection connection = null;
         try {
-            socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+            if (local == null) socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+            else local.connect(socket, LocalAdbEndpoint::onDevice, CONNECT_TIMEOUT_MS);
             connection = AdbConnection.create(socket, crypto);
             if (!connection.connectWithKey(HANDSHAKE_TIMEOUT_MS, TimeUnit.MILLISECONDS, knownKeyOnly)) {
+                if (local != null) throw new EvidenceUnavailable("handshake_timeout");
                 throw new IOException("ADB handshake timeout");
             }
-            return new AdbTransport(context, socket, connection, host, port);
+            return new AdbTransport(context, socket, connection, host, port, local);
         } catch (Exception e) {
             if (connection != null) {
                 try { connection.close(); } catch (Exception ignored) {}

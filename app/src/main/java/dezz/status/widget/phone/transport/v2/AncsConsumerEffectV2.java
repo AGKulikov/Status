@@ -18,7 +18,8 @@ public final class AncsConsumerEffectV2 {
         REPLAY_SUMMARY,
         QUEUE_DROPPED,
         MALFORMED_SOURCE,
-        TERMINATE_SESSION
+        TERMINATE_SESSION,
+        INVALID_PARAMETER
     }
 
     public final Type type;

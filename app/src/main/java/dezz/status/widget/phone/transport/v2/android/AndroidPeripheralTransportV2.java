@@ -293,7 +293,7 @@ public final class AndroidPeripheralTransportV2 implements IphoneSwitchTransport
     private byte[] pendingCarRemoteIndication;
     private Runnable carRemoteIndicationWatchdog;
     private boolean serverCloseRequested;
-    private PendingReverseOperation pendingReverse;
+    private volatile PendingReverseOperation pendingReverse;
     private BleRouteToken observingReverseToken;
     private IphoneRoleControlV2 pendingControlIndication;
     private ServerAttempt pendingControlServerAttempt;
@@ -1635,8 +1635,9 @@ public final class AndroidPeripheralTransportV2 implements IphoneSwitchTransport
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,
                                                      BluetoothGattCharacteristic characteristic,
                                                      int status) {
+            PendingReverseOperation receivedSlot = pendingReverse;
             dispatchMain(() -> handleReverseCharacteristicWrite(
-                    gatt, characteristic, status));
+                    gatt, characteristic, status, receivedSlot));
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt,
@@ -1705,9 +1706,10 @@ public final class AndroidPeripheralTransportV2 implements IphoneSwitchTransport
     }
 
     private void handleReverseCharacteristicWrite(
-            BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
+            BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status,
+            PendingReverseOperation receivedSlot) {
         PendingReverseOperation pending = pendingReverse;
-        if (reverseGatt != gatt || pending == null
+        if (reverseGatt != gatt || pending == null || pending != receivedSlot
                 || pending.type != ReverseOperation.WRITE_CONTROL_POINT
                 || pending.characteristic != characteristic) return;
         pendingReverse = null;
@@ -1716,8 +1718,9 @@ public final class AndroidPeripheralTransportV2 implements IphoneSwitchTransport
             // callback. Consume the slot without feeding a result into the closed session.
             return;
         }
-        applyAncsEffects(ancs.controlPointWriteResult(
-                pending.ancsRequest, status == BluetoothGatt.GATT_SUCCESS));
+        applyAncsEffects(status == AncsProtocol.ERROR_INVALID_PARAMETER
+                ? ancs.controlPointInvalidParameter(pending.ancsRequest)
+                : ancs.controlPointWriteResult(pending.ancsRequest, status == BluetoothGatt.GATT_SUCCESS));
     }
 
     private void handleReverseCharacteristicChanged(
@@ -1780,6 +1783,12 @@ public final class AndroidPeripheralTransportV2 implements IphoneSwitchTransport
                     break;
                 case CANCEL_REQUEST_DEADLINE:
                     cancelRequestDeadline(effect.request);
+                    break;
+                case INVALID_PARAMETER:
+                    PhoneConnectionJournal.append("ancs-decision",
+                            "event=request_rejected, reason=ANCS_INVALID_PARAMETER, status="
+                                    + AncsProtocol.ERROR_INVALID_PARAMETER + ", request=" + effect.request
+                                    + ", " + effect.detail + ", action=continue_queue");
                     break;
                 case ARM_REPLAY_QUIET:
                     armReplayQuiet(effect.generation);

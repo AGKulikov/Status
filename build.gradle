@@ -34,6 +34,7 @@ int getVersionCode() {
         return explicitCode.toInteger()
     }
     def version = getVersionName()
+    if (version == '3.8.8') { return 208021421 }
     if (version == '3.8.7') { return 208021420 }
     if (version == '3.8.6') { return 208021419 }
     if (version == '3.8.5') { return 208021418 }

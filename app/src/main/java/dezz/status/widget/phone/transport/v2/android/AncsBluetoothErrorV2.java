@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.phone.transport.v2.android;
 
+import dezz.status.widget.phone.transport.AncsProtocol;
 import dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2.Event;
 
 /** Status names belong to the callback namespace. No recovery decisions or peer data. */
@@ -20,9 +21,15 @@ final class AncsBluetoothErrorV2 {
     }
 
     static String describe(Event event, int status, int argument) {
+        return describe(event, status, argument, false);
+    }
+
+    static String describe(Event event, int status, int argument, boolean exactAncsWrite) {
+        boolean invalidParameter = exactAncsWrite && event == Event.WRITE
+                && status == AncsProtocol.ERROR_INVALID_PARAMETER;
         String detail = "event=" + event + ", status=" + status
                 + ", status_hex=0x" + Integer.toHexString(status)
-                + ", status_name=" + statusName(event, status);
+                + ", status_name=" + (invalidParameter ? "ANCS_INVALID_PARAMETER" : statusName(event, status));
         if (event == Event.CONNECTION) detail += ", new_state=" + argument;
         if (event == Event.MTU) detail += ", mtu=" + argument;
         return detail + ", cause=unknown";

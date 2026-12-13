@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_route_factory import NAV, REPLAY as SDK_FIXTURE, ROOT
+from test_route_factory import CONTEXT, DETAIL_SOURCES, NAV, REPLAY as SDK_FIXTURE, ROOT
 
 
 REPLAY = r"""
@@ -47,12 +47,12 @@ public final class FactoryVisibilityReplay {
         JSONObject icon = new JSONObject().put("kind", "Icon").put("image", "airport").put("bg", 0).put("color", -1);
         String supplement = new JSONObject().put("source", "fixed_command").put("sourceAgeMs", 0)
                 .put("routeEpoch", 7).put("maneuverIdentity", TURN).put("screenSaver", true).put("visible", true)
-                .put("followingSigns", new JSONArray().put(icon)).toString();
+                .put("followingSigns", new JSONArray().put(road)).toString();
         long now = 10000;
         for (int meters : new int[]{15000, 801, 800, 799, 25, 20, 19, 0}) {
             String distance = meters == 15000 ? "15 км" : meters + " м";
             String card = producer.update(context, 7, TURN, turn.action, meters, distance, "Первая улица",
-                    "3-й съезд", null, new JSONArray().put(road), lane, turn, supplement, now += 100);
+                    RouteEvents.circle(TURN, new JSONArray().put(icon)), null, new JSONArray().put(road), lane, turn, supplement, now += 100);
             check((producer.sample != null) == (meters <= 800), "supplemental map boundary");
             check(!new JSONObject(card).optBoolean("routeFactoryHandoff"), "producer requested suppression");
             JSONObject root = new JSONObject().put("schema", 1).put("routeEpoch", 7).put("routeActive", true)
@@ -88,12 +88,12 @@ class RouteFactoryVisibilityTest(unittest.TestCase):
             raise unittest.SkipTest("Set JSON_JAR to org.json")
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            (d / "Context.java").write_text("package android.content; public class Context {}")
+            (d / "Context.java").write_text(CONTEXT)
             (d / "RouteFactoryReplay.java").write_text(SDK_FIXTURE)
             (d / "FactoryVisibilityReplay.java").write_text(REPLAY)
             compiler = ["javac"] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
             subprocess.run([*compiler, "-cp", jar, "-d", d, d / "Context.java", d / "RouteFactoryReplay.java",
-                            d / "FactoryVisibilityReplay.java", NAV / "RouteFactoryCard.java",
+                            d / "FactoryVisibilityReplay.java", *DETAIL_SOURCES, NAV / "RouteFactoryCard.java",
                             NAV / "PrimaryTurnSample.java", NAV / "FactoryTurnArtwork.java",
                             NAV / "ManeuverDestinationVisibility.java",
                             ROOT / "app/src/main/java/dezz/status/widget/navigation/StockManeuverCardState.java"],
