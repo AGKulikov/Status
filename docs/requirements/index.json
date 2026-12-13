@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "9484292ae4b47b611d48e8d02872060d2edce618500cd6661ea384d08b3359fe",
+  "ledger_sha256": "4bdd7de5202ff85fb6fa5015ca974c3d3ce501c0ab7e5988a2e332d89aeeffab",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5828,9 +5828,19 @@
     {
       "key": "S398",
       "start": 9129,
-      "end": 9131,
+      "end": 9132,
       "level": 2,
       "title": "13.12.2026 — опубликованы Natro и Навигатор 3.8.8",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S399",
+      "start": 9133,
+      "end": 9137,
+      "level": 2,
+      "title": "13.12.2026 — наблюдения на KX11 после обновления 3.8.8",
       "parents": [
         "S000"
       ]
