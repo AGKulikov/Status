@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "32843d76b7a923ec983b0a4ddba03d13c2dd9fd51d9a1f884e202d318f2c63be",
+  "ledger_sha256": "e6b1ee6e83e51bea00780d0f99bfb7964b3f82a2dd9475dc69b8ef62cd16ea73",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5768,9 +5768,19 @@
     {
       "key": "S392",
       "start": 9101,
-      "end": 9103,
+      "end": 9104,
       "level": 2,
       "title": "12.12.2026 — ANCS-006, расширенная диагностика ошибок Bluetooth",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S393",
+      "start": 9105,
+      "end": 9109,
+      "level": 2,
+      "title": "13.12.2026 — отрисовка подсказок фабрикой Яндекса в ветке диагностики Bluetooth",
       "parents": [
         "S000"
       ]

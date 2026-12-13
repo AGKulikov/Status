@@ -57,7 +57,7 @@ public class EquivalentGroupReplay {
   SystemClock.now=10000;CommandsReplay.setup();
   for(int i=0;i<2;i++){
    SystemClock.now=10000+i*100;
-   wrapped[i]=(BalloonFactory)StockTurnTextures.wrapFactory(window,factories[i]);
+   wrapped[i]=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,factories[i]);
    owners[i]=combined?wrapped[i].createLaneAndManeuverBalloonView(false):wrapped[i].createManeuverBalloonView();
    if(combined)owners[i].setItems(Arrays.asList(new CommandsReplay.Lane(),new CommandsReplay.Lane()));
    owners[i].setManeuverImage(new ResourceId("context_ra_turn_right"));
@@ -175,7 +175,7 @@ public class EquivalentGroupReplay {
  }
  void consumeSourceUniverseIsExact()throws Exception {
   FreshnessReplay.Factory thirdFactory=new FreshnessReplay.Factory();
-  BalloonFactory thirdWrapped=(BalloonFactory)StockTurnTextures.wrapFactory(window,thirdFactory);
+  BalloonFactory thirdWrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,thirdFactory);
   Turn third=thirdWrapped.createManeuverBalloonView();third.setManeuverImage(new ResourceId("context_ra_turn_left"));
   third.setNextRoadName("Distinct source");third.setDistance("300","м");third.createTexture();
   check(read(proof).isEmpty(),"new competing texture after pixel observation invalidates group");

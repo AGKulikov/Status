@@ -165,6 +165,15 @@ public final class StockTurnTextures {
 
     /** Called at the reviewed NaviGuidanceLayerFactory callsite, with its real window and factory. */
     public static Object wrapFactory(Object mapWindow, Object delegate) {
+        return observeFactory(mapWindow, delegate, false);
+    }
+
+    /** Historical acquisition replays only. The patched 30.3.0 entry point always uses commands. */
+    static Object replayLegacyFactory(Object mapWindow, Object delegate) {
+        return observeFactory(mapWindow, delegate, true);
+    }
+
+    private static Object observeFactory(Object mapWindow, Object delegate, boolean legacyArtwork) {
         if (mapWindow == null || delegate == null) return delegate;
         try {
             ClassLoader loader = delegate.getClass().getClassLoader();
@@ -179,7 +188,7 @@ public final class StockTurnTextures {
                     synchronized (StockTurnTextures.class) { if (unrecognizedViews < Long.MAX_VALUE) unrecognizedViews++; }
                     return result;
                 }
-                try { return observeView(method.getReturnType(), result, sourceWindow, combined); }
+                try { return observeView(method.getReturnType(), result, sourceWindow, combined, legacyArtwork); }
                 catch (Throwable unavailable) {
                     synchronized (StockTurnTextures.class) { if (factoryObservationFailures < Long.MAX_VALUE) factoryObservationFailures++; }
                     return result;
@@ -192,11 +201,7 @@ public final class StockTurnTextures {
     }
 
     private static Object observeView(Class<?> api, Object view, WeakReference<Object> window,
-                                      boolean combined) throws ReflectiveOperationException {
-        Method anchorMethod = api.getMethod("getAnchor");
-        Class<?> point = anchorMethod.getReturnType();
-        Method x = point.getMethod("getX"), y = point.getMethod("getY");
-        Method image = api.getMethod("createTexture").getReturnType().getMethod("getImage");
+                                      boolean combined, boolean legacyArtwork) throws ReflectiveOperationException {
         Source source = new Source(window, view, combined);
         StockManeuverCommands.MapCard card = source.commands;
         Object proxy = forward(api, view, source, (method, provider, owner, args, generation) -> {
@@ -208,7 +213,7 @@ public final class StockTurnTextures {
                 observedCommand(source, owner, method.getName(), generation);
                 StockManeuverCommands.changed();
             }
-            if (method.getName().equals("createTexture") && window.get() != null) {
+            if (legacyArtwork && method.getName().equals("createTexture") && window.get() != null) {
                 // The pinned createTexture() allocates a new ARGB bitmap, draws it once and returns
                 // ImageProvider.fromBitmap. A placement setter dirties the layout read by getAnchor.
                 // Consume only one uninterrupted draw, anchor and command snapshot of this owner.
@@ -217,6 +222,10 @@ public final class StockTurnTextures {
                 boolean recorded = false;
                 try {
                     if (provider == null) return null;
+                    Method anchorMethod = api.getMethod("getAnchor");
+                    Class<?> point = anchorMethod.getReturnType();
+                    Method x = point.getMethod("getX"), y = point.getMethod("getY");
+                    Method image = api.getMethod("createTexture").getReturnType().getMethod("getImage");
                     Object anchor = anchorMethod.invoke(view);
                     float ax = ((Number) x.invoke(anchor)).floatValue();
                     float ay = ((Number) y.invoke(anchor)).floatValue();

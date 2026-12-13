@@ -82,7 +82,7 @@ INDEPENDENT_JAVA = r'''
   }
   if(scenario.equals("new_competitor")) {
    Factory other=new Factory();
-   BalloonFactory another=(BalloonFactory)StockTurnTextures.wrapFactory(window,other);
+   BalloonFactory another=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,other);
    Turn competing=another.createManeuverBalloonView();
    competing.setManeuverImage(new ResourceId("context_ra_turn_right"));
    competing.setNextRoadName("Independent competing road");

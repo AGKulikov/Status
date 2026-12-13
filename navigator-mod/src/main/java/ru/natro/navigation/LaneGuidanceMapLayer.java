@@ -20,6 +20,7 @@ final class LaneGuidanceMapLayer {
 
     private final Context context;
     private final MapOverlayPlacementCoordinator placementCoordinator;
+    private final FactoryTurnRenderer factoryTurns;
     private Runnable placementInvalidationListener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Object map;
@@ -87,6 +88,8 @@ final class LaneGuidanceMapLayer {
         Context app = context.getApplicationContext();
         this.context = app == null ? context : app;
         this.placementCoordinator = placementCoordinator;
+        factoryTurns = new FactoryTurnRenderer(this.context);
+        turnPlacemark.setFactory(factoryTurns, nightMode);
     }
 
     void setPlacementInvalidationListener(Runnable listener) {
@@ -133,6 +136,9 @@ final class LaneGuidanceMapLayer {
         placeOnRight = nextPlaceOnRight;
         zIndex = nextZ;
         if (presentationChanged) {
+            // A delayed callback from the previous theme or scale cannot authorize a handoff.
+            turnPlacemark.clear(turnCollection, placementCoordinator);
+            turnPlacemark.setFactory(factoryTurns, nightMode);
             iconStyle = null;
             renderedFingerprint = Long.MIN_VALUE;
         }
@@ -219,9 +225,9 @@ final class LaneGuidanceMapLayer {
     }
 
     boolean hasManeuverReplacement() {
-        return map != null && latestRouteActive && turnSample != null
-                && (turnSample.texture.combined ? enabled : showRouteTurns)
-                && PrimaryTurnPlacemark.isCurrent(turnSample, turnSample.routeEpoch, true,
+        return map != null && latestRouteActive && turnSample != null && showRouteTurns
+                && (!turnSample.texture.combined || enabled)
+                && PrimaryTurnPlacemark.isCurrent(turnSample, latestRouteEpoch, true,
                         SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)
                 && turnPlacemark.replacesCard(turnSample, placementCoordinator);
     }
@@ -309,8 +315,10 @@ final class LaneGuidanceMapLayer {
                         placementCoordinator, appearance, () -> {
                             render();
                         });
+                // Recheck the entry deadline even when the vehicle stops sending new values.
+                scheduleTurnExpiryIfNeeded();
                 turnVisible = true;
-            } catch (Exception failure) {
+            } catch (Exception | LinkageError failure) {
                 Log.w(TAG, "Cannot draw the verified primary maneuver at its route point", failure);
                 turnPlacemark.clear(turnCollection, placementCoordinator);
                 reportTurn("draw_failed=" + failure.getClass().getSimpleName()
@@ -523,33 +531,9 @@ final class LaneGuidanceMapLayer {
         return Collections.unmodifiableList(result);
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
+    /** Use the same native BalloonAnchor conversion for lane-only and turn signs. */
     private static Object balloonAnchor(String legName) throws Exception {
-        String[] parts = legName.split("_");
-        String vertical;
-        String horizontal;
-        if (parts.length == 2) {
-            if ("LEFT".equals(parts[0]) || "RIGHT".equals(parts[0])) {
-                horizontal = parts[0];
-                vertical = parts[1];
-            } else {
-                vertical = parts[0];
-                horizontal = parts[1];
-            }
-        } else {
-            vertical = "CENTER";
-            horizontal = "LEFT";
-        }
-        Class<?> verticalClass = Class.forName(
-                "com.yandex.mapkit.navigation.balloons.VerticalPosition");
-        Class<?> horizontalClass = Class.forName(
-                "com.yandex.mapkit.navigation.balloons.HorizontalPosition");
-        Object verticalValue = Enum.valueOf((Class<? extends Enum>) verticalClass, vertical);
-        Object horizontalValue = Enum.valueOf((Class<? extends Enum>) horizontalClass, horizontal);
-        Class<?> anchorClass = Class.forName(
-                "com.yandex.mapkit.navigation.balloons.BalloonAnchor");
-        return anchorClass.getConstructor(verticalClass, horizontalClass)
-                .newInstance(verticalValue, horizontalValue);
+        return FactoryTurnRenderer.balloonAnchor(legName);
     }
 
     private void clearVisual() {

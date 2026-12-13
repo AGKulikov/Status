@@ -7,10 +7,18 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.List;
 
-/** Owns one exact, positively observed primary-screen maneuver bitmap on one external map. */
+/** Owns one published maneuver and at most one hidden upload on one destination map. */
 final class PrimaryTurnPlacemark {
     private static final String OWNER = "primary_turn";
+    private static final long STABLE_ROOM_MS = 400L;
+    private static final double MAX_ROUTE_METERS = 800d, MIN_ENTRY_METERS = 20d;
+    private FactoryTurnRenderer factory;
+    private boolean nightMode;
+    private PrimaryTurnSample approach;
+    private long stableSince = -1L, uploadStarted;
+    private boolean entered;
     private Object placemark;
     private PrimaryTurnSample displayed;
     private int displayedScale;
@@ -30,10 +38,25 @@ final class PrimaryTurnPlacemark {
 
     String placementReason() { return placementReason; }
 
+    void setFactory(FactoryTurnRenderer renderer, boolean night) {
+        factory = renderer;
+        nightMode = night;
+    }
+
+    private static boolean fromFactory(PrimaryTurnSample sample) {
+        return sample != null && sample.texture.provider instanceof FactoryTurnArtwork;
+    }
+
     boolean replacesCard(PrimaryTurnSample current, MapOverlayPlacementCoordinator coordinator) {
         if (!sameSource(current, displayed) || placemark == null
                 || !isCurrent(displayed, current.routeEpoch, true,
                         SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)) return false;
+        if (fromFactory(displayed)) {
+            if (!entered || ((FactoryTurnArtwork) current.texture.provider).meters > MAX_ROUTE_METERS)
+                return false;
+            return coordinator.stillClear(OWNER, displayed.turn.latitude, displayed.turn.longitude,
+                    displayedFootprint);
+        }
         if (displayedLayout != null) {
             return coordinator.isBodyInsideViewport(displayed.turn.latitude, displayed.turn.longitude,
                     displayedLayout.tipX, displayedLayout.tipY, displayedLayout.left, displayedLayout.top,
@@ -113,6 +136,62 @@ final class PrimaryTurnPlacemark {
         }
     }
 
+    /**
+     * Entry requires a continuous window of free space on this map. Keep an admitted leg
+     * until it conflicts; if it does, re-score all eight measured native alternatives.
+     * The selected position remains provisional until the hidden upload is revalidated.
+     */
+    private Choice factoryLayout(PrimaryTurnSample sample, int scale,
+                                 MapOverlayPlacementCoordinator coordinator,
+                                 LaneGuidanceAppearance appearance) throws Exception {
+        FactoryTurnArtwork input = (FactoryTurnArtwork) sample.texture.provider;
+        NavigatorStatePublisher.RouteTurnFrame turn = sample.turn;
+        if (factory == null || input.meters > MAX_ROUTE_METERS
+                || !coordinator.isPointInsideViewport(turn.latitude, turn.longitude)) {
+            placementReason = "outside_approach";
+            return null;
+        }
+        if (!entered && input.meters < MIN_ENTRY_METERS) {
+            placementReason = "late_entry";
+            return null;
+        }
+        List<MapOverlayPlacementCoordinator.Footprint> candidates =
+                factory.prepare(input, sample.texture.combined, nightMode, appearance, scale, coordinator);
+        MapOverlayPlacementCoordinator.Footprint previous = loadingFootprint != null
+                ? loadingFootprint : displayedFootprint;
+        MapOverlayPlacementCoordinator.Footprint center = null, retained = null;
+        for (MapOverlayPlacementCoordinator.Footprint f : candidates) {
+            if ("BOTTOM_CENTER".equals(f.legName)) center = f;
+            if (previous != null && previous.legName.equals(f.legName)) retained = f;
+        }
+        if (center == null || (!entered && !coordinator.hasApproachRoom(
+                turn.latitude, turn.longitude, input.meters, center.height))) {
+            placementReason = "approach_height";
+            return null;
+        }
+        try {
+            if (retained != null && coordinator.reserveExactIfClear(OWNER, "selection",
+                    turn.latitude, turn.longitude, retained)) return new Choice(null, retained);
+            MapOverlayPlacementCoordinator.Placement selected = coordinator.reserveIfClear(
+                    OWNER, "selection", turn.latitude, turn.longitude, center.width, center.height,
+                    true, turn.routeSegmentIndex, turn.routeSegmentPosition, null, candidates, true);
+            if (selected == null) return null;
+            for (MapOverlayPlacementCoordinator.Footprint f : candidates)
+                if (f.legName.equals(selected.legName)) return new Choice(null, f);
+            return null;
+        } finally {
+            placementReason = coordinator.lastOptionalFailure();
+            coordinator.clearReservation(OWNER, "selection");
+        }
+    }
+
+    private void resetApproach() {
+        approach = null;
+        stableSince = -1L;
+        entered = false;
+        if (factory != null) factory.reset();
+    }
+
     private static Object point(PrimaryTurnSample sample) throws Exception {
         return Class.forName("com.yandex.mapkit.geometry.Point")
                 .getConstructor(double.class, double.class)
@@ -129,16 +208,22 @@ final class PrimaryTurnPlacemark {
     void withdrawInvalid(Object collection, PrimaryTurnSample current,
                          MapOverlayPlacementCoordinator coordinator) {
         long now = SystemClock.elapsedRealtime();
-        if (current == null || !isCurrent(current, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)) {
+        if (current == null || !isCurrent(current, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)
+                || (fromFactory(current)
+                && ((FactoryTurnArtwork) current.texture.provider).meters > MAX_ROUTE_METERS)) {
             clear(collection, coordinator);
             return;
         }
+        if (approach != null && (!sameSource(approach, current)
+                || !isCurrent(approach, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
+            clear(collection, coordinator);
         if (sameSource(displayed, current) && displayed.texture == current.texture) displayed = current;
         if (displayed != null && (!sameSource(displayed, current)
                 || !isCurrent(displayed, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
             clearDisplayed(collection, coordinator);
         if (sameSource(loadingSample, current) && loadingSample.texture == current.texture) loadingSample = current;
         if (loadingSample != null && (!sameSource(loadingSample, current)
+                || (fromFactory(loadingSample) && now - uploadStarted >= PrimaryTurnSample.FRESH_MS)
                 || !isCurrent(loadingSample, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
             clearLoading(collection, coordinator);
     }
@@ -147,6 +232,10 @@ final class PrimaryTurnPlacemark {
         long next = Long.MAX_VALUE;
         if (displayed != null) next = Math.min(next, displayed.sampledAt + PrimaryTurnSample.FRESH_MS);
         if (loadingSample != null) next = Math.min(next, loadingSample.sampledAt + PrimaryTurnSample.FRESH_MS);
+        if (fromFactory(loadingSample)) next = Math.min(next, uploadStarted + PrimaryTurnSample.FRESH_MS);
+        if (stableSince >= 0L && !entered && loadingSample == null
+                && stableSince + STABLE_ROOM_MS > SystemClock.elapsedRealtime())
+            next = Math.min(next, stableSince + STABLE_ROOM_MS);
         return next == Long.MAX_VALUE ? -1L : next;
     }
 
@@ -155,14 +244,39 @@ final class PrimaryTurnPlacemark {
               MapOverlayPlacementCoordinator coordinator, LaneGuidanceAppearance appearance, Runnable ready) throws Exception {
         StockTurnTextures.Texture texture = sample.texture;
         NavigatorStatePublisher.RouteTurnFrame turn = sample.turn;
-        if (!turn.hasContent() || texture.bitmap == null || texture.bitmap.isRecycled()
-                || !normalized(texture.anchorX) || !normalized(texture.anchorY))
+        boolean nativeFactory = fromFactory(sample);
+        if (!turn.hasContent() || (!nativeFactory && (texture.bitmap == null || texture.bitmap.isRecycled()
+                || !normalized(texture.anchorX) || !normalized(texture.anchorY))))
             throw new IllegalArgumentException("Invalid primary maneuver artwork or anchor");
         if (!isCurrent(sample, sample.routeEpoch, true,
                 SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)) {
             clear(collection, coordinator);
             placementReason = "source_expired";
             return;
+        }
+        Choice choice = null;
+        if (nativeFactory) {
+            if (approach != null && (!sameSource(approach, sample)
+                    || !isCurrent(approach, sample.routeEpoch, true,
+                    SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)))
+                clear(collection, coordinator);
+            choice = factoryLayout(sample, scale, coordinator, appearance);
+            approach = sample;
+            if (choice == null) {
+                stableSince = -1L;
+                entered = false;
+                clearVisuals(collection, coordinator);
+                return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (stableSince < 0L) stableSince = now;
+            if (!entered && now - stableSince < STABLE_ROOM_MS) {
+                clearVisuals(collection, coordinator);
+                placementReason = "waiting_for_stable_room";
+                return;
+            }
+        } else if (approach != null) {
+            clear(collection, coordinator);
         }
 
         // The old image may survive a metre revision only while its own evidence and exact
@@ -178,6 +292,7 @@ final class PrimaryTurnPlacemark {
             if (sameSource(loadingSample, sample) && loadingSample.texture == texture) loadingSample = sample;
             boolean compatible = sameSource(loadingSample, sample)
                     && loadingScale == scale && loadingZ == zIndex && appearance.same(loadingStyle)
+                    && (!nativeFactory || SystemClock.elapsedRealtime() - uploadStarted < PrimaryTurnSample.FRESH_MS)
                     && isCurrent(loadingSample, sample.routeEpoch, true,
                             SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS);
             if (!compatible || !reserveIfClear(coordinator, loadingSample,
@@ -190,6 +305,7 @@ final class PrimaryTurnPlacemark {
                 clearDisplayed(collection, coordinator);
                 placemark = loading;
                 displayed = loadingSample;
+                if (nativeFactory) entered = true;
                 displayedStyle = loadingStyle;
                 displayedScale = loadingScale;
                 displayedZ = loadingZ;
@@ -205,7 +321,7 @@ final class PrimaryTurnPlacemark {
                 return;
             }
         }
-        Choice choice = layout(sample, scale, coordinator, appearance);
+        if (!nativeFactory) choice = layout(sample, scale, coordinator, appearance);
         if (choice == null) return; // The app's existing fixed card remains the fallback.
         TurnBalloonLayout nextLayout = choice.layout;
         Object nextPoint = point(sample);
@@ -215,6 +331,9 @@ final class PrimaryTurnPlacemark {
                 && displayed.turn.longitude == turn.longitude && displayed.texture == texture
                 && displayedScale == scale && displayedZ == zIndex
                 && appearance.same(displayedStyle)
+                && (!nativeFactory || (displayedFootprint.legName.equals(choice.footprint.legName)
+                    && displayedFootprint.width == choice.footprint.width
+                    && displayedFootprint.height == choice.footprint.height))
                 && (nextLayout == null ? displayedLayout == null : nextLayout.sameImage(displayedLayout))) {
             clearLoading(collection, coordinator);
             displayed = sample;
@@ -228,14 +347,14 @@ final class PrimaryTurnPlacemark {
         Class<?> imageClass = Class.forName("com.yandex.runtime.image.ImageProvider");
         Class<?> rotation = Class.forName("com.yandex.mapkit.map.RotationType");
         Object style = styleClass.getConstructor().newInstance();
-        invoke(style, "setAnchor", new Class<?>[]{PointF.class}, nextLayout == null
-                ? new PointF(texture.anchorX, texture.anchorY)
-                : new PointF(nextLayout.anchorX(), nextLayout.anchorY()));
+        invoke(style, "setAnchor", new Class<?>[]{PointF.class},
+                new PointF(choice.footprint.anchorX, choice.footprint.anchorY));
         invoke(style, "setRotationType", new Class<?>[]{rotation}, Enum.valueOf((Class) rotation, "NO_ROTATION"));
-        invoke(style, "setScale", new Class<?>[]{Float.class}, texture.artwork == null ? scale / 100f : 1f);
+        invoke(style, "setScale", new Class<?>[]{Float.class},
+                !nativeFactory && texture.artwork == null ? scale / 100f : 1f);
         invoke(style, "setFlat", new Class<?>[]{Boolean.class}, false);
         invoke(style, "setZIndex", new Class<?>[]{Float.class}, zIndex);
-        Bitmap bitmap = texture.artwork == null ? texture.bitmap
+        Bitmap bitmap = nativeFactory ? factory.render(choice.footprint) : texture.artwork == null ? texture.bitmap
                 : texture.artwork.renderPlaced(appearance, scale / 100f, nextLayout);
         Object provider = imageClass.getMethod("fromBitmap", Bitmap.class).invoke(null, bitmap);
         Class<?> callbackClass = Class.forName("com.yandex.mapkit.map.Callback");
@@ -243,6 +362,7 @@ final class PrimaryTurnPlacemark {
         try { MapObjectLayerFactory.hideUntilTextured(candidate); }
         catch (Exception failure) { remove(collection, candidate); throw failure; }
         loading = candidate;
+        uploadStarted = SystemClock.elapsedRealtime();
         loadingSample = sample;
         loadingStyle = appearance;
         loadingScale = scale;
@@ -256,7 +376,8 @@ final class PrimaryTurnPlacemark {
                 (proxy, method, args) -> {
                     if (method.getName().equals("onTaskFinished")) {
                         if (loading != candidate) return null;
-                        if (!isCurrent(loadingSample, sample.routeEpoch, true,
+                        if ((nativeFactory && SystemClock.elapsedRealtime() - uploadStarted >= PrimaryTurnSample.FRESH_MS)
+                                || !isCurrent(loadingSample, sample.routeEpoch, true,
                                 SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)) {
                             clearLoading(collection, coordinator);
                             ready.run();
@@ -318,6 +439,8 @@ final class PrimaryTurnPlacemark {
 
     private static boolean sameSource(PrimaryTurnSample first, PrimaryTurnSample second) {
         return first != null && second != null && first.routeEpoch == second.routeEpoch
+                && fromFactory(first) == fromFactory(second)
+                && first.texture.combined == second.texture.combined
                 && first.turn.id.equals(second.turn.id)
                 && first.turn.action.equals(second.turn.action)
                 && first.turn.routeSegmentIndex == second.turn.routeSegmentIndex
@@ -353,6 +476,11 @@ final class PrimaryTurnPlacemark {
     }
 
     void clear(Object collection, MapOverlayPlacementCoordinator coordinator) {
+        resetApproach();
+        clearVisuals(collection, coordinator);
+    }
+
+    private void clearVisuals(Object collection, MapOverlayPlacementCoordinator coordinator) {
         clearLoading(collection, coordinator);
         clearDisplayed(collection, coordinator);
         coordinator.clearOwner(OWNER);

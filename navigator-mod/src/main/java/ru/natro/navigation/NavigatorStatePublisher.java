@@ -397,6 +397,7 @@ final class NavigatorStatePublisher {
     private Object primaryMap;
     private Object primaryWindow;
     private final DirectManeuverCard directCard = new DirectManeuverCard();
+    private final RouteFactoryCard factoryCard = new RouteFactoryCard();
     private PrimaryTurnSample activeTurnSample;
     private Object cameraListener;
     private WeakReference<Object> cameraListenerReference;
@@ -900,6 +901,7 @@ final class NavigatorStatePublisher {
     private void resetCardSources() {
         activeTurnSample = null;
         directCard.clear();
+        factoryCard.reset();
         StockManeuverCommands.reset(routeEpoch);
         StockTurnTextures.resetDirect(routeEpoch);
     }
@@ -1216,7 +1218,7 @@ final class NavigatorStatePublisher {
         builtManeuverArtworkIdentity = manoeuvre.identity;
         builtManeuverArtwork = manoeuvre.artwork;
         builtManeuverArtworkSignature = manoeuvre.artworkSignature;
-        String card = routeCard(turn, manoeuvre, routeStatus);
+        String card = routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes);
         JSONObject result = new JSONObject()
                 .put("schema", 1)
                 .put("sequence", snapshotSequence)
@@ -1360,7 +1362,8 @@ final class NavigatorStatePublisher {
         return cachedDestination;
     }
 
-    private String routeCard(GuidanceTurn turn, Manoeuvre manoeuvre, String routeStatus) {
+    private String routeCard(GuidanceTurn turn, Manoeuvre manoeuvre, String routeStatus,
+                             List<?> annotations, Object cursor, LaneState lanes) {
         long now = SystemClock.elapsedRealtime();
         activeTurnSample = null;
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(activeRoute != null, routeStatus);
@@ -1371,27 +1374,78 @@ final class NavigatorStatePublisher {
         try {
             balloon = StockTurnTextures.directCard(primaryWindow, routeEpoch, identity, meters,
                     turn.nextMeters, turn.otherMeters, manoeuvre.nextRoad, now);
-            if (!balloon.isEmpty()) {
-                for (RouteTurnFrame frame : activeRouteTurns) {
-                    if (identity.equals(routeManoeuvreIdentity(frame.routeSegmentIndex,
-                            frame.routeSegmentPosition, frame.action))) {
-                        activeTurnSample = StockTurnTextures.directSample(primaryWindow, routeEpoch, frame, now);
-                        break;
-                    }
-                }
-            }
         } catch (RuntimeException | LinkageError unavailable) {
             // A missing optional map layer must not detach Guidance or block the fixed card.
             activeTurnSample = null;
         }
         String card = directCard.update(routeEpoch, identity, meters, turn.nextMeters, turn.otherMeters,
                 manoeuvre.displayDistance, fixed, balloon, now);
-        String event = directCard.diagnostic(onRoute ? turn.reason : "inactive", activeTurnSample != null, now);
+        RouteTurnFrame anchor = null;
+        for (RouteTurnFrame frame : activeRouteTurns) {
+            if (identity.equals(routeManoeuvreIdentity(frame.routeSegmentIndex,
+                    frame.routeSegmentPosition, frame.action))) {
+                anchor = frame;
+                break;
+            }
+        }
+        Activity context = activityReference.get();
+        Object sign = null;
+        JSONArray signs = new JSONArray();
+        String exit = "";
+        if (context != null && onRoute && turn.manoeuvre != null && meters >= 0) {
+            exit = routeExit(turn.manoeuvre, manoeuvre.type, cursor, annotations);
+            try {
+                sign = matchingDirectionSign(identity, manoeuvre.type);
+                if (sign != null) {
+                    signs = RouteBalloonFactory.signs(context, sign);
+                    if (signs.length() == 0) sign = null;
+                }
+            } catch (Exception | LinkageError optional) {
+                sign = null;
+                signs = new JSONArray();
+            }
+        }
+        LaneGuidanceFrame lane = lanes == null || now < activeLaneSampleElapsedMs
+                || now - activeLaneSampleElapsedMs >= PrimaryTurnSample.FRESH_MS ? null : lanes.mapFrame;
+        card = factoryCard.update(context, routeEpoch, identity, manoeuvre.type, meters,
+                manoeuvre.displayDistance, manoeuvre.nextRoad, exit, sign, signs, lane, anchor, card, now);
+        activeTurnSample = factoryCard.sample;
+        String event = directCard.diagnostic(onRoute ? turn.reason + "/" + factoryCard.status : "inactive",
+                activeTurnSample != null, now);
         if (!event.isEmpty()) sink.onDiagnostic(event);
         String diagnostic = StockTurnTextures.diagnostic(now);
         if (!diagnostic.isEmpty()) sink.onDiagnostic(diagnostic + "; current_anchor_delta_m="
                 + currentAnchorDelta(identity, now));
         return card;
+    }
+
+    /** A sign at a nearby, different route position is never evidence about this maneuver. */
+    private Object matchingDirectionSign(String identity, String action) throws Exception {
+        Object candidate = null;
+        for (Object event : invokeList(windshield, "getDirectionSigns")) {
+            RouteProgressSample p = readAnnotationRouteProgress(activeRoute, invoke(event, "getPosition"), false);
+            if (!p.valid || !identity.equals(routeManoeuvreIdentity(p.segmentIndex, p.segmentPosition, action))) continue;
+            if (candidate != null) return null;
+            candidate = invoke(event, "getDirectionSign");
+        }
+        return candidate;
+    }
+
+    private static String routeExit(Object current, String action, Object cursor, List<?> annotations) {
+        Object metadata = tryInvoke(tryInvoke(current, "getAnnotation"), "getActionMetadata");
+        int number = positiveInt(tryInvoke(tryInvoke(metadata, "getLeaveRoundaboutMetadata"), "getExitNumber"));
+        if (number == 0 && "ENTER_ROUNDABOUT".equals(action)) {
+            try {
+                Object next = nextManoeuvre(annotations, cursor, current);
+                Object annotation = tryInvoke(next, "getAnnotation");
+                if ("LEAVE_ROUNDABOUT".equals(enumName(tryInvoke(annotation, "getAction")))) {
+                    Object exit = tryInvoke(annotation, "getActionMetadata");
+                    number = positiveInt(tryInvoke(tryInvoke(exit, "getLeaveRoundaboutMetadata"), "getExitNumber"));
+                }
+            } catch (Exception | LinkageError unavailable) { return ""; }
+        }
+        if (number == 0) number = positiveInt(tryInvoke(tryInvoke(metadata, "getExitMetadata"), "getSequentialNumber"));
+        return number > 0 ? russianOrdinal(number, "съезд") : "";
     }
 
     private Manoeuvre readManoeuvre(GuidanceTurn turn) throws Exception {

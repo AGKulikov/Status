@@ -83,7 +83,7 @@ SOURCES.update({
        static String distance(String value)throws Exception{return json(value).getJSONObject("main").getString("distance");}
        static void setup(boolean combined)throws Exception{
         SystemClock.now=10000;CommandsReplay.setup();window=new Object();factory=new Factory();
-        wrapped=(BalloonFactory)StockTurnTextures.wrapFactory(window,factory);
+        wrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,factory);
         turn=combined?wrapped.createLaneAndManeuverBalloonView(false):wrapped.createManeuverBalloonView();
         turn.setManeuverImage(new ResourceId("context_ra_turn_right"));turn.setNextRoadName("Original road");
         if(combined)turn.setItems(java.util.Arrays.asList(new CommandsReplay.Lane(),new CommandsReplay.Lane()));
@@ -257,7 +257,7 @@ SOURCES.update({
         java.util.ArrayList<Object> keep=new java.util.ArrayList<>();
         Turn retired=null;Object retiredSource=null;
         for(int i=0;i<12;i++){
-         Factory f=new Factory();BalloonFactory w=(BalloonFactory)StockTurnTextures.wrapFactory(window,f);
+         Factory f=new Factory();BalloonFactory w=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,f);
          Turn other=w.createManeuverBalloonView();keep.add(f);keep.add(w);keep.add(other);
          other.setManeuverImage(new ResourceId("context_ra_turn_left"));other.setNextRoadName("Later road "+i);other.setDistance("900","м");other.createTexture();
          if(i==0){retired=other;for(StockTurnTextures.Texture t:StockTurnTextures.forWindow(window))if(t.source!=proof.source)retiredSource=t.source;}
@@ -271,13 +271,13 @@ SOURCES.update({
        static void selectedOwnerSurvivesAllBoundCapacity()throws Exception{
         setup(false);source(proof,proofAt);java.util.ArrayList<Object> keep=new java.util.ArrayList<>();
         for(int i=0;i<7;i++){
-         Factory f=new Factory();BalloonFactory w=(BalloonFactory)StockTurnTextures.wrapFactory(window,f);Turn other=w.createManeuverBalloonView();
+         Factory f=new Factory();BalloonFactory w=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,f);Turn other=w.createManeuverBalloonView();
          keep.add(f);keep.add(w);keep.add(other);other.setManeuverImage(new ResourceId("context_ra_turn_right"));other.setNextRoadName("Alternative source "+i);other.setDistance("900","м");other.createTexture();
          StockTurnTextures.Texture candidate=null;for(StockTurnTextures.Texture t:StockTurnTextures.forWindow(window))candidate=t;
          check(!source(candidate,SystemClock.now).isEmpty(),"bind overlapping source "+i);
         }
         turn.setDistance("150","м");check(distance(source(null,-1)).equals("150"),"oldest registered owner selected by latest actual command");
-        Factory ninthFactory=new Factory();BalloonFactory ninthWrapped=(BalloonFactory)StockTurnTextures.wrapFactory(window,ninthFactory);
+        Factory ninthFactory=new Factory();BalloonFactory ninthWrapped=(BalloonFactory)StockTurnTextures.replayLegacyFactory(window,ninthFactory);
         Turn ninth=ninthWrapped.createManeuverBalloonView();
         check(distance(source(null,-1)).equals("150"),"all-bound pool never evicts currently selected source");
         check(StockTurnTextures.forWindow(window).size()==7,"only nonselected capture retired before ninth texture");

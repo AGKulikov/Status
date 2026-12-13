@@ -29,8 +29,8 @@ def sources():
  void pendingOwnerDistances()throws Exception {
   // U-turn handoff: two primary balloons coexist with a third unaccented one.
   Factory second=new Factory(), third=new Factory();
-  Turn current=((BalloonFactory)StockTurnTextures.wrapFactory(window,second)).createLaneAndManeuverBalloonView(false);
-  Turn incomplete=((BalloonFactory)StockTurnTextures.wrapFactory(window,third)).createLaneAndManeuverBalloonView(false);
+  Turn current=((BalloonFactory)StockTurnTextures.replayLegacyFactory(window,second)).createLaneAndManeuverBalloonView(false);
+  Turn incomplete=((BalloonFactory)StockTurnTextures.replayLegacyFactory(window,third)).createLaneAndManeuverBalloonView(false);
   nativeView.setAccent(Accent.PRIMARY);
   nativeView.setManeuverImage(new ResourceId("context_ra_turn_right"));
   nativeView.setDistance("456","м");

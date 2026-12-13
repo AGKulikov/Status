@@ -90,6 +90,13 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                   if(artwork)s.texture.artwork=new CombinedLaneArtwork();
                   return s;
                 }
+                static PrimaryTurnSample nativeInput(PrimaryTurnSample prior,int meters,long now){
+                  PrimaryTurnSample s=prior==null?new PrimaryTurnSample():revision(prior,false);
+                  s.texture.provider=new FactoryTurnArtwork(new Object(),meters);
+                  s.texture.bitmap=null;s.texture.combined=false;
+                  s.sampledAt=now;android.os.SystemClock.now=now;
+                  return s;
+                }
                 static void obstruction(MapOverlayPlacementCoordinator c,android.graphics.RectF r) {
                   // Reserve an exact observed rectangle at the same world point, with a matching
                   // screen-space body. This is a different owner's immutable obstacle.
@@ -231,6 +238,66 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                     && p.nextEvidenceExpiryElapsedMs()==3500);
                   pendingBefore.loaded.onTaskFinished();check(!pendingBefore.visible);
                   frame(p,map,c,meter,125,style);check(pendingBefore.visible);
+                  p.clear(map,c);
+                  nativeTurns(map,window,c,p,style);
+                }
+                static void nativeTurns(RecordingMap map,Window window,MapOverlayPlacementCoordinator c,
+                                        PrimaryTurnPlacemark p,LaneGuidanceAppearance style)throws Exception {
+                  FactoryTurnRenderer factory=new FactoryTurnRenderer();p.setFactory(factory,false);
+                  c.updateNavigationState(true,true,2,0,55.045,37,32);
+                  Pin.immediate=false;
+                  PrimaryTurnSample s=nativeInput(null,801,4000);
+                  frame(p,map,c,s,100,style);check(map.pins.isEmpty() && factory.renders==0);
+                  s=nativeInput(s,800,4100);
+                  frame(p,map,c,s,100,style);check(map.pins.isEmpty() && p.nextEvidenceExpiryElapsedMs()==4500);
+                  s=nativeInput(s,799,4499);frame(p,map,c,s,100,style);check(map.pins.isEmpty());
+                  // A protected area during the 400ms period resets the timer on this display only.
+                  c.setProtectedAreas(null,new float[]{0,0,728,190});
+                  frame(p,map,c,s,100,style);
+                  c.setProtectedAreas(null,null);
+                  s=nativeInput(s,798,4500);frame(p,map,c,s,100,style);check(map.pins.isEmpty());
+                  s=nativeInput(s,790,4900);frame(p,map,c,s,100,style);
+                  Pin uploading=map.pin;check(uploading!=null && !uploading.visible && !p.replacesCard(s,c));
+                  check(uploading.style.scale==1f && factory.renders==1);
+                  s=nativeInput(s,789,4950);frame(p,map,c,s,100,style);check(map.pin==uploading);
+                  uploading.loaded.onTaskFinished();check(!p.replacesCard(s,c));
+                  frame(p,map,c,s,100,style);Pin latest=map.pin;
+                  check(p.replacesCard(s,c)&&uploading.visible && latest!=uploading && !latest.visible);
+                  latest.loaded.onTaskFinished();frame(p,map,c,s,100,style);
+                  check(latest.visible && !uploading.visible && map.pins.size()==1 && factory.renders==2);
+                  check(latest.image.bitmap==factory.last && p.replacesCard(s,c));
+                  check(close(primaryBounds(c).get(0).right-primaryBounds(c).get(0).left,116));
+                  // New bounds are effective before the next shared layout and do not mutate it.
+                  c.setProtectedAreas(null,new float[]{0,0,728,190});
+                  check(!p.replacesCard(s,c) && primaryBounds(c).size()==1);
+                  c.setProtectedAreas(null,null);check(p.replacesCard(s,c));
+                  // An admitted sign may continue inside 20 m. A changed owner may not re-enter there.
+                  s=nativeInput(s,10,5000);frame(p,map,c,s,100,style);
+                  check(latest.visible);Pin late=map.pin;
+                  s=nativeInput(null,10,5100);p.withdrawInvalid(map,s,c);
+                  late.loaded.onTaskFinished();frame(p,map,c,s,100,style);
+                  check(map.pins.isEmpty() && !p.replacesCard(s,c));
+                  // No space above the anchor for the initial full height.
+                  window.y=45;s=nativeInput(s,100,5400);frame(p,map,c,s,100,style);
+                  check(p.placementReason().equals("approach_height"));
+                  window.y=120;s=nativeInput(s,99,5500);frame(p,map,c,s,100,style);
+                  s=nativeInput(s,95,5900);frame(p,map,c,s,100,style);Pin beforeObstacle=map.pin;
+                  beforeObstacle.loaded.onTaskFinished();
+                  c.setProtectedAreas(null,new float[]{0,0,728,190});frame(p,map,c,s,100,style);
+                  check(!beforeObstacle.visible && !p.replacesCard(s,c) && map.pins.isEmpty());
+                  c.setProtectedAreas(null,null);
+                  s=nativeInput(s,90,6000);frame(p,map,c,s,100,style);
+                  s=nativeInput(s,85,6400);frame(p,map,c,s,100,style);Pin stalled=map.pin;
+                  // Repeated same-content samples cannot renew a missing GPU completion forever.
+                  s.sampledAt=android.os.SystemClock.now=7100;frame(p,map,c,s,100,style);
+                  check(p.nextEvidenceExpiryElapsedMs()==7900);
+                  s.sampledAt=android.os.SystemClock.now=7900;p.withdrawInvalid(map,s,c);
+                  frame(p,map,c,s,100,style);Pin retry=map.pin;
+                  check(retry!=stalled&&!retry.visible);stalled.loaded.onTaskFinished();
+                  check(!p.replacesCard(s,c));retry.loaded.onTaskFinished();frame(p,map,c,s,100,style);
+                  check(p.replacesCard(s,c));p.clear(map,c);
+                  c.updateNavigationState(false,false,0,0,Double.NaN,Double.NaN,0);
+                  s=nativeInput(s,75,8500);frame(p,map,c,s,100,style);check(map.pins.isEmpty());
                 }
                 static boolean close(float a,float b){return Math.abs(a-b)<.01f;}
                 static void check(boolean condition){if(!condition)throw new AssertionError();}
@@ -244,10 +311,28 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
               }
               class StockTurnTextures {
                 static class Texture {
-                  Object source=new Object();CombinedLaneArtwork artwork; Bitmap bitmap=new Bitmap(); boolean combined=true;float anchorX=.15f,anchorY=.85f;
+                  Object source=new Object(),provider;CombinedLaneArtwork artwork; Bitmap bitmap=new Bitmap(); boolean combined=true;float anchorX=.15f,anchorY=.85f;
                 }
               }
               class LaneGuidanceAppearance {boolean same(LaneGuidanceAppearance x){return x==this;}}
+              class FactoryTurnRenderer {
+                int renders;Bitmap last;
+                void reset(){}
+                java.util.List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
+                           boolean lanes,boolean night,LaneGuidanceAppearance style,int scale,
+                           MapOverlayPlacementCoordinator c){
+                  java.util.List<MapOverlayPlacementCoordinator.Footprint> result=new java.util.ArrayList<>();
+                  for(String side:MapOverlayPlacementCoordinator.placementLegNames()){
+                    TurnBalloonLayout l=new TurnBalloonLayout(100,40,12,side);
+                    result.add(new MapOverlayPlacementCoordinator.Footprint(side,l.width,l.height,
+                        l.anchorX(),l.anchorY(),new android.graphics.RectF(l.left,l.top,l.right,l.bottom)));
+                  }
+                  return result;
+                }
+                Bitmap render(MapOverlayPlacementCoordinator.Footprint f){
+                  ++renders;return last=new Bitmap(f.width,f.height);
+                }
+              }
               class CombinedLaneArtwork {
                 float bodyWidth(LaneGuidanceAppearance a){return 90;} float bodyHeight(LaneGuidanceAppearance a){return 45;}
                 Bitmap renderPlaced(LaneGuidanceAppearance a,float scale,TurnBalloonLayout l){return new Bitmap(l.width,l.height);}
@@ -272,6 +357,7 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
                 destination.write_text(f"package {package};\n{body}")
                 paths.append(str(destination))
             subprocess.run(["java", "com.sun.tools.javac.Main", "-d", str(root), *paths, str(SOURCE / "ReflectMethods.java"),
-                            str(SOURCE / "PrimaryTurnPlacemark.java"), str(SOURCE / "TurnBalloonLayout.java"),
+                            str(SOURCE / "PrimaryTurnPlacemark.java"), str(SOURCE / "FactoryTurnArtwork.java"),
+                            str(SOURCE / "TurnBalloonLayout.java"),
                             str(SOURCE / "MapOverlayPlacementCoordinator.java")], check=True)
             subprocess.run(["java", "-cp", str(root), "ru.natro.navigation.RecordingMap"], check=True)
