@@ -1,0 +1,12 @@
+{
+  "sourceCommit": "a825cd1f6b5d9b44af7f4beed62d3f5b1a758aa6",
+  "sourceTree": "75780d411f73f8388c24a442d00a322c21617b09",
+  "orchestratorCommit": "4ab9410563cb6db963a56557088df2652dc80e90",
+  "runId": 49121364666,
+  "runNumber": 1,
+  "artifactHashes": {
+    "Natro-3.9.0-signing-tools-1": "sha256:5c8b008659a74cabef5486351732ffdef521a61a18275e097abd3a639373aca9",
+    "Natro-3.9.0-offline-signing-1": "sha256:acbbcfaeb2c6b0f1ea6ca275b521b20f2a67e7dbdfa021a5c87219ff0241c685",
+    "Natro-3.9.0-test-reports-1": "sha256:b1803cc0ad8e57477e94f67ef153dfb7c728cda65627a542ca92cacb192f53de"
+  }
+}
