@@ -175,6 +175,8 @@ public final class SprutHubRpcClient implements Closeable {
         return tryCancelDnsForNetwork(latest) == SprutDnsRecovery.Decision.RETIRED;
     }
 
+    boolean dnsResolving() { return dnsRecovery.resolving(); }
+
     String takeDnsRecoveryDiagnostic() {
         synchronized (lock) {
             return dnsRecovery.takeDiagnostic();

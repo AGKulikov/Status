@@ -119,6 +119,7 @@ final class MapOverlayPlacementCoordinator {
     int viewportHeight() { return viewportHeight; }
 
     void attach(Object nextMapWindow, int width, int height) {
+        resetTurnPlan();
         mapWindow = nextMapWindow;
         viewportWidth = Math.max(1, width);
         viewportHeight = Math.max(1, height);
@@ -130,6 +131,7 @@ final class MapOverlayPlacementCoordinator {
 
     void detach() {
         reservations.clear();
+        resetTurnPlan();
         mapWindow = null;
         viewportWidth = 0;
         viewportHeight = 0;
@@ -141,6 +143,7 @@ final class MapOverlayPlacementCoordinator {
     /** Caches immutable route coordinates once per route epoch; no MapKit object is retained. */
     void updateRoute(long nextRouteEpoch, Object drivingRoute) {
         if (drivingRoute != null && nextRouteEpoch == routeEpoch && !routePoints.isEmpty()) return;
+        resetTurnPlan();
         routeEpoch = nextRouteEpoch;
         routePoints.clear();
         projectedRoutePoints = null;
@@ -186,6 +189,7 @@ final class MapOverlayPlacementCoordinator {
 
     /** Starts one deterministic high-to-low priority placement pass. */
     void beginLayout() {
+        lightPreference = null;
         reservations.clear();
         projectedRoutePoints = routePoints.isEmpty()
                 ? null : new float[routePoints.size()][];
@@ -214,14 +218,194 @@ final class MapOverlayPlacementCoordinator {
         }
     }
 
-    /** A legal body can still have its outer spacing margin touching the cursor guard. */
-    boolean marginTouchesCursor(String owner, String key) {
-        RectF slot = null, cursor = null;
-        for (Reservation item : reservations) {
-            if (OWNER_CURSOR.equals(item.owner)) cursor = item.bounds;
-            if (owner.equals(item.owner) && key.equals(item.key)) slot = item.bounds;
+    // One map, one current maneuver. Motion guides selection only; a forecast never authorizes
+    // drawing over a real reservation, bypassing the 400 ms gate or keeping an expired image.
+    private final java.util.HashMap<String, RectF> previousObstacles = new java.util.HashMap<>();
+    private long observedAt = -1;
+    private float turnX, turnY;
+    private RectF lightPreference;
+
+    void resetTurnPlan() {
+        previousObstacles.clear();
+        observedAt = -1;
+        lightPreference = null;
+    }
+
+    /**
+     * The previous approach kept a legal slot until the first frame it became illegal.
+     * With a ~200 ms upload and a second layout pass, that always left a visible hole.
+     * Sample relative motion of the body and each obstacle on this viewport. Do not mix
+     * moving camera pins with stationary widgets, different maneuvers or large camera jumps.
+     */
+    final class TurnPlan {
+        private final String owner;
+        private final double latitude, longitude, position;
+        private final int segment;
+        private final float[] screen;
+        private final Footprint previous;
+        private final float dx, dy;
+        private int clipped, occupied;
+        private String blocker = "none";
+        private RectF bestBody, requestedBody;
+        private Footprint best;
+        private double bestCost = Double.POSITIVE_INFINITY, requestCost = Double.POSITIVE_INFINITY;
+        private boolean threatened, cursorEdge;
+
+        TurnPlan(String owner, double latitude, double longitude, int segment, double position,
+                 Footprint previous, long now) {
+            this.owner = owner;
+            this.latitude = latitude;
+            this.longitude = longitude;
+            this.segment = segment;
+            this.position = position;
+            this.previous = previous;
+            lightPreference = null;
+            float[] point = projectOrNull(latitude, longitude);
+            screen = point != null && point[0] >= 0 && point[0] < viewportWidth
+                    && point[1] >= 0 && point[1] < viewportHeight ? point : null;
+            if (screen == null) {
+                resetTurnPlan();
+                dx = dy = 0;
+                return;
+            }
+            long dt = now - observedAt;
+            float horizon = observedAt >= 0 && dt >= 45 && dt <= 600
+                    && Math.abs(turnX - screen[0]) <= 64 && Math.abs(turnY - screen[1]) <= 64
+                    ? 450f / dt : 0f;
+            dx = bounded((screen[0] - turnX) * horizon);
+            dy = bounded((screen[1] - turnY) * horizon);
+            // Bound history even if a map shows an unusual number of route events.
+            for (Reservation item : reservations) {
+                RectF last = horizon == 0 ? null : previousObstacles.get(item.owner + ":" + item.key);
+                item.relativeX = item.relativeY = 0f;
+                if (last == null) continue;
+                item.relativeX = bounded((screen[0] - turnX - (item.bounds.left - last.left)) * horizon);
+                item.relativeY = bounded((screen[1] - turnY - (item.bounds.top - last.top)) * horizon);
+            }
+            if (observedAt < 0 || dt >= 45 || dt < 0) {
+                previousObstacles.clear();
+                for (Reservation item : reservations) {
+                    if (previousObstacles.size() == 128) break;
+                    if (!owner.equals(item.owner)) previousObstacles.put(item.owner + ":" + item.key, item.bounds);
+                }
+                observedAt = now;
+                turnX = screen[0];
+                turnY = screen[1];
+            }
         }
-        return slot != null && cursor != null && overlapArea(slot, cursor) > 0d;
+
+        private float bounded(float pixels) {
+            return Math.max(-48f, Math.min(48f, pixels));
+        }
+
+        private boolean risk(RectF body) {
+            if ((dx != 0 || dy != 0) && !insideSafeViewport(new RectF(body.left + dx, body.top + dy,
+                    body.right + dx, body.bottom + dy))) return true;
+            for (Reservation r : reservations) {
+                if (owner.equals(r.owner) || (r.relativeX == 0 && r.relativeY == 0)) continue;
+                // Check the approach as well as the end of the prediction interval.
+                for (float f = .5f; f <= 1f; f += .5f) {
+                    if (body.left + r.relativeX * f < r.bounds.right && body.right + r.relativeX * f > r.bounds.left
+                            && body.top + r.relativeY * f < r.bounds.bottom && body.bottom + r.relativeY * f > r.bounds.top)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean nearCursor(RectF body) {
+            for (Reservation item : reservations) {
+                if (!OWNER_CURSOR.equals(item.owner)) continue;
+                RectF margin = new RectF(body);
+                margin.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
+                return overlapArea(margin, item.bounds) > 0;
+            }
+            return false;
+        }
+
+        private RectF body(Footprint f) {
+            return f.collisionBounds(rect(screen[0], screen[1], f.width, f.height,
+                    new Candidate(f.anchorX, f.anchorY, f.legName)));
+        }
+
+        /** Normal fast path. Do not re-rank the route or allocate alternate textures every tick. */
+        boolean keep(Footprint f) {
+            if (screen == null || !f.isUsable()) return false;
+            RectF b = body(f);
+            if (!insideSafeViewport(b) || overlappingOwner(b, owner) != null || risk(b)) return false;
+            best = f;
+            bestBody = b;
+            return true;
+        }
+
+        boolean needsAlternative() {
+            return best == null || threatened || cursorEdge;
+        }
+
+        void consider(List<Footprint> footprints) {
+            if (screen == null) return;
+            for (Footprint f : footprints) {
+                if (!f.isUsable() || (f.variant != 0 && !f.legName.endsWith("_CENTER"))) continue;
+                // A margin alone is not a reason to exchange sides. Keep the existing
+                // preference unless a projected or an actual collision requires a move.
+                if (f.variant != 0 && best != null && cursorEdge && !threatened
+                        && !f.legName.equals(best.legName)) continue;
+                RectF b = body(f);
+                if (!insideSafeViewport(b)) { clipped++; continue; }
+                String obstacle = overlappingOwner(b, owner);
+                if (obstacle != null) {
+                    occupied++;
+                    blocker = obstacle;
+                    if (!OWNER_TRAFFIC_LIGHTS.equals(obstacle)) continue;
+                    // Request cooperation only from movable light balloons. Fixed pins, cameras,
+                    // cursor, app content and destination always veto this request.
+                    boolean fixed = false;
+                    for (Reservation r : reservations) {
+                        if (!owner.equals(r.owner) && !OWNER_TRAFFIC_LIGHTS.equals(r.owner)
+                                && overlapArea(b, r.bounds) > 0) { fixed = true; break; }
+                    }
+                    if (fixed) continue;
+                }
+                boolean same = previous != null && f.legName.equals(previous.legName)
+                        && f.variant == previous.variant;
+                boolean moving = risk(b);
+                boolean edge = previous == null && f.variant == 0 && f.legName.endsWith("_CENTER") && nearCursor(b);
+                double cost = routeOcclusion(b, screen, latitude, longitude, segment, position)
+                        + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
+                        + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
+                if (obstacle != null) {
+                    if (!moving && cost < requestCost) {
+                        requestCost = cost;
+                        requestedBody = b;
+                    }
+                } else if (cost < bestCost) {
+                    bestCost = cost;
+                    bestBody = b;
+                    best = f;
+                    threatened = moving;
+                    cursorEdge = edge;
+                }
+            }
+        }
+
+        Footprint finish(boolean displaying) {
+            if (screen == null) {
+                optionalFailure = "projection";
+                return null;
+            }
+            // Only a soft preference for this pass. It grants no right to overlap a displayed
+            // signal while the replacement uploads and never removes a light from the map.
+            lightPreference = best == null || threatened ? requestedBody : bestBody;
+            if (lightPreference != null) lightPreference.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
+            if (best == null) {
+                optionalFailure = "body_clipped:" + clipped + ";occupied:" + occupied + ";owner:" + blocker;
+            } else if (!displaying && threatened) {
+                // A position that would disappear during upload must not flash for one frame.
+                optionalFailure = "approach_moving";
+                return null;
+            } else optionalFailure = "none";
+            return best;
+        }
     }
 
     /** Retain exactly the body used during selection, including while its texture is uploading. */
@@ -341,6 +525,26 @@ final class MapOverlayPlacementCoordinator {
                 bestFootprint = footprint;
                 bestRect = bounds;
                 bestScore = score;
+            }
+        }
+        // A live light can free the planned turn slot if an equally safe measured placement
+        // exists. Never sacrifice viewport clearance or another reserved body for a hint.
+        if (lightPreference != null && OWNER_TRAFFIC_LIGHTS.equals(owner)
+                && overlapArea(bestRect, lightPreference) > 0 && requireMeasuredFootprint) {
+            double limit = bestScore + SLOT_CHANGE_PENALTY + candidates.length;
+            for (int i = 0; i < candidates.length; i++) {
+                Candidate candidate = candidates[i];
+                Footprint footprint = footprintFor(footprints, candidate.legName);
+                RectF b = rect(screen[0], screen[1], safeWidth, safeHeight, candidate, footprint);
+                if (!insideSafeViewport(b) || overlapsReservation(b) || overlapArea(b, lightPreference) > 0) continue;
+                double cost = score(b, candidate, i, previous, screen, latitude, longitude,
+                        routeSegmentIndex, routeSegmentPosition);
+                if (cost < limit) {
+                    limit = cost;
+                    best = candidate;
+                    bestFootprint = footprint;
+                    bestRect = b;
+                }
             }
         }
         RectF occupied = new RectF(bestRect);
@@ -946,6 +1150,7 @@ final class MapOverlayPlacementCoordinator {
         final String owner;
         final String key;
         final RectF bounds;
+        float relativeX, relativeY;
 
         Reservation(String owner, String key, RectF bounds) {
             this.owner = owner;

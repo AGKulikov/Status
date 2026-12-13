@@ -1,5 +1,10 @@
 # Natro
 
+## Подготовка Natro и Навигатора 3.9.0
+
+[Задача 3.9.0](docs/tasks/2026-12-13-fixes-390.md) — выбор манёвра и размещение знаков, восстановление ANCS и диагностика 133, смена сети SprutHub и проверка очереди Музыки.
+
+
 ## Текущий выпуск — 3.8.9
 
 [Обновление Natro и Навигатора](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.9) опубликовано 13.12.2026 в 13:24:00 МСК. Установите оба приложения поверх 3.8.8. Музыка 8 и iPhone Helper 71 без изменений. [Рабочая ветка](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics) · [Исходники выпуска](https://github.com/AGKulikov/Status/tree/c3c399837097679a16df5ac803ab9c52dad4105d) · [Проверки комплекта](docs/releases/3.8.9/README_RU.md).

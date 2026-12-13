@@ -1,0 +1,278 @@
+"""Reproduce the two 3.8.9 selection reversions using live route values, never view captures."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from test_direct_guidance_wiring import body
+from test_guidance_turn import SDK
+from test_route_factory import CONTEXT, DETAIL_SOURCES, NAV, REPLAY as BOUNDARY, ROOT
+
+
+REPLAY = r"""
+public final class RouteProgressReplay {
+    enum Action { RIGHT, LEFT, UTURN_LEFT, FORK_LEFT, ENTER_ROUNDABOUT, LEAVE_ROUNDABOUT }
+    static class At implements RoutePosition {
+        final long segment;
+        final double offset;
+        At(long segment, double offset) { this.segment=segment; this.offset=offset; }
+        public Point getPoint() { return new Point(50,30); } // all intersections look alike
+        public boolean onRoute(String id) { return "A".equals(id) && segment != -2; }
+        public Double distanceTo(RoutePosition to) {
+            return to.onRoute("A") ? ((At)to).offset - offset : null;
+        }
+    }
+    static class Turn {
+        final At position;
+        final Action action;
+        Turn(int segment, double at, Action what) { position=new At(segment,at); action=what; }
+        public At getPosition(){return position;}
+        public Turn getAnnotation(){return this;}
+        public Action getAction(){return action;}
+    }
+    static class Guidance {
+        final double distance;
+        Guidance(double d){distance=d;}
+        public Guidance route(){return this;}
+        public String getRouteId(){return "A";}
+        public Guidance getNextManeuver(){return this;}
+        public double getDistance(){return distance;}
+        public Point getPoint(){return new Point(50,30);}
+    }
+
+    static long key(Object position) {
+        long i=((At)position).segment;
+        return i<0?i:(i<<20)|500000;
+    }
+    static void check(boolean ok,String label) { if(!ok) throw new AssertionError(label); }
+    final RouteTurnProgress progress=new RouteTurnProgress();
+    final Context context=new Context();
+    final RouteFactoryCard producer=new RouteFactoryCard();
+    final NavigatorStatePublisher.RouteTurnFrame frame=new NavigatorStatePublisher.RouteTurnFrame();
+    long epoch=7;
+    int screens, crossings;
+    boolean onRoute=true;
+
+    GuidanceTurn select(long ms, int cursor, Turn target, Turn... all) {
+        At here=new At(0,cursor);
+        List<Turn> current=Arrays.asList(all);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(here.distanceTo(target.position)),here,current);
+        check(raw.manoeuvre==target,"bad SDK fixture "+raw.reason);
+        return progress.select(epoch,ms,onRoute,15000-cursor,here,current,raw,RouteProgressReplay::key);
+    }
+
+    void card(long ms, GuidanceTurn chosen, Turn expected, int meters) {
+        check(chosen.manoeuvre==expected && chosen.meters==meters,"wrong or cached maneuver at "+ms);
+        frame.routeSegmentIndex=(int)expected.position.segment;
+        frame.action=expected.action.name();
+        String key="maneuver:7:"+frame.routeSegmentIndex+":500000:"+frame.action;
+        String road="road-"+ms;
+        String label=meters+" м";
+        String raw=producer.update(context,7,key,frame.action,meters,label,road,RouteCardDetails.EMPTY,
+                null,new JSONArray(),null,frame,"",ms);
+        for(String screen:new String[]{"hud","cluster"}){
+            StockManeuverCardState state=StockManeuverCardState.parse(raw,7,true,screen);
+            check(state.hasMain() && state.nextRoad.equals(road) && state.distance.equals(label)
+                  && state.image.equals("native_"+frame.action.toLowerCase(Locale.ROOT)),screen+" stale "+ms);
+            screens++;
+        }
+        check((producer.sample!=null)==(meters<=800),"800m admission");
+        if(meters==800) crossings++;
+        if(producer.sample!=null){
+            check(producer.sample.maneuverIdentity().equals(key),"map identity");
+            check(((FactoryTurnArtwork)producer.sample.texture.provider).meters==meters,"map distance");
+        }
+    }
+
+    // FIELD 3.8.9, second transition. One early side road at a stationary 21 m
+    // must not suppress the explicit U-turn over the next 3377 ms.
+    void stationary(){
+        Turn a=new Turn(196,100,Action.UTURN_LEFT);
+        Turn b=new Turn(234,1050,Action.FORK_LEFT);
+        card(0,select(0,79,a,a,b),a,21);
+        Turn fresh=new Turn(196,100,Action.UTURN_LEFT);
+        card(100,select(100,79,b,b,fresh),fresh,21);
+        check(progress.diagnostic().contains("advance_pending"),"early upstream switch");
+        for(int dt=0;dt<3377;dt+=100){
+            Turn latest=new Turn(196,100,Action.UTURN_LEFT);
+            card(229+dt,select(229+dt,79,latest,latest,b),latest,21);
+            check(dt==0?progress.diagnostic().contains("advance_cancelled"):progress.diagnostic().isEmpty(),
+                    "early proposal cancelled");
+        }
+        card(3606,select(3606,79,b,b,a),a,21);
+        card(3706,select(3706,80,b,b,a),a,20);
+        card(3806,select(3806,81,b,b,a),b,969);
+        check(progress.diagnostic().contains("advanced"),"three consistent selections");
+        card(3906,select(3906,81,a,b,a),a,19);
+        check(progress.diagnostic().contains("still_ahead"),"explicit A still ahead");
+    }
+
+    // FIELD 3.8.9, first transition. Preserve the observed interval, simulate a moving
+    // cursor from 6 m to the crossing band. Rebuild the successor on every sample.
+    void moving(){
+        Turn a=new Turn(111,100,Action.LEFT);
+        Turn b=new Turn(196,1050,Action.UTURN_LEFT);
+        card(0,select(0,94,a,a,b),a,6);
+        card(100,select(100,94,b,b,a),a,6);
+        card(200,select(200,95,b,b,a),b,955);
+        check(progress.diagnostic().contains("advanced"),"crossing bypasses confirmation");
+        for(int dt=0;dt<797;dt+=100){
+            Turn fresh=new Turn(196,1050,Action.UTURN_LEFT);
+            int cursor=Math.min(100,95+dt/100);
+            GuidanceTurn selected=select(549+dt,cursor,a,a,fresh);
+            card(549+dt,selected,fresh,1050-cursor);
+            check(selected.nextMeters==100-cursor,"rebuild rivals");
+            check(dt==0?progress.diagnostic().contains("reselected"):progress.diagnostic().isEmpty(),
+                    "diagnostic on change");
+        }
+        card(1346,select(1346,100,b,a,b),b,950);
+        check(progress.diagnostic().contains("confirmed"),"confirmed");
+    }
+
+    void proposalEdges(){
+        card(0,select(0,79,old,old,current),old,21);
+        card(100,select(100,79,current,old,current),old,21);
+        card(500,select(500,79,current,old,current),old,21);
+        check(progress.diagnostic().contains("advance_pending"),"gap resets confirmation");
+        card(600,select(600,79,current,current),current,721);
+        check(progress.diagnostic().contains("advanced"),"no waiting for absent turn");
+        card(700,select(700,79,old,old,current),old,21);
+        card(800,select(800,79,current,old,current),old,21);
+        card(900,select(900,101,current,old,current),current,699);
+        check(progress.diagnostic().contains("advanced"),"no waiting after crossing");
+        advance();
+        At cursor=new At(0,94);
+        List<Turn> both=Arrays.asList(old,current);
+        GuidanceTurn close=GuidanceTurn.select(new Guidance(5),cursor,both);
+        check(close.manoeuvre==old,"near fixture");
+        check(progress.select(7,200,true,14906,cursor,both,close,RouteProgressReplay::key)==close,
+                "annotation is still 6 m ahead despite SDK reading 5");
+    }
+
+    final Turn old=new Turn(111,100,Action.LEFT), current=new Turn(196,800,Action.UTURN_LEFT);
+    void advance(){
+        epoch=7;onRoute=true;
+        progress.reset();
+        check(select(0,90,old,old,current).manoeuvre==old,"old");
+        check(select(100,95,current,current,old).manoeuvre==current,"forward U-turn");
+    }
+
+    void edges(){
+        advance();
+        check(select(200,95,old,old).manoeuvre==old,"never preserve a missing candidate");
+        advance();
+        check(select(200,95,old,old,current,new Turn(196,800,Action.UTURN_LEFT)).manoeuvre==old,"ambiguous");
+        advance();
+        check(select(200,95,old,old,new Turn(196,800,Action.RIGHT)).manoeuvre==old,"changed action");
+        advance();
+        check(select(200,95,old,old,current,new Turn(130,190,Action.LEFT)).manoeuvre==old,"intermediate");
+        advance();
+        check(select(200,95,old,old,current,new Turn(-1,500,Action.LEFT)).manoeuvre==old,"unresolved");
+        advance();
+        check(select(200,95,old,old,current,new Turn(-2,500,Action.LEFT)).manoeuvre==current,"foreign ignored");
+        advance();
+        check(select(200,95,old,old,new Turn(196,900,Action.UTURN_LEFT)).manoeuvre==old,"jump");
+        advance();
+        check(select(200,95,old,old,new Turn(196,700,Action.UTURN_LEFT)).manoeuvre==old,"offset changed");
+        advance();
+        check(select(200,82,old,old,current).manoeuvre==old,"reversing on same route");
+        advance();
+        Turn wrong=new Turn(111,100,Action.RIGHT);
+        check(select(200,95,wrong,wrong,current).manoeuvre==wrong,"same segment new action");
+        advance();
+        Turn loop=new Turn(265,900,Action.LEFT);
+        check(select(200,95,loop,loop,current,old).manoeuvre==loop,"same action new segment");
+        advance();
+        epoch++;
+        check(select(200,95,old,current,old).manoeuvre==old,"reroute");
+        advance();
+        onRoute=false;
+        check(select(200,95,old,current,old).manoeuvre==old,"route lost");
+        onRoute=true;
+        check(select(300,95,old,current,old).manoeuvre==old,"return to route");
+        advance();
+        check(select(1600,95,old,current,old).manoeuvre==old,"gap");
+        advance();
+        check(select(99,95,old,current,old).manoeuvre==old,"clock reset");
+        advance();
+        for(int i=1;i<=4;i++) check(select(100+i*1000,95,old,old,current).manoeuvre==current,"bounded");
+        check(select(4101,95,old,old,current).manoeuvre==old,"timeout");
+        advance();
+        GuidanceTurn invalid=GuidanceTurn.select(null,null,null);
+        check(progress.select(7,200,true,10,null,null,invalid,RouteProgressReplay::key)==invalid,"no hold");
+        check(select(250,95,old,current,old).manoeuvre==old,"invalidated source");
+        advance();
+        Turn tight=new Turn(300,860,Action.RIGHT);
+        check(select(300,795,current,current,tight).manoeuvre==current,"approach");
+        check(select(400,795,tight,current,tight).manoeuvre==tight,"linked turn");
+        check(select(500,796,current,current,tight).manoeuvre==tight,"fresh successor");
+        check(select(600,785,current,current,tight).manoeuvre==current,"back up");
+    }
+
+    void drive(){
+        int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
+        Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
+                Action.UTURN_LEFT,Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,Action.FORK_LEFT,
+                Action.LEFT,Action.RIGHT};
+        int start=0;
+        long ms=100;
+        for(int i=0;i<ends.length;i++){
+            Turn next=new Turn(5+i,ends[i],actions[i]);
+            for(int m=start;m<=ends[i];m++){
+                card(ms,select(ms,m,next,next),next,ends[i]-m);
+                ms+=100;
+            }
+            start=ends[i];
+        }
+        check(screens==30020&&crossings==6,"route coverage");
+    }
+
+    public static void main(String[] args) {
+        new RouteProgressReplay().stationary();
+        new RouteProgressReplay().moving();
+        new RouteProgressReplay().proposalEdges();
+        new RouteProgressReplay().edges();
+        new RouteProgressReplay().drive();
+    }
+}
+"""
+
+
+class RouteTurnProgressTest(unittest.TestCase):
+    def test_crossings_and_15km(self):
+        publisher = 'NavigatorStatePublisher.java'
+        frame = body(publisher, 'private JSONObject buildSnapshot(')
+        self.assertLess(frame.index('GuidanceTurn.fallback('), frame.index('turnProgress.select('))
+        self.assertLess(frame.index('turnProgress.select('), frame.index('readManoeuvre(turn)'))
+        self.assertIn('turnProgress.reset();', body(publisher, 'private void resetCardSources('))
+        jar = os.environ.get('JSON_JAR', '')
+        if not Path(jar).is_file():
+            raise unittest.SkipTest('Set JSON_JAR to the org.json dependency')
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            sources = list(DETAIL_SOURCES)
+            for qualified, declaration in SDK.items():
+                package, name = qualified.rsplit('.', 1)
+                path = folder / (name + '.java')
+                path.write_text(f'package {package};\n{declaration}', encoding='utf-8')
+                sources.append(path)
+            replay = folder / 'RouteProgressReplay.java'
+            boundary = BOUNDARY.split('public class RouteFactoryReplay')[0]
+            imports = ('import com.yandex.mapkit.geometry.Point;\n'
+                       'import com.yandex.mapkit.navigation.RoutePosition;\nimport java.util.*;\n')
+            replay.write_text(boundary.replace('class NavigatorStatePublisher {',
+                                               imports + 'class NavigatorStatePublisher {') + REPLAY)
+            (folder/'Context.java').write_text(CONTEXT)
+            subprocess.run(['java', 'com.sun.tools.javac.Main', '-source', '8', '-target', '8',
+                            '-Xlint:-options', '-d', folder, '-cp', jar, *sources, replay,
+                            folder/'Context.java', NAV/'RouteTurnProgress.java', NAV/'RouteFactoryCard.java',
+                            NAV/'PrimaryTurnSample.java', NAV/'FactoryTurnArtwork.java',
+                            ROOT/'app/src/main/java/dezz/status/widget/navigation/StockManeuverCardState.java'],
+                           check=True, timeout=30)
+            subprocess.run(['java', '-Xmx192m', '-cp', work + os.pathsep + jar,
+                            'ru.natro.navigation.RouteProgressReplay'], check=True, timeout=60)
+
+
+if __name__ == '__main__':
+    unittest.main()

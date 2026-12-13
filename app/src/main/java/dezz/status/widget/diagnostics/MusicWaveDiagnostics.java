@@ -19,6 +19,8 @@ public final class MusicWaveDiagnostics {
     private static volatile long nextStart, dropped, captured, futureClockEvents, lastNativeElapsed=-1;
     private static volatile String status="not_initialized";
     private static volatile Evidence creation=Evidence.EMPTY, applied=Evidence.EMPTY;
+    private static final MusicWaveRecovery recovery = new MusicWaveRecovery();
+    private static volatile boolean watchingReturn;
     private static final MusicWaveProvenance provenance=new MusicWaveProvenance();
     private static final LinkedHashSet<String> seen=new LinkedHashSet<>();
     private static long rateWindow=-1, ratePid=-1;
@@ -38,6 +40,7 @@ public final class MusicWaveDiagnostics {
     public static synchronized String state(){long now=SystemClock.elapsedRealtime();return "state="+status+", running="+running.get()+", captured="+captured
             +", rate_dropped="+dropped+", future_clock_events="+futureClockEvents+", last_native_elapsed_ms="+lastNativeElapsed
             +provenance.describe(now)+creation.describe("creation",now)+applied.describe("applied",now)
+            +", "+recovery.describe()
             +", scope=native_music_hooks, tail_lines=2000, rate_limit=native_pid_second, ring_rotation_loss_possible=true"
             +", transport=logcat_not_authenticated, no_events_is_not_online=true"
             +", creation_result_is_not_playback=true, applied_queue_is_not_current_playback=true"
@@ -55,10 +58,54 @@ public final class MusicWaveDiagnostics {
         int start=payload.indexOf(" "+key+"=");if(start<0)return absent;start+=key.length()+2;
         int end=payload.indexOf(' ',start);return payload.substring(start,end<0?payload.length():end);
     }
-    static synchronized void disabled(){generation.incrementAndGet();Process owner=process;if(owner!=null)owner.destroy();status="debug_disabled";}
+    static synchronized void disabled(){
+        generation.incrementAndGet();
+        recovery.interrupt("READER_STOPPED",SystemClock.elapsedRealtime());
+        watchingReturn=false;
+        Process owner=process;if(owner!=null)owner.destroy();status="debug_disabled";
+    }
+
+    private static void publishReturn(long priorRevision) {
+        if (priorRevision == recovery.revision()) return;
+        watchingReturn = recovery.watching();
+        String summary = recovery.describe();
+        DiagnosticJournal.infoAsync("music-wave-return",summary);
+        CausalDiagnostics.observe("music-wave-return",summary);
+    }
+
+    static synchronized void networkSample(long expected, long ticket, long requested,
+                                           long now, Object network, int mask, boolean validated) {
+        if (expected != generation.get() || !DiagnosticJournal.isEnabled()) return;
+        long before = recovery.revision();
+        recovery.network(ticket,requested,now,network,mask,validated);
+        publishReturn(before);
+    }
+
+    static void pollReturn(Context owner) {
+        if (!watchingReturn) return;
+        long now = SystemClock.elapsedRealtime();
+        long expected, ticket;
+        synchronized (MusicWaveDiagnostics.class) {
+            if (!DiagnosticJournal.isEnabled()) return;
+            expected = generation.get();
+            long before = recovery.revision();
+            ticket = recovery.request(now);
+            publishReturn(before);
+        }
+        if (ticket >= 0) MusicWaveNetwork.request(owner,expected,ticket,now);
+    }
+
+    private static synchronized void readerEnded(long expected) {
+        if (expected != generation.get() || !DiagnosticJournal.isEnabled()) return;
+        long before = recovery.revision();
+        recovery.interrupt("READER_STOPPED",SystemClock.elapsedRealtime());
+        publishReturn(before);
+    }
     static void poll(){
         Context owner=context;
-        if(owner==null || !DiagnosticJournal.isEnabled() || SystemClock.uptimeMillis()<nextStart)return;
+        if(owner==null || !DiagnosticJournal.isEnabled())return;
+        pollReturn(owner);
+        if(SystemClock.uptimeMillis()<nextStart)return;
         nextStart=SystemClock.uptimeMillis()+15000;
         if(running.get())return;
         if(owner.checkSelfPermission("android.permission.READ_LOGS")!=PackageManager.PERMISSION_GRANTED){status="read_logs_missing";return;}
@@ -76,11 +123,12 @@ public final class MusicWaveDiagnostics {
     static synchronized boolean captureLine(String line,long expected){
         if(expected!=generation.get() || !DiagnosticJournal.isEnabled())return false;
         String payload=parse(line);if(payload==null || seen.contains(payload))return false;
-        long nativeElapsed, pid;
+        long nativeElapsed, pid, sequence;
         int start=payload.indexOf(" elapsed=")+9;
         try{
             nativeElapsed=Long.parseLong(payload.substring(start,payload.indexOf(' ',start)));
             pid=Long.parseLong(payload.substring(8,payload.indexOf(" elapsed=")));
+            sequence=Long.parseLong(token(payload,"seq","-1"));
         }
         catch(NumberFormatException ignored){return false;}
         seen.add(payload);if(seen.size()>2048)seen.remove(seen.iterator().next());
@@ -108,6 +156,12 @@ public final class MusicWaveDiagnostics {
         captured++;
         DiagnosticJournal.infoAsync("music-wave",payload);
         CausalDiagnostics.observe("music-wave",payload);
+        if (validClock) {
+            long before = recovery.revision();
+            recovery.nativeEvent(pid,nativeElapsed,sequence,!"0".equals(token(payload,"source_dropped","0")),
+                    receivedAt,event,evidence.result,evidence.mode);
+            publishReturn(before);
+        }
         return true;
     }
     static long captureGeneration(){return generation.get();}
@@ -124,6 +178,6 @@ public final class MusicWaveDiagnostics {
             }
             if(generation.get()==expected)status="stream_closed";
         }catch(IOException|RuntimeException error){if(generation.get()==expected)status="reader_failed:"+error.getClass().getSimpleName();}
-        finally{if(owned!=null)owned.destroy();process=null;running.set(false);}
+        finally{if(owned!=null)owned.destroy();process=null;readerEnded(expected);running.set(false);}
     }
 }

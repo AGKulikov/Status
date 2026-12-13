@@ -59,9 +59,11 @@ public class AncsAttemptReplay {
   BluetoothGatt connectGatt(Object c,boolean auto,Object callback,int transport){nativeCalls++;SystemClock.now+=callMillis;if(throwsConnect)throw new IllegalStateException();return result;}
  }
  static class Adapter {boolean isEnabled(){return true;}}
+ static class EvidenceSamples {int reasserts;void beforeReassert(){reasserts++;}}
  static class GattOwner {
   BleRouteToken ownerToken;BluetoothGatt gatt=new BluetoothGatt();
   BluetoothDevice device=new BluetoothDevice();
+  final EvidenceSamples evidenceSamples=new EvidenceSamples();
   final AncsConnectionAttemptV2 connectionAttempt=new AncsConnectionAttemptV2();
   boolean closing,registrationProven,callbackObserved,connected,quarantinedBeforeRegistration,waitingForProcessGate,retirementSettleRequested;
   Runnable registrationProbeTask;
@@ -963,6 +965,123 @@ public class AncsAttemptReplay {
   t=twoSlowFailures(30_000,201_000);Handler.advance(211_000);
   check(t.owner.gatt.connects==1,"expired history cannot delay a normal connection");
  }
+ static void advertisement(Transport t,ScanAttempt scan){
+  BluetoothDevice enrolled=new BluetoothDevice();enrolled.address=t.enrollmentRecord.leIdentityAddress;
+  t.handleScanResult(scan,new ScanResult(enrolled,SystemClock.elapsedRealtimeNanos(),true,null));
+ }
+ // 3.8.9: individual direct starts, first callback ages, and one fresh LE sighting while an
+ // owner was already connected to the client API. All previous owners have drained before
+ // the next injected start. The simulation makes no assumptions about radio success.
+ static final long[] starts={301748,334317,375270,419086,502145,592192,682231,772255,838322,928351};
+ static final int[] ages={30015,30008,30007,30020,30007,30005,30006,30007,30008,30012};
+ static Transport timeoutSeries(int owners){
+  IphoneLeEnrollmentRecordV2 record=enrolledRecord("12:34:56:78:9A:BC");
+  Transport.enrolledRecovery.activate(new BleRouteEpoch(11,70),IphoneAcquisitionModeV2.EXPLICIT_BOOTSTRAP_SCAN);
+  int repeatedCalls=0;
+  for(int i=0;i<owners;i++){
+   long base=starts[i];
+   Transport t=acquiredClient(70+i,base,record,i==0);
+   GattOwner owner=t.owner;
+   if(i==6){
+    Handler.advance(700974);
+    check(t.scanRunning&&owner.gatt.connects==0,"wait for fresh LE before reassertion");
+    advertisement(t,t.activeScan);
+    check(owner.gatt.connects==1&&!t.scanRunning,"fresh LE advances exactly one call");
+   }
+   Handler.advance(base+ages[i]);
+   t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+   if(i>=4){
+    check(owner.gatt.connects==(i==6?1:0)&&t.closeRequests==0,"no speculative reassertions in repeated series");
+    check(t.decisions.stream().anyMatch(x->x.startsWith("slow_series:fresh_le_or_absolute_deadline:")),
+      "differentiate a series from the one-shot control");
+    Handler.advance(base+31_000);t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+    advertisement(t,t.activeScan);
+    t.selectedPhonePresencePending=true;t.applySelectedPhonePresenceIfPossible();
+    Handler.advance(base+31_999);
+    check(owner.gatt.connects==(i==6?1:0)&&t.closeRequests==0,"late success still possible");
+   }
+   Handler.advance(base+32_000);
+   check(owner.evidenceSamples.reasserts==owner.gatt.connects,"evidence fence advances with each public call");
+   check(t.closeRequests==1 && t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING &&
+    !t.scanRunning && !allocatedReplacement(t) && ProcessGattRegistrationGateV2.owns(owner),
+    "one pending drain, no overlapping native client");
+   repeatedCalls+=owner.gatt.connects;
+  }
+  if(owners==starts.length){
+   check(repeatedCalls==7,"seven retries including fresh LE, down from eighteen in this trace");
+   return null;
+  }
+  return acquiredClient(70+owners,starts[owners],record);
+ }
+ static void measuredSeries389(){timeoutSeries(10);}
+ static void presenceSeriesControls(){
+  long base=starts[4];
+  for(int mode=0;mode<5;mode++){
+   Transport t=timeoutSeries(4);GattOwner owner=t.owner;
+   Handler.advance(base+8_005);
+   ScanAttempt scan=t.activeScan;
+   check(t.scanRunning && t.state.phase==AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION,"bounded presence recovery");
+   t.selectedPhonePresencePending=true;t.applySelectedPhonePresenceIfPossible();
+   Handler.advance(base+16_833);
+   check(t.scanRunning && owner.gatt.connects==0,"Classic alone does not interrupt the wait");
+   if(mode==0){
+    t.handleConnectionState(owner.gatt,0,2,SystemClock.now);
+   }else if(mode==1){
+    Handler.advance(base+30_006);t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+    Handler.advance(base+31_900);t.handleConnectionState(owner.gatt,0,2,SystemClock.now);
+   }else if(mode==2){
+    Handler.advance(base+26_000);advertisement(t,scan);
+    check(!t.scanRunning&&owner.gatt.connects==1,"verified advertisement wakes the registered owner");
+    Handler.advance(base+30_007);t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+    Handler.advance(base+33_500);t.handleConnectionState(owner.gatt,0,2,SystemClock.now);
+   }else if(mode==3){
+    t.owner.connectionAttempt.noteConnectionReceipt();
+    advertisement(t,scan);
+    check(t.scanRunning&&owner.gatt.connects==0,"queued receipt outranks advertisement");
+    t.handleConnectionState(owner.gatt,0,2,SystemClock.now);
+   }else{
+    advertisement(t,scan);
+    Handler.advance(base+16_990);t.handleConnectionState(owner.gatt,0,2,SystemClock.now);
+   }
+   check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&!t.scanRunning&&
+      t.owner==owner&&t.closeRequests==0,"late or presence-driven success starts discovery immediately");
+   check(Transport.enrolledRecovery.remaining(t.state.epoch,t.enrollmentRecord,SystemClock.now)==0,
+     "successful connection clears timeout history");
+  }
+ }
+ static void presenceSeriesFallbacks(){
+  long base=starts[4];
+  for(int mode=0;mode<6;mode++){
+   Transport t=timeoutSeries(4);GattOwner owner=t.owner;
+   if(mode==0)t.enrollmentRecordPending=true;
+   if(mode==1)t.unavailableRegistration=true;
+   Handler.advance(base+8_010);ScanAttempt scan=t.activeScan;
+   if(mode<2){
+    check(!owner.connectionAttempt.repeatedTimeoutSeries(),"require enrolled and registered client");
+   }else if(mode==2){
+    t.handleScanFailure(scan,2);
+    Handler.advance(base+31_999);
+    check(owner.gatt.connects==0,"failed scanner preserves initial request");
+    Handler.advance(base+32_000);
+    check(owner.gatt.connects==1&&t.closeRequests==0,"complete silence retains bounded fallback");
+   }else if(mode==3){
+    t.handleConnectionState(owner.gatt,133,0,SystemClock.now);
+    check(owner.gatt.connects==1&&t.state.post133Reassertions==1,"fast status still wakes original owner");
+   }else if(mode==4){
+    t.apply(AndroidCentralRoute.radioOff(t.state,t.state.epoch));
+    Handler.advance(base+35_000);
+    check(t.state.phase==AndroidCentralRoute.Phase.WAIT_RADIO&&owner.gatt.connects==0,"radio off fences wait");
+   }else{
+    BluetoothDevice wrong=new BluetoothDevice();
+    t.handleScanResult(scan,new ScanResult(wrong,SystemClock.elapsedRealtimeNanos(),true,null));
+    t.selected.matches=2;advertisement(t,scan);
+    check(t.scanRunning&&owner.gatt.connects==0,"invalid and ambiguous sightings ignored");
+    t.selected.matches=1;Handler.advance(base+10_000);advertisement(t,scan);
+    advertisement(t,scan);
+    check(!t.scanRunning&&owner.gatt.connects==1,"only the current scan can prompt the owner");
+   }
+  }
+ }
  public static void main(String[] args)throws Exception{AncsAttemptReplay.class.getDeclaredMethod(args[0]).invoke(null);}
 }'''.replace("METHODS", methods)
         clock = cls.path / "android/os/SystemClock.java"
@@ -1020,6 +1139,15 @@ public class AncsAttemptReplay {
 
     def test_single_call_probe_after_two_slow_133s(self):
         self.replay("oneQuietClientAfterTwoSlowFailures")
+
+    def test_389_repeated_timeouts_wait_for_enrolled_presence(self):
+        self.replay("measuredSeries389")
+
+    def test_repeated_timeout_scan_keeps_late_and_presence_driven_success(self):
+        self.replay("presenceSeriesControls")
+
+    def test_repeated_timeout_scan_fallback_and_radio_fences(self):
+        self.replay("presenceSeriesFallbacks")
 
     def test_single_call_probe_preserves_fast_retry_and_boundaries(self):
         self.replay("quietClientControls")

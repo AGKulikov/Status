@@ -26,7 +26,6 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.*;
@@ -220,6 +219,104 @@ public class SprutDnsRecoveryControllerTest {
         assertEquals(2, recovery.tasks.size());
     }
 
+    @Test public void delayedDefaultChangeDuringStartupNeedsNoConnectivityCallback() throws Exception {
+        // The fixture uses an already-blocked real OkHttp lookup. Enter exactly the same
+        // hook as the production DNS wrapper. Nothing calls onAvailable/capabilities.
+        beginStartupWatch();
+        assertEquals(500L, recovery.tasks.get(0).delayMillis);
+        recovery.tasks.get(0).body.run();
+        assertSame(old, field(controller, "client"));
+        assertEquals(1_000L, recovery.tasks.get(1).delayMillis);
+        setValidated(true);
+        recovery.tasks.get(1).body.run();
+        assertNotSame(old, field(controller, "client"));
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        assertEquals(1L, oldOpened.getCount());
+        assertEquals(11L, field(controller, "activeConnectionId"));
+    }
+
+    @Test public void unchangedNetworkStartupWatchIsFiniteAndLeavesResolverAuthority() throws Exception {
+        beginStartupWatch();
+        for (int n = 0; n < 25; n++) {
+            assertEquals(n + 1, recovery.tasks.size());
+            recovery.tasks.get(n).body.run();
+        }
+        assertEquals(25, recovery.tasks.size());
+        assertNull(field(controller, "networkRecoveryFuture"));
+        assertTrue(old.dnsResolving());
+        release.countDown();
+        assertTrue(oldOpened.await(3, TimeUnit.SECONDS));
+        assertSame(old, field(controller, "client"));
+    }
+
+    private void beginStartupWatch() throws Exception {
+        java.lang.reflect.Method start = SprutHubController.class.getDeclaredMethod(
+                "watchLookup", SprutHubRpcClient.class, long.class);
+        start.setAccessible(true);
+        start.invoke(controller, old, 7L);
+    }
+
+    @Test public void pendingDnsRetryRequiresRealImprovementEvenWithDuplicateHints() throws Exception {
+        setValidated(true);
+        scheduleFailure(new SprutDnsRecovery.Route(true, defaultNetwork, true, true, null));
+        Task retry = recovery.tasks.get(0), monitor = recovery.tasks.get(1);
+        assertEquals(5_000L, retry.delayMillis);
+        assertEquals(200L, monitor.delayMillis);
+        for (int i = 0; i < 10; i++) {
+            controller.onNetworkAvailable();
+            controller.onNetworkCapabilitiesChanged();
+            monitor.body.run();
+        }
+        assertEquals(2, recovery.tasks.size());
+        assertNull(field(controller, "client"));
+        assertEquals(0, server.getRequestCount());
+        retry.body.run();
+        assertTrue(monitor.isCancelled());
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        monitor.body.run();
+        retry.body.run();
+        assertEquals(11L, field(controller, "activeConnectionId"));
+    }
+
+    @Test public void actualWifiReturnAdvancesFailedEthernetExactlyOnce() throws Exception {
+        scheduleFailure(new SprutDnsRecovery.Route(true, "wired", true, true, null));
+        Task retry = recovery.tasks.get(0), monitor = recovery.tasks.get(1);
+        monitor.body.run(); // New network not validated yet.
+        assertNull(field(controller, "client"));
+        setValidated(true);
+        monitor.body.run();
+        assertTrue(retry.isCancelled());
+        assertTrue(monitor.isCancelled());
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        retry.body.run();
+        monitor.body.run();
+        assertEquals(11L, field(controller, "activeConnectionId"));
+    }
+
+    @Test public void pausedFailedDnsRetryCannotRestartEvenOnReadyRoute() throws Exception {
+        scheduleFailure(new SprutDnsRecovery.Route(true, "wired", true, true, null));
+        Task retry = recovery.tasks.get(0), monitor = recovery.tasks.get(1);
+        controller.pauseForAutomaticLifecycle();
+        setValidated(true);
+        monitor.body.run();
+        retry.body.run();
+        assertTrue(monitor.isCancelled());
+        assertNull(field(controller, "client"));
+        assertEquals(10L, field(controller, "activeConnectionId"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    private void scheduleFailure(SprutDnsRecovery.Route route) throws Exception {
+        assertTrue(old.cancelDnsForNetwork(new SprutDnsRecovery.Route(true, "wifi", true)));
+        release.countDown();
+        set(controller, "client", null);
+        java.lang.reflect.Method schedule = SprutHubController.class.getDeclaredMethod(
+                "scheduleReconnect", long.class, SprutDnsRecovery.Route.class);
+        schedule.setAccessible(true);
+        schedule.invoke(controller, 7L, route);
+        assertEquals(2, recovery.tasks.size());
+    }
+
     private void setValidated(boolean validated) {
         NetworkCapabilities caps = new NetworkCapabilities();
         ReflectionHelpers.callInstanceMethod(caps, "addCapability", ClassParameter.from(int.class,
@@ -236,15 +333,23 @@ public class SprutDnsRecoveryControllerTest {
         Field f = target.getClass().getDeclaredField(name); f.setAccessible(true); f.set(target, value);
     }
     private static final class ManualScheduler extends ScheduledThreadPoolExecutor {
-        final List<Task> tasks = new ArrayList<>();
+        final List<Task> tasks = new CopyOnWriteArrayList<>();
         ManualScheduler() { super(1); }
         @Override public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
-            Task task = new Task(command); tasks.add(task); return task;
+            Task task = new Task(command, unit.toMillis(delay)); tasks.add(task); return task;
+        }
+        @Override public ScheduledFuture<?> scheduleWithFixedDelay(Runnable command, long initial,
+                                                                    long period, TimeUnit unit) {
+            assertEquals(1_000L, unit.toMillis(period));
+            return schedule(command, initial, unit);
         }
     }
     private static final class Task extends FutureTask<Void> implements ScheduledFuture<Void> {
         final Runnable body;
-        Task(Runnable body) { super(body, null); this.body = body; }
+        final long delayMillis;
+        Task(Runnable body, long delayMillis) {
+            super(body, null); this.body = body; this.delayMillis = delayMillis;
+        }
         public long getDelay(TimeUnit unit) { return 0L; }
         public int compareTo(Delayed other) { return 0; }
     }

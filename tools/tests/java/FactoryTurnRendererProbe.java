@@ -91,6 +91,9 @@ public class FactoryTurnRendererProbe {
                     var extended = renderer.prepareExtended(coordinator);
                     assertSame(extended, renderer.prepareExtended(coordinator));
                     assertEquals(8, extended.size());
+                    var far = renderer.prepareFar(coordinator);
+                    assertSame(far, renderer.prepareFar(coordinator));
+                    assertEquals(8, far.size());
                     for (var shape : shapes) {
                         Bitmap image = renderer.render(shape);
                         assertEquals(shape.width, image.getWidth());
@@ -136,6 +139,22 @@ public class FactoryTurnRendererProbe {
                         } else {
                             assertTrue(image.sameAs(alternative));
                         }
+                        var longest = far.get(shapes.indexOf(shape));
+                        assertEquals(shape.legName, longest.legName);
+                        assertEquals(2, longest.variant);
+                        assertEquals(shape.anchorX, longest.anchorX, 0f);
+                        assertEquals(shape.anchorY, longest.anchorY, 0f);
+                        assertEquals(shape.collisionBody.width(), longest.collisionBody.width(), 1f);
+                        assertEquals(shape.collisionBody.height(), longest.collisionBody.height(), 1f);
+                        Bitmap third = renderer.render(longest);
+                        if (shape.legName.endsWith("_CENTER")) {
+                            assertTrue(longest.width + longest.height > longer.width + longer.height);
+                            assertEquals(longest.width, third.getWidth());
+                            assertEquals(longest.height, third.getHeight());
+                        } else {
+                            assertTrue(image.sameAs(third));
+                        }
+                        third.recycle();
                         alternative.recycle();
                         image.recycle();
                         rendered++;

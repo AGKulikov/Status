@@ -79,12 +79,20 @@ final class PrimaryTurnPlacemark {
         return displayed == null || (displayed.texture.combined ? lanes : turns);
     }
 
+    private static boolean sameSlot(MapOverlayPlacementCoordinator.Footprint a,
+                                    MapOverlayPlacementCoordinator.Footprint b) {
+        return a != null && b != null && a.variant == b.variant && a.legName.equals(b.legName);
+    }
+
     /** Stable fields only: metre updates must not generate a log line each. */
     String transitionState(PrimaryTurnSample current) {
         String kind = displayed == null ? "none" : displayed.texture.combined ? "lanes" : "turn";
         boolean changing = sameSource(displayed, current) && !sameStructure(displayed, current);
         return "; sign=" + kind + "; structure_pending=" + changing
                 + "; leg_variant=" + (displayedFootprint == null ? -1 : displayedFootprint.variant)
+                + "; leg=" + (displayedFootprint == null ? "none" : displayedFootprint.legName)
+                + "; reposition_pending=" + (displayed != null && loading != null
+                        && !sameSlot(displayedFootprint, loadingFootprint))
                 + "; last_withdrawal=" + lastWithdrawal;
     }
 
@@ -162,7 +170,7 @@ final class PrimaryTurnPlacemark {
 
     /**
      * Entry requires a continuous window of free space on this map. Keep an admitted leg
-     * until it conflicts; if it does, re-score all eight measured native alternatives.
+     * until it conflicts or is approaching a moving obstacle. Re-score measured native legs.
      * The selected position remains provisional until the hidden upload is revalidated.
      */
     private Choice factoryLayout(PrimaryTurnSample sample, int scale,
@@ -196,37 +204,25 @@ final class PrimaryTurnPlacemark {
         }
         MapOverlayPlacementCoordinator.Footprint previous = loadingFootprint != null
                 ? loadingFootprint : displayedFootprint;
-        try {
-            List<MapOverlayPlacementCoordinator.Footprint> longer = null;
-            if (previous != null) {
-                if (previous.variant == 1) longer = longerLegs(coordinator);
-                for (MapOverlayPlacementCoordinator.Footprint f : longer == null ? candidates : longer) {
-                    if (f.legName.equals(previous.legName) && f.variant == previous.variant
-                            && coordinator.reserveExactIfClear(OWNER, "selection",
-                                    turn.latitude, turn.longitude, f)) return new Choice(null, f);
-                }
+        MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
+                turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
+                previous, SystemClock.elapsedRealtime());
+        List<MapOverlayPlacementCoordinator.Footprint> longer = null, far = null;
+        if (previous != null) {
+            if (previous.variant == 1) longer = longerLegs(coordinator);
+            if (previous.variant == 2) far = farLegs(coordinator);
+            List<MapOverlayPlacementCoordinator.Footprint> prior = previous.variant == 1 ? longer
+                    : previous.variant == 2 ? far : candidates;
+            for (MapOverlayPlacementCoordinator.Footprint f : prior) {
+                if (f.legName.equals(previous.legName) && f.variant == previous.variant && plan.keep(f)) break;
             }
-            Choice standard = freeFactoryLeg(turn, coordinator, candidates);
-            if (standard != null) {
-                // A short side leg can fit for just one frame before the moving
-                // cursor reaches it. Prefer extra clearance on the same side at entry.
-                String side = standard.footprint.legName;
-                if (previous == null && ("LEFT_CENTER".equals(side) || "RIGHT_CENTER".equals(side))
-                        && coordinator.marginTouchesCursor(OWNER, "selection")) {
-                    for (MapOverlayPlacementCoordinator.Footprint f : longerLegs(coordinator)) {
-                        if (side.equals(f.legName) && coordinator.stillClear(
-                                OWNER, turn.latitude, turn.longitude, f)) return new Choice(null, f);
-                    }
-                }
-                return standard;
-            }
-            // Do not move the cursor, shrink the artwork or ignore a protected area.
-            if (longer == null) longer = longerLegs(coordinator);
-            return freeFactoryLeg(turn, coordinator, longer);
-        } finally {
-            placementReason = coordinator.lastOptionalFailure();
-            coordinator.clearReservation(OWNER, "selection");
         }
+        if (plan.needsAlternative()) plan.consider(candidates);
+        if (plan.needsAlternative()) plan.consider(longer == null ? longerLegs(coordinator) : longer);
+        if (plan.needsAlternative()) plan.consider(far == null ? farLegs(coordinator) : far);
+        MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
+        placementReason = coordinator.lastOptionalFailure();
+        return selected == null ? null : new Choice(null, selected);
     }
 
     private List<MapOverlayPlacementCoordinator.Footprint> longerLegs(
@@ -234,23 +230,17 @@ final class PrimaryTurnPlacemark {
         try {
             return factory.prepareExtended(coordinator);
         } catch (Exception | LinkageError unsupported) {
-            // Keep the normal texture usable on an incompatible factory revision.
             return java.util.Collections.emptyList();
         }
     }
 
-    private Choice freeFactoryLeg(NavigatorStatePublisher.RouteTurnFrame turn,
-            MapOverlayPlacementCoordinator coordinator,
-            List<MapOverlayPlacementCoordinator.Footprint> candidates) {
-        if (candidates.isEmpty()) return null;
-        MapOverlayPlacementCoordinator.Footprint first = candidates.get(0);
-        MapOverlayPlacementCoordinator.Placement selected = coordinator.reserveIfClear(
-                OWNER, "selection", turn.latitude, turn.longitude, first.width, first.height,
-                true, turn.routeSegmentIndex, turn.routeSegmentPosition, null, candidates, true);
-        if (selected == null) return null;
-        for (MapOverlayPlacementCoordinator.Footprint f : candidates)
-            if (f.legName.equals(selected.legName) && f.variant == selected.variant) return new Choice(null, f);
-        return null;
+    private List<MapOverlayPlacementCoordinator.Footprint> farLegs(
+            MapOverlayPlacementCoordinator coordinator) {
+        try {
+            return factory.prepareFar(coordinator);
+        } catch (Exception | LinkageError unsupported) {
+            return java.util.Collections.emptyList();
+        }
     }
 
     private void resetApproach() {
@@ -379,7 +369,10 @@ final class PrimaryTurnPlacemark {
                     && (!nativeFactory || SystemClock.elapsedRealtime() - uploadStarted < PrimaryTurnSample.FRESH_MS)
                     && isCurrent(loadingSample, sample.routeEpoch, true,
                             SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS);
-            if (!compatible || !reserveIfClear(coordinator, loadingSample,
+            // The currently displayed image can bridge this change. Redirect a pending upload
+            // before a moving obstacle reaches it, without restarting it for mere metre changes.
+            boolean redirected = nativeFactory && !sameSlot(loadingFootprint, choice.footprint);
+            if (!compatible || redirected || !reserveIfClear(coordinator, loadingSample,
                     loadingReservation, loadingFootprint)) {
                 clearLoading(collection, coordinator);
             } else if (loadingReady) {
@@ -580,6 +573,7 @@ final class PrimaryTurnPlacemark {
     void clear(Object collection, MapOverlayPlacementCoordinator coordinator, String reason) {
         if (displayed != null) lastWithdrawal = reason;
         resetApproach();
+        coordinator.resetTurnPlan();
         clearVisuals(collection, coordinator);
     }
 

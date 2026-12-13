@@ -52,18 +52,26 @@ final class AncsStackEvidenceV2 {
         if (text == null || text.length() > MAX_CHARS || callbackWallMs <= 0 || pid <= 0
                 || peer == null || !PEER.matcher(peer).matches()) return -1;
         int found = -1;
+        boolean[] seen = new boolean[256];
         Matcher line = LOG.matcher(text);
         while (line.find()) {
-            if (!"BluetoothGatt".equals(line.group(4)) || Integer.parseInt(line.group(3)) != pid) continue;
+            if (!"BluetoothGatt".equals(line.group(4))) continue;
             long delta = age(line, callbackWallMs);
             if (delta < 0 || delta > windowMs) continue;
             Matcher client = CLIENT.matcher(line.group(5).trim());
-            if (!client.matches() || Integer.parseInt(client.group(1)) != status
-                    || !peer.equalsIgnoreCase(client.group(3))) continue;
+            if (!client.matches()) continue;
             int id = Integer.parseInt(client.group(2));
-            if (found != -1) return AMBIGUOUS_CLIENT;
-            if (id < 1 || id > 255) return -1;
-            found = id;
+            boolean matches = Integer.parseInt(line.group(3)) == pid
+                    && Integer.parseInt(client.group(1)) == status && peer.equalsIgnoreCase(client.group(3));
+            if (id < 1 || id > 255) {
+                if (matches) return -1;
+                continue;
+            }
+            // A second use of this clientIf, even for another peer/status, makes
+            // the native message (which carries no peer) unsafe to single out.
+            if (id == found || (matches && (found != -1 || seen[id]))) return AMBIGUOUS_CLIENT;
+            if (matches) found = id;
+            seen[id] = true;
         }
         return found;
     }
@@ -91,11 +99,27 @@ final class AncsStackEvidenceV2 {
                 : ", peer_last_status=" + last + ", peer_last_age_ms=" + nearest);
     }
 
+    /** Fan-out details require independent framework evidence from this very buffer.
+     * A native client number by itself never proves attribution to our callback. */
+    String connectionLogcat(String text, int pid, int status, String peer) {
+        int client = clientIf(text, pid, status, peer);
+        return "client_if=" + (client > 0 ? Integer.toString(client)
+                : client == AMBIGUOUS_CLIENT ? "ambiguous" : "unknown")
+                + ", " + logcat(text, client, client > 0);
+    }
+
     String logcat(String text, int clientIf) {
+        return logcat(text, clientIf, false);
+    }
+
+    private String logcat(String text, int clientIf, boolean verified) {
         if (text == null || text.isEmpty()) return "native=absent";
         if (text.length() > MAX_CHARS) return "native=oversize";
         if (callbackWallMs <= 0) return "native=clock_unknown";
         int notices = 0, opens = 0, timers = 0;
+        int matched = 0, invalid = 0, nativePid = -1, matchedReason = -1;
+        long matchedAge = -1, timerAge = -1, openAge = -1;
+        boolean mixed = false;
         String observed = "native=no_match";
         Matcher line = LOG.matcher(text);
         while (line.find()) {
@@ -104,19 +128,32 @@ final class AncsStackEvidenceV2 {
             String tag = line.group(4);
             if (!tag.startsWith("bt_") && !"bluetooth".equals(tag)) continue;
             String message = line.group(5).trim();
-            if (message.contains("L2CAP - l2c_link_timeout() link state 3 ")) timers++;
-            if (message.contains("bta_gattc_open_fail:") && message.contains("GATT_ERROR(133)")) opens++;
+            if (message.contains("L2CAP - l2c_link_timeout() link state 3 ")) {
+                timers++;
+                timerAge = delta;
+            }
+            if (message.contains("bta_gattc_open_fail:") && message.contains("GATT_ERROR(133)")) {
+                opens++;
+                openAge = delta;
+            }
             Matcher notice = NOTICE.matcher(message);
             if (!notice.find()) continue;
             notices++;
+            int pid = Integer.parseInt(line.group(3));
+            if (nativePid != -1 && nativePid != pid) mixed = true;
+            nativePid = pid;
             int cif = Integer.parseInt(notice.group(1));
             int connId = Integer.parseInt(notice.group(2), 16);
             int reason = Integer.parseInt(notice.group(3), 16);
             if (cif == 0 || cif > 255 || (connId & 255) != cif) {
+                invalid++;
                 observed = "native=invalid_id";
             } else if (clientIf > 0 && cif != clientIf) {
                 observed = "native=other_client";
             } else {
+                matched++;
+                matchedReason = reason;
+                matchedAge = delta;
                 observed = (clientIf > 0 ? "native=client_near" : "native=unassigned")
                         + ", native_cif=" + cif + ", native_conn_id=" + connId
                         + ", native_reason=" + reason + ", native_age_ms=" + delta;
@@ -124,11 +161,28 @@ final class AncsStackEvidenceV2 {
         }
         // The separate open failure can have conn_id=0 even when the notice has a valid ID.
         if (notices > 1 || opens > 1 || timers > 1) observed = "native=ambiguous";
+        if (verified && notices > 1) {
+            // Keep the aggregate ambiguous. A unique matching row describes only the
+            // selected clientIf within the fan-out, never the timer or the root cause.
+            boolean unique = matched == 1 && invalid == 0 && !mixed && nativePid > 0;
+            observed += ", client_matches=" + matched + ", client_scope="
+                    + (unique ? "single_in_fanout" : matched == 0 ? "absent" : "ambiguous");
+            if (unique) observed += ", client_notice_reason=" + matchedReason
+                    + ", client_notice_age_ms=" + matchedAge;
+        }
+        if (verified && opens == 1 && timers == 1) {
+            observed += ", nearby_signal=l2cap_timer_and_open_133, timer_age_ms=" + timerAge
+                    + ", open_age_ms=" + openAge;
+        }
         return observed + ", native_notices=" + notices + ", open_133_near=" + opens
                 + ", timer_near=" + timers;
     }
 
     String connectionEvents(String dump, String peer) {
+        return connectionEvents(dump, peer, false);
+    }
+
+    String connectionEvents(String dump, String peer, boolean distinguishPeers) {
         if (dump == null || dump.isEmpty()) return "events=absent";
         if (dump.length() > MAX_CHARS) return "events=oversize";
         if (peer == null || !PEER.matcher(peer).matches()) return "events=peer_unknown";
@@ -145,6 +199,7 @@ final class AncsStackEvidenceV2 {
         String current = LOCAL_SECOND.format(Instant.ofEpochMilli(second).atZone(zone));
         String previous = LOCAL_SECOND.format(Instant.ofEpochMilli(second - 1000).atZone(zone));
         Matcher row = ROW.matcher(dump);
+        int disconnects = 0, peerRows = 0;
         String result = null;
         while (row.region(start, dump.length()).lookingAt()) {
             start = row.end();
@@ -154,13 +209,21 @@ final class AncsStackEvidenceV2 {
             else if (!current.equals(row.group(1))) continue;
             long delta = callbackWallMs - second - offset;
             if (delta < 0 || delta > windowMs) continue;
-            if (result != null) return "events=ambiguous";
-            if (!peer.equalsIgnoreCase(row.group(4))) result = "events=other_peer";
-            else if (row.group(5) == null || Integer.parseInt(row.group(5)) > 65535)
+            disconnects++;
+            if (!peer.equalsIgnoreCase(row.group(4))) continue;
+            peerRows++;
+            if (row.group(5) == null || Integer.parseInt(row.group(5)) > 65535)
                 result = "events=invalid_reason";
             else result = "events=peer_near, events_reason=" + Integer.parseInt(row.group(5))
                     + ", events_age_ms=" + delta;
         }
-        return result == null ? "events=no_match" : result;
+        if (disconnects > 1) {
+            if (!distinguishPeers) return "events=ambiguous";
+            String counts = ", event_rows=" + disconnects + ", peer_rows=" + peerRows;
+            // Do not attribute one peer's duplicate disconnects to a particular client.
+            if (peerRows == 1) return result + counts;
+            return "events=ambiguous" + counts;
+        }
+        return disconnects == 0 ? "events=no_match" : result == null ? "events=other_peer" : result;
     }
 }

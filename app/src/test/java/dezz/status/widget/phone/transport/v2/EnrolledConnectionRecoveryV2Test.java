@@ -35,6 +35,46 @@ public final class EnrolledConnectionRecoveryV2Test {
         recovery.failed(phone, owner(id), 40_000L * id, true);
     }
 
+    @Test public void repeatedTimeoutsRequireFailedControlAndOrdinaryFollowUpForSameBinding() {
+        start(true);
+        slow(1);
+        slow(2);
+        assertTrue(recovery.takeSingleCallProbe(phone, owner(3), 90_000));
+        slow(3);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(4), 121_000));
+        // Duplicates do not advance the count or refresh the clock.
+        recovery.failed(phone, owner(3), 121_000, true);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(4), 122_000));
+        slow(4);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(4), 161_000));
+        assertFalse(recovery.repeatedTimeouts(record(2), owner(5), 161_000));
+        assertFalse(recovery.repeatedTimeouts(phone, owner(5), 159_999));
+        assertTrue(recovery.repeatedTimeouts(phone, owner(5), 161_000));
+        assertFalse(recovery.repeatedTimeouts(phone, owner(5), 280_000));
+        BleRouteEpoch next = new BleRouteEpoch(1, 2);
+        recovery.activate(next, ENROLLED);
+        BleRouteToken client = new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL, next, 4, 1);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(5), 170_000));
+        assertTrue(recovery.repeatedTimeouts(phone, client, 170_000));
+        recovery.clearFor(epoch);
+        assertTrue(recovery.repeatedTimeouts(phone, client, 170_000));
+        recovery.clearFor(next);
+        assertFalse(recovery.repeatedTimeouts(phone, client, 170_000));
+    }
+
+    @Test public void noConfirmedSingleCallTimeoutOrInterruptedSeriesKeepsOrdinaryRetry() {
+        start(false);
+        for (int i = 1; i <= 4; i++) slow(i);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(5), 170_000));
+        assertTrue(recovery.takeSingleCallProbe(phone, owner(5), 170_000));
+        slow(5);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(6), 201_000));
+        recovery.failed(phone, owner(6), 220_000, false);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(7), 221_000));
+        for (int i = 7; i <= 10; i++) slow(i);
+        assertFalse(recovery.repeatedTimeouts(phone, owner(11), 410_000));
+    }
+
     @Test public void earlyCheckIsOncePerConfirmedReplacementAndDoesNotSpend133Recovery() {
         for (boolean earlyBroadcast : new boolean[]{true, false}) {
             start(earlyBroadcast);

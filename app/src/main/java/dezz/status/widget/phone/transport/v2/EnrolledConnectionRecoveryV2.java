@@ -9,13 +9,16 @@ public final class EnrolledConnectionRecoveryV2 {
     public static final long MAX_PRESENCE_WINDOW_MS = 60_000L;
     private static final long HISTORY_TTL_MS = 120_000L;
     private static final int PERSISTENT_FAILURE_COUNT = 3;
+    // Two ordinary owners, the single-call control, then one ordinary owner again.
+    private static final int REPEATED_TIMEOUT_COUNT = 4;
     private BleRouteEpoch activeEpoch;
     private String enrollment;
     private BleRouteToken failedOwner;
     private long lastFailureMs;
     private int distinctFailures;
     private int consecutiveSlowFailures;
-    private boolean singleCallProbeUsed;
+    private BleRouteToken singleCallOwner;
+    private boolean singleCallTimedOut;
 
     // Ordinary 133 history may span adapter epochs. The replacement allowance never does.
     private boolean afterReplacement;
@@ -99,7 +102,10 @@ public final class EnrolledConnectionRecoveryV2 {
         observeReplacementFailure(recent, slowFirstResponse);
         if (!recent) clear();
         distinctFailures = recent ? Math.min(PERSISTENT_FAILURE_COUNT, distinctFailures + 1) : 1;
-        consecutiveSlowFailures = slowFirstResponse ? Math.min(2, consecutiveSlowFailures + 1) : 0;
+        consecutiveSlowFailures = slowFirstResponse
+                ? Math.min(REPEATED_TIMEOUT_COUNT, consecutiveSlowFailures + 1) : 0;
+        if (!slowFirstResponse) singleCallTimedOut = false;
+        else if (singleCallOwner != null && singleCallOwner.sameOwner(owner)) singleCallTimedOut = true;
         failedOwner = owner;
         enrollment = identity(record);
         lastFailureMs = now;
@@ -108,11 +114,22 @@ public final class EnrolledConnectionRecoveryV2 {
     /** Consume at most one probe per failure series, only after connectGatt returned a wrapper. */
     public boolean takeSingleCallProbe(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now) {
         if (!owner.epoch.equals(activeEpoch) || !current(record, now)
-                || singleCallProbeUsed || consecutiveSlowFailures < 2 || failedOwner.sameOwner(owner)) {
+                || singleCallOwner != null || consecutiveSlowFailures < 2 || failedOwner.sameOwner(owner)) {
             return false;
         }
-        singleCallProbeUsed = true;
+        singleCallOwner = owner;
         return true;
+    }
+
+    /**
+     * The same first-response timeout with and without retries was observed on KX11.
+     * Do not change the first ordinary retry following a failed single-call probe.
+     * History belongs to the confirmed enrollment, never to a reused numeric clientIf.
+     */
+    public boolean repeatedTimeouts(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now) {
+        return owner != null && owner.epoch.equals(activeEpoch) && current(record, now)
+                && !failedOwner.sameOwner(owner) && singleCallTimedOut && !failedOwner.sameOwner(singleCallOwner)
+                && consecutiveSlowFailures >= REPEATED_TIMEOUT_COUNT;
     }
 
     public long remaining(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record, long now) {
@@ -158,6 +175,7 @@ public final class EnrolledConnectionRecoveryV2 {
         enrollment = null;
         distinctFailures = 0;
         consecutiveSlowFailures = 0;
-        singleCallProbeUsed = false;
+        singleCallOwner = null;
+        singleCallTimedOut = false;
     }
 }
