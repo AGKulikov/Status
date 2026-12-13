@@ -1,6 +1,6 @@
 # Natro и Навигатор 3.8.7
 
-Ветка подготовки — [feature/natro-bluetooth-error-diagnostics](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics). В комплект входят Natro 3.8.7 с кодом 208021420 и Навигатор 30.3.0 Natro 3.8.7 с кодом 739564664. Для проверки комплекта нужны оба обновления поверх [3.8.6](../3.8.6/README_RU.md) без удаления приложений и очистки данных. Музыка 8 и iPhone Helper 71 остаются прежними.
+Рабочая ветка — [feature/natro-bluetooth-error-diagnostics](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics). Выпуск опубликован 13.12.2026 в 08:53:15 МСК. В комплект входят Natro 3.8.7 с кодом 208021420 и Навигатор 30.3.0 Natro 3.8.7 с кодом 739564664. Для проверки комплекта нужны оба обновления поверх [3.8.6](../3.8.6/README_RU.md) без удаления приложений и очистки данных. Музыка 8 и iPhone Helper 71 остаются прежними.
 
 ## Изменения
 
@@ -10,9 +10,23 @@
 
 **Диагностика Bluetooth.** В журнале фиксируются код, этап и время ошибки. При включённой подробной записи и доступном локальном ADB Natro сопоставляет ошибку со сведениями Android 9. Журнал отличает недоступные и неоднозначные данные. По одному коду 133 причину установить нельзя.
 
-## Статус и приёмка
+## Сборка и публикация
 
-Эта редакция описывает подготовку исходников. [Правила сборки и проверки](../../../tools/release387/README.md) отделяют полные тесты, подпись, проверку APK, публикацию и приёмку на автомобиле. Подтверждение выпуска требует результатов CI, проверки пары и контрольных сумм.
+[Стабильный выпуск](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.7) собран из [исходного коммита](https://github.com/AGKulikov/Status/tree/6fa420cbd3bcbb4d46208fc276552b827d24bd42) `6fa420cbd3bcbb4d46208fc276552b827d24bd42`. Дерево `954c35f6f69ec6bc5f8d313d4d6b0996b2d29028`.
+
+| Приложение | Код версии | Байт | SHA-256 |
+|---|---:|---:|---|
+| [Natro 3.8.7](https://github.com/AGKulikov/Status/releases/download/natro-v3.8.7/Natro-3.8.7-signed.apk) | 208021420 | 30735090 | `2f9f374c8a6c1350b9c65143b20f1be2f10197894b50331fae7220b9af2d9fc6` |
+| [Навигатор 30.3.0 Natro 3.8.7](https://github.com/AGKulikov/Status/releases/download/natro-v3.8.7/Navigator-30.3.0-Natro-3.8.7-signed.apk) | 739564664 | 156497514 | `822c281f66f26cb3d23052fbd1a73c06cde373b330d223c8c42929ef5c8b798e` |
+
+- [Сборка](https://github.com/AGKulikov/Status/actions/runs/49072186707), [сверка архивов](build-archive-verification.json) и [подсчёт тестов](independent-ci-test-recount.json). Прошли все тесты Android (2935) и Python (670) без пропусков.
+- [Проверены оба APK](independent-apk-verification.json), подпись v2/v3 и Android 9, версия, целостность и совместимость [протокола защищённых областей](map-protected-pair-verification.json).
+- [Публикация](https://github.com/AGKulikov/Status/actions/runs/49073585223), [сверка 14 файлов](publication-verification.json) и независимое [чтение канала обновлений](independent-public-channel-verification.json) подтвердили состав выпуска и выбор обоих приложений.
+- [Архив исходников](source-publication-verification.json) загружен отдельно. Содержимое и режимы всех файлов (5882) совпали с Git. На момент проверки ветка выпуска и тег указывали на исходный коммит.
+
+Статическая проверка DEX двух подписанных APK дополнительно подтвердила вызовы фабрики из обработчика маршрута, измерения и отрисовки знака на карте, а также вызовы описания и регистрации ошибок Bluetooth. Такой контроль не показывает, как часто поступают данные на конкретном устройстве.
+
+## Что проверить на KX11
 
 На KX11 остаётся проверить следующее.
 
