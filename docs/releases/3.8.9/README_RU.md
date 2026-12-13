@@ -1,6 +1,6 @@
 # Natro и Навигатор 3.8.9
 
-Рабочая ветка — [feature/natro-bluetooth-error-diagnostics](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics). В комплект входят Natro 3.8.9 (208021422) и Навигатор 30.3.0 Natro 3.8.9 (739564666). Установить оба приложения поверх 3.8.8. Музыка 8 и Helper 71 без изменений.
+Рабочая ветка — [feature/natro-bluetooth-error-diagnostics](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics). Выпуск опубликован 13.12.2026 в 13:24:00 МСК. В комплект входят Natro 3.8.9 (208021422) и Навигатор 30.3.0 Natro 3.8.9 (739564666). Установить оба приложения поверх 3.8.8. Музыка 8 и Helper 71 без изменений.
 
 ## Изменения
 
@@ -10,9 +10,25 @@
 
 **Диагностика Bluetooth.** При включённой подробной записи ограниченный сбор через известное локальное подключение ADB охватывает ожидание ответа и ошибку дескриптора. Ошибки соединения учитываются отдельно. Доступность системных данных зависит от магнитолы.
 
-## Статус и приёмка
+## Сборка и публикация
 
-Подготовка исходников. [Охват проверок](../../tasks/2026-12-13-fixes-389.md).
+[Стабильный выпуск](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.9) собран из [исходного коммита](https://github.com/AGKulikov/Status/tree/c3c399837097679a16df5ac803ab9c52dad4105d) `c3c399837097679a16df5ac803ab9c52dad4105d`. Дерево `638f1a9131193d6deca5167903defa3ba1896ab5`.
+
+| Приложение | Код версии | Байт | SHA-256 |
+|---|---:|---:|---|
+| [Natro 3.8.9](https://github.com/AGKulikov/Status/releases/download/natro-v3.8.9/Natro-3.8.9-signed.apk) | 208021422 | 30747378 | `f2d7b722021703ca043dfff25aced923182cb1f89313e699a03b80c217ff1f61` |
+| [Навигатор 30.3.0 Natro 3.8.9](https://github.com/AGKulikov/Status/releases/download/natro-v3.8.9/Navigator-30.3.0-Natro-3.8.9-signed.apk) | 739564666 | 156501610 | `e135afe5c6ff97c3cbe8a02f507962f572eb5ebad9ae098ffc18f1c7777a52d5` |
+
+- [Сборка](https://github.com/AGKulikov/Status/actions/runs/49096167373), [сверка архивов](build-archive-verification.json) и [подсчёт тестов](independent-ci-test-recount.json). Прошли все тесты Android (2963) и Python (678) без пропусков.
+- [Проверены оба APK](independent-apk-verification.json), подпись v2/v3 и Android 9, версия, целостность и совместимость [протокола защищённых областей](map-protected-pair-verification.json).
+- [Публикация](https://github.com/AGKulikov/Status/actions/runs/49097762005), [сверка 14 файлов](publication-verification.json) и независимое [чтение канала обновлений](independent-public-channel-verification.json) подтвердили состав выпуска и выбор обоих приложений.
+- [Архив исходников](source-publication-verification.json) загружен отдельно. Содержимое и режимы всех файлов (5960) совпали с Git. На момент проверки ветка выпуска и тег указывали на исходный коммит.
+
+[Проверка из GitHub Actions](publisher-anonymous-channel-verification.json) и [независимое чтение](independent-public-channel-verification.json) подтвердили выбор обеих версий и совпадение загруженных APK с проверенной парой. Проверены 63 манифеста для Natro и 35 для Навигатора, ссылки на последнюю версию и отчёты выпуска. Оба прогона использовали публичный доступ без авторизации.
+
+В коде DEX подписанного Навигатора проверены вызовы фабрики Яндекса для карточки, полос и знака, измерение и выбор удлинённой ножки. В подписанном Natro проверены вызовы ранней проверки после обновления и сбора диагностических сведений, обработка ошибки ANCS 162 в обоих направлениях и выбор локального подключения ADB. Из 17 230 файлов Навигатора с версии 3.8.8 изменились манифест, classes19.dex и три файла подписи. Все 22 нативные библиотеки остались прежними.
+
+[Стендовые проверки и ограничения](../../tasks/2026-12-13-fixes-389.md) включают две модели движения. Испытания в автомобиле ещё предстоят.
 
 ## Что проверить на KX11
 
