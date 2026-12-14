@@ -149,6 +149,29 @@ public class SprutDnsRecoveryTest {
         assertNull("Do not attribute subsequent TLS/auth failures to DNS", recovery.failedRoute());
     }
 
+    @Test public void firstFailureOnFreshDefaultDoesNotInheritPreviousNetworkBackoff() {
+        SprutDnsRecovery.Route wifi = ready("wifi");
+        // 18:23:47: lookup on the new route failed in 1 ms, previous retry delay 8115 ms.
+        assertEquals(2_500L, wifi.retryDelay(8_115L, ready("wifi")));
+        assertEquals(925L, wifi.retryDelay(925L, ready("wifi")));
+        assertEquals(30_000L, wifi.retryDelay(30_000L, null));
+        assertEquals(30_000L, wifi.retryDelay(30_000L, ready("other")));
+        assertEquals(30_000L, wifi.retryDelay(30_000L, SprutDnsRecovery.Route.unknown()));
+        assertEquals(30_000L, new SprutDnsRecovery.Route(true, "wifi", false)
+                .retryDelay(30_000L, wifi));
+        SprutDnsRecovery.Route ethernet = new SprutDnsRecovery.Route(true, "wired", true, true, null);
+        assertEquals(5_000L, ethernet.retryDelay(925L, ethernet));
+        assertEquals(30_000L, ethernet.retryDelay(30_000L, ethernet));
+    }
+
+    @Test public void freshNetworkHintCannotTransferToAnotherDnsConfiguration() throws Exception {
+        SprutDnsRecovery.Route previous = new SprutDnsRecovery.Route(true, "wifi", true,
+                false, Collections.singletonList(InetAddress.getByAddress(new byte[]{127,0,0,1})));
+        SprutDnsRecovery.Route current = new SprutDnsRecovery.Route(true, "wifi", true,
+                false, Collections.singletonList(InetAddress.getByAddress(new byte[]{127,0,0,2})));
+        assertEquals(30_000L, current.retryDelay(30_000L, previous));
+    }
+
     @Test public void completedOldAnswerCannotCrossNetworkBeforeDeferredCheck() throws Exception {
         java.util.concurrent.atomic.AtomicReference<SprutDnsRecovery.Route> route =
                 new java.util.concurrent.atomic.AtomicReference<>(ready("A"));

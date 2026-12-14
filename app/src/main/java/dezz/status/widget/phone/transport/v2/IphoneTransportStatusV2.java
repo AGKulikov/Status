@@ -11,6 +11,7 @@ public final class IphoneTransportStatusV2 {
     public final String helperInstallationId;
     public final String detail;
     public final int consecutiveFailures;
+    public final boolean drainedAfter133;
     public final IphoneTransportRecoveryStateV2 recoveryState;
 
     public IphoneTransportStatusV2(IphoneBleMode mode, BleRouteEpoch epoch,
@@ -28,6 +29,17 @@ public final class IphoneTransportStatusV2 {
                                    String helperInstallationId,
                                    String detail, int consecutiveFailures,
                                    IphoneTransportRecoveryStateV2 recoveryState) {
+        this(mode, epoch, lifecycle, selectedSystemBondAddress, helperInstallationId, detail,
+                consecutiveFailures, recoveryState, false);
+    }
+
+    public IphoneTransportStatusV2(IphoneBleMode mode, BleRouteEpoch epoch,
+            IphoneTransportLifecycle lifecycle, String selectedSystemBondAddress,
+            String helperInstallationId, String detail, int consecutiveFailures,
+            IphoneTransportRecoveryStateV2 recoveryState, boolean drainedAfter133) {
+        this.drainedAfter133 = drainedAfter133 && mode == IphoneBleMode.ANDROID_CENTRAL
+                && lifecycle == IphoneTransportLifecycle.FAILED
+                && recoveryState == IphoneTransportRecoveryStateV2.OWNER_DOWN;
         this.mode = Objects.requireNonNull(mode, "mode");
         this.epoch = Objects.requireNonNull(epoch, "epoch");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");

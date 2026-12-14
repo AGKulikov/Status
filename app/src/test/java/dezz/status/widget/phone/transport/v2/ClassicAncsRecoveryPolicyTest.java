@@ -147,4 +147,23 @@ public final class ClassicAncsRecoveryPolicyTest {
             IphoneTransportRecoveryStateV2 route, long now) {
         return ClassicAncsRecoveryPolicy.observe(state, classic, route, now);
     }
+
+    @Test public void onlyFirstConfirmedPost133WakeupIsShortened() {
+        ClassicAncsRecoveryPolicy.State s = twoCommandsThenDown();
+        for (int i = 0; i < 13; i++) {
+            s = ClassicAncsRecoveryPolicy.wakeup(s, s.timerGeneration, s.deadlineMillis).state;
+        }
+        long now = s.deadlineMillis;
+        s = observe(s, true, IphoneTransportRecoveryStateV2.PROGRESSING, now).state;
+        ClassicAncsRecoveryPolicy.State normal = observe(s, true,
+                IphoneTransportRecoveryStateV2.OWNER_DOWN, now).state;
+        assertEquals(30_000L, normal.deadlineMillis - now);
+        s = ClassicAncsRecoveryPolicy.observe(s,true, IphoneTransportRecoveryStateV2.OWNER_DOWN,
+                now, delay -> delay * 12 / 10, true).state;
+        assertEquals(5_000L, s.deadlineMillis - now);
+        assertSame(s, observe(s, true, IphoneTransportRecoveryStateV2.OWNER_DOWN, now+1).state);
+        now = s.deadlineMillis;
+        s = ClassicAncsRecoveryPolicy.wakeup(s, s.timerGeneration, now).state;
+        assertEquals(30_000L, s.deadlineMillis - now);
+    }
 }

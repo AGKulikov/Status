@@ -256,6 +256,48 @@ public final class InstrumentPanelLaunchCoordinatorTest {
         assertFalse(InstrumentPanelLaunchCoordinator.dimPrepared(false, null));
     }
 
+    @Test public void lateWakeCanStartMissingPanelAfterOldLaunchExhausted() {
+        Fixture f = new Fixture();
+        f.host.acceptStart = false;
+        f.request(true,true);
+        f.clock.advance(60000);
+        assertFalse(f.launch.isPending());
+        assertFalse(f.launch.recoverPreparedPanel(2, () -> false));
+        f.host.acceptStart = true;
+        assertTrue(f.launch.recoverPreparedPanel(2, () -> true));
+        assertFalse(f.launch.recoverPreparedPanel(2, () -> true));
+        assertEquals(1, f.host.starts);
+        f.host.window = visible(2);
+        f.launch.windowChanged();
+        assertFalse(f.launch.isPending());
+        assertFalse(f.launch.recoverPreparedPanel(2, () -> true));
+    }
+
+    @Test public void lateWakeDuringSuccessfulPreparationDoesNotForkOrOverride() {
+        Fixture f = new Fixture();
+        f.host.holdDim = true;
+        f.request(true,true);
+        assertFalse(f.launch.recoverPreparedPanel(2, () -> true));
+        f.host.dimCompletions.get(0).accept(true);
+        f.host.window = visible(2);
+        f.launch.windowChanged();
+        assertEquals(1, f.host.starts);
+        assertFalse(f.launch.isPending());
+    }
+
+    @Test public void lostOwnerDuringRecoveryTokenWriteBlocksLateStart() {
+        Fixture f = new Fixture();
+        f.host.holdStart = true;
+        boolean[] permitted = {true};
+        assertTrue(f.launch.recoverPreparedPanel(2, () -> permitted[0]));
+        permitted[0] = false;
+        f.host.startCompletions.get(0).run();
+        assertFalse(f.launch.isPending());
+        f.clock.advance(30000);
+        assertEquals(0, f.host.starts);
+        assertEquals(0, f.host.preparations);
+    }
+
     private static final class Fixture {
         final Clock clock = new Clock();
         final FakeHost host = new FakeHost();

@@ -52,14 +52,14 @@ public final class AncsRouteTimingV2 {
             case STARTUP_QUIET: return Group.QUIET;
             case SCANNING: case WAIT_ENROLLED_PRESENCE: return Group.SCAN;
             case CONNECTING: case WAIT_REASSERT: case WAIT_SYSTEM_CONNECTION: return Group.CONNECT;
-            case DISCOVERING: case WAIT_HELPER_REDISCOVERY: return Group.DISCOVERY;
+            case DISCOVERING: case WAIT_HELPER_REDISCOVERY: case WAIT_HELPER_PUBLICATION: return Group.DISCOVERY;
             case SUBSCRIBING_SERVICE_CHANGED: case WAIT_SERVICE_CHANGED_RETRY:
             case VERIFYING_PEER: case WAIT_AUTHORIZATION: case WAIT_ANCS: return Group.AUTH;
             case SUBSCRIBING_ROUTE_CONTROL: case SUBSCRIBING_TELEMETRY:
             case SUBSCRIBING_NOTIFICATION_SOURCE: case SUBSCRIBING_DATA_SOURCE:
             case WAIT_ANCS_RETRY: return Group.SUBSCRIBE;
             case RETRY_DRAINING: case RETRY_WAIT: case STOPPING: return Group.DRAIN_RETRY;
-            case READY: return Group.READY;
+            case NOTIFICATIONS_ONLY: case READY: return Group.READY;
             default: return Group.TERMINAL;
         }
     }

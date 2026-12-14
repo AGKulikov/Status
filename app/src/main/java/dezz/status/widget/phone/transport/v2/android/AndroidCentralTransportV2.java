@@ -1028,6 +1028,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case CANCEL_DEADLINE:
                 cancelRouteTimer(effect.token);
                 break;
+            case REPORT_NOTIFICATIONS_ONLY:
+                if (ancsSession != null) applyAncsEffects(ancs.subscriptionsReady(ancsSession));
+                traceLifecycle("notifications_only", "same_verified_link=true, helper_ready=false");
+                break;
             case REPORT_READY:
                 cacheSensitiveFailures = 0;
                 if (ancsSession != null) {
@@ -2207,6 +2211,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                       BluetoothGattCharacteristic characteristic) {
         AndroidCentralRoute.State current = state;
         if (current == null) return;
+        if (current.requiresLiveBond() && !exactEnrolledBondLive()) {
+            resetCurrentOwner("enrolled link no longer attributable during ANCS subscription");
+            return;
+        }
         switch (operation) {
             case SUBSCRIBE_SERVICE_CHANGED:
                 apply(AndroidCentralRoute.serviceChangedSubscribed(current, token, result));
@@ -2891,7 +2899,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (request == null || ancsSession == null || !request.session.equals(ancsSession)
                 || owner == null || owner.gatt == null
                 || ingressFrozen || state == null
-                || state.phase != AndroidCentralRoute.Phase.READY) {
+                || !state.notificationsReady()
+                || (state.requiresLiveBond() && !exactEnrolledBondLive())) {
             if (request != null) {
                 applyAncsEffects(ancs.controlPointWriteResult(request, false));
             }
@@ -3384,7 +3393,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private IphoneTransportStatusV2 toStatus(AndroidCentralRoute.State route) {
         return new IphoneTransportStatusV2(mode(), route.epoch, lifecycle(route.phase),
                 route.selectedSystemBondAddress, route.helperInstallationId,
-                route.detail, route.consecutiveFailures, recoveryState(route.phase));
+                route.detail, route.consecutiveFailures, recoveryState(route.phase),
+                route.retiringAfter133);
     }
 
     private static IphoneTransportRecoveryStateV2 recoveryState(
@@ -3431,6 +3441,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case SUBSCRIBING_NOTIFICATION_SOURCE:
             case WAIT_ANCS_RETRY:
             case SUBSCRIBING_DATA_SOURCE: return IphoneTransportLifecycle.SUBSCRIBING;
+            case WAIT_HELPER_PUBLICATION: return IphoneTransportLifecycle.WAIT_HELPER_PUBLICATION;
+            case NOTIFICATIONS_ONLY: return IphoneTransportLifecycle.NOTIFICATIONS_ONLY;
             case READY: return IphoneTransportLifecycle.READY;
             case RETRY_DRAINING:
             case RETRY_WAIT: return IphoneTransportLifecycle.RETRY_WAIT;
@@ -4102,11 +4114,42 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         noteCacheSensitiveFailure(owner, status, "service_discovery");
         IphoneGattInventoryV2 discovered = status == BluetoothGatt.GATT_SUCCESS
                 ? inventory(callbackGatt) : null;
-        noteServiceInventory(owner, status, discovered);
+        if (discovered != null && !discovered.helperV2Service && discovered.completeAncs()
+                && state != null && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            // Missing an optional publication is not a failed cache read.
+            reportPlatformDiagnostic(owner.ownerToken, "service_inventory status=0, helperComplete=false, "
+                    + "ancsComplete=true, capabilities=" + discovered.diagnosticCapabilities()
+                    + ", serviceChanged=" + discovered.serviceChangedIndicatable
+                    + ", publication_wait=true, cache_failure_inferred=false");
+        } else {
+            noteServiceInventory(owner, status, discovered);
+        }
         AndroidCentralRoute.State current = state;
         if (current != null) {
             apply(AndroidCentralRoute.servicesDiscovered(
-                    current, pending.routeToken, discovered));
+                    current, pending.routeToken, discovered, discovered != null
+                            && !discovered.helperV2Service && exactEnrolledBondLive()));
+        }
+    }
+
+    // This is an additional revocation check, never a substitute for the original C4 + H.
+    private boolean exactEnrolledBondLive() {
+        GattOwner exact = owner;
+        IphoneLeEnrollmentRecordV2 record = enrollmentRecord;
+        try {
+            return !closed && !ingressFrozen && exact != null && exact.connected && !exact.closing
+                    && exact.registrationProven && ProcessGattRegistrationGateV2.owns(exact)
+                    && exact.gatt != null && record != null && !enrollmentRecordPending
+                    && record == activeEnrollmentRecord && startRequest != null && state != null
+                    && state.activeOwnerId == exact.ownerToken.ownerId && state.epoch.equals(exact.ownerToken.epoch)
+                    && record.helperInstallationId.toString().equalsIgnoreCase(state.helperInstallationId)
+                    && record.selectedClassicAddress.equalsIgnoreCase(startRequest.selectedSystemBondAddress)
+                    && selectedSystemBondMatchCount(record.selectedClassicAddress) == 1
+                    && exact.device.getBondState() == BluetoothDevice.BOND_BONDED
+                    && samePublicAddress(exact.device.getAddress(), record.leIdentityAddress)
+                    && samePublicAddress(exact.gatt.getDevice().getAddress(), record.leIdentityAddress);
+        } catch (RuntimeException unavailable) {
+            return false;
         }
     }
 
@@ -4517,6 +4560,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (owner == null || owner.gatt != callbackGatt || characteristic == null
                 || state == null) return;
         UUID uuid = characteristic.getUuid();
+        if (state.requiresLiveBond()) {
+            if (ingressFrozen || !exactEnrolledBondLive()) return;
+            if (!SERVICE_CHANGED.equals(uuid)
+                    && !AncsProtocol.NOTIFICATION_SOURCE.equals(uuid)
+                    && !AncsProtocol.DATA_SOURCE.equals(uuid)) return;
+            if (!SERVICE_CHANGED.equals(uuid)
+                    && characteristic != characteristic(AncsProtocol.SERVICE, uuid)) return;
+        }
         if (characteristic == batteryStatusCharacteristic
                 || characteristic == batteryLevelCharacteristic) {
             if (!ingressFrozen) acceptStandardBatteryValue(characteristic, value);

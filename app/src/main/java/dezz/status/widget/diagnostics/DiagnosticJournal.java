@@ -421,8 +421,8 @@ public final class DiagnosticJournal {
             }
             if (file != null) {
                 String[] names = dezz.status.widget.AppProcessPolicy.isHudProcess()
-                        ? new String[]{"incidents-hud.log", "crash-hud.log", "operations-hud.log", "anr-hud.log"}
-                        : new String[]{"anr.log", "incidents.log", "crash.log", "journal-hud.log", "incidents-hud.log", "crash-hud.log", "operations.log", "operations-hud.log"};
+                        ? new String[]{"incidents-hud.log", "crash-hud.log", "operations-hud.log", "panel-hud.log", "anr-hud.log"}
+                        : new String[]{"anr.log", "incidents.log", "crash.log", "journal-hud.log", "incidents-hud.log", "crash-hud.log", "operations.log", "operations-hud.log", "panel.log", "panel-hud.log"};
                 for (String name : names) { File old = new File(file.getParentFile(), name);
                     if (old.exists() && !old.delete()) { diskFailures.incrementAndGet(); lastDiskFailure="clear_failed"; }
                 }
@@ -501,6 +501,14 @@ public final class DiagnosticJournal {
             rotateLocked(evidence, 1_500_000, 1_000_000);
             writeLine(evidence, level, component, rawMessage, timestamp, uptimeMs);
         }
+        // Keep this independent of the high-volume BLE and network history. The same
+        // serialized writer repairs incomplete records, redacts and rotates all tails.
+        if ("instrument-panel".equals(component) || "dim-subscription".equals(component)
+                || "instrument-oem".equals(component) || "instrument-tsr".equals(component)) {
+            File panel = new File(file.getParentFile(), processFile("panel"));
+            rotateLocked(panel, 384_000L, 256_000);
+            writeLine(panel, level, component, rawMessage, timestamp, uptimeMs);
+        }
         if (retainsOperation(component)) {
             File operations = new File(file.getParentFile(), processFile("operations"));
             rotateLocked(operations, OPERATIONS_ROTATE_BYTES, OPERATIONS_KEEP_BYTES);
@@ -510,7 +518,7 @@ public final class DiagnosticJournal {
 
     /** Low-rate lifecycle evidence survives routine polling and remains opt-in. */
     private static boolean retainsOperation(String component) {
-        return "hud-lca".equals(component) || "instrument-tsr".equals(component)
+        return "music-transition".equals(component) || "hud-lca".equals(component) || "instrument-tsr".equals(component)
                 || "launcher-navigation".equals(component) || "navigator-launch".equals(component)
                 || "navigator-window".equals(component) || "navigator-startup".equals(component)
                 || "maneuver-consumer".equals(component)

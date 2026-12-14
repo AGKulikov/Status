@@ -35,6 +35,7 @@ public final class BleRouteEffect {
         CANCEL_DEADLINE,
         ARM_RETRY,
         REPORT_READY,
+        REPORT_NOTIFICATIONS_ONLY,
         REPORT_DOWN,
         REPORT_ERROR,
         REPORT_HELPER_ID_LEARNED,

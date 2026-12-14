@@ -23,7 +23,7 @@ final class FactoryTurnRenderer {
     private static final Class<?>[] EMPTY = new Class<?>[0];
     private final Context context;
     private final int variant;
-    private FactoryTurnRenderer extended, far;
+    private final FactoryTurnRenderer[] alternatives = new FactoryTurnRenderer[3];
     private final HashMap<String, Object> anchors = new HashMap<>();
     private Object factory, texture;
     private boolean combined, night;
@@ -47,7 +47,7 @@ final class FactoryTurnRenderer {
         texture = factory = null;
         footprints = null;
         style = null;
-        extended = far = null;
+        java.util.Arrays.fill(alternatives, null);
     }
 
     List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
@@ -103,18 +103,23 @@ final class FactoryTurnRenderer {
         return prepareOther(coordinator, 1);
     }
 
-    /** Only for a crowded point: the same factory and body, up to three stock leg lengths. */
+    /** The usual far fallback is three times the stock centre-leg height. */
     List<MapOverlayPlacementCoordinator.Footprint> prepareFar(
             MapOverlayPlacementCoordinator coordinator) throws Exception {
         return prepareOther(coordinator, 2);
     }
 
+    /** Last resort for a crowded approach. Leave the body and geographic anchor unchanged. */
+    List<MapOverlayPlacementCoordinator.Footprint> prepareOuter(
+            MapOverlayPlacementCoordinator coordinator) throws Exception {
+        return prepareOther(coordinator, 3);
+    }
+
     private List<MapOverlayPlacementCoordinator.Footprint> prepareOther(
             MapOverlayPlacementCoordinator coordinator, int index) throws Exception {
         if (variant != 0 || prepared == null) return Collections.emptyList();
-        if (index == 1 && extended == null) extended = new FactoryTurnRenderer(context, 1);
-        if (index == 2 && far == null) far = new FactoryTurnRenderer(context, 2);
-        FactoryTurnRenderer other = index == 1 ? extended : far;
+        FactoryTurnRenderer other = alternatives[index - 1];
+        if (other == null) alternatives[index - 1] = other = new FactoryTurnRenderer(context, index);
         List<MapOverlayPlacementCoordinator.Footprint> result = other.prepare(
                 prepared, combined, night, style, requestedScale, coordinator);
         if (other.scale != scale) return Collections.emptyList();
@@ -156,7 +161,7 @@ final class FactoryTurnRenderer {
 
     Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
         if (variant == 0 && footprint.variant != 0) {
-            FactoryTurnRenderer other = footprint.variant == 1 ? extended : far;
+            FactoryTurnRenderer other = alternatives[footprint.variant - 1];
             if (other != null && other.prepared == prepared && prepared != null && other.scale == scale)
                 return other.render(footprint);
             throw new IllegalStateException("Maneuver leg changed before draw");

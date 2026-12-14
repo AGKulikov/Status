@@ -45,7 +45,7 @@ public final class DiagnosticBundle {
                     .put("interpretation", "last observed state has explicit ages; external process cause and physical effect may remain unknown");
             JSONArray channels = new JSONArray();
             File diagnosticDirectory = new File(context.getFilesDir(), "diagnostics");
-            for (String name : new String[]{"anr.log", "anr-hud.log", "journal.log", "journal-hud.log", "incidents.log", "incidents-hud.log", "crash.log", "crash-hud.log", "operations.log", "operations-hud.log"}) {
+            for (String name : new String[]{"anr.log", "anr-hud.log", "journal.log", "journal-hud.log", "incidents.log", "incidents-hud.log", "crash.log", "crash-hud.log", "operations.log", "operations-hud.log", "panel.log", "panel-hud.log"}) {
                 JSONObject entry = new JSONObject().put("name", name);
                 File source = new File(diagnosticDirectory, name);
                 if (!source.isFile()) entry.put("state", "missing; never written, cleared, or process not started");
@@ -70,6 +70,7 @@ public final class DiagnosticBundle {
                     + "phone-incidents.txt retains the last three ANCS failure snapshots with up to 128 preceding redacted lines, even without full debug.\n"
                     + "phone-startup.txt independently retains four process starts: first 64, last 128 and reserved 64 startup milestones within 120 seconds, at most 768 characters per record; seven timed checkpoints plus one first READY flush.\n"
                     + "operations*.log retain bounded startup, HUD/LCA, TSR, Navigator, ANCS and external-process lifecycle evidence; debug must be enabled.\n"
+                    + "panel*.log: independent 384 kB rolling history of instrument launch, DIM, OEM and TSR events. Debug required. Window and mode do not prove physical presentation.\n"
                     + "manifest.json lists permissions, writer losses, limits, missing channels and SHA-256.\n"
                     + "Snapshots are not atomic between processes; absent events are not proof of no event.\n"
                     + "Shell/API acknowledgement does not prove physical effect; old/missing samples are unknown.\n");

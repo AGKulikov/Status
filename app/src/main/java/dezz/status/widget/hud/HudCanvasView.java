@@ -219,6 +219,8 @@ public final class HudCanvasView extends View {
             result = fingerprintMix(result, card.distance.hashCode());
             result = fingerprintMix(result, card.nextRoad.hashCode());
             result = fingerprintMix(result, card.hasAuxiliary() ? 1 : 0);
+            result = fingerprintMix(result, card.auxiliaryImage.isEmpty() ? 0 : 1);
+            result = fingerprintMix(result, card.auxiliaryLanes.isEmpty() ? 0 : 1);
             result = fingerprintMix(result, card.auxiliaryText.hashCode());
             result = fingerprintMix(result, card.signs.size());
             for (StockManeuverCardState.Sign sign : card.signs) {
@@ -268,7 +270,7 @@ public final class HudCanvasView extends View {
             String auxiliary = nav.stockCard.hasAuxiliary()
                     ? nonEmptyMeasurementText(nav.stockCard.auxiliaryText) : "";
             return new ManeuverCardAutoSizer.Content(nav.stockCard.distance,
-                    direction, badgeRows, auxiliary, true, false);
+                    direction, badgeRows, auxiliary, true, false, nav.stockCard, item.fontWeight);
         }
 
         String distance = nav == null ? (editor ? "350 м" : "") : nav.turnDistance;
@@ -937,11 +939,9 @@ public final class HudCanvasView extends View {
             }
         }
 
-        RectF content = insetSides(bounds,
-                item.options.optInt("paddingLeftPx", 10) * scale,
-                item.options.optInt("paddingTopPx", 8) * scale,
-                item.options.optInt("paddingRightPx", 10) * scale,
-                item.options.optInt("paddingBottomPx", 8) * scale);
+        float inset = Math.min(Math.max(0, item.options.optInt("cardPaddingPx", 6)) * scale,
+                Math.max(0f, (Math.min(bounds.width(), bounds.height()) - 1f) / 2));
+        RectF content = insetSides(bounds, inset, inset, inset, inset);
         if (content.isEmpty()) return;
         HudNavigationState nav = commandNav;
         if (nav != null && nav.stockCard.enabled) {

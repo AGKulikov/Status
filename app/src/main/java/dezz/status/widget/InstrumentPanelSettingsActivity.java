@@ -1332,16 +1332,23 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
                 }
 
                 parent.addView(section("Данные ближайшего манёвра"), marginTop(12));
-                showManeuverDetails = switchView(
-                        "Показывать указатели и дополнительную строку",
-                        source.options.optBoolean("showManeuverDetails", true));
-                parent.addView(showManeuverDetails);
-                number("maneuverDetailsHeightPercent", "Высота области",
-                        42, 20, 65, 1, " %");
-                number("maneuverDetailsGapPx", "Отступ до данных маршрута",
-                        4, 0, 100, 1, " px");
-                number("maneuverDetailRowGapPx", "Отступ дополнительной строки",
-                        2, 0, 100, 1, " px");
+                number("cardPaddingPx", "Внутренние поля", 6, 0, 60, 1, " px");
+                number("textRowGapPx", "Между строками", 2, 0, 60, 1, " px");
+                if (standaloneCard) {
+                    parent.addView(text("Поля одинаковы со всех сторон. Для плотной рамки "
+                            + "по высоте включите автовысоту.", 12, 0xFFB8C0CC), marginTop(4));
+                } else {
+                    showManeuverDetails = switchView(
+                            "Показывать указатели и дополнительную строку",
+                            source.options.optBoolean("showManeuverDetails", true));
+                    parent.addView(showManeuverDetails);
+                    number("maneuverDetailsHeightPercent", "Высота области",
+                            42, 20, 65, 1, " %");
+                    number("maneuverDetailsGapPx", "Отступ до данных маршрута",
+                            4, 0, 100, 1, " px");
+                    number("maneuverDetailRowGapPx", "Отступ дополнительной строки",
+                            2, 0, 100, 1, " px");
+                }
                 number("maneuverDetailTextSizeSp", "Размер основного текста",
                         18, 8, 120, 1, " sp");
                 number("distanceFontSizeSp", "Размер расстояния до манёвра",
@@ -1373,16 +1380,6 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
                     number("arrowAreaPercent", "Доля места для знака", 38, 10, 75, 1, " %");
                     number("sourceIconScalePercent", "Размер исходного знака",
                             100, 25, 250, 5, " %");
-                    number("arrowTextGapPx", "Расстояние от знака до текста",
-                            6, 0, 80, 1, " px");
-                    number("distanceAreaPercent", "Высота строки расстояния",
-                            56, 20, 80, 1, " %");
-                    number("textRowGapPx", "Интервал между строками",
-                            2, 0, 60, 1, " px");
-                    parent.addView(section("Отступы исходного знака"), marginTop(12));
-                    padding("arrowPadding", 3, 3, 3, 3, 120);
-                    parent.addView(section("Отступы текста"), marginTop(12));
-                    padding("textPadding", 0, 0, 0, 0, 120);
                 } else {
                     parent.addView(section("Отступы знака"), marginTop(12));
                     padding("maneuverIconPadding", 5, 5, 5, 5, 160);

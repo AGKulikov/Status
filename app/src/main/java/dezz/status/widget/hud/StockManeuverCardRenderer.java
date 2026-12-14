@@ -19,6 +19,21 @@ import dezz.status.widget.navigation.ManeuverCardDiagnostics;
 
 /** Shared native-resource card content for HUD and instrument surfaces. */
 public final class StockManeuverCardRenderer {
+    // Kept local to the two settings previews. No synthetic frame enters the navigation bridge.
+    public static final StockManeuverCardState EDITOR_PREVIEW = StockManeuverCardState.parse(
+            """
+            {"schema":1,"routeEpoch":1,"generation":1,"revision":1,"visible":true,
+             "package":"ru.yandex.yandexnavi","main":{"imageVisible":true,"image":"preview",
+             "distance":"350 м","nextRoad":"Ленинградское шоссе · Санкт-Петербург"},
+             "signs":[{"kind":"Road","text":"М-11","bg":-15359158,"color":-1},
+                      {"kind":"Exit","text":"съезд 72","bg":-15435521,"color":-1}],
+             "auxiliary":{"text":"Затем налево · 500 м","image":"preview"}}
+            """,
+            1, true);
+    private CardPlan lastPlan;
+    private long lastPlanKey;
+    private float wrappedGap;
+
     private final StockManeuverResources resources;
     private final ManeuverCardDiagnostics.Target target;
     private final boolean editor;
@@ -31,6 +46,7 @@ public final class StockManeuverCardRenderer {
         this.editor = editor;
     }
     public boolean available(StockManeuverCardState state) {
+        if (state == EDITOR_PREVIEW && state != StockManeuverCardState.HIDDEN) return editor;
         StockManeuverResources.Availability availability = !state.visible
                 ? StockManeuverResources.Availability.HIDDEN : !state.hasMain()
                 ? StockManeuverResources.Availability.NO_MAIN : resources.availability(state);
@@ -43,7 +59,10 @@ public final class StockManeuverCardRenderer {
     private void drawMain(Canvas canvas, StockManeuverCardState state, RectF bounds,
                           int alpha, Integer signColor, Integer textColor) {
         if (!available(state)) return;
-        if (!state.lanes.isEmpty()) resources.drawLanes(canvas, state.lanes, bounds, alpha, signColor);
+        if (editor && state == EDITOR_PREVIEW) {
+            label(canvas, "↱", bounds, signColor == null ? Color.WHITE : signColor,
+                    alpha, bounds.height(), 600, 1, Layout.Alignment.ALIGN_CENTER);
+        } else if (!state.lanes.isEmpty()) resources.drawLanes(canvas, state.lanes, bounds, alpha, signColor);
         else if (state.imageVisible) {
             resources.drawTinted(canvas, state.image, bounds, alpha, signColor, true);
             if (!state.via.isEmpty()) label(canvas, state.via, bounds, textColor == null ? Color.WHITE : textColor,
@@ -61,56 +80,65 @@ public final class StockManeuverCardRenderer {
         Integer textTint = optionalColor(options, "sourceTextColor");
         int alpha = Color.alpha(color);
         color |= 0xFF000000;
-        boolean road = !state.nextRoad.isEmpty() && options.optBoolean("showDirection", true);
-        boolean signs = !state.signs.isEmpty() && options.optBoolean("showRoadBadge", true);
-        boolean following = !state.followingSigns.isEmpty() && options.optBoolean("showRoadBadge", true);
-        boolean auxiliary = state.hasAuxiliary();
-        int rows = (road ? 1 : 0) + (signs ? 1 : 0) + (following ? 1 : 0) + (auxiliary ? 1 : 0);
-        float gap = Math.max(0, options.optInt("textRowGapPx", 2) * scale);
-        gap = Math.min(gap, bounds.height() / Math.max(1, rows * 2 + 1));
-        float available = Math.max(0, bounds.height() - rows * gap);
-        float mainHeight = rows == 0 ? available : available * clamp(options.optInt("distanceAreaPercent", 56), 20, 80) / 100f;
-        float detailHeight = rows == 0 ? 0 : (available - mainHeight) / rows;
-        RectF main = new RectF(bounds.left, bounds.top, bounds.right, bounds.top + mainHeight);
+        float px = target == ManeuverCardDiagnostics.Target.CLUSTER ? 1f : scale;
+        long key = planKey(state, options, bounds, px, scale, fontSize, weight);
+        if (lastPlan == null || key != lastPlanKey) {
+            lastPlan = new CardPlan(state, options, bounds.width(), bounds.height(),
+                    px, scale, fontSize, weight);
+            lastPlanKey = key;
+        }
+        CardPlan plan = lastPlan;
+        ManeuverCardSpacing.Rows rows = plan.rows;
+        float gap = rows.gap;
+        wrappedGap = plan.requestedGap;
+        RectF main = new RectF(bounds.left, bounds.top, bounds.right, bounds.top + rows.main);
         RectF icon = new RectF(main), distance = new RectF(main);
-        float fraction = clamp(options.optInt("arrowAreaPercent", 38), 10, 75) / 100f;
-        float arrowGap = Math.max(0, options.optInt("arrowTextGapPx", 6) * scale);
-        String layout = options.optString("arrowLayout", "LEFT");
-        if (layout.equals("TOP") || layout.equals("BOTTOM")) {
-            if (layout.equals("TOP")) { icon.bottom = main.top + main.height() * fraction - arrowGap / 2; distance.top = icon.bottom + arrowGap; }
-            else { icon.top = main.bottom - main.height() * fraction + arrowGap / 2; distance.bottom = icon.top - arrowGap; }
-        } else if (layout.equals("RIGHT")) {
-            icon.left = main.right - main.width() * fraction + arrowGap / 2; distance.right = icon.left - arrowGap;
-        } else { icon.right = main.left + main.width() * fraction - arrowGap / 2; distance.left = icon.right + arrowGap; }
-        icon = inset(icon, options, "arrow", 3, scale);
-        float factor = clamp(options.optInt("sourceIconScalePercent", 100), 25, 250) / 100f;
-        float w = icon.width() * factor, h = icon.height() * factor;
-        icon.set(icon.centerX() - w / 2, icon.centerY() - h / 2, icon.centerX() + w / 2, icon.centerY() + h / 2);
-        if (!icon.intersect(main)) icon.setEmpty();
+        if (plan.vertical) {
+            float iconHeight = Math.min(plan.iconSize, Math.max(0, main.height() - plan.distanceHeight - plan.arrowGap));
+            if (plan.layout.equals("TOP")) {
+                icon.bottom = main.top + iconHeight;
+                distance.top = Math.min(main.bottom, icon.bottom + plan.arrowGap);
+            } else {
+                icon.top = main.bottom - iconHeight;
+                distance.bottom = Math.max(main.top, icon.top - plan.arrowGap);
+            }
+        } else {
+            if (plan.layout.equals("RIGHT")) {
+                icon.left = main.right - plan.iconWidth;
+                distance.right = icon.left - plan.arrowGap;
+            } else {
+                icon.right = main.left + plan.iconWidth;
+                distance.left = icon.right + plan.arrowGap;
+            }
+            float height = Math.min(plan.iconSize, icon.height());
+            float top = icon.centerY() - height / 2;
+            icon.top = top;
+            icon.bottom = top + height;
+        }
         int saved = canvas.save();
         boolean clipVisible;
         try {
             clipVisible = canvas.clipRect(bounds);
-            drawMain(canvas, state, icon, alpha, signTint, textTint);
-            labelFixed(canvas, state.distance, inset(distance, options, "text", 0, scale),
+            if (!icon.isEmpty()) drawMain(canvas, state, icon, alpha, signTint, textTint);
+            labelFixed(canvas, state.distance, distance,
                     color, alpha, options.optInt("distanceFontSizeSp", fontSize) * scale,
                     Math.max(600, weight), maxLines(options, "distanceSingleLine"),
                     Layout.Alignment.ALIGN_NORMAL);
             float y = main.bottom + gap;
-            if (road) {
-                RectF row = new RectF(bounds.left, y, bounds.right, y + detailHeight);
-                labelFixed(canvas, state.nextRoad, inset(row, options, "text", 0, scale), detailColor, 255,
+            if (rows.road > 0) {
+                RectF row = new RectF(bounds.left, y, bounds.right, y + rows.road);
+                labelFixed(canvas, state.nextRoad, row, detailColor, 255,
                         options.optInt("directionFontSizeSp", Math.max(8, fontSize / 2)) * scale,
                         weight, maxLines(options, "directionSingleLine"),
                         Layout.Alignment.ALIGN_NORMAL);
-                y += detailHeight + gap;
+                y += rows.road + gap;
             }
-            if (signs) {
-                drawSigns(canvas, state.signs, new RectF(bounds.left, y, bounds.right, y + detailHeight), options, scale, fontSize, weight, alpha);
-                y += detailHeight + gap;
+            if (rows.signs > 0) {
+                drawSigns(canvas, state.signs, new RectF(bounds.left, y, bounds.right, y + rows.signs), options, scale, fontSize, weight, alpha);
+                y += rows.signs + gap;
             }
-            if (auxiliary) {
-                RectF row = new RectF(bounds.left, y, bounds.right, y + detailHeight);
+            if (rows.auxiliary > 0) {
+                RectF row = new RectF(bounds.left, y, bounds.right, y + rows.auxiliary);
                 paint.setStyle(Paint.Style.FILL);
                 int background = optionColor(options, "auxiliaryColor",
                         optionColor(options, "maneuverAuxiliaryColor", 0xE60B4DB5));
@@ -118,7 +146,7 @@ public final class StockManeuverCardRenderer {
                         optionColor(options, "maneuverAuxiliaryTextColor", color));
                 paint.setColor((background & 0xFFFFFF) | Math.round(Color.alpha(background) * alpha / 255f) << 24);
                 canvas.drawRoundRect(row, Math.min(7 * scale, row.height() / 4), Math.min(7 * scale, row.height() / 4), paint);
-                RectF content = inset(row, options, "text", 0, scale);
+                RectF content = row;
                 if (!state.auxiliaryLanes.isEmpty()) {
                     if (!state.auxiliaryText.isEmpty()) {
                         float prefixWidth = content.width() * .28f;
@@ -128,14 +156,18 @@ public final class StockManeuverCardRenderer {
                                 options.optInt("auxiliaryFontSizeSp", Math.max(8, fontSize / 2))
                                 * scale, weight, maxLines(options, "auxiliarySingleLine"),
                                 Layout.Alignment.ALIGN_NORMAL);
-                        content.left = Math.min(content.right, prefix.right + gap);
+                        content.left = Math.min(content.right, prefix.right + plan.inlineGap);
                     }
                     resources.drawLanes(canvas, state.auxiliaryLanes, content, alpha, signTint);
                 } else {
                     if (!state.auxiliaryImage.isEmpty()) {
-                        float side = Math.min(content.height(), content.width() * .3f);
-                        resources.drawTinted(canvas, state.auxiliaryImage, new RectF(content.left, content.top, content.left + side, content.bottom), alpha, signTint, true);
-                        content.left += side + gap;
+                        float side = Math.min(plan.auxIconSize, content.height());
+                        RectF smallIcon = new RectF(content.left, content.top, content.left + side, content.bottom);
+                        if (editor && state == EDITOR_PREVIEW)
+                            label(canvas, "↰", smallIcon, auxiliaryTextColor, alpha, side,
+                                    600, 1, Layout.Alignment.ALIGN_CENTER);
+                        else resources.drawTinted(canvas, state.auxiliaryImage, smallIcon, alpha, signTint, true);
+                        content.left += side + plan.inlineGap;
                     }
                     labelFixed(canvas, state.auxiliaryText, content, auxiliaryTextColor, alpha,
                             options.optInt("auxiliaryFontSizeSp", Math.max(8, fontSize / 2))
@@ -143,9 +175,9 @@ public final class StockManeuverCardRenderer {
                             maxLines(options, "auxiliarySingleLine"),
                             Layout.Alignment.ALIGN_NORMAL);
                 }
-                y += detailHeight + gap;
+                y += rows.auxiliary + gap;
             }
-            if (following) drawSigns(canvas, state.followingSigns, new RectF(bounds.left, y, bounds.right, y + detailHeight), options, scale, fontSize, weight, alpha);
+            if (rows.following > 0) drawSigns(canvas, state.followingSigns, new RectF(bounds.left, y, bounds.right, y + rows.following), options, scale, fontSize, weight, alpha);
         } finally { canvas.restoreToCount(saved); }
         ManeuverCardDiagnostics.drawn(target, state, clipVisible, alpha > 0, editor);
     }
@@ -154,8 +186,10 @@ public final class StockManeuverCardRenderer {
         if (bounds.isEmpty()) return;
         float font = options.optInt("roadBadgeFontSizeSp", Math.max(8, size / 2)) * scale;
         text.setTextSize(font);
-        float padding = Math.max(0, options.optInt("roadBadgePaddingHorizontalPx", 5)) * scale;
-        float total = 0, gap = Math.min(3 * scale, bounds.width() / Math.max(1, signs.size() * 4));
+        float px = target == ManeuverCardDiagnostics.Target.CLUSTER ? 1f : scale;
+        float padding = 3 * px;
+        text.setTypeface(face(weight));
+        float total = 0, gap = Math.min(3 * px, bounds.width() / Math.max(1, signs.size() * 4));
         for (StockManeuverCardState.Sign sign : signs) total += sign.image.isEmpty()
                 ? text.measureText(sign.text) + padding * 2 : bounds.height();
         if (total + gap * Math.max(0, signs.size() - 1) > bounds.width()) gap = 0;
@@ -204,8 +238,7 @@ public final class StockManeuverCardRenderer {
     private void labelFixed(Canvas canvas, String value, RectF bounds, int color, int alpha,
                             float size, int weight, int lines, Layout.Alignment alignment) {
         if (value.isEmpty() || bounds.width() < 1 || bounds.height() < 1) return;
-        text.setTypeface(Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL),
-                clamp(weight, 100, 900), false));
+        text.setTypeface(face(weight));
         text.setColor((color & 0xFFFFFF)
                 | Math.round(Color.alpha(color) * alpha / 255f) << 24);
         text.setTextSize(Math.max(1, size));
@@ -222,6 +255,7 @@ public final class StockManeuverCardRenderer {
                         text, width)
                 .setAlignment(alignment)
                 .setIncludePad(false)
+                .setLineSpacing(wrappedGap, 1f)
                 .setMaxLines(maxLines)
                 .setEllipsize(TextUtils.TruncateAt.END)
                 .setEllipsizedWidth(width)
@@ -232,12 +266,111 @@ public final class StockManeuverCardRenderer {
         layout.draw(canvas);
         canvas.restoreToCount(save);
     }
-    private static RectF inset(RectF bounds, JSONObject options, String prefix, int fallback, float scale) {
-        return new RectF(bounds.left + Math.max(0, options.optInt(prefix + "PaddingLeftPx", fallback)) * scale,
-                bounds.top + Math.max(0, options.optInt(prefix + "PaddingTopPx", fallback)) * scale,
-                bounds.right - Math.max(0, options.optInt(prefix + "PaddingRightPx", fallback)) * scale,
-                bounds.bottom - Math.max(0, options.optInt(prefix + "PaddingBottomPx", fallback)) * scale);
+    static Typeface face(int weight) {
+        return Typeface.create(Typeface.DEFAULT, clamp(weight, 100, 900), false);
     }
+
+    private static long planKey(StockManeuverCardState state, JSONObject options, RectF bounds,
+                                float px, float scale, int fontSize, int weight) {
+        long key = ManeuverCardAutoSizer.measurementOptionsFingerprint(options, fontSize);
+        key = key * 31 + Float.floatToIntBits(bounds.width());
+        key = key * 31 + Float.floatToIntBits(bounds.height());
+        key = key * 31 + Float.floatToIntBits(px);
+        key = key * 31 + Float.floatToIntBits(scale);
+        key = key * 31 + weight;
+        key = key * 31 + state.distance.hashCode();
+        key = key * 31 + state.nextRoad.hashCode();
+        key = key * 31 + state.auxiliaryText.hashCode();
+        key = key * 31 + (state.auxiliaryImage.isEmpty() ? 0 : 1);
+        key = key * 31 + (state.auxiliaryLanes.isEmpty() ? 0 : 1);
+        key = key * 31 + state.signs.size();
+        for (StockManeuverCardState.Sign sign : state.signs) key = key * 31 + sign.text.hashCode();
+        key = key * 31 + state.followingSigns.size();
+        for (StockManeuverCardState.Sign sign : state.followingSigns) key = key * 31 + sign.text.hashCode();
+        return key;
+    }
+
+    /** One measurement path for auto-height, fixed geometry and both editors. */
+    static final class CardPlan {
+        final ManeuverCardSpacing.Rows rows;
+        final float requestedGap, iconSize, iconWidth, arrowGap, inlineGap, distanceHeight, auxIconSize;
+        final String layout;
+        final boolean vertical;
+
+        CardPlan(StockManeuverCardState state, JSONObject options, float width, float height,
+                 float px, float textScale, int font, int weight) {
+            TextPaint measure = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            requestedGap = clamp(options.optInt("textRowGapPx", 2), 0, ManeuverCardSpacing.MAX_GAP) * px;
+            inlineGap = Math.min(3f * px, width * .1f);
+            layout = options.optString("arrowLayout", "LEFT");
+            vertical = layout.equals("TOP") || layout.equals("BOTTOM");
+            float fraction = clamp(options.optInt("arrowAreaPercent", 38), 10, 75) / 100f;
+            float size = options.optInt("distanceFontSizeSp", font) * textScale;
+            float directionSize = options.optInt("directionFontSizeSp", Math.max(8, font / 2)) * textScale;
+            float badgeSize = options.optInt("roadBadgeFontSizeSp", Math.max(8, font / 2)) * textScale;
+            float auxSize = options.optInt("auxiliaryFontSizeSp", Math.max(8, font / 2)) * textScale;
+            iconSize = Math.min(width, Math.max(1f, size * 1.25f
+                    * clamp(options.optInt("sourceIconScalePercent", 100), 25, 250) / 100f));
+            measure.setTypeface(face(Math.max(600, weight)));
+            measure.setTextSize(size);
+            float textWidth = (float)Math.ceil(measure.measureText(state.distance));
+            float reserve = Math.min(width * .25f, iconSize);
+            float free = Math.max(0, width - textWidth);
+            arrowGap = state.distance.isEmpty() ? 0 : vertical
+                    ? requestedGap : Math.min(4 * px, Math.max(0, free - reserve));
+            iconWidth = state.distance.isEmpty() ? width
+                    : Math.min(width * fraction, Math.max(reserve, free - arrowGap));
+            float distanceWidth = vertical ? width : width - iconWidth - arrowGap;
+            distanceHeight = measureLabel(measure, state.distance, distanceWidth, size,
+                    maxLines(options, "distanceSingleLine"), requestedGap);
+            float primary = vertical ? distanceHeight + arrowGap + iconSize : Math.max(distanceHeight,
+                    Math.min(iconSize, iconWidth));
+            measure.setTypeface(face(weight));
+            float road = options.optBoolean("showDirection", true)
+                    ? measureLabel(measure, state.nextRoad, width, directionSize,
+                    maxLines(options, "directionSingleLine"), requestedGap) : 0;
+            boolean showSigns = options.optBoolean("showRoadBadge", true);
+            float badges = showSigns ? badgeHeight(measure, state.signs, width, badgeSize, px,
+                    maxLines(options, "roadBadgeSingleLine"), requestedGap) : 0;
+            float following = showSigns ? badgeHeight(measure, state.followingSigns, width, badgeSize, px,
+                    maxLines(options, "roadBadgeSingleLine"), requestedGap) : 0;
+            boolean lanes = !state.auxiliaryLanes.isEmpty();
+            auxIconSize = state.auxiliaryImage.isEmpty() && !lanes ? 0f
+                    : Math.min(width * .3f, auxSize * 1.25f);
+            float auxWidth = lanes ? width * .28f : width - (auxIconSize > 0 ? auxIconSize + inlineGap : 0);
+            float extra = Math.max(auxIconSize, measureLabel(measure, state.auxiliaryText, auxWidth, auxSize,
+                    maxLines(options, "auxiliarySingleLine"), requestedGap));
+            rows = new ManeuverCardSpacing.Rows(height, requestedGap,
+                    primary, road, badges, extra, following);
+        }
+
+        private static float badgeHeight(TextPaint measure, List<StockManeuverCardState.Sign> signs,
+                                         float width, float size, float px, int lines, float gap) {
+            if (signs.isEmpty()) return 0;
+            float each = Math.max(1, width / signs.size() - 6 * px);
+            float height = 0;
+            for (StockManeuverCardState.Sign sign : signs) {
+                height = Math.max(height, sign.image.isEmpty()
+                        ? measureLabel(measure, sign.text, each, size, lines, gap) : size * 1.25f);
+            }
+            return height;
+        }
+
+        private static float measureLabel(TextPaint paint, String value, float width, float size,
+                                          int lines, float gap) {
+            if (value.isEmpty()) return 0;
+            paint.setTextSize(Math.max(1f, size));
+            int w = Math.max(1, (int) width);
+            if (lines == 1) {
+                Paint.FontMetricsInt fm = paint.getFontMetricsInt();
+                return Math.max(1, fm.descent - fm.ascent);
+            }
+            return StaticLayout.Builder.obtain(value, 0, value.length(), paint, w)
+                    .setIncludePad(false).setMaxLines(lines).setLineSpacing(gap, 1f)
+                    .setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(w).build().getHeight();
+        }
+    }
+
     private static Integer optionalColor(JSONObject options, String key) {
         if (!options.has(key) || options.isNull(key)) return null;
         Object value = options.opt(key);

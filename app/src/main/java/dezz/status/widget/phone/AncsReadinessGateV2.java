@@ -18,6 +18,7 @@ final class AncsReadinessGateV2 {
     private boolean coordinatorActive;
     private boolean radioEnabled = true;
     private BleRouteEpoch routeEpoch;
+    private BleRouteEpoch provenEpoch;
     private BleRouteEpoch coordinatorEpoch;
     private BleRouteEpoch retiredEpoch;
 
@@ -34,6 +35,14 @@ final class AncsReadinessGateV2 {
 
     boolean onRouteLifecycle(BleRouteEpoch epoch, IphoneTransportLifecycle lifecycle) {
         if (!acceptsRoute(epoch)) return isReady();
+        if (lifecycle == IphoneTransportLifecycle.READY) {
+            provenEpoch = epoch;
+        } else if (!epoch.equals(provenEpoch)
+                || (lifecycle != IphoneTransportLifecycle.AUTHENTICATING
+                    && lifecycle != IphoneTransportLifecycle.SUBSCRIBING
+                    && lifecycle != IphoneTransportLifecycle.NOTIFICATIONS_ONLY)) {
+            provenEpoch = null;
+        }
         routeEpoch = epoch;
         routeLifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         return isReady();
@@ -49,7 +58,9 @@ final class AncsReadinessGateV2 {
     boolean isReady() {
         return radioEnabled && coordinatorActive && routeEpoch != null
                 && routeEpoch.equals(coordinatorEpoch)
-                && routeLifecycle == IphoneTransportLifecycle.READY;
+                && (routeLifecycle == IphoneTransportLifecycle.READY
+                    || (routeLifecycle == IphoneTransportLifecycle.NOTIFICATIONS_ONLY
+                        && routeEpoch.equals(provenEpoch)));
     }
 
     /** Passive explanation: never retire an epoch or query the runtime/coordinator. */
@@ -77,6 +88,7 @@ final class AncsReadinessGateV2 {
         routeLifecycle = IphoneTransportLifecycle.STOPPED;
         coordinatorActive = false;
         routeEpoch = null;
+        provenEpoch = null;
         coordinatorEpoch = null;
     }
 

@@ -235,6 +235,66 @@ public class SprutDnsRecoveryControllerTest {
         assertEquals(11L, field(controller, "activeConnectionId"));
     }
 
+    @Test public void wifiSignalAdvancesOneSampleAndFencesAlreadyDispatchedOldTimer() throws Exception {
+        beginStartupWatch();
+        recovery.tasks.get(0).body.run(); // Routine 1 s check queued on the previous route.
+        Task slow = recovery.tasks.get(1);
+        setValidated(true);
+        for (int n = 0; n < 20; n++) {
+            controller.onNetworkAvailable();
+            controller.onNetworkCapabilitiesChanged();
+        }
+        assertEquals(3, recovery.tasks.size());
+        assertTrue(slow.isCancelled());
+        assertEquals(150L, recovery.tasks.get(2).delayMillis);
+        slow.body.run();
+        assertSame(old, field(controller, "client"));
+        recovery.tasks.get(2).body.run();
+        assertNotSame(old, field(controller, "client"));
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        assertEquals(11L, field(controller, "activeConnectionId"));
+        assertEquals(1L, oldOpened.getCount());
+    }
+
+    @Test public void earlyHintCannotInventValidationOrResetAnOccupiedResolverBudget() throws Exception {
+        beginStartupWatch();
+        controller.onNetworkAvailable();
+        recovery.tasks.get(1).body.run();
+        assertSame(old, field(controller, "client"));
+        assertEquals(0, server.getRequestCount());
+        assertTrue(budget.acquire(new Object()));
+        setValidated(true);
+        for (int n = 2; n <= 22; n++) {
+            controller.onNetworkCapabilitiesChanged();
+            assertEquals(n + 1, recovery.tasks.size());
+            recovery.tasks.get(n).body.run();
+        }
+        assertNull(field(controller, "networkRecoveryFuture"));
+        assertSame(old, field(controller, "client"));
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test public void freshWifiFailureHasOneShorterTimerWithoutResettingRetryCount() throws Exception {
+        setValidated(true);
+        set(controller, "reconnectAttempt", 3); // 10s +/- jitter on the previous network.
+        SprutDnsRecovery.Route wifi = new SprutDnsRecovery.Route(true, defaultNetwork, true);
+        assertTrue(old.cancelDnsForNetwork(wifi));
+        release.countDown();
+        set(controller, "client", null);
+        java.lang.reflect.Method schedule = SprutHubController.class.getDeclaredMethod(
+                "scheduleReconnect", long.class, SprutDnsRecovery.Route.class, SprutDnsRecovery.Route.class);
+        schedule.setAccessible(true);
+        schedule.invoke(controller, 7L, wifi, wifi);
+        assertEquals(4, field(controller, "reconnectAttempt"));
+        assertEquals(2_500L, recovery.tasks.get(0).delayMillis);
+        recovery.tasks.get(1).body.run(); // No second improvement.
+        assertNull(field(controller, "client"));
+        recovery.tasks.get(0).body.run();
+        recovery.tasks.get(0).body.run();
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        assertEquals(11L, field(controller, "activeConnectionId"));
+    }
+
     @Test public void unchangedNetworkStartupWatchIsFiniteAndLeavesResolverAuthority() throws Exception {
         beginStartupWatch();
         for (int n = 0; n < 25; n++) {
@@ -350,7 +410,7 @@ public class SprutDnsRecoveryControllerTest {
         Task(Runnable body, long delayMillis) {
             super(body, null); this.body = body; this.delayMillis = delayMillis;
         }
-        public long getDelay(TimeUnit unit) { return 0L; }
+        public long getDelay(TimeUnit unit) { return unit.convert(delayMillis, TimeUnit.MILLISECONDS); }
         public int compareTo(Delayed other) { return 0; }
     }
 }

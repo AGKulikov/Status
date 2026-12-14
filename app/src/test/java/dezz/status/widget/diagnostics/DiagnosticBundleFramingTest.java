@@ -82,6 +82,32 @@ public class DiagnosticBundleFramingTest {
         } finally { bundle.delete(); DiagnosticJournal.clear(); }
     }
 
+    @Test public void panelHistoryIsSeparateBoundedByComponentAndClearedWithDebugHistory() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        DiagnosticJournal.initializeEarly(context);
+        DiagnosticJournal.initialize(context, true);
+        DiagnosticJournal.clear();
+        DiagnosticJournal.infoAsync("instrument-panel", "requested password=private-value");
+        DiagnosticJournal.infoAsync("dim-subscription", "late-wake");
+        DiagnosticJournal.infoAsync("instrument-oem", "probe");
+        DiagnosticJournal.infoAsync("instrument-tsr", "retry");
+        DiagnosticJournal.infoAsync("ancs-lifecycle", "ble-only");
+        File bundle = DiagnosticBundle.create(context);
+        assertNotNull(bundle);
+        try (ZipFile zip = new ZipFile(bundle)) {
+            String text = read(zip, "panel.log");
+            assertTrue(text.contains("requested") && text.contains("late-wake"));
+            assertTrue(text.contains("probe") && text.contains("retry"));
+            assertFalse(text.contains("private-value") || text.contains("ble-only"));
+            assertTrue(read(zip, "manifest.json").contains(DiagnosticBundle.digest(text.getBytes(StandardCharsets.UTF_8))));
+        } finally {
+            bundle.delete();
+            DiagnosticJournal.clear();
+            DiagnosticJournal.setEnabled(context, false);
+        }
+        assertFalse(new File(context.getFilesDir(), "diagnostics/panel.log").exists());
+    }
+
     private static String read(ZipFile zip, String name) throws Exception {
         try (InputStream input = zip.getInputStream(zip.getEntry(name));
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {

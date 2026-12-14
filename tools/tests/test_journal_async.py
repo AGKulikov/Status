@@ -123,6 +123,8 @@ STUBS = {
               "callback_id=41, trigger=connection, status=133");
           DiagnosticJournal.info("hud-lca","stage=module_context operation_id=lca-7 password=hidden-test");
           check(DiagnosticJournal.awaitPendingWrites());
+          DiagnosticJournal.info("instrument-panel","wake-391 password=private-value");
+          DiagnosticJournal.info("dim-subscription","new-generation");
           for(int batch=0;batch<30;batch++){
             for(int i=0;i<20;i++)DiagnosticJournal.info("noise","routine-"+"small ".repeat(650));
             check(DiagnosticJournal.awaitPendingWrites());
@@ -131,14 +133,20 @@ STUBS = {
           String normal=Files.readString(directory.resolve("journal.log"));
           Path pinned=directory.resolve("operations.log");
           String focused=Files.readString(pinned);
+          Path panel=directory.resolve("panel.log");
+          String history=Files.readString(panel);
+          check(!normal.contains("wake-391") && history.contains("wake-391") && history.contains("new-generation"));
+          check(!history.contains("private-value") && !history.contains("routine-") && !history.contains("callback_id=41"));
           check(!normal.contains("operation_id=lca-7"));check(focused.contains("operation_id=lca-7"));
           check(!normal.contains("callback_id=41") && focused.contains("callback_id=41, trigger=connection"));
           check(!focused.contains("hidden-test"));check(!focused.contains("routine-"));
           DiagnosticJournal.setEnabled(context,false);
           DiagnosticJournal.info("hud-lca","disabled-operation");
+          DiagnosticJournal.info("instrument-panel","disabled-panel");
           check(DiagnosticJournal.awaitPendingWrites());
           check(!Files.readString(pinned).contains("disabled-operation"));
-          DiagnosticJournal.clear();check(!Files.exists(pinned));
+          check(!Files.readString(panel).contains("disabled-panel"));
+          DiagnosticJournal.clear();check(!Files.exists(pinned) && !Files.exists(panel));
         }
         static void tornFilesAreRepairedBeforeEveryChannelAppend()throws Exception{
           DiagnosticJournal.initialize(context,true);check(DiagnosticJournal.awaitPendingWrites());

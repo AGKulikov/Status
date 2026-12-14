@@ -81,6 +81,7 @@ final class InstrumentPanelLaunchCoordinator {
         boolean automatic, reassertDim;
         int displayRetries, attempts, phaseVersion;
         long windowDeadline;
+        BooleanSupplier recoveryAllowed;
         Phase phase = Phase.DISPLAY;
 
         Request(long id, Settings settings, boolean automatic, boolean reassertDim,
@@ -125,6 +126,22 @@ final class InstrumentPanelLaunchCoordinator {
         checkDisplay(request);
     }
 
+    /** DIM is already prepared by a late wake. One guarded launch, then the normal window
+     * check. A retry must obtain a new owner observation instead of recycling the snapshot. */
+    boolean recoverPreparedPanel(int display, BooleanSupplier ownerStillValid) {
+        Settings settings = host.settings();
+        if (pending != null || !settings.enabled || !settings.autostart
+                || settings.displayId != display || !host.displayAvailable(display)
+                || host.window().readyFor(display) || !ownerStillValid.getAsBoolean()) return false;
+        Request request = new Request(++nextRequest, settings, true, false, "late-wake");
+        request.recoveryAllowed = ownerStillValid;
+        request.attempts = MAX_LAUNCH_ATTEMPTS;
+        pending = request;
+        trace(request, "late-wake restoring missing window");
+        launch(request);
+        return true;
+    }
+
     void cancel(String reason) {
         Request old = pending;
         pending = null;
@@ -149,6 +166,11 @@ final class InstrumentPanelLaunchCoordinator {
 
     private boolean allowed(Request request) {
         if (pending != request) return false;
+        if (request.recoveryAllowed != null && request.phase == Phase.START
+                && !request.recoveryAllowed.getAsBoolean()) {
+            finish(request, "cancelled expired wake authorization");
+            return false;
+        }
         Settings settings = host.settings();
         if (!settings.enabled || (request.automatic && !settings.autostart)
                 || settings.displayId != request.displayId) {

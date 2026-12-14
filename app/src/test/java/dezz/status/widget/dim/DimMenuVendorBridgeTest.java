@@ -78,6 +78,33 @@ public class DimMenuVendorBridgeTest {
         bridge.start();lane.next();assertTrue(bridge.isConnected());
         bridge.stop();lane.next();assertEquals(1,sessions.get(1).closes);
     }
+    @Test public void presentationFeedbackSeparatesActualEngineFromInitialDefaultAndRespectsPriorities(){
+        Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
+                events->{Session s=new Session(events);sessions.add(s);return s;},lane);
+        assertFalse(bridge.permitsCurrentPresentation());
+        bridge.start();lane.next();
+        assertNull(bridge.observedEngine());assertFalse(bridge.menuObserved());
+        Session source=sessions.get(0);
+        source.events.state("onTabChanged",new Object[]{5});idle();
+        assertTrue(bridge.menuObserved());assertNull(bridge.observedEngine());
+        assertFalse(bridge.navigationIdleConfirmed());
+        source.events.state("onEngineStatusChanged",new Object[]{true});idle();
+        assertEquals(Boolean.TRUE,bridge.observedEngine());
+        assertTrue(bridge.permitsCurrentPresentation());
+        source.events.state("onTabChanged",new Object[]{4});idle();
+        assertFalse(bridge.permitsCurrentPresentation());
+        source.events.state("onTabChanged",new Object[]{2});
+        source.events.state("onControlCenterStateChanged",new Object[]{1});idle();
+        assertFalse(bridge.permitsCurrentPresentation());
+        source.events.state("onControlCenterStateChanged",new Object[]{0});idle();
+        assertTrue(bridge.permitsCurrentPresentation());
+        source.events.state("onEngineStatusChanged",new Object[]{false});idle();
+        assertFalse(bridge.permitsCurrentPresentation());
+        bridge.stop();lane.next();assertNull(bridge.observedEngine());
+        assertFalse(bridge.permitsCurrentPresentation());
+    }
+
     @Test public void navigationRecoveryRequiresBothObservedIdleStatesAndLiveSubscription(){
         Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
         DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,events->{Session s=new Session(events);sessions.add(s);return s;},lane);

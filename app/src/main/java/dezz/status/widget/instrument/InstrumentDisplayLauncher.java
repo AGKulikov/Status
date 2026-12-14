@@ -77,6 +77,7 @@ public final class InstrumentDisplayLauncher {
                                 String reason) {
         owner = app;
         updateDisplayWatch(app);
+        InstrumentOemController.get(app).watchPanel(watchedDisplayId);
         if (coordinator == null) {
             coordinator = new InstrumentPanelLaunchCoordinator(new LaunchHost(app),
                     new InstrumentPanelLaunchCoordinator.Scheduler() {
@@ -108,6 +109,7 @@ public final class InstrumentDisplayLauncher {
             panelEpoch++;
             if (coordinator != null) coordinator.cancel("closed");
             stopDisplayWatch();
+            InstrumentOemController.get(app).watchPanel(-1);
             if (closing == null) {
                 closing = new InstrumentPanelCloseCoordinator(new CloseHost(app),
                         new InstrumentPanelLaunchCoordinator.Scheduler() {
@@ -224,6 +226,109 @@ public final class InstrumentDisplayLauncher {
         });
     }
 
+    /** A late ignition may leave the live Android window invisible on the physical panel.
+     * Refresh only mode 3. A missing window additionally requires a vacant panel region,
+     * confirmed navigation tab and confirmed closed control center. */
+    static void refreshPresentation(Context app, int display, BooleanSupplier current,
+                                    BooleanSupplier navigationPriority, Consumer<Boolean> done) {
+        if (!current.getAsBoolean()) return;
+        // A simultaneous normal launch owns the DIM lane until it finishes. The wake
+        // coordinator's deadline invalidates this callback if launch or Binder hangs.
+        if (coordinator != null && coordinator.isPending()) {
+            MAIN.postDelayed(() -> refreshPresentation(app, display, current, navigationPriority, done), 500);
+            return;
+        }
+        long epoch = panelEpoch;
+        boolean missing = !InstrumentPanelActivity.windowState().readyFor(display);
+        BooleanSupplier valid = () -> current.getAsBoolean() && epoch == panelEpoch
+                && (!missing || navigationPriority.getAsBoolean());
+        if (!valid.getAsBoolean() || !canRefresh(app, display, missing)) {
+            trace("wake skipped reason=panel_not_ready display=" + display);
+            done.accept(false);
+            return;
+        }
+        InstrumentOwnerQuery query = new InstrumentOwnerQuery();
+        try {
+            dezz.status.widget.shell.PrivilegedShell.get(app).runCommand(
+                    () -> valid.getAsBoolean() ? query.command(SystemClock.elapsedRealtime()) : null,
+                    (output, error) -> {
+                if (!valid.getAsBoolean()) { done.accept(false); return; }
+                InstrumentOwnerQuery.Observation result = query.finish(output, error,
+                        SystemClock.elapsedRealtime(), display, app.getPackageName());
+                boolean permitted = missing ? result.panelRegionVacant : result.panelOwnsDisplay;
+                if (!permitted || !canRefresh(app, display, missing)) {
+                    trace("wake skipped own=" + result.panelOwnsDisplay + " vacant="
+                            + result.panelRegionVacant + " " + result.description);
+                    done.accept(false);
+                    return;
+                }
+                execute(() -> {
+                    BooleanSupplier allowed = () -> valid.getAsBoolean()
+                            && SystemClock.elapsedRealtime() - result.observedAt <= InstrumentOwnerQuery.MAX_AGE_MS
+                            && autoEnabled(app, display) && usableDisplay(app, display);
+                    if (!allowed.getAsBoolean()) { MAIN.post(() -> done.accept(false)); return; }
+                    Integer before = readDimMode(app);
+                    if (!Integer.valueOf(DIM_NAVIGATION_MODE).equals(before) || callActive(app)
+                            || !allowed.getAsBoolean()) {
+                        trace("wake skipped reason=mode_or_priority_or_stale mode=" + before);
+                        MAIN.post(() -> done.accept(false));
+                        return;
+                    }
+                    // Re-submit the same layout opcode followed by the existing presentation
+                    // command. A healthy activity retains its window, token and renderer.
+                    boolean accepted = switchDimMode(app, DIM_NAVIGATION_MODE);
+                    SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
+                    Integer mode = readDimMode(app);
+                    boolean sent = Integer.valueOf(DIM_NAVIGATION_MODE).equals(mode)
+                            && !callActive(app) && allowed.getAsBoolean() && sendDimPresentation(app, true);
+                    trace("wake own=" + result.panelOwnsDisplay + " vacant=" + result.panelRegionVacant
+                            + " before=" + before + " accepted=" + accepted
+                            + " readback=" + mode + " sent=" + sent + " physical_effect=unobserved");
+                    if (sent && missing) SystemClock.sleep(DIM_WAKE_TO_TASK_RESET_MS);
+                    MAIN.post(() -> {
+                        if (!sent || !valid.getAsBoolean()) { done.accept(false); return; }
+                        if (missing && canRefresh(app, display, true) && coordinator != null) {
+                            // Keep the token guard alive through durable I/O, then consume it.
+                            boolean admitted = coordinator.recoverPreparedPanel(display, allowed);
+                            if (admitted) {
+                                MAIN.postDelayed(() -> done.accept(
+                                        InstrumentPanelActivity.windowState().readyFor(display)), 2_000L);
+                                return;
+                            }
+                        }
+                        boolean ready = canRefresh(app, display, false);
+                        if (ready) InstrumentPanelActivity.requestWakeFrame(display);
+                        done.accept(ready);
+                    });
+                }, () -> done.accept(false));
+            });
+        } catch (RejectedExecutionException unavailable) {
+            trace("wake skipped reason=owner_queue_busy");
+            done.accept(false);
+        }
+    }
+
+    private static boolean callActive(Context app) {
+        try {
+            android.media.AudioManager audio = app.getSystemService(android.media.AudioManager.class);
+            return audio == null || audio.getMode() != android.media.AudioManager.MODE_NORMAL;
+        } catch (RuntimeException unavailable) {
+            return true;
+        }
+    }
+
+    private static boolean autoEnabled(Context app, int display) {
+        InstrumentPanelStore store = new InstrumentPanelStore(app);
+        return store.isEnabled() && store.isAutostart() && store.load().displayId == display;
+    }
+
+    private static boolean canRefresh(Context app, int display, boolean missing) {
+        InstrumentPanelLaunchCoordinator.WindowState window = InstrumentPanelActivity.windowState();
+        return watchedDisplayId == display && autoEnabled(app, display)
+                && (coordinator == null || !coordinator.isPending()) && usableDisplay(app, display)
+                && (missing ? !window.alive || !window.started || !window.attached : window.readyFor(display));
+    }
+
     /** Repair only the verified mode reset; do not recreate a healthy Activity or wake DIM. */
     static void restoreNavigationMode(Context app, BooleanSupplier allowed, Consumer<Boolean> done) {
         execute(() -> {
@@ -275,10 +380,11 @@ public final class InstrumentDisplayLauncher {
                 boolean switched = switchDimMode(app, DIM_NAVIGATION_MODE);
                 SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
-                sendDimWake(app);
+                boolean wakeSent = sendDimPresentation(app, true);
                 SystemClock.sleep(DIM_WAKE_TO_TASK_RESET_MS);
                 Integer actual = readDimMode(app);
-                trace("dim prepared accepted=" + switched + " readback=" + actual);
+                trace("dim prepared accepted=" + switched + " readback=" + actual
+                        + " wake_sent=" + wakeSent + " physical_effect=unobserved");
                 boolean ready = InstrumentPanelLaunchCoordinator.dimPrepared(switched, actual);
                 MAIN.post(() -> completion.accept(ready));
             }, () -> completion.accept(false));
@@ -437,10 +543,6 @@ public final class InstrumentDisplayLauncher {
             dezz.status.widget.diagnostics.CausalDiagnostics.current().stage("dim_getter_failed", "error=" + dezz.status.widget.diagnostics.CausalDiagnostics.failure(unavailable));
             return null;
         }
-    }
-
-    private static void sendDimWake(Context app) {
-        sendDimPresentation(app, true);
     }
 
     private static boolean sendDimPresentation(Context app, boolean enabled) {

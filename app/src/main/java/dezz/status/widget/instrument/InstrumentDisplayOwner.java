@@ -27,6 +27,17 @@ final class InstrumentDisplayOwner {
                 && value.malformedHeaders == 0 && value.unknownBounds == 0 && value.overlapping == 0;
     }
 
+    /** A stock DIM/HUD stack may coexist below the panel, never over it. */
+    static boolean regionVacant(String output, int display, String pkg, int width, int height) {
+        if (width <= 0 || height <= 0 || !"ok".equals(closeReason(output, display, pkg, true)))
+            return false;
+        Snapshot value = inspect(output.trim(), display, pkg);
+        if (value == null || value.foreignDashboard != 0) return false;
+        Area panel = new Area(0, 0, width, height);
+        for (Area area : value.others) if (area.intersects(panel)) return false;
+        return true;
+    }
+
     /** A foreign dashboard must retain DIM even after our own task has been removed. */
     static InstrumentPanelCloseCoordinator.Owner ownerAfterClose(String output, int display,
                                                                   String packageName) {

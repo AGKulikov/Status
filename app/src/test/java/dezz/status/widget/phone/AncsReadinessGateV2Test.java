@@ -116,4 +116,21 @@ public final class AncsReadinessGateV2Test {
         gate.onRouteLifecycle(NEXT, IphoneTransportLifecycle.READY);
         assertTrue(gate.onCoordinatorActive(true, NEXT));
     }
+
+    @Test public void limitedModeCannotBootstrapOrOutliveAProvenConnection() {
+        AncsReadinessGateV2 fresh = new AncsReadinessGateV2();
+        assertFalse(fresh.onCoordinatorActive(true, FIRST));
+        assertFalse(fresh.onRouteLifecycle(FIRST, IphoneTransportLifecycle.NOTIFICATIONS_ONLY));
+        AncsReadinessGateV2 gate = readyGate();
+        assertFalse(gate.onRouteLifecycle(FIRST, IphoneTransportLifecycle.AUTHENTICATING));
+        assertFalse(gate.onRouteLifecycle(FIRST, IphoneTransportLifecycle.SUBSCRIBING));
+        assertTrue(gate.onRouteLifecycle(FIRST, IphoneTransportLifecycle.NOTIFICATIONS_ONLY));
+        assertFalse(gate.onRouteLifecycle(FIRST, IphoneTransportLifecycle.RETRY_WAIT));
+        assertFalse(gate.onRouteLifecycle(FIRST, IphoneTransportLifecycle.NOTIFICATIONS_ONLY));
+        gate.onRadioChanged(false);
+        gate.onRadioChanged(true);
+        assertFalse(gate.onRouteLifecycle(FIRST, IphoneTransportLifecycle.NOTIFICATIONS_ONLY));
+        assertFalse(gate.onCoordinatorActive(true, NEXT));
+        assertFalse(gate.onRouteLifecycle(NEXT, IphoneTransportLifecycle.NOTIFICATIONS_ONLY));
+    }
 }

@@ -1900,6 +1900,11 @@ public final class PhoneConnectorController {
             AncsStartupDiagnostics.mark(AncsStartupTrace.Event.ROUTE_READY,
                     -1L, 0L, token);
         }
+        if (lifecycle == IphoneTransportLifecycle.NOTIFICATIONS_ONLY
+                || lifecycle == IphoneTransportLifecycle.WAIT_HELPER_PUBLICATION) {
+            clearHelperTelemetry();
+            refreshBatteryValues();
+        }
         if (ready && !ancsReady) {
             AncsStartupDiagnostics.mark(AncsStartupTrace.Event.DELIVERY_READY,
                     -1L, 0L, token);
@@ -1908,6 +1913,8 @@ public final class PhoneConnectorController {
             appendAncsDiagnostic("ancs-readiness", v2ReadinessGate.diagnosticState(status.epoch));
         }
         boolean linkActive = ready
+                || lifecycle == IphoneTransportLifecycle.WAIT_HELPER_PUBLICATION
+                || lifecycle == IphoneTransportLifecycle.NOTIFICATIONS_ONLY
                 || lifecycle == IphoneTransportLifecycle.AUTHENTICATING
                 || lifecycle == IphoneTransportLifecycle.SUBSCRIBING;
         boolean hadSession = gattConnected || ancsReady;
@@ -2902,13 +2909,20 @@ public final class PhoneConnectorController {
         if (!isCurrent(token)) return;
         boolean wasClassicConnected = classicAncsRecovery.classicConnected;
         boolean isClassicConnected = classicProfileConnected();
+        boolean drained133 = latestV2RouteStatus != null && latestV2RouteStatus.drainedAfter133;
         ClassicAncsRecoveryPolicy.Transition transition =
                 ClassicAncsRecoveryPolicy.observe(
                         classicAncsRecovery,
                         isClassicConnected,
                         ancsRecoveryRoute,
                         SystemClock.elapsedRealtime(),
-                        this::jitterRecoveryDelay);
+                        this::jitterRecoveryDelay, drained133);
+        if (drained133 && transition.state.hasWakeup() && !classicAncsRecovery.hasWakeup()) {
+            PhoneConnectionJournal.append("classic-ancs",
+                    "recovery_plan reason=drained_133, first_wakeup_cap_ms="
+                            + ClassicAncsRecoveryPolicy.FIRST_BACKOFF_MS
+                            + ", generation=" + transition.state.timerGeneration);
+        }
         applyClassicAncsRecoveryTransition(token, transition);
         if (wasClassicConnected != isClassicConnected) {
             liveActivityPush.onClassicConnectionChanged(isClassicConnected);
@@ -3654,6 +3668,10 @@ public final class PhoneConnectorController {
                 return "service discovery / peer proof / авторизация";
             case SUBSCRIBING:
                 return "CONTROL / telemetry / ANCS / C5 подписки";
+            case WAIT_HELPER_PUBLICATION:
+                return "ANCS обнаружен, ожидается подтверждение Helper без закрытия GATT";
+            case NOTIFICATIONS_ONLY:
+                return "ANCS подписан на проверенном соединении, Helper недоступен";
             case READY:
                 return "ANCS готов";
             case RETRY_WAIT:

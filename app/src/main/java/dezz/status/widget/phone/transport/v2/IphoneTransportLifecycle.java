@@ -8,6 +8,8 @@ public enum IphoneTransportLifecycle {
     CONNECTING,
     AUTHENTICATING,
     SUBSCRIBING,
+    WAIT_HELPER_PUBLICATION,
+    NOTIFICATIONS_ONLY,
     READY,
     RETRY_WAIT,
     STOPPING,

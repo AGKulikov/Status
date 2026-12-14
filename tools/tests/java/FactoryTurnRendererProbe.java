@@ -94,6 +94,9 @@ public class FactoryTurnRendererProbe {
                     var far = renderer.prepareFar(coordinator);
                     assertSame(far, renderer.prepareFar(coordinator));
                     assertEquals(8, far.size());
+                    var outer = renderer.prepareOuter(coordinator);
+                    assertSame(outer, renderer.prepareOuter(coordinator));
+                    assertEquals(8, outer.size());
                     for (var shape : shapes) {
                         Bitmap image = renderer.render(shape);
                         assertEquals(shape.width, image.getWidth());
@@ -154,6 +157,22 @@ public class FactoryTurnRendererProbe {
                         } else {
                             assertTrue(image.sameAs(third));
                         }
+                        var fallback = outer.get(shapes.indexOf(shape));
+                        assertEquals(3, fallback.variant);
+                        assertEquals(shape.legName, fallback.legName);
+                        assertEquals(shape.anchorX, fallback.anchorX, 0f);
+                        assertEquals(shape.anchorY, fallback.anchorY, 0f);
+                        assertEquals(shape.collisionBody.width(), fallback.collisionBody.width(), 1f);
+                        assertEquals(shape.collisionBody.height(), fallback.collisionBody.height(), 1f);
+                        Bitmap fourth = renderer.render(fallback);
+                        if (shape.legName.endsWith("_CENTER")) {
+                            assertTrue(fallback.width + fallback.height > longest.width + longest.height);
+                            assertEquals(fallback.width, fourth.getWidth());
+                            assertEquals(fallback.height, fourth.getHeight());
+                        } else {
+                            assertTrue(image.sameAs(fourth));
+                        }
+                        fourth.recycle();
                         third.recycle();
                         alternative.recycle();
                         image.recycle();

@@ -1385,33 +1385,15 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
                         "Размер исходного знака",
                         item.options.optInt("sourceIconScalePercent", 100),
                         25, 250, 5, " %"));
-                controls.put("int:arrowTextGapPx", slider(form,
-                        "Расстояние между знаком и текстом",
-                        item.options.optInt("arrowTextGapPx", 6),
-                        0, 80, 1, " px"));
-                controls.put("int:paddingLeftPx", slider(form,
-                        "Внутренний отступ карточки слева",
-                        item.options.optInt("paddingLeftPx", 10),
-                        0, 160, 1, " px"));
-                controls.put("int:paddingTopPx", slider(form,
-                        "Внутренний отступ карточки сверху",
-                        item.options.optInt("paddingTopPx", 8),
-                        0, 160, 1, " px"));
-                controls.put("int:paddingRightPx", slider(form,
-                        "Внутренний отступ карточки справа",
-                        item.options.optInt("paddingRightPx", 10),
-                        0, 160, 1, " px"));
-                controls.put("int:paddingBottomPx", slider(form,
-                        "Внутренний отступ карточки снизу",
-                        item.options.optInt("paddingBottomPx", 8),
-                        0, 160, 1, " px"));
-
-                form.addView(section("Отступы исходного знака"), marginTop(14));
-                addCombinedPaddingControls(form, controls, item, "arrowPadding",
-                        3, 120);
-                form.addView(section("Отступы текстового блока"), marginTop(14));
-                addCombinedPaddingControls(form, controls, item, "textPadding",
-                        0, 120);
+                form.addView(section("Интервалы"), marginTop(14));
+                controls.put("int:cardPaddingPx", slider(form,
+                        "Внутренние поля",
+                        item.options.optInt("cardPaddingPx", 6), 0, 60, 1, " px"));
+                controls.put("int:textRowGapPx", slider(form,
+                        "Между строками",
+                        item.options.optInt("textRowGapPx", 2), 0, 60, 1, " px"));
+                form.addView(text("Поля одинаковы со всех сторон. Для плотной рамки "
+                        + "по высоте включите автовысоту.", 12, 0xFF95A0AF), marginTop(4));
 
                 form.addView(section("Шрифты и строки"), marginTop(14));
                 controls.put("int:distanceFontSizeSp", slider(form,
@@ -1442,22 +1424,6 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
                 visualSwitch(form, controls, "bool:auxiliarySingleLine",
                         "Дополнительная информация: не переносить текст на новую строку",
                         item.options.optBoolean("auxiliarySingleLine", true));
-                controls.put("int:distanceAreaPercent", slider(form,
-                        "Высота строки расстояния",
-                        item.options.optInt("distanceAreaPercent", 56),
-                        20, 80, 1, " %"));
-                controls.put("int:textRowGapPx", slider(form,
-                        "Интервал между строками",
-                        item.options.optInt("textRowGapPx", 2),
-                        0, 60, 1, " px"));
-                controls.put("int:roadBadgePaddingHorizontalPx", slider(form,
-                        "Отступ номера дороги по горизонтали",
-                        item.options.optInt("roadBadgePaddingHorizontalPx", 5),
-                        0, 60, 1, " px"));
-                controls.put("int:roadBadgePaddingVerticalPx", slider(form,
-                        "Отступ номера дороги по вертикали",
-                        item.options.optInt("roadBadgePaddingVerticalPx", 2),
-                        0, 40, 1, " px"));
                 break;
             case NAV_LANES:
                 visualSwitch(form, controls, "bool:preferSourceImage",

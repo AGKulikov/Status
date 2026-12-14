@@ -150,6 +150,19 @@ public class PassiveMediaReplay {
   Handler.drain("media-key-observer");Handler.drain("media-session-observer");return c;}
  static void key(Context c,String action,int code,int type,int repeat,long down,long event){
   c.receiver.onReceive(c,new Intent(action,new KeyEvent(code,type,repeat,7,down,event)));}
+ static void measuresObservedPauseWithoutResettingItOnRepeat(){
+  Context c=new Context();MediaController player=new MediaController("ru.yandex.music");
+  c.manager.controllers.add(player);SteeringKeyDiagnostics.initialize(c);
+  Handler.drain("media-key-observer");Handler.drain("media-session-observer");
+  DiagnosticJournal.lines.clear();
+  PlaybackState pause=new PlaybackState(){ public int getState(){return 2;} };
+  SystemClock.now=2000;player.callback.onPlaybackStateChanged(pause);
+  SystemClock.now=5000;player.callback.onPlaybackStateChanged(pause);
+  SystemClock.now=34263;player.callback.onPlaybackStateChanged(new PlaybackState());
+  check(logs().contains("previous=2, current=3, observed_previous_ms=32263"),logs());
+  check(!logs().contains("previous=2, current=2"));
+  check(logs().contains("cause=unknown"));
+ }
  static void passiveForwardingAndAllPlayers(){
   Context c=boot();check(c.filter.priority<0);check(c.filter.actions.size()==2);
   check(c.handler.looper.name.equals("media-key-observer"));
@@ -269,6 +282,9 @@ class PassiveMediaDiagnosticsTests(unittest.TestCase):
                                  "dezz.status.widget.diagnostics.PassiveMediaReplay", name],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_pause_duration_tracks_transitions_only(self):
+        self.replay("measuresObservedPauseWithoutResettingItOnRepeat")
 
     def test_real_observer_does_not_forward_and_watches_both_players(self):
         self.replay("passiveForwardingAndAllPlayers")

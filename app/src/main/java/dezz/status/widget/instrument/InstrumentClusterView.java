@@ -289,8 +289,9 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 && !element.options.optBoolean("autoHeight", false)) return maximum;
         boolean maximumPreview = isMaximumManeuverPreview(element);
         NavigationSnapshotV2 snapshot = navigationSnapshot;
-        boolean useCommandCard = !maximumPreview && commandCard.enabled
-                && commandCardRenderer().available(commandCard);
+        StockManeuverCardState effectiveCard = maximumPreview
+                ? StockManeuverCardRenderer.EDITOR_PREVIEW : commandCard;
+        boolean useCommandCard = effectiveCard.enabled && commandCardRenderer().available(effectiveCard);
         Object sizeSource = maximumPreview ? MAXIMUM_MANEUVER_PREVIEW_KEY : snapshot;
         Typeface face = digitalTypeface(element.style, true);
         int fallbackFontSize = element.options.optInt("maneuverDetailTextSizeSp", 18);
@@ -313,15 +314,15 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (useCommandCard) {
             ArrayList<List<String>> badgeRows = new ArrayList<>();
             if (element.options.optBoolean("showRoadBadge", true)) {
-                addStockBadgeRow(badgeRows, commandCard.signs);
-                addStockBadgeRow(badgeRows, commandCard.followingSigns);
+                addStockBadgeRow(badgeRows, effectiveCard.signs);
+                addStockBadgeRow(badgeRows, effectiveCard.followingSigns);
             }
             String direction = element.options.optBoolean("showDirection", true)
-                    ? commandCard.nextRoad : "";
-            String auxiliary = commandCard.hasAuxiliary()
-                    ? nonEmptyMeasurementText(commandCard.auxiliaryText) : "";
-            content = new ManeuverCardAutoSizer.Content(commandCard.distance,
-                    direction, badgeRows, auxiliary, true, false);
+                    ? effectiveCard.nextRoad : "";
+            String auxiliary = effectiveCard.hasAuxiliary()
+                    ? nonEmptyMeasurementText(effectiveCard.auxiliaryText) : "";
+            content = new ManeuverCardAutoSizer.Content(effectiveCard.distance,
+                    direction, badgeRows, auxiliary, true, false, effectiveCard, 600);
         } else {
             ArrayList<List<String>> badgeRows = new ArrayList<>();
             if (element.options.optBoolean("showRoadBadge", true)
@@ -364,6 +365,8 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             result = fingerprintMix(result, card.distance.hashCode());
             result = fingerprintMix(result, card.nextRoad.hashCode());
             result = fingerprintMix(result, card.hasAuxiliary() ? 1 : 0);
+            result = fingerprintMix(result, card.auxiliaryImage.isEmpty() ? 0 : 1);
+            result = fingerprintMix(result, card.auxiliaryLanes.isEmpty() ? 0 : 1);
             result = fingerprintMix(result, card.auxiliaryText.hashCode());
             result = fingerprintMix(result, card.signs.size());
             for (StockManeuverCardState.Sign sign : card.signs) {
@@ -1755,11 +1758,17 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                     Math.max(0, cardRadius - cardBorder / 2), paint);
             paint.setStyle(Paint.Style.FILL);
         }
-        if (commandCard.enabled && !isMaximumManeuverPreview(element)) {
+        StockManeuverCardState shownCard = isMaximumManeuverPreview(element)
+                ? StockManeuverCardRenderer.EDITOR_PREVIEW : commandCard;
+        if (shownCard.enabled) {
             int textColor = navigationColor(element.options.optString(
                     "maneuverDetailTextColor", "#FFFFFFFF"), Color.WHITE);
-            if (commandCardRenderer().available(commandCard)) protectDrawnBounds(bounds, alpha);
-            commandCardRenderer().draw(canvas, commandCard, bounds, element.options,
+            float inset = Math.min(Math.max(0, element.options.optInt("cardPaddingPx", 6)),
+                    Math.max(0f, (Math.min(bounds.width(), bounds.height()) - 1f) / 2));
+            RectF inner = new RectF(bounds);
+            inner.inset(inset, inset);
+            if (commandCardRenderer().available(shownCard)) protectDrawnBounds(inner, alpha);
+            commandCardRenderer().draw(canvas, shownCard, inner, element.options,
                     getResources().getDisplayMetrics().scaledDensity,
                     element.options.optInt("maneuverDetailTextSizeSp", 18), 600,
                     withAlpha(textColor, alpha), withAlpha(textColor, alpha));
