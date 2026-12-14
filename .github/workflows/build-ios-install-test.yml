@@ -1,0 +1,89 @@
+name: Build Natro Test IPA
+
+on:
+  push:
+    branches: ['build/ios-install-test-20261214']
+    paths:
+      - 'ios/NatroInstallTest/**'
+      - 'tools/package_ios_install_test.py'
+      - 'tools/verify_helper71_sidestore.py'
+      - '.github/workflows/build-ios-install-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-install-test-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out exact source commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Record source and toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 tools/requirements.py check
+          git rev-parse HEAD > test-artifacts/source-commit.txt
+          xcodebuild -version > test-artifacts/toolchain.txt
+          xcrun --sdk iphoneos --show-sdk-version >> test-artifacts/toolchain.txt
+          sw_vers >> test-artifacts/toolchain.txt
+      - name: Build physical iPhone application without Apple credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/NatroInstallTest/NatroInstallTest.xcodeproj \
+            -scheme NatroInstallTest \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/natro-install-test-derived" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
+            clean build 2>&1 | tee test-artifacts/xcodebuild.log
+          git diff --exit-code -- ios/NatroInstallTest
+      - name: Verify device executable and package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/package_ios_install_test.py \
+            --app "$RUNNER_TEMP/natro-install-test-derived/Build/Products/Release-iphoneos/NatroInstallTest.app" \
+            --ipa test-artifacts/Natro-Test-1.0.ipa \
+            --report test-artifacts/ipa-verification.json
+          printf '%s\n' 'Natro Test 1.0 (1): physical iPhone arm64 IPA verified. SideStore signing and device launch remain OPEN.' \
+            >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload verified test IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-Test-1.0-${{ github.run_id }}
+          path: |
+            test-artifacts/Natro-Test-1.0.ipa
+            test-artifacts/ipa-verification.json
+            test-artifacts/SHA256SUMS.txt
+            test-artifacts/source-commit.txt
+            test-artifacts/toolchain.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain build evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-Test-build-evidence-${{ github.run_id }}
+          path: |
+            test-artifacts/
+            !test-artifacts/*.ipa
+          if-no-files-found: warn
+          retention-days: 30

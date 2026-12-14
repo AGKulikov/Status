@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "3ba9f39c30e6bfe35574a04dbfe05237039e5431e4726ccff61e3478b3fcfcdb",
+  "ledger_sha256": "6309dfc195f0a14a4b1a83d4012f2be132b1de333b4a3f93df74b8dab6ca0f5d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5698,9 +5698,19 @@
     {
       "key": "S385",
       "start": 9084,
-      "end": 9107,
+      "end": 9108,
       "level": 2,
       "title": "14.12.2026 — упаковка неизменённого Helper 71 для SideStore",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S386",
+      "start": 9109,
+      "end": 9128,
+      "level": 2,
+      "title": "14.12.2026 — отдельная тестовая IPA для установки через SideStore",
       "parents": [
         "S000"
       ]
