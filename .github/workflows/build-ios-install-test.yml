@@ -13,12 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-install-test-macos26-${{ github.ref }}
+  group: ios-install-test-macos26-intel-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: macos-26
+    # Use the Intel host pool for Xcode. The device target stays iphoneos arm64.
+    runs-on: macos-26-intel
     timeout-minutes: 15
     env:
       PYTHONDONTWRITEBYTECODE: '1'
