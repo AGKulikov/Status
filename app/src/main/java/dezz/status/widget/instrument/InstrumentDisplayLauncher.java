@@ -77,7 +77,8 @@ public final class InstrumentDisplayLauncher {
                                 String reason) {
         owner = app;
         updateDisplayWatch(app);
-        InstrumentOemController.get(app).watchPanel(watchedDisplayId);
+        boolean powerCycle = reason.contains("QUICKBOOT_POWERON");
+        InstrumentOemController.get(app).watchPanel(watchedDisplayId, powerCycle);
         if (coordinator == null) {
             coordinator = new InstrumentPanelLaunchCoordinator(new LaunchHost(app),
                     new InstrumentPanelLaunchCoordinator.Scheduler() {
@@ -88,7 +89,7 @@ public final class InstrumentDisplayLauncher {
             });
         }
         // A real power-cycle event supersedes work admitted against the previous vendor state.
-        if (reason.contains("QUICKBOOT_POWERON")) {
+        if (powerCycle) {
             panelEpoch++;
             coordinator.cancel("quickboot");
             InstrumentPanelActivity.finishForDisplayRestore();
@@ -109,7 +110,7 @@ public final class InstrumentDisplayLauncher {
             panelEpoch++;
             if (coordinator != null) coordinator.cancel("closed");
             stopDisplayWatch();
-            InstrumentOemController.get(app).watchPanel(-1);
+            InstrumentOemController.get(app).watchPanel(-1, false);
             if (closing == null) {
                 closing = new InstrumentPanelCloseCoordinator(new CloseHost(app),
                         new InstrumentPanelLaunchCoordinator.Scheduler() {

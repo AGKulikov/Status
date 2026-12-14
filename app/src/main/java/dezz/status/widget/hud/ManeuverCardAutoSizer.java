@@ -143,8 +143,18 @@ public final class ManeuverCardAutoSizer {
         float directionWidth = textWidth(measure, content.direction, directionSize,
                 directionSingleLine)
                 + textHorizontal;
-        float badgeWidth = widestBadgeRow(measure, content.badgeRows, badgeSize,
-                badgePaddingHorizontal, componentGap, roadBadgeSingleLine);
+        float badgeWidth;
+        if (content.commands == null) {
+            badgeWidth = widestBadgeRow(measure, content.badgeRows, badgeSize,
+                    badgePaddingHorizontal, componentGap, roadBadgeSingleLine);
+        } else if (options.optBoolean("showRoadBadge", true)) {
+            measure.setTextSize(badgeSize);
+            badgeWidth = Math.max(
+                    badgeRowWidth(measure, content.commands.signs, badgeSize, componentGap),
+                    badgeRowWidth(measure, content.commands.followingSigns, badgeSize, componentGap));
+        } else {
+            badgeWidth = 0;
+        }
         float auxiliaryWidth = textWidth(measure, content.auxiliary, auxiliarySize,
                 auxiliarySingleLine)
                 + textHorizontal + Math.max(6f * px, auxiliarySize * .35f) * 2f;
@@ -352,6 +362,15 @@ public final class ManeuverCardAutoSizer {
             result = Math.max(result, rowHeight);
         }
         return result;
+    }
+
+    private static float badgeRowWidth(TextPaint paint, List<StockManeuverCardState.Sign> signs,
+                                       float size, float spacing) {
+        float width = spacing * Math.max(0, signs.size() - 1);
+        for (StockManeuverCardState.Sign sign : signs) {
+            width += StockManeuverCardRenderer.BadgePlan.naturalWidth(paint, sign, size, spacing);
+        }
+        return width;
     }
 
     private static float widestBadgeRow(TextPaint paint, List<List<String>> rows,

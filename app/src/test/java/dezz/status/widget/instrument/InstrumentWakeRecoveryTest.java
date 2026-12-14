@@ -24,7 +24,7 @@ public final class InstrumentWakeRecoveryTest {
         final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
         final List<BooleanSupplier> guards = new ArrayList<>();
         final List<Consumer<Boolean>> completions = new ArrayList<>();
-        boolean hold, accept = true;
+        boolean hold, accept = true, readyWindow = true, idleNavigation;
         long time;
         Stand() { wake.watch(2); wake.vendor(null, true, false); }
         @Override public long now() { return time; }
@@ -39,6 +39,9 @@ public final class InstrumentWakeRecoveryTest {
             time = end;
         }
         @Override public void trace(String ignored) {}
+        @Override public boolean mayProbe(int display) {
+            return readyWindow || idleNavigation;
+        }
         @Override public void present(int display, BooleanSupplier current, Consumer<Boolean> complete) {
             assertEquals(2, display);
             assertTrue(current.getAsBoolean());
@@ -107,6 +110,93 @@ public final class InstrumentWakeRecoveryTest {
             s.advance(1550);
         }
         assertEquals(2,s.count());
+    }
+
+    @Test public void missingWindowWaitsForBothMenuCallbacksWithoutSpendingChecks() {
+        for (int delay : new int[]{10_000, 30_000, 60_000, 105_000, 130_000}) {
+            Stand s = new Stand();
+            s.readyWindow = false;
+            s.accept = false;
+            s.wake.ignition(DRIVE);
+            s.advance(10_000);
+            assertEquals(0, s.count());
+            s.wake.vendor(null, true, true); // first report only, e.g. tab 2
+            s.advance(delay - 10_000);
+            assertEquals(0, s.count());
+            s.idleNavigation = true;
+            s.wake.vendor(null, true, true); // center 0 completes the pair
+            s.advance(15_000);
+            assertEquals(delay < 120_000 ? 3 : 0, s.count());
+        }
+    }
+
+    @Test public void normalWindowCanUnblockWaitButNeitherOffNorPriorityCanBeBypassed() {
+        Stand s = new Stand();
+        s.readyWindow = false;
+        s.wake.ignition(DRIVE);
+        s.advance(30_000);
+        s.wake.vendor(null, false, true);
+        s.readyWindow = true;
+        s.wake.readinessChanged();
+        s.advance(5_000);
+        assertEquals(0, s.count());
+        s.wake.vendor(null, true, true);
+        s.wake.ignition(OFF);
+        s.advance(5_000);
+        assertEquals(0, s.count());
+        s.readyWindow = false;
+        s.wake.ignition(DRIVE);
+        s.advance(30_000);
+        s.readyWindow = true;
+        for (int i = 0; i < 20; i++) s.wake.readinessChanged();
+        s.advance(5_000);
+        assertEquals(1, s.count());
+    }
+
+    @Test public void unknownSnapshotAndConfirmedEngineCanArriveInEitherOrder() {
+        for (boolean sensorFirst : new boolean[]{false, true}) {
+            Stand s = new Stand();
+            if (sensorFirst) s.wake.ignition(UNKNOWN);
+            s.wake.vendor(true, true, true);
+            s.advance(50);
+            if (!sensorFirst) s.wake.ignition(UNKNOWN);
+            s.advance(5_000);
+            assertEquals(1, s.count());
+            s.wake.ignition(DRIVE);
+            s.wake.ignition(UNKNOWN);
+            s.wake.vendor(true, true, true);
+            s.advance(5_000);
+            assertEquals(1, s.count());
+            s.wake.ignition(OFF);
+            s.wake.ignition(UNKNOWN);
+            s.wake.vendor(true, true, true);
+            s.advance(5_000);
+            assertEquals(1, s.count());
+        }
+    }
+
+    @Test public void quickBootInvalidatesOldWorkAndAcceptsSameDriveFromFreshSubscription() {
+        for (boolean pending : new boolean[]{false, true}) {
+            Stand s = new Stand();
+            s.hold = pending;
+            s.wake.ignition(DRIVE);
+            s.advance(1_000);
+            assertEquals(1, s.count());
+            s.wake.watch(2, true);
+            assertFalse(s.guards.get(0).getAsBoolean());
+            s.completions.get(0).accept(true);
+            s.wake.vendor(null, true, true);
+            s.advance(20_000);
+            assertEquals(1, s.count()); // no carry-over while fresh data is unavailable
+            s.hold = false;
+            s.wake.ignition(DRIVE);
+            s.advance(2_000);
+            assertEquals(2, s.count());
+            s.wake.watch(2, false);
+            s.wake.ignition(DRIVE);
+            s.advance(20_000);
+            assertEquals(2, s.count());
+        }
     }
 
     @Test public void freshDriverCyclePermitsAnotherRefreshButOldCompletionCannotWin() {

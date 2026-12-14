@@ -74,9 +74,24 @@ public final class InstrumentOemController {
     }
 
     /** Active for an enabled automatic panel regardless of TSR and white bar preferences. */
-    void watchPanel(int display) {
+    void watchPanel(int display, boolean powerCycle) {
         watchingPanel = display >= 0;
-        wake.watch(display);
+        wake.watch(display, powerCycle);
+        if (powerCycle) {
+            // QuickBoot can keep this process, display ID and even the last DRIVE value.
+            // Re-subscription requests a fresh sensor snapshot and discards queued old events.
+            retainedNavigationPriority = false;
+            lastIgnition = -1;
+            if (ignitionSubscribed) {
+                CarIntegrations.get(context).unsubscribeTelemetry(ignition);
+                ignitionSubscribed = false;
+            }
+            if (priorityMonitor != null) {
+                priorityMonitor.stop();
+                priorityMonitor = null;
+            }
+            if (whiteBarEnabled) scheduleWhiteBar();
+        }
         reconcileObserver();
         reconcileIgnition();
         syncVendorState();
@@ -112,6 +127,11 @@ public final class InstrumentOemController {
             @Override public long now() { return SystemClock.elapsedRealtime(); }
             @Override public void after(long delay, Runnable task) { main.postDelayed(task, delay); }
         }, new InstrumentWakeRecovery.Host() {
+            @Override public boolean mayProbe(int display) {
+                return retainedNavigationPriority
+                        || InstrumentPanelActivity.windowState().readyFor(display);
+            }
+
             @Override public void present(int display, java.util.function.BooleanSupplier current,
                     java.util.function.Consumer<Boolean> complete) {
                 InstrumentDisplayLauncher.refreshPresentation(context, display, current,
@@ -200,7 +220,9 @@ public final class InstrumentOemController {
         }
     }
     static void panelWindowChanged() {
-        if (instance != null && instance.whiteBarEnabled) instance.scheduleWhiteBar();
+        if (instance == null) return;
+        if (instance.watchingPanel) instance.wake.readinessChanged();
+        if (instance.whiteBarEnabled) instance.scheduleWhiteBar();
     }
     private void maybeRestoreNavigation(int mode) {
         maybeRestoreNavigation(mode, false);

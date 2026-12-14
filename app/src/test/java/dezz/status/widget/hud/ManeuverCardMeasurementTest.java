@@ -62,4 +62,38 @@ public class ManeuverCardMeasurementTest {
             assertEquals(pair - 7 * px, autoHeight(state, options, px, 1.5f), .01f);
         }
     }
+
+    @Test public void topAndBottomSignsRetainHeightWhenOnlyTheGapNeedsToShrink() throws Exception {
+        StockManeuverCardState state = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        for (String side : new String[]{"TOP", "BOTTOM"}) {
+            JSONObject options = new JSONObject().put("arrowLayout", side).put("textRowGapPx", 0);
+            StockManeuverCardRenderer.CardPlan snug = new StockManeuverCardRenderer.CardPlan(
+                    state, options, 480, 1000, 1, 1, 34, 600);
+            options.put("textRowGapPx", 60);
+            StockManeuverCardRenderer.CardPlan tight = new StockManeuverCardRenderer.CardPlan(
+                    state, options, 480, snug.rows.height + 12, 1, 1, 34, 600);
+            assertEquals(3, tight.rows.gap, .01f);
+            assertEquals(tight.rows.gap, tight.arrowGap, .01f);
+            assertEquals(snug.iconSize, tight.rows.verticalIcon, .01f);
+            assertEquals(snug.rows.main + 3, tight.rows.main, .01f);
+            assertEquals(snug.rows.road, tight.rows.road, .01f);
+        }
+    }
+
+    @Test public void unequalBadgesHaveRoomForTheirActualLabelsWhenWrappingIsEnabled() {
+        StockManeuverCardState state = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        TextPaint paint = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(StockManeuverCardRenderer.face(600));
+        paint.setTextSize(18);
+        float first = (float) Math.ceil(paint.measureText(state.signs.get(0).text));
+        float second = (float) Math.ceil(paint.measureText(state.signs.get(1).text));
+        // The two labels fit on one line together even when one exceeds half the width.
+        float available = first + second + 12 + 3;
+        StockManeuverCardRenderer.BadgePlan plan = new StockManeuverCardRenderer.BadgePlan(
+                paint, state.signs, available, 18, 1, 2);
+        assertEquals(first + 6, plan.widths[0], .01f);
+        assertEquals(second + 6, plan.widths[1], .01f);
+        assertEquals(3, plan.gap, .01f);
+        assertEquals(0, plan.block.wrapped, 0);
+    }
 }

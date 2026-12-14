@@ -17,6 +17,8 @@ final class InstrumentWakeRecovery {
     private static final int MAX_ATTEMPTS = 3;
 
     interface Host {
+        /** MAIN only. A missing window needs positive confirmation of idle navigation. */
+        boolean mayProbe(int display);
         void present(int display, BooleanSupplier current, Consumer<Boolean> complete);
         void trace(String reason);
     }
@@ -26,7 +28,7 @@ final class InstrumentWakeRecovery {
     private volatile long generation;
     private int display = -1, attempts;
     private long began;
-    private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback;
+    private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
     private Boolean dimEngine;
     private long ignition = -1;
 
@@ -36,14 +38,18 @@ final class InstrumentWakeRecovery {
     }
 
     void watch(int target) {
-        if (target == display) return;
+        watch(target, false);
+    }
+
+    void watch(int target, boolean powerCycle) {
+        if (!powerCycle && target == display) return;
         reset();
         display = target;
         ignition = -1;
         dimEngine = null;
         permitted = false;
         feedback = false;
-        host.trace("watch display=" + display);
+        host.trace("watch display=" + display + " power_cycle=" + powerCycle);
     }
 
     void ignition(double raw) {
@@ -54,6 +60,11 @@ final class InstrumentWakeRecovery {
         host.trace("ignition raw=" + ignition);
         if (next == DriverClimateIgnitionPolicy.DRIVE) {
             if (!Boolean.FALSE.equals(dimEngine)) arm("drive");
+        } else if (next == DriverClimateIgnitionPolicy.UNKNOWN
+                && driving && Boolean.TRUE.equals(dimEngine)) {
+            // The initial sensor snapshot may arrive after the affirmative engine event.
+            // UNKNOWN alone cannot arm a cycle or undo a previous explicit OFF.
+            host.trace("ignition unknown retaining_engine_confirmation");
         } else {
             // ACC/ON/START are not evidence the car reached DRIVE.
             reset();
@@ -85,6 +96,12 @@ final class InstrumentWakeRecovery {
             sent = false;
         }
         if (changed || firstFeedback) queue(SETTLE_MS);
+        else readinessChanged();
+    }
+
+    /** Either the last required menu callback or a normal launch can unblock the same wait. */
+    void readinessChanged() {
+        if (waitingForPanel && permitted && !expired() && host.mayProbe(display)) queue(SETTLE_MS);
     }
 
     private void arm(String source) {
@@ -97,7 +114,7 @@ final class InstrumentWakeRecovery {
 
     private void reset() {
         generation++;
-        driving = pending = sent = sentBeforeFeedback = false;
+        driving = pending = sent = sentBeforeFeedback = waitingForPanel = false;
         attempts = 0;
     }
 
@@ -108,11 +125,19 @@ final class InstrumentWakeRecovery {
 
     private void queue(long delay) {
         if (!driving || !permitted || pending || sent || attempts >= MAX_ATTEMPTS || expired()) return;
+        waitingForPanel = false;
         pending = true;
         long ticket = ++generation;
         scheduler.after(delay, () -> {
             if (ticket != generation) return;
             if (expired()) { pending = false; host.trace("expired"); return; }
+            if (!host.mayProbe(display)) {
+                // Do not spend one of the three owner checks while the DIM is still starting.
+                pending = false;
+                waitingForPanel = true;
+                host.trace("deferred reason=awaiting_window_or_idle_navigation");
+                return;
+            }
             host.trace("probe attempt=" + (++attempts) + " since_ignition_ms=" + (scheduler.now()-began)
                     + " feedback=" + feedback);
             scheduler.after(6_000, () -> finish(ticket, false, "timeout"));
