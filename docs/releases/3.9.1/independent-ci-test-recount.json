@@ -1,0 +1,3080 @@
+{
+  "pass": true,
+  "sourceCommit": "6a768da31ab77921e17f7a134fe71e82c0cc384c",
+  "sourceTree": "992a18f6020d1eb97f31078ddf7712f2446943ac",
+  "orchestratorCommit": "6025d9c5f5fc311e3b2d700037f63d98c394fc55",
+  "ciRunId": "49333175369",
+  "expectedVersionName": "3.9.1",
+  "expectedVersionCode": 208021424,
+  "requiredMigrationCase": "restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+  "review_kind": "Independent recount of existing artifacts; no tests rerun",
+  "script": "recount_ci_tests.py",
+  "script_sha256": "b2084aec6eba727f4a69b29122ec026eb6a630458c0cbff6efb59bab7c86e22d",
+  "android": {
+    "suite_count": 550,
+    "suite_attributes": {
+      "tests": 3035,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "testcase_nodes": {
+      "tests": 3035,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "unique_case_identities": 3035,
+    "duplicate_case_identities": [],
+    "per_suite_mismatches": [],
+    "suite_seconds_sum": 81.765,
+    "files": {
+      "TEST-com.tananaev.adblib.AdbDirectConnectionTest.xml": {
+        "sha256": "0fdc04fc3c419c8ce89d7dff08955f527055322c1953a6047ebae74d690d01f1",
+        "size": 1037
+      },
+      "TEST-com.tananaev.adblib.AdbKeyAuthorizationTest.xml": {
+        "sha256": "67b18743a36fc140a81b4d2850a03c3ae736b032d5f6ac26246b98e86d37ef13",
+        "size": 1047
+      },
+      "TEST-com.tananaev.adblib.AdbOpenRaceTest.xml": {
+        "sha256": "7d5b3562758e531f769a99c21c27993270802d3c8a423d9dd9e75a718c295922",
+        "size": 556
+      },
+      "TEST-com.tananaev.adblib.AdbReadCloseRaceTest.xml": {
+        "sha256": "72edeaa99f46a5f61de11b4b46eb98de25c2878d3e716be3c92ef4c423ee40d8",
+        "size": 591
+      },
+      "TEST-dezz.status.widget.AccessibilityAutoGrantContractTest.xml": {
+        "sha256": "4176f97f074622e135fdd65a28182e24cb938de367f258f09726a01260d6adb1",
+        "size": 649
+      },
+      "TEST-dezz.status.widget.DiagnosticsContractTest.xml": {
+        "sha256": "b8bd5666c110a5a6043b041769cc0d44b1727b8199bafd19a53b537fa79c1f7f",
+        "size": 909
+      },
+      "TEST-dezz.status.widget.EcarxParkingWindowPolicyTest.xml": {
+        "sha256": "80fc7c0f1684f872ddb0655761fd2bb1f678ccd2188e7467ca69617da3dcbf60",
+        "size": 2207
+      },
+      "TEST-dezz.status.widget.Ha1130RegressionContractTest.xml": {
+        "sha256": "8790a61773502e4761ed337921924dc5c9ee13e4a520fba3b1fafc7d8b1cd031",
+        "size": 1084
+      },
+      "TEST-dezz.status.widget.Ha1131RegressionContractTest.xml": {
+        "sha256": "8e44c3d58f02103ab9add6d585b976aab68d816852db726bd4ddbf990ceb099e",
+        "size": 1066
+      },
+      "TEST-dezz.status.widget.Ha1132RegressionContractTest.xml": {
+        "sha256": "97f6116bfb8820313c16a821e0a725877eadb0996cc22567459c0d24122bff06",
+        "size": 1404
+      },
+      "TEST-dezz.status.widget.Ha1136RegressionContractTest.xml": {
+        "sha256": "a6baa7ef0a970200fb50578f964822ea9735f12927e7784ebadc0b8a78650d51",
+        "size": 1378
+      },
+      "TEST-dezz.status.widget.Ha1139RegressionContractTest.xml": {
+        "sha256": "e43fea4fede1185eafd36d30c60845cc22573c5d91339031bc76278d481e025a",
+        "size": 1323
+      },
+      "TEST-dezz.status.widget.Ha1140NavigatorCrashRegressionTest.xml": {
+        "sha256": "0aa9161140573a4261553bb675d8c0ef6a4d6214c25a518c30ddce585d7a5f63",
+        "size": 817
+      },
+      "TEST-dezz.status.widget.Ha1141HudProcessIsolationTest.xml": {
+        "sha256": "73c12370ea65327b613cc773bfa91dcf90e97e6c75c8e12caf058ccf2ec876ae",
+        "size": 787
+      },
+      "TEST-dezz.status.widget.Ha1142IphoneStatusIconTest.xml": {
+        "sha256": "393e5118aa6ad5ebe2d539a7f3180d46acbac6668e0487790709344265683326",
+        "size": 760
+      },
+      "TEST-dezz.status.widget.Ha1143BatteryPercentageTest.xml": {
+        "sha256": "f0b8b3faae8a2140d06d71109ca2d0f39db5ea4624348ba8545afd421c0f04f1",
+        "size": 756
+      },
+      "TEST-dezz.status.widget.Ha1144RegressionContractTest.xml": {
+        "sha256": "3f725e6e710c5964ef06b64ce9277f986108b52875cd92fc1d031655714b0494",
+        "size": 610
+      },
+      "TEST-dezz.status.widget.Ha1145RegressionContractTest.xml": {
+        "sha256": "1cb7f77eae59fc03808a2d0d5ba713e9f91bd67de91a32103c4dba3bd0ca5cd0",
+        "size": 913
+      },
+      "TEST-dezz.status.widget.Ha1146AncsReliabilityContractTest.xml": {
+        "sha256": "c2ec4dcf4004a3c5ba33eb6f4ffc82d58c21fa2d5eae25a510e2728f85234734",
+        "size": 485
+      },
+      "TEST-dezz.status.widget.Ha1147ExplicitChargingContractTest.xml": {
+        "sha256": "1e2d889640ba4e13b9d66d6d5f3b8209dba5e48d4e0d3dddcfcd7d8f2ff5e300",
+        "size": 628
+      },
+      "TEST-dezz.status.widget.Ha1148ReleasePackagingContractTest.xml": {
+        "sha256": "bb41910191455736302a876eb7eaeeca14baa54c5068e1aac35681864b14f4ed",
+        "size": 797
+      },
+      "TEST-dezz.status.widget.Ha1150HelperTelemetryContractTest.xml": {
+        "sha256": "bb7c3cac4fb0045fa53c0ab87ee01c26692da52d40fe0d2084e092edc27c6023",
+        "size": 810
+      },
+      "TEST-dezz.status.widget.Ha1151PhoneNotificationOverlayEditorContractTest.xml": {
+        "sha256": "c92ca0c68b2751084da02638379253cff4b4899d85ff66957a812630da6e1ed3",
+        "size": 1177
+      },
+      "TEST-dezz.status.widget.Ha1152RegressionContractTest.xml": {
+        "sha256": "a368192eb864361e3e0444d48c0a7434dcf2606ba0a22dfeeed47eddc724725c",
+        "size": 893
+      },
+      "TEST-dezz.status.widget.Ha1153Kx11RegressionContractTest.xml": {
+        "sha256": "a42c4e55dbb3bf87d52252dbfe5115d7fa7c6b0fca431824be8a2b2290f83151",
+        "size": 1094
+      },
+      "TEST-dezz.status.widget.Ha1154HelperAndDriverFavoritesContractTest.xml": {
+        "sha256": "0298e903fd50b009c1c4d61710af6c339fbc0f276e73219127c42f4b15afdd24",
+        "size": 822
+      },
+      "TEST-dezz.status.widget.Ha1155SingleLinkTelemetryContractTest.xml": {
+        "sha256": "adacafeb9153e0eb62ff38c83f1cabe7872c2c9edcee479801699f420f611214",
+        "size": 653
+      },
+      "TEST-dezz.status.widget.Ha1156ReleaseGateContractTest.xml": {
+        "sha256": "a6799d9878a5e02d3bc390939983a313833cb1d195f0c413d6c36b46e12fd78a",
+        "size": 492
+      },
+      "TEST-dezz.status.widget.Ha1157DriverCellularTileContractTest.xml": {
+        "sha256": "e41e3a13d4117cb0e04fa360d199fa0573c4671bc0e66dca0eb7144910dde13e",
+        "size": 776
+      },
+      "TEST-dezz.status.widget.Ha1159ExactBatteryContractTest.xml": {
+        "sha256": "01741952faa732f505b489301ca05e5c9729adad839879e6bc9a15d7fe08a793",
+        "size": 744
+      },
+      "TEST-dezz.status.widget.Ha1161CarPlayQualityContractTest.xml": {
+        "sha256": "5b6a70c3cf41c6d165e37784ff3949160f89e5602e65c6055d93087f26b65c79",
+        "size": 980
+      },
+      "TEST-dezz.status.widget.Ha1163DriverButtonCenteringContractTest.xml": {
+        "sha256": "7ce902fb28f42ddec64c2acc8f194c3cb34253c571ff211848aa02fc1d40c2e1",
+        "size": 509
+      },
+      "TEST-dezz.status.widget.Ha1163PhoneSettingsScrollContractTest.xml": {
+        "sha256": "67f44f2bd9a59208a61b6e5f5fca72b644b18318211d27871a40c19235ab7f03",
+        "size": 765
+      },
+      "TEST-dezz.status.widget.Ha1165NotificationEditorAndClimateContractTest.xml": {
+        "sha256": "3e3aa2581ea3fc0cd5c7807b6a573026dc95c8e1fac3fac428976a55af71616f",
+        "size": 1172
+      },
+      "TEST-dezz.status.widget.Ha1166BleIdentityAndVisualCenteringContractTest.xml": {
+        "sha256": "0734f230f49b34e6ca4f079ab613de0101814301532b55b44728fdb0153160f0",
+        "size": 691
+      },
+      "TEST-dezz.status.widget.Ha1167CurrentLinkAndRenderingContractTest.xml": {
+        "sha256": "a89263cf5eb442fdf4cd891e4d799da2bdf374235be807357d2aab7a6ad182bd",
+        "size": 658
+      },
+      "TEST-dezz.status.widget.Ha1169GattGenerationAndBackgroundWakeContractTest.xml": {
+        "sha256": "2dda1252b48c1dfb710c12455568182d3b1e92e4090e05a2c89b28e1796aea49",
+        "size": 696
+      },
+      "TEST-dezz.status.widget.Ha1170TextAlignmentAndArtworkContractTest.xml": {
+        "sha256": "776ffb1db0da42aebfee70ae17f28809811a3c8f4ce45e85a1d304862c53ec6a",
+        "size": 812
+      },
+      "TEST-dezz.status.widget.Ha1171IconRoundingContractTest.xml": {
+        "sha256": "4d5b3529afb6155da3a209f30a0712c12cd109ea9df1dfb22aaffcf171ef4279",
+        "size": 755
+      },
+      "TEST-dezz.status.widget.Ha1172AppleContinuousCornersContractTest.xml": {
+        "sha256": "111c8c17aff00c3132677cf10e3eedf1b70d06d81dc99839d977253c85553999",
+        "size": 841
+      },
+      "TEST-dezz.status.widget.Ha1173Android9NotificationSurfaceContractTest.xml": {
+        "sha256": "137c588308b25f85fe962f9650235aaa94addac73e0a540fe82ced4c4eadffd0",
+        "size": 823
+      },
+      "TEST-dezz.status.widget.Ha1174PublishedIconBitmapContractTest.xml": {
+        "sha256": "6b859d7f8bda0d93e137bbf54ff7e7ae461d263c3807d0532bf014815887a07a",
+        "size": 785
+      },
+      "TEST-dezz.status.widget.Ha1175CircularIconAndSamePeerHandoffContractTest.xml": {
+        "sha256": "76a967da069b45c18073da5903a6f83f8046f5c8f10e1f81afd0d0cd28e806f7",
+        "size": 529
+      },
+      "TEST-dezz.status.widget.Ha1177ResponsiveMediaAndNotificationQueueContractTest.xml": {
+        "sha256": "d45dea193cb89f0142458e14471527a34468d7a3f966f450c55281be485a9430",
+        "size": 1221
+      },
+      "TEST-dezz.status.widget.Ha1178MediaTuningAndTrunkContractTest.xml": {
+        "sha256": "a0e367af97da28649bea35f6d5f757408f10a1782921049005e57ddcce76a460",
+        "size": 928
+      },
+      "TEST-dezz.status.widget.Ha1180VehicleActionCaptureContractTest.xml": {
+        "sha256": "462374a65c6953231cb13c0cf6c2cf0b7c449819d4b5796523110d8dbe9308e6",
+        "size": 825
+      },
+      "TEST-dezz.status.widget.Ha1181ExpandedRecorderAndPhonePolicyContractTest.xml": {
+        "sha256": "71208fa8a13c7faca01eac53e5f6412200fc6216abf306569af464fd399672f3",
+        "size": 1337
+      },
+      "TEST-dezz.status.widget.Ha1182SprutAndFreshGattContractTest.xml": {
+        "sha256": "28e9149183a46e84a896715922004a4565060c697bf49351af580b1c84c42623",
+        "size": 490
+      },
+      "TEST-dezz.status.widget.Ha1183LimiterDiscoveryContractTest.xml": {
+        "sha256": "ddcbdaf3f9fd7897227a2da6d643585f82d50fbc0f8d5c68164ea7d6ef653c12",
+        "size": 779
+      },
+      "TEST-dezz.status.widget.Ha1185ResilientSignalRegistrationContractTest.xml": {
+        "sha256": "49442248560b3029b73d40ff57656078ad6ca9b97e5dcc2d69db9208e2435ecf",
+        "size": 814
+      },
+      "TEST-dezz.status.widget.Ha1186AdaptApiCapabilityProbeContractTest.xml": {
+        "sha256": "0d159cfcb605f48859983134f08cfd5ff321ae52a2ca5cad7e3f36f6af216760",
+        "size": 824
+      },
+      "TEST-dezz.status.widget.Ha1187TwoPhaseAncsAndLimiterCaptureContractTest.xml": {
+        "sha256": "49a857bcf838781d6abb77eccca9eb7e93250d0b6c9bfb89b31abd7a0d451949",
+        "size": 518
+      },
+      "TEST-dezz.status.widget.Ha1188PhysicalAncsHandoffAndFastLimiterCaptureContractTest.xml": {
+        "sha256": "475f7f9adf7a9686b1f68c5f3558e2b7d313c60ab7718c1cd19ec5fd914376bb",
+        "size": 527
+      },
+      "TEST-dezz.status.widget.Ha1189AnonymousHandoffAndBinaryLimiterContractTest.xml": {
+        "sha256": "6c163b11386bb22be09b895b876ddce88da43b4415e46ed879d5257e8a8cfd3d",
+        "size": 523
+      },
+      "TEST-dezz.status.widget.Ha1190DynamicGattAndBinaryLimiterContractTest.xml": {
+        "sha256": "612f57cfbab3f8ab7c0fe76d4a7c377a3ef3c97abb965d9e28fd4a11af615cd4",
+        "size": 519
+      },
+      "TEST-dezz.status.widget.Ha1191AncsProofAndTypedLimiterContractTest.xml": {
+        "sha256": "3fab028e09457b91d0c45334b79bebcc84aa7d844878ef3508d39dc991196526",
+        "size": 508
+      },
+      "TEST-dezz.status.widget.Ha1196AuthorizedAncsAndTrunkCatalogContractTest.xml": {
+        "sha256": "dc715304df22fabc2c0217e2b66b1994bad4aea3df8b74783c66967cd74b6851",
+        "size": 511
+      },
+      "TEST-dezz.status.widget.Ha1197TrunkAndReconnectContractTest.xml": {
+        "sha256": "ff9517862066ccf2c33db0c72bad797185d2c7b4305ffb2d399636af5926266c",
+        "size": 650
+      },
+      "TEST-dezz.status.widget.Ha1203VectorIconPickerContractTest.xml": {
+        "sha256": "2e828df3f487004ef87d9fffbaf632955b603eb0b4596b9d2ba2b2bd5f6d2a53",
+        "size": 1404
+      },
+      "TEST-dezz.status.widget.Ha1204LiveClimateAndModernIconContractTest.xml": {
+        "sha256": "b483b0849f5bf8f17193123f6918a7c19aa833d4a91bfe7f3df29f4c8d19cf8c",
+        "size": 993
+      },
+      "TEST-dezz.status.widget.Ha1208PublicationRecoveryContractTest.xml": {
+        "sha256": "0b0ac1966a3226484abe795feb5bfd84ad1d82ba140119e12bd5a887fc3792d0",
+        "size": 507
+      },
+      "TEST-dezz.status.widget.Ha1209LauncherStartupContractTest.xml": {
+        "sha256": "ff6dc5d5cbd75d75d7d729858d9ca6860987c9f97643480ca175a9a1eda5ddb0",
+        "size": 2023
+      },
+      "TEST-dezz.status.widget.Ha1210OpportunisticReverseAttachContractTest.xml": {
+        "sha256": "a006068e884b1161f181a49f6f12837823f6afc09e747b5bd6da1af63e9b30e5",
+        "size": 511
+      },
+      "TEST-dezz.status.widget.Ha1211PhysicalFacadeAttachContractTest.xml": {
+        "sha256": "e4d5971bbfa2c258083a352c9e3a034aaa97d3d2fae0c12b921e943b3fd068c7",
+        "size": 500
+      },
+      "TEST-dezz.status.widget.Ha1213BalancedStartupContractTest.xml": {
+        "sha256": "50e42fa13227a52d00b976ea3c6bcea167720a31dd2246c6ff94a1e48bb7f776",
+        "size": 2040
+      },
+      "TEST-dezz.status.widget.Ha1214ConnectorThreadPriorityContractTest.xml": {
+        "sha256": "7cb7e516aa7b53026bc67e7d9f8f632e431818913f7ffd12997ae014e0158043",
+        "size": 954
+      },
+      "TEST-dezz.status.widget.Ha1214ImmediateSurfaceRuntimeContractTest.xml": {
+        "sha256": "5b783616228194919013442a6d9c4fe4935f10f9764850398f48ac82614513ec",
+        "size": 1349
+      },
+      "TEST-dezz.status.widget.Ha1214LauncherCarDeferralContractTest.xml": {
+        "sha256": "c87dd48278c8401261ddf048cfe0f993528a7e5c6f54dc60c4f638c77ecc729d",
+        "size": 823
+      },
+      "TEST-dezz.status.widget.Ha1216ImmediateLeanRuntimeContractTest.xml": {
+        "sha256": "36a5965985e5d4bf9899f75eb7c62abb2acc9843257740c3753b1af933e3a765",
+        "size": 1327
+      },
+      "TEST-dezz.status.widget.Ha1216ImmediateStartupContractTest.xml": {
+        "sha256": "642328f9f5cb9ae6626e549be4dca84b38dcdefda8a4f62cfb17345c4ff7ec2d",
+        "size": 926
+      },
+      "TEST-dezz.status.widget.Ha1216LauncherFirstFrameContractTest.xml": {
+        "sha256": "ef3acc15744efad0683488808b80648b8df7de9620849fd014bb918f0333611b",
+        "size": 980
+      },
+      "TEST-dezz.status.widget.Ha1216NoArtificialStartupDelayContractTest.xml": {
+        "sha256": "9fde8445f1de3119a2313db6b3a098719404bd2508fd6c15d7763c08df52c415",
+        "size": 648
+      },
+      "TEST-dezz.status.widget.Ha1217FluentIconCatalogContractTest.xml": {
+        "sha256": "5eea02c8498ee172645669a9fa490407ff7c2ab5e421def92a7b7650ae48172e",
+        "size": 931
+      },
+      "TEST-dezz.status.widget.Ha1217HwgpsMediaDriverContractTest.xml": {
+        "sha256": "3b5f9e73fe6666da1f93634c0db12698d4d0678fb4c13dc48d4a430cd58ec9fe",
+        "size": 1215
+      },
+      "TEST-dezz.status.widget.Ha1217PhoneNotificationDeferralContractTest.xml": {
+        "sha256": "2afc3c2a11686a3f08ed4db4bec842044cee404e5d12b0dda1654e8f430684aa",
+        "size": 997
+      },
+      "TEST-dezz.status.widget.Ha1217StatusMediaPlaybackContractTest.xml": {
+        "sha256": "cdf0f1801c80372c52de7c34647383c382b0ddcfdfed9f0ce7747ee6f2d05385",
+        "size": 799
+      },
+      "TEST-dezz.status.widget.Ha1217SurfaceContextContractTest.xml": {
+        "sha256": "82166b16cb2b6f1d68d82a14fee74bc37f933c7777e7cbd9b6a78b5fe430ce93",
+        "size": 2003
+      },
+      "TEST-dezz.status.widget.Ha1218NatroBrandingContractTest.xml": {
+        "sha256": "478d02da2d94d5ebd9aba94a040ada5e793408b7504c33282b564eae36fc5788",
+        "size": 644
+      },
+      "TEST-dezz.status.widget.Ha1219NatroBrandingContractTest.xml": {
+        "sha256": "6aa9c04885b3351128435b78b9f5a286b9ad3240c102d7ad52824eb475a20c67",
+        "size": 942
+      },
+      "TEST-dezz.status.widget.Ha1220IconOutlineScenarioContractTest.xml": {
+        "sha256": "bc84aebfb860bf69d6cfb385e311c2250a9bfa3ed8f9b58458d5beac981b2121",
+        "size": 792
+      },
+      "TEST-dezz.status.widget.Ha1220NatroBrandingContractTest.xml": {
+        "sha256": "231467a5f312c0a34ae8befc1a2a0e2373eaf6d28ded6a1db0744a65b911f840",
+        "size": 630
+      },
+      "TEST-dezz.status.widget.Ha1220NavigatorWindowObserverTest.xml": {
+        "sha256": "a7282b1f853fbcae6a8f971a24a4544dfd92e1ce4031140eada2000573786630",
+        "size": 2999
+      },
+      "TEST-dezz.status.widget.Ha1231NatroBrandingContractTest.xml": {
+        "sha256": "9e22535919cb022c7ea44fee83710d0a370aab514c011e4e043ae219a48b3a95",
+        "size": 931
+      },
+      "TEST-dezz.status.widget.Ha1232HelperCarControlContractTest.xml": {
+        "sha256": "16704b432c812800bc25d74d2d2e2de94ec74829364eba8c1f2b8addb61f69ed",
+        "size": 1073
+      },
+      "TEST-dezz.status.widget.Ha1233ReconnectHwgpsContractTest.xml": {
+        "sha256": "51f244af472c6f486279cc8352dcb72c1f7433aba003c9ca0fcb2d93b4769ec6",
+        "size": 767
+      },
+      "TEST-dezz.status.widget.Ha1234PanelInteractionContractTest.xml": {
+        "sha256": "41f3d9860775a2710de7239091f3c59a04285b0506a56c80d2bf258f8da5a8e8",
+        "size": 964
+      },
+      "TEST-dezz.status.widget.Ha1235AncsActiveRecoveryContractTest.xml": {
+        "sha256": "5ed70b107cda055e31ea8b8af120d63976207af485e371af7e7cd4df91396570",
+        "size": 961
+      },
+      "TEST-dezz.status.widget.Ha1236ReconnectCatalogMediaContractTest.xml": {
+        "sha256": "3e01e0bdcb3668a62443b3341af23488715042e2eee6d91cdc9ab10f96e6ce61",
+        "size": 1102
+      },
+      "TEST-dezz.status.widget.Ha1237LiveActivityContractTest.xml": {
+        "sha256": "52fe89b76065249162eb2461db0f8180cd81b154642e71a1012c3d54802d5be9",
+        "size": 911
+      },
+      "TEST-dezz.status.widget.Ha1238DualLiveActivityControlsJournalContractTest.xml": {
+        "sha256": "1c452547ca1d309994f53796ce4ed9789d97ac58d0cc3464927ed02c43a99aca",
+        "size": 1009
+      },
+      "TEST-dezz.status.widget.Ha1239CompanionPayloadPassengerContractTest.xml": {
+        "sha256": "1c15d1db008761381a0182ada5b89c8dbcd63de51156e66a5542da35387a9345",
+        "size": 1145
+      },
+      "TEST-dezz.status.widget.Ha1240LiveActivityNoiseContractTest.xml": {
+        "sha256": "1edec1805dc7ee7f7f4f66a80c2cb908d85a632a76f1a98acd2b291451427141",
+        "size": 631
+      },
+      "TEST-dezz.status.widget.Ha1241AncsRecoveryContractTest.xml": {
+        "sha256": "bbf99ea83b8534a45dce4896887c1e30ed2cbea0c7c7347db3200f45176dc9f3",
+        "size": 480
+      },
+      "TEST-dezz.status.widget.Ha1242LiveActivityTypographyContractTest.xml": {
+        "sha256": "45e9de8a42e7d42e2220143492ff63f575b66122703997fc8d31570160710893",
+        "size": 496
+      },
+      "TEST-dezz.status.widget.Ha1242VehicleOverlayNotificationPauseContractTest.xml": {
+        "sha256": "52fb20eae9ccf7efb303487759bf6edfc9b9bb65647d910ed8302bb743c3e755",
+        "size": 1225
+      },
+      "TEST-dezz.status.widget.HudLcaPatchMessageTest.xml": {
+        "sha256": "19c50dfad1fb54f7b38b3216a7cc2eab43e9fa0e276b2c69dd5b3bcdc08f9615",
+        "size": 742
+      },
+      "TEST-dezz.status.widget.MediaProgressWidthPolicyTest.xml": {
+        "sha256": "6b4f4700c760f04690d7e395a313f6e0729a904b72b0b435da8c7563843129ea",
+        "size": 1004
+      },
+      "TEST-dezz.status.widget.Natro2213RecoveryExportContractTest.xml": {
+        "sha256": "c1afd329f15adbaca0d951e206b9efe8d1a21f57ac2ad7689b6ad54d10777b51",
+        "size": 802
+      },
+      "TEST-dezz.status.widget.Natro2214AncsDeliveryContractTest.xml": {
+        "sha256": "6f7e4cccf269f7bb1199f7509dd40afbeca6946c1c4c41b501e7e0f95fc5e01e",
+        "size": 786
+      },
+      "TEST-dezz.status.widget.Natro2215RecoveryMediaTraceContractTest.xml": {
+        "sha256": "6f0f5513017313b9b31bc89be1bbf8123dbdda401b75d811a160b735a1808a60",
+        "size": 931
+      },
+      "TEST-dezz.status.widget.Natro2216RoadLogFixContractTest.xml": {
+        "sha256": "946d4960169a2d43a74a51b43669880f0174d6da76270162000cb0f2eed4b191",
+        "size": 478
+      },
+      "TEST-dezz.status.widget.Natro2217ImmediateMediaContractTest.xml": {
+        "sha256": "f33160f22831067218af134afdbad1aa4f82e0e3e7580f03720a3796a7096402",
+        "size": 647
+      },
+      "TEST-dezz.status.widget.Natro2218RoadStabilityContractTest.xml": {
+        "sha256": "f7cbd5eb48a9d74f181d85acf05a61ba381a86d8e3db72ee41368e09dfb995cd",
+        "size": 777
+      },
+      "TEST-dezz.status.widget.Natro2219RoadLogRecoveryContractTest.xml": {
+        "sha256": "8ebd41b029841a991057974bc2a1ff76d085e6d9cf1c5e2862e7658c32aa1ae7",
+        "size": 801
+      },
+      "TEST-dezz.status.widget.Natro230RoadRecoveryContractTest.xml": {
+        "sha256": "a9799fbe229dfef25eaa1ac04d6911dba67a35a890bd5a9888fe308ff2249bab",
+        "size": 793
+      },
+      "TEST-dezz.status.widget.Natro231YandexColdStartContractTest.xml": {
+        "sha256": "72912e87a65cac8b5a3d0efab559882bc0053137efef0f2ad52a3fd821bfa037",
+        "size": 807
+      },
+      "TEST-dezz.status.widget.Natro232RoadLogRecoveryContractTest.xml": {
+        "sha256": "a20fe686ca3c98eb82bc47f5ec65549d01dfadbb95b53ec79a0950712cc23330",
+        "size": 1076
+      },
+      "TEST-dezz.status.widget.Natro233FastStartupOverlayContractTest.xml": {
+        "sha256": "116de6b0fb3dfabef1c9fc5d1488db94a72713e39387bb102bcddd2c06e288ee",
+        "size": 1098
+      },
+      "TEST-dezz.status.widget.Natro234RoadLogRecoveryContractTest.xml": {
+        "sha256": "2728e9c26ba0e96b494cae6b4bf4cf03d88c24c20eaa5a30461dd30b83465670",
+        "size": 945
+      },
+      "TEST-dezz.status.widget.Natro235RoadLogRecoveryContractTest.xml": {
+        "sha256": "6236872554df086ddb75bf0a494e226803d630aabc382627165612e4a665208d",
+        "size": 1109
+      },
+      "TEST-dezz.status.widget.Natro236NotificationMediaRecoveryContractTest.xml": {
+        "sha256": "3d5fc880e11eb4da842603f54c19aec95a878fddf555a3fb4a5d32f4c72bbb96",
+        "size": 1006
+      },
+      "TEST-dezz.status.widget.Natro237BootAccelerationContractTest.xml": {
+        "sha256": "fa5220309cea3b0ffcb379128fb4cb9b73cc1c0f470bee973597354f2de2dbc3",
+        "size": 650
+      },
+      "TEST-dezz.status.widget.Natro238RoadLogFixContractTest.xml": {
+        "sha256": "523ab16799f637bd544afdb30adf4a659454b1aad362bb1ccb207bfb6403cece",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.NavigatorFailureRecoveryTest.xml": {
+        "sha256": "0553f8ce8f79a67fef0ded28702956b0aced299dbb33558eb6da7893eec2b239",
+        "size": 1021
+      },
+      "TEST-dezz.status.widget.PassengerHomeStartupTest.xml": {
+        "sha256": "c6d9c5ee29d9e20e14e104d5246d28496786ec2477b971bf69fcd216c5480d15",
+        "size": 874
+      },
+      "TEST-dezz.status.widget.PassengerPreferencesIntegrationTest.xml": {
+        "sha256": "983c9b35cac540ca60ace37b1add3726c86da2dd6941021170c921dc9fc92be2",
+        "size": 714
+      },
+      "TEST-dezz.status.widget.PreferencesDefaultsTest.xml": {
+        "sha256": "afb3ae07d177594f9f299a052f4028c79432f26d1721e06525bafe6599732820",
+        "size": 466
+      },
+      "TEST-dezz.status.widget.ProfileInstallerRuntimeDependencyTest.xml": {
+        "sha256": "fde9028c0cd09d40be9ebd09bea7dc9df36560dbdb3cebd02ffb3c7f0f04058c",
+        "size": 485
+      },
+      "TEST-dezz.status.widget.RuntimeSnapshotPreferencesTest.xml": {
+        "sha256": "3dfd231c72e7a8c89534e82b83d6f7e0b939dd629e1d2b4088f4e5e1de71c076",
+        "size": 934
+      },
+      "TEST-dezz.status.widget.SettingsHubActionsSummaryTest.xml": {
+        "sha256": "366af48a436824e211c6b9debf56db6f98ffae46759b3272e17731664fdc5660",
+        "size": 761
+      },
+      "TEST-dezz.status.widget.StartupLoadPolicyTest.xml": {
+        "sha256": "c0f2e86481ba975ab6aa6807aabd3d9c4e3516b5795c341646e30771b2e36eed",
+        "size": 1666
+      },
+      "TEST-dezz.status.widget.StatusMediaBrickLayoutContractTest.xml": {
+        "sha256": "13e61eff71fcf302a0b0b9def365bbf992922b6595db68b1ad73c410903c01a4",
+        "size": 1640
+      },
+      "TEST-dezz.status.widget.StatusMediaHeightContractTest.xml": {
+        "sha256": "f73eee76cf49a0c613918e0b13a225dea740f069aca836e76a624f97e73d16df",
+        "size": 1483
+      },
+      "TEST-dezz.status.widget.StatusMediaVisibilityPolicyTest.xml": {
+        "sha256": "08d3c703eba55d67509f4ec68bee75bcb62a086c652f25e66f96d012e61ee461",
+        "size": 873
+      },
+      "TEST-dezz.status.widget.WidgetServiceStarterPolicyTest.xml": {
+        "sha256": "f85ef292681e6f4d210efbd0a282b0093dcd1b4cb42a5a7f80e57ca4f05de7a5",
+        "size": 1498
+      },
+      "TEST-dezz.status.widget.adb.AdbCommandCatalogTest.xml": {
+        "sha256": "ee9bc674129167968da0b9aacbc038c166efe01e214d75b1715997c71d090631",
+        "size": 837
+      },
+      "TEST-dezz.status.widget.adb.AdbShellResultTest.xml": {
+        "sha256": "0c41745736fa122d6a4a29cb0882b8f21802815a92f66de9a38d54b65ac03cb7",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.automation.AutomationContractTest.xml": {
+        "sha256": "829b660f0339e00064189ddf80a727767bd4b8686ab3b1562e4d72d36df4b5d2",
+        "size": 826
+      },
+      "TEST-dezz.status.widget.automation.AutomationStateColorTest.xml": {
+        "sha256": "01e58f746a5b70ee5803b4f45434ea0668779c0efcb5b6dd7e624b256b5eacc2",
+        "size": 630
+      },
+      "TEST-dezz.status.widget.automation.AutomationStateFreshnessTest.xml": {
+        "sha256": "537e211397889bd78dd4e9c306ce7483bb78a5e1123c0dd85331dc112da5306d",
+        "size": 651
+      },
+      "TEST-dezz.status.widget.automation.ScenarioTriggerReceiverTest.xml": {
+        "sha256": "d6b68e2f06d64328cc94c313063253d775018eb8674ebf0eda6579fdc290bc28",
+        "size": 493
+      },
+      "TEST-dezz.status.widget.backup.BackupDefaultsMigrationTest.xml": {
+        "sha256": "bb917334a65fd02223b25f9e1f411be7acc2da1e8c2af9bf13f3fe618769782d",
+        "size": 13653
+      },
+      "TEST-dezz.status.widget.backup.BackupExternalStateTest.xml": {
+        "sha256": "297beddbc8b36504714eeeda275ce9a6be16d86a54afba0372d49430deacf35b",
+        "size": 500
+      },
+      "TEST-dezz.status.widget.backup.BackupFilePickerTest.xml": {
+        "sha256": "5a0294c680c878f2c70fe3a07a5387642c7442c95afb4802fd2f0fa586acf4dd",
+        "size": 941
+      },
+      "TEST-dezz.status.widget.backup.BackupPreferencesDiagnosticsTest.xml": {
+        "sha256": "9054d7162346e67b41c380476ad62ae7afbd2a5a6904895767fde96c01ce8a48",
+        "size": 671
+      },
+      "TEST-dezz.status.widget.backup.BackupPreferencesTest.xml": {
+        "sha256": "a66e03d4adc99570288250a213ba1140efe321874a73d0a22d3998a7759b8eec",
+        "size": 651
+      },
+      "TEST-dezz.status.widget.backup.BackupStorageIntegrationTest.xml": {
+        "sha256": "e754ba30a0d70f94f89f181856fdd9e5dc814a6e9789fd084785343a0bd4997b",
+        "size": 509
+      },
+      "TEST-dezz.status.widget.backup.RestoredSystemOperationsTest.xml": {
+        "sha256": "c4b3fcd3dd9ce36266439c946b872f2f6d0e29214c6570eed25d26e94b8795f8",
+        "size": 516
+      },
+      "TEST-dezz.status.widget.car.BoundedRollingMedianTest.xml": {
+        "sha256": "772096ebf430677e1d22c5f710845d6c53c54a5db190512ac4c4576170615c38",
+        "size": 2208
+      },
+      "TEST-dezz.status.widget.car.CarTelemetryBindingTest.xml": {
+        "sha256": "3135008b5ed1f9b49b5bbecf210fe1de1cc81d3f6dcecebb3866f24dc7ac2e7b",
+        "size": 2548
+      },
+      "TEST-dezz.status.widget.car.CarTelemetryDescriptorTest.xml": {
+        "sha256": "79b3abdd4820dd03a4650bbbf5c83d0cdd0bcb526ccfc877da08caaec7da45a4",
+        "size": 727
+      },
+      "TEST-dezz.status.widget.car.CarTelemetryExporterTest.xml": {
+        "sha256": "8d7b12e09e7d239044887a95e11a2209e293e9d0a4acde1b9e169668e29362ef",
+        "size": 1190
+      },
+      "TEST-dezz.status.widget.car.CarThreeLevelCyclePolicyTest.xml": {
+        "sha256": "dc711f56f0978eb83690bc665d31b40c2aee27f60c909c584ffa1fd058260fb9",
+        "size": 1076
+      },
+      "TEST-dezz.status.widget.car.EcarxAdasSignalCatalogTest.xml": {
+        "sha256": "f2bc4ffbc07d9ff157f586ae6515ea0165e22c5cb60142c2803f00050e075f64",
+        "size": 775
+      },
+      "TEST-dezz.status.widget.car.EcarxExternalOverlayPolicyTest.xml": {
+        "sha256": "d242e2fc6580da8b26a3a92bf4ae568ab9267a347e8daad9bb0df18c557116f5",
+        "size": 1082
+      },
+      "TEST-dezz.status.widget.car.EcarxSignalDecoderTest.xml": {
+        "sha256": "e9794351c7c999f4ee5e13c9199a2368959367255dd058a4bc6deb0a61bdf528",
+        "size": 1553
+      },
+      "TEST-dezz.status.widget.car.GeelyCarTelemetryValidationTest.xml": {
+        "sha256": "2e6bdc758fab742e0ef2121bf4ddde5097dd5ca21fc5322302ca3fccf2a84b07",
+        "size": 1964
+      },
+      "TEST-dezz.status.widget.car.GeelyClimateControlReliabilityTest.xml": {
+        "sha256": "b27a00e26726b76b16109354f7147a80476881e4b71a1301ce804b59b808c0af",
+        "size": 4078
+      },
+      "TEST-dezz.status.widget.car.GeelyOutdoorTemperatureTimingContractTest.xml": {
+        "sha256": "29d5165a2b3dd3804929e78a6fa7f1204844cfcf70789d4081bcf94912c67d4c",
+        "size": 1319
+      },
+      "TEST-dezz.status.widget.car.GeelyPassengerConditionContractTest.xml": {
+        "sha256": "959c0515ad5c615e094bf907730899f44e9e4a560241d94b19a3d561e73b430f",
+        "size": 502
+      },
+      "TEST-dezz.status.widget.car.HudModeEnforcementPolicyTest.xml": {
+        "sha256": "d3fe5b241ec6613c058ea6526227af798013cfc449f094b97e19e43a3ebb12ba",
+        "size": 747
+      },
+      "TEST-dezz.status.widget.car.SprutCharacteristicConverterTest.xml": {
+        "sha256": "f4aee4cee32a9ab86a36d48d395c3aab685d4fe36159174a40da28904ed4dc42",
+        "size": 4204
+      },
+      "TEST-dezz.status.widget.car.TrunkControlSafetyTest.xml": {
+        "sha256": "110bca555ef161b1a79945f3ba3940a25c18738af71888726099b601b12d13fc",
+        "size": 616
+      },
+      "TEST-dezz.status.widget.climate.ClimateReservationWindowPolicyTest.xml": {
+        "sha256": "d282d68d5ce61b3cd71471640141c2cd748ea1e095c437726ffc5698feb10f08",
+        "size": 816
+      },
+      "TEST-dezz.status.widget.climate.ScreenReservationControllerTest.xml": {
+        "sha256": "ac36c0f1fd578d792252c3768159ac44600a59f9626d543515d716ab8e521e6c",
+        "size": 2979
+      },
+      "TEST-dezz.status.widget.diagnostics.AnrLogContextTest.xml": {
+        "sha256": "b65d9e4438bfaf54f76d3469c5e9f6050f6b64264825b7185726078bce1757cc",
+        "size": 605
+      },
+      "TEST-dezz.status.widget.diagnostics.CausalDiagnosticsTest.xml": {
+        "sha256": "b59887b9cb3a851a7d9987ed2ca32081ac19afbc225bda34b9da2e0b538222b5",
+        "size": 5666
+      },
+      "TEST-dezz.status.widget.diagnostics.CompleteJournalFileTest.xml": {
+        "sha256": "34a5c3d52a4c5712cc48976697441215fbe989f88d8e915a371c7a1cd1da37f2",
+        "size": 1716
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticBundleFramingTest.xml": {
+        "sha256": "ec39f96fe71fd06c571708edc5d54ea8af3e955aa6c0d7b5ade92cde23e89366",
+        "size": 1541
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticFileSnapshotTest.xml": {
+        "sha256": "4786ab077268944d7900d60dc7dc3fb85d2d5bbb4721c64306c26395132b5e82",
+        "size": 796
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticRecordFormatTest.xml": {
+        "sha256": "dfd663db72fd5bf966e0ace3170ee68b1b86c78dee4032aa3483d74460e8b377",
+        "size": 933
+      },
+      "TEST-dezz.status.widget.diagnostics.DiagnosticWriteQueueTest.xml": {
+        "sha256": "0ba575d27fc872ee9623c685f3253dc73dfff74757821e51aa56d1286fd5ecbc",
+        "size": 950
+      },
+      "TEST-dezz.status.widget.diagnostics.HudFailurePrivacyTest.xml": {
+        "sha256": "06720a7847f6bff22bf4e6c9ba3d8667d013d9ecbddd559d4da0b1f912bc7520",
+        "size": 490
+      },
+      "TEST-dezz.status.widget.diagnostics.InputDiagnosticsTest.xml": {
+        "sha256": "72c6b6990df47d4c9937f00f81c2db546d947561d8967ce6b5a44b3affbc9742",
+        "size": 901
+      },
+      "TEST-dezz.status.widget.diagnostics.MediaKeyLogRecordTest.xml": {
+        "sha256": "48f2297fbc009a2d397235eae3134b87a19a073c95d2be6775b4121cd17c3ef1",
+        "size": 954
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveDiagnosticsTest.xml": {
+        "sha256": "e09a312cece3a09ff282be88bd08b9425eb3ef6c1260c4d8ff151b51210f868c",
+        "size": 1239
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveExportTest.xml": {
+        "sha256": "7603edd10f7b763522d848d2361ac91253d261307cb390377668e64272e4d2ab",
+        "size": 1815
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveProvenanceTest.xml": {
+        "sha256": "61036e8e409482392edf4315893e9e785b6709315aaea3d5294edb921fb97511",
+        "size": 952
+      },
+      "TEST-dezz.status.widget.diagnostics.MusicWaveRecoveryTest.xml": {
+        "sha256": "dba9dfeb317e295c54d44edde42296eee54ac10a170c971e55bcca08f10399f9",
+        "size": 1383
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupCaptureBudgetTest.xml": {
+        "sha256": "1830bf7e97aa655996442b235b0cc6904093f19c0c11a71c0672df4f55d2076f",
+        "size": 699
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupCpuProbeTest.xml": {
+        "sha256": "b73b99d97ebed52181ab8e9b3d38b9b2ea05780b26ed4a3ed8faba3bb6c3fae7",
+        "size": 985
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupDeduplicatorTest.xml": {
+        "sha256": "f91f803cb679e8f8c292fb77e209d24a6cc294dc5491ec74bd0e2766fcbc759b",
+        "size": 855
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupEventTest.xml": {
+        "sha256": "222254e84ee5c1f9c072a9ca7831fa98ea8849fa00b4780b7ab9ea804e6e41e2",
+        "size": 1470
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupLifecycleTest.xml": {
+        "sha256": "15b02a790d05a861b24b6ea6616d31223502a23933ca88c6b147d67ca22e09df",
+        "size": 1987
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupPhaseTimingsTest.xml": {
+        "sha256": "7e07d154267a7177275edf8a10b9eb1afab1b81f4f609ececbf361602b5f1ef9",
+        "size": 860
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupRejectionsTest.xml": {
+        "sha256": "445b4189fecf59bbb0c95f4691e0694bf725a09f5bb63ac7ecd20c32fe2499dc",
+        "size": 666
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupReplayIntegrationTest.xml": {
+        "sha256": "d312a319ef2f4ee719e3008b12bf6af98c7c590ca378e912847dd9ddbd8d14fe",
+        "size": 542
+      },
+      "TEST-dezz.status.widget.diagnostics.NavigatorStartupTimelineTest.xml": {
+        "sha256": "d01d35281d3dd3ba3f7e76ce5a7aa6fae79f9593da75292d3508ef2ec556388f",
+        "size": 676
+      },
+      "TEST-dezz.status.widget.diagnostics.PreferenceWriteDiagnosticsTest.xml": {
+        "sha256": "a0642f9e56ce35aee1c99c6b5825dad346b48b445d740e45f19047adbd715448",
+        "size": 1426
+      },
+      "TEST-dezz.status.widget.diagnostics.RoutineReceiptAggregationTest.xml": {
+        "sha256": "5732719547c3188f4525b056637f926d64dfef97fd9c4642a69a88f2ca373274",
+        "size": 822
+      },
+      "TEST-dezz.status.widget.diagnostics.RoutineReceiptExportTest.xml": {
+        "sha256": "1768b1164a164626869fcfd97e32f34942c9858bf4ef8581e9c500a28b33a842",
+        "size": 917
+      },
+      "TEST-dezz.status.widget.diagnostics.SystemProcessEventTest.xml": {
+        "sha256": "454aff1946d1a5bc1b7a4300cbb1b49211a92cd425e8d73927944975de4fbc92",
+        "size": 1093
+      },
+      "TEST-dezz.status.widget.diagnostics.ThreadDumpFormatterTest.xml": {
+        "sha256": "da400b10fe99c93337ce78957baac1df90570174950d455c10f6c54923ded1a4",
+        "size": 1853
+      },
+      "TEST-dezz.status.widget.dim.DimMenuConflictPolicyTest.xml": {
+        "sha256": "0b2de56c09cd213a49590bef2b6eaf1efb8acbd27dd5755b40fcc710b11c49c6",
+        "size": 870
+      },
+      "TEST-dezz.status.widget.dim.DimMenuIntegrationContractTest.xml": {
+        "sha256": "73289954b7298140c30008aea1bfbe645ff81e52980873ffed96108b624b1def",
+        "size": 645
+      },
+      "TEST-dezz.status.widget.dim.DimMenuPanelConfigTest.xml": {
+        "sha256": "78faa0d0f1fa2a61bef95a2b5a8909e98276e1adb0c4c5efa508d93153b538c6",
+        "size": 892
+      },
+      "TEST-dezz.status.widget.dim.DimMenuSelectionModelTest.xml": {
+        "sha256": "4a0884e203a679c66816da0091453d098d6d3aa709e9b826681c6931bf974031",
+        "size": 724
+      },
+      "TEST-dezz.status.widget.dim.DimMenuVendorBridgeTest.xml": {
+        "sha256": "782cb04c126dbc0ebcb4a5d7e839068cabb49ad2a323ea4275cdc5213b791be3",
+        "size": 1733
+      },
+      "TEST-dezz.status.widget.driver.DriverButtonHeightPolicyTest.xml": {
+        "sha256": "7aa1450db4ddb15be195fb04391331634f97626a1ed432798b54311c4bcc3436",
+        "size": 794
+      },
+      "TEST-dezz.status.widget.driver.DriverClimateIconContractTest.xml": {
+        "sha256": "e1b5058226b4b9b45b7835316e8e10647667ffa9be9a658cfde040b1960906b5",
+        "size": 952
+      },
+      "TEST-dezz.status.widget.driver.DriverClimateIgnitionPolicyTest.xml": {
+        "sha256": "33f79842cada43245c2780901e8aefcfe38b627d3cea67dcf10847c19fca12d5",
+        "size": 769
+      },
+      "TEST-dezz.status.widget.driver.DriverClimatePresentationTest.xml": {
+        "sha256": "a13216807125620066b0facc579c433afb7455ca196d6639038623fe92435fdc",
+        "size": 783
+      },
+      "TEST-dezz.status.widget.driver.DriverControlSpacingPolicyTest.xml": {
+        "sha256": "e5534ecd835884e85b770557ea3c8fb0186e6ad2201ef5098111bc63b2a3fb40",
+        "size": 1110
+      },
+      "TEST-dezz.status.widget.driver.DriverInformationGroupContractTest.xml": {
+        "sha256": "889666f82c54276e8ae8fb6ee72eb6d6ded0e4befcf23b1c7d435b023b234656",
+        "size": 515
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelHa1085ContractTest.xml": {
+        "sha256": "763207a5dc4c23856fb4e66b9f4fe0326127ff87d95d8eb1258acaa3b6a99dcf",
+        "size": 1441
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelLayoutPolicyTest.xml": {
+        "sha256": "7c53c600c068823d08f6250662b21a9c2099a315953148eb47cd0d9a09bc925d",
+        "size": 1469
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelOverlayContractTest.xml": {
+        "sha256": "8e970f27ecb7a132070b012a5a6607c4bce8b99bb81f845926d7c35c38255cbd",
+        "size": 1259
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelPost1117ContractTest.xml": {
+        "sha256": "7b837af6d3c0b69853dd510d4d3e6fc3d6d4e65ea934985b6c1ae8524b872836",
+        "size": 978
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelStylePolicyTest.xml": {
+        "sha256": "7592efab527953862fef732939c30265cef329718944610c8e0ec9687ac15ea9",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.driver.DriverPanelToggleGateTest.xml": {
+        "sha256": "ed4ff93758f63df53f50c335826d26abf4fe694a68d3bf9d73064fe4e29dc33c",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.files.FileManagerScreenTest.xml": {
+        "sha256": "e8b67f4a2c05bf47712c75a6640dd4b2af47456aa188c4bbc9c8856a6d22fc17",
+        "size": 1246
+      },
+      "TEST-dezz.status.widget.files.FileOperationsTest.xml": {
+        "sha256": "695f76e72ea25656d8c58ca30edbe04cea6776fc4a64e21b5a47deb204b8f19b",
+        "size": 2285
+      },
+      "TEST-dezz.status.widget.files.RecentFilesTest.xml": {
+        "sha256": "826e8424cfc926ff82dd8afedc74e41e2248663073f403dbdab5e2a6d560c1cf",
+        "size": 1509
+      },
+      "TEST-dezz.status.widget.files.YandexFilesTest.xml": {
+        "sha256": "443f2050bc536fba2d98d248a6e4145ceccaa7c70fee65bd66f5986ab5aafe87",
+        "size": 1575
+      },
+      "TEST-dezz.status.widget.files.YandexPassportTest.xml": {
+        "sha256": "6055b58dd376c714ae6648658f9bc07f51eb623090077f7d9609fed86417a446",
+        "size": 619
+      },
+      "TEST-dezz.status.widget.ha.api.HaEntityMapperTest.xml": {
+        "sha256": "fc7018ebb11297d3829de71ddb4148f0eaaaa5a223fa8fc1627e7beb021ffabf",
+        "size": 605
+      },
+      "TEST-dezz.status.widget.ha.api.HaSnapshotSynchronizerTest.xml": {
+        "sha256": "30f749b07c787df52937cb37fd0c4e5db8b0fad3c70f64e786bd94a8912dafb7",
+        "size": 953
+      },
+      "TEST-dezz.status.widget.ha.api.HaWebSocketProtocolTest.xml": {
+        "sha256": "a5068f347d1bd90f713e2d71004cd933bff2c631d47ee4069bb148bf28b1be84",
+        "size": 877
+      },
+      "TEST-dezz.status.widget.hud.HudAndroidApiContractTest.xml": {
+        "sha256": "d7553bd28e84250e453b5d9e969f88dbde6fe33a389c7b587e7094d2879682b0",
+        "size": 1208
+      },
+      "TEST-dezz.status.widget.hud.HudBackdropContractTest.xml": {
+        "sha256": "9ee6a3e896eaa41bd5cfb14657ebb88500c0e04af416f4d9ddbc88eb4ed4003b",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.hud.HudDisplaySelectorTest.xml": {
+        "sha256": "e1f6dddf3921a712bc468bf1c3e88b0da5d20db8bd03a4f65163c5dc9ff76051",
+        "size": 1036
+      },
+      "TEST-dezz.status.widget.hud.HudDriveModeNotificationTest.xml": {
+        "sha256": "424e31f975db3ada74aec808d36782661720c6848d1c7bc0e316727fe2ecc070",
+        "size": 1102
+      },
+      "TEST-dezz.status.widget.hud.HudDriveModeRuntimeTest.xml": {
+        "sha256": "d19a3ee07135193210b92e064dd1025bf024b82f6438acb8198c6307b220fb16",
+        "size": 639
+      },
+      "TEST-dezz.status.widget.hud.HudFuelSettingsTest.xml": {
+        "sha256": "28726a48ddebdf918f55a180f94ccff3ff38d465df654aafe9a6bf7e2e4aa73b",
+        "size": 1424
+      },
+      "TEST-dezz.status.widget.hud.HudHorizontalGroupTest.xml": {
+        "sha256": "7401610fe6bbb770d26d1a86b21b31c0cf32fb21355d122d5381c93e8fce8ec2",
+        "size": 472
+      },
+      "TEST-dezz.status.widget.hud.HudManeuverVisibilityReasonsTest.xml": {
+        "sha256": "77ea13166744a1f9bf5a6b1285f0e812b74f06eef67031b0a1e7c05c9e49a492",
+        "size": 1131
+      },
+      "TEST-dezz.status.widget.hud.HudMediaVisibilityTest.xml": {
+        "sha256": "97e5c4f7bfb9d5ad7ff3dea8c126ccb3cbbaaca1f075517613c80c6b8903e55d",
+        "size": 1189
+      },
+      "TEST-dezz.status.widget.hud.HudNavigationStateTest.xml": {
+        "sha256": "8ffc0e9a4c736fdec8062b5dd986fa6a7e848b07762c34944ad0c7073451027c",
+        "size": 1467
+      },
+      "TEST-dezz.status.widget.hud.HudNavigationVisibilityContractTest.xml": {
+        "sha256": "81795e256ac6a67aa71971993331a44e04e9768195d24078aa423210ba6ed09a",
+        "size": 967
+      },
+      "TEST-dezz.status.widget.hud.HudNavigationVisualsTest.xml": {
+        "sha256": "e6d57d84f555bf5f25256c910683354f094f98f9e444943f5da5d129bfac9238",
+        "size": 754
+      },
+      "TEST-dezz.status.widget.hud.HudOverlayContractTest.xml": {
+        "sha256": "538a8009570c4f8f7c1f7d781152f1382dd1797e5bc426671a7b18d620f4fe8a",
+        "size": 774
+      },
+      "TEST-dezz.status.widget.hud.HudOwnerReconcilePolicyTest.xml": {
+        "sha256": "702afd986fab0f785bde150aca0625beb1b609ee05269724af795311fcaddb7f",
+        "size": 765
+      },
+      "TEST-dezz.status.widget.hud.HudPanelConfigTest.xml": {
+        "sha256": "969b363fe6002ab38f0caf783e61f97fc2728b036e6131def0c42274140081f3",
+        "size": 1834
+      },
+      "TEST-dezz.status.widget.hud.HudSteadyStateContractTest.xml": {
+        "sha256": "a1700e078071be92fa16f9ed2fb51c42232fbdccd31187bd24b8609304fdc10c",
+        "size": 908
+      },
+      "TEST-dezz.status.widget.hud.HudTransientVisibilityTest.xml": {
+        "sha256": "7845bca070b140a926f19eb462c41e452978774525f78353fdad4a4f198cd286",
+        "size": 739
+      },
+      "TEST-dezz.status.widget.hud.HudTurnSignalsTest.xml": {
+        "sha256": "806f68f439d7072840643372e91c687a8fe6b762cf5412ec91f6413f0816b4d3",
+        "size": 823
+      },
+      "TEST-dezz.status.widget.hud.HudViewportPolicyTest.xml": {
+        "sha256": "2420d84d6a6a04bb02837c5f99ea3f3678729a718af9de667164e1259bedccc8",
+        "size": 731
+      },
+      "TEST-dezz.status.widget.hud.HudVolumeVisibilityTest.xml": {
+        "sha256": "d2d6111b1ed610427a5def9f98899ef683e132f4e0c4dd20ce61c8011aef6718",
+        "size": 1000
+      },
+      "TEST-dezz.status.widget.hud.LatestStatusWriterTest.xml": {
+        "sha256": "c72a20866f045e4486d336c6f018dd21b39ce086e163c526dbf7d1ce8bbf7005",
+        "size": 611
+      },
+      "TEST-dezz.status.widget.hud.ManeuverCardMeasurementTest.xml": {
+        "sha256": "1bab5727256f4ddfc966533b52fdfe3074ce5079ab3dc8f62a0b5ef65af5751d",
+        "size": 812
+      },
+      "TEST-dezz.status.widget.hud.ManeuverCardSpacingTest.xml": {
+        "sha256": "3024949ade873ef055769838787a54ffddacfeb64ffe4bed3ce06b1edad28915",
+        "size": 1017
+      },
+      "TEST-dezz.status.widget.hud.StockHudControlsContractTest.xml": {
+        "sha256": "45e280d4a5e91e2d97a7fcfa1cc872a07e9072fc833cd2484c2d4f785e023908",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.hud.StockManeuverCardRowsTest.xml": {
+        "sha256": "7ae79a63a49b3ccc01071c81fc91f372de7372f10b79fdaf38632d1bec7aa1ab",
+        "size": 1302
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentDisplayOwnerTest.xml": {
+        "sha256": "e5eb0e1cd5311023a2eae32cd2aa4e9a8bc1606c2709cec5ac2ac3edf6f1cb78",
+        "size": 1137
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentManeuverLayoutDiagnosticsTest.xml": {
+        "sha256": "489ef9f5110ed94e7259d1d373f878ce78332d5947c7a0c57356bb6316ac2eb5",
+        "size": 3307
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentManeuverSnapshotReasonsTest.xml": {
+        "sha256": "fdf78aa49e40eebf4c56d26c443175488eee3ce861bd757f32704923448d69ff",
+        "size": 882
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentOemRecoveryTest.xml": {
+        "sha256": "61a3124b146034e1186221558beb46e9ab93e98862b235100e159c0c0812f378",
+        "size": 797
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentPanelContractTest.xml": {
+        "sha256": "9cd89ab118c13cacc54d920bcbc128758956478b7d313a5c6e399c04d11a588d",
+        "size": 2032
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentPanelLaunchCoordinatorTest.xml": {
+        "sha256": "447a5f645da21d6a38ea25f8f14865fad1cdf643ca2882374ed0a3ddb0c16f9e",
+        "size": 4405
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentPanelTaskLauncherTest.xml": {
+        "sha256": "31a6956252d7fff32ad267724fbdeb2790f1d2d3bbff9ac649a6dfd99f13a7b0",
+        "size": 819
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentValuePolicyTest.xml": {
+        "sha256": "a788027ecbc8e1b3e6c4163fe8c147b52e1dba92b4bbe54da78fd092d81d13d8",
+        "size": 629
+      },
+      "TEST-dezz.status.widget.instrument.InstrumentWakeRecoveryTest.xml": {
+        "sha256": "4f0e85968b99e377d8d040412c8d30222af1452b4a6440b0a2950f9024ef6295",
+        "size": 2427
+      },
+      "TEST-dezz.status.widget.integration.BindingModelTest.xml": {
+        "sha256": "748ac8543afc96af35e684996903d05ffe07e719ec04580815c8544b5dc6e394",
+        "size": 1112
+      },
+      "TEST-dezz.status.widget.integration.ConnectorValueRegistryTest.xml": {
+        "sha256": "dd4f54052f3f75457f07eee7296e4abead53ca349037bea4a98b92cbcbc5545f",
+        "size": 1574
+      },
+      "TEST-dezz.status.widget.integration.HwgpsDrDebounceContractTest.xml": {
+        "sha256": "72199be005bccbb803e0d286f1c69fce1d789645af76bf7775cfac88fab53767",
+        "size": 507
+      },
+      "TEST-dezz.status.widget.integration.HwgpsDrStatePolicyTest.xml": {
+        "sha256": "f0b21a72592fe45617d2c8f1cbaf2ff89121754d60e4fdbf47d4a5d73441db1b",
+        "size": 772
+      },
+      "TEST-dezz.status.widget.integration.HwgpsSnapshotTest.xml": {
+        "sha256": "c6fd3e237e9f069fa46fc0242d3cdf72f445f53551bb3ad6e26cc0a2a8585687",
+        "size": 1012
+      },
+      "TEST-dezz.status.widget.integration.IntentScenarioControllerTest.xml": {
+        "sha256": "36fd4fda513c375de0d4c641cc596f8293e795c03864d76570a923497c5767d7",
+        "size": 964
+      },
+      "TEST-dezz.status.widget.integration.LocalScenarioControllerTest.xml": {
+        "sha256": "3b32c96297703d04d2200cff6008ca3fd077caa450d222d179daed971100ce09",
+        "size": 2163
+      },
+      "TEST-dezz.status.widget.integration.SystemConditionResolverTest.xml": {
+        "sha256": "06c18012737b6c0746916a9d4122e394f79e31d2c43a426f00b7620f7edddec5",
+        "size": 965
+      },
+      "TEST-dezz.status.widget.launcher.AliceMusicResumeTest.xml": {
+        "sha256": "c429f5986f7b3626a8f3f6c6469f48e29c117c66b61f19b11d90af0b88c35f7e",
+        "size": 891
+      },
+      "TEST-dezz.status.widget.launcher.AliceVoiceContinuationTest.xml": {
+        "sha256": "a3a7f09a944b1a963830c44fc54a1d1f9823d29cec69a765987506f5b51da0ef",
+        "size": 1112
+      },
+      "TEST-dezz.status.widget.launcher.AppUninstallLauncherContractTest.xml": {
+        "sha256": "581da73b4a7f999bfe8cca15288eae14746330f464c52aff8ce567d7aeda6383",
+        "size": 502
+      },
+      "TEST-dezz.status.widget.launcher.BoundedCatalogSearchTest.xml": {
+        "sha256": "d14435b0d1e356e8be6fb0230f6892fd35c78d7140137bf0a4ced55b63a37b24",
+        "size": 755
+      },
+      "TEST-dezz.status.widget.launcher.ClimateSurfaceIsolationContractTest.xml": {
+        "sha256": "0a848a4732f610549be3cee31943a6a3ab5735d1ba236170df1cd72fc97557bf",
+        "size": 507
+      },
+      "TEST-dezz.status.widget.launcher.CombinedNavigationPanelPolicyTest.xml": {
+        "sha256": "81d3a22222e8026fa7e2db31c5f028c2aa3ac008c2d2b07a2936c1e32b85c3cd",
+        "size": 964
+      },
+      "TEST-dezz.status.widget.launcher.HorizontalGroupLayoutTest.xml": {
+        "sha256": "7452a625a466f3f2e88b331019d4f53608b1ca6fbce5f1949902c7498cf422e8",
+        "size": 634
+      },
+      "TEST-dezz.status.widget.launcher.LauncherActionsGridConfigStoreTest.xml": {
+        "sha256": "6365498c086277eae5417bd42f0b46d8c9d44cf5a571cb8d0794502ab5837177",
+        "size": 829
+      },
+      "TEST-dezz.status.widget.launcher.LauncherActionsGridConfigTest.xml": {
+        "sha256": "e387530b7d7965e5f0217b7f154c175ab410ac85ce32e3d1881c8163d4859c06",
+        "size": 982
+      },
+      "TEST-dezz.status.widget.launcher.LauncherActionsPanelEditorContractTest.xml": {
+        "sha256": "0f32a3a3875eda0ce229f1a2d49bb07436bf6d9c0e01989d3c8fff38e7f90e86",
+        "size": 1006
+      },
+      "TEST-dezz.status.widget.launcher.LauncherAllAppsOverlayContractTest.xml": {
+        "sha256": "ca07c3f0e23a816d16c33a9007be7cd3641eff994d2a0441383e142b7b9da005",
+        "size": 671
+      },
+      "TEST-dezz.status.widget.launcher.LauncherGlobalElementContractTest.xml": {
+        "sha256": "2afbd8aaa2338e5fb093f14b56bf1a1800de253d075cca1af277a0b2926690eb",
+        "size": 817
+      },
+      "TEST-dezz.status.widget.launcher.LauncherGlobalElementLayoutStoreTest.xml": {
+        "sha256": "96594b1e8e1b36e0b228021adf7d58c41748c0a21196c15d08c73974886cd53d",
+        "size": 819
+      },
+      "TEST-dezz.status.widget.launcher.LauncherInformationGeometryTest.xml": {
+        "sha256": "62baa69056b0706ee28df534374d85247bbe1fcbb03bd609302dde8f73230cab",
+        "size": 647
+      },
+      "TEST-dezz.status.widget.launcher.LauncherPanelResizeMathTest.xml": {
+        "sha256": "516e704a801686ddd57db8d6df590332a3d6a741dcc261b762ba833b38c32c52",
+        "size": 1786
+      },
+      "TEST-dezz.status.widget.launcher.LauncherRuleIconPolicyTest.xml": {
+        "sha256": "9c3f9bb24ebc6895410eba8e68473e6a082a82544c2ee381a458bd9cbf6c7c74",
+        "size": 624
+      },
+      "TEST-dezz.status.widget.launcher.LauncherRuleIdPolicyTest.xml": {
+        "sha256": "7c8e3dcc4fe5359dc65e285bc8608bd5fb75aa8d7896a42bdee8e50a99858799",
+        "size": 876
+      },
+      "TEST-dezz.status.widget.launcher.LauncherRuntimeProbePolicyTest.xml": {
+        "sha256": "cdd42bac5743a52ddaa868b4b5198c49e306a8f0b5ee95cb8926bde401702be3",
+        "size": 634
+      },
+      "TEST-dezz.status.widget.launcher.LauncherSafeAreaPolicyTest.xml": {
+        "sha256": "e3f2b55b1a091d5a2589b136ce37e2169f602265b5c15067af90ef64035dc901",
+        "size": 1232
+      },
+      "TEST-dezz.status.widget.launcher.LauncherSettingsMigrationRegistryTest.xml": {
+        "sha256": "43e229e9c63e40545fb140a996d4408cf12825007bcce8dd8387dac35aa66bed",
+        "size": 679
+      },
+      "TEST-dezz.status.widget.launcher.LauncherStartupPriorityContractTest.xml": {
+        "sha256": "3da43f7a5dc88676b0ede12f839fc1e0ab18836acca7ba9b560a336c91019ae4",
+        "size": 997
+      },
+      "TEST-dezz.status.widget.launcher.LiveClimateIconPolicyTest.xml": {
+        "sha256": "0ff5bf42f327f61161ee504723180dae6ef0a5cdc8ac00a1b9461854e0ca8ccb",
+        "size": 933
+      },
+      "TEST-dezz.status.widget.launcher.MediaArtworkPolicyTest.xml": {
+        "sha256": "337e650eb19f2680fa2f97d5d7bfc7b063819e71f186d3bda238ce4036782c8f",
+        "size": 1181
+      },
+      "TEST-dezz.status.widget.launcher.MediaArtworkProxyClipContractTest.xml": {
+        "sha256": "9e92fa7a18619f105aad58a3aee0fbeedfd8c6895bcb089141712efb9a7d9496",
+        "size": 654
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeContractTest.xml": {
+        "sha256": "771254ddb99fd2ae628dbaece9936b72699d065fc564c5c356465375158ec3a3",
+        "size": 1118
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeLifecyclePolicyTest.xml": {
+        "sha256": "b5814c93d8edaf1a2d16b1aa211184f5876f81f77edc33222bbd317d3eb63569",
+        "size": 1105
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeRouteKickContractTest.xml": {
+        "sha256": "35a7f9db8cd37d075bb6bf5d314bd3bf75d106f5b74006de1a912aa7fac39b91",
+        "size": 511
+      },
+      "TEST-dezz.status.widget.launcher.MediaAutoResumeWifiTest.xml": {
+        "sha256": "a11bedde0cd37636438603790ffc0f78941069de1241e1c5c8ad0f589725c033",
+        "size": 930
+      },
+      "TEST-dezz.status.widget.launcher.MediaBroadcastFreshnessTest.xml": {
+        "sha256": "f4cab5e627593c9514e582464410b50c919db7cc85fc7056215082a29c068c1c",
+        "size": 904
+      },
+      "TEST-dezz.status.widget.launcher.MediaBroadcastMergePolicyTest.xml": {
+        "sha256": "7f289f8f2596ea74dfc0ccb02350900d5e24643581450af098e2f9f314973167",
+        "size": 789
+      },
+      "TEST-dezz.status.widget.launcher.MediaLikeActionPolicyTest.xml": {
+        "sha256": "21d3939e8fa45ba05830512a3a693f4691a1a7119b5be410cdafb6202426bece",
+        "size": 1777
+      },
+      "TEST-dezz.status.widget.launcher.MediaPlaybackTargetPolicyTest.xml": {
+        "sha256": "70597e9c102e524b38d9ac8c92f93c20b80231f5e5375ccc376d4c3400584d4e",
+        "size": 796
+      },
+      "TEST-dezz.status.widget.launcher.MediaResumeObservationTest.xml": {
+        "sha256": "ef9219704792fe12936ab0e45faf7b4d78cd8711e83f33fc95d470a41d979cdc",
+        "size": 646
+      },
+      "TEST-dezz.status.widget.launcher.MediaSourceStabilityContractTest.xml": {
+        "sha256": "351f30b490301859981fcb424149a3296246f46cd3533c08a7f58b22041db6e7",
+        "size": 1159
+      },
+      "TEST-dezz.status.widget.launcher.MediaStateFreshnessTest.xml": {
+        "sha256": "84424173735882d354695e428c1fb3b2d79f999d8a56beb64c93f3d888ecb308",
+        "size": 3299
+      },
+      "TEST-dezz.status.widget.launcher.MediaTimelineIdentityTest.xml": {
+        "sha256": "081b0975d788f6178e19ae9e9b4e7401946e9827799cfd3a31ce2ae0396abe76",
+        "size": 929
+      },
+      "TEST-dezz.status.widget.launcher.MediaTimelineTest.xml": {
+        "sha256": "1086aaf3a0b098cf6380329214ce5fb1fe6d0ae29354aed588c3249403e22ea1",
+        "size": 713
+      },
+      "TEST-dezz.status.widget.launcher.MediaTitleDisplayTest.xml": {
+        "sha256": "5506d8d073765e497dd2c582048dfb04d091ee0222d480404fa37f76be4387d9",
+        "size": 810
+      },
+      "TEST-dezz.status.widget.launcher.MediaTouchRoutingTest.xml": {
+        "sha256": "c0ada5a98f229c93efa39fd656dda43ac3dfb308cf3df4e3a88ff431ca9c246e",
+        "size": 965
+      },
+      "TEST-dezz.status.widget.launcher.MediaVolumeStepsTest.xml": {
+        "sha256": "cf6365894af5b5639e83e5a03498aa2e801aafbdf1b54bac89bdf0210a6d8885",
+        "size": 623
+      },
+      "TEST-dezz.status.widget.launcher.NativeAliceCoordinatorTest.xml": {
+        "sha256": "1e24f5ae608a7045ed56b24cdae63e0568c614f6b76605aa1263cf43069359c0",
+        "size": 1229
+      },
+      "TEST-dezz.status.widget.launcher.NavigationCacheEpochTest.xml": {
+        "sha256": "2fa9f9af02a56beef8c245f8678ee8a97f36863b4ff674e398994cab18f56b23",
+        "size": 478
+      },
+      "TEST-dezz.status.widget.launcher.NavigationChangeDispatcherTest.xml": {
+        "sha256": "e6579b5c44bd1ef8730b59dee48dd8b5302f21b4881346cc109ee29b372d3c40",
+        "size": 2455
+      },
+      "TEST-dezz.status.widget.launcher.NavigationCollectionPolicyTest.xml": {
+        "sha256": "c21109f750600a1d2064e58f9e3baf4c15bf7e79698f73dc75499817d2863d81",
+        "size": 794
+      },
+      "TEST-dezz.status.widget.launcher.NavigationDataParserAndroid9Test.xml": {
+        "sha256": "123c5fcf4548de669d19cc309c742cf0d5ae4ab20e016205f2835124670d9f2c",
+        "size": 832
+      },
+      "TEST-dezz.status.widget.launcher.NavigationDataParserTest.xml": {
+        "sha256": "cabb333f1c98eb413a8ab3b5ee44b9adf8c7d03b87cdae2b984d31b80275c7ee",
+        "size": 2065
+      },
+      "TEST-dezz.status.widget.launcher.NavigationDirectSnapshotAdapterTest.xml": {
+        "sha256": "d4537dd6b5b85a71353a1b850e8d1d69f6bc3fc5820206163948dfd9a7a54bc7",
+        "size": 672
+      },
+      "TEST-dezz.status.widget.launcher.NavigationRouteLivenessContractTest.xml": {
+        "sha256": "579511c3814d169750e70d0729737e2aae18e91a2dc926f2d64e0b3d4c11578b",
+        "size": 1316
+      },
+      "TEST-dezz.status.widget.launcher.NavigationRouteStatePolicyTest.xml": {
+        "sha256": "9c01ee0ca88fcbe4e6ad87a3930ed4e7fe45f6254252ec76f80f0aba6278f441",
+        "size": 2387
+      },
+      "TEST-dezz.status.widget.launcher.NavigationSignalPolicyTest.xml": {
+        "sha256": "4b5086583aa202cf7e0690acda6007a01361f7ca78f9b9ebb190441ab0253a99",
+        "size": 1217
+      },
+      "TEST-dezz.status.widget.launcher.NavigationWorkerFailurePolicyTest.xml": {
+        "sha256": "5a141c0755e8cb798b162f9f401f357bc8aaadd7048dcf54c90eb36ee9601206",
+        "size": 801
+      },
+      "TEST-dezz.status.widget.launcher.NavigatorAliceActionTest.xml": {
+        "sha256": "68fe045ca265c748c81eb6f55d0832ac27fca19290270fe2251db2daa8b90a49",
+        "size": 1259
+      },
+      "TEST-dezz.status.widget.launcher.NavigatorAliceRequestTest.xml": {
+        "sha256": "25ff7e014ffa2eb2bbf90e4fa5b5b86ec8578227c253d1aefb536de5a869a959",
+        "size": 1471
+      },
+      "TEST-dezz.status.widget.launcher.PassengerHomeOverlayTest.xml": {
+        "sha256": "082d2771ec4889eac54d04fc03208a8033d888ead4ee9c62adca66363529c528",
+        "size": 1937
+      },
+      "TEST-dezz.status.widget.launcher.PassiveMediaKeyContractTest.xml": {
+        "sha256": "813e4d38b6ccc45c041f4134f934a7bcd49fa56ac24f7d70ce51f70485a2e178",
+        "size": 947
+      },
+      "TEST-dezz.status.widget.launcher.SingleFlightRefreshTest.xml": {
+        "sha256": "78feee903fa8f719685033a9bf14bf65205c50ed93b58634081f1f06f9241d98",
+        "size": 588
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeIconResolverTest.xml": {
+        "sha256": "24c5c2e9790376506ffcdbe09b144d277231bfc3ba1f2a63f9ebe2878df2c542",
+        "size": 763
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeShortcutLiveContractTest.xml": {
+        "sha256": "92f9cd63e45b9e55513380bd25e1ef845eee8309934b54e005d2b66eb9777163",
+        "size": 1008
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeShortcutStateBindingPolicyTest.xml": {
+        "sha256": "c34e596f587ebe9bee717a0913f77da7e19154479fb137fc464ad8eaf14dba21",
+        "size": 1019
+      },
+      "TEST-dezz.status.widget.launcher.SmartHomeShortcutStatePolicyTest.xml": {
+        "sha256": "d2a3d7414d27d26f89ab6f221aa48eb9817c03bc7d14df439d391267108e556b",
+        "size": 1934
+      },
+      "TEST-dezz.status.widget.launcher.VectorIconQualityContractTest.xml": {
+        "sha256": "04e92712ff03ec2c135cf9e75923d6d79a3d1ac16d1ad8183d130475bbb823ed",
+        "size": 646
+      },
+      "TEST-dezz.status.widget.launcher.YandexBrowserRetryPolicyTest.xml": {
+        "sha256": "84c12ee90286fdff566b1ed33bc10f74f664726f035fc1706cbbe8d752781914",
+        "size": 621
+      },
+      "TEST-dezz.status.widget.launcher.YandexBrowserServiceResolverTest.xml": {
+        "sha256": "dabf1c6be7e1d86a0b134b2719ffa1bcf126e32dba395b579d38f6ed68c9b9fa",
+        "size": 817
+      },
+      "TEST-dezz.status.widget.launcher.YandexColdSessionPolicyTest.xml": {
+        "sha256": "52b8a980538a493b3a60d0c6cf281dfca54aff548d4630e96d322e4165189c07",
+        "size": 491
+      },
+      "TEST-dezz.status.widget.launcher.YandexWindowLauncherContractTest.xml": {
+        "sha256": "69f12482ea7469f86d73aa4d49dc771b476dde83623223210eb9671134d34513",
+        "size": 1008
+      },
+      "TEST-dezz.status.widget.launcher.apps.FavoriteAppConfigTest.xml": {
+        "sha256": "0f4b584e7855f9932a6c9e072b9560d9b1a5b15cb50603d779bbbc6d5bb5a950",
+        "size": 600
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateFanIndicatorPolicyTest.xml": {
+        "sha256": "abe23ba6fceef57dc8ccdd84b896ae4170b521e8cb88bbac2e6b8483ca5bf385",
+        "size": 975
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateFanScaleGeometryTest.xml": {
+        "sha256": "b578ccde1e60c2d86c67c9df520511b8ce55e418be21863aaa41de77bd8bab50",
+        "size": 640
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateLevelCycleContractTest.xml": {
+        "sha256": "cd1504912915d1f82a5ccf4a41781f7646e300b64ac704516a6cbf7f584b9551",
+        "size": 969
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimateLevelCyclePlannerTest.xml": {
+        "sha256": "9822fde61d6d8bf78c351dec15f9d4208f29eff5812413db210f5ccaf76d6e43",
+        "size": 1598
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePanelConfigTest.xml": {
+        "sha256": "3ba1bd48b6c7e5399fc36a4aab2f2b1cd8680eb060a52b2f7d4f878078f55497",
+        "size": 3114
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePanelServiceContextSafetyTest.xml": {
+        "sha256": "7c26cbfafe1af3e757317c45f0ff4132d098cdb90794d64a2cf9b5928b74e55e",
+        "size": 708
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePanelThemeIsolationTest.xml": {
+        "sha256": "2448995d7dfbbd0fa0acc96f466f02574a637c4ecd223377d0b513283a5bb60d",
+        "size": 521
+      },
+      "TEST-dezz.status.widget.launcher.climate.ClimatePowerStatePolicyTest.xml": {
+        "sha256": "9c4b36e249531b19f48893fa34d1d64cc73378b19e2cbd5432357962bd880097",
+        "size": 655
+      },
+      "TEST-dezz.status.widget.launcher.information.ConnectorValueSubscriptionHubContractTest.xml": {
+        "sha256": "15f19506312bff901101285f4b9cdf3040fee32b28e30c8afa1e2cd9f6aeb072",
+        "size": 550
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationIconPolicyTest.xml": {
+        "sha256": "a268b84195e6c4fdeb404c8fa3251b97f660d169a9ef914dc314dd9f30ea3969",
+        "size": 828
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationPanelConfigStoreTest.xml": {
+        "sha256": "801cfeb00eeb2a1cb32f88b9a7b464954523915cebe81df7d986280afeff7405",
+        "size": 1349
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationPanelLifecycleContractTest.xml": {
+        "sha256": "09cac036764cf0ded775e81078965440a59466e4a29817488209b76d03e24c41",
+        "size": 1258
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationSourcePickerPhoneCatalogContractTest.xml": {
+        "sha256": "31ca23b3357e914b72776408acd85050e25f0c0ac93348a2c7743d2c1459a3f1",
+        "size": 910
+      },
+      "TEST-dezz.status.widget.launcher.information.InformationValuePolicyTest.xml": {
+        "sha256": "a9e0c09789a8db41d900b47bf53e265f908f11c068d1cf73e6e147e370bd21d9",
+        "size": 850
+      },
+      "TEST-dezz.status.widget.launcher.information.PhoneCellularDisplayPolicyTest.xml": {
+        "sha256": "b9466151e82d53dcd1eee3c0daec6fb00d26298c40564ac3dbb3ed3b7b9452b7",
+        "size": 1136
+      },
+      "TEST-dezz.status.widget.launcher.information.PhoneInformationSourcePolicyTest.xml": {
+        "sha256": "cb34fad40d0d119d8c15c06e6e27ba583a9df39f07354a4dfdefeb943171793e",
+        "size": 2059
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaAppLauncherTest.xml": {
+        "sha256": "c98d82d365091d634ee45ca4914bf54c2287f41f26daaf48bac4f654988e717e",
+        "size": 758
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaArtworkBindingPolicyTest.xml": {
+        "sha256": "603d6c36511c9a6bdebc52886af790bade3c950b64ec9ad135b1fa8741337822",
+        "size": 1125
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaGridLayoutMathTest.xml": {
+        "sha256": "489688aead826df87c27f638ed453a59597bc93b464e5da7e54758708689c7a1",
+        "size": 912
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelConfigMigrationTest.xml": {
+        "sha256": "6c7d42ff07077c3cc3ae968ccccb20e1be79c5ab9ea0e463f403aa5450c182ca",
+        "size": 1464
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelConfigTest.xml": {
+        "sha256": "01c33a30f39181fb25e320bc81c8c3c308bd6e691a7fed623ed27a7763f926e8",
+        "size": 1799
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelInteractionContractTest.xml": {
+        "sha256": "889c61b2df57088945c6b5f1a03bbc97943243c32d9bce4422a43ee8dbdf6ddf",
+        "size": 3862
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaPanelSettingsLifecycleContractTest.xml": {
+        "sha256": "049a09651103cb729c70593212ab9d41da820a6154d293a035600edcf345efcf",
+        "size": 866
+      },
+      "TEST-dezz.status.widget.launcher.media.MediaVolumeMathTest.xml": {
+        "sha256": "4a43d042b200e352356246293f239445adad778695cf84c0f703d97760aea31b",
+        "size": 623
+      },
+      "TEST-dezz.status.widget.launcher.navigation.NavigationPanelConfigStoreTest.xml": {
+        "sha256": "1cd627d07589ca104d2b68968766128c8a6902f7e0bb7ade7450586e681819bc",
+        "size": 836
+      },
+      "TEST-dezz.status.widget.launcher.navigation.NavigationPanelConfigTest.xml": {
+        "sha256": "b3098cf780d95f0697c0d5cadae4a4e485e7a82fba947125ef4eb4932e94b1e2",
+        "size": 1116
+      },
+      "TEST-dezz.status.widget.launcher.navigation.NavigationPanelEditorContractTest.xml": {
+        "sha256": "a1fc6cd520e71d7236e5b8293fdfb38fe47448bd735c358af897b8c4b76c784d",
+        "size": 1350
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelContentEditOverlayContractTest.xml": {
+        "sha256": "8b9db0df519c07d1a791d052d778836af633e5e3bcff2215c0b859e3d1479ebe",
+        "size": 704
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelContentResizeMathTest.xml": {
+        "sha256": "9e3107b9ba1a2cd9f7247d465f77adb865999f34ab001f1e73ade71f6066309a",
+        "size": 1138
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelEditSchedulerTest.xml": {
+        "sha256": "807301d1effcc5c5e03bf11fdefdedafb05e23cdcfbd1143e942dec6fcc539c5",
+        "size": 634
+      },
+      "TEST-dezz.status.widget.launcher.panels.PanelElementConfigStoreTest.xml": {
+        "sha256": "94ed0aa20ea9c1a2b72fa9c78097157212f83f81289056006b66d57e240dc1fc",
+        "size": 660
+      },
+      "TEST-dezz.status.widget.launcher.routes.FavoriteRoutesAppearanceContractTest.xml": {
+        "sha256": "e7f8b03299f1e25f89224a054c0f31c963022f6fa54f1398f312f0c8bbc43757",
+        "size": 704
+      },
+      "TEST-dezz.status.widget.launcher.routes.FavoriteRoutesSettingsOwnershipContractTest.xml": {
+        "sha256": "48f8696895ca3109a2f3770395443cdd32c4334f1418e3ca39edd973027298f4",
+        "size": 547
+      },
+      "TEST-dezz.status.widget.launcher.routes.RouteDestinationParserTest.xml": {
+        "sha256": "d90545f191c3d0ad0444aa7b565ad7f29ab97eb56d51fd23f78cb26b5c0579f3",
+        "size": 1009
+      },
+      "TEST-dezz.status.widget.launcher.routes.YandexRouteWindowContractTest.xml": {
+        "sha256": "f71ea8a8b86e2234f19d37bea6c41ea54c48b8728b37a71c05b38b23b2318f23",
+        "size": 975
+      },
+      "TEST-dezz.status.widget.launcher.vehicle.VehicleDerivedMetricsTest.xml": {
+        "sha256": "8b0b27994e6e9dcfd89aacf806e1f0ef117f4bf64905ce9d163d69c61828495d",
+        "size": 1275
+      },
+      "TEST-dezz.status.widget.launcher.vehicle.VehicleInfoPanelConfigStoreTest.xml": {
+        "sha256": "663d50b410c4686b5ab77f39ceb0078441c50e65750f2f024ff6278b352ec4ee",
+        "size": 663
+      },
+      "TEST-dezz.status.widget.launcher.vehicle.VehicleNavigationReadPathTest.xml": {
+        "sha256": "da6ac54bd814de45c9004ed444dc383271b0a415fcc04ddb611ebcd5247dde9a",
+        "size": 674
+      },
+      "TEST-dezz.status.widget.media.ButtonRouteResultTest.xml": {
+        "sha256": "42cd80aeecb88e4c0ff34926ba4ae8959a9ce7e2a9f4c48b430dcddcc44a8053",
+        "size": 751
+      },
+      "TEST-dezz.status.widget.mqtt.MqttActionRequestTest.xml": {
+        "sha256": "75ed24884387f93374917fadf1355d8f7a318e4ff34f930b01609472a992b7a2",
+        "size": 878
+      },
+      "TEST-dezz.status.widget.mqtt.MqttClientPolicyTest.xml": {
+        "sha256": "4bf419e29b7c2d6772420544ddf83d4ae45b1c0fbb86ee770929fa2e020ffa44",
+        "size": 995
+      },
+      "TEST-dezz.status.widget.mqtt.MqttShortcutCatalogStoreTest.xml": {
+        "sha256": "7e8776dfa11ddb47d46d25404b52bc27e0831c9df71e841bf4476510c1bd4bc0",
+        "size": 797
+      },
+      "TEST-dezz.status.widget.navigation.ManeuverCardDiagnosticsTest.xml": {
+        "sha256": "e7cfee6c86e2b8e5ad8bd652ad433bbcffc7fcb1217d2430f4789e50fb52be1c",
+        "size": 2524
+      },
+      "TEST-dezz.status.widget.navigation.ManeuverCardLayoutJournalTest.xml": {
+        "sha256": "31c3b4ccd4094176a623f27edd7861d5a2cbe791a46e4961ae11497df5f3b5e2",
+        "size": 2538
+      },
+      "TEST-dezz.status.widget.navigation.ManeuverCardLayoutStateTest.xml": {
+        "sha256": "fea34183f6fae28aa23b4ef98daf3adefab7fa627e316d4d5e9f8dda014eeff4",
+        "size": 1788
+      },
+      "TEST-dezz.status.widget.navigation.MapEdgeFadePolicyTest.xml": {
+        "sha256": "036269dd330f3e7d7fce9e84008adb9980562cd5a447a6e2317da9a3d80a242b",
+        "size": 892
+      },
+      "TEST-dezz.status.widget.navigation.MapFirstFrameDetectorTest.xml": {
+        "sha256": "7fc8dd96324bc3855e33735f64ba7a6921fdaf6ff9a49ee28879e6740863e0b2",
+        "size": 955
+      },
+      "TEST-dezz.status.widget.navigation.NavigationBridgeStateStoreTest.xml": {
+        "sha256": "24e4695912613eb073335a75016e4033e6b5a55506f910ff54f7e6ee1d81269e",
+        "size": 957
+      },
+      "TEST-dezz.status.widget.navigation.NavigationHudV2ContractTest.xml": {
+        "sha256": "5aefa06efb2acc55cfe1998997f78ed5232dea55018ba554c2b678488f85ddf4",
+        "size": 5077
+      },
+      "TEST-dezz.status.widget.navigation.NavigationLayerPriorityMigrationTest.xml": {
+        "sha256": "721fb8f4820d044253bd7bdcfb55b0090e37c862093f7362d958a6e9f90d44a2",
+        "size": 846
+      },
+      "TEST-dezz.status.widget.navigation.NavigationSignAppearanceTest.xml": {
+        "sha256": "796065d11422f6e412ad39641128559de85681314ea7fc70dd68c25dbffa95d8",
+        "size": 790
+      },
+      "TEST-dezz.status.widget.navigation.StockManeuverCardStateTest.xml": {
+        "sha256": "b91686005f5bc5310db7bcf153e1d7142923769fabe992d32247754868757d2a",
+        "size": 1886
+      },
+      "TEST-dezz.status.widget.navigation.StockManeuverPackageTest.xml": {
+        "sha256": "1789fecb9c06be53971cce6dc571d98275a84f3ccde2c5280f635b6ba936ba44",
+        "size": 980
+      },
+      "TEST-dezz.status.widget.phone.AncsControllerDiagnosticsTest.xml": {
+        "sha256": "cf49db2d13fdfd38f2fd75e0f7337b9108ec9b293952db8a77275c5e6bad90af",
+        "size": 795
+      },
+      "TEST-dezz.status.widget.phone.AncsControllerWorkDiagnosticsTest.xml": {
+        "sha256": "1ce0460fc18264882276f93245ad7c5736e4024ddb734131c009abb746b377ce",
+        "size": 2369
+      },
+      "TEST-dezz.status.widget.phone.AncsProtocolTest.xml": {
+        "sha256": "8d582fc7822ae3c531a98bfb9ae4368842aecfd24bc555b92563202e36cbe865",
+        "size": 2161
+      },
+      "TEST-dezz.status.widget.phone.AncsReadinessGateV2Test.xml": {
+        "sha256": "192ab112ea61e3c8b0f385042fd919559a9af27700f22170b9adbfee9e7674c4",
+        "size": 1885
+      },
+      "TEST-dezz.status.widget.phone.AncsStartupTraceTest.xml": {
+        "sha256": "46c8dbe8f5196b5889e9b212b473f7dfd7e8c9334a4eeb2e042fe169db23deea",
+        "size": 1047
+      },
+      "TEST-dezz.status.widget.phone.Ha1215ClassicAncsRecoveryContractTest.xml": {
+        "sha256": "5d78dcd54e9354e41eb48b454209b63be9f17a06293430d6c515f6b3976da1c6",
+        "size": 978
+      },
+      "TEST-dezz.status.widget.phone.IconAlphaMaskTest.xml": {
+        "sha256": "75707094d3a777959377b605881f6c0b11c3f4b50b363a3c4850707f32bcc7b3",
+        "size": 591
+      },
+      "TEST-dezz.status.widget.phone.JournalWriteQueueTest.xml": {
+        "sha256": "7ec498d0295af9f764277e7335bc10050a0d0094456cc04df21c24ca0371c339",
+        "size": 1196
+      },
+      "TEST-dezz.status.widget.phone.LocalImageFilesTest.xml": {
+        "sha256": "fb9b7b0176c0c07ba092b5725d56816af73f61059c107d8bce56b3458bfb6dbe",
+        "size": 589
+      },
+      "TEST-dezz.status.widget.phone.LocalImagePickerTest.xml": {
+        "sha256": "47062a0042570d74b19f3a2483b82c34e19f48276dd6e41c3985d893bd4495f0",
+        "size": 707
+      },
+      "TEST-dezz.status.widget.phone.PackageReplaceBleRecoveryGateTest.xml": {
+        "sha256": "a6c3668c6a26285c764d8d89f2289e4a591c2f5ee631c564401f29650b32ca2f",
+        "size": 1311
+      },
+      "TEST-dezz.status.widget.phone.PackageReplaceEarlyStartTest.xml": {
+        "sha256": "2e06bdcfe3cde63191c0a77aa4e112354426c786ad65d4a8029591f978d566f1",
+        "size": 504
+      },
+      "TEST-dezz.status.widget.phone.PhoneAppCatalogTest.xml": {
+        "sha256": "e69ef27a968d3296d92750a5c1441393d057418aa0e4811c414f7c64294a859d",
+        "size": 1265
+      },
+      "TEST-dezz.status.widget.phone.PhoneAppIconStoreConcurrencyTest.xml": {
+        "sha256": "8eaee84c8223b7c7a75eea089fc8bdf3fc574404e407186414b25ab0007a969f",
+        "size": 2714
+      },
+      "TEST-dezz.status.widget.phone.PhoneAppIconStoreNameTest.xml": {
+        "sha256": "0551765f586cffa1d6d884cc493dcc9939564f86f4d1f6b4babdb823c28be208",
+        "size": 795
+      },
+      "TEST-dezz.status.widget.phone.PhoneBatteryLevelPolicyTest.xml": {
+        "sha256": "dfa20cff1ce918ffc70599c58c165bc0e9fe1d16a5a462934dd5bae78ce444e2",
+        "size": 1032
+      },
+      "TEST-dezz.status.widget.phone.PhoneBleRoleTest.xml": {
+        "sha256": "70643345da960a6ae82c904a9e2740d0197ec16bd9f8e408ce93da17d93a315f",
+        "size": 583
+      },
+      "TEST-dezz.status.widget.phone.PhoneBluetoothIndicatorPolicyTest.xml": {
+        "sha256": "53ca6f5f2d9769fd6b313958e94c5c1ca653323aef1800cf9284fedf9a93a502",
+        "size": 964
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectionJournalIncidentTest.xml": {
+        "sha256": "cc99e7777e47c984b6a183aff5038c838b51afeb37e0367d14e31716c1557a65",
+        "size": 2151
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectionJournalStartupTest.xml": {
+        "sha256": "e7344a407b05cdc78fa3471e5f46b0556ec5f367857c82815bb99f95c992e992",
+        "size": 526
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectorControllerContractTest.xml": {
+        "sha256": "a33cc5b2f1c03a4a53e1982490619495200c2d04a224b9b4c4e75f6c4813ab0e",
+        "size": 2272
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectorPolicyTest.xml": {
+        "sha256": "9bf8dd3258c830dbb596a7b15273062e65a584c0e46578a783774fa9278de9e7",
+        "size": 900
+      },
+      "TEST-dezz.status.widget.phone.PhoneConnectorSettingsContractTest.xml": {
+        "sha256": "659c9215bcb3dcdd35ab8302b4fde5e3c744e3cd1313493a6c836e1f437483f2",
+        "size": 1630
+      },
+      "TEST-dezz.status.widget.phone.PhoneDeliveryDiagnosticsTest.xml": {
+        "sha256": "362eed71a936d811ebe092d1800a69f4860e656b099552a6ccba3ce7942aad21",
+        "size": 943
+      },
+      "TEST-dezz.status.widget.phone.PhoneIconOverridesSelectionTest.xml": {
+        "sha256": "48872da531a2789f20d3327ee3334a7739f5b509494a3c6db6123db71e621df6",
+        "size": 962
+      },
+      "TEST-dezz.status.widget.phone.PhoneIncidentBufferTest.xml": {
+        "sha256": "52ca002ed2f05424f8786de19a83e69af301ab7e5ff5cae6d65e0ee89e7dc343",
+        "size": 1075
+      },
+      "TEST-dezz.status.widget.phone.PhoneIndicatorVisualPolicyTest.xml": {
+        "sha256": "ccf4bf5c8d16a5629bca3ef6db1a345b2ebe60062b07a137d897402d26f0a14d",
+        "size": 781
+      },
+      "TEST-dezz.status.widget.phone.PhoneJournalBackgroundContractTest.xml": {
+        "sha256": "1da0116af28d9bfb51f65937c963508c011a44c463faa255c6e3f4c73ec8c99f",
+        "size": 670
+      },
+      "TEST-dezz.status.widget.phone.PhoneJournalRecordsTest.xml": {
+        "sha256": "3cdc97f6feee2210fb2979e397670a2ad8f93aedb1441bc5c503276bd8979249",
+        "size": 1197
+      },
+      "TEST-dezz.status.widget.phone.PhoneJournalUiGateTest.xml": {
+        "sha256": "da36df696088c3c8bf55f429d5af7ebf23ce4d8524b527a8d679ad3af89707c7",
+        "size": 1231
+      },
+      "TEST-dezz.status.widget.phone.PhoneLowBatteryAlertPolicyTest.xml": {
+        "sha256": "d9c49c6639714697155e1cf8df0aa30debec819ad12499225aecb54fc6a06a45",
+        "size": 1362
+      },
+      "TEST-dezz.status.widget.phone.PhoneNetworkTypePolicyTest.xml": {
+        "sha256": "ab413df8288fe9c6944afdf77c8d999e46285f74689e9cbc6656e91878297ce4",
+        "size": 464
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationAsyncIconTest.xml": {
+        "sha256": "2dc84c6445af0e327ab593d39703f52a9da3350a443abc10136d0e9163a794b4",
+        "size": 497
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationDeferralPolicyTest.xml": {
+        "sha256": "5c6362d8fc4ac35fcbc24c3d09a3fcdee92cf0799b854b8d598031b055d71040",
+        "size": 657
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationDeferralQueueTest.xml": {
+        "sha256": "39b064be2eaabf7e85f87a6f8de69a9557d5ada1e66fc911b4d295eb58378fd3",
+        "size": 816
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationFilterTest.xml": {
+        "sha256": "dd3a0f9495ada3e50fbd91e9cc2cc46a43a1b8d1850a58070ea78e0943213f6c",
+        "size": 887
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationLayoutConfigTest.xml": {
+        "sha256": "56090790735871b44921ba534f93b680bb04ef33075fd8b533d0a112b325c107",
+        "size": 1264
+      },
+      "TEST-dezz.status.widget.phone.PhoneNotificationLowBatteryIconContractTest.xml": {
+        "sha256": "f0809960a1fdfcd465cf997275b71a12883d50fb4711d44731aec6007d22e8fe",
+        "size": 518
+      },
+      "TEST-dezz.status.widget.phone.PhoneSelectedIphoneIsolationContractTest.xml": {
+        "sha256": "24a26da1406351823887ce5e7db579e82ca73751c774dec4126093c37474e10b",
+        "size": 1004
+      },
+      "TEST-dezz.status.widget.phone.PhoneSprutPresenceExporterTest.xml": {
+        "sha256": "09d46cb0fd4587c7d13cdef1f2403b92b100458bdd7fd0343dd771e2979681ff",
+        "size": 1662
+      },
+      "TEST-dezz.status.widget.phone.PhoneStartupExportTest.xml": {
+        "sha256": "022b5c04dd637873f650ed4af6a710d196c039ac12c3bfbfbe880f55158f6aa4",
+        "size": 1638
+      },
+      "TEST-dezz.status.widget.phone.PhoneStartupHistoryTest.xml": {
+        "sha256": "ca83454d24293fb9ee5169c08ae50fad7581a59007dbf2d1f819109860bb4e30",
+        "size": 1911
+      },
+      "TEST-dezz.status.widget.phone.PhoneStartupWritePolicyTest.xml": {
+        "sha256": "0cce86117c0ea80dd5547c5e2c52c635d8722e5a1429678c9a454e0c2089de0d",
+        "size": 1283
+      },
+      "TEST-dezz.status.widget.phone.PhoneStatusBarPolicyTest.xml": {
+        "sha256": "aea2bf8f28037f89737a30b2d04e44d5918da64dea062d2cba1f287d8a5662ba",
+        "size": 2417
+      },
+      "TEST-dezz.status.widget.phone.PhoneTelemetryStoreTest.xml": {
+        "sha256": "28d87e4bcb542226385e872c9d15f2308ca7a9e7af606df6b4693cd96773b2f8",
+        "size": 764
+      },
+      "TEST-dezz.status.widget.phone.PhoneWidgetServiceIntegrationContractTest.xml": {
+        "sha256": "546e40391c002b27febcd436f258e0f45f1c99ad1139787325c8b7178631a895",
+        "size": 2172
+      },
+      "TEST-dezz.status.widget.phone.liveactivity.LiveActivityPushProtocolV1Test.xml": {
+        "sha256": "afa56fdacf6891e5cc720327c338b53f42da91a1f8cb793fc2f31d54e599ab46",
+        "size": 820
+      },
+      "TEST-dezz.status.widget.phone.transport.switching.BleRoleSwitchCoordinatorTest.xml": {
+        "sha256": "bfdda7144d336c8b1de5e753ed9a75f776bd1129eba1f94088ff7ae8dae49955",
+        "size": 5365
+      },
+      "TEST-dezz.status.widget.phone.transport.switching.BleRoleSwitchReducerTest.xml": {
+        "sha256": "a6cacc547e800bcdc6eefd58782978710ef4b5a3139cfcc092144044bcba16cb",
+        "size": 4774
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsCallbackDiagnosticsV2Test.xml": {
+        "sha256": "ca9a9186bc8fee78f1ed5edce8e17966205adc3797595e34a47dc20786329933",
+        "size": 1567
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.xml": {
+        "sha256": "8c9432d6ffb3fe219e33b9c4e0efd866d7d54bea9060041712780b216396fd13",
+        "size": 3288
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2Test.xml": {
+        "sha256": "5901700301df3ebbb8db8cd4373df71eddfb039cd1050226ca3acc1ca8a9098b",
+        "size": 2346
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsDiagnosticRateLimitV2Test.xml": {
+        "sha256": "db50afa71c691a757e9165ae90fbea3f75d35e1bcbc04ccedfb92b09de79665a",
+        "size": 845
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsRegisteredRecoveryV2Test.xml": {
+        "sha256": "5bcd8c8954aad12032117d87bf17cf40d69a991eebdc25feff00ea6a2e8def21",
+        "size": 4017
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AncsRequestDiagnosticsV2Test.xml": {
+        "sha256": "1d62d709d7b034af246eea632031860bdaaa0ecfe1bed2cece72107a189c6124",
+        "size": 1912
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidAncsIoThreadContractTest.xml": {
+        "sha256": "8be1f510c04ab1f47c773dcd00bf9cbe3c0fae2d249594e3c4db57ecc3b48267",
+        "size": 696
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidCentralRouteTest.xml": {
+        "sha256": "1fbe83c0d965119103e9e9d8c12f45e1ecad9485648a44c684d76ac64de2a08a",
+        "size": 8394
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidCentralTransportV2SourceTest.xml": {
+        "sha256": "52042235f7b41daf55ff88d364fbc60fe0557820a472f28d1226675a7c460af5",
+        "size": 3705
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidPeripheralRouteTest.xml": {
+        "sha256": "b072b0df1d0be5201f667fa0c8734f8b4307a9e51acc9ad1a916324468b42754",
+        "size": 2965
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.AndroidPeripheralTransportV2SourceTest.xml": {
+        "sha256": "748e60e714e318fb6ea6f6eefe6fcd0c9f0b595809ba73957173ed954daa7d0a",
+        "size": 2884
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.CarRemoteFrameQueueV1Test.xml": {
+        "sha256": "ee56a9c5dfebaf6229f75479ffa98e42db010013d7ef415502650a65b7ec7679",
+        "size": 662
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.ClassicAncsRecoveryPolicyTest.xml": {
+        "sha256": "ece9ef11b46e0591d37ff9238145506508c89b78893d4d35f1bf994cd4092e71",
+        "size": 1770
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.DualRouteEpochIsolationTest.xml": {
+        "sha256": "dfbbca27f513a9a6216d6340698ad909f9f915f70a94dc3cd3cf8f85a3ee2698",
+        "size": 682
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.EnrolledConnectionRecoveryV2Test.xml": {
+        "sha256": "6d45ec19d331e5d81a9d64ccc1b5fe6fb1ccab0cdf886b0bdbccd6b5a6066529",
+        "size": 2594
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.ExactCallbackAttemptFenceV2Test.xml": {
+        "sha256": "bb6f514564fb35221bcda07d242f11e8bc89aa8663f1a891bf0dd657c85ed77e",
+        "size": 675
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.GattRegistrationProbeV2Test.xml": {
+        "sha256": "53379fcb08fabec32df143aaf8483fc2758270ef714d77032028e9c7a80b93c6",
+        "size": 1000
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneBleControlProtocolV2Test.xml": {
+        "sha256": "58c60709a939286c3f509d3d110adc3a8e087a91115cd5e16c8807752f83a13b",
+        "size": 1140
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneBleIdentityRegistryV2Test.xml": {
+        "sha256": "858af097006355f8fe0b50971f068c44e213e260e8675ceb9f2507f86b424193",
+        "size": 1135
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneBleInstallationIdentityV2Test.xml": {
+        "sha256": "b8cf70ba04b8b95c5a6455036fd4a49852ef2c31f141da61a6147ba4c1a62c7f",
+        "size": 824
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneCarRemoteProtocolV1Test.xml": {
+        "sha256": "8f75f3775e7fbe2bce009372b919e429208db4991a0a2d926266d91dc3d64ff1",
+        "size": 992
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneControlBoundaryV2Test.xml": {
+        "sha256": "35b11a8d959048a2fcc9866900e59cfe7164a4975e4c98ffb6f8ea7a04a9f89f",
+        "size": 673
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneDualRuntimeControllerIntegrationContractTest.xml": {
+        "sha256": "56297d36901de1badad704e0fa4dc58306012dd50d256f9768962eb4968c728e",
+        "size": 2067
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneDualTransportRuntimeV2Test.xml": {
+        "sha256": "ae997020fe650c718dd8c8e6605925fe9d1fdc338e5925adbf596ac1e7a0d8bc",
+        "size": 6036
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneSwitchTransportV2ContractTest.xml": {
+        "sha256": "e9fc1b64dd457b072def48c230149247b294a9f7961c6716a1a5db153543517d",
+        "size": 529
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.IphoneTelemetryProtocolV2Test.xml": {
+        "sha256": "43c418dcb339b31c5f72808875c3b4351be07289ddac069cb0b667a91897dead",
+        "size": 1078
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.MonotonicSessionCursorV2Test.xml": {
+        "sha256": "18e6b056fb74dc1a95ce602ffbe0a85d24a3b67b8494dea376246563925dab7c",
+        "size": 496
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.PieReverseGattObserverV2SourceTest.xml": {
+        "sha256": "570cc7c63643774940b078f995009de7e7f2af194d4307bc7dc21257489799e9",
+        "size": 1060
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.RecoveryPresenceBudgetV2Test.xml": {
+        "sha256": "0d4a26a6b3fdc45952d59fbbb0513d0b0e5a0be94598893c055bf914202753cc",
+        "size": 836
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.SelectedBondIdentityResolverV2Test.xml": {
+        "sha256": "e6a77009488d1ae138de78865b8592722e1f07123ba40628730e6af7e794528a",
+        "size": 1506
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.xml": {
+        "sha256": "483bfda1cb54c5fb5f6e0582d3593652bfcfeafd5d9735e59fe7c7f4d7d4a8fc",
+        "size": 2669
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.xml": {
+        "sha256": "f5efd90eacefb045e701153013da635bec727d19ce19b2e3bb5511b4fb42ddab",
+        "size": 2505
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.xml": {
+        "sha256": "54e46a4687a4de9feac4efb1af8895f5c0b1da1f33ea1025e3ebc30316acd203",
+        "size": 2032
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.AndroidCentralC5PriorityTest.xml": {
+        "sha256": "28af7e3b47e4a2fe4444a5b2a5b984d19814b1a87f9cd109db359f362d9f1db6",
+        "size": 2168
+      },
+      "TEST-dezz.status.widget.phone.transport.v2.android.ProcessGattRegistrationGateV2Test.xml": {
+        "sha256": "414866c1e985d076a2bd73689fcbd03df2529ad1dcdd9e7fa6bb1ad46960920a",
+        "size": 1773
+      },
+      "TEST-dezz.status.widget.popup.PhonePopupImmediateRefreshTest.xml": {
+        "sha256": "bb8fb2f8a9cc4f8d5a08fbbc8f2d6b97e676e39604abfa0f87f871b3ab776cfe",
+        "size": 497
+      },
+      "TEST-dezz.status.widget.popup.PopupOverlayConfigTest.xml": {
+        "sha256": "5e4b15af3ad81ecb1573c3fc4bda23dd80742dcb34545a87055491b10f29d6c3",
+        "size": 881
+      },
+      "TEST-dezz.status.widget.popup.SmartHomeTileColorPolicyTest.xml": {
+        "sha256": "f76f71bac2b876324e46807d1892d1d42de91e51f973995fe5d77b2aad7fc0c9",
+        "size": 626
+      },
+      "TEST-dezz.status.widget.qnx.QnxSshProfileTest.xml": {
+        "sha256": "3b39bc7cf4e4a7319c1717a1ff5e1bcf15b4bc9c442e97866116d4679a1442b1",
+        "size": 462
+      },
+      "TEST-dezz.status.widget.qnx.QnxSshTest.xml": {
+        "sha256": "d381526b17d3f5439ea9eb5293fe8f21095356c14f962d23e65d0036351ddc68",
+        "size": 1252
+      },
+      "TEST-dezz.status.widget.scenario.IntentActionRuleStoreTest.xml": {
+        "sha256": "4c4ffdade4af22a2ea95fd79bc01df12c6a39a50f26d66422d55059ab87bd9cb",
+        "size": 1568
+      },
+      "TEST-dezz.status.widget.scenario.IntentActionRuleTest.xml": {
+        "sha256": "0394b470ce46706b2ca5425658d116b5bb5067fa61d922692ad3874289d70f32",
+        "size": 2125
+      },
+      "TEST-dezz.status.widget.scenario.IntentScenarioSafetyContractTest.xml": {
+        "sha256": "31e43fd099989ed0f334bf975ddb0ae37fcef5c090e75bf5281b608688f5d629",
+        "size": 823
+      },
+      "TEST-dezz.status.widget.scenario.LocalActionTest.xml": {
+        "sha256": "6ca48891f75db5dcf8d58751f622bdd5dab9218fc35f94edd15feb3397ab413d",
+        "size": 966
+      },
+      "TEST-dezz.status.widget.scenario.RuleSetTest.xml": {
+        "sha256": "347f2c206331cec056dd05001ad42a9c2e136745210123253854192f5b473249",
+        "size": 1607
+      },
+      "TEST-dezz.status.widget.scenario.ScenarioCrossConnectorTest.xml": {
+        "sha256": "5b24b41a72300de7d05fe955f0edaf928b3055832928edde947a32768d71d775",
+        "size": 1220
+      },
+      "TEST-dezz.status.widget.scenario.ScenarioJsonTest.xml": {
+        "sha256": "955e2af005293e13eff8d0daccae1196a2fa8627e69b7d1a7baf468c5777d147",
+        "size": 1178
+      },
+      "TEST-dezz.status.widget.scenario.ScenarioPhoneSourceContractTest.xml": {
+        "sha256": "f135412abffeaf54dbc69057160b998cc4ec02a33681eaf3cc8990143d1a4ede",
+        "size": 960
+      },
+      "TEST-dezz.status.widget.settings.AllAppsThemeRegressionTest.xml": {
+        "sha256": "e5cadf324a074bc01259c279ed15f175a70398506a54ae930ec01540eddd6c66",
+        "size": 495
+      },
+      "TEST-dezz.status.widget.settings.ApnsDraftInteractionTest.xml": {
+        "sha256": "79caf2f1106af8fbace4dc13b61043591cf09050d9aaaa1a74cec1967d5316ed",
+        "size": 499
+      },
+      "TEST-dezz.status.widget.settings.AppleColorPickerIntegrationContractTest.xml": {
+        "sha256": "0e473aee8565bf38113fedfdbee520403a14c39364bf472a3e0226d3e203b8cd",
+        "size": 1150
+      },
+      "TEST-dezz.status.widget.settings.ButtonSettingsDraftTest.xml": {
+        "sha256": "6946476d48d0409fe008e191080be90c94d46b6b3b774e2d70393a9e8e7af48d",
+        "size": 660
+      },
+      "TEST-dezz.status.widget.settings.ConnectionDraftInteractionTest.xml": {
+        "sha256": "e7f833c3989045463b17524fd447dffcfdcf4cb9c67ce45d868d0823a3eca90d",
+        "size": 1015
+      },
+      "TEST-dezz.status.widget.settings.InformationStatusDialogContractTest.xml": {
+        "sha256": "72fd53ed318f9a9d3d903185a7909a4de04669db1ff299ae9199088653caff2f",
+        "size": 646
+      },
+      "TEST-dezz.status.widget.settings.LauncherShortcutSettingsGridContractTest.xml": {
+        "sha256": "2baa278411d15fc4ab9bddfbc57432bdf8bf283321eb8eb8128a24d62a383817",
+        "size": 1301
+      },
+      "TEST-dezz.status.widget.settings.MediaExtraActionsTest.xml": {
+        "sha256": "7cf0869ac8714fd92fe55dc1476b25ca4401a8aba8c70da9e152c7b91603daa4",
+        "size": 474
+      },
+      "TEST-dezz.status.widget.settings.NavigatorWindowEditorInteractionTest.xml": {
+        "sha256": "33ae9518b1de92910cdf2c1851a651f4942285630f27e452e6bb34e44e215db3",
+        "size": 1000
+      },
+      "TEST-dezz.status.widget.settings.PresetMergeContractTest.xml": {
+        "sha256": "c20c4b6aeb07b58b3b23f0d4a84ceae68b50c12ff09e238648bdab21a9042579",
+        "size": 477
+      },
+      "TEST-dezz.status.widget.settings.SettingsApplyJournalTest.xml": {
+        "sha256": "27ee3ea25e11883b3aec648dff9b7d7f9762423b602191c549901fd9346020e9",
+        "size": 1240
+      },
+      "TEST-dezz.status.widget.settings.SettingsBackNavigationContractTest.xml": {
+        "sha256": "944e5e41b8a3091f4b35ab73ec44ce267a776afbcb830bb4299eaeab19bdeb51",
+        "size": 2066
+      },
+      "TEST-dezz.status.widget.settings.SettingsColorValueTest.xml": {
+        "sha256": "68ea7d91e29826d28bf875a796f7599fee68bfb8f6833cf86f220149a6b3644e",
+        "size": 990
+      },
+      "TEST-dezz.status.widget.settings.SettingsDestinationCatalogTest.xml": {
+        "sha256": "0f94e21114ec476419b4a444dc065c850bb91319f1d49bc58502e813694ec1b2",
+        "size": 1218
+      },
+      "TEST-dezz.status.widget.settings.SettingsDraftTest.xml": {
+        "sha256": "172aa954d5b8d134086fe7ab3fd770318e22b9488f5dd4acc0e76153a443e8e6",
+        "size": 1022
+      },
+      "TEST-dezz.status.widget.settings.SettingsEditorInteractionTest.xml": {
+        "sha256": "f493ef2f8b68ea233524c015d5c4751a246efa4b4189293d9da9dd3130017383",
+        "size": 1027
+      },
+      "TEST-dezz.status.widget.settings.SettingsHubLayoutRegressionTest.xml": {
+        "sha256": "152af8071ee3969cfc7a71f27fa50ededb582561d67c0d6568d76170572290b2",
+        "size": 712
+      },
+      "TEST-dezz.status.widget.settings.SettingsHubRuntimeContractTest.xml": {
+        "sha256": "17974f7e3177b30422b28327e7468631cffb709f4acebd9ac8723100fbbabfd7",
+        "size": 789
+      },
+      "TEST-dezz.status.widget.settings.SettingsHudInteractionTest.xml": {
+        "sha256": "ca9d6bbc0c6a8415669b3a78fe47491ed375993b83f0076062095c41913bfca1",
+        "size": 689
+      },
+      "TEST-dezz.status.widget.settings.SettingsResourceDraftTest.xml": {
+        "sha256": "7fbeef80cd5c5047b2a3cecf3dbda029cb23962fd5dd681e716221b0e2fc112b",
+        "size": 640
+      },
+      "TEST-dezz.status.widget.settings.SettingsResponsiveLayoutPolicyTest.xml": {
+        "sha256": "d48d5a1b5e2d190b0484f91fef2abbd21a9471d094400e8c9be73c1a50ed2d6d",
+        "size": 1118
+      },
+      "TEST-dezz.status.widget.settings.SettingsScreensInteractionTest.xml": {
+        "sha256": "08bfd05cb78f203f7bf8d5d2e796956c9102675518da0766a4fe5db1f21d5ece",
+        "size": 27102
+      },
+      "TEST-dezz.status.widget.settings.SettingsSessionInteractionTest.xml": {
+        "sha256": "c212716f735d36628195bdda0b5ee798344d5208a5b72b0289775e26aa5c97d6",
+        "size": 1328
+      },
+      "TEST-dezz.status.widget.settings.SettingsSwitchVisibilityContractTest.xml": {
+        "sha256": "ad4cad1b60df07a46dab90964374331b83d69a4bfe1e7c1f679e3e82d9957a3a",
+        "size": 523
+      },
+      "TEST-dezz.status.widget.shade.SystemShadeConfigTest.xml": {
+        "sha256": "da46d472b9ac218d999a58f8f72540e7a29848ec460f532329f5ec78150e3aac",
+        "size": 887
+      },
+      "TEST-dezz.status.widget.shell.AdbEndpointMigrationTest.xml": {
+        "sha256": "fba5433ebf7a96bfabb359b60f966c33a98c54b06ee30249eaa4abef3abb8ee1",
+        "size": 473
+      },
+      "TEST-dezz.status.widget.shell.AdbEvidenceAccessTest.xml": {
+        "sha256": "ff820c0eaa5e1a844b08d86b65c58a47ffc160f712d17b3cea900418a7848bd5",
+        "size": 630
+      },
+      "TEST-dezz.status.widget.shell.AdbOperationDeadlineTest.xml": {
+        "sha256": "3de2703bead7d0dd39b9eb90d81fe267953761fe1690ed26400bf9f993dc7d27",
+        "size": 618
+      },
+      "TEST-dezz.status.widget.shell.AdbShellCommandTest.xml": {
+        "sha256": "3aaebfa4a15e50602cc5db46a9d88bb7572b073f1bff9dd1d33efe1ade27e784",
+        "size": 1008
+      },
+      "TEST-dezz.status.widget.shell.LocalAdbEndpointTest.xml": {
+        "sha256": "3912302084fa7a16ae77384191bc368a1d8bd1eeaa5d9bf43c979d37f5e0c4a9",
+        "size": 1177
+      },
+      "TEST-dezz.status.widget.sprut.SprutActionTargetResolverTest.xml": {
+        "sha256": "632fd8adf0208738af5ee9172c0e88879ce28d78b43bf5dcab0d196f25c5aaa5",
+        "size": 1539
+      },
+      "TEST-dezz.status.widget.sprut.SprutActionValueTest.xml": {
+        "sha256": "423f03767ad4f7daae9c0f2136f624e93e760e8c69c95b02a6b27fc3d61993f5",
+        "size": 1661
+      },
+      "TEST-dezz.status.widget.sprut.SprutActionabilityTest.xml": {
+        "sha256": "232d85cc8dbfc45a9d4e6e2740e353b023fbc995c801e84a8c3818f2e1042b4c",
+        "size": 631
+      },
+      "TEST-dezz.status.widget.sprut.SprutAuthAttemptTest.xml": {
+        "sha256": "6f0b7383a17a47dd67afe11bd2e52d8b4dcf62f8f5c1772f7d7cd8d27c85e138",
+        "size": 1462
+      },
+      "TEST-dezz.status.widget.sprut.SprutAuthWorkTest.xml": {
+        "sha256": "d0770381be98589306f3c30d8d979e7fde821f96b33cea332137edb101eba2ab",
+        "size": 1785
+      },
+      "TEST-dezz.status.widget.sprut.SprutAuthenticationSocketTest.xml": {
+        "sha256": "3ac2d471e39ad99f364e043bf656b7622d68d1413136fef4eb204a46bf42dcee",
+        "size": 1614
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogControllerPersistenceTest.xml": {
+        "sha256": "6e761252ec859ea2cdae821e6d5dc4f9f95fe2bfe41613886189c63ce4c9f650",
+        "size": 860
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogExpansionTest.xml": {
+        "sha256": "d4ccca23f011bfa2f4ffe17d781b737ad4d235cf204d42bf993907549b09ec80",
+        "size": 1235
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogIndexTest.xml": {
+        "sha256": "dc1a99402f79a83d9537ccb255ab31510eab57109db6176f2757a0f9d227e88f",
+        "size": 1055
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogPersistenceTest.xml": {
+        "sha256": "2f66fd83d5f888314868ba1774697c666307448705585b0e3bb269bae2a8ea24",
+        "size": 1700
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogReadTest.xml": {
+        "sha256": "385fec2f73e067c8aeeb60a11c81bc34c343bc30b0097f9b9db6d66620dc5e7c",
+        "size": 869
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogSnapshotTest.xml": {
+        "sha256": "27d33415f29c188fa1b53a6e868d2898989e16a70c48ec6afba41551ca393ffa",
+        "size": 482
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogSocketTest.xml": {
+        "sha256": "8dd945560363c1b89d0dacbfc7bb424e89921c63632ba8e853bfb37f988114d4",
+        "size": 637
+      },
+      "TEST-dezz.status.widget.sprut.SprutCatalogStoreTest.xml": {
+        "sha256": "c41c88cd414377352723af06ea235ecbb2d58d1501735db14718eb1f17fca0ca",
+        "size": 1065
+      },
+      "TEST-dezz.status.widget.sprut.SprutChallengeCompatibilityTest.xml": {
+        "sha256": "7f1e6412d2b34834f928a53c9c24ef7e26ebcf199bf01c0e0e755b4ccdc0ce20",
+        "size": 1122
+      },
+      "TEST-dezz.status.widget.sprut.SprutCloudChallengeTest.xml": {
+        "sha256": "a14574ec3a5b24f35330ab08e59a3134ca8e80c33f442fdde81fde356c622ab9",
+        "size": 2089
+      },
+      "TEST-dezz.status.widget.sprut.SprutConnectionRegressionContractTest.xml": {
+        "sha256": "8ea569db6e82625a678845a5d7faed077b6409cf3fc0a047e9fd6980129abd0a",
+        "size": 1326
+      },
+      "TEST-dezz.status.widget.sprut.SprutDiagnosticOwnershipTest.xml": {
+        "sha256": "a6c4f7d835a7b4da8ee2a71315cdb144a7f97bc34c4053f363a00f78050be7bf",
+        "size": 2941
+      },
+      "TEST-dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.xml": {
+        "sha256": "190433a423318281bd08ec4473430f82e74cb1fceebccb449410d8ef9d4be040",
+        "size": 3028
+      },
+      "TEST-dezz.status.widget.sprut.SprutDnsRecoverySocketTest.xml": {
+        "sha256": "47b49082e6bf4cbd3caf9f2e1df302a235d551eb910e7a4b8663bd745c356112",
+        "size": 818
+      },
+      "TEST-dezz.status.widget.sprut.SprutDnsRecoveryTest.xml": {
+        "sha256": "1923f80ec9ad7f1dc6c8f2874ea3dbace61bcbd0641db73774c9d75304d1f3eb",
+        "size": 2342
+      },
+      "TEST-dezz.status.widget.sprut.SprutEarlyTransportJournalTest.xml": {
+        "sha256": "4d54deb9b7046e468384c82235f2ff231b8f6a13c8f70078c2d73755c7e796ae",
+        "size": 1680
+      },
+      "TEST-dezz.status.widget.sprut.SprutHubRpcClientTest.xml": {
+        "sha256": "28da065d7b231d8a540f7b648d8aecd592dd3c5202407fb738294d807e52bc91",
+        "size": 1701
+      },
+      "TEST-dezz.status.widget.sprut.SprutHubSelectionTest.xml": {
+        "sha256": "27c59134cda2e27e7779d579c0d8ee70973f5393a3a3720ad6adb02e932b4a48",
+        "size": 1786
+      },
+      "TEST-dezz.status.widget.sprut.SprutNetworkDiagnosticsTest.xml": {
+        "sha256": "f80fd5118f290f52e33291aa72c8e5ad1f0a0c8526c42204ebd79fc90fc40f67",
+        "size": 1253
+      },
+      "TEST-dezz.status.widget.sprut.SprutNetworkObservationTest.xml": {
+        "sha256": "027b47f5f18dfc53924c6f3a101d76ea8bbce96cb0b6d4589cfb1cbf429cf3aa",
+        "size": 1539
+      },
+      "TEST-dezz.status.widget.sprut.SprutPathTest.xml": {
+        "sha256": "9ee892647ce60fc22386cdc07608d99c06e91218ad7239b4ab751b0fe511c257",
+        "size": 547
+      },
+      "TEST-dezz.status.widget.sprut.SprutPhaseTraceTest.xml": {
+        "sha256": "0bef43f419fcd8a3662424ec242043168338cd981001bbd57c3d174fca6feddf",
+        "size": 905
+      },
+      "TEST-dezz.status.widget.sprut.SprutPopupPresetEngineTest.xml": {
+        "sha256": "852977f9b39dd3bf029f9d9aea8f71427290898f28326a91ece68884966fb35a",
+        "size": 1767
+      },
+      "TEST-dezz.status.widget.sprut.SprutProofGuardTest.xml": {
+        "sha256": "b829959fbe7bd33faca15b64bd8a743557e2ec877ab6cb3806c2801ccbf35ed9",
+        "size": 782
+      },
+      "TEST-dezz.status.widget.sprut.SprutProtocolAdapterTest.xml": {
+        "sha256": "0453011b34ca015284a2df50c2f4fd7d090842cd4c5062ceab1b6c889d0f7d08",
+        "size": 1907
+      },
+      "TEST-dezz.status.widget.sprut.SprutReconnectGateTest.xml": {
+        "sha256": "b190a6203a454d9a8b9f486bd0401c31fd2fe87477770245b102d4e79c9e944d",
+        "size": 621
+      },
+      "TEST-dezz.status.widget.sprut.SprutStartupTraceTest.xml": {
+        "sha256": "42725ee653dfd1b5c12c4e778e1e9293c0125d740ce3ea6512eed512c09ba226",
+        "size": 905
+      },
+      "TEST-dezz.status.widget.sprut.SprutTransportSocketTest.xml": {
+        "sha256": "75718a6b15b9a54d2f028de7f3dde414d3d82f2f1cbc6532b08653bac0e1b82e",
+        "size": 631
+      },
+      "TEST-dezz.status.widget.sprut.SprutTransportTraceTest.xml": {
+        "sha256": "6280b628961fcf88e68708fde0e1c51a4123304b16e0ce31a0a15a2c47fb560c",
+        "size": 1949
+      },
+      "TEST-dezz.status.widget.sprut.SprutValueMapperTest.xml": {
+        "sha256": "bcfa5562e2b79f7b5eab8d6e1ac6c35cd6ccaf910cb9acf28b848a260060ebd9",
+        "size": 716
+      },
+      "TEST-dezz.status.widget.systemui.SystemStatusBarContentStateTest.xml": {
+        "sha256": "c65a9fed7b49fd48444528a1c72af610380776e3c6eea34f281ceb1a239e79b5",
+        "size": 671
+      },
+      "TEST-dezz.status.widget.update.MultiAppUpdaterTest.xml": {
+        "sha256": "71268998bc43bdf7a126a47825b15263d9a6a7946c93bd466cf6684f2841bfdd",
+        "size": 1553
+      },
+      "TEST-dezz.status.widget.update.NatroSelfUpdateIntentTest.xml": {
+        "sha256": "4ff00da36ae555729ed8f3f392cc91ed4adaed4ee189a76e323b0ba66039eba5",
+        "size": 782
+      },
+      "TEST-dezz.status.widget.update.NatroSignerPolicyTest.xml": {
+        "sha256": "fc37b436d372d6fd6f29c076317cb5d52733b136f3db9423228234205391655f",
+        "size": 1533
+      },
+      "TEST-dezz.status.widget.update.NatroUpdaterAndroid9Test.xml": {
+        "sha256": "c33d3c16a1daa1067f1980cedf090f3ea0c831d2ec357b29bcf0e49a626bfdca",
+        "size": 1202
+      },
+      "TEST-dezz.status.widget.update.UpdateActivityFlowTest.xml": {
+        "sha256": "a939d754d94964f635f9cd81078f05e9b2fa387fa22c65be1e946c2fd35b27c2",
+        "size": 1132
+      },
+      "TEST-ru.natro.music.BootstrapProviderTest.xml": {
+        "sha256": "3c7b8e45a3b8c5889dcdadb0bae86a38bd4815b5eda25b5cc89d65993fbdd70e",
+        "size": 1236
+      },
+      "TEST-ru.natro.music.NativeMusicSessionTest.xml": {
+        "sha256": "73d0410b2ab5e4f945b49b6bff95882ac6ebeedd7d1aebfd8b9bc1483d63580d",
+        "size": 1046
+      },
+      "TEST-ru.natro.music.NativeWaveDiagnosticsTest.xml": {
+        "sha256": "67866cfcbb00d8d0b6f3a45ffc5b7a0a20d478b3e51e888e738038c9b6b9a331",
+        "size": 1294
+      },
+      "TEST-ru.natro.navigation.CombinedLaneArtworkTest.xml": {
+        "sha256": "b874ee27206b0113eebe079125c110a3b017be67c8603892d5e655feb68b78f2",
+        "size": 1071
+      },
+      "TEST-ru.natro.navigation.NavigatorAliceReceiverTest.xml": {
+        "sha256": "0e5adf004fa039357df9ba61770af84357470902301b0b77d24dc1605b96cb33",
+        "size": 1333
+      },
+      "TEST-ru.natro.navigation.NavigatorAliceSessionTest.xml": {
+        "sha256": "dc614d8eca29c6dc12885a55a4b2861fd69a9a138312770a664166f70d2849ea",
+        "size": 709
+      },
+      "TEST-ru.natro.navigation.NavigatorDiagnosticComponentFactoryTest.xml": {
+        "sha256": "e8d74ba36cb8707bb6279ce4568940cec053484cbe3384127063a5e4aaf1ea89",
+        "size": 830
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupClockTest.xml": {
+        "sha256": "15488e8f5cc966a4265597a9e881c86dfb23b8789b6811e1cf3a6e9a5756f3b1",
+        "size": 1091
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupHooksTest.xml": {
+        "sha256": "8495358e5cf7f1b43a82cf7f2f4fa34f372755c93fc383221f23634440ad45af",
+        "size": 665
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupMilestoneBudgetTest.xml": {
+        "sha256": "4b3c7ea00e65ed3f92341cf4bddfb60d1d83ca227b2b7ced16c14eaa10b65797",
+        "size": 1188
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupSpansTest.xml": {
+        "sha256": "6fd3191a58d97b93e69f74413c7bf639e1a19036e17e4f06745c7251383435f8",
+        "size": 1553
+      },
+      "TEST-ru.natro.navigation.NavigatorStartupTraceTest.xml": {
+        "sha256": "21f19539f9820ab9426445e2999c48c81503af254dd8e22dc606131dbbe74827",
+        "size": 1202
+      }
+    },
+    "verified_case_ids": [
+      "dezz.status.widget.phone.PhoneConnectorControllerContractTest.missingAgMethodStopsOnlySignalBackfill",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.repeatedTimeoutScanEndsAtOriginalDeadlineWithoutShorteningFreshConnect",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.lateScanAndReceiptCannotArmNewWindow",
+      "dezz.status.widget.phone.transport.v2.EnrolledConnectionRecoveryV2Test.repeatedTimeoutsRequireFailedControlAndOrdinaryFollowUpForSameBinding",
+      "dezz.status.widget.phone.transport.v2.EnrolledConnectionRecoveryV2Test.noConfirmedSingleCallTimeoutOrInterruptedSeriesKeepsOrdinaryRetry",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.newOwnerOrReassertDuringReadFencesPostCallbackPackets",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.invalidationDuringDumpDropsResultAndNoOtherStatusHasPostWindow",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.delayedCancellationTracesEveryStepAcross133WithoutAttributingCause",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.followOnlyAnAlreadyAcceptedRequestAndStopAtFiveHundredMillis",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.newCreateOrForeignPeerCannotCompleteTheEarlierAttempt",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.duplicateTerminalOrWrongCancelAckCannotReportCancellation",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.isolateSingleClientAmongSixWithoutAssigningTheGlobalTimer",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.duplicateOrConflictingRegistrationCannotBorrowAnotherClientsReason",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.dumpCountsOnlyNearDisconnectsAndDoesNotResolveDuplicates",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.delayedDefaultChangeDuringStartupNeedsNoConnectivityCallback",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.unchangedNetworkStartupWatchIsFiniteAndLeavesResolverAuthority",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.pendingDnsRetryRequiresRealImprovementEvenWithDuplicateHints",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.actualWifiReturnAdvancesFailedEthernetExactlyOnce",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.pausedFailedDnsRetryCannotRestartEvenOnReadyRoute",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.failedValidatedEthernetDoesNotBecomeReadyFromItsOwnRepeatedHint",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.completedOldAnswerCannotCrossNetworkBeforeDeferredCheck",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.sameNetworkChangedServersCanRescueButReorderingCannot",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.missingWatchSchedulerDoesNotBreakSuccessfulResolution",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.validatedEthernetToWifiRequiresNewNativeCommit",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.sameRouteCanRegainValidationOrRemainUnavailable",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.noReaderNoNetworkAndRepeatedOfflineCannotRunForever",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.lateNetworkResponsesCannotMoveAnotherEpisode",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.staleFutureAndMissingSequencesCannotProveReturn",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.differentProcessUnknownModeAndClockConflictAreNotSuccess",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.nativeRetryFailureWithoutObservedOfflineRetainsItsRealTrigger",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.replacementSilenceKeepsLate388SuccessOnSameWrapper",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.queuedReceiptAndMissingRegistrationKeepTheOriginalWindow",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.silentAndDescriptorNeverConsumeConnectionBudget",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.descriptorStatusIsNotConnectionEvidence",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.silentCheckExcludesFutureCompletionAndUnrelatedClients",
+      "dezz.status.widget.phone.transport.v2.android.AndroidCentralC5PriorityTest.invalidParameterAfterRemovalPreservesOwnerAndDeliversNextNotification",
+      "dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2Test.invalidParameterCancelsOnlyItsOwnDeadlineAndStartsNextRequest",
+      "dezz.status.widget.shell.LocalAdbEndpointTest.lastSuccessfulLocalInterfaceTakesPriorityOverSavedLoopback",
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest.restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.actualAdbFramesGiveOnlyAllowlistedMetadata",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.invalidationPreventsNextCommandAndDiscardsOldEvidence",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.cancelSequenceRequiresAllFiveEventsAndReturnsOnlyWhitelistedFields",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.nearRowsFromBeforeThisWrapperAreNeverBorrowed"
+    ],
+    "critical_class_case_counts": {
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest": 88,
+      "dezz.status.widget.update.NatroSelfUpdateIntentTest": 3,
+      "dezz.status.widget.update.UpdateActivityFlowTest": 4,
+      "dezz.status.widget.update.NatroUpdaterAndroid9Test": 6
+    },
+    "required_migration_case": "restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+    "migration_cases": [
+      {
+        "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+        "name": "restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+        "passed": true
+      }
+    ]
+  },
+  "retained_android": {
+    "suite_count": 550,
+    "suite_attributes": {
+      "tests": 3035,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "testcase_nodes": {
+      "tests": 3035,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "unique_case_identities": 3035,
+    "duplicate_case_identities": [],
+    "per_suite_mismatches": [],
+    "suite_seconds_sum": 81.765,
+    "verified_case_ids": [
+      "dezz.status.widget.phone.PhoneConnectorControllerContractTest.missingAgMethodStopsOnlySignalBackfill",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.repeatedTimeoutScanEndsAtOriginalDeadlineWithoutShorteningFreshConnect",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.lateScanAndReceiptCannotArmNewWindow",
+      "dezz.status.widget.phone.transport.v2.EnrolledConnectionRecoveryV2Test.repeatedTimeoutsRequireFailedControlAndOrdinaryFollowUpForSameBinding",
+      "dezz.status.widget.phone.transport.v2.EnrolledConnectionRecoveryV2Test.noConfirmedSingleCallTimeoutOrInterruptedSeriesKeepsOrdinaryRetry",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.newOwnerOrReassertDuringReadFencesPostCallbackPackets",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.invalidationDuringDumpDropsResultAndNoOtherStatusHasPostWindow",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.delayedCancellationTracesEveryStepAcross133WithoutAttributingCause",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.followOnlyAnAlreadyAcceptedRequestAndStopAtFiveHundredMillis",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.newCreateOrForeignPeerCannotCompleteTheEarlierAttempt",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.duplicateTerminalOrWrongCancelAckCannotReportCancellation",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.isolateSingleClientAmongSixWithoutAssigningTheGlobalTimer",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.duplicateOrConflictingRegistrationCannotBorrowAnotherClientsReason",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.dumpCountsOnlyNearDisconnectsAndDoesNotResolveDuplicates",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.delayedDefaultChangeDuringStartupNeedsNoConnectivityCallback",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.unchangedNetworkStartupWatchIsFiniteAndLeavesResolverAuthority",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.pendingDnsRetryRequiresRealImprovementEvenWithDuplicateHints",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.actualWifiReturnAdvancesFailedEthernetExactlyOnce",
+      "dezz.status.widget.sprut.SprutDnsRecoveryControllerTest.pausedFailedDnsRetryCannotRestartEvenOnReadyRoute",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.failedValidatedEthernetDoesNotBecomeReadyFromItsOwnRepeatedHint",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.completedOldAnswerCannotCrossNetworkBeforeDeferredCheck",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.sameNetworkChangedServersCanRescueButReorderingCannot",
+      "dezz.status.widget.sprut.SprutDnsRecoveryTest.missingWatchSchedulerDoesNotBreakSuccessfulResolution",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.validatedEthernetToWifiRequiresNewNativeCommit",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.sameRouteCanRegainValidationOrRemainUnavailable",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.noReaderNoNetworkAndRepeatedOfflineCannotRunForever",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.lateNetworkResponsesCannotMoveAnotherEpisode",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.staleFutureAndMissingSequencesCannotProveReturn",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.differentProcessUnknownModeAndClockConflictAreNotSuccess",
+      "dezz.status.widget.diagnostics.MusicWaveRecoveryTest.nativeRetryFailureWithoutObservedOfflineRetainsItsRealTrigger",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.replacementSilenceKeepsLate388SuccessOnSameWrapper",
+      "dezz.status.widget.phone.transport.v2.AncsConnectionAttemptV2Test.queuedReceiptAndMissingRegistrationKeepTheOriginalWindow",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.silentAndDescriptorNeverConsumeConnectionBudget",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.descriptorStatusIsNotConnectionEvidence",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.silentCheckExcludesFutureCompletionAndUnrelatedClients",
+      "dezz.status.widget.phone.transport.v2.android.AndroidCentralC5PriorityTest.invalidParameterAfterRemovalPreservesOwnerAndDeliversNextNotification",
+      "dezz.status.widget.phone.transport.v2.AncsConsumerCoreV2Test.invalidParameterCancelsOnlyItsOwnDeadlineAndStartsNextRequest",
+      "dezz.status.widget.shell.LocalAdbEndpointTest.lastSuccessfulLocalInterfaceTakesPriorityOverSavedLoopback",
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest.restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.actualAdbFramesGiveOnlyAllowlistedMetadata",
+      "dezz.status.widget.phone.transport.v2.android.AncsBluetoothCaptureV2Test.invalidationPreventsNextCommandAndDiscardsOldEvidence",
+      "dezz.status.widget.phone.transport.v2.android.AncsHciSummaryV2Test.cancelSequenceRequiresAllFiveEventsAndReturnsOnlyWhitelistedFields",
+      "dezz.status.widget.phone.transport.v2.android.AncsStackEvidenceV2Test.nearRowsFromBeforeThisWrapperAreNeverBorrowed"
+    ],
+    "critical_class_case_counts": {
+      "dezz.status.widget.backup.BackupDefaultsMigrationTest": 88,
+      "dezz.status.widget.update.NatroSelfUpdateIntentTest": 3,
+      "dezz.status.widget.update.UpdateActivityFlowTest": 4,
+      "dezz.status.widget.update.NatroUpdaterAndroid9Test": 6
+    },
+    "required_migration_case": "restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+    "migration_cases": [
+      {
+        "class": "dezz.status.widget.backup.BackupDefaultsMigrationTest",
+        "name": "restores390AndOlderDefaultsOn391WithoutMutatingRejectedSnapshots",
+        "passed": true
+      }
+    ]
+  },
+  "copies_byte_identical": true,
+  "python": {
+    "sourceCommit": "6a768da31ab77921e17f7a134fe71e82c0cc384c",
+    "sourceTree": "992a18f6020d1eb97f31078ddf7712f2446943ac",
+    "orchestratorCommit": "6025d9c5f5fc311e3b2d700037f63d98c394fc55",
+    "ciRunId": "49333175369",
+    "tests": 689,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passedTestIds": [
+      "test_298_stability_replay.StabilityReplay.test_branch_distance_bends_short_branch_rejoin_and_common_prefix",
+      "test_298_stability_replay.StabilityReplay.test_route_worker_and_hidden_markers",
+      "test_298_stability_replay.StabilityReplay.test_slow_watchdog_coalesces_and_cancel_wins",
+      "test_298_stability_replay.StabilityReplay.test_timeline_partial_metadata_and_boot_session",
+      "test_311_recovery.RecoveryReplay.test_gatt_disconnect_callback_loss_preserves_exact_owner_and_settle",
+      "test_311_recovery.RecoveryReplay.test_navigator_retries_only_fresh_absence_without_prior_surface",
+      "test_311_recovery.RecoveryReplay.test_tsr_late_readback_drift_rate_limit_disable_and_death",
+      "test_312_hud_dim.HudDimRegressionTest.test_block_is_exact_without_notrunc_and_failures_preserve_input",
+      "test_312_hud_dim.HudDimRegressionTest.test_failed_command_report_is_saved_before_failure_is_presented",
+      "test_312_hud_dim.HudDimRegressionTest.test_shared_dim_owner_survives_reads_failures_and_concurrency",
+      "test_action_recorder_async.ActionRecorderAsyncTest.test_complete_streamed_json_and_txt_snapshot",
+      "test_action_recorder_async.ActionRecorderAsyncTest.test_nonblocking_input_and_session_fence",
+      "test_adb_service_replay.AdbServiceReplay.test_discovery_stops_with_screen_and_never_scans_stale_hosts",
+      "test_adb_service_replay.AdbServiceReplay.test_root_single_request_and_200_shutdown_races",
+      "test_adb_service_replay.AdbServiceReplay.test_service_journal_restore_and_pin",
+      "test_alternative_callout_placement.AlternativeCalloutPlacementTest.test_shared_tip_is_not_body_overlap_and_viewport_is_still_enforced",
+      "test_alternative_placement_lifecycle.AlternativePlacementLifecycleTest.test_changedActiveRouteImmediatelyWithdraws",
+      "test_alternative_placement_lifecycle.AlternativePlacementLifecycleTest.test_disablingImmediatelyWithdraws",
+      "test_alternative_placement_lifecycle.AlternativePlacementLifecycleTest.test_missingRouteAndClearDataImmediatelyWithdraw",
+      "test_alternative_placement_lifecycle.AlternativePlacementLifecycleTest.test_rejectedOldEpochCannotWithdrawCurrentRoute",
+      "test_alternative_placement_lifecycle.AlternativePlacementLifecycleTest.test_routeEpochImmediatelyWithdraws",
+      "test_alternative_placement_lifecycle.AlternativePlacementLifecycleTest.test_sameCurrentRouteDefersWithoutBlanking",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_389_repeated_timeouts_wait_for_enrolled_presence",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_actual_call_boundaries_in_phone_channel_without_lifecycle_sink",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_actual_deadline_and_bounded_undispatched_acquisition",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_cancelled_waiter_rejects_already_posted_acquire",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_confirmed_replacement_388_timings_and_early_presence",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_diagnostic_exception_cannot_change_actual_connect_outcome",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_duplicate_133_old_receipt_and_single_retry_retirement",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_early_registered_scan_same_timer_retry_and_optional_failure",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_early_registered_scan_success_shutdown_and_stale_fences",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_early_replacement_preserves_133_retry_and_radio_fences",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_fresh_presence_positive_registration_and_fallback",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_does_not_renew_two_completed_retry_windows",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_during_second_retry_preserves_actual_deadline",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_during_second_retry_still_accepts_success",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_rejected_and_throwing_retry_preserve_single_owner",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_late_133_retry_ignores_stale_receipt_and_accepts_success",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_no_early_reassert_after_receipt_or_without_registration_proof",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_pending_hint_and_actual_retry_clock",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_requires_fresh_connectable_exact_bond",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_persistent_133_scanner_failure_retains_bounded_fallback",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_queued_and_expired_attempts",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_queued_rejection_rechecks_owner_token_and_progress",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_reassert_call_rejection_and_exception",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_rejected_early_replacement_wake_preserves_initial_call",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_rejected_registered_retry_keeps_three_attempt_budget",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_rejected_unproven_retry_cannot_shorten_owner_protection",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_133_presence_wait_survives_epoch_and_falls_back",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_timeout_scan_fallback_and_radio_fences",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_timeout_scan_keeps_late_and_presence_driven_success",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_replacement_scan_has_eight_second_fallback_and_accepts_early_advertisement",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_scheduled_retry_is_not_credited_as_already_issued",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_single_call_probe_after_two_slow_133s",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_single_call_probe_preserves_fast_retry_and_boundaries",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_success_stale_wrapper_and_radio_reset",
+      "test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_unknown_registration_sentinel_does_not_invent_actual_retries",
+      "test_ancs_c5_priority.AncsC5PriorityReplay.test_close_freeze_not_ready_and_replaced_owner_reject_late_retry",
+      "test_ancs_c5_priority.AncsC5PriorityReplay.test_deferred_control_point_keeps_priority",
+      "test_ancs_c5_priority.AncsC5PriorityReplay.test_delayed_data_source_keeps_priority_then_allows_c5",
+      "test_ancs_c5_priority.AncsC5PriorityReplay.test_role_control_retry_keeps_priority",
+      "test_ancs_connection_cache.AncsConnectionCacheTests.test_disconnect_and_discovery_133_still_count",
+      "test_ancs_connection_cache.AncsConnectionCacheTests.test_missing_helper_is_distinct_from_unpublished_ancs",
+      "test_ancs_connection_cache.AncsConnectionCacheTests.test_pre_link_133_does_not_refresh_cache",
+      "test_ancs_connection_cache.AncsConnectionCacheTests.test_pre_link_133_preserves_invalid_handle_history",
+      "test_ancs_connection_cache.AncsConnectionCacheTests.test_refresh_requires_confirmed_registration_on_supported_sdk",
+      "test_ancs_empty_owner_stop.AncsEmptyOwnerStopTest.test_empty_owner_stops_without_timeout",
+      "test_ancs_empty_owner_stop.AncsEmptyOwnerStopTest.test_iphone_snapshot_exposes_peer_readiness_without_claiming_delivery",
+      "test_ancs_empty_owner_stop.AncsEmptyOwnerStopTest.test_live_owner_and_scan_remain_fenced",
+      "test_ancs_empty_owner_stop.AncsEmptyOwnerStopTest.test_process_gate_and_epoch",
+      "test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_delivery_and_first_submission_survive_milestone_and_routine_bursts",
+      "test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_late_outcomes_survive_trace_limit_without_new_burst_logging_and_clear_resets",
+      "test_ancs_outcome_retention.AncsOutcomeRetentionReplay.test_phase_accounting_and_attempt_owner_age_preserve_real_retry_deadline",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_active_accepted_connect_is_not_retirement_work",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_callback_diagnostic_failure_cannot_discard_registration_evidence",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_close_failure_never_releases_exact_lease",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_close_path_observes_same_passive_registration_proof",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_diagnostic_failure_cannot_prevent_settle_scheduling",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_diagnostic_failure_cannot_prevent_terminal_after_settle",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_late_callback_cancels_probe_and_preserves_settle",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_late_worker_cannot_renew_expired_probe_window",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_lifecycle_sink_failure_cannot_interrupt_retirement",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_stale_passive_task_cannot_act_after_epoch_change",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_stale_passive_task_cannot_release_foreign_lease",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_stale_probe_cannot_close_or_release_replacement",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_stopped_unknown_owner_retires_after_passive_registration_proof",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_unavailable_registration_has_bounded_observation_and_retains_lease",
+      "test_ancs_retirement_recovery.AncsRetirementRecoveryReplay.test_zero_registration_has_bounded_observation_and_retains_lease",
+      "test_ancs_startup.AncsStartupReplay.test_different_boot_install_and_regressing_clock_wait_fully",
+      "test_ancs_startup.AncsStartupReplay.test_expired_window_does_not_prove_no_previous_gatt_owner",
+      "test_ancs_startup.AncsStartupReplay.test_failed_apply_can_only_reuse_a_still_closed_previous_checkpoint",
+      "test_ancs_startup.AncsStartupReplay.test_field_two_process_sequence_preserves_original_eight_seconds",
+      "test_ancs_startup.AncsStartupReplay.test_legacy_checkpoint_and_lost_async_write_wait_fully",
+      "test_ancs_startup.AncsStartupReplay.test_missing_boot_or_package_identity_cannot_shorten_barrier",
+      "test_ancs_startup.AncsStartupReplay.test_ordinary_boot_and_duplicate_broadcast_policy_is_preserved",
+      "test_ancs_startup.AncsStartupReplay.test_receiver_boundary_has_no_ipc_or_storage_and_worker_uses_original_time",
+      "test_ancs_startup.AncsStartupReplay.test_replacement_claim_is_explicit_recent_and_once_per_process",
+      "test_ancs_startup.AncsStartupReplay.test_storage_failure_preserves_in_process_delay",
+      "test_ancs_startup.AncsStartupReplay.test_timing_bounds_and_sink_failure_do_not_control_startup",
+      "test_anr_evidence_replay.AnrEvidenceReplayTest.test_source_failures_matching_bounds_and_late_report",
+      "test_apk_signature_handoff.SignatureHandoff.test_copies_contiguous_payload_and_shared_zip_directory",
+      "test_apk_signature_handoff.SignatureHandoff.test_exact_roundtrip_and_no_payload_in_literals",
+      "test_apk_signature_handoff.SignatureHandoff.test_rejects_modified_payload",
+      "test_apk_signature_handoff.SignatureHandoff.test_wrong_input_hash_output_hash_size_and_ranges_rejected",
+      "test_app_map_protected_areas.AppMapProtectedAreasTest.test_actual_bridge_routes_bounded_finite_geometry_and_rejects_malformed_payload",
+      "test_app_map_protected_areas.AppMapProtectedAreasTest.test_actual_canvas_to_buffer_transform_visibility_and_bounded_frame",
+      "test_app_map_protected_areas.AppMapProtectedAreasTest.test_actual_composite_metrics_use_current_layout_without_handoff_padding",
+      "test_app_map_protected_areas.AppMapProtectedAreasTest.test_production_endpoint_coalesces_and_rejects_retired_surface_and_geometry",
+      "test_backup_inventory.BackupInventoryTest.test_file_secret_database_and_uri_owners_detected",
+      "test_backup_inventory.BackupInventoryTest.test_new_parameter_or_default_in_existing_owner_requires_review",
+      "test_backup_inventory.BackupInventoryTest.test_new_registered_store_is_discovered_and_raw_framework_bypass_is_rejected",
+      "test_backup_inventory.BackupInventoryTest.test_new_store_in_new_module_is_not_silently_accepted",
+      "test_backup_inventory.BackupInventoryTest.test_removed_owner_requires_migration_review",
+      "test_backup_inventory.BackupInventoryTest.test_test_fixtures_are_not_production_stores",
+      "test_bounded_map_and_runtime_writes.BoundedOwnersTest.test_bounded_presentation_and_persistence",
+      "test_button_platform_replay.ButtonPlatformReplay.test_actual_transactions_with_blocked_main_and_late_vehicle_result",
+      "test_button_update_recovery.ButtonUpdateRecoveryTest.test_gate_retries_and_package_update_and_source_age",
+      "test_button_update_recovery.ButtonUpdateRecoveryTest.test_manual_media_control_never_loads_preferences_on_command_lane",
+      "test_camera_image_lifecycle.CameraImageLifecycleTest.test_incremental_async_sync_stale_failure_and_viewport",
+      "test_camera_ownership_handoff.CameraOwnershipHandoffTest.test_authoritative_empty_ahead",
+      "test_camera_ownership_handoff.CameraOwnershipHandoffTest.test_deferred_release_is_atomic",
+      "test_camera_ownership_handoff.CameraOwnershipHandoffTest.test_inactive_and_future_inventory",
+      "test_camera_ownership_handoff.CameraOwnershipHandoffTest.test_no_overlap_at_takeover_or_release",
+      "test_cluster_cold_lease.ClusterColdLeaseTest.test_disabled_and_detached",
+      "test_cluster_cold_lease.ClusterColdLeaseTest.test_late_available_callback_preserves_surface",
+      "test_cluster_cold_lease.ClusterColdLeaseTest.test_layout_recovers_without_settings",
+      "test_cluster_cold_lease.ClusterColdLeaseTest.test_resize_and_admission_rejection",
+      "test_cluster_cold_lease.ClusterColdLeaseTest.test_stale_callbacks_cannot_destroy_replacement",
+      "test_cold_start_runtime.ColdStartRuntimeTest.test_runtime_scenarios",
+      "test_command_resources.CommandResourcesTest.test_localized_labels",
+      "test_command_resources.CommandResourcesTest.test_missing_and_partial_resources",
+      "test_command_resources.CommandResourcesTest.test_primary_and_following_geometry",
+      "test_cpu_hot_paths.CpuHotPathContractTest.test_equal_telemetry_and_idle_trip2_do_not_wake_rendering",
+      "test_cpu_hot_paths.CpuHotPathContractTest.test_maneuver_measurement_is_content_bound",
+      "test_cpu_hot_paths.CpuHotPathContractTest.test_placement_math_does_not_allocate_per_clipped_segment",
+      "test_cpu_hot_paths.CpuHotPathContractTest.test_quality_and_cadence_settings_are_not_reduced",
+      "test_cpu_hot_paths.CpuHotPathContractTest.test_unchanged_route_auxiliary_data_has_fast_paths",
+      "test_deferred_map_frame_check.DeferredMapFrameCheckTests.test_ackAndInvalidPixelsStillKeepBothMapsHidden",
+      "test_deferred_map_frame_check.DeferredMapFrameCheckTests.test_coalescedCallbacksDoNotInventAdditionalBuffers",
+      "test_deferred_map_frame_check.DeferredMapFrameCheckTests.test_copyCallbackDoesNotScheduleAReadbackLoop",
+      "test_deferred_map_frame_check.DeferredMapFrameCheckTests.test_independentOwnersAndRejectedPosts",
+      "test_deferred_map_frame_check.DeferredMapFrameCheckTests.test_inlineReadFailsPostedReadQualifiesThreeFrames",
+      "test_deferred_map_frame_check.DeferredMapFrameCheckTests.test_staleQueuedTaskCannotReadOrEraseReplacement",
+      "test_dim_uart_recording.DimUartRecordingTest.test_capture_owner_and_cancellation",
+      "test_dim_uart_recording.DimUartRecordingTest.test_durable_partial_and_limits",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_consumed_command_stays_rejected_across_missing_turn",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_hidden_transition_twenty_two_seconds_both_consumers",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_matched_fixed_runner_up_cannot_supply_a_later_turn",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_native_lanes_and_live_distance_without_a_surface",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_rounded_distance_ambiguous_with_other_side_of_turn",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_same_arrow_and_distance_never_rebind_across_turn_or_route",
+      "test_direct_card_consumer.DirectCardConsumerTest.test_unused_command_precedes_guidance_by_eighty_milliseconds",
+      "test_direct_guidance_wiring.DirectGuidanceWiring.test_no_display_read_in_command_path",
+      "test_direct_guidance_wiring.DirectGuidanceWiring.test_publisher_drives_both_destinations_without_primary_observer",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_command_rejects_ambiguous_stale_and_prior_route",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_command_retains_current_owner_in_full_pool",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_command_without_texture",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_distance_rounding_and_units",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_identical_commands_do_not_select_an_artwork_owner",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_lanes_without_layout_or_texture",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_rounded_distance_excludes_both_neighbours",
+      "test_direct_turn_command.DirectTurnCommandTest.test_direct_sample_rejects_stale_artwork",
+      "test_drive_selection_pending.DriveSelectionPendingTest.test_pending_selection_and_deadlines",
+      "test_drive_selector_port.DriveSelectorPortTests.test_all_imported_xml_parses",
+      "test_drive_selector_port.DriveSelectorPortTests.test_color_policy_and_consumers",
+      "test_drive_selector_port.DriveSelectorPortTests.test_complete_catalog_without_second_vendor_owner",
+      "test_drive_selector_port.DriveSelectorPortTests.test_native_actions_never_use_external_broadcast",
+      "test_drive_selector_port.DriveSelectorPortTests.test_original_icons_are_byte_identical",
+      "test_drive_selector_port.DriveSelectorPortTests.test_preview_does_not_write_or_invent_current",
+      "test_full_backup_core.FullBackupCoreTest.test_archive_validation_and_every_restore_interruption",
+      "test_guidance_turn.GuidanceTurnTest.test_guidance_selection",
+      "test_hud_blink_protected_areas.HudBlinkProtectedAreasTest.test_actual_speed_limit_turn_signals_and_tire_warning_keep_phase_stable_masks",
+      "test_hud_factory_placement.HudFactoryPlacementTest.test_anticipate_movement_and_coordinate_signals",
+      "test_hud_factory_placement.HudFactoryPlacementTest.test_hud_approach_near_destination",
+      "test_hud_factory_placement.HudFactoryPlacementTest.test_measured_body_height_and_longer_stock_leg",
+      "test_hud_lca_diagnostics.HudLcaDiagnosticsTest.test_every_install_script_has_valid_shell_syntax",
+      "test_hud_lca_diagnostics.HudLcaDiagnosticsTest.test_fragmented_partial_and_excessive_output_keeps_only_allowed_evidence",
+      "test_hud_lca_diagnostics.HudLcaDiagnosticsTest.test_silent_exit_one_names_exact_guard_before_any_write",
+      "test_hud_lca_inspection.HudLcaInspectionTest.test_rejected_modules_have_a_specific_reason_and_cannot_unlock_installation",
+      "test_journal_async.JournalAsyncTest.test_bluetoothEvidenceFollowsOriginalRecordingSession",
+      "test_journal_async.JournalAsyncTest.test_clearAndDisableFenceQueuedWrites",
+      "test_journal_async.JournalAsyncTest.test_crashStillPersistsWhenDebugDisabled",
+      "test_journal_async.JournalAsyncTest.test_failedBoundedRepairDoesNotAppendIntoUnknownTail",
+      "test_journal_async.JournalAsyncTest.test_joinedLegacyHeadersAreSkippedAndCountedByReader",
+      "test_journal_async.JournalAsyncTest.test_normalProducersNeverWaitForDisk",
+      "test_journal_async.JournalAsyncTest.test_operationHistorySurvivesNoiseAndRespectsClear",
+      "test_journal_async.JournalAsyncTest.test_orderAndPrivacySurviveAsyncExport",
+      "test_journal_async.JournalAsyncTest.test_queueIsBoundedAndReportsLoss",
+      "test_journal_async.JournalAsyncTest.test_tornFilesAreRepairedBeforeEveryChannelAppend",
+      "test_journal_retention.JournalRetentionTest.test_clearDisableAndClockReset",
+      "test_journal_retention.JournalRetentionTest.test_fieldVolumePreservesAllOtherRecords",
+      "test_journal_retention.JournalRetentionTest.test_firstLastPeriodAndExport",
+      "test_journal_retention.JournalRetentionTest.test_producerDoesNotWaitForDiskAndCountsAreBounded",
+      "test_journal_retention.JournalRetentionTest.test_sprutOriginAndSecretExport",
+      "test_journal_retention.JournalRetentionTest.test_systemProcessSurvivesActualRotation",
+      "test_journal_retention.JournalRetentionTest.test_unknownMetadataErrorsAndCausalPass",
+      "test_kx11_slog2.Slog2InspectionTest.test_bad_packet_and_unknown_header",
+      "test_kx11_slog2.Slog2InspectionTest.test_encoded_format_is_not_reported_as_formatted_text",
+      "test_kx11_slog2.Slog2InspectionTest.test_record_crossing_ring_end",
+      "test_kx11_slog2.Slog2InspectionTest.test_text_and_encoded_type_are_distinct",
+      "test_kx11_slog2.Slog2InspectionTest.test_truncated_or_inconsistent_file_rejected",
+      "test_lan_core_replay.LanCoreReplay.test_boot_permissions_and_restore_boundaries",
+      "test_lan_core_replay.LanCoreReplay.test_browser_persistence_and_offline_do_not_replay_commands",
+      "test_lan_core_replay.LanCoreReplay.test_file_integrity_quota_abort_and_traversal",
+      "test_lan_core_replay.LanCoreReplay.test_http_origin_boundaries_and_shutdown",
+      "test_lan_core_replay.LanCoreReplay.test_pairing_expiry_limits_and_revoke",
+      "test_lan_core_replay.LanCoreReplay.test_real_shell_exit_framing",
+      "test_lan_trust_store.LanTrustStoreTest.test_durable_grants_revoke_and_failed_commit",
+      "test_lane_placement_invalidation.LanePlacementInvalidationTest.test_invalid_sources_withdraw_before_deferred_pass",
+      "test_lane_placement_invalidation.LanePlacementInvalidationTest.test_updates_and_uploads_defer_to_complete_renderer_pass",
+      "test_map_check_collector.MapCheckCollectorTests.test_deadline_and_partial_size_limit_keep_truthful_receipt",
+      "test_map_check_collector.MapCheckCollectorTests.test_exact_installed_hashes_and_only_read_commands",
+      "test_map_check_collector.MapCheckCollectorTests.test_multiple_devices_archives_error_without_remote_commands",
+      "test_map_check_collector.MapCheckCollectorTests.test_optional_snapshot_failure_keeps_later_logs_and_manifest",
+      "test_map_check_collector.MapCheckCollectorTests.test_packaged_launcher_in_path_with_spaces_is_standalone_and_repeatable",
+      "test_map_check_collector.MapCheckCollectorTests.test_transport_failure_archives_error_before_reading_logs",
+      "test_map_check_collector.MapCheckCollectorTests.test_unexpected_pm_path_is_not_read_or_interpreted_as_expected_apk",
+      "test_map_check_collector.MapCheckCollectorTests.test_without_root_collects_shell_diagnostics_and_skips_private_journal",
+      "test_map_composition_diagnostics.MapCompositionDiagnosticsTest.test_actual_receipts_are_bounded_and_rejections_remain_observable",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_actual_camera_listener_weak_reference_abi_and_teardown",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_callback_during_pass_is_deferred_without_recursion",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_destination_upload_guard_and_shared_reservation",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_detach_cancels_work_and_rejects_old_generation",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_diagnostic_reentrant_disconnect_and_failure_cannot_mutate_geometry",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_early_frame_and_disable_enable_mask_lifecycle",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_forced_pass_cancels_previous_queued_pass",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_last_throttled_frame_is_eventually_laid_out",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_native_event_upload_guard_and_shared_reservation",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_producer_timing_after_a_pause_is_bounded_and_generation_scoped",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_protected_area_frame_ownership_dimensions_and_sequence",
+      "test_map_layout_scheduling.MapLayoutSchedulingTest.test_requests_coalesce_without_postponing_200ms_deadline",
+      "test_map_loaded_listener_binding.MapLoadedListenerBindingTests.test_detach_replace_and_independent_maps",
+      "test_map_loaded_listener_binding.MapLoadedListenerBindingTests.test_native_registration_failure_propagates",
+      "test_map_loaded_listener_binding.MapLoadedListenerBindingTests.test_renderer_uses_the_exercised_binding_for_both_lifecycle_ends",
+      "test_map_loaded_listener_binding.MapLoadedListenerBindingTests.test_reproduces_failure_and_connects_both",
+      "test_map_placement_composition.MapCompositionTest.test_actual_geometry_and_independent_visible_areas",
+      "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.test_disabled_map",
+      "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.test_early_composition_survives_window_creation_before_first_buffer",
+      "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.test_first_published_buffer_has_requested_appearance",
+      "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.test_invalid_surface",
+      "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.test_optional_night_failure_does_not_skip_transparency_or_attach",
+      "test_map_prepare_before_surface.MapPrepareBeforeSurfaceTests.test_optional_transparency_failure_preserves_night_and_attach",
+      "test_map_protected_pair.MapProtectedPairTest.test_broken_publication_render_or_reservation_edges_are_rejected",
+      "test_map_protected_pair.MapProtectedPairTest.test_declarations_cannot_hide_old_capability_use",
+      "test_map_protected_pair.MapProtectedPairTest.test_declarations_cannot_hide_old_message_send_or_dispatch",
+      "test_map_protected_pair.MapProtectedPairTest.test_duplicate_apk_entries_are_rejected",
+      "test_map_protected_pair.MapProtectedPairTest.test_encoded_matching_pair_and_hash_bound_report",
+      "test_map_protected_pair.MapProtectedPairTest.test_geometry_keys_are_actual_bundle_arguments",
+      "test_map_protected_pair.MapProtectedPairTest.test_wrong_or_missing_encoded_capability_on_either_peer",
+      "test_map_protected_pair.MapProtectedPairTest.test_wrong_or_missing_encoded_message_on_either_peer",
+      "test_map_readiness_observations.MapReadinessObservationsTest.test_real_renderer_zero_count_stale_callbacks_and_handoff",
+      "test_map_regressions.MapRegressionTest.test_allConsecutiveControls",
+      "test_map_regressions.MapRegressionTest.test_blankFrames",
+      "test_map_regressions.MapRegressionTest.test_capsuleSideLegsAreRejected",
+      "test_map_regressions.MapRegressionTest.test_connectedBalloons",
+      "test_map_regressions.MapRegressionTest.test_dayNightAndTransparentRoads",
+      "test_map_regressions.MapRegressionTest.test_paObservationsStaySeparate",
+      "test_map_regressions.MapRegressionTest.test_partialAndUnavailable",
+      "test_map_regressions.MapRegressionTest.test_shadowBoundsMatchRasterForEveryLeg",
+      "test_map_regressions.MapRegressionTest.test_startupSequence",
+      "test_map_startup_diagnostics.MapStartupDiagnosticsReplay.test_observation_cannot_gate_presentation",
+      "test_map_startup_diagnostics.MapStartupDiagnosticsReplay.test_pixels_lifecycle_disabled_and_stuck_copy",
+      "test_map_surface_primer.MapSurfacePrimerTest.test_initial_clear_completion_and_all_native_failure_stages",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_current_surface_after_recreation",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_independent_owners_and_no_rehiding",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_no_tile_ack_or_readback_dependency",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_opacity_and_editor",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_optional_listener_failure",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_surface_ownership_and_revocation",
+      "test_map_visibility_recovery.MapVisibilityRecoveryTests.test_unsent_local_update_is_not_a_producer_frame",
+      "test_media_delivery_recovery.MediaDeliveryRecoveryTest.test_duplicate_paths_and_traffic_bursts",
+      "test_media_gestures.MediaGesturesTest.test_confirmed_hold_and_native_repeats",
+      "test_media_gestures.MediaGesturesTest.test_delayed_physical_edge_uses_source_duration",
+      "test_media_gestures.MediaGesturesTest.test_explicit_none_and_bounded_input",
+      "test_media_gestures.MediaGesturesTest.test_hold_cancels_pending_click",
+      "test_media_gestures.MediaGesturesTest.test_independent_buttons_and_click_window",
+      "test_media_gestures.MediaGesturesTest.test_missing_edges_and_nonmedia_context",
+      "test_media_gestures.MediaGesturesTest.test_multiplicity",
+      "test_media_gestures.MediaGesturesTest.test_native_before_log",
+      "test_media_gestures.MediaGesturesTest.test_ordinary_and_duplicates",
+      "test_media_gestures.MediaGesturesTest.test_reset_and_stale",
+      "test_media_notification_payload.MediaNotificationPayload.test_player_formats_track_identity_and_malformed_payload",
+      "test_media_oem_controls.MediaOemControlsTest.test_down_up_repeat_and_echo_identity",
+      "test_media_oem_controls.MediaOemControlsTest.test_driver_mode_restoration_and_actual_appop_readback",
+      "test_media_oem_controls.MediaOemControlsTest.test_fixed_size_reversible_takeover",
+      "test_media_oem_controls.MediaOemControlsTest.test_reference_routing_matrix_and_mconfig_isolation",
+      "test_media_oem_controls.MediaOemControlsTest.test_unknown_and_mixed_cache_is_not_modified",
+      "test_media_timeline_notification_replay.MediaTimelineNotificationReplay.test_notice_publication_and_adjacent_track_fences",
+      "test_music_bootstrap_replay.MusicBootstrapReplayTest.test_replay",
+      "test_music_cold_start_grace.MusicColdStartGrace.test_policy_boundaries",
+      "test_music_native_replay.NativeMusicReplayTest.test_native_lifecycle",
+      "test_music_provenance_identity.MusicProvenanceIdentity.test_music4_packaging_yields_music6_and_only_versions_change",
+      "test_music_provenance_identity.MusicProvenanceIdentity.test_music7_packaging_identity",
+      "test_music_provenance_identity.MusicProvenanceIdentity.test_music8_packaging_identity_and_version_only_diff",
+      "test_music_provenance_identity.MusicProvenanceIdentity.test_unknown_baseline_and_double_upgrade_fail_closed",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_clock_and_log_faults_preserve_caller_and_arguments",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_cold_delay_event",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_completed_message_is_not_online_success",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_initial_race_and_fallback_are_distinct",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_native_availability_is_allowlisted",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_native_burst_is_bounded_and_loss_explicit",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_queue_creation_and_committed_modes_read_only_allowlisted_fields",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_real_bridge_events_reach_observer_and_dedupe",
+      "test_music_wave_decisions.MusicWaveDecisionReplayTest.test_typed_result_never_reads_native_data",
+      "test_music_wave_provenance_capture.MusicWaveProvenanceCaptureTest.test_production_capture_keeps_queue_history_separate_from_current_process",
+      "test_music_wave_provenance_capture.MusicWaveProvenanceCaptureTest.test_production_recovery_requires_applied_queue_across_default_network_change",
+      "test_native_map_api_contract.NativeMapApiContractTest.test_direct_listener_overload_cannot_replace_weak_registration",
+      "test_native_map_api_contract.NativeMapApiContractTest.test_missing_camera_callback_is_rejected",
+      "test_native_map_api_contract.NativeMapApiContractTest.test_non_interface_camera_callback_is_rejected",
+      "test_native_map_api_contract.NativeMapApiContractTest.test_observed_weak_registration_and_direct_image_callback_are_accepted",
+      "test_natro_candidate_staging.CandidateStagingTest.test_302_reuse_refuses_a_different_navigator_patch",
+      "test_natro_candidate_staging.CandidateStagingTest.test_339_reuse_refuses_a_different_navigator_patch",
+      "test_natro_candidate_staging.CandidateStagingTest.test_351_rejects_wrong_or_absent_turn_baseline",
+      "test_natro_candidate_staging.CandidateStagingTest.test_351_requires_the_reviewed_349_bytes",
+      "test_natro_candidate_staging.CandidateStagingTest.test_changed_349_bridge_requires_separate_navigator_release",
+      "test_natro_candidate_staging.CandidateStagingTest.test_complete_provenance_and_exact_copies",
+      "test_natro_candidate_staging.CandidateStagingTest.test_conflicting_reuse_baselines_stop_publication",
+      "test_natro_candidate_staging.CandidateStagingTest.test_failed_tests_stop_publication",
+      "test_natro_candidate_staging.CandidateStagingTest.test_helper_update_is_explicit_in_candidate",
+      "test_natro_candidate_staging.CandidateStagingTest.test_missing_asset_stops_publication",
+      "test_natro_candidate_staging.CandidateStagingTest.test_missing_navigator_patch_stops_pair_staging",
+      "test_natro_candidate_staging.CandidateStagingTest.test_native_engine_pair_records_exact_tool_and_payload_scope",
+      "test_natro_candidate_staging.CandidateStagingTest.test_native_engine_without_compiled_hook_tool_is_rejected",
+      "test_natro_candidate_staging.CandidateStagingTest.test_reuse_refuses_a_different_navigator_patch",
+      "test_natro_candidate_staging.CandidateStagingTest.test_reuses_published_349_only_when_compiled_bridge_matches",
+      "test_natro_candidate_staging.CandidateStagingTest.test_standalone_checks_dirty_inputs_assets_and_skipped_tests",
+      "test_natro_candidate_staging.CandidateStagingTest.test_standalone_rejects_unverified_source_and_version",
+      "test_natro_candidate_staging.CandidateStagingTest.test_standalone_uses_checked_out_source_without_companion_builds",
+      "test_natro_candidate_staging.CandidateStagingTest.test_standalone_validates_embedded_source_apk_identity_and_unsigned_state",
+      "test_natro_candidate_staging.CandidateStagingTest.test_streaming_hashes_support_python_310",
+      "test_natro_candidate_staging.CandidateStagingTest.test_turn_payload_rejects_any_other_changed_added_or_removed_entry",
+      "test_natro_candidate_staging.CandidateStagingTest.test_wrong_packaged_exclusions_stop_publication",
+      "test_natro_direct_install.NatroDirectInstallReplay.test_all_targets_open_direct_installer",
+      "test_natro_direct_install.NatroDirectInstallReplay.test_every_explicit_request_reverifies_prepared_bytes",
+      "test_natro_direct_install.NatroDirectInstallReplay.test_missing_preparation_or_busy_does_not_verify_or_build_intent",
+      "test_natro_direct_install.NatroDirectInstallReplay.test_rejects_changed_ownership_after_verification",
+      "test_natro_direct_install.NatroDirectInstallReplay.test_unknown_sources_permission_opens_only_settings",
+      "test_natro_direct_install.NatroDirectInstallReplay.test_verification_failure_cannot_build_an_intent",
+      "test_natro_shared_folder.SharedFolderTest.test_auth_and_ui_contract",
+      "test_natro_shared_folder.SharedFolderTest.test_production_folder",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_cleanup_failure_still_unbinds_and_schedules_recovery",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_duplicate_disconnect_is_idempotent",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_healthy_endpoint_keeps_sending",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_old_send_failure_preserves_replacement",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_pending_bind_failure_retries_only_once",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_reentrant_start_waits_until_retirement_finishes",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_stopped_callbacks_never_reuse_dead_endpoint",
+      "test_navigation_bridge_disconnect.NavigationBridgeDisconnectTest.test_unbind_callback_cannot_reenter_retirement",
+      "test_navigation_build_identity.NavigationBuildIdentityTest.test_current_and_future_release_are_compiled_into_actual_wire_record",
+      "test_navigation_build_identity.NavigationBuildIdentityTest.test_invalid_or_private_metadata_never_becomes_java_or_log_content",
+      "test_navigation_change_dispatch.NavigationChangeDispatchTest.test_actual_disconnect_clear_does_not_wait_for_broadcast",
+      "test_navigation_change_dispatch.NavigationChangeDispatchTest.test_dispatcher_java_regressions",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_adjacent_road",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_all_events_and_retry",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_camera_plates",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_end_route",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_free_drive",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_inventory_fallback",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_profiles",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_route_membership",
+      "test_navigation_event_visibility.NavigationEventVisibilityTest.test_snapshot",
+      "test_navigation_identity_352.NavigatorIdentity352Test.test_manifest_only_and_unchanged_code_resources_and_assets",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_automaticBothStockAndIndependentMaps",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_exactRouteEventsFollowAutomaticAndManualEventPriority",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_labelOrderDoesNotDependOnFirstExistingId",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_lateCreationAndFeatureAwareLookup",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_manualOverrideIsIndependentForTwoMaps",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_missingOptionalAnchorsAndLabels",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_primaryTurnUsesExactFeatureAndLanePriority",
+      "test_navigation_layer_order.NavigationLayerOrderTest.test_standardManualOrderIsAlsoLow",
+      "test_navigation_maneuver_patch.ManeuverPatchTest.test_keeps_every_original_body_and_only_notifies_after_success",
+      "test_navigation_maneuver_patch.ManeuverPatchTest.test_missing_setter_is_not_silently_skipped",
+      "test_navigation_maneuver_patch.ManeuverPatchTest.test_requires_exact_baseline_and_rejects_reapplication",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_binary_theme_patch_is_scoped_to_map_activity",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_camera_speed_units_are_normalized_to_kmh",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_hud_renderer_forbids_native_navigation_layer_on_external_map",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_hud_speed_bridge_is_bounded_authenticated_and_reproducible",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_hud_speed_bridge_manifest_patch_is_exact_and_idempotence_safe",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_kx11_map_presentation_is_not_blocked_by_historical_pixel_gate",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_kx11_pair_gate_freezes_device_identity_and_hud_plane",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_living_requirements_ledger_is_unique_and_mandatory",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_map_activity_patch_has_six_reviewed_hooks",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_map_view_patch_selects_movable_renderer_only_for_floating_launch",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_pair_signer_requires_one_stable_certificate_and_exact_baseline",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_repacker_replaces_and_appends_without_changing_other_bytes",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_route_aware_overlay_placement_geometry",
+      "test_navigation_mod_tools.NavigationModToolsTest.test_speed_bumps_use_exact_route_positions_without_navigation_layer",
+      "test_navigation_patch_signing.NavigationPatchSigningTest.test_invalid_or_newer_dex_is_rejected_before_output",
+      "test_navigation_patch_signing.NavigationPatchSigningTest.test_native_hook_lanes_preserve_every_other_payload",
+      "test_navigation_patch_signing.NavigationPatchSigningTest.test_only_bridge_and_signatures_change",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_boundedOnRouteGap",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_gapCannotSurviveDeparture",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_invalidMatchingAndIndependentHeading",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_noActiveRouteOrUnknownStatus",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_offRouteSequence",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_onRouteParallelStreetDrift",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_returnAndReroute",
+      "test_navigation_position_policy.NavigationPositionReplayTest.test_stationaryLocationIsNotInventedMotion",
+      "test_navigation_startup_candidate.Navigator367NativePayloadBoundaryTest.test_stage_keeps_all_other_entries_and_verify_rejects_each_native_artifact_tamper",
+      "test_navigation_startup_candidate.NavigatorStartupDexTest.test_original_superclass_and_no_packaged_androidx_stub",
+      "test_navigation_startup_candidate.NavigatorStartupManifestTest.test_binary_patch_changes_only_version_and_factory_values",
+      "test_navigation_startup_candidate.NavigatorStartupManifestTest.test_duplicate_or_wrong_owner_allowlisted_attribute_is_rejected",
+      "test_navigation_startup_candidate.NavigatorStartupManifestTest.test_only_exact_three_attributes_are_allowed",
+      "test_navigation_startup_candidate.NavigatorStartupPayloadTest.test_every_payload_entry_is_checked_and_only_two_changes_are_expected",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_363_cannot_substitute_a_different_previous_release",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_364_manifest_keeps_the_existing_provider_and_factory_boundary",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_364_requires_exact_previous_apk_before_using_sdk",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_364_separates_packaging_baseline_from_install_over_reference",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_365_preserves_baseline_and_advances_the_actual_previous_release",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_365_rejects_missing_or_old_previous_apk_before_sdk_and_checks_identity",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_366_preserves_baseline_and_advances_the_actual_previous_release",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_366_rejects_missing_or_old_previous_apk_before_sdk_and_checks_identity",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_367_preserves_baseline_and_advances_the_actual_previous_release",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_367_rejects_missing_or_old_previous_apk_before_sdk_and_checks_identity",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_368_updates_exact_published_367_and_keeps_packaging_baseline",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_369_rejects_absent_or_wrong_compiled_diagnostic_identity",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_369_updates_exact_published_368_and_keeps_packaging_baseline",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_370_rejects_absent_or_wrong_compiled_diagnostic_identity",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_370_updates_exact_published_369_and_keeps_packaging_baseline",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_371_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_372_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_373_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_374_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_375_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_376_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_377_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_378_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_379_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_380_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_381_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_382_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_383_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_384_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_385_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_386_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_387_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_388_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_389_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_390_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_391_requires_current_bridge_identity_and_exact_published_previous",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_historical_default_keeps_exact_provenance_schema",
+      "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_previous_certificate_identity_and_code_step_are_all_checked",
+      "test_navigator_resource_ids.NavigatorResourceIdReplay.test_cache_is_bounded",
+      "test_navigator_resource_ids.NavigatorResourceIdReplay.test_in_place_configuration_change_invalidates",
+      "test_navigator_resource_ids.NavigatorResourceIdReplay.test_missing_names_and_failures_are_retried",
+      "test_navigator_resource_ids.NavigatorResourceIdReplay.test_real_controller_reads_current_values_and_fallbacks",
+      "test_navigator_resource_ids.NavigatorResourceIdReplay.test_repeated_rail_names_resolve_once",
+      "test_navigator_resource_ids.NavigatorResourceIdReplay.test_resource_owner_package_and_type_isolation",
+      "test_navigator_update_identity.NavigatorUpdateIdentity.test_only_two_attributes_and_appended_string_change",
+      "test_navigator_update_identity.NavigatorUpdateIdentity.test_unknown_or_already_incremented_code_is_rejected",
+      "test_passenger_panel.PassengerPanelTest.test_display_launch_never_falls_back_to_driver",
+      "test_passenger_startup.PassengerStartupReplay.test_hub_opts_out_but_editors_keep_grouping",
+      "test_passenger_startup.PassengerStartupReplay.test_retired_reader_does_not_report_new_failure",
+      "test_passenger_startup.PassengerStartupReplay.test_startup_is_opt_in_unlocked_main_process_and_one_shot",
+      "test_passive_media_contracts.PassiveMediaContractsTest.test_java_source_boundaries",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_android_33_receiver_flags",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_key_privacy_and_rate_budget",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_pause_duration_tracks_transitions_only",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_permission_gap_is_explicit_without_blocking_input",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_queue_writer_dump_survives_caps",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_real_correlation_identity_ambiguity_expiry_and_cap",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_real_observer_does_not_forward_and_watches_both_players",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_sparse_eight_gib_file_and_utf8_boundaries",
+      "test_passive_media_diagnostics.PassiveMediaDiagnosticsTests.test_unregister_and_late_callback_generation",
+      "test_persistent_card_areas.PersistentCardAreasTest.test_actual_main_card_paint_is_protected_independently_of_map_readiness",
+      "test_phone_app_name_catalog.PhoneAppNameCatalogReplay.test_learned_restored_empty_and_explicit_new_names",
+      "test_phone_battery_source_runtime.PhoneBatterySourceRuntimeTest.test_coherent_exact_source_and_threshold_latches",
+      "test_phone_icon_overrides.PhoneIconOverridesTest.test_real_store_persistence_reset_and_failed_write",
+      "test_phone_icon_overrides.PhoneIconOverridesTest.test_restore_queue_uses_catalog_without_new_notifications",
+      "test_physical_button_model.ButtonModelReplay.test_physical_button_contract",
+      "test_primary_turn_callback_pipeline.CallbackRevisionPipelineTest.test_association_blank_and_group_guards",
+      "test_primary_turn_callback_pipeline.CallbackRevisionPipelineTest.test_new_native_revision_reaches_main_card",
+      "test_primary_turn_callback_revisions.PrimaryTurnCallbackRevisionTest.test_callback_preserves_original_freshness",
+      "test_primary_turn_callback_revisions.PrimaryTurnCallbackRevisionTest.test_complete_universe_and_trial_bound",
+      "test_primary_turn_callback_revisions.PrimaryTurnCallbackRevisionTest.test_first_proof_of_gpu_revision_completed_during_copy",
+      "test_primary_turn_callback_revisions.PrimaryTurnCallbackRevisionTest.test_intermediate_gpu_revision",
+      "test_primary_turn_callback_revisions.PrimaryTurnCallbackRevisionTest.test_scope_ambiguity_and_work_guards",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_acquires_new_owner_with_current_maneuver_on_both_destinations",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_clipped_preflight_and_throttle",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_compact_first_proof_during_copy",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_known_unusable_pattern_has_separate_reason",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_outside_projection_is_distinct_from_clipped_body",
+      "test_primary_turn_geometry_callback.GeometryCallbackPipelineTest.test_prepared_pattern_mismatch_is_separate",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_async_distance_revision",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_captures_and_lifecycle",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_complete_dual_segment_64_trials",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_complete_upper_edge_artwork_and_competing_turns",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_crowded_edge_trial_budget",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_equivalent_frozen_output_group",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_initial_source_history",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_initial_subpixel_sweep",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_projection_acquisition_during_source_handoff",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_proved_source_removal_and_positive_action_conflict",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_queued_gpu_projection",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_rank_five_acquisition",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_unknown_never_becomes_absence_or_unique_source",
+      "test_primary_turn_observer.PrimaryTurnObserverTest.test_worker_cancellation",
+      "test_primary_turn_placemark.TestPrimaryTurnPlacemark.test_exact_texture_position_and_lane_replacement",
+      "test_primary_turn_road_callback.RoadCallbackPipelineTest.test_current_road_revision_at_callback",
+      "test_release_version.ReleaseVersionTest.test_project_patch_limit",
+      "test_requirements_reader.ReaderBehaviorTest.test_changed_ledger_requires_build_and_invalidates_old_ref",
+      "test_requirements_reader.ReaderBehaviorTest.test_matches_reads_all_offsets_and_parent_context",
+      "test_requirements_reader.ReaderBehaviorTest.test_new_family_requires_reading_route",
+      "test_requirements_reader.ReaderBehaviorTest.test_no_match_is_not_treated_as_absence_of_requirement",
+      "test_requirements_reader.ReaderBehaviorTest.test_search_accepts_e_yo_and_family_finds_abbreviated_id",
+      "test_requirements_reader.ReaderBehaviorTest.test_search_prose_under_generic_title_shows_snippet_and_paginates",
+      "test_requirements_reader.ReaderBehaviorTest.test_stale_or_tampered_view_blocks_lookup",
+      "test_requirements_reader.ReaderBehaviorTest.test_unversioned_unknown_ref_and_bad_pages_fail_explicitly",
+      "test_requirements_reader.RequirementsReaderTest.test_all_canonical_rows_have_one_module_and_sections_cover_every_byte",
+      "test_requirements_reader.RequirementsReaderTest.test_archive_is_intact_and_original_ledger_is_preserved",
+      "test_requirements_reader.RequirementsReaderTest.test_common_keeps_all_release_rule_formulations",
+      "test_requirements_reader.RequirementsReaderTest.test_prose_only_amendments_remain_discoverable",
+      "test_root_button_command.RootButtonCommandTest.test_root_adbd_and_shell_uid_preserve_exact_command",
+      "test_route_annotation_anchor.RouteAnnotationAnchorTest.test_current_anchor_delta_diagnostic",
+      "test_route_annotation_anchor.RouteAnnotationAnchorTest.test_publisher_route_annotation_anchors",
+      "test_route_event_map_layer.RouteEventMapLayerTest.test_all_22_tags_and_80_events",
+      "test_route_event_map_layer.RouteEventMapLayerTest.test_camera_alias_and_independent_police_accidents",
+      "test_route_event_map_layer.RouteEventMapLayerTest.test_camera_replacement_and_stock_failure",
+      "test_route_event_map_layer.RouteEventMapLayerTest.test_ordinary_pin_choice_preserves_composite",
+      "test_route_event_map_layer.RouteEventMapLayerTest.test_ready_geometry_and_stale_upload",
+      "test_route_event_map_layer.RouteEventMapLayerTest.test_two_displays_and_mixed_tags",
+      "test_route_factory.RouteFactoryTest.test_route_factory_without_tablet",
+      "test_route_factory_auxiliary.RouteFactoryAuxiliaryTest.test_route_owned_auxiliary_and_fallback",
+      "test_route_factory_visibility.RouteFactoryVisibilityTest.test_map_readiness_never_suppresses_either_current_card",
+      "test_route_history_diagnostic.RouteHistoryDiagnosticTest.test_production_diff_scenarios",
+      "test_route_history_diagnostic.RouteHistoryDiagnosticTest.test_version_pinned_account_binding",
+      "test_route_turn_progress.RouteTurnProgressTest.test_crossings_and_15km",
+      "test_shared_media_contracts.SharedMediaContracts.test_existing_java_policies_and_display_boundaries",
+      "test_stock_alternative_content.StockAlternativeContentTest.test_exact_content",
+      "test_stock_alternative_content.StockAlternativeContentTest.test_stale_route",
+      "test_stock_maneuver_artwork.StockManeuverArtworkTest.test_clear",
+      "test_stock_maneuver_artwork.StockManeuverArtworkTest.test_failure",
+      "test_stock_maneuver_artwork.StockManeuverArtworkTest.test_mutable_drawable",
+      "test_stock_maneuver_artwork.StockManeuverArtworkTest.test_resize",
+      "test_stock_maneuver_artwork.StockManeuverArtworkTest.test_static_frame",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_background_visibility",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_destination_fallback",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_each_invalid_field_requires_its_own_replacement",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_epoch",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_failure",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_fixed_card_alongside_replacements",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_fixed_source_chronology",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_full_command_priority_over_layout",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_full_command_recovers_its_decode_failure",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_hidden_reasons",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_map_card_lanes",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_map_card_snapshot",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_new_invalid_or_stale_command_blocks_old_owner",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_orientation",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_owner",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_pending_owner_cannot_bind_old_unbound_command",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_pending_owner_fresh_bound_command",
+      "test_stock_maneuver_commands.StockManeuverCommandsTest.test_reset_pending_and_complete_owners",
+      "test_stock_turn_pixel_matcher.TurnTextureTest.test_primary_map_crops",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_200_deterministic_strict_oracle_comparisons",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_all_25_phases_at_all_nine_shifts",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_bounds_alpha_and_invalid_capture",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_cancellation_deadline_and_signal_failure",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_fifth_rank_exact_proof_and_corruption",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_incomplete_preparation_is_retryable",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_many_tied_candidates_and_late_mismatch",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_shared_budget_is_not_reset_per_call",
+      "test_stock_turn_pixel_matcher_budget.BoundedTurnTextureTest.test_sparse_and_late_letter_mutation",
+      "test_stock_turn_textures.StockTurnTexturesTest.test_original_factory_callbacks_surfaces_and_lifetime",
+      "test_system_file_dump.SystemDumpTest.test_actual_icu_rejects_old_brace_and_accepts_production_patterns",
+      "test_system_file_dump.SystemDumpTest.test_full_qnx_inventory_and_streaming_mappings",
+      "test_system_file_dump.SystemDumpTest.test_full_vehicle_archive_and_download",
+      "test_system_file_dump.SystemDumpTest.test_graphics_evidence_replay",
+      "test_system_file_dump.SystemDumpTest.test_no_vehicle_writes_and_explicit_separate_export",
+      "test_system_file_dump.SystemDumpTest.test_per_file_stream_and_scoped_dump_deadline",
+      "test_system_file_dump.SystemDumpTest.test_production_binary_collector",
+      "test_system_file_dump.SystemDumpTest.test_production_owner_parser",
+      "test_system_file_dump.SystemDumpTest.test_qnx_protocol_replay",
+      "test_system_file_dump.SystemDumpTest.test_wings_evidence_replay",
+      "test_system_shade_contract.SystemShadeWindowContractTest.test_closed_trigger_does_not_expand_during_action_down",
+      "test_system_shade_contract.SystemShadeWindowContractTest.test_controller_expands_only_on_accepted_open_and_collapses_on_closed",
+      "test_system_shade_contract.SystemShadeWindowContractTest.test_critical_kx11_regression_is_in_requirement_ledger",
+      "test_system_shade_contract.SystemShadeWindowContractTest.test_every_stable_closed_result_repairs_physical_window_height",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_delayedReadyAndTickRetention",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_expiryAndFailedUploadsRestoreOrdinary",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_identityAndStructuralRetention",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_invalidImagesWithdrawBeforeDeferredPass",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_phaseChangeCannotRetainPreviousSignal",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_retainedBodiesBlockPrimaryAcrossUpload",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_retainedSelectionIgnoresSelfButNotNeighbour",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_staleCallbacksEpochAndTwoMaps",
+      "test_traffic_light_handoff.TrafficLightHandoffTest.test_synchronousCallbackAndFutureSource",
+      "test_trip_capture_recovery.TripCaptureRecoveryTests.test_all_packet_bytes_survive_observed_stderr_framing",
+      "test_trip_capture_recovery.TripCaptureRecoveryTests.test_bad_checksum_is_rejected_even_with_valid_record_lengths",
+      "test_trip_capture_recovery.TripCaptureRecoveryTests.test_interleaved_text_inside_packet_is_never_silently_removed",
+      "test_trip_capture_recovery.TripCaptureRecoveryTests.test_partial_capture_and_nonzero_drop_footer_are_rejected",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_both_photos_and_exact_passive_capture_commands",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_damaged_tail_is_not_success_despite_twenty_valid_packets",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_deadline_and_size_caps_keep_partial_output",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_denied_root_archives_error_before_any_capture",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_empty_capture_does_not_signal_photo_or_success",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_eof_saves_interrupted_archive",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_explicit_serial_selects_second_device",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_interrupted_capture_preserves_prefix_and_point_receipt",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_invalid_explicit_adb_does_not_choose_another_executable",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_launcher_and_deterministic_self_contained_bundle",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_merged_device_stderr_stops_before_binary_capture",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_missing_remote_exit_status_stops_before_binary_capture",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_multiple_devices_requires_selection_before_remote_read",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_timeout_exit_with_partial_packets_is_not_success",
+      "test_trip_screen_collector.TripScreenCollectorTests.test_unknown_firmware_keeps_bytes_without_decoded_fields",
+      "test_trip_time_publication.TripTimePublicationTests.test_realtime_stream_clears_unverified_timer",
+      "test_trip_time_publication.TripTimePublicationTests.test_regular_stream_clears_unverified_timer",
+      "test_turn_balloon_viewport.TurnViewportTest.test_viewport_edges_sizes_and_independent_projections",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_empty_payload_is_distinct",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_mixed_placement_texture_is_never_admitted",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_native_compact_accent_and_size_are_observed",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_pending_field_owners_report_distance_age_without_binding",
+      "test_turn_card_admission_diagnostics.CardAdmissionDiagnosticsTest.test_wrong_current_identity_is_distinct",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_epoch_route_and_window_reset",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_first_pixel_association_feeds_live_primary_card",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_owner_replacement_during_capture",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_publisher_anchor_opens_live_card_at_actual_route_turn",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_rapid_redundant_image_setter_keeps_live_card",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_rapid_redundant_lane_setter_keeps_live_card",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_repeated_equal_image_setter_reacquires",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_repeated_equal_lane_setter_reacquires",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_same_arrow_changed_road_needs_new_structural_proof",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_same_arrow_neighbor_ambiguity",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_same_lanes_changed_road_needs_new_structural_proof",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_structural_restoration_keeps_neighbor_ambiguity",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_structural_restoration_measures_fresh_pixels",
+      "test_turn_card_source_integration.TurnCardSourceIntegrationTest.test_upper_edge_handoff_publishes_live_card",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_bound_source_capacity",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_entire_lane_card_updates",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_identity_epoch_owner_arrow_guards",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_latest_complete_native_source",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_live_commands_without_pixels_or_viewport",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_other_source_proof_never_rolls_back_commands",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_raw_reacquisition_lifetime_and_guards",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_rejection_diagnostics",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_restored_structure_requires_new_proof",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_selected_source_all_bound_capacity",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_semantic_structure_generation",
+      "test_turn_command_freshness.TurnCommandFreshnessTest.test_source_age_and_failures",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_common_output_never_selects_owner_or_newer_timestamp",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_current_candidate_and_window_required",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_every_owner_and_association_must_still_exist",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_frozen_command_provenance_is_valid_and_immutable",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_live_payload_cannot_replace_or_extend_frozen_content",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_members_are_validated_under_one_atomic_group_snapshot",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_old_binding_cleared_and_new_unique_proof_can_rebind",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_original_freshness_and_scope",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_original_native_mutation_and_full_capture_universe_are_fenced",
+      "test_turn_equivalent_group_consumer.EquivalentGroupConsumerTest.test_original_native_setter_failure_poison_and_exact_recovery",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_distance_aba_cannot_restore_old_group",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_identical_native_setters_preserve_current_group",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_member_mutation_between_proof_and_consumer_revokes_group",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_new_competitor_between_proof_and_consumer_revokes_group",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_new_texture_between_proof_and_consumer_requires_new_proof",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_partial_native_failure_cannot_restore_stale_cached_commands",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_real_group_reaches_main_card_with_native_ordering",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_reentrant_cross_member_mutation_revokes_whole_group",
+      "test_turn_equivalent_group_pipeline.EquivalentGroupPipelineTest.test_screensaver_aba_cannot_restore_old_group",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_arrow_aba",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_expired_capture",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_fresh_empty_road",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_fresh_road",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_future_turn",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_gpu_old_structure",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_inactive_route",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_late_road_mutation",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_new_competitor",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_no_native_texture",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_nonroad_aba_historical_texture",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_old_proof_aba",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_owner_rewrapped",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_route_epoch",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_route_point_changed",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_two_visible_turns",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_window_cleared",
+      "test_turn_structural_callback_independent.StructuralCallbackIndependentTest.test_wrong_action",
+      "test_update_channel.UpdateChannel.test_companion_packages_tags_and_size_policy",
+      "test_update_channel.UpdateChannel.test_manifest_identity_signature_and_hash",
+      "test_update_channel.UpdateChannel.test_manifest_streams_multiple_chunks_without_python_311_api",
+      "test_update_channel.UpdateChannel.test_navigator_can_share_only_its_matching_natro_release",
+      "test_update_channel.UpdateChannel.test_phone_exports_reuse_exact_collectors",
+      "test_update_channel.UpdateChannel.test_updater_guards_and_both_entry_points",
+      "test_verify_navigation_mod_baseline.NavigationBaselineVerifierTest.test_duplicate_zip_entry_is_rejected",
+      "test_verify_navigation_mod_baseline.NavigationBaselineVerifierTest.test_passport_or_native_drift_is_rejected",
+      "test_verify_navigation_mod_baseline.NavigationBaselineVerifierTest.test_resource_table_rebuild_is_rejected",
+      "test_verify_navigation_mod_baseline.NavigationBaselineVerifierTest.test_reviewed_dex_patch_preserves_every_other_entry",
+      "test_verify_navigation_mod_baseline.NavigationBaselineVerifierTest.test_unreviewed_file_is_rejected",
+      "test_web_app_notification_icon.WebAppIconReplay.test_long_web_push_identifier_preserves_icon_and_text_with_bounds"
+    ]
+  },
+  "candidate_json_sha256": "ceae2defb53de7ceb05df736df8e4374bd538179f8921dfbd565d056f1866693",
+  "python_report_sha256": "62fdc68a10f9bf57a5539e91058cc03bb627c5c1ff1aaad694e33b6db516dab8",
+  "limits": [
+    "Android counts are independently recounted XML testcase nodes; Python is verified CI summary metadata.",
+    "Repeated artifact copies and focused/local tests are not additive to full CI counts.",
+    "This report does not certify signed APKs, native Android installer behavior or KX11 FIELD."
+  ]
+}

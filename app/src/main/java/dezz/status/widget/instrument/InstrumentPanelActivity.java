@@ -31,10 +31,17 @@ public final class InstrumentPanelActivity extends Activity {
     private InstrumentPanelView panel;
     private boolean receiverRegistered, authorized, started, drawn, destroyed;
     private int pendingAuthorizations;
+    private long wakeFrameAt = -1;
     private String lastWindowState = "";
     private final ViewTreeObserver.OnGlobalLayoutListener layoutListener =
             () -> reportWindowState("layout");
     private final ViewTreeObserver.OnDrawListener drawListener = () -> {
+        if (wakeFrameAt >= 0 && started && panel != null && panel.isShown()) {
+            long delay = android.os.SystemClock.uptimeMillis() - wakeFrameAt;
+            wakeFrameAt = -1;
+            panel.post(() -> InstrumentDisplayLauncher.trace(
+                    "wake frame_drawn delay_ms=" + delay + " physical_pixels=unobserved"));
+        }
         if (!drawn && panel != null && panel.isAttachedToWindow() && panel.isShown()) {
             drawn = true;
             // Report after this traversal, never change the hierarchy inside onDraw.
@@ -56,6 +63,13 @@ public final class InstrumentPanelActivity extends Activity {
     public static boolean isActive() {
         InstrumentPanelActivity value = active.get();
         return value != null && !value.isFinishing() && !value.isDestroyed();
+    }
+
+    static void requestWakeFrame(int display) {
+        InstrumentPanelActivity value = active.get();
+        if (value == null || !windowState().readyFor(display)) return;
+        value.wakeFrameAt = android.os.SystemClock.uptimeMillis();
+        value.panel.postInvalidateOnAnimation();
     }
 
     public static void requestReload() {

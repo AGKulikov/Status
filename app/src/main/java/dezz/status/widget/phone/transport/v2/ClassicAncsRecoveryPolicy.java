@@ -116,6 +116,13 @@ public final class ClassicAncsRecoveryPolicy {
     public static Transition observe(State previous, boolean classicConnected,
                                      IphoneTransportRecoveryStateV2 route,
                                      long nowMillis, DelayJitter jitter) {
+        return observe(previous, classicConnected, route, nowMillis, jitter, false);
+    }
+
+    /** One shorter wakeup only after confirmed retirement of the last 133 owner. */
+    public static Transition observe(State previous, boolean classicConnected,
+            IphoneTransportRecoveryStateV2 route, long nowMillis, DelayJitter jitter,
+            boolean drainedAfter133) {
         Objects.requireNonNull(previous, "previous");
         Objects.requireNonNull(route, "route");
         Objects.requireNonNull(jitter, "jitter");
@@ -134,7 +141,10 @@ public final class ClassicAncsRecoveryPolicy {
                         classicConnected, route, previous.recoveryCommands);
             case NO_OWNER:
             case OWNER_DOWN:
-                return observeDown(previous, classicConnected, route, nowMillis, jitter);
+                return observeDown(previous, classicConnected, route, nowMillis,
+                        drainedAfter133 && route == IphoneTransportRecoveryStateV2.OWNER_DOWN
+                                ? base -> Math.min(FIRST_BACKOFF_MS, jitter.apply(FIRST_BACKOFF_MS))
+                                : jitter);
             default:
                 throw new AssertionError(route);
         }

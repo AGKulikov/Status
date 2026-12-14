@@ -50,7 +50,9 @@ public final class DimMenuVendorBridge {
     private final Executor worker;
     private final Map<String,Object[]> initialStates=new LinkedHashMap<>();
     private boolean started,receiverRegistered,connected,connecting;
-    private boolean engineOn=true;
+    // Legacy menu visibility allows unknown. Recovery uses only observedEngine().
+    private boolean engineOn=true, engineObserved, malformedPriority;
+    private static final int MENU_CLOSE = 5;
     private boolean tabObserved,controlCenterObserved;
     private int currentTab=-1,controlCenterState,retryIndex;
     private long generation;
@@ -92,6 +94,18 @@ public final class DimMenuVendorBridge {
     int currentTab(){return currentTab;}
     int controlCenterState(){return controlCenterState;}
 
+    public Boolean observedEngine(){ return engineObserved ? engineOn : null; }
+    public boolean menuObserved(){ return tabObserved || controlCenterObserved; }
+
+    /** Only refresh an already owned, still-mode-3 presentation. This is NOT permission to
+     * switch away from an OEM mode. A conflicting tab or control center always wins. */
+    public boolean permitsCurrentPresentation(){
+        return connected && !malformedPriority && (!engineObserved || engineOn)
+                && (!controlCenterObserved || controlCenterState==0)
+                && (!tabObserved || currentTab==DimMenuPanelConfig.STOCK_NAVIGATION_TAB
+                        || currentTab==MENU_CLOSE);
+    }
+
     /** Unknown initial callback values never authorize reclaiming the driver display. */
     public boolean navigationIdleConfirmed(){
         return connected && engineOn && tabObserved && controlCenterObserved
@@ -109,7 +123,7 @@ public final class DimMenuVendorBridge {
 
     public String navigationEvidence(){
         long now=SystemClock.uptimeMillis();
-        return "connected="+connected+", generation="+generation+", engine_on="+engineOn
+        return "connected="+connected+", generation="+generation+", engine_on="+observedEngine()+", engine_observed="+engineObserved
                 +", tab="+currentTab+", tab_observed="+tabObserved
                 +", tab_age_ms="+(tabObservedAt<0?-1:now-tabObservedAt)
                 +", center="+controlCenterState+", center_observed="+controlCenterObserved
@@ -167,7 +181,7 @@ public final class DimMenuVendorBridge {
     }
     private void release(){
         Connection previous=connection;connection=null;connected=false;initialStates.clear();
-        engineOn=true;currentTab=-1;controlCenterState=0;
+        engineOn=true;engineObserved=false;malformedPriority=false;currentTab=-1;controlCenterState=0;
         tabObserved=false;controlCenterObserved=false;
         tabObservedAt=-1;controlCenterObservedAt=-1;
         if(previous!=null){
@@ -177,9 +191,14 @@ public final class DimMenuVendorBridge {
     }
     private void post(Runnable task,long delay){main.postAtTime(task,this,SystemClock.uptimeMillis()+delay);}
     private void handleCallback(String method,Object[] args){
-        if("onEngineStatusChanged".equals(method))engineOn=booleanArg(args,true);
+        if("onEngineStatusChanged".equals(method)){
+            engineObserved=args!=null&&args.length>0&&args[0] instanceof Boolean;
+            engineOn=booleanArg(args,true);
+        }
         else if("onTabChanged".equals(method)){currentTab=intArg(args,-1);tabObserved=args!=null&&args.length>0&&args[0] instanceof Number;tabObservedAt=SystemClock.uptimeMillis();}
         else if("onControlCenterStateChanged".equals(method)){controlCenterState=intArg(args,-1);controlCenterObserved=args!=null&&args.length>0&&args[0] instanceof Number;controlCenterObservedAt=SystemClock.uptimeMillis();}
+        malformedPriority=currentTab<0 && tabObservedAt>=0
+                || controlCenterState<0 && controlCenterObservedAt>=0;
         DiagnosticJournal.infoAsync("dim-subscription", "callback="+method+", "+navigationEvidence());
         listener.onVendorStateChanged();
     }

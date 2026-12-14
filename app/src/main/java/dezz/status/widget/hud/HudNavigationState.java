@@ -373,7 +373,7 @@ public final class HudNavigationState {
                 Collections.emptyList(), "", "", "", false,
                 Collections.emptyList(), Collections.emptyList(), .42d,
                 null, null, null, null, "", "", "[]", null,
-                StockManeuverCardState.LEGACY);
+                StockManeuverCardRenderer.EDITOR_PREVIEW);
         editorManeuverCardPreview = cached;
         return cached;
     }

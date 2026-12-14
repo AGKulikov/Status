@@ -1,0 +1,99 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.hud;
+
+import android.app.Application;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.text.TextPaint;
+
+import dezz.status.widget.navigation.StockManeuverCardState;
+
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.Collections;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class ManeuverCardMeasurementTest {
+    private static float autoHeight(StockManeuverCardState state, JSONObject options,
+                                    float px, float scale) {
+        RectF result = new RectF();
+        ManeuverCardAutoSizer.resolve(new RectF(10, 20, 910, 520), 1600, options,
+                px, scale, new TextPaint(), Typeface.DEFAULT, 32,
+                new ManeuverCardAutoSizer.Content(state.distance, state.nextRoad,
+                        Collections.emptyList(), state.auxiliaryText, true, false, state, 600),
+                result);
+        assertEquals(10, result.left, 0f);
+        assertEquals(20, result.top, 0f);
+        assertEquals(900, result.width(), 0f);
+        return result.height();
+    }
+
+    @Test public void previewAndRuntimeMeasureExactlyOnePerimeterAndOnlyVisibleGaps() throws Exception {
+        StockManeuverCardState state = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        assertTrue(state.hasMain());
+        assertTrue(state.hasAuxiliary());
+        assertTrue(!state.nextRoad.isEmpty() && !state.signs.isEmpty());
+        for (float px : new float[] {1f, 1.5f}) {
+            JSONObject options = new JSONObject().put("autoHeight", true)
+                    .put("cardPaddingPx", 0).put("textRowGapPx", 0)
+                    .put("textPaddingTopPx", 90).put("distanceAreaPercent", 80)
+                    .put("arrowPaddingBottomPx", 120);
+            float snug = autoHeight(state, options, px, 1.5f);
+            options.put("cardPaddingPx", 5);
+            assertEquals(snug + 10 * px, autoHeight(state, options, px, 1.5f), .01f);
+            options.put("textRowGapPx", 7);
+            float full = autoHeight(state, options, px, 1.5f);
+            assertEquals(snug + (10 + 3 * 7) * px, full, .01f);
+            StockManeuverCardRenderer.CardPlan plan = new StockManeuverCardRenderer.CardPlan(
+                    state, options, 900 - 10 * px, full - 10 * px, px, 1.5f, 32, 600);
+            assertEquals(full - 10 * px, plan.rows.height, .01f);
+            assertEquals(7 * px, plan.rows.gap, .01f);
+            options.put("showRoadBadge", false).put("showDirection", false);
+            float pair = autoHeight(state, options, px, 1.5f);
+            options.put("textRowGapPx", 0);
+            assertEquals(pair - 7 * px, autoHeight(state, options, px, 1.5f), .01f);
+        }
+    }
+
+    @Test public void topAndBottomSignsRetainHeightWhenOnlyTheGapNeedsToShrink() throws Exception {
+        StockManeuverCardState state = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        for (String side : new String[]{"TOP", "BOTTOM"}) {
+            JSONObject options = new JSONObject().put("arrowLayout", side).put("textRowGapPx", 0);
+            StockManeuverCardRenderer.CardPlan snug = new StockManeuverCardRenderer.CardPlan(
+                    state, options, 480, 1000, 1, 1, 34, 600);
+            options.put("textRowGapPx", 60);
+            StockManeuverCardRenderer.CardPlan tight = new StockManeuverCardRenderer.CardPlan(
+                    state, options, 480, snug.rows.height + 12, 1, 1, 34, 600);
+            assertEquals(3, tight.rows.gap, .01f);
+            assertEquals(tight.rows.gap, tight.arrowGap, .01f);
+            assertEquals(snug.iconSize, tight.rows.verticalIcon, .01f);
+            assertEquals(snug.rows.main + 3, tight.rows.main, .01f);
+            assertEquals(snug.rows.road, tight.rows.road, .01f);
+        }
+    }
+
+    @Test public void unequalBadgesHaveRoomForTheirActualLabelsWhenWrappingIsEnabled() {
+        StockManeuverCardState state = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        TextPaint paint = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(StockManeuverCardRenderer.face(600));
+        paint.setTextSize(18);
+        float first = (float) Math.ceil(paint.measureText(state.signs.get(0).text));
+        float second = (float) Math.ceil(paint.measureText(state.signs.get(1).text));
+        // The two labels fit on one line together even when one exceeds half the width.
+        float available = first + second + 12 + 3;
+        StockManeuverCardRenderer.BadgePlan plan = new StockManeuverCardRenderer.BadgePlan(
+                paint, state.signs, available, 18, 1, 2);
+        assertEquals(first + 6, plan.widths[0], .01f);
+        assertEquals(second + 6, plan.widths[1], .01f);
+        assertEquals(3, plan.gap, .01f);
+        assertEquals(0, plan.block.wrapped, 0);
+    }
+}

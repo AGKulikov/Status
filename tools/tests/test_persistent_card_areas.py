@@ -33,12 +33,13 @@ class CardReplay {
  static class Canvas {int draws;void drawRoundRect(RectF b,float x,float y,Paint p){if(!b.isEmpty()&&Color.alpha(p.color)>0)draws++;}}
  static class Options extends HashMap<String,Object> {boolean optBoolean(String k,boolean d){return containsKey(k)?(Boolean)get(k):d;}
   int optInt(String k,int d){return containsKey(k)?((Number)get(k)).intValue():d;}String optString(String k,String d){return containsKey(k)?String.valueOf(get(k)):d;}}
- static class Card {boolean enabled=true,visible=true;String nextRoad="";}
- static class Renderer {boolean resources=true;boolean available(Card c){return c.enabled&&c.visible&&resources;}
-  void draw(Canvas c,Card s,RectF b,Options o,float scale,int size,int weight,int text,int detail){if(available(s)&&!b.isEmpty()&&(Color.alpha(text)>0||(!s.nextRoad.isEmpty()&&o.optBoolean("showDirection",true)&&Color.alpha(detail)>0)))c.draws++;}}
+ static class StockManeuverCardState {boolean enabled=true,visible=true;String nextRoad="";}
+ static class StockManeuverCardRenderer {static final StockManeuverCardState EDITOR_PREVIEW=new StockManeuverCardState();}
+ static class Renderer {boolean resources=true;boolean available(StockManeuverCardState c){return c.enabled&&c.visible&&resources;}
+  void draw(Canvas c,StockManeuverCardState s,RectF b,Options o,float scale,int size,int weight,int text,int detail){if(available(s)&&!b.isEmpty()&&(Color.alpha(text)>0||(!s.nextRoad.isEmpty()&&o.optBoolean("showDirection",true)&&Color.alpha(detail)>0)))c.draws++;}}
  static class HudConfig {int globalBrightness=100;}
  static class HudElementConfig {Options options=new Options();int brightness=100,fontSizeSp=25,fontWeight=700;}
- static class HudNavigationState {Card stockCard=new Card();boolean direct=true;String maneuverNextRoad="";List<Object> maneuverDirectionSigns=new ArrayList<>();}
+ static class HudNavigationState {StockManeuverCardState stockCard=new StockManeuverCardState();boolean direct=true;String maneuverNextRoad="";List<Object> maneuverDirectionSigns=new ArrayList<>();}
  static class StockManeuverCardRows {Object main=new Object();StockManeuverCardRows(Object...v){}}
  static class InstrumentStyleFamily {int primaryColor=Color.WHITE;}
  enum InstrumentElementType {NAVIGATION_INFO,NAVIGATION_ROUTE_SUMMARY,NAV_MANEUVER_CARD}
@@ -70,7 +71,7 @@ class CardReplay {
   void drawManeuver(Object...v){}void drawStockManeuverCardText(Object...v){}void drawManeuverCardText(Object...v){}
  HUD_METHODS
  }
- static class Cluster extends Base {boolean editorMode;Card commandCard=new Card();Object navigationGeometry;Image navigationManeuverImage;
+ static class Cluster extends Base {boolean editorMode;StockManeuverCardState commandCard=new StockManeuverCardState();Object navigationGeometry;Image navigationManeuverImage;
   ManeuverCardLayoutState compositeCommandLayout=new ManeuverCardLayoutState();
   RectF rect=new RectF(),routeBarRect=new RectF();boolean isMaximumManeuverPreview(Object e){return false;}
   boolean option(InstrumentElementConfig e,String key,boolean d){return e.options.optBoolean(key,d);}
@@ -91,6 +92,11 @@ class CardReplay {
   check(h.canvas.draws==1&&h.blocked(21,21,25,25),"HUD border-only paint remains protected");
   item.options.clear();item.options.put("showCardBackground",false);h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
   check(h.canvas.draws==1&&h.blocked(100,60,110,70)&&!h.blocked(20,20,25,25),"transparent HUD surrounding padding is free, native content protected");
+  for(int padding:new int[]{0,1,12}){
+   item.options.put("cardPaddingPx",padding);h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
+   check(Arrays.equals(h.frame,new float[]{20+padding,20+padding,220-padding,160-padding}),"uniform perimeter inset must apply exactly once");
+  }
+  item.options.remove("cardPaddingPx");
   h.renderer.resources=false;h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
   check(h.canvas.draws==0&&h.frame.length==0,"unavailable native resources do not reserve HUD card");h.renderer.resources=true;
   h.nav.stockCard.visible=false;h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();check(h.canvas.draws==0&&h.frame.length==0,"unavailable source cannot draw/protect HUD card");h.nav.stockCard.visible=true;
@@ -102,6 +108,11 @@ class CardReplay {
   c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();float[] clusterStable=c.frame;
   check(c.canvas.draws==1&&c.blocked(100,60,110,70),"cluster main native content protected");
   for(int ready=0;ready<20;ready++){c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();check(Arrays.equals(clusterStable,c.frame),"cluster destination readiness cannot release fixed card");}
+  for(int padding:new int[]{0,1,12}){
+   e.options.put("cardPaddingPx",padding);c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
+   check(Arrays.equals(c.frame,new float[]{20+padding,20+padding,220-padding,160-padding}),"uniform perimeter inset must apply exactly once");
+  }
+  e.options.remove("cardPaddingPx");
   c.commandCard.visible=false;c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();check(c.canvas.draws==0&&c.frame.length==0,"unavailable transparent cluster card no obstacle");
   e.options.put("maneuverCardColor","#ff0000ff");c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();check(c.canvas.draws==1&&c.blocked(21,21,25,25),"actually painted background protected even without native content");
   c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,0);c.end();check(c.canvas.draws==0&&c.frame.length==0,"opacity0 cluster card no obstacle");

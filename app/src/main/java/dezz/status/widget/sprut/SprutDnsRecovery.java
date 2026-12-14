@@ -57,7 +57,20 @@ final class SprutDnsRecovery {
         /** A real DNS failure is stronger evidence than VALIDATED on the car's Ethernet.
          * Skip the immediate 1s/2s retries there. A new default can still wake us early. */
         long retryDelay(long normalMillis) {
-            return ethernet && ready ? Math.max(normalMillis, 5_000L) : normalMillis;
+            return retryDelay(normalMillis, null);
+        }
+
+        /** Only the socket replacing a failed / unfinished lookup receives this hint.
+         * A transient negative reply just after handover must not inherit 10–30 seconds
+         * of backoff from the old network. The next timer carries no hint. */
+        long retryDelay(long normalMillis, Route handover) {
+            if (ethernet && ready) return Math.max(normalMillis, 5_000L);
+            if (handover != null && handover.known && handover.ready && !handover.ethernet
+                    && known && ready && network != null && Objects.equals(network, handover.network)
+                    && !replaces(handover)) {
+                return Math.min(normalMillis, 2_500L);
+            }
+            return normalMillis;
         }
     }
 

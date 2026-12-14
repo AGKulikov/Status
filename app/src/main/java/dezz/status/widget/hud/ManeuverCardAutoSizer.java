@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import org.json.JSONObject;
 
 import java.util.List;
+import dezz.status.widget.navigation.StockManeuverCardState;
 
 /** Content measurement shared by the standalone blue maneuver cards on both displays. */
 public final class ManeuverCardAutoSizer {
@@ -23,10 +24,10 @@ public final class ManeuverCardAutoSizer {
             "textPaddingLeftPx", "textPaddingTopPx", "textPaddingRightPx",
             "textPaddingBottomPx", "textRowGapPx", "roadBadgePaddingHorizontalPx",
             "roadBadgePaddingVerticalPx", "arrowAreaPercent", "arrowTextGapPx",
-            "distanceAreaPercent"
+            "distanceAreaPercent", "cardPaddingPx", "sourceIconScalePercent"
     };
     private static final int[] MEASUREMENT_INTEGER_DEFAULTS = {
-            0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 2, 38, 6, 56
+            0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 2, 38, 6, 56, ManeuverCardSpacing.DEFAULT_INSET, 100
     };
 
     /**
@@ -66,11 +67,22 @@ public final class ManeuverCardAutoSizer {
         @NonNull public final String auxiliary;
         public final boolean hasGraphic;
         public final boolean horizontalPrimary;
+        final StockManeuverCardState commands;
+        final int weight;
 
         public Content(@NonNull String distance, @NonNull String direction,
                        @NonNull List<List<String>> badgeRows,
                        @NonNull String auxiliary, boolean hasGraphic,
                        boolean horizontalPrimary) {
+            this(distance, direction, badgeRows, auxiliary, hasGraphic, horizontalPrimary, null, 600);
+        }
+
+        public Content(@NonNull String distance, @NonNull String direction,
+                       @NonNull List<List<String>> badgeRows,
+                       @NonNull String auxiliary, boolean hasGraphic, boolean horizontalPrimary,
+                       StockManeuverCardState commands, int weight) {
+            this.commands = commands;
+            this.weight = weight;
             this.distance = distance;
             this.direction = direction;
             this.badgeRows = badgeRows;
@@ -109,22 +121,16 @@ public final class ManeuverCardAutoSizer {
                         * textPx);
         measure.setTypeface(typeface);
 
-        float outerLeft = Math.max(0, options.optInt("paddingLeftPx", 0)) * px;
-        float outerTop = Math.max(0, options.optInt("paddingTopPx", 0)) * px;
-        float outerRight = Math.max(0, options.optInt("paddingRightPx", 0)) * px;
-        float outerBottom = Math.max(0, options.optInt("paddingBottomPx", 0)) * px;
-        float textLeft = Math.max(0, options.optInt("textPaddingLeftPx", 0)) * px;
-        float textTop = Math.max(0, options.optInt("textPaddingTopPx", 0)) * px;
-        float textRight = Math.max(0, options.optInt("textPaddingRightPx", 0)) * px;
-        float textBottom = Math.max(0, options.optInt("textPaddingBottomPx", 0)) * px;
-        float textHorizontal = textLeft + textRight;
-        float textVertical = textTop + textBottom;
+        float inset = clamp(options.optInt("cardPaddingPx", ManeuverCardSpacing.DEFAULT_INSET),
+                0, ManeuverCardSpacing.MAX_INSET) * px;
+        float outerLeft = inset, outerTop = inset, outerRight = inset, outerBottom = inset;
+        float textHorizontal = 0f, textVertical = 0f;
         float rowGap = Math.max(0f, options.optInt("textRowGapPx", 2) * px);
-        float componentGap = Math.max(2f * px, rowGap);
-        float badgePaddingHorizontal = Math.max(0,
-                options.optInt("roadBadgePaddingHorizontalPx", 5)) * px;
-        float badgePaddingVertical = Math.max(0,
-                options.optInt("roadBadgePaddingVerticalPx", 2)) * px;
+        float componentGap = 3f * px;
+        float badgePaddingHorizontal = 3f * px;
+        float badgePaddingVertical = 0f;
+        if (content.commands != null)
+            measure.setTypeface(StockManeuverCardRenderer.face(Math.max(600, content.weight)));
 
         boolean distanceSingleLine = options.optBoolean("distanceSingleLine", true);
         boolean directionSingleLine = options.optBoolean("directionSingleLine", true);
@@ -133,15 +139,36 @@ public final class ManeuverCardAutoSizer {
         float distanceWidth = textWidth(measure, content.distance, distanceSize,
                 distanceSingleLine)
                 + textHorizontal;
+        if (content.commands != null) measure.setTypeface(StockManeuverCardRenderer.face(content.weight));
         float directionWidth = textWidth(measure, content.direction, directionSize,
                 directionSingleLine)
                 + textHorizontal;
-        float badgeWidth = widestBadgeRow(measure, content.badgeRows, badgeSize,
-                badgePaddingHorizontal, componentGap, roadBadgeSingleLine);
+        float badgeWidth;
+        if (content.commands == null) {
+            badgeWidth = widestBadgeRow(measure, content.badgeRows, badgeSize,
+                    badgePaddingHorizontal, componentGap, roadBadgeSingleLine);
+        } else if (options.optBoolean("showRoadBadge", true)) {
+            measure.setTextSize(badgeSize);
+            badgeWidth = Math.max(
+                    badgeRowWidth(measure, content.commands.signs, badgeSize, componentGap),
+                    badgeRowWidth(measure, content.commands.followingSigns, badgeSize, componentGap));
+        } else {
+            badgeWidth = 0;
+        }
         float auxiliaryWidth = textWidth(measure, content.auxiliary, auxiliarySize,
                 auxiliarySingleLine)
                 + textHorizontal + Math.max(6f * px, auxiliarySize * .35f) * 2f;
 
+        if (content.commands != null) {
+            if (!content.commands.auxiliaryLanes.isEmpty()) {
+                auxiliaryWidth = Math.max(auxiliarySize * 3f, (auxiliaryWidth - Math.max(6f * px,
+                        auxiliarySize * .35f) * 2f) / .28f);
+            } else {
+                auxiliaryWidth = textWidth(measure, content.commands.auxiliaryText, auxiliarySize,
+                        auxiliarySingleLine) + (content.commands.auxiliaryImage.isEmpty()
+                        ? 0 : auxiliarySize * 1.25f + componentGap);
+            }
+        }
         float primaryWidth;
         if (content.horizontalPrimary) {
             primaryWidth = joinedWidth(componentGap, distanceWidth, badgeWidth, directionWidth);
@@ -150,26 +177,23 @@ public final class ManeuverCardAutoSizer {
         }
         if (content.hasGraphic) {
             String arrowLayout = options.optString("arrowLayout", "LEFT");
-            float arrowMinimum = Math.max(24f * px, distanceSize * 1.35f);
+            float arrowMinimum = distanceSize * 1.25f
+                    * clamp(options.optInt("sourceIconScalePercent", 100), 25, 250) / 100f;
             if ("TOP".equals(arrowLayout) || "BOTTOM".equals(arrowLayout)) {
                 primaryWidth = Math.max(primaryWidth, arrowMinimum);
             } else {
                 float fraction = clamp(options.optInt("arrowAreaPercent", 38), 10, 75)
                         / 100f;
-                float arrowGap = Math.max(0, options.optInt("arrowTextGapPx", 6)) * px;
-                // LEFT/RIGHT reserves a percentage of the entire main row. Solve the enclosing
-                // width for both regions; treating arrowMinimum as the whole-card minimum would
-                // shrink a 38% icon slot to only a few pixels for short distance text.
-                float arrowRequired = (arrowMinimum + arrowGap * .5f)
-                        / Math.max(.10f, fraction);
-                float distanceRequired = (distanceWidth + arrowGap * .5f)
-                        / Math.max(.25f, 1f - fraction);
+                float arrowGap = distanceWidth > 0 ? 4f * px : 0f;
+                // The configured percentage limits icon width. Unused space returns to text.
+                float arrowRequired = distanceWidth > 0 ? arrowMinimum / fraction : arrowMinimum;
+                float distanceRequired = distanceWidth + arrowMinimum + arrowGap;
                 primaryWidth = Math.max(arrowRequired, distanceRequired);
                 primaryWidth = Math.max(primaryWidth,
                         Math.max(directionWidth, badgeWidth));
             }
         }
-        float desiredInnerWidth = Math.max(primaryWidth, auxiliaryWidth);
+        float desiredInnerWidth = (float) Math.ceil(Math.max(primaryWidth, auxiliaryWidth));
         float maximumWidth = Math.max(1f, maximum.width());
         float minimumWidth = Math.min(maximumWidth,
                 Math.max(24f * px, outerLeft + outerRight + 1f));
@@ -181,7 +205,10 @@ public final class ManeuverCardAutoSizer {
 
         if (!autoHeight) return;
         float innerWidth = Math.max(1f, resolvedWidth - outerLeft - outerRight);
-        float desiredInnerHeight = content.horizontalPrimary
+        float desiredInnerHeight = content.commands != null
+                ? new StockManeuverCardRenderer.CardPlan(content.commands, options, innerWidth,
+                Float.MAX_VALUE, px, textPx, fallbackFontSizeSp, content.weight).rows.height
+                : content.horizontalPrimary
                 ? horizontalHeight(options, measure, content, innerWidth, px,
                 distanceSize, directionSize, badgeSize, auxiliarySize,
                 textHorizontal, textVertical, badgePaddingHorizontal,
@@ -190,8 +217,7 @@ public final class ManeuverCardAutoSizer {
                 distanceSize, directionSize, badgeSize, auxiliarySize,
                 textHorizontal, textVertical, badgePaddingHorizontal,
                 badgePaddingVertical, rowGap);
-        float desiredHeight = Math.max(18f * px,
-                outerTop + desiredInnerHeight + outerBottom);
+        float desiredHeight = outerTop + desiredInnerHeight + outerBottom;
         float availableHeight = Math.max(1f, bottomLimit - maximum.top);
         out.bottom = out.top + Math.min(desiredHeight, availableHeight);
     }
@@ -336,6 +362,15 @@ public final class ManeuverCardAutoSizer {
             result = Math.max(result, rowHeight);
         }
         return result;
+    }
+
+    private static float badgeRowWidth(TextPaint paint, List<StockManeuverCardState.Sign> signs,
+                                       float size, float spacing) {
+        float width = spacing * Math.max(0, signs.size() - 1);
+        for (StockManeuverCardState.Sign sign : signs) {
+            width += StockManeuverCardRenderer.BadgePlan.naturalWidth(paint, sign, size, spacing);
+        }
+        return width;
     }
 
     private static float widestBadgeRow(TextPaint paint, List<List<String>> rows,

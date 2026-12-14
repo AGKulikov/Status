@@ -303,6 +303,8 @@ final class HudMapRenderer {
     void updateNavigationState(long routeEpoch, NavigatorStatePublisher.NavigationFrame frame) {
         if (frame == null || routeEpoch != activeRouteEpoch) return;
         latestNavigationFrame = frame;
+        if (runtimeSurfaceAttached)
+            compositionDiagnostics.navigationInput(android.os.SystemClock.elapsedRealtime());
         syncOverlayNavigationState();
         boolean routeVisibilityChanged = routeGuidanceActive != frame.routeActive;
         routeGuidanceActive = frame.routeActive;
@@ -1320,6 +1322,7 @@ final class HudMapRenderer {
             } catch (Throwable ignored) {}
         }
         runtimeSurfaceAttached = false;
+        compositionDiagnostics.resetTiming();
         runtimeSurface = null;
         offscreenMapWindow = null;
         mapWindow = null;
@@ -1400,6 +1403,15 @@ final class HudMapRenderer {
             placementRunning = false;
             if (placementDirty) requestOverlayLayout();
         }
+        // Sending diagnostics can synchronously disconnect the bridge. Finish the
+        // entire placement pass before sending and do not mutate map state after it.
+        if (runtimeSurfaceAttached) {
+            try {
+                String report = compositionDiagnostics.layoutCompleted(
+                        android.os.SystemClock.elapsedRealtime(), profileSection, generation);
+                if (report != null) NavigationBridgeClient.reportDiagnostic(report);
+            } catch (RuntimeException ignored) { /* optional timing evidence */ }
+        }
     }
 
     private void requestOverlayLayout() {
@@ -1417,7 +1429,11 @@ final class HudMapRenderer {
             Object ownerMap = map;
             placementCameraListener = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),
                     new Class<?>[]{type}, (proxy, method, args) -> {
-                        if ("onCameraPositionChanged".equals(method.getName()) && map == ownerMap) requestOverlayLayout();
+                        if ("onCameraPositionChanged".equals(method.getName()) && map == ownerMap) {
+                            if (runtimeSurfaceAttached)
+                                compositionDiagnostics.cameraChanged(android.os.SystemClock.elapsedRealtime());
+                            requestOverlayLayout();
+                        }
                         if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
                         if ("equals".equals(method.getName())) return proxy == args[0];
                         return null;
@@ -1442,8 +1458,13 @@ final class HudMapRenderer {
         try {
             double lat = ((Number) invoke(destinationPoint, "getLatitude", new Class<?>[0])).doubleValue();
             double lon = ((Number) invoke(destinationPoint, "getLongitude", new Class<?>[0])).doubleValue();
+            // createDestinationBitmap draws within +/-18 units, plus a one-unit
+            // stroke radius. The shadow moves vertically only. Keep one extra pixel
+            // on both sides for antialiasing, full height and the normal pin margin.
+            int width = destinationIconBitmap.getWidth();
+            int paintedWidth = Math.min(width, (int) Math.ceil(width * 38d / 48d) + 2);
             overlayPlacement.reserveFixed("destination", "destination", lat, lon,
-                    destinationIconBitmap.getWidth(), destinationIconBitmap.getHeight(), .5f, .96f);
+                    paintedWidth, destinationIconBitmap.getHeight(), .5f, .96f);
             invoke(routeDestinationPlacemark, "setVisible", new Class<?>[]{boolean.class}, true);
         } catch (Exception unavailable) { /* Native endpoint remains at its exact route point. */ }
     }

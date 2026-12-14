@@ -207,37 +207,35 @@ final class PrimaryTurnPlacemark {
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
-        List<MapOverlayPlacementCoordinator.Footprint> longer = null, far = null;
+        int priorVariant = previous == null ? 0 : previous.variant;
+        List<MapOverlayPlacementCoordinator.Footprint> prior = priorVariant == 0
+                ? candidates : alternateLegs(coordinator, priorVariant);
         if (previous != null) {
-            if (previous.variant == 1) longer = longerLegs(coordinator);
-            if (previous.variant == 2) far = farLegs(coordinator);
-            List<MapOverlayPlacementCoordinator.Footprint> prior = previous.variant == 1 ? longer
-                    : previous.variant == 2 ? far : candidates;
             for (MapOverlayPlacementCoordinator.Footprint f : prior) {
-                if (f.legName.equals(previous.legName) && f.variant == previous.variant && plan.keep(f)) break;
+                if (sameSlot(f, previous) && plan.keep(f)) break;
             }
         }
         if (plan.needsAlternative()) plan.consider(candidates);
-        if (plan.needsAlternative()) plan.consider(longer == null ? longerLegs(coordinator) : longer);
-        if (plan.needsAlternative()) plan.consider(far == null ? farLegs(coordinator) : far);
+        for (int variant = 1; variant <= 3 && plan.needsAlternative(); variant++) {
+            // The fourth length is lazy. Do not create a texture to improve a margin
+            // or if even the shortest leg clips the viewport in every direction.
+            if (variant == 3 && !plan.needsOuterLeg()) break;
+            plan.consider(variant == priorVariant ? prior : alternateLegs(coordinator, variant));
+        }
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
     }
 
-    private List<MapOverlayPlacementCoordinator.Footprint> longerLegs(
-            MapOverlayPlacementCoordinator coordinator) {
+    private List<MapOverlayPlacementCoordinator.Footprint> alternateLegs(
+            MapOverlayPlacementCoordinator coordinator, int variant) {
         try {
-            return factory.prepareExtended(coordinator);
-        } catch (Exception | LinkageError unsupported) {
-            return java.util.Collections.emptyList();
-        }
-    }
-
-    private List<MapOverlayPlacementCoordinator.Footprint> farLegs(
-            MapOverlayPlacementCoordinator coordinator) {
-        try {
-            return factory.prepareFar(coordinator);
+            switch (variant) {
+                case 1: return factory.prepareExtended(coordinator);
+                case 2: return factory.prepareFar(coordinator);
+                case 3: return factory.prepareOuter(coordinator);
+                default: return java.util.Collections.emptyList();
+            }
         } catch (Exception | LinkageError unsupported) {
             return java.util.Collections.emptyList();
         }

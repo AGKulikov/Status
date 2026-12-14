@@ -1124,4 +1124,143 @@ public final class AndroidCentralRouteTest {
             assertTrue(effect.token.operationId > 0L);
         }
     }
+
+    private static IphoneGattInventoryV2 appleOnly(boolean changed) {
+        return new IphoneGattInventoryV2(false, false, false, false, false,
+                true, true, true, true, changed);
+    }
+
+    private static AndroidCentralRoute.State enrolledDiscovery() {
+        AndroidCentralRoute.State s = AndroidCentralRoute.start(new IphoneTransportStartRequest(
+                new BleRouteEpoch(391L, 1L), BOND, "", true, 0L,
+                IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY)).state;
+        s = AndroidCentralRoute.startupQuietElapsed(s, s.expected, true).state;
+        return AndroidCentralRoute.connected(s, s.expected, true).state;
+    }
+
+    private static AndroidCentralRoute.State fullRouteWithChanges() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected,
+                new IphoneGattInventoryV2(true,true,true,true,true,true,true,true,true,true)).state;
+        s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.peerProof(s, s.expected, helperProof(HELPER), GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.routeControlSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.telemetrySubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.notificationSourceSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.dataSourceSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertTrue(s.isReady());
+        return s;
+    }
+
+    @Test public void coldAppleOnlyDoesNotLeakOrCloseAndLateHelperRequiresProof() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        BleRouteToken owner = s.expected;
+        for (int i = 0; i < 56; i++) {
+            BleRouteTransition<AndroidCentralRoute.State> found =
+                    AndroidCentralRoute.servicesDiscovered(s, s.expected, appleOnly(true), true);
+            assertTrue(hasEffect(found, BleRouteEffect.Type.SUBSCRIBE_GATT_SERVICE_CHANGED));
+            assertFalse(hasEffect(found, BleRouteEffect.Type.CLOSE_GATT));
+            s = found.state;
+            BleRouteTransition<AndroidCentralRoute.State> wait =
+                    AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS);
+            assertFalse(hasEffect(wait, BleRouteEffect.Type.ARM_ANCS_PARSER));
+            assertFalse(hasEffect(wait, BleRouteEffect.Type.CLOSE_GATT));
+            assertFalse(hasEffect(wait, BleRouteEffect.Type.SUBSCRIBE_ANCS_NOTIFICATION_SOURCE));
+            assertEquals(AndroidCentralRoute.Phase.WAIT_HELPER_PUBLICATION, wait.state.phase);
+            assertFalse(wait.state.notificationsReady());
+            assertEquals(owner.ownerId, wait.state.activeOwnerId);
+            assertEquals(0, wait.state.consecutiveFailures);
+            assertEquals(i == 0 ? 2_000L : 60_000L, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+            s = (i%2 == 0 ? AndroidCentralRoute.deadline(wait.state, wait.state.expected)
+                    : AndroidCentralRoute.serviceChanged(wait.state, owner)).state;
+            assertFalse(AndroidCentralRoute.deadline(s, wait.state.expected).accepted);
+            assertEquals(AndroidCentralRoute.Phase.DISCOVERING, s.phase);
+        }
+        BleRouteTransition<AndroidCentralRoute.State> late =
+                AndroidCentralRoute.servicesDiscovered(s, s.expected, complete(), true);
+        assertTrue(hasEffect(late, BleRouteEffect.Type.READ_PEER_PROOF));
+        assertEquals(owner.ownerId, late.state.activeOwnerId);
+        assertFalse(late.state.notificationsReady());
+    }
+
+    @Test public void absentServiceChangedUsesSameOwnerTimerAndRadioOffClosesIt() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        BleRouteTransition<AndroidCentralRoute.State> wait =
+                AndroidCentralRoute.servicesDiscovered(s, s.expected, appleOnly(false));
+        assertEquals(2_000L, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        s = AndroidCentralRoute.deadline(wait.state, wait.state.expected).state;
+        wait = AndroidCentralRoute.servicesDiscovered(s, s.expected, appleOnly(false));
+        assertEquals(15_000L, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        assertFalse(wait.state.notificationsReady());
+        BleRouteTransition<AndroidCentralRoute.State> off =
+                AndroidCentralRoute.radioOff(wait.state, s.epoch);
+        assertTrue(hasEffect(off, BleRouteEffect.Type.CLOSE_GATT));
+        assertFalse(AndroidCentralRoute.deadline(off.state, wait.state.expected).accepted);
+    }
+
+    @Test public void afterLiveProofOnlyNsAndDsCanReopenLimitedDelivery() {
+        AndroidCentralRoute.State s = fullRouteWithChanges();
+        BleRouteToken owner = new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL, s.epoch, s.activeOwnerId, 1);
+        s = AndroidCentralRoute.serviceChanged(s, owner).state;
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, appleOnly(true), true).state;
+        s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertEquals(AndroidCentralRoute.Phase.SUBSCRIBING_NOTIFICATION_SOURCE, s.phase);
+        assertFalse(AndroidCentralRoute.acceptsTelemetry(s, owner));
+        assertFalse(s.notificationsReady());
+        s = AndroidCentralRoute.notificationSourceSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertFalse(s.notificationsReady());
+        BleRouteTransition<AndroidCentralRoute.State> limited =
+                AndroidCentralRoute.dataSourceSubscribed(s, s.expected, GattResultV2.SUCCESS);
+        assertTrue(limited.state.notificationsReady());
+        assertFalse(limited.state.isReady());
+        assertFalse(hasEffect(limited, BleRouteEffect.Type.REPORT_READY));
+        assertTrue(hasEffect(limited, BleRouteEffect.Type.REPORT_NOTIFICATIONS_ONLY));
+        assertFalse(AndroidCentralRoute.acceptsTelemetry(limited.state, owner));
+        s = AndroidCentralRoute.serviceChanged(limited.state, owner).state;
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete(), true).state;
+        assertEquals(AndroidCentralRoute.Phase.VERIFYING_PEER, s.phase);
+        assertFalse(s.notificationsReady());
+    }
+
+    @Test public void continuityFailsClosedAfterLostBondOrOwnerReplacement() {
+        AndroidCentralRoute.State s = fullRouteWithChanges();
+        BleRouteToken owner = new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL, s.epoch, s.activeOwnerId, 1);
+        s = AndroidCentralRoute.serviceChanged(s, owner).state;
+        for (boolean replace : new boolean[]{false,true}) {
+            AndroidCentralRoute.State next = s;
+            if (replace) {
+                next = AndroidCentralRoute.linkLost(next, owner, "lost").state;
+                next = AndroidCentralRoute.attemptTeardownComplete(next, next.expected).state;
+                next = AndroidCentralRoute.retryElapsed(next, next.expected, true).state;
+                next = AndroidCentralRoute.connected(next, next.expected, true).state;
+                assertFalse(AndroidCentralRoute.serviceChanged(next, owner).accepted);
+            }
+            next = AndroidCentralRoute.servicesDiscovered(next, next.expected, appleOnly(true), replace).state;
+            next = AndroidCentralRoute.serviceChangedSubscribed(next,next.expected,GattResultV2.SUCCESS).state;
+            assertEquals(AndroidCentralRoute.Phase.WAIT_HELPER_PUBLICATION, next.phase);
+            assertFalse(next.notificationsReady());
+        }
+    }
+
+    @Test public void post133FastWakeRequiresTerminalDrainOfLastAttempt() {
+        AndroidCentralRoute.State s = startEnrolled(new BleRouteEpoch(391L, 2L));
+        s = AndroidCentralRoute.startupQuietElapsed(s, s.expected, true).state;
+        for (int i = 1; i <= AndroidCentralRoute.MAX_ATTEMPTS_PER_EPOCH; i++) {
+            if (s.phase == AndroidCentralRoute.Phase.SCANNING)
+                s = AndroidCentralRoute.enrolledConnectableAdvertisement(s, s.expected).state;
+            s = AndroidCentralRoute.registeredConnectionError133(s, s.expected).state;
+            s = AndroidCentralRoute.sameOwnerReassertElapsed(s, s.expected).state;
+            s = AndroidCentralRoute.registeredSilentConnection(s, s.expected).state;
+            assertEquals(AndroidCentralRoute.Phase.RETRY_DRAINING, s.phase);
+            assertFalse(AndroidCentralRoute.deadline(s, s.expected).state.retiringAfter133);
+            s = AndroidCentralRoute.attemptTeardownComplete(s, s.expected).state;
+            if (i < AndroidCentralRoute.MAX_ATTEMPTS_PER_EPOCH) {
+                assertFalse(s.retiringAfter133);
+                s = AndroidCentralRoute.retryElapsed(s, s.expected, true).state;
+            }
+        }
+        assertEquals(AndroidCentralRoute.Phase.FAILED, s.phase);
+        assertTrue(s.retiringAfter133);
+        assertEquals(0L, s.activeOwnerId);
+    }
 }

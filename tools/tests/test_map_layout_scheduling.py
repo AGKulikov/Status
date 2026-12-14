@@ -65,8 +65,8 @@ class MapLayoutSchedulingTest(unittest.TestCase):
         source = r'''import java.util.*;
 public class MapLayoutSchedulingReplay {
  static class NavigationBridgeClient {
-  static Runnable callback;static boolean fail;
-  static void reportDiagnostic(String s){if(callback!=null)callback.run();if(fail)throw new IllegalStateException("diagnostic failure");}
+  static Runnable callback;static boolean fail;static String received;
+  static void reportDiagnostic(String s){received=s;if(callback!=null)callback.run();if(fail)throw new IllegalStateException("diagnostic failure");}
  }
  static class android {static class os {
   static class SystemClock {static long now;static long elapsedRealtime(){return now;}}
@@ -94,7 +94,7 @@ public class MapLayoutSchedulingReplay {
  }}
  static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
  static class Surface {boolean released;void release(){released=true;}}
- static class Bitmap {int getWidth(){return 20;}int getHeight(){return 30;}}
+ static class Bitmap {int getWidth(){return 96;}int getHeight(){return 116;}}
  static class PointF {float x,y;PointF(float x,float y){this.x=x;this.y=y;}}
  public static class Point {public double getLatitude(){return 12;}public double getLongitude(){return 34;}}
  public static class Placemark {boolean visible;public void setVisible(boolean value){visible=value;}}
@@ -116,6 +116,8 @@ public class MapLayoutSchedulingReplay {
   void setProtectedAreas(float[] v,float[] r){protectedWrites++;viewport=v;rects=r;}
   void reserveFixed(String owner,String key,double lat,double lon,int width,int height,float ax,float ay){
    check(inPass,"reservation outside shared pass");reservations++;trace.add(owner);
+   if ("destination".equals(owner))
+    check(width==78 && height==116 && ax==.5f && ay==.96f,"vector and stroke bounds, unchanged tip");
   }
   void clearOwner(String owner){check(inPass,"clear outside shared pass");}
   void attach(){viewport=null;rects=null;}
@@ -304,6 +306,32 @@ public class MapLayoutSchedulingReplay {
   check(r.placementCameraListener==null && r.placementCameraListenerReference==null,"detach releases both listener owners");
   callback.onCameraPositionChanged();check(r.placementHandler.size()==0,"late detached listener cannot schedule work");
  }
+ static void layoutPauseIsBoundedAndNotScreenEvidence(){
+  Renderer r=renderer();r.runtimeSurfaceAttached=true;
+  r.relayoutOverlays(true);
+  r.compositionDiagnostics.navigationInput(1100);
+  android.os.SystemClock.now=2100;
+  r.bindPlacementCameraListener();
+  ((com.yandex.mapkit.map.CameraListener)r.placementCameraListener).onCameraPositionChanged();
+  r.placementHandler.runTo(2100);
+  check(NavigationBridgeClient.received==null,"no report in short window");
+  android.os.SystemClock.now=22985;
+  r.compositionDiagnostics.navigationInput(22950);
+  r.relayoutOverlays(true);
+  String report=NavigationBridgeClient.received;
+  check(report!=null && report.contains("profile=hudMap, generation=4")
+   && report.contains("max_layout_gap_ms=20885") && report.contains("max_input_gap_ms=21850")
+   && report.contains("camera_changes=1") && report.contains("input_age_ms=35")
+   && report.endsWith("physical_display=unknown"),"the same observed pause can be aligned with consumer timestamps");
+  NavigationBridgeClient.received=null;
+  android.os.SystemClock.now=25000;r.relayoutOverlays(true);
+  check(NavigationBridgeClient.received==null,"at most one report per five seconds");
+  NavigationBridgeClient.fail=true;
+  android.os.SystemClock.now=31000;r.relayoutOverlays(true);
+  check(!r.placementRunning && r.mapWindow!=null,"report failure must not break renderer");
+  r.stopRenderer(false);
+  check(r.compositionDiagnostics.layoutCompleted(70000,"hudMap",5)==null,"no timing across surface owners");
+ }
  static void compositionDiagnosticsCannotRestoreDetachedMaskOrRejectValidGeometry(){
   Renderer r=renderer();NavigationBridgeClient.callback=()->r.stopRenderer(true);
   r.updateProtectedAreas(4,10,400,200,new float[]{0,0,400,200,0,0,0},new float[]{10,20,30,40});
@@ -389,6 +417,9 @@ public class MapLayoutSchedulingReplay {
 
     def test_actual_camera_listener_weak_reference_abi_and_teardown(self):
         self.replay("cameraListenerUsesActualWeakReferenceAbiAndExactRemoval")
+
+    def test_producer_timing_after_a_pause_is_bounded_and_generation_scoped(self):
+        self.replay("layoutPauseIsBoundedAndNotScreenEvidence")
 
     def test_diagnostic_reentrant_disconnect_and_failure_cannot_mutate_geometry(self):
         self.replay("compositionDiagnosticsCannotRestoreDetachedMaskOrRejectValidGeometry")

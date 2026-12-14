@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2026-12-14T16:36:25.793023+00:00",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.1",
+  "tag": "natro-v3.9.1",
+  "releaseId": 481958660,
+  "sourceCommit": "6a768da31ab77921e17f7a134fe71e82c0cc384c",
+  "publishedAt": "2026-12-14T16:35:22Z",
+  "targets": {
+    "natro": {
+      "schema": 1,
+      "channel": "stable",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021424,
+      "versionName": "3.9.1",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "sha256": "1ab802045c8fe698670093d7c1921ea0df9cd62922f0ebd5efd4d62c3242070f",
+      "size": 30800626,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.1/Natro-3.9.1-signed.apk",
+      "directBytesMatched": true,
+      "latestManifestBytesMatched": true,
+      "android28SignerVerified": true,
+      "zipalign16KiB": true,
+      "reportSha256": "a4caee5144708362eae03ac9977607d4e02d9fd2995658a3f3a1eae7c8bd0a6a",
+      "manifestSha256": "838039d143f267f812a8d1859f09146df379959d6ae95eab8fdb81699fc39c6a"
+    },
+    "navigator": {
+      "schema": 1,
+      "channel": "stable",
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564668,
+      "versionName": "30.3.0 Natro 3.9.1",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "sha256": "fc8332dc751d7042d1581d7d4e07ddfc57af64e342c6e06a6d0616469e3c8c74",
+      "size": 156509802,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.1/Navigator-30.3.0-Natro-3.9.1-signed.apk",
+      "directBytesMatched": true,
+      "latestManifestBytesMatched": true,
+      "android28SignerVerified": true,
+      "zipalign16KiB": true,
+      "reportSha256": "83a285401b24566b39e3d7bff1d53ef65246450d1462f7b23e7a898d6445aed6",
+      "manifestSha256": "862580831298c670ba2304d33ac95709d89800dbed1226f88e74d270a560b81c"
+    }
+  },
+  "method": "Anonymous latest aliases and direct downloads of both manifests, reports and APKs. Exact byte comparison against reviewed files, API asset digest and size, Android 9 signature and alignment. Full updater selection is checked separately by the publisher."
+}

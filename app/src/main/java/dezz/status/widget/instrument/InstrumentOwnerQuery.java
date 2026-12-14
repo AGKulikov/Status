@@ -31,14 +31,21 @@ final class InstrumentOwnerQuery {
                 + " transport_ok=" + (error == null)
                 + " age_ms=" + age + " "
                 + InstrumentDisplayOwner.describeClose(result.output, display, packageName, complete);
-        return new Observation(owner, startedAt, description);
+        boolean own = complete && InstrumentDisplayOwner.owns(result.output.trim(), display, packageName);
+        boolean vacant = owner == InstrumentPanelCloseCoordinator.Owner.FREE
+                && InstrumentDisplayOwner.regionVacant(result.output, display, packageName, 1920, 720);
+        return new Observation(owner, startedAt, description, own, vacant);
     }
 
     static final class Observation {
         final InstrumentPanelCloseCoordinator.Owner owner;
         final long observedAt;
         final String description;
-        Observation(InstrumentPanelCloseCoordinator.Owner owner, long observedAt, String description) {
+        final boolean panelOwnsDisplay, panelRegionVacant;
+        Observation(InstrumentPanelCloseCoordinator.Owner owner, long observedAt, String description,
+                    boolean panelOwnsDisplay, boolean panelRegionVacant) {
+            this.panelRegionVacant = panelRegionVacant;
+            this.panelOwnsDisplay = panelOwnsDisplay;
             this.owner = owner; this.observedAt = observedAt; this.description = description;
         }
     }

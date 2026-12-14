@@ -6,6 +6,55 @@ final class MapCompositionDiagnostics {
     private final long[] last = {Long.MIN_VALUE, Long.MIN_VALUE};
     private final int[] suppressed = new int[2];
 
+    // Passive producer evidence. No timer, screen readback or location samples.
+    private long lastLayout = -1L, lastInput = -1L, lastCamera = -1L, lastReport = -1L;
+    private long longestLayoutGap, longestInputGap;
+    private int layouts, inputs, cameraChanges;
+
+    void resetTiming() {
+        lastLayout = lastInput = lastCamera = lastReport = -1L;
+        clearWindow();
+    }
+
+    private void clearWindow() {
+        layouts = inputs = cameraChanges = 0;
+        longestLayoutGap = longestInputGap = 0L;
+    }
+
+    void navigationInput(long now) {
+        if (lastInput >= 0) longestInputGap = Math.max(longestInputGap, now - lastInput);
+        lastInput = now;
+        if (inputs < Integer.MAX_VALUE) inputs++;
+    }
+
+    void cameraChanged(long now) {
+        lastCamera = now;
+        if (cameraChanges < Integer.MAX_VALUE) cameraChanges++;
+    }
+
+    /** A quiet map can legitimately have no passes. Only describe observed intervals. */
+    String layoutCompleted(long now, String profile, long generation) {
+        if (now < lastLayout) resetTiming();
+        if (lastLayout >= 0) longestLayoutGap = Math.max(longestLayoutGap, now - lastLayout);
+        lastLayout = now;
+        if (layouts < Integer.MAX_VALUE) layouts++;
+        if (lastReport < 0L) lastReport = now;
+        long elapsed = now - lastReport;
+        if (elapsed < 5000 || (elapsed < 30000 && longestLayoutGap < 2000
+                && longestInputGap < 2000)) return null;
+        String message = "map-interval profile=" + profile + ", generation=" + generation
+                + ", mono_ms=" + now + ", window_ms=" + elapsed
+                + ", layouts=" + layouts + ", max_layout_gap_ms=" + longestLayoutGap
+                + ", navigation_inputs=" + inputs + ", max_input_gap_ms=" + longestInputGap
+                + ", input_age_ms=" + (lastInput < 0 ? -1 : now - lastInput)
+                + ", camera_changes=" + cameraChanges
+                + ", camera_age_ms=" + (lastCamera < 0 ? -1 : now - lastCamera)
+                + ", producer_only=true, physical_display=unknown";
+        lastReport = now;
+        clearWindow();
+        return message;
+    }
+
     String record(long now, String profile, String result, long generation, long revision,
                   int width, int height, boolean attached, float[] viewport, float[] rectangles) {
         int channel = "accepted".equals(result) ? 0 : 1;

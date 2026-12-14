@@ -342,6 +342,10 @@ final class MapOverlayPlacementCoordinator {
             return best == null || threatened || cursorEdge;
         }
 
+        boolean needsOuterLeg() {
+            return threatened || (best == null && occupied > 0);
+        }
+
         void consider(List<Footprint> footprints) {
             if (screen == null) return;
             for (Footprint f : footprints) {
@@ -378,7 +382,10 @@ final class MapOverlayPlacementCoordinator {
                         requestCost = cost;
                         requestedBody = b;
                     }
-                } else if (cost < bestCost) {
+                } else if (best == null || (threatened && !moving)
+                        || (moving == threatened && cost < bestCost)) {
+                    // A legal slot that will survive the upload always beats one
+                    // about to close, independent of route cost or the leg length.
                     bestCost = cost;
                     bestBody = b;
                     best = f;

@@ -12,6 +12,12 @@ import java.util.Set;
 import org.junit.Test;
 
 public final class GeelyCarTelemetryValidationTest {
+    @Test public void panelIgnitionSubscriptionUsesNamespacedEventId() {
+        assertEquals(java.util.Collections.singleton("ISensor.ignition_state"),
+                GeelyCarIntegration.selectKnownTelemetryMetricIds(new LinkedHashSet<>(
+                        Arrays.asList("ignition_state", "ISensor.ignition_state"))));
+    }
+
     @Test public void recoveryPollUsesFastBootWindowThenContinuesSlowly() {
         assertEquals(2_000L, GeelyCarIntegration.availabilityPollDelayMillis(0));
         assertEquals(2_000L, GeelyCarIntegration.availabilityPollDelayMillis(29));

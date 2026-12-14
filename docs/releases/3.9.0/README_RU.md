@@ -12,7 +12,7 @@
 
 ## Статус
 
-Подготовка исходников и проверка комплекта.
+[Стабильный комплект](https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.0) опубликован 13 декабря в 17:44:44 МСК. [Исходники](https://github.com/AGKulikov/Status/tree/a825cd1f6b5d9b44af7f4beed62d3f5b1a758aa6) · [Сборка](https://github.com/AGKulikov/Status/actions/runs/49121364666) · [Публикация](https://github.com/AGKulikov/Status/actions/runs/49123061257) · [Отчёт](https://github.com/AGKulikov/Status/releases/download/natro-v3.9.0/verification-summary.json). При подготовке 3.9.1 заново сверены SHA-256 обоих APK 3.9.0. [Наблюдения на KX11 14 декабря](../../diagnostics/FIELD_3_9_0_2026_12_14_RU.md) показывают разные результаты вывода при одинаковых показаниях Android.
 
 ## Проверка на KX11
 

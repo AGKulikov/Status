@@ -17,7 +17,7 @@ import java.util.List;
 
 public final class HudFactoryPlacement {
     private static final class Renderer extends FactoryTurnRenderer {
-        int extensions;
+        int extensions, outerMeasurements;
         boolean unavailable;
 
         List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
@@ -35,6 +35,12 @@ public final class HudFactoryPlacement {
         List<MapOverlayPlacementCoordinator.Footprint> prepareFar(MapOverlayPlacementCoordinator c) {
             if (unavailable) throw new NoSuchMethodError("optional factory parameters");
             return shapes(2);
+        }
+
+        List<MapOverlayPlacementCoordinator.Footprint> prepareOuter(MapOverlayPlacementCoordinator c) {
+            outerMeasurements++;
+            if (unavailable) throw new NoSuchMethodError("optional factory parameters");
+            return shapes(3);
         }
 
         private List<MapOverlayPlacementCoordinator.Footprint> shapes(int variant) {
@@ -248,7 +254,67 @@ public final class HudFactoryPlacement {
         check(map.pin!=null && !map.pin.visible);
     }
 
+    private void approach(long now, int meters, int pinOffset) throws Exception {
+        sample = RecordingMap.nativeInput(sample,meters,now);
+        c.beginLayout();
+        // The destination stays on its own geographic point. The synthetic map
+        // projection brings it closer to the turn body as the camera rotates.
+        c.reserveFixed("destination","destination",54.975,37+pinOffset/1000d,78,116,.5f,.96f);
+        p.show(map,sample,100,5f,c,style,()->{});
+        p.reserve(c);
+        for (RectF body:RecordingMap.primaryBounds(c)) {
+            // Both reservations include an 8 px margin. Check the actual body
+            // against the destination reservation and the clipped 728 x 190 HUD.
+            check(body.left+8 >= 364+pinOffset+47 && body.right-8 <= 707);
+            check(body.top+8 >= 21 && body.bottom-8 <= 169);
+        }
+    }
+
+    private void testNarrowDestinationApproach() throws Exception {
+        // Replay the 93 m -> 75 m loss using synthetic coordinates. The other
+        // side is occupied by the app; top and bottom do not fit the HUD.
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+            new float[]{0,0,333,190, 674,59,728,110, 499,0,728,34, 0,133,313,165});
+        approach(1000,99,0);
+        approach(1399,95,0);
+        check(map.pins.isEmpty());
+        approach(1400,94,0);
+        RecordingMap.Pin first=map.pin;
+        check(first!=null && !first.visible && first.image.bitmap.getWidth()==190);
+        first.loaded.onTaskFinished();
+        approach(1600,93,0);
+        check(first.visible && renderer.outerMeasurements==0);
+        approach(1800,91,3);
+        RecordingMap.Pin outer=map.pin;
+        check(first.visible && outer!=first && !outer.visible && outer.image.bitmap.getWidth()==206);
+        check(first.point.x==outer.point.x && first.point.y==outer.point.y);
+        outer.loaded.onTaskFinished();
+        RecordingMap.Pin.expectedReplacement=outer;
+        approach(2000,90,6);
+        RecordingMap.Pin.expectedReplacement=null;
+        check(!first.visible && outer.visible && p.replacesCard(sample,c));
+        approach(2200,88,9);
+        check(outer.visible && p.replacesCard(sample,c));
+        for(int index=1;index<=9;index++){
+            map.pin.loaded.onTaskFinished();
+            approach(2200+index*200,88-index*13/9,9+index);
+            check(p.replacesCard(sample,c) && map.pins.stream().filter(pin->pin.visible).count()==1);
+        }
+        // Even a fourth length is optional. If the final slot actually
+        // closes, remove it; do not let a late texture resurrect the turn.
+        RecordingMap.Pin delayed=map.pin;
+        approach(4200,73,28);
+        delayed.loaded.onTaskFinished();
+        check(map.pins.isEmpty() && !p.replacesCard(sample,c));
+        approach(4300,19,0);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("destination")) {
+            new HudFactoryPlacement().testNarrowDestinationApproach();
+            return;
+        }
         if (args.length>0) {
             new HudFactoryPlacement().testCameraAndDelayedCallback();
             new HudFactoryPlacement().testApproachingAppPanel();
@@ -277,6 +343,9 @@ class HudFactoryPlacementTest(unittest.TestCase):
 
     def test_anticipate_movement_and_coordinate_signals(self):
         self.run_replay('moving')
+
+    def test_hud_approach_near_destination(self):
+        self.run_replay('destination')
 
     def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()

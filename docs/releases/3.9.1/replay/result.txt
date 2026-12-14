@@ -1,0 +1,2 @@
+PanelReplay PASS 12000 virtual starts, 2000 per scenario
+CardReplay PASS 100000 virtual layouts, 1 to 5 rows

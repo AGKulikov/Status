@@ -1,11 +1,25 @@
 # Natro
 
-## Подготовка Natro и Навигатора 3.9.0
+## Текущий выпуск — Natro и Навигатор 3.9.1
+
+Оба обновления опубликованы 14.12.2026 в 19:35:22 МСК. Установите их поверх 3.9.0. Музыка 8 и Helper 71 не изменились.
+
+[Обновление](https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.1) · [Исходники 6a768da31a](https://github.com/AGKulikov/Status/tree/6a768da31ab77921e17f7a134fe71e82c0cc384c) · [Сборка и тесты](https://github.com/AGKulikov/Status/actions/runs/49333175369) · [Публикация](https://github.com/AGKulikov/Status/actions/runs/49336177335)
+
+[Рабочая ветка](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics)
+
+[Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.9.1) · [Изменения и проверка в автомобиле](docs/releases/3.9.1/README_RU.md) · [Диагностика и границы](docs/tasks/2026-12-14-fixes-391.md)
+
+В карточке манёвра HUD и приборки поля по периметру и зазор между строками задаются независимо. Доработаны повторный вывод приборки при позднем запуске, размещение знака на карте, ожидание iPhone Helper, восстановление сети и диагностика пауз плеера.
+
+Предыдущая версия [3.9.0](https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.0) опубликована 13.12.2026. [Журнал публикации](https://github.com/AGKulikov/Status/actions/runs/49123061257). Ниже сохранена история.
+
+## История изменений 3.9.0
 
 [Задача 3.9.0](docs/tasks/2026-12-13-fixes-390.md) — выбор манёвра и размещение знаков, восстановление ANCS и диагностика 133, смена сети SprutHub и проверка очереди Музыки.
 
 
-## Текущий выпуск — 3.8.9
+## История изменений 3.8.9
 
 [Обновление Natro и Навигатора](https://github.com/AGKulikov/Status/releases/tag/natro-v3.8.9) опубликовано 13.12.2026 в 13:24:00 МСК. Установите оба приложения поверх 3.8.8. Музыка 8 и iPhone Helper 71 без изменений. [Рабочая ветка](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics) · [Исходники выпуска](https://github.com/AGKulikov/Status/tree/c3c399837097679a16df5ac803ab9c52dad4105d) · [Проверки комплекта](docs/releases/3.8.9/README_RU.md).
 

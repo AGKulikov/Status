@@ -139,6 +139,7 @@ public final class HudElementConfig {
                     options.put("cardCornerRadiusPx", 18);
                     options.put("cardBorderColor", "#00000000");
                     options.put("cardBorderWidthPx", 0);
+                    options.put("cardPaddingPx", ManeuverCardSpacing.DEFAULT_INSET);
                     options.put("paddingLeftPx", 10);
                     options.put("paddingTopPx", 8);
                     options.put("paddingRightPx", 10);
@@ -388,6 +389,11 @@ public final class HudElementConfig {
                     options.optInt("cardCornerRadiusPx", 18), 0, 160));
             options.put("cardBorderWidthPx", clamp(
                     options.optInt("cardBorderWidthPx", 0), 0, 24));
+            int legacyInset = ManeuverCardSpacing.legacyInset(
+                    options.optInt("paddingLeftPx", -1), options.optInt("paddingTopPx", -1),
+                    options.optInt("paddingRightPx", -1), options.optInt("paddingBottomPx", -1));
+            options.put("cardPaddingPx", clamp(options.optInt("cardPaddingPx", legacyInset),
+                    0, ManeuverCardSpacing.MAX_INSET));
             options.put("paddingLeftPx", clamp(
                     options.optInt("paddingLeftPx", 10), 0, 160));
             options.put("paddingTopPx", clamp(

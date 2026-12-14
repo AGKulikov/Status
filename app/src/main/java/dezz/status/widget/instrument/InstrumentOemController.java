@@ -6,10 +6,12 @@ import android.content.SharedPreferences;
 import android.database.ContentObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 
 import java.util.Collections;
 
+import dezz.status.widget.driver.DriverClimateIgnitionPolicy;
 import dezz.status.widget.car.CarIntegration;
 import dezz.status.widget.car.CarIntegrationFactory;
 import dezz.status.widget.car.CarIntegrations;
@@ -45,6 +47,9 @@ public final class InstrumentOemController {
     private boolean displayOwnerProbeBusy;
     private int whiteAttempt;
     private int lastIgnition = -1;
+    private boolean watchingPanel, ignitionSubscribed;
+    private volatile boolean retainedNavigationPriority;
+    private final InstrumentWakeRecovery wake;
     private String whiteStatus = "Не изменено";
     private String tsrStatus = "Не изменено";
     private Result whitePending;
@@ -58,15 +63,85 @@ public final class InstrumentOemController {
     private final ContentObserver naviObserver = new ContentObserver(main) {
         @Override public void onChange(boolean selfChange) { scheduleWhiteBar(); }
     };
-    private final CarIntegration.TelemetryListener ignition = value -> {
-        if (!"ignition_state".equals(value.id)) return;
+    private final CarIntegration.TelemetryListener ignition = this::onIgnition;
+
+    private void onIgnition(CarIntegration.TelemetryValue value) {
+        if (!InstrumentWakeRecovery.IGNITION.equals(value.id)) return;
+        if (watchingPanel) wake.ignition(value.value);
         int state = (int) value.value;
-        if (state != lastIgnition && state == 2097415 && tsr != null) tsr.refresh();
+        if (state != lastIgnition && state == DriverClimateIgnitionPolicy.DRIVE && tsrHidden && tsr != null && !tsrBusy) tsr.refresh();
         lastIgnition = state;
-    };
+    }
+
+    /** Active for an enabled automatic panel regardless of TSR and white bar preferences. */
+    void watchPanel(int display, boolean powerCycle) {
+        watchingPanel = display >= 0;
+        wake.watch(display, powerCycle);
+        if (powerCycle) {
+            // QuickBoot can keep this process, display ID and even the last DRIVE value.
+            // Re-subscription requests a fresh sensor snapshot and discards queued old events.
+            retainedNavigationPriority = false;
+            lastIgnition = -1;
+            if (ignitionSubscribed) {
+                CarIntegrations.get(context).unsubscribeTelemetry(ignition);
+                ignitionSubscribed = false;
+            }
+            if (priorityMonitor != null) {
+                priorityMonitor.stop();
+                priorityMonitor = null;
+            }
+            if (whiteBarEnabled) scheduleWhiteBar();
+        }
+        reconcileObserver();
+        reconcileIgnition();
+        syncVendorState();
+        if (watchingPanel) {
+            if (lastIgnition >= 0) wake.ignition(lastIgnition);
+        }
+    }
+
+    private void reconcileIgnition() {
+        boolean needed = watchingPanel || tsr != null;
+        if (needed == ignitionSubscribed) return;
+        if (needed) {
+            CarIntegrations.get(context).subscribeTelemetry(
+                    Collections.singleton(InstrumentWakeRecovery.IGNITION), ignition);
+        } else {
+            CarIntegrations.get(context).unsubscribeTelemetry(ignition);
+            lastIgnition = -1;
+        }
+        ignitionSubscribed = needed;
+    }
+
+    private void syncVendorState() {
+        retainedNavigationPriority = watchingPanel && priorityMonitor != null
+                && priorityMonitor.navigationIdleConfirmed();
+        if (watchingPanel && priorityMonitor != null)
+            wake.vendor(priorityMonitor.observedEngine(), priorityMonitor.permitsCurrentPresentation(),
+                    priorityMonitor.menuObserved());
+    }
 
     private InstrumentOemController(Context context) {
         this.context = context;
+        wake = new InstrumentWakeRecovery(new InstrumentPanelLaunchCoordinator.Scheduler() {
+            @Override public long now() { return SystemClock.elapsedRealtime(); }
+            @Override public void after(long delay, Runnable task) { main.postDelayed(task, delay); }
+        }, new InstrumentWakeRecovery.Host() {
+            @Override public boolean mayProbe(int display) {
+                return retainedNavigationPriority
+                        || InstrumentPanelActivity.windowState().readyFor(display);
+            }
+
+            @Override public void present(int display, java.util.function.BooleanSupplier current,
+                    java.util.function.Consumer<Boolean> complete) {
+                InstrumentDisplayLauncher.refreshPresentation(context, display, current,
+                        () -> retainedNavigationPriority, complete);
+            }
+
+            @Override public void trace(String reason) {
+                InstrumentDisplayLauncher.trace("wake " + reason);
+            }
+        });
         preferences = dezz.status.widget.backup.BackupPreferences.open(context.createDeviceProtectedStorageContext(),InstrumentPanelStore.PREFS, Context.MODE_PRIVATE);
         whiteBarEnabled = preferences.getBoolean("hide_oem_white_bar", false);
         whiteOwned = preferences.getBoolean("oem_white_bar_owned", false);
@@ -88,7 +163,7 @@ public final class InstrumentOemController {
         tsrBusy = true;
         if (tsr == null) {
             tsr = CarIntegrationFactory.createInstrumentTsrAccess(context);
-            CarIntegrations.get(context).subscribeTelemetry(Collections.singleton("ignition_state"), ignition);
+            reconcileIgnition();
         }
         tsrStatus = "Применение TSR…";
         tsr.setHidden(hidden, (success, detail) -> {
@@ -99,8 +174,8 @@ public final class InstrumentOemController {
                 dezz.status.widget.media.RuntimePreferenceWriter.put(preferences, "hide_oem_speed_sign", hidden);
             }
             if ((success && !hidden) || (!success && !isTsrHidden())) {
-                CarIntegrations.get(context).unsubscribeTelemetry(ignition);
                 tsr.close(); tsr = null;
+                reconcileIgnition();
             } else if (!success && !hidden) {
                 // A rejected restore must not leave a hidden, uncommitted OFF request active.
                 tsr.setHidden(true, (restored, ignored) -> {});
@@ -122,24 +197,32 @@ public final class InstrumentOemController {
             context.getContentResolver().registerContentObserver(Settings.Global.getUriFor("NaviMode"),
                     false, naviObserver);
             observing = true;
+        } else if (!whiteBarEnabled && observing) {
+            context.getContentResolver().unregisterContentObserver(naviObserver);
+            observing = false;
+            navigationRepairAttempts = 0;
+        }
+        if ((whiteBarEnabled || watchingPanel) && priorityMonitor == null) {
             priorityMonitor = new dezz.status.widget.dim.DimMenuVendorBridge(context,
                     new dezz.status.widget.dim.DimMenuVendorBridge.Listener() {
                         public void onPrevious() {}
                         public void onNext() {}
                         public void onConfirm() {}
-                        public void onVendorStateChanged() { scheduleWhiteBar(); }
+                        public void onVendorStateChanged() {
+                            syncVendorState();
+                            if (whiteBarEnabled) scheduleWhiteBar();
+                        }
                     });
             priorityMonitor.start();
-        } else if (!whiteBarEnabled && observing) {
-            context.getContentResolver().unregisterContentObserver(naviObserver);
-            observing = false;
-            if (priorityMonitor != null) priorityMonitor.stop();
+        } else if (!whiteBarEnabled && !watchingPanel && priorityMonitor != null) {
+            priorityMonitor.stop();
             priorityMonitor = null;
-            navigationRepairAttempts = 0;
         }
     }
     static void panelWindowChanged() {
-        if (instance != null && instance.whiteBarEnabled) instance.scheduleWhiteBar();
+        if (instance == null) return;
+        if (instance.watchingPanel) instance.wake.readinessChanged();
+        if (instance.whiteBarEnabled) instance.scheduleWhiteBar();
     }
     private void maybeRestoreNavigation(int mode) {
         maybeRestoreNavigation(mode, false);

@@ -324,6 +324,8 @@ public final class SteeringKeyDiagnostics {
         final MediaController controller;
         final String packageName;
         final long epoch;
+        int previousState = -1;
+        long stateSince;
         final MediaController.Callback callback = new MediaController.Callback() {
             @Override public void onPlaybackStateChanged(PlaybackState state) {
                 feedback("player_state_observed", state);
@@ -349,6 +351,21 @@ public final class SteeringKeyDiagnostics {
             long now = SystemClock.uptimeMillis();
             MediaKeyObservation.Candidate candidate = observation.candidate(now);
             MediaKeyObservation.Candidate systemCandidate = systemObservation.candidate(now);
+            if ("ru.yandex.music".equals(packageName)
+                    && (state != null || "player_state_observed".equals(stage))) {
+                int next = state == null ? -1 : state.getState();
+                if (next != previousState) {
+                    long elapsed = SystemClock.elapsedRealtime();
+                    long duration = previousState < 0 || elapsed < stateSince ? -1 : elapsed - stateSince;
+                    DiagnosticJournal.infoAsync("music-transition", "previous=" + previousState
+                            + ", current=" + next + ", observed_previous_ms=" + duration
+                            + ", since_input_ms=" + candidate.delayMs
+                            + ", since_system_ms=" + systemCandidate.delayMs
+                            + ", cause=unknown, audio_output=unobserved");
+                    previousState = next;
+                    stateSince = elapsed;
+                }
+            }
             emit("stage=" + stage + ", package=" + packageName + ", observed_uptime_ms=" + now
                     + ", state=" + (state == null ? -1 : state.getState())
                     + ", state_update_uptime_ms=" + (state == null ? -1 : state.getLastPositionUpdateTime())
