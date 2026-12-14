@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "bundle_id": "ru.natro.installtest",
+  "display_name": "Natro Test",
+  "version": "1.0",
+  "build": "1",
+  "minimum_ios": "15.0",
+  "binary": {
+    "cpu": "arm64",
+    "cpu_subtype": 0,
+    "platform": "iOS device",
+    "encryption_cryptids": [
+      0
+    ],
+    "sha256": "73fa31722617590cb6622b3e5bd1b8ade85e9d7d5451861dc81a52df992365ad",
+    "size": 188704
+  },
+  "zip_crc": "PASS",
+  "entries": 5,
+  "extensions": "ABSENT",
+  "provisioning_profile": "ABSENT",
+  "artifact_name": "Natro-Test-1.0.ipa",
+  "artifact_size": 32675,
+  "artifact_sha256": "55619e5dd34743534bff351b33fe7f09566fa7076462fddb48c04a123adf985b",
+  "apple_authorized_signing": "NOT_PERFORMED",
+  "iphone_install_and_button_test": "OPEN",
+  "source_commit": "eec2e5709bc4da8a638a9363339df694758b8bd2",
+  "repository_tree": "b0411399d1a3090e8d69fc2ba23b6204ec333684",
+  "app_source_tree": "c36b7b0a0daf81174ef1f9680b784994addbee8f",
+  "github_run_id": "49364110656",
+  "github_run_attempt": "1"
+}

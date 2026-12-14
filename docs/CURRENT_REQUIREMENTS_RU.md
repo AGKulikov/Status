@@ -2,13 +2,12 @@
 
 ## 14.12.2026 — тест установки Natro Test через SideStore
 
-По прямому запросу владельца готовится отдельная unsigned IPA Natro Test 1.0 / 1,
-`ru.natro.installtest`, iOS 15+: один экран и локальная кнопка, без расширений,
-Bluetooth, сети, Keychain и постоянных настроек. REL-001/007/008/010/011/013/014;
-SOURCE/BUILD/IPA/PUBLISH и пользовательская установка пока OPEN.
-[Scope, чтение и критерии](tasks/2026-12-14-ios-install-test.md).
-Тест проверяет установку через настроенный SideStore с телефона; Helper/Android
-и прежние FIELD-001/GATE-061/096 не меняются и не закрываются.
+Отдельный Natro Test 1.0 (1), `ru.natro.installtest`, iOS 15+.
+По REL-001/007/008/010/011/013/014 подтверждены исходники, [сборка Xcode](https://github.com/AGKulikov/Status/actions/runs/49364110656),
+проверка IPA и публикация исходников. Подпись через SideStore, установка и нажатие
+кнопки на iPhone пока не проверены. Тест не влияет на Helper, Android и статусы
+FIELD-001/GATE-061/096. [Отчёт](tasks/2026-12-14-ios-install-test.md) ·
+[Проверка на iPhone](releases/ios-install-test-1.0/README_RU.md).
 
 ## 14.12.2026 — Helper 71 для SideStore
 

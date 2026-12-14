@@ -1,13 +1,11 @@
 # Natro
 
-## Natro Test: подготовка проверки установки с iPhone
+## Проверка установки Natro Test на iPhone
 
-В рабочей ветке `build/ios-install-test-20261214` готовится отдельная unsigned IPA
-**Natro Test 1.0 / 1** для iOS 15+: экран и кнопка проверки запуска. После сборки
-файл предназначен для подписи и установки через уже настроенный SideStore на
-телефоне. Helper и его данные не используются.
-[Состав, критерии и статус](docs/tasks/2026-12-14-ios-install-test.md).
-SOURCE/BUILD/IPA/PUBLISH и установка пока OPEN; готовый файл ещё не опубликован.
+Ветка `build/ios-install-test-20261214`. [Сборка Natro Test 1.0 (1)](https://github.com/AGKulikov/Status/actions/runs/49364110656)
+для iOS 15 и новее прошла проверку. IPA подписывает SideStore на телефоне.
+Установку и работу кнопки на устройстве ещё предстоит подтвердить. Тест работает
+отдельно от Helper. [Как проверить и сверить файл](docs/releases/ios-install-test-1.0/README_RU.md).
 
 ## Helper 71: подготовка IPA для SideStore
 

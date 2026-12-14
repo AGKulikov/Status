@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "6309dfc195f0a14a4b1a83d4012f2be132b1de333b4a3f93df74b8dab6ca0f5d",
+  "ledger_sha256": "1dc53c9f60c53b220a37d333f9c297b0f508489a262cb4c77d089b2ac89d42d0",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5708,9 +5708,19 @@
     {
       "key": "S386",
       "start": 9109,
-      "end": 9128,
+      "end": 9129,
       "level": 2,
       "title": "14.12.2026 — отдельная тестовая IPA для установки через SideStore",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S387",
+      "start": 9130,
+      "end": 9140,
+      "level": 2,
+      "title": "14.12.2026 — проверена IPA Natro Test 1.0 (1)",
       "parents": [
         "S000"
       ]
