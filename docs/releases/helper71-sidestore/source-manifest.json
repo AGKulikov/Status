@@ -1,0 +1,414 @@
+{
+  "archive": "Natro-Helper-71-Xcode.zip",
+  "archive_sha256": "25e4497ea58dff864b906bd748c0d76ec2b12f08ef3e92db4e3e0f84f312dc5a",
+  "files": [
+    {
+      "path": "BleRoleSwitchPolicy.swift",
+      "size": 39469,
+      "sha256": "3183bb7ce21938d2ca0881f1b98577a76f696eacfa2f5c43aba7619646691801",
+      "git_blob": "a90f2a7aebf4b6837c3b84ca6aca3f3c0c7a5f96",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "CarRemoteProtocolV1.swift",
+      "size": 39154,
+      "sha256": "0ded2d5e2cd673c4dd8fb9eb90111193ac5b1d6b58aa6511988889edfeea5391",
+      "git_blob": "bf0bccf84359a8a0d15795c47fcdf11506ba94b5",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "HelperBleRuntimeCoordinator.swift",
+      "size": 20510,
+      "sha256": "db4027d1ce91c385ff7064cf9e5707940a8b23844398de4d18cc5f782852f85f",
+      "git_blob": "c164dfa4b2c98439d1b36c642dd45c5d49bbc7a4",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "HelperCentralRoute.swift",
+      "size": 70202,
+      "sha256": "55e562af4e50d19213e68c97a75b193ec7413c827529d7dae170153be56e3920",
+      "git_blob": "f00d879c0e200ccf21806ec71e2f36d770b9c58c",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "HelperEnrollmentV1.swift",
+      "size": 28917,
+      "sha256": "fea7b611c6820d46c99941610fc048d0a7a07d14a6f6e9078122180e06e91210",
+      "git_blob": "f3ce3958a5d9c272e01e1e89ff91654a6e08ed01",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "HelperPeripheralRoute.swift",
+      "size": 125860,
+      "sha256": "92242656e65d516c90cc7fdf7a9f0e37a68633d7d12f412df35b3fc5e3d99feb",
+      "git_blob": "13db4c9263fd0587664adadf6bfc6187dd5c5591",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "HelperSwitchRuntimeCoordinator.swift",
+      "size": 93098,
+      "sha256": "07c4b754c40e3e25915decf85244427540fb70c7f8f22fa3bf86531fdceb475a",
+      "git_blob": "96daad09b545c31a76a054db9f08a847e7d53f81",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "HelperTelemetrySource.swift",
+      "size": 10240,
+      "sha256": "96fea30611980fd562622130e6748345cc98fa8885d5c80d85954c976216230a",
+      "git_blob": "e43ebcdc6192cb83a1e09249d51c39e0da6db127",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "INSTALL_RU.txt",
+      "size": 2649,
+      "sha256": "2f542908e4d77e03e4d818bf46622275717c54b937cadce479715a29ccc9996f",
+      "git_blob": "58b8dd3ad83f00b1a212eea14a09152d1563c5a8",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "IphoneBleWireProtocolV2.swift",
+      "size": 8692,
+      "sha256": "cd68c00e0a5bf913dd38a44b71dea32bc19c0376289ab8da479bae05842caab4",
+      "git_blob": "41c5fffbf6fc0769d68470e14549b786069e2c97",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/ANCSConnectionJournal.swift",
+      "size": 5643,
+      "sha256": "5756662950c4d324adebfe5da74bc7cbcb5f93a3ec6c84e0e71505b1b9e38af8",
+      "git_blob": "8884551327835834271530e17d7e09a724ff6007",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/AppDelegate.swift",
+      "size": 1357,
+      "sha256": "9fa05336218ef155281acda0aa077cf568465e81452a1b1e88a792e9dff15339",
+      "git_blob": "67fb1f25efc363b1ddf4302cb3084d7e8565d9ea",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+      "size": 26802,
+      "sha256": "95f27fb37693e37f89bc614b96a3b0d915ad514befab029deabe42622d3c0da5",
+      "git_blob": "cd22a662cd4f3eb7ff3a125c57175f066d760275",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-120.png",
+      "size": 4999,
+      "sha256": "196bd7631211df2be67fa37b33b2e3815e4dbf950cbbb2d25e0a85c1e0c25528",
+      "git_blob": "9d0c27fc03b970cb52085804820554be51f686fb",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-180.png",
+      "size": 7666,
+      "sha256": "e0d4a8b873841ed25a4b778f9c6a6e1d8ce079ce5caab2ee85f99abafdf46f6d",
+      "git_blob": "ad09d0c73f99784989a805bd32fbcd042da6e271",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-40.png",
+      "size": 1537,
+      "sha256": "e0c6b5432c542e210b35a075167b6e018ef2068f6731f773f47dfa8bf6006586",
+      "git_blob": "f53e7db39928a1123612fcf40fa27a37368f8727",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-58.png",
+      "size": 2388,
+      "sha256": "e43b63a5d5287c4e5532348f4bd57a3bd46c191d213722f63e5a383dfbb8d1f3",
+      "git_blob": "80ef2096933ddac2d05860a2fa1c188b5952b1b4",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-60.png",
+      "size": 2520,
+      "sha256": "b1f680cbb2f9302e34c76190e821f7a295335d281151c413f9b48bb7a2e1d80e",
+      "git_blob": "bd045990d22c927552a8bd3c66d5bd165763f571",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-80.png",
+      "size": 3329,
+      "sha256": "e92e32c74c31b504e616e1e70303b98535c06f31c12aa231633f8583577f106b",
+      "git_blob": "01834b40ac89e69e925ab91e0025369fec95bc41",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/AppIcon-87.png",
+      "size": 3643,
+      "sha256": "c9c8fbe71d6b9deef49db23e0a3c0c3cd38c611e1d0cd15bf500d373bfa0f77c",
+      "git_blob": "0af4b81a0e2b4b3577fe433a5b308838c20bdd74",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "size": 935,
+      "sha256": "558ee12e2ec0e0f505aafb09e74ccd370bea325ad8059ddec2928228f27ba589",
+      "git_blob": "4a409479782959a992e4976f9629b5c69823313f",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Assets.xcassets/Contents.json",
+      "size": 63,
+      "sha256": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
+      "git_blob": "73c00596a7fca3f3d4bdd64053b69d86745f9e10",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/CarControlUI.swift",
+      "size": 46246,
+      "sha256": "92fc4bfe8fd57e119fd8b1034e816a100a706082292b5d2a791b7e9e513aed77",
+      "git_blob": "7ca8f6862243c5e211b61397603447a57fe1dfd3",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/Info.plist",
+      "size": 2772,
+      "sha256": "4e23662446b9023ebd83d95d002318ae45096c860bcbdd743d2922706eb51001",
+      "git_blob": "0c3736a7e5c394d0b0b356976faa6be10766a3e1",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/KX11ANCSHelper.entitlements",
+      "size": 188,
+      "sha256": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+      "git_blob": "6631ffa6f24265b2e341ccb354d8a5983a7f106a",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/LiveActivitySettingsViewController.swift",
+      "size": 15418,
+      "sha256": "32ba47af2bc2bc5bc9e7020ba20abf9b6963f44be091457e3f199ccfd7999be7",
+      "git_blob": "9dc2ff2e03329181652cd977f0010a1bf501737d",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/NatroLiveActivityManager.swift",
+      "size": 31864,
+      "sha256": "e4a7a5dd5ad19dd0390902a7e83d57ae2a08c2c2e85f86e329b7d14bdba8fb4c",
+      "git_blob": "df864caf831a9af2b96b4a384203242894294a33",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "KX11ANCSHelper/NatroShortcuts.swift",
+      "size": 4428,
+      "sha256": "209168672f83ec8d01ef6ca6eb78eb9810e780bc4a42fc844fd5dcb302af5b5e",
+      "git_blob": "eaa0d3c8021f658589ffcab871f97fe60118a97d",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/SceneDelegate.swift",
+      "size": 3022,
+      "sha256": "e2c466cf6b21dfd8d78c6dc0f25ea6c81d683615565362ab3d62e731280f7122",
+      "git_blob": "a45dfcee36c06c4bdeddb460fac3a4ee01eed26d",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper/ViewController.swift",
+      "size": 29522,
+      "sha256": "8297fadc7252676f0f9c4190f95ac9f76ff44794a27adebb0c62e7fce0b61c78",
+      "git_blob": "6d664a2220e0bbdf9473b9a1f9000cb2c7d63e82",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "KX11ANCSHelper.xcodeproj/project.pbxproj",
+      "size": 23796,
+      "sha256": "47c0bffd4b2741705da5e83cbd8c6d45e3ec0973027a133de29415b05f1889f2",
+      "git_blob": "a963be52a478d104bddd3b0260d431b9b8f05a20",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "KX11ANCSHelper.xcodeproj/xcshareddata/xcschemes/KX11ANCSHelper.xcscheme",
+      "size": 2804,
+      "sha256": "5527dbe89560c139b91aca18ccdd3bc5ecf0ca660f30cf3bafb2f03be9047c74",
+      "git_blob": "326979299007caf8ac4224188ac0907a195b384f",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "NatroLiveActivityExtension/Info.plist",
+      "size": 1044,
+      "sha256": "b47d611b5af49e7e8d63e3a13a360eff79c329bc2204635b95bd96cbfa977d5e",
+      "git_blob": "43a19765b0c62ba63290b0bd6512e7dd28541486",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "NatroLiveActivityExtension/Monjaro.png",
+      "size": 62939,
+      "sha256": "e5aeab15b255195e62eb5d666f50a3ecee30aad58ba33b21d0132519fca9dda3",
+      "git_blob": "0ce57e7816275bae402d4a1982e59f8750a6442e",
+      "text": false,
+      "already_in_repo": true
+    },
+    {
+      "path": "NatroLiveActivityExtension/NatroLiveActivityExtension.entitlements",
+      "size": 188,
+      "sha256": "d9b06c202956033b01e62b21c727eea89b6a4fd456ef71d420c39f460426b9f3",
+      "git_blob": "6631ffa6f24265b2e341ccb354d8a5983a7f106a",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "NatroLiveActivityExtension/NatroLiveActivityWidget.swift",
+      "size": 15631,
+      "sha256": "5b5c8a4e9af56cc1b4d5cfe0f56d6485030e9ba1a94a62368671ba26f48d2dba",
+      "git_blob": "38cc46f38d4bb8c653c2d5ac41940be7554b1ed5",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "NatroLiveActivityShared.swift",
+      "size": 41096,
+      "sha256": "4a351a08540f5a75ef37e16295fea9e8df519c2d4cc33b36190474df9c36cdac",
+      "git_blob": "fc1fddfe3b638236df199aa6e952cc88bee4cfb4",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "README.md",
+      "size": 21649,
+      "sha256": "8dedfc612dba75a302ab743034632ffdeec67892455275ec051af5f52f20e5e9",
+      "git_blob": "6e784fd2bde2f1874a49db73cfcc28ab0316c9c1",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "RELEASE.txt",
+      "size": 4879,
+      "sha256": "2298ebd9c0c5e365eee61f435781870af88e92456cecb9990aa9595e8b370985",
+      "git_blob": "68962a77a70f68dc2013458034ce39b02e24dbb5",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "enrollment_v1_vectors.json",
+      "size": 3410,
+      "sha256": "598d7c0008e285f9a06bf11b059e22dc99ee6941d8fb02376823d3417273efa3",
+      "git_blob": "ae560a9915392031076d6d10a072068af6326223",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "tests/LateStopRecoveryTests.swift",
+      "size": 4400,
+      "sha256": "9f5ba1772114d0cd2f14f38014343d791e627de5cc0c6e8684fbb8cf244f94f7",
+      "git_blob": "6b528583942a061d49d9baefdea66d4a539b6896",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify-v71-personal-contract.sh",
+      "size": 5547,
+      "sha256": "d7bc72f7ce3a2db4a8251944a3aa5b326b4a2eb567a3293d598773ed27f3ba4e",
+      "git_blob": "cf949647dc1c0d465ad2792adf1757816f983d02",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "verify_car_remote_v1.py",
+      "size": 9194,
+      "sha256": "2dff04726e0169cc0da3d4f6feb3e2223f042e56f6c6dfd49a0b69715d52a07c",
+      "git_blob": "91dcd26859cee5c15f22c239f116c831012ce17a",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify_enrollment_v1.py",
+      "size": 11757,
+      "sha256": "3e5b0ad7ae04a3ca250d3e8036d5b70e28763ab5f2c5cbdfd8d6e585911b5716",
+      "git_blob": "f474d28e9b50ce657e2b2ded9756ca1939413ca6",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify_helper_central_route.py",
+      "size": 6499,
+      "sha256": "64cfcf136ad005f32532e9e8aed2e1ba1b52302191a95af17be201fe43fd89ed",
+      "git_blob": "6b235bb94dbf44a561ad4e666b15900e7eec71a4",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify_helper_peripheral_route.py",
+      "size": 8704,
+      "sha256": "ad53ef5d1e162444700a5ce38842e572d32b6f27e0bbed2b8610d1d6ce165b4c",
+      "git_blob": "3eae5b352bc7baa18b13664bc0799aeea8eabc45",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify_helper_switch_runtime.py",
+      "size": 35346,
+      "sha256": "484f22394252160231d287115b2a0366a7038f2a7fa99f0886a1efb8fe526bad",
+      "git_blob": "29c064fc7d88b617ac4819b7e7dddfbb7b696acb",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "verify_helper_telemetry.py",
+      "size": 6622,
+      "sha256": "8337913da23d48bd7d181dc8e209ac4123c16704362975c89d59803115db0b37",
+      "git_blob": "ce715ae33210d0ecff48c8e4e8da4e580f01e282",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify_live_activity_v71_personal.py",
+      "size": 14683,
+      "sha256": "0bd4f8481a0005762c541172d787aab9a5d2117c6564ba85818b2bdea733b818",
+      "git_blob": "5219998a1f073449a1ea4aa66bf80c21866b72b8",
+      "text": true,
+      "already_in_repo": false
+    },
+    {
+      "path": "verify_role_switch_policy.py",
+      "size": 30712,
+      "sha256": "f8112092a8ffee6031dda01f5cf9a48e01348efc751a405ba74bbb680f7cb4da",
+      "git_blob": "402ebb60e7a2fc3ef587c639ada9b95adcfe582b",
+      "text": true,
+      "already_in_repo": true
+    },
+    {
+      "path": "verify_wire_protocol.py",
+      "size": 6881,
+      "sha256": "a0ab757ac94c797061aa0dfbc9b883cebf703f7a9b24c70a1a8e233d5e8c7a69",
+      "git_blob": "8a9803e419f4be6b96a1b6c068fe89da6f5c8279",
+      "text": true,
+      "already_in_repo": true
+    }
+  ]
+}

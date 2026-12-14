@@ -1,5 +1,14 @@
 # Natro
 
+## Helper 71: подготовка IPA для SideStore
+
+Ветка [build/helper71-sidestore-20261214](https://github.com/AGKulikov/Status/tree/build/helper71-sidestore-20261214)
+готовит дополнительную unsigned упаковку ранее переданного Helper71 без изменений
+приложения. [Установка и границы](docs/releases/helper71-sidestore/README_RU.md),
+[исходники и проверки](docs/tasks/2026-12-14-helper71-sidestore.md).
+Готовая пользовательская подпись, установка и FIELD пока не подтверждены.
+
+
 ## Natro и Навигатор 3.9.1 · подготовка обновления
 
 [Исходники](https://github.com/AGKulikov/Status/tree/release/natro-3.9.1) · [Изменения и проверка в автомобиле](docs/releases/3.9.1/README_RU.md) · [Диагностика и границы](docs/tasks/2026-12-14-fixes-391.md)

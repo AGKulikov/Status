@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "eb55b41cc323d4fd2a56e8c39dd3b9c54744819de2af326bf86a68cde35c12e4",
+  "ledger_sha256": "3ba9f39c30e6bfe35574a04dbfe05237039e5431e4726ccff61e3478b3fcfcdb",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5688,9 +5688,19 @@
     {
       "key": "S384",
       "start": 9075,
-      "end": 9081,
+      "end": 9083,
       "level": 2,
       "title": "14.12.2026 · Поправки 3.9.1 по двум поездкам и фото карточки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S385",
+      "start": 9084,
+      "end": 9107,
+      "level": 2,
+      "title": "14.12.2026 — упаковка неизменённого Helper 71 для SideStore",
       "parents": [
         "S000"
       ]

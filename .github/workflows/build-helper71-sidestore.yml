@@ -1,0 +1,129 @@
+name: Package Natro Helper 71 for SideStore
+
+on:
+  push:
+    branches: ['build/helper71-sidestore-20261214']
+    paths:
+      - 'ios/KX11-iPhone-ANCS-Helper-v71-personal/**'
+      - 'tools/verify_helper71_sidestore.py'
+      - '.github/workflows/build-helper71-sidestore.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helper71-sidestore-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      HELPER_SOURCE: ios/KX11-iPhone-ANCS-Helper-v71-personal
+      HELPER_ARTIFACTS: ${{ runner.temp }}/helper71-sidestore-artifacts
+      HELPER_DERIVED: ${{ runner.temp }}/helper71-sidestore-derived
+      HELPER_CONTRACT_ROOT: helper71-contract-baseline
+    steps:
+      - name: Check out exact source commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify requirements and unchanged Helper 71 sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HELPER_ARTIFACTS"
+          python3 tools/requirements.py check
+          python3 tools/verify_helper71_sidestore.py source \
+            --source "$HELPER_SOURCE" \
+            --report "$HELPER_ARTIFACTS/source-verification.json"
+          xcodebuild -version > "$HELPER_ARTIFACTS/toolchain.txt"
+          xcrun --sdk iphoneos --show-sdk-version >> "$HELPER_ARTIFACTS/toolchain.txt"
+          sw_vers >> "$HELPER_ARTIFACTS/toolchain.txt"
+      - name: Check out the pinned historical Helper contract baseline
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 98e68647ca87e300879221843345d66362e18f10
+          path: helper71-contract-baseline
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            app/src
+            docs
+      - name: Execute unchanged Helper contracts against the historical baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp docs/releases/helper71-sidestore/contract-scope.md \
+            "$HELPER_ARTIFACTS/contract-scope.md"
+          cat "$HELPER_ARTIFACTS/contract-scope.md" >> "$GITHUB_STEP_SUMMARY"
+          test "$(git -C "$HELPER_CONTRACT_ROOT" rev-parse HEAD)" = \
+            98e68647ca87e300879221843345d66362e18f10
+          test ! -e "$HELPER_CONTRACT_ROOT/$HELPER_SOURCE"
+          mkdir -p "$HELPER_CONTRACT_ROOT/ios"
+          cp -R "$HELPER_SOURCE" "$HELPER_CONTRACT_ROOT/ios/"
+          diff -qr "$HELPER_SOURCE" "$HELPER_CONTRACT_ROOT/$HELPER_SOURCE"
+          bash "$HELPER_CONTRACT_ROOT/$HELPER_SOURCE/verify-v71-personal-contract.sh" \
+            2>&1 | tee "$HELPER_ARTIFACTS/historical-source-contracts.log"
+          printf '%s\n' 'CI historical baseline source contract: PASS (98e68647ca87e300879221843345d66362e18f10; unchanged Helper 71).' \
+            >> "$GITHUB_STEP_SUMMARY"
+      - name: Execute existing production Swift regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc "$HELPER_SOURCE/BleRoleSwitchPolicy.swift" \
+            "$HELPER_SOURCE/tests/LateStopRecoveryTests.swift" \
+            -o "$RUNNER_TEMP/helper71-late-stop-tests"
+          "$RUNNER_TEMP/helper71-late-stop-tests" \
+            2>&1 | tee "$HELPER_ARTIFACTS/swift-regression.log"
+      - name: Build app and Live Activity for a physical iPhone
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project "$HELPER_SOURCE/KX11ANCSHelper.xcodeproj" \
+            -scheme KX11ANCSHelper \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$HELPER_DERIVED" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
+            clean build 2>&1 | tee "$HELPER_ARTIFACTS/xcodebuild.log"
+          git diff --exit-code -- "$HELPER_SOURCE"
+      - name: Verify device binaries and package an unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/verify_helper71_sidestore.py package \
+            --app "$HELPER_DERIVED/Build/Products/Release-iphoneos/KX11ANCSHelper.app" \
+            --ipa "$HELPER_ARTIFACTS/Natro-Helper-71-SideStore-unsigned.ipa" \
+            --source-report "$HELPER_ARTIFACTS/source-verification.json" \
+            --report "$HELPER_ARTIFACTS/ipa-verification.json"
+      - name: Upload verified IPA and provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-Helper-71-SideStore-unsigned-${{ github.run_id }}
+          path: |
+            ${{ env.HELPER_ARTIFACTS }}/Natro-Helper-71-SideStore-unsigned.ipa
+            ${{ env.HELPER_ARTIFACTS }}/ipa-verification.json
+            ${{ env.HELPER_ARTIFACTS }}/source-verification.json
+            ${{ env.HELPER_ARTIFACTS }}/SHA256SUMS.txt
+            ${{ env.HELPER_ARTIFACTS }}/toolchain.txt
+            ${{ env.HELPER_ARTIFACTS }}/contract-scope.md
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain build evidence, including a failed attempt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: helper71-sidestore-evidence-${{ github.run_id }}
+          path: |
+            ${{ env.HELPER_ARTIFACTS }}/
+            !${{ env.HELPER_ARTIFACTS }}/*.ipa
+          if-no-files-found: warn
+          retention-days: 30
