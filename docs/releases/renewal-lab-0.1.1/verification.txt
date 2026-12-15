@@ -1,0 +1,36 @@
+zipalign OK
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: 6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75
+package: name='ru.natro.renewallab' versionCode='2' versionName='0.1.1' platformBuildVersionName='9' platformBuildVersionCode='28' compileSdkVersion='28' compileSdkVersionCodename='9'
+sdkVersion:'28'
+targetSdkVersion:'28'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.ACCESS_WIFI_STATE'
+uses-permission: name='android.permission.CHANGE_WIFI_MULTICAST_STATE'
+application-label:'Natro Renewal Lab'
+launchable-activity: name='ru.natro.renewallab.Lab'  label='' icon=''
+native-code: 'arm64-v8a'
+  Machine:                           AArch64
+    70: 00000000000b00ec  1180 FUNC    GLOBAL DEFAULT    13 Java_ru_natro_renewallab_Bridge_run
+ARM64 API 28: 69 dynamic imports resolved in libc.so, libdl.so, libm.so
+JNI: native entry point and 3 callback descriptors checked
+0.1.0 -> 0.1.1: matching package and signer, versionCode 1 -> 2
+c89b83eab0604b88c06299bec28f854f02c679489ae1c8a6ef5220d5f9768cfb
+
+Android 9 (min = max = 28)
+Verifies
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: 6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75
+
+SHA-256 for each uncompressed APK entry before and after signing
+f9ecf94600c4f4b5c77ba36008b02105dda1bee77c7b0eef7f739d4ad6093ec8 AndroidManifest.xml
+75bc33f21f930df38a932718bbfd120a8d2948331e709ad625e47df39d946e02 assets/credits.txt
+fb9cb8574af893f83cf26037dc161bdd5f56e2d627eaca17aa153c1269e794dc classes.dex
+0b2e627b1fb9fcff566d8232ff4d8a1010a6970f9f168760fbd106fdcc28eef9 lib/arm64-v8a/librenewal.so
+0e122f004d7483aeb55af7763b652ba9b7ba3fc12ee7a6cfd544c97395e25b5c res/drawable/renewal.xml
+98105d53a4658369d81d98dbbbf0e003c70d21cb99d321fb0ab8564e843a7571 resources.arsc
+Aligned and signed APK, identical entries: 6

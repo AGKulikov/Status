@@ -1,0 +1,19 @@
+test tests::address_order ... ok
+test tests::advertisement_tag_bound_to_record ... ok
+test tests::enrollment_requires_both_keys_and_peer_irk ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test large_plist_rejected_from_length_header_only ... ok
+test empty_or_nonempty_success ... ok
+test error_and_malformed_payload_are_not_success ... ok
+test payload_cannot_mask_bad_status ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+BonjourTest OK: 48 checks, all truncations, 3000 mutations
+HostAdTest OK (157 assertions)
+ProfilesTest OK (47)
+Session: 32 checks
+JNI: 4 checks
+test simulated_phone_wrong_code ... ok
+test simulated_phone_correct_code ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+JUnit version 4.13.2
+OK (14 tests)

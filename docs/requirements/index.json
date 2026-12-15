@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a191b624474c98b3e862f89bef3652d53cf201d1e9c600f593c976e960f358fb",
+  "ledger_sha256": "482c703a16e517ee23e1a9b6e78a6815b23b497ffaa491917ce003a5aa977213",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6012,9 +6012,19 @@
     {
       "key": "S416",
       "start": 9227,
-      "end": 9229,
+      "end": 9230,
       "level": 2,
       "title": "15.12.2026 · RENEW-001, дополнение к проверке 0.1.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S417",
+      "start": 9231,
+      "end": 9233,
+      "level": 2,
+      "title": "15.12.2026 · RENEW-001, повторная проверка и APK 0.1.1",
       "parents": [
         "S000"
       ]
