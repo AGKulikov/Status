@@ -277,10 +277,14 @@ final class MapOverlayPlacementCoordinator {
             // Bound history even if a map shows an unusual number of route events.
             for (Reservation item : reservations) {
                 RectF last = horizon == 0 ? null : previousObstacles.get(item.owner + ":" + item.key);
-                item.relativeX = item.relativeY = 0f;
+                item.relativeX = item.relativeY = item.relativeRight = item.relativeBottom = 0f;
                 if (last == null) continue;
                 item.relativeX = bounded((screen[0] - turnX - (item.bounds.left - last.left)) * horizon);
                 item.relativeY = bounded((screen[1] - turnY - (item.bounds.top - last.top)) * horizon);
+                // An app widget or traffic light can grow towards the turn with
+                // its left/top still fixed. Each edge has its own relative motion.
+                item.relativeRight = bounded((screen[0] - turnX - (item.bounds.right - last.right)) * horizon);
+                item.relativeBottom = bounded((screen[1] - turnY - (item.bounds.bottom - last.bottom)) * horizon);
             }
             if (observedAt < 0 || dt >= 45 || dt < 0) {
                 previousObstacles.clear();
@@ -302,11 +306,12 @@ final class MapOverlayPlacementCoordinator {
             if ((dx != 0 || dy != 0) && !insideSafeViewport(new RectF(body.left + dx, body.top + dy,
                     body.right + dx, body.bottom + dy))) return true;
             for (Reservation r : reservations) {
-                if (owner.equals(r.owner) || (r.relativeX == 0 && r.relativeY == 0)) continue;
+                if (owner.equals(r.owner) || (r.relativeX == 0 && r.relativeY == 0
+                        && r.relativeRight == 0 && r.relativeBottom == 0)) continue;
                 // Check the approach as well as the end of the prediction interval.
                 for (float f = .5f; f <= 1f; f += .5f) {
-                    if (body.left + r.relativeX * f < r.bounds.right && body.right + r.relativeX * f > r.bounds.left
-                            && body.top + r.relativeY * f < r.bounds.bottom && body.bottom + r.relativeY * f > r.bounds.top)
+                    if (body.left + r.relativeRight * f < r.bounds.right && body.right + r.relativeX * f > r.bounds.left
+                            && body.top + r.relativeBottom * f < r.bounds.bottom && body.bottom + r.relativeY * f > r.bounds.top)
                         return true;
                 }
             }
@@ -344,6 +349,30 @@ final class MapOverlayPlacementCoordinator {
 
         boolean needsOuterLeg() {
             return threatened || (best == null && occupied > 0);
+        }
+
+        // Only ask the native factory for a fractional leg when two measured
+        // endpoints predict a real gap. This is a hint, never an admission: consider()
+        // must recheck the native rectangle and the entire reservation set.
+        int intermediateVariant(List<Footprint> normal, List<Footprint> outer) {
+            if (screen == null || !needsOuterLeg() || outer == null || outer.isEmpty()) return -1;
+            for (int variant = 4; variant <= 6; variant++) {
+                float fraction = (variant - 3.5f) / 3f;
+                for (Footprint a : normal) {
+                    if (!a.isUsable() || !a.legName.endsWith("_CENTER")) continue;
+                    for (Footprint z : outer) {
+                        if (!z.isUsable() || !a.legName.equals(z.legName)) continue;
+                        RectF x = body(a), y = body(z);
+                        RectF estimate = new RectF(x.left + (y.left - x.left) * fraction,
+                                x.top + (y.top - x.top) * fraction,
+                                x.right + (y.right - x.right) * fraction,
+                                x.bottom + (y.bottom - x.bottom) * fraction);
+                        if (insideSafeViewport(estimate) && overlappingOwner(estimate, owner) == null
+                                && !risk(estimate)) return variant;
+                    }
+                }
+            }
+            return -1;
         }
 
         void consider(List<Footprint> footprints) {
@@ -1157,7 +1186,7 @@ final class MapOverlayPlacementCoordinator {
         final String owner;
         final String key;
         final RectF bounds;
-        float relativeX, relativeY;
+        float relativeX, relativeY, relativeRight, relativeBottom;
 
         Reservation(String owner, String key, RectF bounds) {
             this.owner = owner;

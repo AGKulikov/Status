@@ -399,6 +399,7 @@ final class NavigatorStatePublisher {
     private final DirectManeuverCard directCard = new DirectManeuverCard();
     private final RouteFactoryCard factoryCard = new RouteFactoryCard();
     private final RouteTurnProgress turnProgress = new RouteTurnProgress();
+    private String lastCardRouteStatus = "";
     private PrimaryTurnSample activeTurnSample;
     private Object cameraListener;
     private WeakReference<Object> cameraListenerReference;
@@ -727,6 +728,7 @@ final class NavigatorStatePublisher {
                 }
             }
             boolean snapshotDue = forceSnapshot || routeChanged || forceRoute
+                    || !routeStatus.equals(lastCardRouteStatus)
                     || elapsedNow - lastSnapshotDispatchElapsedMs >= SNAPSHOT_INTERVAL_MS;
             if (snapshotDue) {
                 Object engineRoute = invoke(currentGuidance, "getCurrentRoute");
@@ -782,7 +784,10 @@ final class NavigatorStatePublisher {
                     activeCameraDirections, activeCameraDirectionsSampleElapsedMs,
                     activeLaneState.mapFrame, activeLaneSampleElapsedMs)
                     .withRouteTurns(activeRouteTurns, activeRouteTurnsSampleElapsedMs, activeTurnSample);
-            if (snapshotDue) lastSnapshotDispatchElapsedMs = elapsedNow;
+            if (snapshotDue) {
+                lastSnapshotDispatchElapsedMs = elapsedNow;
+                lastCardRouteStatus = routeStatus;
+            }
             String route = routeChanged || forceRoute ? buildRoutePayload().toString() : null;
             sink.onNavigationState(snapshot, route, activeRoute, routeEpoch,
                     activeJamFingerprint, activeJamStyle, navigationFrame,
@@ -900,6 +905,7 @@ final class NavigatorStatePublisher {
     }
 
     private void resetCardSources() {
+        lastCardRouteStatus = "";
         activeTurnSample = null;
         directCard.clear();
         factoryCard.reset();
@@ -1206,12 +1212,16 @@ final class NavigatorStatePublisher {
             turn = GuidanceTurn.fallback(routePosition, annotations,
                     nearest(annotations, routePosition, "getPosition"));
         }
-        turn = turnProgress.select(routeEpoch, SystemClock.elapsedRealtime(),
-                NavigationPositionPolicy.mayUseRoutePosition(routeActive, routeStatus),
-                remainingDistance, routePosition, annotations, turn, this::annotationKey);
+        boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(routeActive, routeStatus);
+        double separation = routeActive && "NOT_ON_ROUTE".equals(routeStatus)
+                ? liveRouteSeparation(frame) : Double.NaN;
+        turn = turnProgress.select(routeEpoch, SystemClock.elapsedRealtime(), onRoute,
+                remainingDistance, routePosition, annotations, turn, this::annotationKey,
+                routeStatus, separation);
         String progressEvent = turnProgress.diagnostic();
         if (!progressEvent.isEmpty()) sink.onDiagnostic(progressEvent);
-        Manoeuvre manoeuvre = readManoeuvre(turn);
+        Manoeuvre manoeuvre = onRoute || turnProgress.fixedRowDuringGap()
+                ? readManoeuvre(turn) : Manoeuvre.EMPTY;
         JSONArray trafficLightJson = new JSONArray();
         if (routeActive) {
             for (TrafficLightFrame light : trafficLights) trafficLightJson.put(light.toJson());
@@ -1369,17 +1379,32 @@ final class NavigatorStatePublisher {
         return cachedDestination;
     }
 
+    // In NOT_ON_ROUTE the frame contains Guidance's location, never the matched cursor.
+    // Only compare the two. This path must not change the vehicle or camera position.
+    private static double liveRouteSeparation(NavigationFrame frame) {
+        double lat = number(tryInvoke(frame.currentRoutePoint, "getLatitude"), Double.NaN);
+        double lon = number(tryInvoke(frame.currentRoutePoint, "getLongitude"), Double.NaN);
+        if (!frame.routeProgressValid || !(Math.abs(frame.latitude) <= 90d)
+                || !(Math.abs(frame.longitude) <= 180d) || !(Math.abs(lat) <= 90d)
+                || !(Math.abs(lon) <= 180d)) return Double.NaN;
+        return geoDistanceMeters(frame.latitude, frame.longitude, lat, lon);
+    }
+
     private String routeCard(GuidanceTurn turn, Manoeuvre manoeuvre, String routeStatus,
                              List<?> annotations, Object cursor, LaneState lanes) {
         long now = SystemClock.elapsedRealtime();
         activeTurnSample = null;
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(activeRoute != null, routeStatus);
+        boolean fixedOnly = activeRoute != null && "NOT_ON_ROUTE".equals(routeStatus)
+                && turnProgress.fixedRowDuringGap();
+        // Only on-route identities may bind a native command. An empty update
+        // drops bound artwork but preserves the consumed command revisions.
         String identity = onRoute ? manoeuvre.identity : "";
         int meters = onRoute ? manoeuvre.distanceMeters : -1;
-        String fixed = StockManeuverCommands.directSnapshot(routeEpoch);
+        String fixed = onRoute ? StockManeuverCommands.directSnapshot(routeEpoch) : "";
         String balloon = "";
         try {
-            balloon = StockTurnTextures.directCard(primaryWindow, routeEpoch, identity, meters,
+            if (onRoute) balloon = StockTurnTextures.directCard(primaryWindow, routeEpoch, identity, meters,
                     turn.nextMeters, turn.otherMeters, manoeuvre.nextRoad, now);
         } catch (RuntimeException | LinkageError unavailable) {
             // A missing optional map layer must not detach Guidance or block the fixed card.
@@ -1415,10 +1440,13 @@ final class NavigatorStatePublisher {
         }
         LaneGuidanceFrame lane = lanes == null || now < activeLaneSampleElapsedMs
                 || now - activeLaneSampleElapsedMs >= PrimaryTurnSample.FRESH_MS ? null : lanes.mapFrame;
-        String card = factoryCard.update(context, routeEpoch, identity, manoeuvre.type, meters,
-                manoeuvre.displayDistance, manoeuvre.nextRoad, details, sign, signs, lane, anchor, direct, now);
+        String card = factoryCard.update(context, routeEpoch, fixedOnly ? manoeuvre.identity : identity,
+                manoeuvre.type, fixedOnly ? manoeuvre.distanceMeters : meters,
+                manoeuvre.displayDistance, manoeuvre.nextRoad, details, sign, signs, onRoute ? lane : null,
+                onRoute ? anchor : null, onRoute ? direct : "", now);
         activeTurnSample = factoryCard.sample;
-        String event = directCard.diagnostic(onRoute ? turn.reason + "/" + factoryCard.status : "inactive",
+        String event = directCard.diagnostic(onRoute ? turn.reason + "/" + factoryCard.status
+                        : fixedOnly ? "status_gap/" + factoryCard.status : "inactive",
                 activeTurnSample != null, now);
         if (!event.isEmpty()) sink.onDiagnostic(event);
         String detailEvent = factoryCard.detailDiagnostic(now, direct);

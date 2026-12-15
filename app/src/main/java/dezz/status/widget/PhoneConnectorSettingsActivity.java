@@ -103,6 +103,8 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     private TextView iphoneBleRoleSubtitle;
     private AlertDialog leEnrollmentSasDialog;
     private long leEnrollmentSasGeneration;
+    @Nullable private Object enrollmentRequest;
+    @NonNull private String enrollmentAddress = "";
     private TextView leEnrollmentStatus;
     private MaterialSwitch notificationsEnabled;
     private MaterialSwitch messagesEnabled;
@@ -237,11 +239,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     protected void onDestroy() {
         journalUi.close();
         journalWorker.shutdownNow();
-        if (isFinishing()) {
-            WidgetService service = WidgetService.getInstance();
-            if (service != null) service.cancelPhoneLeEnrollment();
-        }
-        dismissEnrollmentSasDialog();
+        cancelOwnEnrollment();
         super.onDestroy();
     }
 
@@ -1046,6 +1044,9 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                 .create();
         dialog.setOnShowListener(ignored -> dialog.getListView().setOnItemClickListener(
                 (parent, view, position, id) -> {
+                    if (!sameAddress(selectedDeviceAddress, devices.get(position).address)) {
+                        cancelOwnEnrollment();
+                    }
                     selectedDeviceAddress = devices.get(position).address;
                     dezz.status.widget.settings.SettingsDialogBuilder.commitAndDismiss(dialog);
                     refreshDeviceSummary();
@@ -1895,13 +1896,21 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                     Toast.LENGTH_LONG).show();
             return;
         }
-        boolean started = service.beginPhoneLeEnrollment(
-                snapshot -> runOnUiThread(() -> handleLeEnrollmentSnapshot(snapshot)));
+        Object request = new Object();
+        String selected = selectedDeviceAddress;
+        boolean started = service.beginPhoneLeEnrollment(request, selected,
+                snapshot -> runOnUiThread(() -> {
+                    if (request == enrollmentRequest && sameAddress(selected, selectedDeviceAddress)) {
+                        handleLeEnrollmentSnapshot(snapshot);
+                    }
+                }));
         if (!started) {
             Toast.makeText(this, R.string.phone_le_enrollment_prerequisite,
                     Toast.LENGTH_LONG).show();
             return;
         }
+        enrollmentRequest = request;
+        enrollmentAddress = selected;
         if (leEnrollmentStatus != null) {
             leEnrollmentStatus.setText(R.string.phone_le_enrollment_starting);
         }
@@ -1919,14 +1928,15 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
             return;
         }
         if (!snapshot.terminal()) return;
-
+        enrollmentRequest = null;
+        enrollmentAddress = "";
         dismissEnrollmentSasDialog();
         if (snapshot.phase == AndroidIphoneLeEnrollmentV2.Phase.SUCCEEDED) {
             Toast.makeText(this, R.string.phone_le_enrollment_succeeded,
                     Toast.LENGTH_LONG).show();
         } else if (snapshot.phase == AndroidIphoneLeEnrollmentV2.Phase.FAILED) {
             Toast.makeText(this,
-                    getString(R.string.phone_le_enrollment_failed, snapshot.detail),
+                    enrollmentFailure(snapshot.error),
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -1939,23 +1949,44 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
 
         dismissEnrollmentSasDialog();
         leEnrollmentSasGeneration = snapshot.generation;
+        Object request = enrollmentRequest;
+        String selected = enrollmentAddress;
+        long generation = snapshot.generation;
+        boolean replace = snapshot.replacing;
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
                 .setTitle(R.string.phone_le_enrollment_sas_title)
-                .setMessage(getString(R.string.phone_le_enrollment_sas_message, snapshot.sas))
-                .setPositiveButton(R.string.phone_le_enrollment_sas_matches,
-                        (ignored, which) -> confirmLeEnrollmentSas(true))
+                .setMessage(getString(replace ? R.string.phone_le_enrollment_replace_message
+                        : R.string.phone_le_enrollment_sas_message, snapshot.sas))
+                .setPositiveButton(replace ? R.string.phone_le_enrollment_replace
+                                : R.string.phone_le_enrollment_sas_matches,
+                        (ignored, which) -> confirmLeEnrollmentSas(request, generation, selected, true, replace))
                 .setNegativeButton(R.string.phone_le_enrollment_sas_mismatch,
-                        (ignored, which) -> confirmLeEnrollmentSas(false))
+                        (ignored, which) -> confirmLeEnrollmentSas(request, generation, selected, false, false))
                 .create();
         dialog.setCancelable(false);
         leEnrollmentSasDialog = dialog;
         dialog.show();
     }
 
-    private void confirmLeEnrollmentSas(boolean matches) {
+    private void confirmLeEnrollmentSas(Object request, long generation, String address,
+                                        boolean matches, boolean replace) {
+        if (request == null || request != enrollmentRequest || generation != leEnrollmentSasGeneration
+                || !sameAddress(address, selectedDeviceAddress)) return;
         WidgetService service = WidgetService.getInstance();
-        if (service != null) service.confirmPhoneLeEnrollmentSas(matches);
+        if (service == null || !service.confirmPhoneLeEnrollmentSas(
+                request, generation, address, matches, replace)) cancelOwnEnrollment();
         leEnrollmentSasDialog = null;
+    }
+
+    private void cancelOwnEnrollment() {
+        Object request = enrollmentRequest;
+        enrollmentRequest = null;
+        enrollmentAddress = "";
+        dismissEnrollmentSasDialog();
+        if (request == null) return;
+        WidgetService service = WidgetService.getInstance();
+        if (service != null) service.cancelPhoneLeEnrollment(request);
+        if (leEnrollmentStatus != null) leEnrollmentStatus.setText(R.string.phone_le_enrollment_cancelled);
     }
 
     private void dismissEnrollmentSasDialog() {
@@ -2016,7 +2047,9 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
             case WAITING_FOR_HELPER_SAS_CONFIRMATION:
                 return getString(R.string.phone_le_enrollment_wait_helper);
             case WAITING_FOR_BOND:
+                return getString(R.string.phone_le_enrollment_bonding);
             case READING_ENCRYPTED_H:
+                return getString(R.string.phone_le_enrollment_read_h);
             case STAGING_FINAL_COMMIT:
             case SENDING_FINAL_COMMIT:
             case READING_FINAL_ACK:
@@ -2025,16 +2058,39 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
             case SENDING_PENDING_ROUTINE_CONFIRM:
             case READING_PENDING_ROUTINE_ACK:
             case READING_PENDING_ROUTINE_H:
-                return getString(R.string.phone_le_enrollment_bonding);
+                return getString(R.string.phone_le_enrollment_finalizing);
             case SUCCEEDED:
                 return getString(R.string.phone_le_enrollment_configured);
             case FAILED:
-                return getString(R.string.phone_le_enrollment_failed, snapshot.detail);
+                return enrollmentFailure(snapshot.error);
             case CANCELLED:
                 return getString(R.string.phone_le_enrollment_cancelled);
             default:
                 return getString(R.string.phone_le_enrollment_starting);
         }
+    }
+
+    private String enrollmentFailure(AndroidIphoneLeEnrollmentV2.ErrorKind error) {
+        int message;
+        switch (error) {
+            case PREREQUISITE: message = R.string.phone_le_enrollment_prerequisite; break;
+            case HFP_LOST: message = R.string.phone_le_enrollment_link; break;
+            case TIMEOUT: message = R.string.phone_le_enrollment_timeout; break;
+            case SCAN_FAILED: message = R.string.phone_le_enrollment_failed_gatt; break;
+            case NO_CANDIDATE: message = R.string.phone_le_enrollment_none; break;
+            case MULTIPLE_CANDIDATES: message = R.string.phone_le_enrollment_multiple; break;
+            case GATT: message = R.string.phone_le_enrollment_failed_gatt; break;
+            case MTU_UNAVAILABLE: message = R.string.phone_le_enrollment_failed_gatt; break;
+            case SAS_REJECTED: message = R.string.phone_le_enrollment_failed_sas; break;
+            case HELLO_REJECTED: message = R.string.phone_le_enrollment_failed_hello; break;
+            case H_READ_FAILED: message = R.string.phone_le_enrollment_failed_h; break;
+            case BOND_FAILED: message = R.string.phone_le_enrollment_failed_bond; break;
+            case PENDING_RECOVERY: message = R.string.phone_le_enrollment_pending; break;
+            case PERSISTENCE: message = R.string.phone_le_enrollment_failed_store; break;
+            case HELPER_ID_CONFLICT: message = R.string.phone_le_enrollment_failed_identity; break;
+            default: message = R.string.phone_le_enrollment_failed_protocol;
+        }
+        return getString(R.string.phone_le_enrollment_failed, getString(message));
     }
 
     private boolean notificationDeliveryEnabled() {

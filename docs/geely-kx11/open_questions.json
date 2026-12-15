@@ -2926,6 +2926,27 @@
       "evidence": "docs/diagnostics/FIELD_3_9_1_2026_12_15_RU.md",
       "status": "FIELD 3.9.1, OPEN",
       "finding": "Три перерыва готовности HUD при потере привязки к дороге. Откат прогресса вернул предыдущий разворот. На съезде к 145 м исчерпаны позиции дополнительного знака."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-15",
+      "evidence": "docs/tasks/2026-12-15-fixes-392.md",
+      "status": "SOURCE 3.9.2, FIELD OPEN",
+      "finding": "Helper 72 и Natro 3.9.2. Проверить замену с C4, H и восстановлением ключа при потере ответа."
+    },
+    {
+      "scope": "DIM_WHITE_BAR_RESET",
+      "date": "2026-12-15",
+      "evidence": "docs/tasks/2026-12-15-fixes-392.md",
+      "status": "SOURCE 3.9.2, FIELD OPEN",
+      "finding": "Проверить реальные границы нижних задач и физический вывод после позднего пробуждения."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-15",
+      "evidence": "docs/tasks/2026-12-15-fixes-392.md",
+      "status": "SOURCE 3.9.2, FIELD OPEN",
+      "finding": "Проверить подсказку при коротком провале статуса, откате прогресса и смене маршрута."
     }
   ]
 }

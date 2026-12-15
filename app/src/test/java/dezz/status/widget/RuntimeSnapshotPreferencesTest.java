@@ -92,8 +92,48 @@ public final class RuntimeSnapshotPreferencesTest {
         assertTrue(f.tasks.isEmpty());
     }
 
+    @Test public void slowNavigationCheckpointBacksOffAndFastWriteResets() {
+        assertEquals(10L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 5, true, 3723));
+        assertEquals(20L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 10, true, 1000));
+        assertEquals(20L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 20, false, 0));
+        assertEquals(5L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 20, true, 999));
+        assertEquals(5L, RuntimeSnapshotPreferences.nextDelaySeconds(false, 5, true, 3723));
+        Fixture f = new Fixture();
+        f.succeed = false;
+        f.store.edit().putLong("position", 1).apply();
+        f.tasks.remove(0).run();
+        f.tasks.remove(0).run();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 20L), f.delays);
+        assertEquals(1, f.tasks.size());
+        f.succeed = true;
+        assertTrue(f.store.edit().putLong("position", 2).commit());
+        assertEquals(2L, f.disk.get("position"));
+        f.store.edit().putLong("position", 3).apply();
+        assertEquals(Long.valueOf(5L), f.delays.get(3));
+        f.tasks.remove(0).run(); // obsolete long timer
+        assertEquals(3, f.commits);
+        f.tasks.remove(0).run();
+        assertEquals(3L, f.disk.get("position"));
+    }
+
+    @Test public void endingRouteDoesNotWaitForLongBackoff() {
+        Fixture f = new Fixture();
+        f.succeed = false;
+        f.store.edit().putBoolean("routeActive", true).apply();
+        f.tasks.remove(0).run();
+        f.tasks.remove(0).run();
+        f.store.edit().remove("routeActive").apply();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 20L, 5L), f.delays);
+        f.succeed = true;
+        f.tasks.remove(1).run();
+        f.tasks.remove(0).run();
+        assertEquals(3, f.commits);
+        assertFalse(f.disk.containsKey("routeActive"));
+    }
+
     private static final class Fixture {
         final Map<String, Object> disk = new HashMap<>();
+        final List<Long> delays = new ArrayList<>();
         final List<Runnable> tasks = new ArrayList<>();
         final List<String> messages = new ArrayList<>();
         boolean succeed = true;
@@ -107,7 +147,7 @@ public final class RuntimeSnapshotPreferencesTest {
                     throw new AssertionError("Unexpected disk read " + method.getName());
                 });
         final RuntimeSnapshotPreferences store = new RuntimeSnapshotPreferences(
-                backing, tasks::add, Runnable::run, messages::add);
+                backing, true, (task, delay) -> { tasks.add(task); delays.add(delay); }, Runnable::run, messages::add);
 
         SharedPreferences.Editor editor() {
             Map<String, Object> next = new HashMap<>(disk);

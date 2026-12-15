@@ -109,6 +109,18 @@ public final class PhoneConnectorControllerContractTest {
                 < diagnostics.indexOf("runtime.requestSameModeRecovery()"));
     }
 
+    @Test public void manualProofRetryOnlyUsesExactSavedOwnerAndPreservesLiveSession() throws IOException {
+        String body = between(controller(), "public boolean reconnectForDiagnostics()",
+                "/** Starts the only permitted first-time LE identity enrollment");
+        assertTrue(body.indexOf("исправный GATT") < body.indexOf("allowManualProofRetry();"));
+        assertTrue(body.contains("!selectedAddress.equalsIgnoreCase(nonRetryableEnrollmentAddress)"));
+        assertTrue(body.contains("!selectedAddress.equalsIgnoreCase(prefs.phoneDeviceAddress.get())"));
+        assertTrue(body.contains("!hasExactEnrollmentRecord(selectedAddress)"));
+        assertTrue(body.contains("leEnrollmentActive || enrollmentRequest != null"));
+        assertFalse(body.contains("clearPhoneBleV2EnrollmentRecord("));
+        assertFalse(body.contains("commitPhoneBleV2EnrollmentRecord("));
+    }
+
     @Test public void missingAndroidIphoneBatteryFallsBackToExactEcarxHeadsetPower()
             throws IOException {
         String bridge = javaSource("PhoneOemConnectionBridge.java");

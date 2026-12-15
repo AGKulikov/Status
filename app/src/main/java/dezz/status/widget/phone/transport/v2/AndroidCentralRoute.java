@@ -85,7 +85,12 @@ public final class AndroidCentralRoute {
 
     // Continuity is earned only by a complete C4/H/NS/DS session on this live owner.
     // A saved bond, an advertisement or the mere presence of ANCS can never set it.
-    private enum HelperPath { FULL, VERIFIED_REDISCOVERY, FIRST_WAIT, WAITING, NOTIFICATIONS_ONLY }
+    private enum HelperPath {
+        FULL, VERIFIED_REDISCOVERY, FIRST_WAIT, WAITING, NOTIFICATIONS_ONLY,
+        RECHECK, SLOW_RECHECK
+    }
+
+    public enum HelperBlock { MULTIPLE_SERVICES, HELLO_REJECTED, ROUTINE_UNAVAILABLE }
 
     public enum AuthorizationStep {
         NONE,
@@ -541,7 +546,8 @@ public final class AndroidCentralRoute {
             if (!inventory.serviceChangedIndicatable) {
                 return waitForHelper(withGattInventory(state, true, false), token);
             }
-        } else {
+        } else if (state.helperPath != HelperPath.RECHECK
+                && state.helperPath != HelperPath.SLOW_RECHECK) {
             state = context(state, HelperPath.FULL, false);
         }
         if (!absent && (inventory == null || !inventory.completeHelperV2())) {
@@ -626,6 +632,34 @@ public final class AndroidCentralRoute {
                 BleRouteEffect.deadline(timer, delay));
     }
 
+    /**
+     * A completed ATT refusal or ambiguous publication is neither link loss nor proof of a
+     * different key. Retain the sole enrolled owner without authorizing notifications. Retry
+     * past Helper 71's one-second rate limit, then its 20-second outstanding exchange, then
+     * at most once a minute unless the peer actually signals a service change.
+     */
+    public static BleRouteTransition<State> helperPublicationBlocked(
+            State state, BleRouteToken token, HelperBlock block) {
+        Phase expected = block == HelperBlock.MULTIPLE_SERVICES
+                ? Phase.DISCOVERING : Phase.VERIFYING_PEER;
+        if (block == null || !expects(state, expected, token)
+                || state.acquisitionMode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            return BleRouteTransition.ignored(state);
+        }
+        BleRouteToken timer = nextOperation(token);
+        if (timer == null) return counterExhausted(state, token, "operation");
+        long delay = state.helperPath == HelperPath.SLOW_RECHECK ? 60_000L
+                : state.helperPath == HelperPath.RECHECK ? 20_000L : 2_000L;
+        State next = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
+                state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
+                "Helper publication blocked: " + block + ", retry_ms=" + delay
+                        + ", retaining enrolled GATT, subscriptions blocked");
+        return BleRouteTransition.accepted(context(next,
+                        delay == 2_000L ? HelperPath.RECHECK : HelperPath.SLOW_RECHECK, false),
+                op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "Helper operation completed"),
+                BleRouteEffect.deadline(timer, delay));
+    }
+
     public static BleRouteTransition<State> peerProof(State state, BleRouteToken token,
                                                        IphoneBlePeerProof proof,
                                                        GattResultV2 result) {
@@ -641,6 +675,7 @@ public final class AndroidCentralRoute {
         }
         boolean learned = state.helperInstallationId.isEmpty();
         State identityState = learned ? withHelperInstallationId(state, proof.peerId) : state;
+        identityState = context(identityState, HelperPath.FULL, false);
         List<BleRouteEffect> effects = new ArrayList<>();
         effects.add(op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "peer proof completed"));
         if (learned) {

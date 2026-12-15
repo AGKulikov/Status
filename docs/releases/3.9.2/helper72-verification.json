@@ -1,0 +1,19 @@
+{
+  "source": "2acb87501a5d627cbdca17c167a10c0d7ed65188",
+  "run": 49474559072,
+  "build": "Release-iphoneos",
+  "signing": "unsigned; Personal Team or SideStore signing required on installation",
+  "bundleId": "ru.natro.kx11ancshelper",
+  "embeddedExtension": "ru.natro.kx11ancshelper.liveactivity",
+  "buildNumber": 72,
+  "marketingVersion": "72.0",
+  "architecture": "arm64",
+  "sourceFilesCompared": 51,
+  "swiftPolicyCases": 8,
+  "sideStoreInstall": "OPEN",
+  "physicalDevice": "OPEN",
+  "sha256": {
+    "Natro-Helper-72.ipa": "1bbc995a4e925581865e2f3f64ec203d3d4f166975d468cc35c28fb21e576ed6",
+    "Natro-Helper-72-Xcode.zip": "97edd8c3e4f6b64838321ca1a88bddc435663565df1a7754c823b6dd8bdabe6e"
+  }
+}

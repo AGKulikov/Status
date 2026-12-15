@@ -73,6 +73,7 @@ public final class SprutHubRpcClient implements Closeable {
     private final SprutTransportTrace transportTrace;
     @Nullable private final CausalDiagnostics.ObservationOwner diagnosticOwner;
     private final SprutDnsRecovery dnsRecovery;
+    @Nullable private final SprutCloudTransport cloudTransport;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
                 Thread thread = new Thread(() -> {
@@ -141,7 +142,11 @@ public final class SprutHubRpcClient implements Closeable {
         this.listener = listener;
         // Validate the complete authority/path before a controller acquires long-lived wake locks.
         buildWebSocketRequest(this.url, envelopeMode);
-        http = new OkHttpClient.Builder()
+        cloudTransport = resolver instanceof SprutCloudTransport
+                ? (SprutCloudTransport) resolver : null;
+        OkHttpClient.Builder builder = new OkHttpClient.Builder();
+        if (cloudTransport != null) builder.socketFactory(cloudTransport);
+        http = builder
                 .dns(dnsRecovery.observe(transportTrace.observe(resolver)))
                 .addInterceptor(chain -> {
                     transportTrace.workerStarted();
@@ -166,6 +171,14 @@ public final class SprutHubRpcClient implements Closeable {
         }
     }
 
+    boolean hasBoundNetwork() { return cloudTransport != null && cloudTransport.bound(); }
+
+    boolean boundNetworkGone() { return cloudTransport != null && cloudTransport.networkGone(); }
+
+    boolean usesEthernet() { return cloudTransport != null && cloudTransport.ethernet(); }
+
+    boolean usedAlternateNetwork() { return cloudTransport != null && cloudTransport.alternate(); }
+
     public boolean isOpen() {
         return open;
     }
@@ -174,6 +187,8 @@ public final class SprutHubRpcClient implements Closeable {
     boolean cancelDnsForNetwork(@NonNull SprutDnsRecovery.Route latest) {
         return tryCancelDnsForNetwork(latest) == SprutDnsRecovery.Decision.RETIRED;
     }
+
+    @Nullable SprutDnsRecovery.Route pendingDnsOrigin() { return dnsRecovery.activeOrigin(); }
 
     boolean dnsResolving() { return dnsRecovery.resolving(); }
 

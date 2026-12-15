@@ -277,7 +277,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "bd9dbc0b78f480f65b2650befed09da76ad99c78c9c8b694ffc3f1e3e9512563",
+      "sha256": "79620e4aea352a2006c188195dc985daa5d0b687423c9cde8381a1309d91028e",
       "access_kinds": [
         "files"
       ]
@@ -295,7 +295,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/Preferences.java": {
-      "sha256": "e4fd431e95509152b2be99a2371b85972e3e9bb69f02a358e323421e9da9f000",
+      "sha256": "b143e1539cddb94c4214a14e66fdb8d3aa292b772356fe9d82c737c2458cbe13",
       "access_kinds": [
         "keystore",
         "preferences"
@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "f76ec225a1a84ffa0f5fac89a5501b680bfa81cd4b5f979b3b902c458cba8624",
+      "sha256": "25c3fd5140d43aa4dfa9e832c6379f0461587429bf4611c24ffdfe1863705748",
       "access_kinds": [
         "preferences"
       ]
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "fa417991ede419659cad4524661d4aa796b18163c26c4922b891aeaa2c271a1f",
+      "sha256": "5785e24c866819ea635df7120784935c2b4acf9d17a16411b39fd15fc38018f1",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "3bb81e1b8f0c49c8bfc7703515c3a781dbeaf1d4f51422833c3b0c1abd117f1b",
+      "sha256": "8d2194674e4ba332f84f2388ecf4ef79ad2ec8accba39ef9471b602f9e1206ec",
       "access_kinds": [
         "keystore"
       ]

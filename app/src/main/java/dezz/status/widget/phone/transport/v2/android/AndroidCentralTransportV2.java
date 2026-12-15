@@ -431,6 +431,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private boolean enrollmentRecordPending;
     private boolean clearStalePendingAfterActiveProof;
     private IphoneLeEnrollmentProtocolV2.RoutineSession routineSession;
+    private BluetoothGattCharacteristic routineCharacteristic;
     private byte[] routineHello;
     private byte[] routineConfirm;
     private BleRouteToken routineRouteToken;
@@ -1798,16 +1799,21 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         BluetoothGattCharacteristic c4 = characteristic(
                 IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE,
                 IphoneBleProtocolV2.ENROLLMENT_CHARACTERISTIC);
-        if (enrollmentRecord == null || c4 == null || !readable(c4) || !writable(c4)) {
+        if (enrollmentRecord == null) {
             pendingGatt = null;
             failEnrolledRoute(token, IphoneTransportErrorV2.Kind.PROTOCOL,
-                    "Helper 52 routine C4 is unavailable; explicit re-enroll required");
+                    "missing exact enrollment for routine C4");
+            return;
+        }
+        if (c4 == null || !readable(c4) || !writable(c4)) {
+            deferHelper(token, AndroidCentralRoute.HelperBlock.ROUTINE_UNAVAILABLE);
             return;
         }
         try {
             routineHello = IphoneLeEnrollmentProtocolV2.encodeRoutineHello(
                     UUID.fromString(preferences.phoneBleV2AndroidInstallationId()),
                     IphoneLeEnrollmentProtocolV2.randomNonce(enrollmentRandom));
+            routineCharacteristic = c4;
             routineRouteToken = token;
             routineStage = RoutineStage.HELLO_WRITE;
             if (writeRoutineC4(c4, routineHello)) return;
@@ -3090,13 +3096,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private BluetoothGattCharacteristic characteristic(UUID serviceUuid,
                                                         UUID characteristicUuid) {
         if (owner == null || owner.gatt == null) return null;
-        BluetoothGattService service = owner.gatt.getService(serviceUuid);
+        BluetoothGattService service = IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE.equals(serviceUuid)
+                ? HelperServiceInventory.uniqueHelper(owner.gatt) : owner.gatt.getService(serviceUuid);
         return service == null ? null : service.getCharacteristic(characteristicUuid);
     }
 
-    private IphoneGattInventoryV2 inventory(BluetoothGatt gatt) {
-        BluetoothGattService helper = gatt.getService(
-                IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE);
+    private IphoneGattInventoryV2 inventory(BluetoothGatt gatt, BluetoothGattService helper) {
         BluetoothGattCharacteristic proof = helper == null ? null
                 : helper.getCharacteristic(IphoneBleProtocolV2.PEER_PROOF_CHARACTERISTIC);
         BluetoothGattCharacteristic telemetry = helper == null ? null
@@ -3236,15 +3241,23 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     /** A GATT retry ends the handshake, not the validated enrollment snapshot for this epoch. */
     private void resetRoutineConnectionState() {
+        pendingMtuDiscoveryToken = null;
+        routineMtuReady = false;
+        resetRoutineExchange();
+    }
+
+    private void resetRoutineExchange() {
         if (routineSession != null) routineSession.destroy();
+        routineCharacteristic = null;
         routineSession = null;
         routineHello = null;
         routineConfirm = null;
         routineRouteToken = null;
         routineStage = RoutineStage.NONE;
-        pendingMtuDiscoveryToken = null;
-        routineMtuReady = false;
         clearStalePendingAfterActiveProof = false;
+        // An interrupted proof must not change which durable record is tried first.
+        enrollmentRecord = pendingEnrollmentRecord != null ? pendingEnrollmentRecord : activeEnrollmentRecord;
+        enrollmentRecordPending = pendingEnrollmentRecord != null;
     }
 
     private static boolean samePublicAddress(String left, String right) {
@@ -3914,9 +3927,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
 
         @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+            PendingGattOperation slot = pendingGatt;
             long receivedAt = SystemClock.elapsedRealtime();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.SERVICES, gatt, null,
-                    status, -1, 0, receivedAt, () -> handleServicesDiscovered(gatt, status));
+                    status, -1, 0, receivedAt, () -> handleServicesDiscovered(gatt, status, slot));
         }
 
         @Override public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
@@ -3931,9 +3945,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             long receivedAt = SystemClock.elapsedRealtime();
             byte[] value = characteristic == null || characteristic.getValue() == null
                     ? null : characteristic.getValue().clone();
+            PendingGattOperation slot = pendingGatt;
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ, gatt, characteristic,
                     status, value == null ? -1 : value.length, 0, receivedAt,
-                    () -> handleCharacteristicRead(gatt, characteristic, value, status));
+                    () -> handleCharacteristicRead(gatt, characteristic, value, status, slot));
         }
 
         @Override public void onCharacteristicRead(BluetoothGatt gatt,
@@ -3941,9 +3956,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                                     byte[] value, int status) {
             long receivedAt = SystemClock.elapsedRealtime();
             byte[] exactValue = value == null ? null : value.clone();
+            PendingGattOperation slot = pendingGatt;
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ, gatt, characteristic,
                     status, exactValue == null ? -1 : exactValue.length, 0, receivedAt,
-                    () -> handleCharacteristicRead(gatt, characteristic, exactValue, status));
+                    () -> handleCharacteristicRead(gatt, characteristic, exactValue, status, slot));
         }
 
         @Override public void onDescriptorWrite(BluetoothGatt gatt,
@@ -4095,7 +4111,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
     }
 
-    private void handleServicesDiscovered(BluetoothGatt callbackGatt, int status) {
+    private void handleServicesDiscovered(BluetoothGatt callbackGatt, int status,
+                                          PendingGattOperation receivedSlot) {
         traceLifecycle("discovery_callback", "status="+status+", exact_wrapper="+(owner!=null&&owner.gatt==callbackGatt));
         if (ingressFrozen) {
             diagnosticDecision("callback_ignored", "services_frozen", "");
@@ -4103,7 +4120,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
-                || pending.type != RawOperation.DISCOVER) {
+                || pending != receivedSlot || pending.type != RawOperation.DISCOVER) {
             diagnosticDecision("callback_ignored", "services_" + (owner == null ? "no_owner"
                     : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
                         ? "no_pending" : "operation_or_attribute_mismatch"),
@@ -4112,8 +4129,18 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         pendingGatt = null;
         noteCacheSensitiveFailure(owner, status, "service_discovery");
-        IphoneGattInventoryV2 discovered = status == BluetoothGatt.GATT_SUCCESS
-                ? inventory(callbackGatt) : null;
+        HelperServiceInventory helpers = status == BluetoothGatt.GATT_SUCCESS
+                ? HelperServiceInventory.inspect(callbackGatt) : null;
+        if (helpers != null) {
+            reportPlatformDiagnostic(pending.routeToken, "helper_service_count=" + helpers.count);
+            if (helpers.count > 1 && state != null
+                    && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+                deferHelper(pending.routeToken, AndroidCentralRoute.HelperBlock.MULTIPLE_SERVICES);
+                return;
+            }
+        }
+        IphoneGattInventoryV2 discovered = helpers != null && helpers.count >= 0
+                ? inventory(callbackGatt, helpers.unique) : null;
         if (discovered != null && !discovered.helperV2Service && discovered.completeAncs()
                 && state != null && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
             // Missing an optional publication is not a failed cache read.
@@ -4219,7 +4246,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private IphoneLeEnrollmentProtocolV2.RoutineSession verifyRoutineProofForRecord(
             byte[] value, IphoneLeEnrollmentRecordV2 record) {
-        if (record == null) return null;
+        // Never roll a replacement back just because another installed Helper answered.
+        if (record == null || owner == null
+                || !samePublicAddress(owner.device.getAddress(), record.leIdentityAddress)
+                || (pendingEnrollmentRecord != null && !record.helperInstallationId.equals(
+                        pendingEnrollmentRecord.helperInstallationId))) return null;
         try {
             IphoneLeEnrollmentProtocolV2.RoutineSession verified =
                     IphoneLeEnrollmentProtocolV2.verifyRoutineProof(
@@ -4287,12 +4318,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void failRoutine(String detail) {
         BleRouteToken token = routineRouteToken;
-        routineStage = RoutineStage.NONE;
-        if (routineSession != null) routineSession.destroy();
-        routineSession = null;
-        routineHello = null;
-        routineConfirm = null;
-        routineRouteToken = null;
+        resetRoutineExchange();
         pendingGatt = null;
         if (token != null) {
             failEnrolledRoute(token, IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED,
@@ -4305,23 +4331,48 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
      * Retire the exact GATT owner and let the reducer retry while preserving enrollment.
      */
     private void failRoutineTransport(String detail) {
-        routineStage = RoutineStage.NONE;
-        if (routineSession != null) routineSession.destroy();
-        routineSession = null;
-        routineHello = null;
-        routineConfirm = null;
-        routineRouteToken = null;
+        resetRoutineExchange();
         pendingMtuDiscoveryToken = null;
         pendingGatt = null;
         reportError(IphoneTransportErrorV2.Kind.GATT, detail, true);
         resetCurrentOwner(detail);
     }
 
+    private void deferHelper(BleRouteToken token, AndroidCentralRoute.HelperBlock block) {
+        BleRouteTransition<AndroidCentralRoute.State> wait =
+                AndroidCentralRoute.helperPublicationBlocked(state, token, block);
+        if (!wait.accepted) return;
+        pendingGatt = null;
+        resetRoutineExchange(); // Keep the negotiated MTU and the validated enrollment.
+        reportPlatformDiagnostic(token, "helper_recheck reason=" + block
+                + (block == AndroidCentralRoute.HelperBlock.HELLO_REJECTED
+                    ? ", stage=routine_hello_write, status=6, cause=unknown" : ""));
+        apply(wait);
+    }
+
+    private boolean currentRoutineCallback(BluetoothGatt callbackGatt,
+                                           BluetoothGattCharacteristic characteristic,
+                                           PendingGattOperation receivedSlot) {
+        return receivedSlot != null && receivedSlot == pendingGatt
+                && receivedSlot.type == RawOperation.READ_PEER_PROOF
+                && receivedSlot.routeToken.equals(routineRouteToken)
+                && readyForGattOperation(routineRouteToken) && !owner.closing
+                && owner.gatt == callbackGatt && routineCharacteristic == characteristic
+                && state.phase == AndroidCentralRoute.Phase.VERIFYING_PEER
+                && routineRouteToken.equals(state.expected);
+    }
+
     private void handleCharacteristicRead(BluetoothGatt callbackGatt,
                                           BluetoothGattCharacteristic characteristic,
-                                          byte[] value, int status) {
+                                          byte[] value, int status,
+                                          PendingGattOperation receivedSlot) {
         if (ingressFrozen) {
             diagnosticDecision("callback_ignored", "read_frozen", "");
+            return;
+        }
+        if (isRoutineC4(characteristic)
+                && !currentRoutineCallback(callbackGatt, characteristic, receivedSlot)) {
+            diagnosticDecision("callback_ignored", "stale_routine_read", "");
             return;
         }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.PROOF_READ) {
@@ -4354,7 +4405,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             scheduleStandardBatteryMonitoring(0L);
             return;
         }
-        if (pending.type != RawOperation.READ_PEER_PROOF) {
+        if (pending.type != RawOperation.READ_PEER_PROOF || pending != receivedSlot
+                || state == null || state.phase != AndroidCentralRoute.Phase.VERIFYING_PEER
+                || !pending.routeToken.equals(state.expected)) {
             diagnosticDecision("callback_ignored", "read_operation_mismatch", "pending=" + pending.type);
             return;
         }
@@ -4362,38 +4415,45 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         GattResultV2 result = GattResultV2.fromAndroidStatus(status);
         IphoneBlePeerProof proof = result == GattResultV2.SUCCESS
                 ? decodePeerProof(callbackGatt, value) : null;
-        if (proof != null && enrollmentRecordPending) {
-            String pendingRecord = preferences.phoneBleV2PendingEnrollmentRecord();
-            if (pendingRecord.isEmpty()
-                    || !preferences.completePhoneBleV2EnrollmentCommit(pendingRecord)) {
+        AndroidCentralRoute.State current = state;
+        BleRouteTransition<AndroidCentralRoute.State> transition =
+                AndroidCentralRoute.peerProof(current, pending.routeToken, proof, result);
+        // A decoded H alone is insufficient. Only commit after all route identity and
+        // capability checks succeed. Hold the subscription effects until storage agrees.
+        if (!transition.accepted || proof == null
+                || transition.state.phase != AndroidCentralRoute.Phase.SUBSCRIBING_ROUTE_CONTROL) {
+            apply(transition);
+            return;
+        }
+        if (enrollmentRecordPending) {
+            if (enrollmentRecord != pendingEnrollmentRecord || pendingEnrollmentRecord == null
+                    || !preferences.promoteExactPhoneEnrollment(
+                            activeEnrollmentRecord == null ? "" : activeEnrollmentRecord.encode(),
+                            pendingEnrollmentRecord.encode())) {
                 failEnrolledRoute(pending.routeToken,
                         IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED,
                         "pending routine/H succeeded but local binding promotion failed");
                 return;
             }
-            enrollmentRecordPending = false;
-        } else if (proof != null && clearStalePendingAfterActiveProof) {
-            if (!preferences.clearPhoneBleV2PendingEnrollmentRecord()) {
+            installEnrollmentRecords(new EnrollmentRecords(null, enrollmentRecord, ""));
+            reportPlatformDiagnostic(pending.routeToken, "enrollment_recovery=promoted");
+        } else if (clearStalePendingAfterActiveProof) {
+            if (enrollmentRecord != activeEnrollmentRecord || pendingEnrollmentRecord == null
+                    || activeEnrollmentRecord == null
+                    || !preferences.revertPhoneBleV2EnrollmentCommit(
+                            pendingEnrollmentRecord.encode(), activeEnrollmentRecord.encode())) {
                 failEnrolledRoute(pending.routeToken,
                         IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED,
                         "active routine/H succeeded but stale pending cleanup failed");
                 return;
             }
-            clearStalePendingAfterActiveProof = false;
+            installEnrollmentRecords(new EnrollmentRecords(null, enrollmentRecord, ""));
+            reportPlatformDiagnostic(pending.routeToken, "enrollment_recovery=reverted");
         }
-        AndroidCentralRoute.State current = state;
-        if (current != null) {
-            BleRouteTransition<AndroidCentralRoute.State> transition =
-                    AndroidCentralRoute.peerProof(
-                            current, pending.routeToken, proof, result);
-            boolean newlyLearned = transition.accepted && proof != null
-                    && current.helperInstallationId.isEmpty()
-                    && !transition.state.helperInstallationId.isEmpty();
-            if (newlyLearned) {
-                beginHelperIdentityCommit(pending.routeToken, proof, transition);
-            } else {
-                apply(transition);
-            }
+        if (current.helperInstallationId.isEmpty() && !transition.state.helperInstallationId.isEmpty()) {
+            beginHelperIdentityCommit(pending.routeToken, proof, transition);
+        } else {
+            apply(transition);
         }
     }
 
@@ -4441,7 +4501,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void handleCharacteristicWrite(BluetoothGatt callbackGatt,
                                             BluetoothGattCharacteristic characteristic,
                                             int status, PendingGattOperation receivedSlot) {
+        if (isRoutineC4(characteristic)
+                && !currentRoutineCallback(callbackGatt, characteristic, receivedSlot)) {
+            diagnosticDecision("callback_ignored", "stale_routine_write", "");
+            return;
+        }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.HELLO_WRITE) {
+            if (status == BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED) {
+                deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_REJECTED);
+                return;
+            }
             if (owner != null && owner.gatt == callbackGatt
                     && status == BluetoothGatt.GATT_SUCCESS) {
                 routineStage = RoutineStage.PROOF_READ;

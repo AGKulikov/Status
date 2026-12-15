@@ -963,14 +963,60 @@ public class Preferences {
                 "BLE enrollment record");
     }
 
+    private static final Object ENROLLMENT_LOCK = new Object();
+
+    public boolean hasPhoneBleV2EnrollmentRecord() {
+        return prefs.contains(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY);
+    }
+
+    public boolean hasPhoneBleV2PendingEnrollmentRecord() {
+        return prefs.contains(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY);
+    }
+
+    // Do not mistake an unavailable Keystore for a new installation.
+    private boolean enrollmentUnchanged(@NonNull String previous) {
+        return hasPhoneBleV2EnrollmentRecord() == !previous.isEmpty()
+                && previous.equals(phoneBleV2EnrollmentRecord());
+    }
+
+    public boolean stageExactPhoneEnrollment(@NonNull String previous, @NonNull String encoded) {
+        synchronized (ENROLLMENT_LOCK) {
+            return enrollmentUnchanged(previous) && !hasPhoneBleV2PendingEnrollmentRecord()
+                    && beginPhoneBleV2EnrollmentCommit(encoded);
+        }
+    }
+
+    public boolean promoteExactPhoneEnrollment(@NonNull String previous, @NonNull String encoded) {
+        synchronized (ENROLLMENT_LOCK) {
+            return enrollmentUnchanged(previous) && completePhoneBleV2EnrollmentCommit(encoded);
+        }
+    }
+
+    public boolean revertPhoneBleV2EnrollmentCommit(@NonNull String expectedPending,
+                                                    @NonNull String expectedActive) {
+        synchronized (ENROLLMENT_LOCK) {
+            return !expectedActive.isEmpty() && enrollmentUnchanged(expectedActive)
+                    && discardExactPhoneEnrollment(expectedPending);
+        }
+    }
+
+    public boolean discardExactPhoneEnrollment(@NonNull String encoded) {
+        synchronized (ENROLLMENT_LOCK) {
+            return !encoded.isEmpty() && encoded.equals(phoneBleV2PendingEnrollmentRecord())
+                    && clearPhoneBleV2PendingEnrollmentRecord();
+        }
+    }
+
     public boolean commitPhoneBleV2EnrollmentRecord(@NonNull String encoded) {
-        try {
-            String encrypted = SecretStore.encrypt(appContext, encoded);
-            return prefs.edit().putString(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY, encrypted)
-                    .commit() && encoded.equals(phoneBleV2EnrollmentRecord());
-        } catch (Exception error) {
-            Log.e(TAG, "Could not persist BLE enrollment record", error);
-            return false;
+        synchronized (ENROLLMENT_LOCK) {
+            try {
+                String encrypted = SecretStore.encrypt(appContext, encoded);
+                return prefs.edit().putString(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY, encrypted)
+                        .commit() && encoded.equals(phoneBleV2EnrollmentRecord());
+            } catch (Exception error) {
+                Log.e(TAG, "Could not persist BLE enrollment record", error);
+                return false;
+            }
         }
     }
 
@@ -981,34 +1027,42 @@ public class Preferences {
     }
 
     public boolean beginPhoneBleV2EnrollmentCommit(@NonNull String encoded) {
-        try {
-            String encrypted = SecretStore.encrypt(appContext, encoded);
-            return prefs.edit().putString(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY,
-                    encrypted).commit() && encoded.equals(phoneBleV2PendingEnrollmentRecord());
-        } catch (Exception error) {
-            Log.e(TAG, "Could not stage BLE enrollment record", error);
-            return false;
+        synchronized (ENROLLMENT_LOCK) {
+            try {
+                String encrypted = SecretStore.encrypt(appContext, encoded);
+                return prefs.edit().putString(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY,
+                        encrypted).commit() && encoded.equals(phoneBleV2PendingEnrollmentRecord());
+            } catch (Exception error) {
+                Log.e(TAG, "Could not stage BLE enrollment record", error);
+                return false;
+            }
         }
     }
 
     public boolean completePhoneBleV2EnrollmentCommit(@NonNull String encoded) {
-        String encrypted = prefs.getString(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY, "");
-        return encrypted != null && encrypted.startsWith("v1:")
-                && encoded.equals(phoneBleV2PendingEnrollmentRecord())
-                && prefs.edit().putString(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY, encrypted)
-                .remove(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY).commit()
-                && encoded.equals(phoneBleV2EnrollmentRecord())
-                && phoneBleV2PendingEnrollmentRecord().isEmpty();
+        synchronized (ENROLLMENT_LOCK) {
+            String encrypted = prefs.getString(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY, "");
+            return encrypted != null && encrypted.startsWith("v1:")
+                    && encoded.equals(phoneBleV2PendingEnrollmentRecord())
+                    && prefs.edit().putString(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY, encrypted)
+                    .remove(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY).commit()
+                    && encoded.equals(phoneBleV2EnrollmentRecord())
+                    && phoneBleV2PendingEnrollmentRecord().isEmpty();
+        }
     }
 
     public boolean clearPhoneBleV2PendingEnrollmentRecord() {
-        return prefs.edit().remove(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY).commit();
+        synchronized (ENROLLMENT_LOCK) {
+            return prefs.edit().remove(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY).commit();
+        }
     }
 
     public boolean clearPhoneBleV2EnrollmentRecord() {
-        return prefs.edit().remove(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY)
-                .remove(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY)
-                .remove(PHONE_BLE_V2_HELPER_INSTALLATION_ID_KEY).commit();
+        synchronized (ENROLLMENT_LOCK) {
+            return prefs.edit().remove(PHONE_BLE_V2_ENROLLMENT_RECORD_KEY)
+                    .remove(PHONE_BLE_V2_ENROLLMENT_PENDING_RECORD_KEY)
+                    .remove(PHONE_BLE_V2_HELPER_INSTALLATION_ID_KEY).commit();
+        }
     }
 
     @NonNull

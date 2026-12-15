@@ -1,6 +1,18 @@
 # Natro
 
-## Текущий выпуск — Natro и Навигатор 3.9.1
+## Текущий выпуск — Natro и Навигатор 3.9.2
+
+Оба APK опубликованы 15.12.2026 в 09:19:23 МСК. Прошли 3066 тестов Android и 693 теста Python. Ошибок и пропусков в итоговом прогоне нет. Установите оба поверх 3.9.1. Музыка 8 не изменилась. Для iPhone подготовлен отдельный Helper 72.
+
+[Выпуск](https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.2) · [Исходники 61bda99abb](https://github.com/AGKulikov/Status/tree/61bda99abbdf97018c879320f6a42af446e18043) · [Тесты](https://github.com/AGKulikov/Status/actions/runs/49475884810) · [Публикация](https://github.com/AGKulikov/Status/actions/runs/49477882456) · [Проверка после публикации](https://github.com/AGKulikov/Status/actions/runs/49478345626)
+
+[Рабочая ветка](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics) · [Что изменилось и что проверить](docs/releases/3.9.2/README_RU.md) · [Наблюдения 3.9.1](docs/diagnostics/FIELD_3_9_1_2026_12_15_RU.md)
+
+[Исходники Helper 72](https://github.com/AGKulikov/Status/tree/2acb87501a5d627cbdca17c167a10c0d7ed65188/ios/KX11-iPhone-ANCS-Helper-v72-personal) · [Проверка Apple SDK](https://github.com/AGKulikov/Status/actions/runs/49474559072)
+
+Вручную подтвердить замену Helper только на том же iPhone. Проверить защищённое чтение, пробуждение приборки, видимость манёвра, переход между сетями SprutHub и длительность фоновых записей. FIELD остаётся открытым.
+
+## История изменений 3.9.1
 
 Оба обновления опубликованы 14.12.2026 в 19:35:22 МСК. Установите их поверх 3.9.0. Музыка 8 и Helper 71 не изменились.
 

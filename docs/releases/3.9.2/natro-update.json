@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "package": "ru.natro.statuswidget",
+  "versionCode": 208021425,
+  "versionName": "3.9.2",
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "sha256": "0f4f5471ac7dbf4af84728b0479566a6d62fcabc3e1ac5ed08bdce915d543321",
+  "size": 30841586,
+  "url": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.2/Natro-3.9.2-signed.apk"
+}

@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.sprut;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.net.UnknownHostException;
+import java.util.List;
+import java.util.function.Consumer;
+
+import javax.net.SocketFactory;
+import okhttp3.Dns;
+
+/** One raw socket factory per official WSS connection. OkHttp still owns TLS, SNI,
+ * certificates and the WebSocket handshake. No process-wide network binding. */
+final class SprutCloudTransport extends SocketFactory implements Dns {
+    interface Endpoint {
+        List<InetAddress> lookup(String host) throws UnknownHostException;
+        Socket socket() throws IOException;
+        boolean gone();
+        boolean alternate();
+    }
+
+    private final SprutDnsRecovery recovery;
+    private final Dns fallback;
+    private final Consumer<String> log;
+    private volatile SprutDnsRecovery.Route resolved;
+    private volatile boolean requiresBinding;
+
+    SprutCloudTransport(SprutDnsRecovery recovery, Dns fallback, Consumer<String> log) {
+        this.recovery = recovery;
+        this.fallback = fallback;
+        this.log = log;
+    }
+
+    @Override public List<InetAddress> lookup(String host) throws UnknownHostException {
+        resolved = null;
+        SprutDnsRecovery.Route origin = recovery.activeOrigin();
+        Endpoint target = origin == null ? null : origin.endpoint;
+        requiresBinding = target != null;
+        String selection = target == null ? "system" : target.alternate() ? "wifi_recovery"
+                : origin.ethernet ? "ethernet_default" : "wifi_default";
+        try { log.accept("cloud_route=" + selection); } catch (Throwable ignored) { }
+        if (target == null) return fallback.lookup(host);
+        List<InetAddress> result = target.lookup(host);
+        resolved = origin;
+        return result;
+    }
+
+    @Override public Socket createSocket() throws IOException {
+        SprutDnsRecovery.Route selected = resolved;
+        if (selected == null) {
+            if (requiresBinding) throw new IOException("Sprut bound DNS not complete");
+            return SocketFactory.getDefault().createSocket();
+        }
+        // Refuse a stale answer even if the default, VPN or proxy changed between
+        // the resolver's return and OkHttp allocating its raw TCP socket.
+        SprutDnsRecovery.Route now = recovery.sample();
+        if (!now.ready || now.endpoint == null || now.replaces(selected))
+            throw new IOException("Sprut route changed before socket creation");
+        Socket socket = selected.endpoint.socket();
+        // Authentication sends small request/reply frames in sequence.
+        try { socket.setTcpNoDelay(true); } catch (IOException ignored) { }
+        return socket;
+    }
+
+    boolean alternate() {
+        SprutDnsRecovery.Route selected = resolved;
+        return selected != null && selected.endpoint.alternate();
+    }
+
+    boolean ethernet() {
+        SprutDnsRecovery.Route selected = resolved;
+        return selected != null && selected.ethernet;
+    }
+
+    boolean bound() { return resolved != null; }
+
+    boolean networkGone() {
+        SprutDnsRecovery.Route selected = resolved;
+        try { return selected != null && selected.endpoint.gone(); }
+        catch (RuntimeException unknown) { return false; }
+    }
+
+    // OkHttp uses the zero-argument overload then connects to its resolved address.
+    // Never perform an implicit second hostname lookup through a different network.
+    @Override public Socket createSocket(String host, int port) throws IOException { throw unsupported(); }
+    @Override public Socket createSocket(String host, int port, InetAddress local, int localPort)
+            throws IOException { throw unsupported(); }
+    @Override public Socket createSocket(InetAddress address, int port) throws IOException { throw unsupported(); }
+    @Override public Socket createSocket(InetAddress address, int port, InetAddress local, int localPort)
+            throws IOException { throw unsupported(); }
+    private static IOException unsupported() { return new IOException("Use the unconnected Sprut socket"); }
+
+    /** Remember one failing interface briefly. A working Ethernet connection or
+     * a failed alternate clears the preference. No permanent blacklist. */
+    static final class Policy {
+        private Object failedEthernet;
+        private long failedAt;
+        private long systemUntil;
+        // An OEM may expose network capabilities yet deny per-network operations.
+        // Reconnect normally through Android, never reuse this connection's DNS answer.
+        synchronized void bindingUnavailable(long now) {
+            failedEthernet = null;
+            systemUntil = now + 120_000L;
+        }
+        synchronized boolean systemOnly(long now) { return now < systemUntil; }
+        // A delay alone never stops DNS. It only enables inspection for a second,
+        // usable network. The normal route-change and abandoned-lookup gates still apply.
+        synchronized void inspectSlowDns(SprutDnsRecovery.Route pending, long startedAt, long now) {
+            if (pending != null && pending.ethernet && pending.endpoint != null
+                    && now - startedAt >= 5_000L && !seekWifi(pending.network, now))
+                failed(pending, false, now);
+        }
+        synchronized void failed(SprutDnsRecovery.Route failure, boolean usedAlternate, long now) {
+            if (failure != null && failure.ethernet && failure.network != null
+                    && failure.endpoint != null) {
+                failedEthernet = failure.network;
+                failedAt = now;
+            } else if (usedAlternate || (failure != null && failure.endpoint != null
+                    && failure.endpoint.alternate())) {
+                clear();
+            }
+        }
+        synchronized boolean seekWifi(Object ethernet, long now) {
+            return !systemOnly(now) && failedEthernet != null && failedEthernet.equals(ethernet)
+                    && now >= failedAt && now - failedAt < 120_000L;
+        }
+        synchronized void clear() { failedEthernet = null; }
+    }
+
+    /** Two consecutive absent-network samples are required; slow auth on an
+     * existing network must keep its original budget. */
+    static final class LossCheck {
+        private int misses;
+        boolean confirmed(boolean gone) {
+            misses = gone ? misses + 1 : 0;
+            return misses >= 2;
+        }
+    }
+}
