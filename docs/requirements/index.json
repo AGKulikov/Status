@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "928ffb3fe7a69be1778342ad302fa49730c8095d1c9c04a5fc63c64cae593718",
+  "ledger_sha256": "2d1a3aaaf46c4287d5c4ebae554be09d34aae2f4e2d0261584daaef8c82d5c01",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5928,9 +5928,19 @@
     {
       "key": "S408",
       "start": 9185,
-      "end": 9189,
+      "end": 9190,
       "level": 2,
       "title": "15.12.2026 · Публикация 3.9.2 и отдельная сборка Helper 72",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S409",
+      "start": 9191,
+      "end": 9195,
+      "level": 2,
+      "title": "15.12.2026 · Вечерняя проверка привязки Helper, приборки и обновления Навигатора 3.9.2",
       "parents": [
         "S000"
       ]
