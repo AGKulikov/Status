@@ -14,6 +14,8 @@ import xml.etree.ElementTree as ET
 
 COUNTERS = ('tests', 'failures', 'errors', 'skipped')
 REQUIRED_REGRESSION_TESTS = (
+    'test_instrument_wake_ownership.InstrumentIgnitionReplayTest.test_repeated_watch_cannot_rearm_with_previous_drive',
+    'test_instrument_wake_ownership.InstrumentWakeOwnershipTest.test_already_live_panel_against_lower_oem_tasks_and_priority_changes',
     'test_hud_factory_placement.HudFactoryPlacementTest.test_anticipate_movement_and_coordinate_signals',
     'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_389_repeated_timeouts_wait_for_enrolled_presence',
     'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_repeated_timeout_scan_keeps_late_and_presence_driven_success',

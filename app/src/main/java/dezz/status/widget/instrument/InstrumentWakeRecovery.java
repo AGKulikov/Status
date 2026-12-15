@@ -43,8 +43,8 @@ final class InstrumentWakeRecovery {
 
     void watch(int target) { watch(target, false); }
 
-    void watch(int target, boolean powerCycle) {
-        if (!powerCycle && target == display) return;
+    boolean watch(int target, boolean powerCycle) {
+        if (!powerCycle && target == display) return false;
         reset();
         display = target;
         ignition = -1;
@@ -52,6 +52,7 @@ final class InstrumentWakeRecovery {
         driverChoice = false;
         permitted = feedback = powerOff = conflict = withdrawn = deferred = false;
         host.trace("watch display=" + display + " power_cycle=" + powerCycle);
+        return true;
     }
 
     void ignition(double raw) {

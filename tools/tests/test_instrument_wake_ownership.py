@@ -129,3 +129,88 @@ class InstrumentWakeOwnershipTest(unittest.TestCase):
                             WIDGET / "adb/AdbShellResult.java", *sources], check=True, timeout=30)
             subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.WakeReplay"],
                            check=True, timeout=15)
+
+
+class InstrumentIgnitionReplayTest(unittest.TestCase):
+    def test_repeated_watch_cannot_rearm_with_previous_drive(self):
+        # Use production watchPanel, not just a duplicate call to the policy class.
+        source = (PANEL / "InstrumentOemController.java").read_text()
+        replay = r"""package dezz.status.widget.instrument;
+import java.util.*;
+import java.util.function.*;
+import static dezz.status.widget.driver.DriverClimateIgnitionPolicy.*;
+final class IgnitionReplay implements InstrumentPanelLaunchCoordinator.Scheduler, InstrumentWakeRecovery.Host {
+    static class CarIntegrations {
+        static CarIntegrations get(Object o) { return new CarIntegrations(); }
+        void unsubscribeTelemetry(Object o) { }
+    }
+    static class Monitor { void stop() { } }
+    Object context, ignition;
+    Monitor priorityMonitor;
+    boolean watchingPanel, retainedNavigationPriority, ignitionSubscribed, whiteBarEnabled;
+    int lastIgnition=-1, calls, resumes;
+    Boolean dim;
+    long clock;
+    final TreeMap<Long,Runnable> jobs = new TreeMap<>();
+    final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
+    public long now(){return clock;}
+    public void after(long ms, Runnable task){jobs.put(clock+ms,task);}
+    public void trace(String reason){}
+    public void resumeLaunch(){resumes++;}
+    public boolean mayProbe(int d){return true;}
+    public void present(int d, BooleanSupplier guard, Consumer<Boolean> done){
+        if (!guard.getAsBoolean()) throw new AssertionError();
+        calls++;
+        done.accept(true);
+    }
+    void scheduleWhiteBar() {}
+    void reconcileObserver() {}
+    void reconcileIgnition() {ignitionSubscribed=watchingPanel;}
+    void syncVendorState(){wake.vendor(dim, !Boolean.FALSE.equals(dim), true);}
+    WATCH_PANEL
+    void advance(long ms){
+        long end=clock+ms;
+        while(!jobs.isEmpty() && jobs.firstKey()<=end){
+            clock=jobs.firstKey();
+            jobs.pollFirstEntry().getValue().run();
+        }
+        clock=end;
+    }
+    void sensor(){lastIgnition=(int)DRIVE; wake.ignition(DRIVE);}
+    void run(boolean freshBeforeOn){
+        watchPanel(2,false);
+        sensor();
+        advance(2000);
+        if(calls!=1) throw new AssertionError("initial");
+        dim=false;
+        syncVendorState();
+        advance(50);
+        if(freshBeforeOn) sensor();
+        watchPanel(2,false); // integration-host while SDK still reports IGN_OFF
+        if(wake.admit(true,false)) throw new AssertionError("off admitted");
+        dim=true;
+        syncVendorState();
+        advance(5000);
+        if(calls!=(freshBeforeOn?2:1) || resumes!=(freshBeforeOn?1:0))
+            throw new AssertionError("replayed DRIVE or dropped fresh DRIVE");
+        if(!freshBeforeOn) sensor();
+        advance(5000);
+        if(calls!=2 || resumes!=1) throw new AssertionError("return");
+        watchPanel(2,true);
+        advance(10000);
+        if(calls!=2) throw new AssertionError("old drive after QuickBoot");
+    }
+    public static void main(String[] args){
+        new IgnitionReplay().run(false);
+        new IgnitionReplay().run(true);
+    }
+}"""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "IgnitionReplay.java"
+            path.write_text(replay.replace("WATCH_PANEL", method(source, "void watchPanel(")), encoding="utf-8")
+            sources = [PANEL / ("Instrument" + name + ".java") for name in (
+                "WakeRecovery", "Presentation", "PanelLaunchCoordinator")]
+            subprocess.run(["java", "com.sun.tools.javac.Main", "-d", temp, path,
+                            WIDGET / "driver/DriverClimateIgnitionPolicy.java", *sources], check=True, timeout=30)
+            subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.IgnitionReplay"],
+                           check=True, timeout=15)

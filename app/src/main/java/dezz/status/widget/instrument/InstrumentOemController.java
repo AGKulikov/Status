@@ -77,16 +77,19 @@ public final class InstrumentOemController {
     /** Active for an enabled automatic panel regardless of TSR and white bar preferences. */
     void watchPanel(int display, boolean powerCycle) {
         watchingPanel = display >= 0;
-        wake.watch(display, powerCycle);
-        if (powerCycle) {
-            // QuickBoot can keep this process, display ID and even the last DRIVE value.
-            // Re-subscription requests a fresh sensor snapshot and discards queued old events.
+        boolean changed = wake.watch(display, powerCycle);
+        if (powerCycle || changed && watchingPanel) {
+            // Never feed lastIgnition back into wake. It belongs to the TSR edge detector
+            // and may still contain the previous trip's DRIVE after DIM reports OFF.
+            // Refresh the subscription once on a new target, including a TSR-only listener.
             retainedNavigationPriority = false;
             lastIgnition = -1;
             if (ignitionSubscribed) {
                 CarIntegrations.get(context).unsubscribeTelemetry(ignition);
                 ignitionSubscribed = false;
             }
+        }
+        if (powerCycle) {
             if (priorityMonitor != null) {
                 priorityMonitor.stop();
                 priorityMonitor = null;
@@ -96,9 +99,6 @@ public final class InstrumentOemController {
         reconcileObserver();
         reconcileIgnition();
         syncVendorState();
-        if (watchingPanel) {
-            if (lastIgnition >= 0) wake.ignition(lastIgnition);
-        }
     }
 
     private void reconcileIgnition() {
