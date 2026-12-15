@@ -98,6 +98,52 @@ public final class BonjourTest {
         b.receive(packet, packet.length + 1);
         for (int n = 0; n < packet.length; n++) b.receive(packet, n);
         check(!b.remoteSeen());
+        // A responder with nonzero multicast ID or TC still supplies useful answers.
+        byte[] full = response(ptr(REMOTE, INSTANCE), srv(INSTANCE,53900), txt(INSTANCE, "abcd1234"));
+        for (int flags : new int[]{0x8400, 0x8600, 0x87f0}) {
+            full[1] = 2;
+            full[2] = (byte)(flags >> 8);
+            full[3] = (byte) flags;
+            Bonjour receive = new Bonjour();
+            receive.receive(full, full.length, false);
+            check(!receive.remoteSeen()); // Wrong ID on the legacy socket.
+            receive.receive(full, full.length, true);
+            check(receive.remotePort() == 53900 && receive.remoteAuthTag().equals("abcd1234"));
+        }
+        full[1] = 0;
+        for (int flags : new int[]{0x0400, 0x8c00, 0x8403}) {
+            full[2] = (byte)(flags >> 8);
+            full[3] = (byte) flags;
+            Bonjour receive = new Bonjour();
+            receive.receive(full, full.length);
+            check(!receive.remoteSeen());
+        }
+        // The target referenced by a compressed SRV can start inside earlier
+        // known RDATA. Opaque bytes must never acquire valid label boundaries.
+        String alias = label("alias") + label("local") + (char)0;
+        String nested = label("blue") + HOST;
+        for (int type : new int[]{2,5,39,6,15,18,21,36,17,26,47,1,16,65000}) {
+            String before = type==15 || type==18 || type==21 || type==36 || type==26 ? word(0) : "";
+            String after = type==6 ? HOST + String.join("",java.util.Collections.nCopies(10,word(1)))
+                    : type==17 || type==26 ? HOST : type==47 ? word(1)+(char)2 : "";
+            String first = rr(alias,type,1,120,before+nested+after);
+            int offset = 12 + alias.length() + 10 + before.length();
+            Bonjour receive = new Bonjour();
+            feed(receive, first, ptr(REMOTE,INSTANCE), rr(INSTANCE,33,1,120,
+                    word(0)+word(0)+word(53900)+word(0xc000|offset)), txt(INSTANCE,"abcdefgh"));
+            if (type==1 || type==16 || type==65000) check(!receive.remoteSeen());
+            else check(receive.remotePort()==53900 && receive.remoteIdentifier().equals("test"));
+        }
+        Bonjour hostNames = new Bonjour();
+        feed(hostNames, ptr(REMOTE,INSTANCE), rr(INSTANCE,33,1,120,
+                word(0)+word(0)+word(53900)+label("notlocal")+(char)0));
+        check(hostNames.remotePort()==0);
+        feed(hostNames, rr(INSTANCE,33,1,120,word(0)+word(0)+word(53900)+nested));
+        check(hostNames.remotePort()==53900);
+        Bonjour broken = new Bonjour();
+        feed(broken, ptr(REMOTE,INSTANCE),rr(alias,5,1,120,label("short")),srv(INSTANCE,53900));
+        check(!broken.remoteSeen());
+
         Random random = new Random(37);
         for (int i = 0; i < 3000; i++) {
             byte[] mutated = packet.clone();

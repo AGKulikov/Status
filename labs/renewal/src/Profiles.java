@@ -33,9 +33,18 @@ final class Profiles {
 
     private Profiles() {}
 
-    /** No returned text originates from the phone, except for validated, reformatted dates. */
-    static String describe(List<byte[]> profiles) {
-        if (profiles == null || profiles.size() > 128) return "Список профилей не прочитан";
+    static final class Report {
+        final boolean complete;
+        final String text;
+        Report(boolean complete, String text) {
+            this.complete = complete;
+            this.text = text;
+        }
+    }
+
+    /** Keep data integrity separate from the localized message. */
+    static Report inspect(List<byte[]> profiles) {
+        if (profiles == null || profiles.size() > 128) return new Report(false,"Список профилей не прочитан");
         List<Entry> entries = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         boolean incomplete = false;
@@ -51,6 +60,7 @@ final class Profiles {
             }
             try {
                 Fields f = Fields.parse(data);
+                require(f.app != null && !f.app.isEmpty());
                 String label = label(f.app, f.team);
                 if (label == null) continue;
                 require(f.expiry != null && f.expiry.length() == 20);
@@ -64,7 +74,7 @@ final class Profiles {
             }
         }
         if (entries.isEmpty()) {
-            return incomplete ? "Не удалось проверить все профили" : "Профили Natro не найдены";
+            return new Report(!incomplete, incomplete ? "Не удалось проверить все профили" : "Профили Natro не найдены");
         }
         Collections.sort(entries);
         StringBuilder result = new StringBuilder();
@@ -79,7 +89,7 @@ final class Profiles {
         }
         if (entries.size() > 12) result.append("\nПоказаны первые 12 профилей");
         if (incomplete) result.append("\nЧасть данных не прочитана");
-        return result.toString();
+        return new Report(!incomplete, result.toString());
     }
 
     private static final class Entry implements Comparable<Entry> {

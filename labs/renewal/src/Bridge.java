@@ -48,7 +48,7 @@ final class Bridge {
                 } catch (Exception e) { aborted = true; }
                 break;
             case 2:
-                if (ad != null) { ad.close(); ad=null; }
+                // Keep the DNS-SD service visible until the phone completes the PIN exchange.
                 ui.phase(1, "Телефон подключился • жду запрос кода"); break;
             case 3:
                 if (data.matches("[0-9]{6}")) ui.pin(data);
@@ -77,7 +77,7 @@ final class Bridge {
         record = null;
         return value;
     }
-    String describe() { return Profiles.describe(profiles); }
+    Profiles.Report report() { return Profiles.inspect(profiles); }
     void clear() {
         if (record != null) Arrays.fill(record, (byte)0);
         for (byte[] bytes : profiles) Arrays.fill(bytes, (byte)0);

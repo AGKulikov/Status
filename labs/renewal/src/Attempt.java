@@ -83,7 +83,10 @@ final class Attempt implements Runnable, Bridge.Observer {
             try {
                 int result=bridge.execute(port,dns.remoteIdentifier(),dns.remoteAuthTag(),bytes);
                 if (result!=0) { end(result,Bridge.error(result)); return; }
-                if (!stopped()) end(0,bridge.describe());
+                if (!stopped()) {
+                    Profiles.Report report = bridge.report();
+                    end(report.complete ? 0 : 36,report.text);
+                }
             } finally { Arrays.fill(bytes,(byte)0); bridge.clear(); }
         } catch (IOException e) { end(47,"Ошибка обмена mDNS по Wi-Fi"); }
         catch (LinkageError e) { end(48,"Модуль связи ARM64 недоступен"); }

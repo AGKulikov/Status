@@ -90,7 +90,7 @@ impl Call<'_> {
                 break socket;
             }
         };
-        drop(listener);
+        // Retain the local listener until the advertised pairing handshake finishes.
         self.event(2, "")?;
         let mut server = PairableHost::new(RpPairingSocket::new_device(stream), host);
         let mut pin_displayed = false;
@@ -101,6 +101,7 @@ impl Call<'_> {
             })
             .await
             .map_err(|_| 12)?;
+        drop(listener);
         if !pin_displayed || !peer.model.starts_with("iPhone") || !valid(&record) {
             return Err(13);
         }

@@ -7,25 +7,48 @@ import java.nio.ByteBuffer;
 
 /** A visit is local to the active diagnostic screen. No wall-clock expiry thresholds. */
 final class Session {
-    private String current, last;
-    private long changed, gone = -1;
-    boolean observe(String key, long now) {
-        if (key == null) {
-            if (current != null) gone = now;
-            current = null;
-            return false;
+    private static final long STABLE_MS=2000, DEBOUNCE_MS=10000;
+    private String currentKey, currentGroup, handledGroup;
+    private long changed, handledAt, gone=-1;
+    private boolean consumed;
+
+    // A network handle can change even when the iPhone hands out exactly the same
+    // addresses. Only a completed or explicitly stopped check can suppress a duplicate.
+    void observe(String key, String group, long now) {
+        if (key==null) {
+            if (currentKey!=null) gone=now;
+            currentKey=null;
+            currentGroup=null;
+            return;
         }
-        if (!key.equals(current)) {
-            current = key;
-            changed = now;
-            if (gone >= 0 && now - gone >= 10000) last = null;
-            gone = -1;
-        }
-        if (key.equals(last) || now - changed < 2000) return false;
-        last = key;
-        return true;
+        if (key.equals(currentKey)) return;
+        currentKey=key;
+        currentGroup=group;
+        changed=now;
+        boolean shortLoss=gone>=0 && now-gone<DEBOUNCE_MS;
+        consumed=group.equals(handledGroup) && (shortLoss || now-handledAt<DEBOUNCE_MS);
+        gone=-1;
     }
-    void manual() { last = current; }
+
+    boolean due(long now) { return currentKey!=null && !consumed && now-changed>=STABLE_MS; }
+
+    // A dismissed dialog must not consume the next real network's check.
+    void suppressCurrent() { consumed=true; }
+
+    void handled(long now) {
+        consumed=true;
+        handledGroup=currentGroup;
+        handledAt=now;
+    }
+
+    void interrupted() {
+        currentKey=null;
+        currentGroup=null;
+        handledGroup=null;
+        gone=-1;
+        consumed=false;
+    }
+
     static Inet4Address target(String literal, Inet4Address local, int bits) throws IOException {
         if (literal == null || literal.length() > 15 || bits < 8 || bits > 30) throw new IOException();
         String[] parts = literal.split("\\.", -1);

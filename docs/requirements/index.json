@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "aca03cea67210b75071eab017762da1f5516abead03e96abbdffab6e242e08d9",
+  "ledger_sha256": "a191b624474c98b3e862f89bef3652d53cf201d1e9c600f593c976e960f358fb",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6002,9 +6002,19 @@
     {
       "key": "S415",
       "start": 9223,
-      "end": 9225,
+      "end": 9226,
       "level": 2,
       "title": "15.12.2026 · RENEW-001, первый диагностический APK",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S416",
+      "start": 9227,
+      "end": 9229,
+      "level": 2,
+      "title": "15.12.2026 · RENEW-001, дополнение к проверке 0.1.0",
       "parents": [
         "S000"
       ]

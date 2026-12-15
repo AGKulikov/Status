@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
  * or resolved into a connection address. Service discovery does not prove trust.
  */
 final class Bonjour {
-    private static final int PTR = 12, TXT = 16, SRV = 33;
+    static final int PTR = 12, TXT = 16, SRV = 33;
     private static final String LOCAL = label("local") + '\0';
     private static final String TCP = label("_tcp") + LOCAL;
     private static final String REMOTE = label("_remotepairing") + TCP;
@@ -26,6 +26,16 @@ final class Bonjour {
 
     private static boolean child(String name, String suffix) {
         return name.charAt(0) > 0 && name.substring(1 + name.charAt(0)).equals(suffix);
+    }
+
+    /** Match the last complete DNS label, not an arbitrary suffix of a name. */
+    private static boolean localHost(String name) {
+        int p = 0;
+        while (name.charAt(p) != 0) {
+            if (p > 0 && name.length() - p == LOCAL.length()) return name.endsWith(LOCAL);
+            p += name.charAt(p) + 1;
+        }
+        return false;
     }
 
     private static final class Record {
@@ -109,8 +119,13 @@ final class Bonjour {
         out.write(0); out.write(1); // IN
     }
 
-    void receive(byte[] packet, int size) {
+    void receive(byte[] packet, int size) { receive(packet, size, true); }
+
+    void receive(byte[] packet, int size, boolean multicast) {
         if (overflow || packet == null || size < 12 || size > packet.length || size > 9000) return;
+        // RFC 6762 §18.1. The ephemeral socket sent a legacy query with ID zero.
+        // Multicast replies are independent of the query identifier.
+        if (!multicast && (packet[0] != 0 || packet[1] != 0)) return;
         long now = seconds.getAsLong();
         List<Record> incoming;
         try {
@@ -273,9 +288,40 @@ final class Bonjour {
                     expiry, flush);
         }
 
+        // RFC 6762 §18.14. Track valid targets of compression pointers even
+        // inside unrelated RDATA. Never interpret CNAME as a change of peer.
+        void skipRdata(int type, int end) {
+            require(end >= pos && end <= size);
+            switch (type) {
+                case 2: case 5: case PTR: case 39: // NS, CNAME, PTR, DNAME
+                    name(end); break;
+                case 6: // SOA: MNAME, RNAME, five 32-bit fields
+                    name(end); name(end); pos += 20; break;
+                case 15: case 18: case 21: case 36: // MX, AFSDB, RT, KX
+                    pos += 2; name(end); break;
+                case 17: // RP
+                    name(end); name(end); break;
+                case 26: // PX
+                    pos += 2; name(end); name(end); break;
+                case SRV:
+                    pos += 6; name(end); break;
+                case 47: // NSEC: next name followed by opaque type bit maps
+                    name(end); pos = end; break;
+                default:
+                    pos = end;
+            }
+            require(pos == end);
+        }
+
+        // Only QR, OPCODE and RCODE are significant on reception (§18.2–11).
+        boolean validHeader(boolean response) {
+            word();
+            return (word() & 0xf80f) == (response ? 0x8000 : 0);
+        }
+
         List<Record> parse(long now) {
             List<Record> answer = new ArrayList<>();
-            require(word() == 0 && (word() & 0xfa0f) == 0x8000);
+            require(validHeader(true));
             int questions = word(), records = word(), authority = word(), additional = word();
             int total = records + authority + additional;
             require(questions <= 64 && total <= 256);
@@ -304,15 +350,16 @@ final class Bonjour {
                     int port = word();
                     String host = name(end);
                     require(pos == end);
-                    if (eligible && port != 0 && child(host, LOCAL))
+                    if (eligible && port != 0 && localHost(host))
                         for (String service : SERVICES)
                             if (child(owner, service))
                                 answer.add(new Record(SRV, service, owner, host, port,
                                         null, null, now + ttl, flush));
                 } else if (type == TXT && eligible && child(owner, REMOTE)) {
                     answer.add(txt(owner, end, now + ttl, flush));
+                } else {
+                    skipRdata(type, end);
                 }
-                pos = end;
             }
             require(pos == size);
             return answer;

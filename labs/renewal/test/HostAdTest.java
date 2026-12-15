@@ -84,11 +84,41 @@ public final class HostAdTest {
         return new DatagramPacket(buf.toByteArray(), buf.size(), from, 5353);
     }
 
+    private static DatagramPacket knownQuestion(Inet4Address peer, String typeName, int type,
+            byte[] ad, int ttl, boolean authority) throws IOException {
+        DatagramPacket query = question(peer,typeName,type);
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        buf.write(query.getData());
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(ad));
+        DataOutputStream out = new DataOutputStream(buf);
+        in.skipBytes(12);
+        for (int i=0; i<4; i++) {
+            int start=ad.length-in.available();
+            name(in);
+            int rrtype=in.readUnsignedShort();
+            int cls=ad.length-in.available();
+            in.skipBytes(6);
+            int n=in.readUnsignedShort();
+            if (rrtype==type) {
+                out.write(ad,start,cls-start);
+                out.writeShort(1);
+                out.writeInt(ttl);
+                out.writeShort(n);
+                out.write(ad,ad.length-in.available(),n);
+                byte[] packet = buf.toByteArray();
+                packet[authority?9:7]=1;
+                return new DatagramPacket(packet,packet.length,peer,5353);
+            }
+            in.skipBytes(n);
+        }
+        throw new AssertionError("Missing test record");
+    }
+
     public static void main(String[] args) throws IOException {
         Inet4Address local = (Inet4Address) InetAddress.getByAddress(new byte[]{(byte)192,0,2,20});
         Inet4Address peer = (Inet4Address) InetAddress.getByAddress(new byte[]{(byte)192,0,2,1});
         HostAd.Records r = new HostAd.Records(local, peer, PORT, ID, TXT);
-        verify(r.hello, 12, local);
+        verify(r.hello, HostAd.TTL, local);
         verify(r.goodbye, 0, local);
         check(r.requestedBy(question(peer, SERVICE.toUpperCase(java.util.Locale.ROOT), 12)));
         check(r.requestedBy(question(peer, ID + "." + SERVICE, 33)));
@@ -112,6 +142,30 @@ public final class HostAdTest {
         q.setLength(full.length);
         full[12] = (byte) 0xc0; full[13] = 12;
         check(!r.requestedBy(q)); // self pointer
+        for (int type : new int[]{12,33,16,1}) {
+            String owner=type==12?SERVICE:type==1?ID+".local":ID+"."+SERVICE;
+            DatagramPacket known = knownQuestion(peer,owner,type,r.hello,(HostAd.TTL+1)/2,false);
+            check(!r.requestedBy(known)); // fresh and identical
+            check(r.requestedBy(knownQuestion(peer,owner,type,r.hello,(HostAd.TTL-1)/2,false)));
+            check(r.requestedBy(knownQuestion(peer,owner,type,r.hello,HostAd.TTL,true)));
+            check(r.requestedBy(question(peer,owner,type)));
+        }
+        HostAd.Records changed = new HostAd.Records(local,peer,PORT+1,ID,TXT);
+        check(r.requestedBy(knownQuestion(peer,ID+"."+SERVICE,33,changed.hello,HostAd.TTL,false)));
+        DatagramPacket nonZero=question(peer,SERVICE,12);
+        nonZero.getData()[1]=7;
+        nonZero.getData()[2]=1;
+        check(r.requestedBy(nonZero));
+        nonZero.getData()[2]=8;
+        check(!r.requestedBy(nonZero));
+        long elapsed = 0;
+        check(HostAd.ANNOUNCEMENTS>=2 && HostAd.ANNOUNCEMENTS<=8);
+        for (int i=1; i<HostAd.ANNOUNCEMENTS; i++) {
+            long delay = java.util.concurrent.TimeUnit.NANOSECONDS.toSeconds(HostAd.interval(i));
+            check(delay==(1L<<(i-1)) && delay<HostAd.TTL);
+            elapsed+=delay;
+        }
+        check(elapsed+HostAd.TTL>100);
         for (String[] bad : new String[][]{{}, {"identifier=other"}, {TXT[1], TXT[1]},
                 {TXT[1], "a=\n"}, {TXT[1], "a=" + new String(new char[254]).replace('\0', 'x')}}) {
             try {

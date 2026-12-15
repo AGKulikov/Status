@@ -32,7 +32,7 @@ public final class ProfilesTest {
     }
 
     private static byte[] bytes(String xml) { return xml.getBytes(StandardCharsets.UTF_8); }
-    private static String read(byte[]... blobs) { return Profiles.describe(Arrays.asList(blobs)); }
+    private static String read(byte[]... blobs) { return Profiles.inspect(Arrays.asList(blobs)).text; }
     private static byte[] cat(byte[]... chunks) {
         int n = 0;
         for (byte[] c : chunks) n += c.length;
@@ -105,9 +105,15 @@ public final class ProfilesTest {
         check(read(cat(new byte[] {48, -124, -1, -1, -1, -1}, der)).indexOf("UTC") < 0);
         check(!read(cat(bytes("garbage"), helper)).contains("UTC"));
         check(!read(new byte[2 * 1024 * 1024 + 1]).contains("UTC"));
-        check(!Profiles.describe(Collections.nCopies(129, helper)).contains("UTC"));
+        check(!Profiles.inspect(Collections.nCopies(129, helper)).complete);
         check(read(null, new byte[0], der).contains("Часть данных"));
-        check(!Profiles.describe(null).contains("UTC"));
+        check(!Profiles.inspect(null).complete);
+        check(Profiles.inspect(Collections.emptyList()).complete);
+        check(Profiles.inspect(Collections.singletonList(der)).complete);
+        check(!Profiles.inspect(Collections.singletonList(bytes("<plist><dict/></plist>"))).complete);
+        check(!Profiles.inspect(Arrays.asList(der, bytes("broken"))).complete);
+        check(!Profiles.inspect(Collections.singletonList(bytes(xml.replace(END, "bad")))).complete);
+        check(Profiles.inspect(Collections.singletonList(bytes(profile(TEAM + ".other.app")))).complete);
         System.out.println("ProfilesTest OK (" + checks + ")");
     }
 }

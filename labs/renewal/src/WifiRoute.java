@@ -102,6 +102,6 @@ final class WifiRoute {
         DatagramPacket packet = new DatagramPacket(buf,buf.length);
         try { socket.receive(packet); } catch (SocketTimeoutException e) { return; }
         if (peer.equals(packet.getAddress()) && packet.getPort()==5353)
-            dns.receive(buf,packet.getLength());
+            dns.receive(buf,packet.getLength(),socket.getLocalPort()==5353);
     }
 }

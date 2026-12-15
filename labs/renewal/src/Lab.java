@@ -30,6 +30,8 @@ public final class Lab extends Activity implements Attempt.Ui {
     private ConnectivityManager cm;
     private WifiRoute route;
     private String target="";
+    private String wifiKey=""; // OS route including the original gateway, before a manual override.
+    private AlertDialog pending;
     private float scale;
     private boolean visible;
     private Attempt running;
@@ -92,7 +94,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         icon.setImageResource(getResources().getIdentifier("renewal","drawable",getPackageName()));
         add(head,icon,62,62,0,0);
         add(head,text("Natro  /  Renewal Lab",36,LIGHT,true),0,-1,17,1);
-        add(head,text("0.1.0    •    ТОЛЬКО ЧТЕНИЕ",21,MINT,true),-2,-1,10,0);
+        add(head,text("0.1.1    •    ТОЛЬКО ЧТЕНИЕ",21,MINT,true),-2,-1,10,0);
         mode=button("Режим модема",SUB,v -> networkDialog());
         add(head,mode,245,62,36,0);
         add(head,button("Журнал",SUB,v -> logDialog()),156,62,14,0);
@@ -127,7 +129,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         add(result,scroll,-1,0,15,1);
         LinearLayout actions=box(true,0,0);
         pair=button("Создать пару",SUB,v -> pairing());
-        run=button("Проверить",MINT,v -> { if(running==null) begin(false,"ручная"); else cancel("Остановлено"); });
+        run=button("Проверить",MINT,v -> { if(running==null) begin(false,"ручная"); else cancel("Остановлено", false); });
         add(actions,pair,0,-1,0,1); add(actions,run,0,-1,14,1);
         add(result,actions,-1,79,16,0);
         add(body,result,0,-1,22,1);
@@ -181,22 +183,49 @@ public final class Lab extends Activity implements Attempt.Ui {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
     }
+    private void dismissPending() {
+        AlertDialog previous=pending;
+        pending=null;
+        if (previous!=null) previous.dismiss();
+    }
+    private void present(AlertDialog dialog) {
+        dismissPending();
+        pending=dialog;
+        dialog.setOnDismissListener(d -> { if (pending==d) pending=null; });
+        dialog.show();
+    }
+    private String routeKey() { return route==null?"":route.key(); }
+    private void observeRoute() {
+        sessions.observe(route==null?null:route.key(),route==null?null:route.group(),SystemClock.elapsedRealtime());
+    }
+    /** Called on the main thread, including at action and callback boundaries between timer ticks. */
+    private boolean refreshRoute() {
+        WifiRoute next=WifiRoute.find(cm);
+        String key=next==null?"":next.key();
+        boolean changed=!wifiKey.equals(key);
+        if (changed) {
+            dismissPending();
+            cancel("Сеть сменилась", true);
+            target="";
+            route=next;
+            wifiKey=key;
+            log(route==null?"Wi-Fi отключён":"Получен маршрут Wi-Fi");
+            idle();
+        }
+        observeRoute();
+        return changed;
+    }
+    private boolean currentDialog(DialogInterface dialog,String expected) {
+        return visible && pending==dialog && !refreshRoute() && expected.equals(routeKey());
+    }
+    private boolean currentAttempt(Attempt owner) {
+        return visible && running==owner && !refreshRoute();
+    }
     private final Runnable watch=new Runnable() {
         public void run() {
             if (!visible) return;
-            WifiRoute now=WifiRoute.find(cm);
-            if (now!=null && !target.isEmpty()) {
-                try { now=now.withTarget(target); }
-                catch (IOException e) { target=""; }
-            }
-            boolean changed=route==null?now!=null:now==null || !route.key().equals(now.key());
-            if (changed) {
-                cancel("Сеть сменилась");
-                route=now;
-                log(now==null?"Wi-Fi отключён":"Получен маршрут Wi-Fi");
-                idle();
-            }
-            if (sessions.observe(now==null?null:now.group(),SystemClock.elapsedRealtime()) && running==null)
+            refreshRoute();
+            if (pending==null && running==null && sessions.due(SystemClock.elapsedRealtime()))
                 begin(false,"авто");
             handler.postDelayed(this,1000);
         }
@@ -204,7 +233,8 @@ public final class Lab extends Activity implements Attempt.Ui {
     @Override protected void onStart() { super.onStart(); visible=true; watch.run(); }
     @Override protected void onStop() {
         visible=false; handler.removeCallbacks(watch);
-        cancel("Экран закрыт"); super.onStop();
+        dismissPending();
+        cancel("Экран закрыт",true); super.onStop();
     }
     @Override protected void onDestroy() { worker.shutdownNow(); super.onDestroy(); }
     private void release() {
@@ -213,16 +243,17 @@ public final class Lab extends Activity implements Attempt.Ui {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         buttons();
     }
-    private void cancel(String reason) {
+    private void cancel(String reason,boolean interrupted) {
         if (running==null) return;
+        if (interrupted) sessions.interrupted();
+        else sessions.handled(SystemClock.elapsedRealtime());
         running.stop(); release(); log(reason);
         status("ОСТАНОВЛЕНО",reason,"При необходимости повторите проверку.",AMBER);
         row(stage,"Прервано",AMBER);
     }
     private void begin(boolean enroll,String reason) {
-        if (!visible || running!=null) return;
+        if (!visible || running!=null || refreshRoute()) return;
         if (route==null) { idle(); return; }
-        sessions.manual();
         resetRows(); enrolling=enroll; stage=1;
         running=new Attempt(wifi,route,vault,this,enroll);
         log((enroll?"Сопряжение":"Проверка")+" • "+reason+" • "+(target.isEmpty()?"шлюз":"общая сеть"));
@@ -238,7 +269,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     @Override public void show(Attempt owner,int index,String value) {
         handler.post(() -> {
-            if (running!=owner) return;
+            if (!currentAttempt(owner)) return;
             if (index>stage) numbers[stage].setTextColor(MINT);
             stage=index; row(stage,value,BLUE); log(value);
 
@@ -246,7 +277,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     @Override public void code(Attempt owner,String pin) {
         handler.post(() -> {
-            if (running!=owner) return;
+            if (!currentAttempt(owner)) return;
             if (pin.isEmpty()) {
                 flag(false); enrolling=false; buttons();
                 status("СОПРЯЖЕНИЕ ЗАВЕРШЕНО","Проверяю новую пару",
@@ -259,14 +290,21 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     @Override public void finish(Attempt owner,int result,String detail) {
         handler.post(() -> {
-            if (running!=owner) return;
-            long time=(SystemClock.elapsedRealtime()-owner.since)/1000;
+            if (!currentAttempt(owner)) return;
+            long now=SystemClock.elapsedRealtime();
+            long time=(now-owner.since)/1000;
+            sessions.handled(now);
             release();
-            log("Итог "+result+" • "+time+" с • "+(result==0?"получен ответ CopyAll":detail));
+            String logged=result==0?"получен ответ CopyAll":result==36?"ошибка разбора списка профилей":detail;
+            log("Итог "+result+" • "+time+" с • "+logged);
             if (result==0) {
                 row(3,"Список профилей получен",MINT);
                 status("ОТВЕТ IPHONE   /   "+time+" С","Сроки из профилей",detail+
                     "\n\nДата в профиле не подтверждает запуск приложения после продления.",MINT);
+            } else if (result==36) {
+                row(3,"Список разобран не полностью",AMBER);
+                status("ШАГ 04   /   КОД 36   /   "+time+" С","Ошибка разбора профилей",
+                    detail+"\n\nНе все даты удалось проверить. Повторите проверку и сохраните журнал.",AMBER);
             } else {
                 row(stage,detail,AMBER);
                 String hint;
@@ -281,24 +319,32 @@ public final class Lab extends Activity implements Attempt.Ui {
         });
     }
     private void pairing() {
-        if (running!=null) cancel("Переход к сопряжению");
+        if (!visible || refreshRoute()) return;
+        cancel("Переход к сопряжению",false);
         boolean forget=vault.exists();
         if (!forget && route==null) { idle(); return; }
-        new AlertDialog.Builder(this).setTitle(forget?"Забыть пару Natro Lab?":"Создать пару с iPhone?")
+        String offered=routeKey();
+        sessions.suppressCurrent();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(forget?"Забыть пару Natro Lab?":"Создать пару с iPhone?")
             .setMessage(forget?"Магнитола удалит только свою запись Natro Lab. Доверие на iPhone этим действием не отзывается. Связь Helper и SideStore не меняется.":
                 "Подтверждение на iPhone даст магнитоле права доверенного компьютера разработчика. Используйте только свою магнитолу и свою сеть. Запись пары будет зашифрована на магнитоле. Эта версия запрашивает профили только для чтения.")
             .setNegativeButton("Отмена",null)
             .setPositiveButton(forget?"Забыть":"Начать",(d,w) -> {
-                if (!forget) { cancel("Начинаю сопряжение"); begin(true,"по запросу"); }
+                if (!currentDialog(d,offered)) return;
+                if (!forget) begin(true,"по запросу");
                 else {
-                    cancel("Удаление записи");
                     try { vault.forget(); log("Локальная запись удалена"); idle(); }
                     catch (Exception e) { status("ХРАНИЛИЩЕ","Ошибка удаления","Проверьте хранилище Android.",AMBER); }
                 }
-            }).show();
+            }).create();
+        present(dialog);
     }
     private void networkDialog() {
-        if (running!=null) cancel("Выбор сети");
+        if (!visible) return;
+        refreshRoute();
+        cancel("Выбор сети",false);
+        String offered=routeKey();
+        sessions.suppressCurrent();
         final EditText address=new EditText(this);
         address.setHint("IPv4 iPhone в общей сети");
         address.setText(target);
@@ -307,10 +353,11 @@ public final class Lab extends Activity implements Attempt.Ui {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Как подключён iPhone?")
             .setMessage("В режиме модема используется шлюз Wi-Fi. Для проверки через общий роутер введите адрес iPhone из настроек Wi-Fi. Он должен быть в той же подсети.")
             .setView(address).setNegativeButton("Отмена",null)
-            .setNeutralButton("Режим модема",(d,w)-> select(""))
+            .setNeutralButton("Режим модема",(d,w)-> { if (currentDialog(d,offered)) select(""); })
             .setPositiveButton("Общая сеть",null).create();
-        dialog.show();
+        present(dialog);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!currentDialog(dialog,offered)) return;
             String ip=address.getText().toString().trim();
             if (!ip.isEmpty() && select(ip)) dialog.dismiss();
             else address.setError("Нужен адрес iPhone в текущей сети Wi-Fi");
@@ -318,15 +365,15 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     private boolean select(String value) {
         WifiRoute now=WifiRoute.find(cm);
-        if (now==null && !value.isEmpty()) return false;
-        try { if (now!=null) now=now.withTarget(value); }
+        if (now==null || !wifiKey.equals(now.key())) return false;
+        try { now=now.withTarget(value); }
         catch (IOException e) { return false; }
-        cancel("Смена адреса"); route=now; target=value; idle();
-        sessions.observe(now==null?null:now.group(),SystemClock.elapsedRealtime());
+        route=now; target=value; idle();
+        observeRoute();
         begin(false,"после выбора сети"); return true;
     }
     private void logDialog() {
-        StringBuilder data=new StringBuilder("Natro Renewal Lab 0.1.0 • API "+Build.VERSION.SDK_INT+"\n");
+        StringBuilder data=new StringBuilder("Natro Renewal Lab 0.1.1 • API "+Build.VERSION.SDK_INT+"\n");
         for (String event:events) data.append("\n").append(event);
         final String text=data.toString();
         new AlertDialog.Builder(this).setTitle("Журнал текущего запуска")

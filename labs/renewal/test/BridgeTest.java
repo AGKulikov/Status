@@ -14,7 +14,7 @@ public final class BridgeTest implements Bridge.Observer {
         if (new Bridge(a,a,test).execute(0,"","",new byte[0])!=90) throw new AssertionError();
         test.cancel=true;
         if (x.execute(0,"","",new byte[0])!=98) throw new AssertionError();
-        if (x.takeRecord()!=null || x.describe().contains("UTC")) throw new AssertionError();
+        if (x.takeRecord()!=null || x.report().text.contains("UTC")) throw new AssertionError();
         System.out.println("JNI: 4 checks");
     }
 }
