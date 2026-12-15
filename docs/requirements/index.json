@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "2d1a3aaaf46c4287d5c4ebae554be09d34aae2f4e2d0261584daaef8c82d5c01",
+  "ledger_sha256": "b2377cc2bfae6ae4d5d5ad0daa485fc543344dc2a4b2ae46e80cd97f6c1cfb78",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5938,9 +5938,19 @@
     {
       "key": "S409",
       "start": 9191,
-      "end": 9195,
+      "end": 9196,
       "level": 2,
       "title": "15.12.2026 · Вечерняя проверка привязки Helper, приборки и обновления Навигатора 3.9.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S410",
+      "start": 9197,
+      "end": 9201,
+      "level": 2,
+      "title": "15.12.2026 · 19:49, отсутствие всей приборки при открытом окне 3.9.2",
       "parents": [
         "S000"
       ]
