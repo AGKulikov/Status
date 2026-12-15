@@ -312,7 +312,7 @@
     <string name="phone_le_enrollment_finalizing">Verifying the new binding before saving…</string>
     <string name="phone_le_enrollment_timeout">The one-minute session expired. Open setup in Helper and start it immediately in Natro.</string>
     <string name="phone_le_enrollment_none">No iPhone found. Keep the setup screen open in Helper and try again.</string>
-    <string name="phone_le_enrollment_multiple">Multiple Helpers detected. Keep setup open only on the selected iPhone.</string>
+    <string name="phone_le_enrollment_multiple">Multiple Helpers detected. Close the old copy and keep only the new copy open on the selected iPhone.</string>
     <string name="phone_le_enrollment_link">The selected iPhone is unavailable. Check the hands-free connection and try again.</string>
     <string name="phone_le_enrollment_failed_h">Encrypted verification failed. Unlock the iPhone, open Helper and approve any Bluetooth prompts when retrying.</string>
     <string name="phone_le_enrollment_failed_bond">Android did not confirm pairing. Check Bluetooth prompts and try setup again.</string>

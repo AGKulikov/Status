@@ -90,6 +90,23 @@ public final class AndroidCentralC5PriorityTest {
         executor.shutdownNow();
     }
 
+    @Test public void c5RequiresOnePublishedHelperEvenWhenGetServiceReturnsTheFirst() throws Exception {
+        wire.ancs = new BluetoothGattService(AncsProtocol.SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY);
+        wire.secondHelper = new BluetoothGattService(IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE,
+                BluetoothGattService.SERVICE_TYPE_PRIMARY);
+        assertSame(wire.service, gatt.getService(IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE));
+        assertNull(HelperServiceInventory.uniqueHelper(gatt));
+        subscribe();
+        assertEquals(0, wire.descriptorWrites);
+        assertNull(ReflectionHelpers.getField(transport, "pendingGatt"));
+
+        wire.secondHelper = null;
+        assertSame(wire.service, HelperServiceInventory.uniqueHelper(gatt));
+        subscribe();
+        assertEquals(1, wire.descriptorWrites);
+        assertSame(owner, ReflectionHelpers.getField(transport, "owner"));
+    }
+
     @Test public void c5WaitsThroughDataSourceThenUsesSameOwnerWithoutDroppingChannel() throws Exception {
         // The raw CP callback has completed (pendingGatt is null), but DS has not arrived.
         invoke("armRequestDeadline", AncsRequestTokenV2.class, request);
@@ -338,10 +355,19 @@ public final class AndroidCentralC5PriorityTest {
     @Implements(BluetoothGatt.class)
     public static class Gatt {
         BluetoothGattService service;
+        BluetoothGattService secondHelper;
         BluetoothGattService ancs;
         BluetoothGattCharacteristic control;
         int controlWrites;
         int descriptorWrites;
+        // Production enumerates all services to reject duplicate Helper publications.
+        @Implementation protected List<BluetoothGattService> getServices() {
+            List<BluetoothGattService> services = new ArrayList<>();
+            if (service != null) services.add(service);
+            if (secondHelper != null) services.add(secondHelper);
+            if (ancs != null) services.add(ancs);
+            return services;
+        }
         @Implementation protected BluetoothGattService getService(UUID uuid) {
             if (AncsProtocol.SERVICE.equals(uuid)) return ancs;
             return service != null && service.getUuid().equals(uuid) ? service : null;

@@ -307,7 +307,7 @@
     <string name="phone_le_enrollment_finalizing">Проверяем новую привязку перед сохранением…</string>
     <string name="phone_le_enrollment_timeout">Истекла минута. Откройте настройку в Helper и сразу запустите её в Natro.</string>
     <string name="phone_le_enrollment_none">Телефон не найден. Оставьте Helper открытым на экране настройки и повторите поиск.</string>
-    <string name="phone_le_enrollment_multiple">Обнаружено несколько экземпляров Helper. Оставьте настройку открытой только на выбранном iPhone.</string>
+    <string name="phone_le_enrollment_multiple">Найдено несколько копий Helper. Закройте старую копию и оставьте открытой только новую на выбранном iPhone.</string>
     <string name="phone_le_enrollment_link">Нет связи с выбранным iPhone. Проверьте подключение для звонков и повторите настройку.</string>
     <string name="phone_le_enrollment_failed_h">Не удалось проверить защищённое соединение. Разблокируйте iPhone, откройте Helper и подтвердите системные запросы Bluetooth при повторе.</string>
     <string name="phone_le_enrollment_failed_bond">Android не подтвердил сопряжение. Проверьте системные запросы Bluetooth и повторите настройку.</string>

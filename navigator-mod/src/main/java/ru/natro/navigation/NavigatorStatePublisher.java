@@ -1397,8 +1397,10 @@ final class NavigatorStatePublisher {
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(activeRoute != null, routeStatus);
         boolean fixedOnly = activeRoute != null && "NOT_ON_ROUTE".equals(routeStatus)
                 && turnProgress.fixedRowDuringGap();
-        String identity = onRoute || fixedOnly ? manoeuvre.identity : "";
-        int meters = onRoute || fixedOnly ? manoeuvre.distanceMeters : -1;
+        // Only on-route identities may bind a native command. An empty update
+        // drops bound artwork but preserves the consumed command revisions.
+        String identity = onRoute ? manoeuvre.identity : "";
+        int meters = onRoute ? manoeuvre.distanceMeters : -1;
         String fixed = onRoute ? StockManeuverCommands.directSnapshot(routeEpoch) : "";
         String balloon = "";
         try {
@@ -1408,8 +1410,7 @@ final class NavigatorStatePublisher {
             // A missing optional map layer must not detach Guidance or block the fixed card.
             activeTurnSample = null;
         }
-        String direct = directCard.update(routeEpoch, onRoute ? identity : "", onRoute ? meters : -1,
-                turn.nextMeters, turn.otherMeters,
+        String direct = directCard.update(routeEpoch, identity, meters, turn.nextMeters, turn.otherMeters,
                 manoeuvre.displayDistance, fixed, balloon, now);
         RouteTurnFrame anchor = null;
         for (RouteTurnFrame frame : activeRouteTurns) {
@@ -1439,7 +1440,8 @@ final class NavigatorStatePublisher {
         }
         LaneGuidanceFrame lane = lanes == null || now < activeLaneSampleElapsedMs
                 || now - activeLaneSampleElapsedMs >= PrimaryTurnSample.FRESH_MS ? null : lanes.mapFrame;
-        String card = factoryCard.update(context, routeEpoch, identity, manoeuvre.type, meters,
+        String card = factoryCard.update(context, routeEpoch, fixedOnly ? manoeuvre.identity : identity,
+                manoeuvre.type, fixedOnly ? manoeuvre.distanceMeters : meters,
                 manoeuvre.displayDistance, manoeuvre.nextRoad, details, sign, signs, onRoute ? lane : null,
                 onRoute ? anchor : null, onRoute ? direct : "", now);
         activeTurnSample = factoryCard.sample;

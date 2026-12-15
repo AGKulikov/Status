@@ -466,14 +466,15 @@ public final class PhoneConnectorController {
      */
     public boolean reconnectForDiagnostics() {
         synchronized (lifecycleLock) {
-            if (!running || config == null || config.deviceAddress.isEmpty()) return false;
+            if (!running || config == null || config.deviceAddress.isEmpty()
+                    || leEnrollmentActive || enrollmentRequest != null) return false;
             IphoneDualTransportRuntimeV2 runtime = ancsRuntimeV2;
             if (runtime != null) {
                 Handler currentWorker = worker;
                 long token = generation;
                 if (currentWorker == null) return false;
                 currentWorker.post(() -> runIfCurrent(token, () -> {
-                    if (ancsRuntimeV2 != runtime) return;
+                    if (ancsRuntimeV2 != runtime || enrollmentRequest != null || leEnrollmentActive) return;
                     if (ancsReady && !v2SwitchInProgress
                             && ancsRecoveryRoute == IphoneTransportRecoveryStateV2.READY) {
                         PhoneConnectionJournal.append("controller",
@@ -485,6 +486,7 @@ public final class PhoneConnectorController {
                     }
                     PhoneConnectionJournal.append("controller",
                             "v2: ручной same-role recovery без cache refresh и сброса пары");
+                    allowManualProofRetry();
                     runtime.requestSameModeRecovery();
                     if (classicProfileConnected()) runtime.selectedPhonePresent();
                 }));
@@ -494,6 +496,8 @@ public final class PhoneConnectorController {
             long token = generation;
             if (currentWorker == null) return false;
             currentWorker.post(() -> runIfCurrent(token, () -> {
+                if (enrollmentRequest != null || leEnrollmentActive || ancsRuntimeV2 != null) return;
+                allowManualProofRetry();
                 PhoneConnectionJournal.append("controller",
                         "ручное чистое переподключение без сброса пары");
                 String configuredAddress = config == null ? "" : config.deviceAddress;
@@ -514,6 +518,19 @@ public final class PhoneConnectorController {
             }));
             return true;
         }
+    }
+
+    // A rejected proof from an old copy can block automatic retries. Only an explicit
+    // diagnostic action for the saved owner may start another C4/H proof. It grants no trust.
+    private void allowManualProofRetry() {
+        if (!nonRetryableEnrollmentRequired || config == null || selectedAddress.isEmpty()
+                || !selectedAddress.equalsIgnoreCase(config.deviceAddress)
+                || !selectedAddress.equalsIgnoreCase(nonRetryableEnrollmentAddress)
+                || !selectedAddress.equalsIgnoreCase(prefs.phoneDeviceAddress.get())
+                || !hasExactEnrollmentRecord(selectedAddress)) return;
+        nonRetryableEnrollmentRequired = false;
+        nonRetryableEnrollmentAddress = "";
+        PhoneConnectionJournal.append("controller", "ручная повторная проверка ключа Helper");
     }
 
     /** Starts the only permitted first-time LE identity enrollment: explicit, foreground, HFP-bound. */
