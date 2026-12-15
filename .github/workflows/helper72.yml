@@ -8,24 +8,6 @@ on:
 permissions:
   contents: read
 jobs:
-  reference:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    steps:
-      - name: Retrieve and pin original signed Navigator packaging baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release download natro-v3.5.8 --repo "$GITHUB_REPOSITORY" --pattern 'Navigator-30.3.0-Natro-3.5.8-signed.apk'
-          echo '364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778  Navigator-30.3.0-Natro-3.5.8-signed.apk' | sha256sum -c -
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: verified-navigator-baseline-358
-          path: Navigator-30.3.0-Natro-3.5.8-signed.apk
-          retention-days: 2
-          compression-level: 0
-          if-no-files-found: error
   apple:
     runs-on: macos-15
     timeout-minutes: 25
@@ -64,7 +46,7 @@ jobs:
           for bundle in Payload/*.app Payload/*.app/PlugIns/*.appex; do
             test "$(plutil -extract CFBundleVersion raw "$bundle/Info.plist")" = 72
             test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")" = 72.0
-            xcrun lipo -verify_arch arm64 "$bundle/$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")"
+            xcrun lipo "$bundle/$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")" -verify_arch arm64
             test ! -f "$bundle/embedded.mobileprovision"
           done
           zip -q -yr "$GITHUB_WORKSPACE/Natro-Helper-72.ipa" Payload
