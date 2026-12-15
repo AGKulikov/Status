@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f14fdaf38c4e7a9f71649ea7050aa29cf66b0b62aa9643f2c0da2b3d4ada537b",
+  "ledger_sha256": "0378b6e10a965c3923565b51e38072e6fa0c733439e06016921b5a38bc2397c3",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1796,6 +1796,10 @@
     "NATRO-031": {
       "line": 6505,
       "module": "modules/NATRO.md"
+    },
+    "RENEW-001": {
+      "line": 9219,
+      "module": "modules/RENEW.md"
     }
   },
   "sections": [
@@ -5978,9 +5982,19 @@
     {
       "key": "S413",
       "start": 9211,
-      "end": 9213,
+      "end": 9214,
       "level": 2,
       "title": "15.12.2026 · Согласование показа приборки после DRIVE",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S414",
+      "start": 9215,
+      "end": 9221,
+      "level": 2,
+      "title": "15.12.2026 · Лабораторный APK для продления профилей iPhone",
       "parents": [
         "S000"
       ]

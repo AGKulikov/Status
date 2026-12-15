@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Verify a separately signed artifact. No certificate private key is needed here.
+set -euo pipefail
+export PATH="${BUILD_TOOLS:?build-tools}:${ANDROID_NDK_HOME:?ndk}/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+apk=${1:?signed APK}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+zipalign -c -p 4 "$apk"
+echo 'zipalign OK'
+apksigner verify --verbose --print-certs "$apk" > "$tmp/sign"
+grep -E '^Verified using v[23] |^Number of signers|^Signer #1 certificate SHA-256 digest' "$tmp/sign"
+grep -E '^Verified using v2 .*: true$' "$tmp/sign" >/dev/null
+grep -E '^Verified using v3 .*: true$' "$tmp/sign" >/dev/null
+grep -Fxq 'Number of signers: 1' "$tmp/sign"
+grep -Fxq 'Signer #1 certificate SHA-256 digest: 6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75' "$tmp/sign"
+apksigner verify --min-sdk-version 28 --max-sdk-version 28 "$apk"
+aapt dump badging "$apk" > "$tmp/info"
+grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|native-code:|launchable-activity:|uses-permission:)' "$tmp/info"
+grep -Fq "package: name='ru.natro.renewallab' versionCode='1' versionName='0.1.0'" "$tmp/info"
+grep -Fxq "application-label:'Natro Renewal Lab'" "$tmp/info"
+grep -Fq "launchable-activity: name='ru.natro.renewallab.Lab'" "$tmp/info"
+grep -Fxq "sdkVersion:'28'" "$tmp/info"
+grep -Fxq "targetSdkVersion:'28'" "$tmp/info"
+grep -Fxq "native-code: 'arm64-v8a'" "$tmp/info"
+python3 - "$apk" "$tmp" <<'PY'
+import sys,re,zipfile
+from pathlib import Path
+base=Path(sys.argv[2])
+with zipfile.ZipFile(sys.argv[1]) as f:
+    assert not f.testzip() and len(f.namelist())==len(set(f.namelist()))
+    assert {'classes.dex','assets/credits.txt','lib/arm64-v8a/librenewal.so','res/drawable/renewal.xml'} <= set(f.namelist())
+    assert not any(x.endswith(('.jks','.pem','.pass','.mobileprovision','.p12','.plist')) for x in f.namelist())
+    (base/'lib.so').write_bytes(f.read('lib/arm64-v8a/librenewal.so'))
+    (base/'classes.dex').write_bytes(f.read('classes.dex'))
+perms=set(re.findall(r"uses-permission: name='android\.permission\.([^']+)'",(base/'info').read_text()))
+assert perms=={'INTERNET','ACCESS_NETWORK_STATE','ACCESS_WIFI_STATE','CHANGE_WIFI_MULTICAST_STATE'}
+PY
+llvm-readelf -h "$tmp/lib.so" | grep 'Machine:.*AArch64'
+llvm-readelf --dyn-syms -W "$tmp/lib.so" | grep 'Java_ru_natro_renewallab_Bridge_run$'
+dexdump -f "$tmp/classes.dex" > "$tmp/dex"
+grep -Fq 'Lru/natro/renewallab/Lab;' "$tmp/dex"
+grep -Fq 'Lru/natro/renewallab/Bridge;' "$tmp/dex"
+sha256sum "$apk" | cut -d' ' -f1

@@ -1,0 +1,13 @@
+/build/
+/native/target/
+*.apk
+*.idsig
+*.so
+*.pass
+*.keystore
+*.mobileprovision
+*.mobiledevicepairing
+*.plist
+hs_err_pid*
+core
+core.*

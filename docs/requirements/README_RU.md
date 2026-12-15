@@ -23,6 +23,7 @@
 | Приборка, DIM, крылья | [CLUSTER](modules/CLUSTER.md), [DIM](modules/DIM.md) | BASE, MAP, NATRO, KNOW, ADB; база Geely и соответствующие открытые вопросы |
 | Запуск, сервис, окна | [NATRO](modules/NATRO.md), [SERVICE](modules/SERVICE.md), [WIN](modules/WIN.md) | MAP/NAV, MUSIC при автозапуске; PASSHOME при пассажирском экране |
 | Музыка, Алиса, медиакнопки | [MUSIC](modules/MUSIC.md), [BUTTON](modules/BUTTON.md) | NATRO, NAV, WIN; поиск ALICE, BOOT, MEDIA и русских названий по всему реестру |
+| Продление iOS с магнитолы | [RENEW](modules/RENEW.md) | BASE, REL, ANCS, проверка Live Activity, локальная сеть |
 | Уведомления, iPhone, ANCS | [NOTIF](modules/NOTIF.md), [ANCS](modules/ANCS.md) | CARD, NATRO, CLUSTER; поиск Helper, заряд, блокировка, камера, парктроник |
 | Настройки, редакторы, жесты | [SETUI](modules/SETUI.md), [SHADE](modules/SHADE.md), [CLIP](modules/CLIP.md) | NATRO, WIN и оформляемый модуль; полный контракт backup при изменении хранения/defaults |
 | Файлы, обновления | [FILES](modules/FILES.md) | NATRO, REL; поиск UPDATE-CENTER, обновлен, Диск; требования обновлений есть вне таблиц |

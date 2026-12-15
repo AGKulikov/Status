@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+python3 prepare.py
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/build/rust}"
+cargo test --manifest-path native/Cargo.toml --locked
+cargo build --manifest-path native/Cargo.toml --locked
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$out" src/{Bridge,Bonjour,HostAd,Profiles,Session}.java test/*.java
+for suite in Bonjour HostAd Profiles Session Bridge; do
+  java -Xss8m -Xcheck:jni -Djava.library.path="$CARGO_TARGET_DIR/debug" -cp "$out" "ru.natro.renewallab.${suite}Test"
+done

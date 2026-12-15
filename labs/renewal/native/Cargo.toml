@@ -1,0 +1,21 @@
+[package]
+name = "renewal"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "=0.21.1"
+idevice = { version = "=0.1.68", default-features = false, features = ["ring", "remote_pairing", "rsd", "tcp", "tunnel_tcp_stack", "misagent"] }
+tokio = { version = "1", features = ["rt", "time", "net", "macros", "io-util"] }
+
+[profile.release]
+opt-level = "s"
+strip = true
+codegen-units = 4
+
+[patch.crates-io]
+idevice = { path = "../build/idevice-0.1.68" }
