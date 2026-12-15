@@ -37,14 +37,14 @@
 
 ## Сборка
 
-Linux x86_64, JDK 21, Python 3.12, curl, Rust 1.96.0 со стандартными уведомлениями и целью aarch64-linux-android, NDK r27d, Android SDK 28, Build Tools 34.0.0. Версии зависимостей закреплены в native/Cargo.lock. Интернет нужен для загрузки зависимостей при сборке. Приватные ключи в проект не входят.
+Linux x86_64, JDK 21, Python 3.12, curl, Rust 1.96.0 со стандартными уведомлениями и целью aarch64-linux-android, NDK r27d, Android SDK 28, Build Tools 36.0.0. Версии зависимостей закреплены в native/Cargo.lock. Интернет нужен для загрузки зависимостей при сборке. Приватные ключи в проект не входят.
 
 ```bash
 cd labs/renewal
 rustup target add aarch64-linux-android
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
 export ANDROID_JAR="$ANDROID_HOME/platforms/android-28/android.jar"
-export BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+export BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
 bash test.sh
 python3 smoke/run.py
 bash build.sh
