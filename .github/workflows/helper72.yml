@@ -1,0 +1,80 @@
+name: Helper 72 Apple SDK and Android baseline audit
+on:
+  push:
+    branches: ['build/helper72-sidestore-20261215']
+    paths:
+      - .github/workflows/helper72.yml
+      - 'ios/KX11-iPhone-ANCS-Helper-v72-personal/**'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve and pin original signed Navigator packaging baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download natro-v3.5.8 --repo "$GITHUB_REPOSITORY" --pattern 'Navigator-30.3.0-Natro-3.5.8-signed.apk'
+          echo '364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778  Navigator-30.3.0-Natro-3.5.8-signed.apk' | sha256sum -c -
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-navigator-baseline-358
+          path: Navigator-30.3.0-Natro-3.5.8-signed.apk
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Run paired contracts and Swift replay cases
+        working-directory: ios/KX11-iPhone-ANCS-Helper-v72-personal
+        run: |
+          set -euo pipefail
+          sh verify-v72-personal-contract.sh
+          xcrun swiftc BleRoleSwitchPolicy.swift tests/LateStopRecoveryTests.swift -o "$RUNNER_TEMP/late"
+          "$RUNNER_TEMP/late"
+          sed -n '/BEGIN enrollment replay policy/,/END enrollment replay policy/p' HelperPeripheralRoute.swift > "$RUNNER_TEMP/replay.swift"
+          cat >> "$RUNNER_TEMP/replay.swift" <<'SWIFT'
+          for central in [false,true] {
+            for installation in [false,true] {
+              for hello in [false,true] {
+                let result = EnrollmentReplayDecision.decide(sameCentral: central, sameInstallation: installation, sameHello: hello)
+                assert(result == ((!central || !installation) ? .rejectPeer : (hello ? .repeatResponse : .requireNewWindow)))
+              }
+            }
+          }
+          SWIFT
+          xcrun swift "$RUNNER_TEMP/replay.swift"
+      - name: Build device application and embedded Live Activity
+        working-directory: ios/KX11-iPhone-ANCS-Helper-v72-personal
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -quiet -project KX11ANCSHelper.xcodeproj -scheme KX11ANCSHelper -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          cd "$RUNNER_TEMP"
+          mkdir Payload
+          ditto build/Build/Products/Release-iphoneos/KX11ANCSHelper.app Payload/KX11ANCSHelper.app
+          for bundle in Payload/*.app Payload/*.app/PlugIns/*.appex; do
+            test "$(plutil -extract CFBundleVersion raw "$bundle/Info.plist")" = 72
+            test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")" = 72.0
+            xcrun lipo -verify_arch arm64 "$bundle/$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")"
+            test ! -f "$bundle/embedded.mobileprovision"
+          done
+          zip -q -yr "$GITHUB_WORKSPACE/Natro-Helper-72.ipa" Payload
+          cd "$GITHUB_WORKSPACE"
+          git archive -o Natro-Helper-72-Xcode.zip HEAD:ios KX11-iPhone-ANCS-Helper-v72-personal
+          shasum -a 256 *.ipa Natro-Helper-72-Xcode.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Helper-72-SideStore-Xcode
+          path: |
+            Natro-Helper-72.ipa
+            Natro-Helper-72-Xcode.zip
+          if-no-files-found: error
