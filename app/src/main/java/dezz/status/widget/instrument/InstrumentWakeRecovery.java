@@ -14,6 +14,7 @@ final class InstrumentWakeRecovery {
     static final String IGNITION = "ISensor.ignition_state";
     private static final long SETTLE_MS = 900;
     private static final long WINDOW_MS = 120_000;
+    private static final long LAST_PROBE_WITHOUT_FEEDBACK_MS = 60_000;
     private static final int MAX_ATTEMPTS = 3;
 
     interface Host {
@@ -154,6 +155,19 @@ final class InstrumentWakeRecovery {
         sentBeforeFeedback = accepted && !feedback;
         host.trace(source + " sent=" + sent + " attempt=" + attempts
                 + " physical_effect=unobserved");
-        if (!sent) queue(attempts == 1 ? 2_000 : 5_000);
+        if (sent || attempts >= MAX_ATTEMPTS) return;
+        long remaining = LAST_PROBE_WITHOUT_FEEDBACK_MS - (scheduler.now() - began);
+        if (attempts == MAX_ATTEMPTS - 1 && !feedback && remaining > 5_000) {
+            // Two negative startup snapshots are common before DIM has reported a tab.
+            // Leave the last check available to the first permitted callback, with a
+            // bounded fallback if the vendor never emits one. Any new ticket cancels it.
+            long waiting = generation;
+            host.trace("deferred reason=awaiting_dim_feedback fallback_ms=" + remaining);
+            scheduler.after(remaining, () -> {
+                if (generation == waiting) queue(0);
+            });
+            return;
+        }
+        queue(attempts == 1 ? 2_000 : 5_000);
     }
 }

@@ -23,8 +23,99 @@ final class InstrumentDisplayOwner {
     }
     static boolean owns(String output, int display, String packageName) {
         Snapshot value = inspect(output, display, packageName);
+        return owns(value);
+    }
+
+    private static boolean owns(Snapshot value) {
         return value != null && value.own == 1 && value.unparsed == 0
                 && value.malformedHeaders == 0 && value.unknownBounds == 0 && value.overlapping == 0;
+    }
+
+    /** Only for re-presenting a live KX11 panel in mode 3. Never used for close, mode
+     * changes or starting a task. The normal ownership test above remains stack-based. */
+    static final class WakeOwner {
+        final boolean strict, lowerOemTasks;
+        final String description;
+
+        WakeOwner(Snapshot snapshot, int display) {
+            strict = owns(snapshot) && snapshot.unknownLines == 0;
+            String reason = strict ? "clear_stacks" : classifyOverlap(snapshot, display);
+            lowerOemTasks = "lower_oem_tasks".equals(reason);
+            StringBuilder text = new StringBuilder("wake_owner=").append(reason);
+            if (snapshot != null) {
+                text.append(" target_stacks=").append(snapshot.stacks)
+                        .append(" target_tasks=").append(snapshot.tasks)
+                        .append(" visible_panel=").append(snapshot.own)
+                        .append(" visible_other=").append(snapshot.other)
+                        .append(" overlapping_other=").append(snapshot.overlapping)
+                        .append(" foreign_dashboards=").append(snapshot.foreignDashboard)
+                        .append(" unknown_bounds=").append(snapshot.unknownBounds)
+                        .append(" unparsed_visible=").append(snapshot.unparsed);
+                // Only sanitized roles and rectangles. No package, task IDs, names or raw dump.
+                int shown = 0;
+                for (VisibleStack row : snapshot.visible) {
+                    if (++shown > 4) { text.append(" more_stacks=true"); break; }
+                    text.append(" ").append(row.role).append("_stack=").append(row.stack)
+                            .append(" tasks=").append(row.tasks).append(" task=").append(row.task);
+                }
+            }
+            description = text.toString();
+        }
+
+        private static String classifyOverlap(Snapshot s, int display) {
+            if (s == null || s.malformedHeaders != 0 || s.unparsed != 0
+                    || s.unknownLines != 0 || s.unknownBounds != 0) return "ambiguous_snapshot";
+            if (s.own != 1) return "panel_count";
+            if (display != 2 || s.overlapping == 0) return "unsupported_geometry";
+            if (s.foreignDashboard != 0) return "foreign_owner";
+            // KX11 field observations WHITE_BAR_552935_RU and GEELY_KX11_KNOWLEDGE_RU.
+            // StackInfo repeats topActivity on every task. Only a SINGLE task in a stack
+            // can unambiguously narrow a full display container to its lower rectangle.
+            boolean hud = false, menu = false;
+            for (VisibleStack row : s.visible) {
+                if (row.tasks != 1 || row.task == null) return "ambiguous_task";
+                if (!row.stack.same(row.task) && !row.stack.at(0, 0, 1920, 1080))
+                    return "unexpected_stack";
+                switch (row.role) {
+                    case "panel":
+                        if (!row.task.at(0, 0, 1920, 720)) return "panel_bounds";
+                        break;
+                    case "hud":
+                        if (hud || !row.task.at(0, 720, 728, 906)) return "hud_conflict";
+                        hud = true;
+                        break;
+                    case "menu":
+                        if (menu || !row.task.at(728, 720, 1568, 1032)) return "menu_conflict";
+                        menu = true;
+                        break;
+                    default:
+                        return "unrecognized_activity";
+                }
+            }
+            return hud || menu ? "lower_oem_tasks" : "unproven_overlap";
+        }
+    }
+
+    static WakeOwner forWake(String output, int display, String packageName) {
+        return new WakeOwner(inspect(output, display, packageName, true), display);
+    }
+
+    private static final class VisibleStack {
+        final String role;
+        final Area stack, task;
+        final int tasks;
+
+        VisibleStack(String owner, String panel, Area stack, Area task, int tasks) {
+            if (owner.equals(panel)) role = "panel";
+            else if (owner.equals("com.ecarx.hud/.hud.HomeActivity")
+                    || owner.equals("com.ecarx.hud/com.ecarx.hud.hud.HomeActivity")) role = "hud";
+            else if (owner.equals("com.ecarx.dimmenu/.MainActivity")
+                    || owner.equals("com.ecarx.dimmenu/com.ecarx.dimmenu.MainActivity")) role = "menu";
+            else role = "other";
+            this.stack = stack;
+            this.task = tasks == 1 ? task : null;
+            this.tasks = tasks;
+        }
     }
 
     /** A stock DIM/HUD stack may coexist below the panel, never over it. */
@@ -78,6 +169,10 @@ final class InstrumentDisplayOwner {
     }
 
     private static Snapshot inspect(String output, int display, String packageName) {
+        return inspect(output, display, packageName, false);
+    }
+
+    private static Snapshot inspect(String output, int display, String packageName, boolean forWake) {
         if (output == null || output.length() > 128 * 1024 || display < 0
                 || packageName == null || packageName.isEmpty()) return null;
         Snapshot value = new Snapshot();
@@ -100,15 +195,19 @@ final class InstrumentDisplayOwner {
             if (start >= 0 && target) {
                 value.stacks++;
                 String owner = null;
+                int tasks = 0;
+                Area taskArea = null;
                 for (String line : output.substring(start, end).split("\\r?\\n")) {
                     // A malformed/truncated next stack header must not hide a foreign owner.
                     if (line.trim().startsWith("Stack id=")) value.unparsed++;
                     if (line.contains("taskId=")) {
                         value.tasks++;
+                        tasks++;
                         if (!line.contains("visible=true") && !line.contains("visible=false"))
                             value.unparsed++;
                     }
                     if (!line.contains("visible=true")) continue;
+                    if (forWake) taskArea = Area.readVisibleTask(line.trim());
                     Matcher top = TOP.matcher(line);
                     if (!top.find()) { value.unparsed++; continue; }
                     String observed = top.group(1);
@@ -119,6 +218,7 @@ final class InstrumentDisplayOwner {
                     // StackInfo repeats the stack's visible/topActivity for each task.
                     // Use stack bounds, not an arbitrary (possibly background) task's bounds.
                     Area area = Area.read(header);
+                    if (forWake) value.visible.add(new VisibleStack(owner, component, area, taskArea, tasks));
                     if (area == null) value.unknownBounds++;
                     if (component.equals(owner)) {
                         value.own++;
@@ -151,12 +251,24 @@ final class InstrumentDisplayOwner {
                 malformedHeaders, unknownLines;
         Area panel;
         final List<Area> others = new ArrayList<>();
+        final List<VisibleStack> visible = new ArrayList<>();
     }
 
     private static final class Area {
         final int left, top, right, bottom;
         Area(int left, int top, int right, int bottom) {
             this.left = left; this.top = top; this.right = right; this.bottom = bottom;
+        }
+        static Area readVisibleTask(String line) {
+            if (!line.startsWith("taskId=") || line.lastIndexOf("taskId=") != 0
+                    || line.indexOf("visible=") != line.lastIndexOf("visible=")
+                    || line.indexOf("bounds=") != line.lastIndexOf("bounds=")) return null;
+            int end = line.indexOf(':');
+            if (end <= 7) return null;
+            for (int i = 7; i < end; ++i) {
+                if (line.charAt(i) < '0' || line.charAt(i) > '9') return null;
+            }
+            return read(line);
         }
         static Area read(String header) {
             Matcher bounds = BOUNDS.matcher(header);
@@ -170,6 +282,15 @@ final class InstrumentDisplayOwner {
         }
         boolean intersects(Area other) {
             return left < other.right && other.left < right && top < other.bottom && other.top < bottom;
+        }
+        boolean at(int l, int t, int r, int b) {
+            return left == l && top == t && right == r && bottom == b;
+        }
+        boolean same(Area other) {
+            return at(other.left, other.top, other.right, other.bottom);
+        }
+        @Override public String toString() {
+            return "[" + left + "," + top + "][" + right + "," + bottom + "]";
         }
     }
 }

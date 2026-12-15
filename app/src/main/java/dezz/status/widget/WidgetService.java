@@ -3291,20 +3291,22 @@ public class WidgetService extends Service {
         return controller != null && controller.reconnectForDiagnostics();
     }
 
-    public boolean beginPhoneLeEnrollment(
+    public boolean beginPhoneLeEnrollment(Object request, String selected,
             @NonNull PhoneConnectorController.LeEnrollmentListener listener) {
         PhoneConnectorController controller = phoneController;
-        return controller != null && controller.beginSecureLeEnrollment(listener);
+        return controller != null && controller.beginSecureLeEnrollment(request, selected, listener);
     }
 
-    public boolean confirmPhoneLeEnrollmentSas(boolean matches) {
+    public boolean confirmPhoneLeEnrollmentSas(Object request, long generation, String selected,
+                                                boolean matches, boolean replace) {
         PhoneConnectorController controller = phoneController;
-        return controller != null && controller.confirmSecureLeEnrollmentSas(matches);
+        return controller != null && controller.confirmSecureLeEnrollmentSas(
+                request, generation, selected, matches, replace);
     }
 
-    public void cancelPhoneLeEnrollment() {
+    public void cancelPhoneLeEnrollment(Object request) {
         PhoneConnectorController controller = phoneController;
-        if (controller != null) controller.cancelSecureLeEnrollment();
+        if (controller != null) controller.cancelSecureLeEnrollment(request);
     }
 
     public boolean forgetPhoneLeEnrollment() {

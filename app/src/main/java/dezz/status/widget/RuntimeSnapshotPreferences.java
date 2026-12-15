@@ -15,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 
@@ -23,7 +24,8 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
  * Reads and apply() publish immediately in memory. One newest snapshot is checkpointed at most
  * every five seconds with commit() on a worker, so Android's process-wide QueuedWork cannot make
  * ActivityThread wait for these fsyncs at every service/broadcast lifecycle boundary.
- * A killed process can lose the last checkpoint interval; each caller retains its freshness rules.
+ * After slow or failed navigation writes the next automatic checkpoint backs off to 10–20s.
+ * Explicit commit and backup still flush immediately. A killed process can lose the last interval; each caller retains its freshness rules.
  */
 public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private static final Map<String, RuntimeSnapshotPreferences> STORES = new HashMap<>();
@@ -33,7 +35,10 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         return thread;
     });
     private final SharedPreferences disk;
-    private final Consumer<Runnable> schedule, callbacks;
+    private final BiConsumer<Runnable, Long> schedule;
+    private final Consumer<Runnable> callbacks;
+    private final boolean navigation;
+    private long delaySeconds = 5L;
     private final Consumer<String> report;
     private final Object lock = new Object(), diskLock = new Object();
     private final Map<OnSharedPreferenceChangeListener, Boolean> listeners = new WeakHashMap<>();
@@ -52,7 +57,8 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             if (store == null) {
                 Handler main = new Handler(Looper.getMainLooper());
                 store = new RuntimeSnapshotPreferences(dezz.status.widget.backup.BackupPreferences.open(context,name, Context.MODE_PRIVATE),
-                        task -> DISK.schedule(task, 5L, TimeUnit.SECONDS),
+                        "launcher_navigation".equals(name),
+                        (task, seconds) -> DISK.schedule(task, seconds, TimeUnit.SECONDS),
                         task -> { if (Looper.myLooper() == main.getLooper()) task.run(); else main.post(task); },
                         detail -> DiagnosticJournal.warn("runtime-cache", "store=" + name + ", " + detail));
                 STORES.put(key, store);
@@ -70,9 +76,11 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         }
     }
 
-    RuntimeSnapshotPreferences(SharedPreferences disk, Consumer<Runnable> schedule,
+    RuntimeSnapshotPreferences(SharedPreferences disk, boolean navigation,
+                               BiConsumer<Runnable, Long> schedule,
                                Consumer<Runnable> callbacks, Consumer<String> report) {
         this.disk = disk;
+        this.navigation = navigation;
         this.schedule = schedule;
         this.callbacks = callbacks;
         this.report = report;
@@ -119,7 +127,12 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         schedule.accept(() -> {
             try { persistLatest(); }
             finally { synchronized (lock) { scheduled = false; scheduleLocked(); } }
-        });
+        }, delaySeconds);
+    }
+
+    static long nextDelaySeconds(boolean navigation, long current, boolean success, long elapsedMs) {
+        if (!navigation || (success && elapsedMs < 1000L)) return 5L;
+        return Math.min(20L, current * 2L);
     }
 
     private boolean persistLatest() {
@@ -154,10 +167,17 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                 report.accept("checkpoint_error=" + failure.getClass().getSimpleName());
             }
             long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-            if (success) { synchronized (lock) { savedRevision = saving; } }
+            long delay, superseded;
+            synchronized (lock) {
+                if (success) savedRevision = saving;
+                superseded = revision - saving;
+                delaySeconds = nextDelaySeconds(navigation, delaySeconds, success, elapsedMs);
+                delay = delaySeconds;
+            }
             if (!success || elapsedMs >= 250L) {
                 report.accept("checkpoint_success=" + success + ", disk_ms=" + elapsedMs
-                        + ", entries=" + snapshot.size() + ", live_reads_blocked=false");
+                        + ", entries=" + snapshot.size() + ", newer_revisions=" + superseded
+                        + ", next_interval_s=" + delay + ", live_reads_blocked=false");
             }
             return success;
         }

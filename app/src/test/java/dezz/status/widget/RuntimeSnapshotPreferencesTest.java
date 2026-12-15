@@ -92,8 +92,31 @@ public final class RuntimeSnapshotPreferencesTest {
         assertTrue(f.tasks.isEmpty());
     }
 
+    @Test public void slowNavigationCheckpointBacksOffAndFastWriteResets() {
+        assertEquals(10L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 5, true, 3723));
+        assertEquals(20L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 10, true, 1000));
+        assertEquals(20L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 20, false, 0));
+        assertEquals(5L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 20, true, 999));
+        assertEquals(5L, RuntimeSnapshotPreferences.nextDelaySeconds(false, 5, true, 3723));
+        Fixture f = new Fixture();
+        f.succeed = false;
+        f.store.edit().putLong("position", 1).apply();
+        f.tasks.remove(0).run();
+        f.tasks.remove(0).run();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 20L), f.delays);
+        assertEquals(1, f.tasks.size());
+        f.succeed = true;
+        assertTrue(f.store.edit().putLong("position", 2).commit());
+        assertEquals(2L, f.disk.get("position"));
+        f.tasks.remove(0).run();
+        assertEquals(3, f.commits);
+        f.store.edit().putLong("position", 3).apply();
+        assertEquals(Long.valueOf(5L), f.delays.get(3));
+    }
+
     private static final class Fixture {
         final Map<String, Object> disk = new HashMap<>();
+        final List<Long> delays = new ArrayList<>();
         final List<Runnable> tasks = new ArrayList<>();
         final List<String> messages = new ArrayList<>();
         boolean succeed = true;
@@ -107,7 +130,7 @@ public final class RuntimeSnapshotPreferencesTest {
                     throw new AssertionError("Unexpected disk read " + method.getName());
                 });
         final RuntimeSnapshotPreferences store = new RuntimeSnapshotPreferences(
-                backing, tasks::add, Runnable::run, messages::add);
+                backing, true, (task, delay) -> { tasks.add(task); delays.add(delay); }, Runnable::run, messages::add);
 
         SharedPreferences.Editor editor() {
             Map<String, Object> next = new HashMap<>(disk);

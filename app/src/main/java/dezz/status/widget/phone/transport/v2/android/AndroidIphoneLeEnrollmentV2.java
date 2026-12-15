@@ -1,6 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.phone.transport.v2.android;
 
+import android.bluetooth.BluetoothDevice;
+import android.os.SystemClock;
+import dezz.status.widget.phone.PhoneConnectionJournal;
+import dezz.status.widget.phone.transport.v2.android.EnrollmentAttemptPolicyV2.Prior;
+
 public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseable {
     static final long CANDIDATE_SETTLE_MS = 2000;
     private static final int GATT_INSUFFICIENT_AUTHENTICATION = 5;
@@ -40,7 +45,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
     private byte[] hello;
     private java.lang.Runnable helperConfirmPollTask;
     private final dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Listener listener;
-    private final android.os.Handler main;
+    private final android.os.Handler ioHandler;
     private android.bluetooth.BluetoothGattCharacteristic peerProofCharacteristic;
     private boolean pendingRecordStaged;
     private byte[] pendingRoutineConfirm;
@@ -60,6 +65,16 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
     private java.lang.String selectedClassicAddress;
     private dezz.status.widget.phone.transport.v2.IphoneLeEnrollmentProtocolV2.EnrollmentSession session;
     private boolean terminalPublished;
+    private final android.os.HandlerThread io = new android.os.HandlerThread("natro-le-enrollment");
+    private String previousRecord = "";
+    private String stagedRecord = "";
+    private Prior prior;
+    private boolean consentVerified;
+    private volatile boolean cancelled;
+    private long hReadStartedAt;
+    private boolean hRetried;
+    private long attemptStartedAt;
+    private boolean bridgeArmed;
 
     public interface EligibilityGate {
         boolean exactSelectedClassicHfpActive(java.lang.String str);
@@ -78,6 +93,9 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         SAS_REJECTED,
         HFP_LOST,
         BOND_FAILED,
+        H_READ_FAILED,
+        PENDING_RECOVERY,
+        HELLO_REJECTED,
         HELPER_ID_CONFLICT,
         PERSISTENCE
     }
@@ -123,8 +141,14 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         public final long generation;
         public final dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase phase;
         public final java.lang.String sas;
+        public final boolean replacing;
 
         public Snapshot(long j, dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase phase, dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind errorKind, java.lang.String str, java.lang.String str2) {
+            this(j, phase, errorKind, str, str2, false);
+        }
+
+        Snapshot(long j, Phase phase, ErrorKind errorKind, String str, String str2, boolean replacing) {
+            this.replacing = replacing;
             this.generation = j;
             this.phase = phase;
             this.error = errorKind;
@@ -147,7 +171,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
         @Override // android.bluetooth.le.ScanCallback
         public void onScanResult(int i, final android.bluetooth.le.ScanResult scanResult) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> acceptPostedScanResult(scanResult));
         }
 
@@ -161,7 +185,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
                 return;
             }
             for (final android.bluetooth.le.ScanResult scanResult : list) {
-                dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+                dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                         .post(() -> acceptPostedBatchResult(scanResult));
             }
         }
@@ -172,7 +196,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
         @Override // android.bluetooth.le.ScanCallback
         public void onScanFailed(final int i) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> handlePostedScanFailure(i));
         }
     }
@@ -187,7 +211,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
         @Override // android.bluetooth.BluetoothGattCallback
         public void onConnectionStateChange(final android.bluetooth.BluetoothGatt bluetoothGatt, final int i, final int i2) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> handlePostedConnectionState(bluetoothGatt, i, i2));
         }
 
@@ -197,7 +221,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
         @Override // android.bluetooth.BluetoothGattCallback
         public void onMtuChanged(final android.bluetooth.BluetoothGatt bluetoothGatt, final int i, final int i2) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> handlePostedMtu(bluetoothGatt, i, i2));
         }
 
@@ -207,7 +231,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
         @Override // android.bluetooth.BluetoothGattCallback
         public void onServicesDiscovered(final android.bluetooth.BluetoothGatt bluetoothGatt, final int i) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> handlePostedServices(bluetoothGatt, i));
         }
 
@@ -217,7 +241,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
         @Override // android.bluetooth.BluetoothGattCallback
         public void onCharacteristicWrite(final android.bluetooth.BluetoothGatt bluetoothGatt, final android.bluetooth.BluetoothGattCharacteristic bluetoothGattCharacteristic, final int i) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> handlePostedCharacteristicWrite(
                             bluetoothGatt, bluetoothGattCharacteristic, i));
         }
@@ -225,7 +249,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         @Override // android.bluetooth.BluetoothGattCallback
         public void onCharacteristicRead(final android.bluetooth.BluetoothGatt bluetoothGatt, final android.bluetooth.BluetoothGattCharacteristic bluetoothGattCharacteristic, final int i) {
             final byte[] bArr = (bluetoothGattCharacteristic == null || bluetoothGattCharacteristic.getValue() == null) ? null : (byte[]) bluetoothGattCharacteristic.getValue().clone();
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
+            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.ioHandler
                     .post(() -> handlePostedCharacteristicRead(
                             bluetoothGatt, bluetoothGattCharacteristic, bArr, i));
         }
@@ -255,21 +279,23 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         this.eligibility = eligibilityGate;
         this.listener = listener;
         this.random = secureRandom;
-        this.main = new android.os.Handler(android.os.Looper.getMainLooper());
+        io.start();
+        this.ioHandler = new android.os.Handler(io.getLooper());
         this.adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
     }
 
     public void start(final java.lang.String str, final java.util.UUID uuid) {
-        this.main.post(() -> startOnMain(str, uuid));
+        this.ioHandler.post(() -> startOnIo(str, uuid));
     }
 
-    private void startOnMain(java.lang.String str, java.util.UUID uuid) {
+    private void startOnIo(java.lang.String str, java.util.UUID uuid) {
         android.bluetooth.BluetoothAdapter bluetoothAdapter;
         if (this.phase != dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.IDLE) {
             return;
         }
         dezz.status.widget.phone.transport.v2.android.BlePairBridgeSignal.disarm(this.context);
         this.generation = nonZeroGeneration();
+        attemptStartedAt = SystemClock.elapsedRealtime();
         java.lang.String strCanonicalAddress = canonicalAddress(str);
         this.selectedClassicAddress = strCanonicalAddress;
         this.androidInstallationId = uuid;
@@ -281,18 +307,39 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PREREQUISITE, "exact selected Classic bond and active HFP are required");
             return;
         }
+        previousRecord = preferences.phoneBleV2EnrollmentRecord();
+        prior = EnrollmentAttemptPolicyV2.prior(previousRecord,
+                preferences.hasPhoneBleV2EnrollmentRecord(),
+                preferences.hasPhoneBleV2PendingEnrollmentRecord(), selectedClassicAddress, uuid);
+        if (prior == Prior.PENDING) {
+            fail(ErrorKind.PENDING_RECOVERY, "existing pending transaction needs authenticated recovery");
+            return;
+        }
+        if (prior == Prior.UNREADABLE || prior == Prior.FOREIGN) {
+            fail(prior == Prior.FOREIGN ? ErrorKind.HELPER_ID_CONFLICT : ErrorKind.PERSISTENCE,
+                    "active record unavailable or belongs to another Classic or Android installation");
+            return;
+        }
         capturePreSessionBonds();
         registerBondReceiver();
+        if (terminal()) return;
         this.deadlineAtElapsedMillis = android.os.SystemClock.elapsedRealtime() + SESSION_TIMEOUT_MS;
         armMonotonicDeadline();
         beginScan();
     }
 
-    public void confirmMatchingSas(final boolean z) {
-        this.main.post(() -> confirmMatchingSasOnMain(z));
+    public void confirmMatchingSas(long dialogGeneration, String dialogAddress,
+                                   boolean matches, boolean replace) {
+        ioHandler.post(() -> {
+            if (phase != Phase.WAITING_FOR_SAS_CONFIRMATION || terminal()
+                    || generation != dialogGeneration || !selectedClassicAddress.equalsIgnoreCase(dialogAddress)) return;
+            consentVerified = matches && EnrollmentAttemptPolicyV2.acceptsConsent(
+                    generation, dialogGeneration, selectedClassicAddress, dialogAddress, prior, replace);
+            confirmMatchingSasOnIo(consentVerified);
+        });
     }
 
-    private void confirmMatchingSasOnMain(boolean z) {
+    private void confirmMatchingSasOnIo(boolean z) {
         if (this.phase != dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_SAS_CONFIRMATION || this.session == null) {
             return;
         }
@@ -322,27 +369,30 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
     @Override // java.lang.AutoCloseable
     public void close() {
-        this.main.post(this::closeOnMain);
+        cancelled = true;
+        this.ioHandler.post(this::closeOnIo);
     }
 
-    private void closeOnMain() {
-        if (!terminal()) {
-            this.phase = dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.CANCELLED;
-            this.error = dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.NONE;
-            this.detail = "enrollment cancelled; existing binding preserved";
-            this.terminalPublished = true;
-            this.listener.onEnrollmentState(snapshot());
-        }
+    private void closeOnIo() {
+        if (terminal()) return;
+        phase = Phase.CANCELLED;
+        error = ErrorKind.NONE;
+        detail = "enrollment cancelled; existing binding preserved";
+        terminalPublished = true;
         cleanup(false);
+        listener.onEnrollmentState(snapshot());
     }
 
     private void beginScan() {
         if (terminal()) {
             return;
         }
-        android.bluetooth.le.BluetoothLeScanner bluetoothLeScanner = this.adapter.getBluetoothLeScanner();
-        this.scanner = bluetoothLeScanner;
-        if (bluetoothLeScanner == null) {
+        try {
+            scanner = adapter.getBluetoothLeScanner();
+        } catch (RuntimeException unavailable) {
+            scanner = null;
+        }
+        if (scanner == null) {
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.SCAN_FAILED, "Bluetooth LE scanner unavailable");
             return;
         }
@@ -372,7 +422,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             }
             java.lang.Runnable runnable = this::finishCandidateWindow;
             this.candidateSettleTask = runnable;
-            this.main.postDelayed(runnable, CANDIDATE_SETTLE_MS);
+            this.ioHandler.postDelayed(runnable, CANDIDATE_SETTLE_MS);
         }
     }
 
@@ -400,7 +450,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
     }
 
     private void onProcessGattGateAcquired() {
-        this.main.post(this::connectAfterProcessGattGate);
+        this.ioHandler.post(this::connectAfterProcessGattGate);
     }
 
     private void connectAfterProcessGattGate() {
@@ -440,6 +490,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         if (bluetoothGatt != this.gatt) {
             return;
         }
+        logEvent("connection status=" + i + ", state=" + i2);
         this.gattCallbackObserved = true;
         if (terminal()) {
             closeObservedGatt();
@@ -452,6 +503,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             }
             return;
         }
+        if (phase != Phase.CONNECTING) return;
         transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.NEGOTIATING_MTU, "requesting an ATT MTU large enough for exact C4 frames", "");
         try {
             zRequestMtu = bluetoothGatt.requestMtu(185);
@@ -466,6 +518,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
     public void handleMtuChanged(android.bluetooth.BluetoothGatt bluetoothGatt, int i, int i2) {
         if (bluetoothGatt == this.gatt && this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.NEGOTIATING_MTU) {
+            logEvent("mtu status=" + i2 + ", mtu=" + i);
             if (i2 != 0 || i < 103) {
                 fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.MTU_UNAVAILABLE, "negotiated MTU cannot carry the exact 99-byte enrollment frame");
                 return;
@@ -484,15 +537,22 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
     public void handleServicesDiscovered(android.bluetooth.BluetoothGatt bluetoothGatt, int i) {
         if (bluetoothGatt == this.gatt && this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.DISCOVERING) {
+            logEvent("services status=" + i);
             if (i != 0) {
                 fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.GATT, "F201 service discovery failed");
                 return;
             }
-            android.bluetooth.BluetoothGattService service = bluetoothGatt.getService(dezz.status.widget.phone.transport.v2.IphoneBleProtocolV2.HELPER_PERIPHERAL_SERVICE);
+            HelperServiceInventory helpers = HelperServiceInventory.inspect(bluetoothGatt);
+            logEvent("helper_service_count=" + helpers.count);
+            if (helpers.count > 1) {
+                fail(ErrorKind.MULTIPLE_CANDIDATES, "ambiguous F201 service inventory");
+                return;
+            }
+            android.bluetooth.BluetoothGattService service = helpers.unique;
             this.enrollmentCharacteristic = service == null ? null : service.getCharacteristic(dezz.status.widget.phone.transport.v2.IphoneBleProtocolV2.ENROLLMENT_CHARACTERISTIC);
             this.peerProofCharacteristic = service != null ? service.getCharacteristic(dezz.status.widget.phone.transport.v2.IphoneBleProtocolV2.PEER_PROOF_CHARACTERISTIC) : null;
             if (!plainReadWrite(this.enrollmentCharacteristic) || !readable(this.peerProofCharacteristic)) {
-                fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PROTOCOL, "Helper v51 C4/H service graph is incomplete");
+                fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PROTOCOL, "unique F201 with C4/H is unavailable");
                 return;
             }
             try {
@@ -507,18 +567,18 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
     }
 
     public void handleCharacteristicWrite(android.bluetooth.BluetoothGatt bluetoothGatt, android.bluetooth.BluetoothGattCharacteristic bluetoothGattCharacteristic, int i) {
-        java.lang.String str;
+
         if (bluetoothGatt == this.gatt && bluetoothGattCharacteristic == this.enrollmentCharacteristic && !terminal()) {
+            logEvent("write C4 status=" + i);
             if (i != 0) {
-                dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind errorKind = dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PROTOCOL;
-                if (this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.SENDING_CONFIRM) {
-                    str = "Helper did not accept local SAS confirmation";
+                if (phase == Phase.SENDING_HELLO) {
+                    fail(i == 6 ? ErrorKind.HELLO_REJECTED : ErrorKind.GATT, "initial C4 HELLO write failed");
                 } else {
-                    str = "Helper rejected an authenticated enrollment frame";
+                    fail(ErrorKind.GATT, "C4 write failed during " + phase);
                 }
-                fail(errorKind, str);
                 return;
             }
+
             if (this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.SENDING_HELLO) {
                 transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.READING_RESPONSE, "reading Helper ephemeral response", "");
                 read(this.enrollmentCharacteristic);
@@ -548,6 +608,9 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             return;
         }
         if (bluetoothGattCharacteristic == this.enrollmentCharacteristic) {
+            if (i != 0 || phase != Phase.WAITING_FOR_HELPER_SAS_CONFIRMATION) {
+                logEvent("read C4 status=" + i + ", has_value=" + (bArr != null));
+            }
             if (this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_HELPER_SAS_CONFIRMATION) {
                 handleHelperPreauthAck(bArr, i);
                 return;
@@ -576,7 +639,12 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         }
         android.bluetooth.BluetoothGattCharacteristic bluetoothGattCharacteristic2 = this.peerProofCharacteristic;
         if (bluetoothGattCharacteristic == bluetoothGattCharacteristic2) {
-            this.encryptedHReadInFlight = false;
+            if (!encryptedHReadInFlight) return;
+            encryptedHReadInFlight = false;
+            logEvent("read H status=" + i + ", has_value=" + (bArr != null)
+                    + ", elapsed_ms=" + (SystemClock.elapsedRealtime() - hReadStartedAt)
+                    + ", bond=" + safeBondState(provisionalDevice) + ", bridge_armed=" + bridgeArmed
+                    + ", retry=" + hRetried);
         }
         if (bluetoothGattCharacteristic == bluetoothGattCharacteristic2) {
             if (this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.READING_ENCRYPTED_H || this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_BOND || this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.READING_PENDING_ROUTINE_H) {
@@ -594,11 +662,19 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
                         return;
                     }
                 }
-                if (isSmpStatus(i)) {
-                    transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_BOND, "waiting for native SMP bond created by encrypted H", "");
+                int bond = safeBondState(provisionalDevice);
+                long now = SystemClock.elapsedRealtime();
+                boolean eligible = eligibleNow();
+                if (!eligible) {
+                    fail(ErrorKind.HFP_LOST, "selected Classic unavailable after H read");
+                } else if (EnrollmentAttemptPolicyV2.canRetryBondedH(i, now - hReadStartedAt,
+                        deadlineAtElapsedMillis - now, bond == BluetoothDevice.BOND_BONDED, eligible, hRetried)) {
+                    retryBondedH();
+                } else if (!hRetried && isSmpStatus(i) && bond != BluetoothDevice.BOND_BONDED) {
+                    transition(Phase.WAITING_FOR_BOND, "waiting for native SMP after encrypted H", "");
                     startNativeBondOrWait();
                 } else {
-                    fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.BOND_FAILED, "encrypted H read failed before bond proof");
+                    fail(ErrorKind.H_READ_FAILED, "encrypted H callback did not prove identity");
                 }
             }
         }
@@ -646,7 +722,12 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
                 fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.HFP_LOST, "selected Classic HFP was lost before encrypted H");
                 return;
             }
-            dezz.status.widget.phone.transport.v2.android.BlePairBridgeSignal.arm(this.context, this.provisionalDevice);
+            if (!consentVerified) {
+                fail(ErrorKind.SAS_REJECTED, "current enrollment consent missing");
+                return;
+            }
+            bridgeArmed = BlePairBridgeSignal.arm(context, provisionalDevice);
+            logEvent("bridge_armed=" + bridgeArmed + ", bond=" + safeBondState(provisionalDevice));
             this.encryptedHRequested = true;
             transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.READING_ENCRYPTED_H, "both SAS confirmations verified; encrypted H may trigger native SMP", "");
             readEncryptedH();
@@ -659,7 +740,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         if (this.helperConfirmPollTask == null && !terminal() && this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_HELPER_SAS_CONFIRMATION) {
             java.lang.Runnable runnable = this::pollHelperConfirmation;
             this.helperConfirmPollTask = runnable;
-            this.main.postDelayed(runnable, 400L);
+            this.ioHandler.postDelayed(runnable, 400L);
         }
     }
 
@@ -676,6 +757,10 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             return;
         }
         int iSafeBondState = safeBondState(this.provisionalDevice);
+        if (iSafeBondState < 0) {
+            fail(ErrorKind.BOND_FAILED, "bond state unavailable");
+            return;
+        }
         if (iSafeBondState == 12 || iSafeBondState == 11) {
             scheduleBondPoll();
             return;
@@ -686,7 +771,9 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         }
         this.createBondAttempted = true;
         try {
-            if (!this.provisionalDevice.createBond()) {
+            boolean accepted = this.provisionalDevice.createBond();
+            logEvent("create_bond accepted=" + accepted);
+            if (!accepted) {
                 fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.BOND_FAILED, "native LE SMP request was not accepted");
             } else {
                 scheduleBondPoll();
@@ -757,25 +844,28 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.BOND_FAILED, "post-SMP bonded facade has no usable locator");
             return;
         }
-        dezz.status.widget.phone.transport.v2.IphoneLeEnrollmentRecordV2 iphoneLeEnrollmentRecordV2 = dezz.status.widget.phone.transport.v2.IphoneLeEnrollmentRecordV2.parse(this.preferences.phoneBleV2EnrollmentRecord());
-        if (iphoneLeEnrollmentRecordV2 != null && (!iphoneLeEnrollmentRecordV2.selectedClassicAddress.equals(this.selectedClassicAddress) || !iphoneLeEnrollmentRecordV2.androidInstallationId.equals(this.androidInstallationId) || !iphoneLeEnrollmentRecordV2.helperInstallationId.equals(this.session.helperInstallationId))) {
-            fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.HELPER_ID_CONFLICT, "existing binding belongs to a different selected owner or Helper; forget it explicitly");
+        if (!consentVerified || !encryptedHVerified || !eligibleNow()
+                || safeBondState(postBondDevice) != BluetoothDevice.BOND_BONDED
+                || !androidInstallationId.toString().equalsIgnoreCase(preferences.phoneBleV2AndroidInstallationId())) {
+            fail(ErrorKind.HELPER_ID_CONFLICT, "enrollment owner changed before staging");
             return;
         }
+
         java.lang.String strEncode = new dezz.status.widget.phone.transport.v2.IphoneLeEnrollmentRecordV2(this.selectedClassicAddress, strSafeAddress, this.session.helperInstallationId, this.androidInstallationId, this.session.copyLongTermKey(), java.lang.System.currentTimeMillis()).encode();
         transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.STAGING_FINAL_COMMIT, "staging encrypted crash-recovery record before final commit", "");
-        if (!this.preferences.beginPhoneBleV2EnrollmentCommit(strEncode)) {
+        if (!preferences.stageExactPhoneEnrollment(previousRecord, strEncode)) {
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PERSISTENCE, "could not durably stage the enrollment record");
             return;
         }
         this.pendingRecordStaged = true;
+        stagedRecord = strEncode;
         try {
             this.finalCommit = this.session.encodeFinalCommit(this.confirm);
             transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.SENDING_FINAL_COMMIT, "sending final authenticated post-bond commit", "");
             this.commitMayHaveReachedHelper = true;
             writeEnrollment(this.finalCommit);
         } catch (java.security.GeneralSecurityException unused) {
-            this.preferences.clearPhoneBleV2PendingEnrollmentRecord();
+            preferences.discardExactPhoneEnrollment(stagedRecord);
             this.pendingRecordStaged = false;
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PROTOCOL, "could not construct final enrollment commit");
         }
@@ -846,8 +936,9 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PROTOCOL, "pending-key ACK was not followed by exact bonded encrypted H");
             return;
         }
-        java.lang.String strPhoneBleV2PendingEnrollmentRecord = this.preferences.phoneBleV2PendingEnrollmentRecord();
-        if (strPhoneBleV2PendingEnrollmentRecord.isEmpty() || !this.preferences.completePhoneBleV2EnrollmentCommit(strPhoneBleV2PendingEnrollmentRecord)) {
+        if (stagedRecord.isEmpty()
+                || !androidInstallationId.toString().equalsIgnoreCase(preferences.phoneBleV2AndroidInstallationId())
+                || !preferences.promoteExactPhoneEnrollment(previousRecord, stagedRecord)) {
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.PERSISTENCE, "pending routine ACK verified but local binding promotion failed");
             return;
         }
@@ -857,31 +948,37 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         this.error = dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.NONE;
         this.detail = "secure LE enrollment completed; routine route may now use the post-bond locator";
         this.terminalPublished = true;
-        this.listener.onEnrollmentState(snapshot());
         cleanup(true);
+        listener.onEnrollmentState(snapshot());
     }
 
-    public void handleBondEvent(android.bluetooth.BluetoothDevice bluetoothDevice, int i) {
-        if (!this.encryptedHRequested || terminal() || bluetoothDevice == null) {
+    private void handleBondEvent(BluetoothDevice device, int previous, int state, int reason) {
+        if (!encryptedHRequested || terminal() || device == null) return;
+        boolean exact = sameDevice(device, provisionalDevice);
+        logEvent("bond from=" + previous + ", to=" + state + ", reason=" + reason + ", exact=" + exact);
+        if (state == BluetoothDevice.BOND_NONE && (exact || sameDevice(device, postBondDevice))) {
+            fail(ErrorKind.BOND_FAILED, "native bond rejected or removed");
             return;
         }
-        if (i == 10 && sameDevice(bluetoothDevice, this.provisionalDevice)) {
-            fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.BOND_FAILED, "native SMP bond was rejected or removed");
+        if (state != BluetoothDevice.BOND_BONDED) return;
+        String address = safeAddress(device);
+        if (!address.isEmpty()) bondedEventAddresses.add(address);
+        if (phase != Phase.WAITING_FOR_BOND || encryptedHReadInFlight) return;
+        if (encryptedHVerified) resolvePostBondFacadeOrWait();
+        else if (safeBondState(provisionalDevice) == BluetoothDevice.BOND_BONDED) retryBondedH();
+    }
+
+    private void retryBondedH() {
+        if (terminal() || encryptedHReadInFlight) return;
+        if (hRetried || !consentVerified || !encryptedHRequested || !eligibleNow()
+                || safeBondState(provisionalDevice) != BluetoothDevice.BOND_BONDED
+                || SystemClock.elapsedRealtime() >= deadlineAtElapsedMillis) {
+            fail(ErrorKind.H_READ_FAILED, "no verified owner or budget for H retry");
             return;
         }
-        if (i != 12) {
-            return;
-        }
-        java.lang.String strSafeAddress = safeAddress(bluetoothDevice);
-        if (!strSafeAddress.isEmpty()) {
-            this.bondedEventAddresses.add(strSafeAddress);
-        }
-        if (this.encryptedHVerified) {
-            resolvePostBondFacadeOrWait();
-        } else if (sameDevice(bluetoothDevice, this.provisionalDevice) || safeBondState(this.provisionalDevice) == 12) {
-            transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.READING_ENCRYPTED_H, "post-SMP facade observed; re-reading encrypted H", "");
-            readEncryptedH();
-        }
+        hRetried = true;
+        transition(Phase.READING_ENCRYPTED_H, "one encrypted H retry on the same bonded GATT", "");
+        readEncryptedH();
     }
 
     private void scheduleBondPoll() {
@@ -890,7 +987,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         }
         java.lang.Runnable runnable = this::pollBondState;
         this.bondPollTask = runnable;
-        this.main.postDelayed(runnable, 500L);
+        this.ioHandler.postDelayed(runnable, 500L);
     }
 
     private void pollBondState() {
@@ -898,22 +995,15 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         if (terminal() || this.provisionalDevice == null || this.phase != dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_BOND) {
             return;
         }
-        if (safeBondState(this.provisionalDevice) == 12) {
-            if (this.encryptedHVerified) {
-                resolvePostBondFacadeOrWait();
-                return;
-            } else {
-                transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.READING_ENCRYPTED_H, "bonded facade present; re-reading encrypted H", "");
-                readEncryptedH();
-                return;
-            }
-        }
-        scheduleBondPoll();
+        if (encryptedHVerified) resolvePostBondFacadeOrWait();
+        else if (safeBondState(provisionalDevice) == BluetoothDevice.BOND_BONDED) retryBondedH();
+        else scheduleBondPoll();
+
     }
 
     private void writeEnrollment(byte[] bArr) {
         android.bluetooth.BluetoothGattCharacteristic bluetoothGattCharacteristic = this.enrollmentCharacteristic;
-        if (this.gatt == null || bluetoothGattCharacteristic == null || bArr == null) {
+        if (this.gatt == null || bluetoothGattCharacteristic == null || bArr == null || cancelled) {
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.GATT, "C4 write owner is unavailable");
             return;
         }
@@ -937,7 +1027,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
     private void read(android.bluetooth.BluetoothGattCharacteristic bluetoothGattCharacteristic) {
         android.bluetooth.BluetoothGatt bluetoothGatt = this.gatt;
-        if (bluetoothGatt == null || bluetoothGattCharacteristic == null) {
+        if (bluetoothGatt == null || bluetoothGattCharacteristic == null || cancelled) {
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.GATT, "GATT read owner is unavailable");
             return;
         }
@@ -957,15 +1047,20 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         }
         java.lang.Runnable runnable = this.bondPollTask;
         if (runnable != null) {
-            this.main.removeCallbacks(runnable);
+            this.ioHandler.removeCallbacks(runnable);
             this.bondPollTask = null;
         }
         this.encryptedHReadInFlight = true;
+        hReadStartedAt = SystemClock.elapsedRealtime();
         read(this.peerProofCharacteristic);
     }
 
     private boolean eligibleNow() {
-        return uniqueSelectedClassicBond() != null && this.eligibility.exactSelectedClassicHfpActive(this.selectedClassicAddress);
+        boolean classic = uniqueSelectedClassicBond() != null;
+        boolean hfp = eligibility.exactSelectedClassicHfpActive(selectedClassicAddress);
+        if (!classic || !hfp) logEvent("classic_bond=" + classic + ", selected_hfp=" + hfp);
+        return !cancelled && classic && hfp
+                && SystemClock.elapsedRealtime() < deadlineAtElapsedMillis;
     }
 
     private android.bluetooth.BluetoothDevice uniqueSelectedClassicBond() {
@@ -1032,12 +1127,12 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
     private static int safeBondState(android.bluetooth.BluetoothDevice bluetoothDevice) {
         if (bluetoothDevice == null) {
-            return 10;
+            return -1;
         }
         try {
             return bluetoothDevice.getBondState();
         } catch (java.lang.RuntimeException unused) {
-            return 10;
+            return -1;
         }
     }
 
@@ -1049,15 +1144,14 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         public void onReceive(android.content.Context context, android.content.Intent intent) {
             if ("android.bluetooth.device.action.BOND_STATE_CHANGED".equals(intent.getAction())) {
                 final android.bluetooth.BluetoothDevice bluetoothDevice = (android.bluetooth.BluetoothDevice) intent.getParcelableExtra("android.bluetooth.device.extra.DEVICE");
-                final int intExtra = intent.getIntExtra("android.bluetooth.device.extra.BOND_STATE", 10);
-                dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.main
-                        .post(() -> handlePostedBondEvent(bluetoothDevice, intExtra));
+                int state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1);
+                int previous = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1);
+                int reason = intent.getIntExtra("android.bluetooth.device.extra.REASON", -1);
+                ioHandler.post(() -> handleBondEvent(bluetoothDevice, previous, state, reason));
+
             }
         }
 
-        private void handlePostedBondEvent(android.bluetooth.BluetoothDevice bluetoothDevice, int i) {
-            dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.this.handleBondEvent(bluetoothDevice, i);
-        }
     }
 
     private void registerBondReceiver() {
@@ -1078,7 +1172,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         this.phase = phase;
         this.error = dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.NONE;
         this.detail = str;
-        this.listener.onEnrollmentState(new dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Snapshot(this.generation, this.phase, this.error, str2, this.detail));
+        listener.onEnrollmentState(new Snapshot(generation, phase, error, str2, detail, prior == Prior.REPLACE));
     }
 
     public void fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind errorKind, java.lang.String str) {
@@ -1086,16 +1180,17 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             return;
         }
         dezz.status.widget.phone.transport.v2.android.BlePairBridgeSignal.disarm(this.context);
+        logEvent("failure=" + errorKind + ", bond=" + safeBondState(provisionalDevice));
         this.phase = dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.FAILED;
         this.error = errorKind;
         this.detail = str;
         this.terminalPublished = true;
-        this.listener.onEnrollmentState(snapshot());
         if (this.pendingRecordStaged && !this.commitMayHaveReachedHelper) {
-            this.preferences.clearPhoneBleV2PendingEnrollmentRecord();
+            preferences.discardExactPhoneEnrollment(stagedRecord);
             this.pendingRecordStaged = false;
         }
         cleanup(false);
+        listener.onEnrollmentState(snapshot());
     }
 
     private void cleanup(boolean z) {
@@ -1114,6 +1209,8 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         }
         this.pendingRoutineSession = null;
         this.ephemeral = null;
+        previousRecord = "";
+        stagedRecord = "";
         this.hello = null;
         this.confirm = null;
         this.finalCommit = null;
@@ -1147,10 +1244,16 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
 
     private void releaseProcessGate() {
         dezz.status.widget.phone.transport.v2.android.ProcessGattRegistrationGateV2.cancelWaiter(this.processGateKey);
+        if (terminal()) io.quitSafely();
         if (this.processGateOwned) {
             this.processGateOwned = false;
             dezz.status.widget.phone.transport.v2.android.ProcessGattRegistrationGateV2.release(this.processGateKey);
         }
+    }
+
+    private void logEvent(String event) {
+        PhoneConnectionJournal.append("le-enrollment-io", "phase=" + phase + ", age_ms="
+                + (SystemClock.elapsedRealtime() - attemptStartedAt) + ", " + event);
     }
 
     private void stopScan() {
@@ -1170,19 +1273,19 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
     private void cancelTimers() {
         java.lang.Runnable runnable = this.deadlineTask;
         if (runnable != null) {
-            this.main.removeCallbacks(runnable);
+            this.ioHandler.removeCallbacks(runnable);
         }
         java.lang.Runnable runnable2 = this.candidateSettleTask;
         if (runnable2 != null) {
-            this.main.removeCallbacks(runnable2);
+            this.ioHandler.removeCallbacks(runnable2);
         }
         java.lang.Runnable runnable3 = this.bondPollTask;
         if (runnable3 != null) {
-            this.main.removeCallbacks(runnable3);
+            this.ioHandler.removeCallbacks(runnable3);
         }
         java.lang.Runnable runnable4 = this.helperConfirmPollTask;
         if (runnable4 != null) {
-            this.main.removeCallbacks(runnable4);
+            this.ioHandler.removeCallbacks(runnable4);
         }
         this.deadlineTask = null;
         this.candidateSettleTask = null;
@@ -1208,7 +1311,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         }
         java.lang.Runnable runnable = this::handleSessionDeadline;
         this.deadlineTask = runnable;
-        this.main.postDelayed(runnable, jElapsedRealtime);
+        this.ioHandler.postDelayed(runnable, jElapsedRealtime);
     }
 
     private void handleSessionDeadline() {
@@ -1241,7 +1344,8 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
     }
 
     private static boolean sameDevice(android.bluetooth.BluetoothDevice bluetoothDevice, android.bluetooth.BluetoothDevice bluetoothDevice2) {
-        return (bluetoothDevice == null || bluetoothDevice2 == null || !safeAddress(bluetoothDevice).equals(safeAddress(bluetoothDevice2))) ? false : true;
+        String address = safeAddress(bluetoothDevice);
+        return !address.isEmpty() && address.equals(safeAddress(bluetoothDevice2));
     }
 
     private static java.lang.String safeAddress(android.bluetooth.BluetoothDevice bluetoothDevice) {

@@ -1,4 +1,4 @@
-"""Reproduce the two 3.8.9 selection reversions using live route values, never view captures."""
+"""Replay 3.8.9 and 3.9.1 route transitions using live values, never view captures."""
 import os
 from pathlib import Path
 import subprocess
@@ -12,7 +12,7 @@ from test_route_factory import CONTEXT, DETAIL_SOURCES, NAV, REPLAY as BOUNDARY,
 
 REPLAY = r"""
 public final class RouteProgressReplay {
-    enum Action { RIGHT, LEFT, UTURN_LEFT, FORK_LEFT, ENTER_ROUNDABOUT, LEAVE_ROUNDABOUT }
+    enum Action { RIGHT, LEFT, EXIT_RIGHT, UTURN_LEFT, FORK_LEFT, ENTER_ROUNDABOUT, LEAVE_ROUNDABOUT }
     static class At implements RoutePosition {
         final long segment;
         final double offset;
@@ -70,14 +70,14 @@ public final class RouteProgressReplay {
         String road="road-"+ms;
         String label=meters+" м";
         String raw=producer.update(context,7,key,frame.action,meters,label,road,RouteCardDetails.EMPTY,
-                null,new JSONArray(),null,frame,"",ms);
+                null,new JSONArray(),null,progress.fixedRowDuringGap()?null:frame,"",ms);
         for(String screen:new String[]{"hud","cluster"}){
             StockManeuverCardState state=StockManeuverCardState.parse(raw,7,true,screen);
             check(state.hasMain() && state.nextRoad.equals(road) && state.distance.equals(label)
                   && state.image.equals("native_"+frame.action.toLowerCase(Locale.ROOT)),screen+" stale "+ms);
             screens++;
         }
-        check((producer.sample!=null)==(meters<=800),"800m admission");
+        check((producer.sample!=null)==(meters<=800 && !progress.fixedRowDuringGap()),"800m admission");
         if(meters==800) crossings++;
         if(producer.sample!=null){
             check(producer.sample.maneuverIdentity().equals(key),"map identity");
@@ -210,6 +210,106 @@ public final class RouteProgressReplay {
         check(select(600,785,current,current,tight).manoeuvre==current,"back up");
     }
 
+    final Turn uturn=new Turn(65,100,Action.UTURN_LEFT), exit=new Turn(91,274,Action.EXIT_RIGHT);
+    void pastUturn(){
+        progress.reset();
+        select(0,98,uturn,uturn,exit);
+        card(100,select(100,100,exit,uturn,exit),exit,174);
+        for(int i=1;i<=11;i++) select(100+i*100,100+i,exit,exit);
+    }
+
+    // 3.9.1 08:25:04.697–07.319. Timing and turn distances from the log.
+    // Intermediate cursor samples and annotation availability are synthetic.
+    void rewind(){
+        pastUturn();
+        for(int dt=0;dt<1459;dt+=100){
+            Turn live=new Turn(91,274,Action.EXIT_RIGHT);
+            int m=83+dt/200;
+            card(1287+dt,select(1287+dt,m,uturn,uturn,live),live,274-m);
+            if(dt==0) check(progress.diagnostic().contains("rewind_corrected")
+                    && progress.diagnostic().contains("reverse_m=28"),"28 m one-step rewind");
+        }
+        card(2746,select(2746,110,exit,exit),exit,164);
+        check(progress.diagnostic().contains("confirmed"),"exit restored");
+        pastUturn();
+        card(1287,select(1287,83,exit,exit),exit,191);
+        card(1387,select(1387,83,uturn,uturn,exit),exit,191);
+        check(progress.diagnostic().contains("rewind_corrected"),"delayed SDK choice");
+        pastUturn();
+        for(int dt=0;dt<1600;dt+=100)
+            check(select(1287+dt,83,uturn,uturn,exit).manoeuvre==exit,"bounded rewind");
+        card(2887,select(2887,83,uturn,uturn,exit),uturn,17);
+        pastUturn();
+        card(1287,select(1287,83,uturn,uturn),uturn,17);
+        pastUturn();
+        card(1287,select(1287,83,uturn,uturn,exit,new Turn(80,165,Action.LEFT)),uturn,17);
+        pastUturn();
+        card(1287,select(1287,83,uturn,uturn,new Turn(91,290,Action.EXIT_RIGHT)),uturn,17);
+        pastUturn();
+        card(1500,select(1500,83,uturn,uturn,exit),uturn,17);
+        pastUturn();
+        card(1287,select(1287,74,uturn,uturn,exit),uturn,26);
+        pastUturn();
+        for(int i=1;i<=6;i++) select(1200+100*i,111-4*i,exit,exit);
+        card(1900,select(1900,83,uturn,uturn,exit),uturn,17);
+    }
+
+    GuidanceTurn off(long ms, int m, Turn next, double separation, String status, boolean fallback) {
+        At here=new At(0,m);
+        List<Turn> events=Collections.singletonList(next);
+        GuidanceTurn raw=fallback?GuidanceTurn.fallback(here,events,next):
+                GuidanceTurn.select(new Guidance(here.distanceTo(next.position)),here,events);
+        return progress.select(epoch,ms,false,15000-m,here,events,raw,RouteProgressReplay::key,
+                               status,separation);
+    }
+
+    void statusGaps(){
+        String gap="NOT_ON_ROUTE";
+        Turn right=new Turn(172,1027,Action.RIGHT);
+        select(0,100,right,right);
+        for(int dt=0;dt<=1400;dt+=100){
+            Turn live=new Turn(172,1027,Action.RIGHT);
+            int m=102+dt/10;
+            GuidanceTurn chosen=off(100+dt,m,live,6,gap,false);
+            check(progress.fixedRowDuringGap(),"fixed only");
+            card(100+dt,chosen,live,1027-m);
+        }
+        off(1600,243,right,6,gap,false);
+        check(!progress.fixedRowDuringGap(),"cannot extend gap");
+        check(progress.diagnostic().contains("reason=timeout"),"diagnose timeout");
+        card(1700,select(1700,244,right,right),right,783);
+        for(int i=0;i<10;i++){
+            progress.reset();
+            select(0,100,right,right);
+            if(i==0) epoch++;
+            Turn next=i==1?new Turn(172,1027,Action.LEFT):i==2?new Turn(173,1027,Action.RIGHT):
+                      i==3?new Turn(172,1100,Action.RIGHT):right;
+            off(i==4?251:100,i==5?98:101,next,i==6?Double.NaN:i==7?15:4,
+                    i==8?"ROUTE_LOST":gap,i==9);
+            if(i==5) off(200,94,right,4,gap,false);
+            check(!progress.fixedRowDuringGap(),"unverified gap "+i);
+            off(300,102,right,4,gap,false);
+            check(!progress.fixedRowDuringGap(),"cannot restart without on-route");
+        }
+        select(400,100,right,right);
+        for(int i=1;i<=3;i++) off(400+100*i,100,right,0,gap,false);
+        check(!progress.fixedRowDuringGap(),"stalled route progress");
+        check(progress.diagnostic().contains("reason=stalled"),"diagnose frozen route progress");
+        select(800,998,right,right);
+        off(900,999,right,0,gap,false);
+        check(!progress.fixedRowDuringGap(),"near crossing");
+        select(1000,100,right,right);
+        off(1100,101,new Turn(172,1031,Action.RIGHT),0,gap,false);
+        off(1200,102,new Turn(172,1035,Action.RIGHT),0,gap,false);
+        check(!progress.fixedRowDuringGap(),"reject cumulative target drift");
+        select(1300,100,right,right);
+        At here=new At(0,101);
+        List<Turn> events=Arrays.asList(right,exit);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(926),here,events);
+        progress.select(epoch,1400,false,14899,here,events,raw,RouteProgressReplay::key,gap,5);
+        check(!progress.fixedRowDuringGap(),"another maneuver before target");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -233,6 +333,8 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().moving();
         new RouteProgressReplay().proposalEdges();
         new RouteProgressReplay().edges();
+        new RouteProgressReplay().rewind();
+        new RouteProgressReplay().statusGaps();
         new RouteProgressReplay().drive();
     }
 }
@@ -246,6 +348,11 @@ class RouteTurnProgressTest(unittest.TestCase):
         self.assertLess(frame.index('GuidanceTurn.fallback('), frame.index('turnProgress.select('))
         self.assertLess(frame.index('turnProgress.select('), frame.index('readManoeuvre(turn)'))
         self.assertIn('turnProgress.reset();', body(publisher, 'private void resetCardSources('))
+        self.assertIn('liveRouteSeparation(frame)', frame)
+        self.assertIn('turnProgress.fixedRowDuringGap()', frame)
+        card = body(publisher, 'private String routeCard(')
+        self.assertIn('onRoute ? anchor : null', card)
+        self.assertIn('onRoute ? lane : null', card)
         jar = os.environ.get('JSON_JAR', '')
         if not Path(jar).is_file():
             raise unittest.SkipTest('Set JSON_JAR to the org.json dependency')

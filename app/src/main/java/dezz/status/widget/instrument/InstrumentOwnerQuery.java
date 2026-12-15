@@ -26,27 +26,37 @@ final class InstrumentOwnerQuery {
         InstrumentPanelCloseCoordinator.Owner owner = complete
                 ? InstrumentDisplayOwner.ownerAfterClose(result.output, display, packageName, true)
                 : InstrumentPanelCloseCoordinator.Owner.UNKNOWN;
-        String description = "owner=" + owner + " exit=" + result.exitCode
+        String transport = "exit=" + result.exitCode
                 + " began=" + result.began + " truncated=" + result.truncated
                 + " transport_ok=" + (error == null)
-                + " age_ms=" + age + " "
+                + " age_ms=" + age;
+        String description = "owner=" + owner + " " + transport + " "
                 + InstrumentDisplayOwner.describeClose(result.output, display, packageName, complete);
-        boolean own = complete && InstrumentDisplayOwner.owns(result.output.trim(), display, packageName);
+        InstrumentDisplayOwner.WakeOwner wake = complete
+                ? InstrumentDisplayOwner.forWake(result.output.trim(), display, packageName) : null;
         boolean vacant = owner == InstrumentPanelCloseCoordinator.Owner.FREE
                 && InstrumentDisplayOwner.regionVacant(result.output, display, packageName, 1920, 720);
-        return new Observation(owner, startedAt, description, own, vacant);
+        return new Observation(owner, startedAt, description, transport, wake, vacant);
     }
 
     static final class Observation {
         final InstrumentPanelCloseCoordinator.Owner owner;
         final long observedAt;
-        final String description;
-        final boolean panelOwnsDisplay, panelRegionVacant;
+        final String description, wakeDescription;
+        final boolean panelOwnsDisplay, lowerOemTasks, panelRegionVacant;
         Observation(InstrumentPanelCloseCoordinator.Owner owner, long observedAt, String description,
-                    boolean panelOwnsDisplay, boolean panelRegionVacant) {
+                    String transport, InstrumentDisplayOwner.WakeOwner wake, boolean panelRegionVacant) {
             this.panelRegionVacant = panelRegionVacant;
-            this.panelOwnsDisplay = panelOwnsDisplay;
+            panelOwnsDisplay = wake != null && wake.strict;
+            lowerOemTasks = wake != null && wake.lowerOemTasks;
+            wakeDescription = transport + " " + (wake == null
+                    ? "wake_owner=stale_or_incomplete" : wake.description);
             this.owner = owner; this.observedAt = observedAt; this.description = description;
+        }
+
+        boolean mayRefresh(InstrumentPanelLaunchCoordinator.WindowState window, int display) {
+            return window.readyFor(display) && (panelOwnsDisplay || (lowerOemTasks
+                    && display == 2 && window.width == 1920 && window.height == 720));
         }
     }
 }

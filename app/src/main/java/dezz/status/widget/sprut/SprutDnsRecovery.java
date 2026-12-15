@@ -22,7 +22,8 @@ final class SprutDnsRecovery {
         final boolean known;
         final Object network;
         final boolean ready;
-        private final boolean ethernet;
+        final boolean ethernet;
+        final SprutCloudTransport.Endpoint endpoint;
         // Only equality is used. Never serialize a network identity or DNS address.
         private final Set<InetAddress> servers;
 
@@ -32,6 +33,12 @@ final class SprutDnsRecovery {
 
         Route(boolean known, Object network, boolean ready, boolean ethernet,
               List<InetAddress> servers) {
+            this(known, network, ready, ethernet, servers, null);
+        }
+
+        Route(boolean known, Object network, boolean ready, boolean ethernet,
+              List<InetAddress> servers, SprutCloudTransport.Endpoint endpoint) {
+            this.endpoint = endpoint;
             this.known = known;
             this.network = network;
             this.ready = ready;
@@ -123,7 +130,9 @@ final class SprutDnsRecovery {
     synchronized Route failedRoute() { return failedRoute; }
     synchronized boolean resolving() { return active != null && !retired; }
 
-    private Route sample() {
+    synchronized Route activeOrigin() { return active == null ? null : active.origin; }
+
+    Route sample() {
         try {
             Route value = route.get();
             if (value != null) return value;

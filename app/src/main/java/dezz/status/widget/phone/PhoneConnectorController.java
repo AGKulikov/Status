@@ -215,6 +215,7 @@ public final class PhoneConnectorController {
     /** Explicit, user-confirmed foreground LE enrollment owner; never overlaps normal ANCS. */
     @Nullable private volatile AndroidIphoneLeEnrollmentV2 leEnrollmentV2;
     private volatile boolean leEnrollmentActive;
+    @Nullable private volatile Object enrollmentRequest;
     private volatile boolean enrollmentHfpActive;
     @NonNull private volatile String enrollmentClassicAddress = "";
     private boolean nonRetryableEnrollmentRequired;
@@ -516,25 +517,31 @@ public final class PhoneConnectorController {
     }
 
     /** Starts the only permitted first-time LE identity enrollment: explicit, foreground, HFP-bound. */
-    public boolean beginSecureLeEnrollment(@NonNull LeEnrollmentListener callback) {
-        Objects.requireNonNull(callback, "callback");
+    public boolean beginSecureLeEnrollment(@NonNull Object request, @NonNull String selected,
+                                           @NonNull LeEnrollmentListener callback) {
         synchronized (lifecycleLock) {
-            if (!running || config == null || config.deviceAddress.isEmpty()
-                    || worker == null || leEnrollmentV2 != null || leEnrollmentActive) {
-                return false;
-            }
+            if (!running || config == null || selected.isEmpty() || worker == null
+                    || !selected.equalsIgnoreCase(config.deviceAddress)
+                    || enrollmentRequest != null || leEnrollmentV2 != null || leEnrollmentActive) return false;
             long token = generation;
-            worker.post(() -> runIfCurrent(token,
-                    () -> beginSecureLeEnrollmentOnWorker(token, callback)));
-            return true;
+            enrollmentRequest = request;
+            if (worker.post(() -> runIfCurrent(token, () ->
+                    beginSecureLeEnrollmentOnWorker(token, request, selected, callback)))) return true;
+            enrollmentRequest = null;
+            return false;
         }
     }
 
     private void beginSecureLeEnrollmentOnWorker(
-            long token, @NonNull LeEnrollmentListener callback) {
+            long token, @NonNull Object request, @NonNull String selectedClassic,
+            @NonNull LeEnrollmentListener callback) {
+        if (request != enrollmentRequest) return;
         Config current = config;
         if (current == null || selectedDevice == null || !hfpConnected
-                || !current.deviceAddress.equalsIgnoreCase(selectedAddress)) {
+                || !selectedClassic.equalsIgnoreCase(current.deviceAddress)
+                || !selectedClassic.equalsIgnoreCase(selectedAddress)
+                || !selectedClassic.equalsIgnoreCase(prefs.phoneDeviceAddress.get())) {
+            enrollmentRequest = null;
             mainHandler.post(() -> callback.onState(new AndroidIphoneLeEnrollmentV2.Snapshot(
                     0L, AndroidIphoneLeEnrollmentV2.Phase.FAILED,
                     AndroidIphoneLeEnrollmentV2.ErrorKind.PREREQUISITE, "",
@@ -557,6 +564,7 @@ public final class PhoneConnectorController {
                 throw new IllegalStateException("Android identity was not durable");
             }
         } catch (RuntimeException unavailable) {
+            enrollmentRequest = null;
             leEnrollmentActive = false;
             enrollmentHfpActive = false;
             mainHandler.post(() -> callback.onState(new AndroidIphoneLeEnrollmentV2.Snapshot(
@@ -565,51 +573,56 @@ public final class PhoneConnectorController {
                     "Android installation identity is unavailable")));
             return;
         }
-        String selectedClassic = current.deviceAddress;
-        mainHandler.post(() -> {
-            if (!isCurrent(token) || !leEnrollmentActive) return;
-            AndroidIphoneLeEnrollmentV2 enrollment = new AndroidIphoneLeEnrollmentV2(
-                    context, prefs,
-                    address -> enrollmentHfpActive
-                            && address != null
-                            && address.equalsIgnoreCase(enrollmentClassicAddress),
-                    snapshot -> {
-                        callback.onState(snapshot);
-                        PhoneConnectionJournal.append("le-enrollment",
-                                "phase=" + snapshot.phase + ", error=" + snapshot.error
-                                        + ", detail="
-                                        + redactedDiagnostic(snapshot.detail));
-                        if (snapshot.terminal()) {
-                            finishSecureLeEnrollment(token, snapshot);
+        AndroidIphoneLeEnrollmentV2 enrollment = new AndroidIphoneLeEnrollmentV2(
+                context, prefs,
+                address -> request == enrollmentRequest && enrollmentHfpActive
+                        && selectedClassic.equalsIgnoreCase(address)
+                        && selectedClassic.equalsIgnoreCase(enrollmentClassicAddress)
+                        && selectedClassic.equalsIgnoreCase(prefs.phoneDeviceAddress.get()),
+                snapshot -> {
+                    PhoneConnectionJournal.append("le-enrollment",
+                            "phase=" + snapshot.phase + ", error=" + snapshot.error
+                                    + ", detail=" + redactedDiagnostic(snapshot.detail));
+                    mainHandler.post(() -> {
+                        if (request == enrollmentRequest && isCurrent(token)) {
+                            callback.onState(snapshot);
+                            if (snapshot.terminal()) finishSecureLeEnrollment(token, request, snapshot);
                         }
                     });
-            leEnrollmentV2 = enrollment;
-            enrollment.start(selectedClassic, androidId);
-        });
+                });
+        leEnrollmentV2 = enrollment;
+        enrollment.start(selectedClassic, androidId);
     }
 
-    public boolean confirmSecureLeEnrollmentSas(boolean matches) {
-        AndroidIphoneLeEnrollmentV2 enrollment = leEnrollmentV2;
-        if (enrollment == null) return false;
-        enrollment.confirmMatchingSas(matches);
-        return true;
+    public boolean confirmSecureLeEnrollmentSas(Object request, long dialogGeneration, String address,
+                                                boolean matches, boolean replace) {
+        synchronized (lifecycleLock) {
+            AndroidIphoneLeEnrollmentV2 enrollment = leEnrollmentV2;
+            if (enrollment == null || request != enrollmentRequest
+                    || !enrollmentClassicAddress.equalsIgnoreCase(address)) return false;
+            enrollment.confirmMatchingSas(dialogGeneration, address, matches, replace);
+            return true;
+        }
     }
 
-    public void cancelSecureLeEnrollment() {
-        AndroidIphoneLeEnrollmentV2 enrollment = leEnrollmentV2;
-        if (enrollment != null) enrollment.close();
+    public void cancelSecureLeEnrollment(@NonNull Object request) {
+        synchronized (lifecycleLock) {
+            if (request != enrollmentRequest) return;
+            enrollmentHfpActive = false;
+            if (leEnrollmentV2 != null) leEnrollmentV2.close();
+            else enrollmentRequest = null;
+        }
     }
 
     private void finishSecureLeEnrollment(
-            long token, @NonNull AndroidIphoneLeEnrollmentV2.Snapshot snapshot) {
-        AndroidIphoneLeEnrollmentV2 enrollment = leEnrollmentV2;
-        leEnrollmentV2 = null;
-        if (enrollment != null && snapshot.phase != AndroidIphoneLeEnrollmentV2.Phase.SUCCEEDED) {
-            enrollment.close();
-        }
+            long token, @NonNull Object request,
+            @NonNull AndroidIphoneLeEnrollmentV2.Snapshot snapshot) {
         Handler currentWorker = worker;
         if (currentWorker == null) return;
         currentWorker.post(() -> runIfCurrent(token, () -> {
+            if (request != enrollmentRequest) return;
+            enrollmentRequest = null;
+            leEnrollmentV2 = null;
             leEnrollmentActive = false;
             enrollmentHfpActive = false;
             enrollmentClassicAddress = "";
@@ -624,6 +637,12 @@ public final class PhoneConnectorController {
                 }
             } else {
                 ancsStatus = "explicit_le_enrollment_failed";
+                // The old binding and any unfinished authenticated WAL remain recoverable.
+                if (hasExactEnrollmentRecord(selectedAddress) && worker != null) {
+                    worker.postDelayed(() -> runIfCurrent(token, () -> {
+                        if (!leEnrollmentActive && enrollmentRequest == null) ensureGatt(token);
+                    }), 500L);
+                }
             }
             publishSnapshot(token);
         }));
@@ -631,10 +650,7 @@ public final class PhoneConnectorController {
 
     /** Removes only Natro's encrypted enrollment record; the system Classic pairing is untouched. */
     public boolean forgetSecureLeEnrollment() {
-        if (leEnrollmentV2 != null || leEnrollmentActive) {
-            cancelSecureLeEnrollment();
-            return false;
-        }
+        if (enrollmentRequest != null || leEnrollmentV2 != null || leEnrollmentActive) return false;
         boolean cleared = prefs.clearPhoneBleV2EnrollmentRecord();
         if (!cleared) return false;
         nonRetryableEnrollmentRequired = true;
@@ -688,6 +704,7 @@ public final class PhoneConnectorController {
         workerThread = null;
         bluetoothReceiver = null;
         ancsRuntimeV2 = null;
+        enrollmentRequest = null;
         leEnrollmentV2 = null;
         leEnrollmentActive = false;
         enrollmentHfpActive = false;
@@ -3669,7 +3686,7 @@ public final class PhoneConnectorController {
             case SUBSCRIBING:
                 return "CONTROL / telemetry / ANCS / C5 подписки";
             case WAIT_HELPER_PUBLICATION:
-                return "ANCS обнаружен, ожидается подтверждение Helper без закрытия GATT";
+                return "Ждём подтверждения Helper. Повторим проверку на том же соединении";
             case NOTIFICATIONS_ONLY:
                 return "ANCS подписан на проверенном соединении, Helper недоступен";
             case READY:

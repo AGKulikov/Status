@@ -49,12 +49,12 @@ final class LaneGuidanceAppearance {
         configureFactory(factory, "laneColor", 1);
     }
 
-    void configureTurnFactory(Object factory, int centerLegLengths) throws Exception {
+    void configureTurnFactory(Object factory, float centerLegLengths) throws Exception {
         // Both maneuver factories use textColor for distance, road, arrow or lane glyphs.
         configureFactory(factory, "textColor", centerLegLengths);
     }
 
-    private void configureFactory(Object factory, String foregroundField, int centerLegLengths) throws Exception {
+    private void configureFactory(Object factory, String foregroundField, float centerLegLengths) throws Exception {
         setDayNight(factory, "backgroundColor", cardColor);
         setDayNight(factory, foregroundField, signsColor);
         if (cornerRadius < 0 && centerLegLengths == 1) return;

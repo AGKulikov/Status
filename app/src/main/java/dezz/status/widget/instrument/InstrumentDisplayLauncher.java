@@ -40,6 +40,7 @@ public final class InstrumentDisplayLauncher {
     private static InstrumentPanelLaunchCoordinator coordinator;
     private static InstrumentPanelCloseCoordinator closing;
     private static volatile long panelEpoch;
+    private static volatile long kx11WindowEpoch;
     private static DisplayManager watchedDisplays;
     private static int watchedDisplayId = -1;
     private static String watchedDisplayIdentity;
@@ -222,6 +223,8 @@ public final class InstrumentDisplayLauncher {
 
     static void windowChanged() {
         onMain(() -> {
+            InstrumentPanelLaunchCoordinator.WindowState window = InstrumentPanelActivity.windowState();
+            if (!window.readyFor(2) || window.width != 1920 || window.height != 720) kx11WindowEpoch++;
             if (coordinator != null) coordinator.windowChanged();
             InstrumentOemController.panelWindowChanged();
         });
@@ -240,6 +243,7 @@ public final class InstrumentDisplayLauncher {
             return;
         }
         long epoch = panelEpoch;
+        long windowEpoch = kx11WindowEpoch;
         boolean missing = !InstrumentPanelActivity.windowState().readyFor(display);
         BooleanSupplier valid = () -> current.getAsBoolean() && epoch == panelEpoch
                 && (!missing || navigationPriority.getAsBoolean());
@@ -256,18 +260,25 @@ public final class InstrumentDisplayLauncher {
                 if (!valid.getAsBoolean()) { done.accept(false); return; }
                 InstrumentOwnerQuery.Observation result = query.finish(output, error,
                         SystemClock.elapsedRealtime(), display, app.getPackageName());
-                boolean permitted = missing ? result.panelRegionVacant : result.panelOwnsDisplay;
+                boolean permitted = missing ? result.panelRegionVacant
+                        : result.mayRefresh(InstrumentPanelActivity.windowState(), display);
+                trace("wake owner_check missing=" + missing + " permitted=" + permitted
+                        + " vacant=" + result.panelRegionVacant + " " + result.wakeDescription);
                 if (!permitted || !canRefresh(app, display, missing)) {
-                    trace("wake skipped own=" + result.panelOwnsDisplay + " vacant="
-                            + result.panelRegionVacant + " " + result.description);
+                    trace("wake skipped reason=" + (permitted ? "window_changed" : "owner_gate"));
                     done.accept(false);
                     return;
                 }
                 execute(() -> {
                     BooleanSupplier allowed = () -> valid.getAsBoolean()
+                            && (!result.lowerOemTasks || windowEpoch == kx11WindowEpoch)
                             && SystemClock.elapsedRealtime() - result.observedAt <= InstrumentOwnerQuery.MAX_AGE_MS
                             && autoEnabled(app, display) && usableDisplay(app, display);
-                    if (!allowed.getAsBoolean()) { MAIN.post(() -> done.accept(false)); return; }
+                    if (!allowed.getAsBoolean()) {
+                        trace("wake skipped reason=owner_expired_or_window_changed");
+                        MAIN.post(() -> done.accept(false));
+                        return;
+                    }
                     Integer before = readDimMode(app);
                     if (!Integer.valueOf(DIM_NAVIGATION_MODE).equals(before) || callActive(app)
                             || !allowed.getAsBoolean()) {
@@ -275,15 +286,17 @@ public final class InstrumentDisplayLauncher {
                         MAIN.post(() -> done.accept(false));
                         return;
                     }
-                    // Re-submit the same layout opcode followed by the existing presentation
-                    // command. A healthy activity retains its window, token and renderer.
-                    boolean accepted = switchDimMode(app, DIM_NAVIGATION_MODE);
+                    // When OEM stacks share a full display container, only refresh the existing
+                    // presentation. Do not submit a layout change, start a task or touch AppOps.
+                    boolean accepted = !result.lowerOemTasks && switchDimMode(app, DIM_NAVIGATION_MODE);
                     SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
                     Integer mode = readDimMode(app);
                     boolean sent = Integer.valueOf(DIM_NAVIGATION_MODE).equals(mode)
                             && !callActive(app) && allowed.getAsBoolean() && sendDimPresentation(app, true);
-                    trace("wake own=" + result.panelOwnsDisplay + " vacant=" + result.panelRegionVacant
-                            + " before=" + before + " accepted=" + accepted
+                    trace("wake own=" + result.panelOwnsDisplay + " lower_oem_tasks=" + result.lowerOemTasks
+                            + " layout_requested=" + !result.lowerOemTasks + " vacant=" + result.panelRegionVacant
+                            + " before=" + before + " layout_result="
+                            + (result.lowerOemTasks ? "not_requested" : Boolean.toString(accepted))
                             + " readback=" + mode + " sent=" + sent + " physical_effect=unobserved");
                     if (sent && missing) SystemClock.sleep(DIM_WAKE_TO_TASK_RESET_MS);
                     MAIN.post(() -> {

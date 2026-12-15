@@ -404,6 +404,8 @@ class TestPrimaryTurnPlacemark(unittest.TestCase):
               class FactoryTurnRenderer {
                 int renders;Bitmap last;
                 void reset(){}
+                java.util.List<MapOverlayPlacementCoordinator.Footprint> prepareIntermediate(
+                  MapOverlayPlacementCoordinator c, int variant) {return java.util.Collections.emptyList();}
                 java.util.List<MapOverlayPlacementCoordinator.Footprint> prepareOuter(MapOverlayPlacementCoordinator c){
                   return java.util.Collections.emptyList();
                 }

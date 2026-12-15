@@ -216,12 +216,19 @@ final class PrimaryTurnPlacemark {
             }
         }
         if (plan.needsAlternative()) plan.consider(candidates);
+        List<MapOverlayPlacementCoordinator.Footprint> outer = null;
         for (int variant = 1; variant <= 3 && plan.needsAlternative(); variant++) {
             // The fourth length is lazy. Do not create a texture to improve a margin
             // or if even the shortest leg clips the viewport in every direction.
             if (variant == 3 && !plan.needsOuterLeg()) break;
-            plan.consider(variant == priorVariant ? prior : alternateLegs(coordinator, variant));
+            List<MapOverlayPlacementCoordinator.Footprint> measured =
+                    variant == priorVariant ? prior : alternateLegs(coordinator, variant);
+            if (variant == 3) outer = measured;
+            plan.consider(measured);
         }
+        int intermediate = plan.intermediateVariant(candidates, outer);
+        if (intermediate > 0)
+            plan.consider(intermediate == priorVariant ? prior : alternateLegs(coordinator, intermediate));
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
@@ -234,6 +241,7 @@ final class PrimaryTurnPlacemark {
                 case 1: return factory.prepareExtended(coordinator);
                 case 2: return factory.prepareFar(coordinator);
                 case 3: return factory.prepareOuter(coordinator);
+                case 4: case 5: case 6: return factory.prepareIntermediate(coordinator, variant);
                 default: return java.util.Collections.emptyList();
             }
         } catch (Exception | LinkageError unsupported) {
@@ -344,13 +352,19 @@ final class PrimaryTurnPlacemark {
         // A visible image can bridge a new distance, caption or lane layout. Never extend its
         // lifetime using different pixels. Both bodies must fit in this map's complete pass.
         if (sameSource(displayed, sample) && displayed.texture == texture) displayed = sample;
+        boolean conflict = false;
         if (displayed != null) {
             if (!sameSource(displayed, sample)) withdrawDisplayed(collection, coordinator, "source_changed");
             else if (!isCurrent(displayed, sample.routeEpoch, true,
                     SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS))
                 withdrawDisplayed(collection, coordinator, "image_expired");
-            else if (!reserveIfClear(coordinator, displayed, displayedReservation, displayedFootprint))
-                withdrawDisplayed(collection, coordinator, "image_conflict");
+            else if (!reserveIfClear(coordinator, displayed, displayedReservation, displayedFootprint)) {
+                // If the GPU already completed the move, validate and reveal it before
+                // removing the old pin in this same pass. Never wait on a conflicting pin.
+                conflict = nativeFactory && loadingReady && loadingSample != null
+                        && ((FactoryTurnArtwork) texture.provider).meters >= MIN_ENTRY_METERS;
+                if (!conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
+            }
         }
         // A refresh inside 20 m requires continuity. If the preceding image just lost its
         // slot or expired, even a completed callback would now constitute a late first entry.
@@ -373,10 +387,16 @@ final class PrimaryTurnPlacemark {
             if (!compatible || redirected || !reserveIfClear(coordinator, loadingSample,
                     loadingReservation, loadingFootprint)) {
                 clearLoading(collection, coordinator);
+                if (conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
             } else if (loadingReady) {
                 // GPU completion only marks readiness. Publication is admitted here, after
                 // the renderer has rebuilt fixed obstacles and revalidated the actual body.
-                invoke(loading, "setVisible", new Class<?>[]{boolean.class}, true);
+                try {
+                    invoke(loading, "setVisible", new Class<?>[]{boolean.class}, true);
+                } catch (Exception | LinkageError failed) {
+                    if (conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
+                    throw failed;
+                }
                 lastUploadMs = SystemClock.elapsedRealtime() - uploadStarted;
                 clearDisplayed(collection, coordinator);
                 placemark = loading;

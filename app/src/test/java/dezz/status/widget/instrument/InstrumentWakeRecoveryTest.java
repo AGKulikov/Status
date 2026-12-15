@@ -271,4 +271,36 @@ public final class InstrumentWakeRecoveryTest {
             assertEquals(3,s.count());
         }
     }
+
+    @Test public void twoEarlyConflictsLeaveOneCheckForDelayedDimFeedback() {
+        Stand s = new Stand();
+        s.accept = false;
+        s.wake.ignition(DRIVE);
+        s.advance(44_000);
+        assertEquals(2, s.count());
+        s.accept = true;
+        s.wake.vendor(null, true, true);
+        s.advance(1_000);
+        assertEquals(3, s.count());
+        s.wake.vendor(null, true, true);
+        s.advance(120_000);
+        assertEquals(3, s.count());
+    }
+
+    @Test public void delayedCheckStillRequiresPriorityAndTheSameIgnitionCycle() {
+        for (int kind = 0; kind < 4; kind++) {
+            Stand s = new Stand();
+            s.accept = false;
+            s.wake.ignition(DRIVE);
+            s.advance(15_000);
+            assertEquals(2, s.count());
+            if (kind == 0) s.wake.vendor(null, false, true);
+            if (kind == 1) s.wake.ignition(OFF);
+            if (kind == 2) s.wake.watch(-1);
+            s.advance(44_999);
+            assertEquals(2, s.count());
+            s.advance(30_000);
+            assertEquals(kind == 3 ? 3 : 2, s.count());
+        }
+    }
 }

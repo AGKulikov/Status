@@ -169,6 +169,27 @@ public class FactoryTurnRendererProbe {
                             assertTrue(fallback.width + fallback.height > longest.width + longest.height);
                             assertEquals(fallback.width, fourth.getWidth());
                             assertEquals(fallback.height, fourth.getHeight());
+                            var standard = List.of(shape, longer, longest, fallback);
+                            for (int i = 0; i < 3; i++) {
+                                int index = 4 + i;
+                                var middle = renderer.prepareIntermediate(coordinator, index);
+                                assertSame(middle, renderer.prepareIntermediate(coordinator, index));
+                                var part = middle.get(shapes.indexOf(shape));
+                                assertEquals(index, part.variant);
+                                assertEquals(shape.legName, part.legName);
+                                assertEquals(shape.anchorX, part.anchorX, 0f);
+                                assertEquals(shape.anchorY, part.anchorY, 0f);
+                                assertEquals(shape.collisionBody.width(), part.collisionBody.width(), 1f);
+                                assertEquals(shape.collisionBody.height(), part.collisionBody.height(), 1f);
+                                var low = standard.get(i);
+                                var high = standard.get(i + 1);
+                                assertEquals((low.width + high.width) / 2f, part.width, 1f);
+                                assertEquals((low.height + high.height) / 2f, part.height, 1f);
+                                Bitmap extra = renderer.render(part);
+                                assertEquals(part.width, extra.getWidth());
+                                assertEquals(part.height, extra.getHeight());
+                                extra.recycle();
+                            }
                         } else {
                             assertTrue(image.sameAs(fourth));
                         }

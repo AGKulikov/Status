@@ -608,4 +608,37 @@ public final class AndroidCentralTransportV2SourceTest {
         }
         return count;
     }
+
+    @Test public void exactEnrollmentRecoveryUpdatesBothInMemorySlotsOnlyAfterCommit() throws Exception {
+        String read = between(source(), "private void handleCharacteristicRead(",
+                "private void handleDescriptorWrite(");
+        assertFalse(read.contains("preferences.phoneBleV2PendingEnrollmentRecord()"));
+        assertFalse(read.contains("preferences.clearPhoneBleV2PendingEnrollmentRecord()"));
+        int verified = read.indexOf("transition.state.phase != AndroidCentralRoute.Phase.SUBSCRIBING_ROUTE_CONTROL");
+        assertTrue(verified > 0 && verified < read.indexOf("preferences.promoteExactPhoneEnrollment("));
+        assertTrue(read.contains("preferences.revertPhoneBleV2EnrollmentCommit("));
+        String install = "installEnrollmentRecords(new EnrollmentRecords(null, enrollmentRecord, \"\"))";
+        assertEquals(2, count(read, install));
+        assertTrue(read.indexOf(install) > read.indexOf("preferences.promoteExactPhoneEnrollment("));
+        assertTrue(read.lastIndexOf(install) > read.indexOf("preferences.revertPhoneBleV2EnrollmentCommit("));
+        assertTrue(read.contains("pendingEnrollmentRecord.encode(), activeEnrollmentRecord.encode()"));
+    }
+
+    @Test public void onlyAnExactRoutineHelloWriteRefusalGetsPublicationBackoff() throws Exception {
+        String source = source();
+        String write = between(source, "private void handleCharacteristicWrite(",
+                "private void handleCharacteristicChanged(");
+        int status = write.indexOf("status == BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED");
+        assertTrue(status > write.indexOf("routineStage == RoutineStage.HELLO_WRITE"));
+        assertTrue(status < write.indexOf("routineStage == RoutineStage.CONFIRM_WRITE"));
+        assertTrue(write.contains("deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_REJECTED)"));
+        String check = between(source, "private boolean currentRoutineCallback(",
+                "private void handleCharacteristicRead(");
+        assertTrue(check.contains("receivedSlot == pendingGatt"));
+        assertTrue(check.contains("owner.gatt == callbackGatt"));
+        assertTrue(check.contains("routineCharacteristic == characteristic"));
+        assertTrue(check.contains("routineRouteToken.equals(state.expected)"));
+        assertTrue(source.contains("HelperServiceInventory.uniqueHelper(owner.gatt)"));
+        assertTrue(source.contains("helpers.count > 1"));
+    }
 }

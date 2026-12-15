@@ -89,6 +89,7 @@ public final class SprutHubController {
     private final Listener listener;
     private final String clientId;
     private final SprutNetworkDiagnostics networkDiagnostics;
+    @Nullable private volatile SprutCloudTransport.Policy cloudPolicy;
     @Nullable private SprutDefaultNetworkObserver networkObserver;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             runnable -> {
@@ -116,6 +117,7 @@ public final class SprutHubController {
     private static final int DNS_ROUTE_RECHECKS = 24;
     private int dnsRouteRechecks;
     private boolean canAdvanceDnsCheck;
+    private long dnsLookupStarted;
     private static final long DNS_HINT_DELAY_MS = 150L;
     @Nullable private ScheduledFuture<?> failedRouteWatch;
     private final Object catalogLock = new Object();
@@ -230,6 +232,7 @@ public final class SprutHubController {
             stopped = false;
             closeNetworkObserverLocked();
             generation++;
+            cloudPolicy = null;
             startupTrace.configured(generation, SystemClock.elapsedRealtime());
             closeClientLocked();
             releaseLocks();
@@ -449,11 +452,22 @@ public final class SprutHubController {
         final SprutDnsRecovery dns = new SprutDnsRecovery(this::readRecoveryRoute,
                 () -> watchLookup(owner[0], expectedGeneration));
         try {
-            next = new SprutHubRpcClient(prefs.sprutWebSocketUrl.get(), clientId,
+            String url = SprutHubRpcClient.normalizeUrl(prefs.sprutWebSocketUrl.get());
+            boolean official = url.startsWith("wss://") && SprutHubRpcClient.envelopeModeForUrl(url)
+                    == SprutHubRpcClient.EnvelopeMode.OFFICIAL_CLOUD;
+            if (!official) cloudPolicy = null;
+            else if (cloudPolicy == null) cloudPolicy = new SprutCloudTransport.Policy();
+            okhttp3.Dns resolver = official ? new SprutCloudTransport(dns, okhttp3.Dns.SYSTEM,
+                    detail -> DiagnosticJournal.info("spruthub.recovery",
+                            "connection_id=" + connectionId + ", " + detail)) : okhttp3.Dns.SYSTEM;
+            next = new SprutHubRpcClient(url, clientId,
                     new SprutHubRpcClient.Listener() {
                         @Override public void onOpen() {
                             SprutHubRpcClient source = owner[0];
-                            if (!isCurrent(source, expectedGeneration)) return;
+                            synchronized (lock) {
+                                if (!isCurrent(source, expectedGeneration)) return;
+                                if (cloudPolicy != null && source.usesEthernet()) cloudPolicy.clear();
+                            }
                             authenticateAndSync(source, expectedGeneration, attemptStarted, connectionId);
                         }
 
@@ -466,6 +480,8 @@ public final class SprutHubController {
                             SprutHubRpcClient source = owner[0];
                             synchronized (lock) {
                                 if (!isCurrent(source, expectedGeneration)) return;
+                                if (cloudPolicy != null) cloudPolicy.failed(dns.failedRoute(),
+                                        source.usedAlternateNetwork(), SystemClock.elapsedRealtime());
                                 sessionSynced = false;
                                 lastSynced = false;
                                 // Invalidate the snapshot epoch before any in-flight combination
@@ -482,7 +498,7 @@ public final class SprutHubController {
                             SystemClock::elapsedRealtime, DiagnosticJournal::recordingState,
                             networkDiagnostics::sample,
                             detail -> DiagnosticJournal.info("spruthub.session", detail)),
-                    dns, okhttp3.Dns.SYSTEM);
+                    dns, resolver);
         } catch (RuntimeException e) {
             updateState(State.ERROR, "invalid URL: " + safeMessage(e));
             scheduleReconnect(expectedGeneration);
@@ -562,6 +578,7 @@ public final class SprutHubController {
             synchronized (lock) { attempt.fail(closed, "scheduler_closed"); }
             return attempt.result;
         }
+        if (current.hasBoundNetwork()) watchAuthNetwork(current, attempt);
         // Legacy login remains an alternative only to the initial account.auth probe.
         authCall(current, attempt, SprutProtocolAdapter.buildAuthParams(), "auth_probe", true)
                 .<CompletableFuture<String>>handle((first, failure) -> {
@@ -724,6 +741,24 @@ public final class SprutHubController {
                 })
                 .thenCompose(reply -> answerPasswordQuestion(current, reply, dialogue, attempt,
                         email, password));
+    }
+
+    /** A vanished bound network cannot carry the next authentication reply.
+     * Poll only during the finite authentication dialogue, on the controller worker.
+     * A change of default or missing validation alone never closes a living socket. */
+    private void watchAuthNetwork(SprutHubRpcClient current, SprutAuthAttempt attempt) {
+        SprutCloudTransport.LossCheck loss = new SprutCloudTransport.LossCheck();
+        try {
+            ScheduledFuture<?> watch = scheduler.scheduleWithFixedDelay(() -> {
+                if (!authenticationCurrent(current, attempt)) return;
+                if (!loss.confirmed(current.boundNetworkGone())) return;
+                synchronized (lock) {
+                    if (authenticationCurrent(current, attempt))
+                        attempt.fail(new IOException("Sprut authentication network lost"), "network_lost");
+                }
+            }, 1_500L, 1_500L, TimeUnit.MILLISECONDS);
+            attempt.result.whenComplete((value, error) -> watch.cancel(false));
+        } catch (RejectedExecutionException ignored) { /* The independent deadline remains active. */ }
     }
 
     private boolean authenticationCurrent(SprutHubRpcClient current, SprutAuthAttempt attempt) {
@@ -1307,7 +1342,11 @@ public final class SprutHubController {
                 try {
                     failedRouteWatch = recoveryScheduler.scheduleWithFixedDelay(() -> {
                         SprutDnsRecovery.Route latest = readRecoveryRoute();
-                        if (latest.improvesOn(failed)) advanceReconnect(expectedGeneration, ticket, latest);
+                        // An alternate failure can send selection back to the original Ethernet.
+                        // That is a policy fallback, not a newly available network.
+                        if (latest.improvesOn(failed) && !(latest.ethernet && failed.endpoint != null
+                                && failed.endpoint.alternate()))
+                            advanceReconnect(expectedGeneration, ticket, latest);
                     }, 200L, 1_000L, TimeUnit.MILLISECONDS);
                 } catch (RejectedExecutionException ignored) { /* Original timer remains armed. */ }
             }
@@ -1395,12 +1434,13 @@ public final class SprutHubController {
                 try { links = manager.getLinkProperties(network); }
                 catch (RuntimeException unavailable) { /* Network identity remains useful. */ }
             }
-            return new SprutDnsRecovery.Route(true, network, capabilities != null
+            SprutDnsRecovery.Route system = new SprutDnsRecovery.Route(true, network, capabilities != null
                     && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                     && !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
                     capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
                     links == null ? null : links.getDnsServers());
+            return SprutCloudNetworks.select(manager, network, capabilities, links, system, cloudPolicy);
         } catch (RuntimeException unavailable) {
             return SprutDnsRecovery.Route.unknown();
         }
@@ -1432,6 +1472,7 @@ public final class SprutHubController {
     private void watchLookup(SprutHubRpcClient owner, long expectedGeneration) {
         synchronized (lock) {
             if (!isCurrent(owner, expectedGeneration) || owner.isOpen()) return;
+            dnsLookupStarted = SystemClock.elapsedRealtime();
             dnsRouteRechecks = DNS_ROUTE_RECHECKS;
             canAdvanceDnsCheck = true;
             scheduleNetworkRecoveryLocked(owner, expectedGeneration);
@@ -1485,6 +1526,8 @@ public final class SprutHubController {
                         networkRecoveryFuture = null;
                         return;
                     }
+                    if (cloudPolicy != null) cloudPolicy.inspectSlowDns(expectedClient.pendingDnsOrigin(),
+                            dnsLookupStarted, SystemClock.elapsedRealtime());
                 }
                 // Retain the pending slot during binder calls. Duplicate callbacks must not
                 // invalidate this sample or restart an already partially spent budget wait.
@@ -1541,6 +1584,7 @@ public final class SprutHubController {
                                     long expectedGeneration, @NonNull Throwable failure) {
         synchronized (lock) {
             if (!isCurrent(current, expectedGeneration)) return;
+            if (cloudPolicy != null && current.usedAlternateNetwork()) cloudPolicy.clear();
             sessionSynced = false;
             lastSynced = false;
             closeClientLocked();

@@ -52,6 +52,7 @@ final class AncsBluetoothErrorV2 {
                 case 2: return "ATT_READ_NOT_PERMITTED";
                 case 3: return "ATT_WRITE_NOT_PERMITTED";
                 case 5: return "ATT_INSUFFICIENT_AUTHENTICATION";
+                case 6: return "ATT_REQUEST_NOT_SUPPORTED";
                 case 8: return "ATT_INSUFFICIENT_AUTHORIZATION";
                 case 12: return "ATT_INSUFFICIENT_ENCRYPTION_KEY_SIZE";
                 case 14: return "ATT_UNLIKELY_ERROR";

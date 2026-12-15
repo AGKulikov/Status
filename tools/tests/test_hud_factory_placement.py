@@ -19,6 +19,8 @@ public final class HudFactoryPlacement {
     private static final class Renderer extends FactoryTurnRenderer {
         int extensions, outerMeasurements;
         boolean unavailable;
+        int intermediateMeasurements;
+        boolean oversized;
 
         List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
                 boolean lanes, boolean night, LaneGuidanceAppearance style, int scale,
@@ -43,12 +45,20 @@ public final class HudFactoryPlacement {
             return shapes(3);
         }
 
+        List<MapOverlayPlacementCoordinator.Footprint> prepareIntermediate(
+                MapOverlayPlacementCoordinator c, int variant) {
+            intermediateMeasurements++;
+            if (unavailable) throw new NoSuchMethodError("optional factory parameters");
+            return shapes(variant);
+        }
+
         private List<MapOverlayPlacementCoordinator.Footprint> shapes(int variant) {
             // Measured stock body 136 x 75, corner offset 16, centre height 16 + offset 6.
             List<MapOverlayPlacementCoordinator.Footprint> shapes = new ArrayList<>();
             for (String leg : MapOverlayPlacementCoordinator.placementLegNames()) {
-                int gap = leg.endsWith("_CENTER") ? 16 * (1 + variant) + 6 : 16;
-                TurnBalloonLayout l = new TurnBalloonLayout(136,75,gap,leg);
+                int gap = !leg.endsWith("_CENTER") ? 16
+                        : variant < 4 ? 16 * (1 + variant) + 6 : 30 + 16 * (variant - 4);
+                TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : 136,75,gap,leg);
                 shapes.add(new MapOverlayPlacementCoordinator.Footprint(leg,l.width,l.height,
                     l.anchorX(),l.anchorY(),new RectF(l.left,l.top,l.right,l.bottom),variant));
             }
@@ -75,7 +85,11 @@ public final class HudFactoryPlacement {
     }
 
     private void frame(long now) throws Exception {
-        sample = RecordingMap.nativeInput(sample,80,now);
+        frame(now,80);
+    }
+
+    private void frame(long now, int meters) throws Exception {
+        sample = RecordingMap.nativeInput(sample,meters,now);
         c.beginLayout();
         if (light) c.reserveFixed(MapOverlayPlacementCoordinator.OWNER_ROUTE_TRAFFIC_LIGHTS,
                 "pin",55.015,37,32,50,.5f,34f/36f);
@@ -310,7 +324,76 @@ public final class HudFactoryPlacement {
         check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
     }
 
+    private void testIntermediateSlot(int variant, boolean oversized) throws Exception {
+        // A 136 px body has 5 px to spare on both sides. Adjacent standard
+        // lengths are 8 px away and both conflict, despite a usable gap.
+        int gap=30 + 16*(variant-4), left=364+gap;
+        renderer.oversized=oversized;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+                new float[]{0,0,left-5,190,left+141,0,728,190});
+        frame(1000);
+        frame(1399);
+        check(map.pins.isEmpty());
+        frame(1400);
+        check(renderer.intermediateMeasurements>0);
+        if (oversized) {
+            check(map.pins.isEmpty());
+            return;
+        }
+        RecordingMap.Pin candidate=map.pin;
+        check(candidate!=null && !candidate.visible && candidate.image.bitmap.getWidth()==136+gap);
+        candidate.loaded.onTaskFinished();
+        frame(1600);
+        check(candidate.visible && p.replacesCard(sample,c));
+        check(candidate.point.x==55 && candidate.point.y==37 && candidate.style.scale==1f);
+        for (RectF body:RecordingMap.primaryBounds(c))
+            check(body.left+8==left && body.right-8==left+136);
+        c.setProtectedAreas(null,new float[]{0,0,728,190});
+        frame(1800);
+        check(!candidate.visible && map.pins.isEmpty());
+    }
+
+    private void testMovingEdge(boolean completed, boolean blocked) throws Exception {
+        // A panel expands to the right, with its left/top unchanged. Move
+        // before the collision, preserving the same turn and native scale.
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},new float[]{0,0,377,190});
+        frame(1000);
+        frame(1400);
+        RecordingMap.Pin first=map.pin;
+        first.loaded.onTaskFinished();
+        frame(1600);
+        check(first.visible && first.image.bitmap.getWidth()==158);
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},new float[]{0,0,381,190});
+        frame(1800,79);
+        RecordingMap.Pin next=map.pin;
+        check(first.visible && next!=first && !next.visible && next.image.bitmap.getWidth()==174);
+        if (completed) next.loaded.onTaskFinished();
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+            new float[]{0,0,blocked?405:387,190});
+        if (completed && !blocked) RecordingMap.Pin.expectedReplacement=next;
+        frame(2000,74);
+        RecordingMap.Pin.expectedReplacement=null;
+        check(!first.visible);
+        if (completed && !blocked) {
+            check(next.visible && p.replacesCard(sample,c));
+            check(!p.transitionState(sample).contains("image_conflict"));
+        } else {
+            check(!next.visible && !p.replacesCard(sample,c));
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("between")) {
+            for (int v=4;v<=6;v++) new HudFactoryPlacement().testIntermediateSlot(v,false);
+            new HudFactoryPlacement().testIntermediateSlot(5,true);
+            return;
+        }
+        if (args.length>0 && args[0].equals("edge")) {
+            new HudFactoryPlacement().testMovingEdge(true,false);
+            new HudFactoryPlacement().testMovingEdge(false,false);
+            new HudFactoryPlacement().testMovingEdge(true,true);
+            return;
+        }
         if (args.length>0 && args[0].equals("destination")) {
             new HudFactoryPlacement().testNarrowDestinationApproach();
             return;
@@ -346,6 +429,12 @@ class HudFactoryPlacementTest(unittest.TestCase):
 
     def test_hud_approach_near_destination(self):
         self.run_replay('destination')
+
+    def test_intermediate_factory_leg_requires_actual_native_bounds(self):
+        self.run_replay('between')
+
+    def test_ready_image_swaps_before_expanding_edge_covers_old_body(self):
+        self.run_replay('edge')
 
     def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()
