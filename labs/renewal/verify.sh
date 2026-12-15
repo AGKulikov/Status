@@ -7,7 +7,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 zipalign -c -p 4 "$apk"
 echo 'zipalign OK'
-apksigner verify --verbose --print-certs "$apk" > "$tmp/sign"
+# With minSdk 28 the default verifier only exercises v3. Verify both paths.
+apksigner verify --min-sdk-version 24 --verbose --print-certs "$apk" > "$tmp/sign"
 grep -E '^Verified using v[23] |^Number of signers|^Signer #1 certificate SHA-256 digest' "$tmp/sign"
 grep -E '^Verified using v2 .*: true$' "$tmp/sign" >/dev/null
 grep -E '^Verified using v3 .*: true$' "$tmp/sign" >/dev/null
