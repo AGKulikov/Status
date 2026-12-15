@@ -79,7 +79,7 @@ public final class InstrumentDisplayLauncher {
         owner = app;
         updateDisplayWatch(app);
         boolean powerCycle = reason.contains("QUICKBOOT_POWERON");
-        InstrumentOemController.get(app).watchPanel(watchedDisplayId, powerCycle);
+        InstrumentOemController.get(app).watchPanel(watchedDisplayId, powerCycle || "display-ready".equals(reason));
         if (coordinator == null) {
             coordinator = new InstrumentPanelLaunchCoordinator(new LaunchHost(app),
                     new InstrumentPanelLaunchCoordinator.Scheduler() {
@@ -101,7 +101,30 @@ public final class InstrumentDisplayLauncher {
             if (closing != null) closing.cancel();
             NavigationHudEndpointService.ensureClusterEndpointStarted(app);
         }
+        if (store.isEnabled() && (!automatic || store.isAutostart())
+                && (automatic || !coordinator.isPending() || coordinator.automaticPending())) {
+            boolean ready = InstrumentPanelActivity.windowState().readyFor(store.load().displayId);
+            if (!InstrumentOemController.get(app).admitLaunch(automatic, ready)) return;
+            if (!automatic && coordinator.automaticPending()) coordinator.cancel("manual_override");
+        }
         coordinator.request(automatic, reassertDim, reason);
+    }
+
+    static boolean launchPending() { return coordinator != null && coordinator.isPending(); }
+
+    static boolean interruptLaunch(String reason) {
+        boolean automatic = launchPending() && coordinator.automaticPending();
+        if (launchPending()) {
+            panelEpoch++;
+            coordinator.cancel(reason);
+        }
+        return automatic;
+    }
+
+    /** Wheel selection is a user decision. Relinquish the driver display until a new cycle
+     * or explicit Natro selection, even if the requested app also uses mode 3. */
+    public static void driverSelectedOtherApp() {
+        onMain(InstrumentOemController::driverSelectedOtherApp);
     }
 
     public static void close(@NonNull Context context) {
@@ -236,6 +259,25 @@ public final class InstrumentDisplayLauncher {
     static void refreshPresentation(Context app, int display, BooleanSupplier current,
                                     BooleanSupplier navigationPriority, Consumer<Boolean> done) {
         if (!current.getAsBoolean()) return;
+        if (!InstrumentPanelActivity.windowState().readyFor(display)) {
+            refreshAfterFrame(app, display, current, navigationPriority, done);
+            return;
+        }
+        long epoch = kx11WindowEpoch;
+        InstrumentPanelActivity.afterFreshFrame(display, () -> {
+            if (!current.getAsBoolean()) return;
+            if (epoch != kx11WindowEpoch || !canRefresh(app, display, false)) {
+                done.accept(false);
+                return;
+            }
+            trace("wake fresh_draw_before_owner=true physical_pixels=unobserved");
+            refreshAfterFrame(app, display, current, navigationPriority, done);
+        });
+    }
+
+    private static void refreshAfterFrame(Context app, int display, BooleanSupplier current,
+                                    BooleanSupplier navigationPriority, Consumer<Boolean> done) {
+        if (!current.getAsBoolean()) return;
         // A simultaneous normal launch owns the DIM lane until it finishes. The wake
         // coordinator's deadline invalidates this callback if launch or Binder hangs.
         if (coordinator != null && coordinator.isPending()) {
@@ -288,11 +330,13 @@ public final class InstrumentDisplayLauncher {
                     }
                     // When OEM stacks share a full display container, only refresh the existing
                     // presentation. Do not submit a layout change, start a task or touch AppOps.
+                    PresentationAttempt observation = new PresentationAttempt("wake", valid);
                     boolean accepted = !result.lowerOemTasks && switchDimMode(app, DIM_NAVIGATION_MODE);
                     SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
                     Integer mode = readDimMode(app);
                     boolean sent = Integer.valueOf(DIM_NAVIGATION_MODE).equals(mode)
                             && !callActive(app) && allowed.getAsBoolean() && sendDimPresentation(app, true);
+                    observation.result(sent);
                     trace("wake own=" + result.panelOwnsDisplay + " lower_oem_tasks=" + result.lowerOemTasks
                             + " layout_requested=" + !result.lowerOemTasks + " vacant=" + result.panelRegionVacant
                             + " before=" + before + " layout_result="
@@ -319,6 +363,21 @@ public final class InstrumentDisplayLauncher {
         } catch (RejectedExecutionException unavailable) {
             trace("wake skipped reason=owner_queue_busy");
             done.accept(false);
+        }
+    }
+
+    // Enqueue the boundary BEFORE calling the SDK. A synchronous reply on Binder can arrive
+    // before switchNaviMode returns. Never block MAIN waiting for registration or readback.
+    private static final class PresentationAttempt {
+        private long ticket; // read and written on MAIN
+        PresentationAttempt(String source, BooleanSupplier current) {
+            long at = SystemClock.uptimeMillis();
+            MAIN.post(() -> {
+                if (current.getAsBoolean()) ticket = InstrumentOemController.beginPresentation(at, source);
+            });
+        }
+        void result(boolean sent) {
+            MAIN.post(() -> InstrumentOemController.presentationSent(ticket, sent));
         }
     }
 
@@ -351,7 +410,7 @@ public final class InstrumentDisplayLauncher {
             }
             Integer before = readDimMode(app);
             boolean accepted = false;
-            if (Integer.valueOf(1).equals(before) && allowed.getAsBoolean()
+            if (Integer.valueOf(1).equals(before) && !callActive(app) && allowed.getAsBoolean()
                     && new InstrumentPanelStore(app).isEnabled())
                 accepted = switchDimMode(app, DIM_NAVIGATION_MODE);
             Integer after = readDimMode(app);
@@ -391,14 +450,22 @@ public final class InstrumentDisplayLauncher {
         @Override public void prepareDim(BooleanSupplier allowed, Consumer<Boolean> completion) {
             execute(() -> {
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
+                if (callActive(app) || !allowed.getAsBoolean()) {
+                    MAIN.post(() -> completion.accept(false));
+                    return;
+                }
+                PresentationAttempt observation = new PresentationAttempt("launch", allowed);
                 boolean switched = switchDimMode(app, DIM_NAVIGATION_MODE);
                 SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
-                boolean wakeSent = sendDimPresentation(app, true);
+                boolean wakeSent = !callActive(app) && allowed.getAsBoolean() && sendDimPresentation(app, true);
+                observation.result(wakeSent);
                 SystemClock.sleep(DIM_WAKE_TO_TASK_RESET_MS);
                 Integer actual = readDimMode(app);
                 trace("dim prepared accepted=" + switched + " readback=" + actual
                         + " wake_sent=" + wakeSent + " physical_effect=unobserved");
+                // Only layout readiness admits the window. A failed optional send remains
+                // unconfirmed and cannot suppress the independent DRIVE recovery.
                 boolean ready = InstrumentPanelLaunchCoordinator.dimPrepared(switched, actual);
                 MAIN.post(() -> completion.accept(ready));
             }, () -> completion.accept(false));
@@ -509,6 +576,7 @@ public final class InstrumentDisplayLauncher {
                 + (display == null ? "absent" : display.getState()));
         if (coordinator != null) coordinator.cancel("display-changed");
         panelEpoch++;
+        InstrumentOemController.displayInvalidated();
         if (usableDisplay(owner, displayId)) {
             // Power/hotplug can invalidate the real window while Java references survive.
             InstrumentPanelActivity.finishForDisplayRestore();

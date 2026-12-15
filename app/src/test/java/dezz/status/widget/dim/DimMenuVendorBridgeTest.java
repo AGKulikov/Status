@@ -4,6 +4,7 @@ package dezz.status.widget.dim;
 import android.app.Application;
 import android.content.Intent;
 import android.os.Looper;
+import android.os.SystemClock;
 import java.util.*;
 import java.util.concurrent.Executor;
 import org.junit.Test;
@@ -24,10 +25,20 @@ public class DimMenuVendorBridgeTest {
     }
     static final class Listener implements DimMenuVendorBridge.Listener {
         int next,states;
+        final List<String> navigation=new ArrayList<>();
+        long receivedAt;
         public void onPrevious(){}
         public void onNext(){next++;}
         public void onConfirm(){}
         public void onVendorStateChanged(){states++;}
+        public void onNavigationAction(int action,long time){
+            assertSame(Looper.getMainLooper(),Looper.myLooper());
+            navigation.add("action="+action);receivedAt=time;
+        }
+        public void onNavigationMode(int mode,long time){
+            assertSame(Looper.getMainLooper(),Looper.myLooper());
+            navigation.add("mode="+mode);receivedAt=time;
+        }
     }
     static final class Session implements DimMenuVendorBridge.Connection {
         DimMenuVendorBridge.Events events;int closes,checks;boolean failed;
@@ -78,7 +89,7 @@ public class DimMenuVendorBridgeTest {
         bridge.start();lane.next();assertTrue(bridge.isConnected());
         bridge.stop();lane.next();assertEquals(1,sessions.get(1).closes);
     }
-    @Test public void presentationFeedbackSeparatesActualEngineFromInitialDefaultAndRespectsPriorities(){
+    @Test public void presentationFeedbackNormalizesIgnOffAndRespectsPriorities(){
         Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
         DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
                 events->{Session s=new Session(events);sessions.add(s);return s;},lane);
@@ -89,7 +100,7 @@ public class DimMenuVendorBridgeTest {
         source.events.state("onTabChanged",new Object[]{5});idle();
         assertTrue(bridge.menuObserved());assertNull(bridge.observedEngine());
         assertFalse(bridge.navigationIdleConfirmed());
-        source.events.state("onEngineStatusChanged",new Object[]{true});idle();
+        source.events.state("onEngineStatusChanged",new Object[]{false});idle();
         assertEquals(Boolean.TRUE,bridge.observedEngine());
         assertTrue(bridge.permitsCurrentPresentation());
         source.events.state("onTabChanged",new Object[]{4});idle();
@@ -99,8 +110,15 @@ public class DimMenuVendorBridgeTest {
         assertFalse(bridge.permitsCurrentPresentation());
         source.events.state("onControlCenterStateChanged",new Object[]{0});idle();
         assertTrue(bridge.permitsCurrentPresentation());
-        source.events.state("onEngineStatusChanged",new Object[]{false});idle();
+        source.events.state("onEngineStatusChanged",new Object[]{true});idle();
+        assertEquals(Boolean.FALSE,bridge.observedEngine());assertFalse(bridge.isEngineOn());
+        assertFalse(bridge.menuObserved());assertFalse(bridge.navigationIdleConfirmed());
         assertFalse(bridge.permitsCurrentPresentation());
+        source.events.state("onEngineStatusChanged",new Object[]{null});idle();
+        assertFalse(bridge.permitsCurrentPresentation());
+        source.events.state("onEngineStatusChanged",new Object[]{false});idle();
+        assertEquals(Boolean.TRUE,bridge.observedEngine());assertTrue(bridge.isEngineOn());
+        assertFalse("Old tab and center cannot authorize a new cycle",bridge.navigationIdleConfirmed());
         bridge.stop();lane.next();assertNull(bridge.observedEngine());
         assertFalse(bridge.permitsCurrentPresentation());
     }
@@ -113,8 +131,44 @@ public class DimMenuVendorBridgeTest {
         s.events.state("onControlCenterStateChanged",new Object[]{0});idle();assertTrue(bridge.navigationIdleConfirmed());
         s.events.state("onControlCenterStateChanged",new Object[]{1});idle();assertFalse(bridge.navigationIdleConfirmed());
         s.events.state("onControlCenterStateChanged",new Object[]{0});s.events.state("onTabChanged",new Object[]{99});idle();assertFalse(bridge.navigationIdleConfirmed());
-        s.events.state("onTabChanged",new Object[]{DimMenuPanelConfig.STOCK_NAVIGATION_TAB});s.events.state("onEngineStatusChanged",new Object[]{false});idle();assertFalse(bridge.navigationIdleConfirmed());
+        s.events.state("onTabChanged",new Object[]{DimMenuPanelConfig.STOCK_NAVIGATION_TAB});s.events.state("onEngineStatusChanged",new Object[]{true});idle();assertFalse(bridge.navigationIdleConfirmed());
         bridge.stop();assertFalse(bridge.navigationIdleConfirmed());lane.next();
+    }
+    @Test public void navigationIsOptInAndInitialGrantAndWithdrawalKeepTheirOrder(){
+        Lane lane=new Lane();Listener listener=new Listener();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,events->{
+            Object[] reused={35};events.state("onDoInteractionAction",reused);
+            reused[0]=33;events.state("onDoInteractionAction",reused);
+            events.state("onChangeNaviMode",new Object[]{1});
+            return new Session(events);
+        },lane);
+        bridge.start();lane.next();assertTrue(listener.navigation.isEmpty());
+        bridge.stop();lane.next();
+        bridge.watchNavigation();bridge.start();lane.next();
+        assertEquals(Arrays.asList("action=35","action=33","mode=1"),listener.navigation);
+        assertFalse(bridge.menuObserved());
+        bridge.stop();lane.next();
+    }
+    @Test public void navigationUsesIngressTimeAndRejectsReplacedOrStoppedCallbacks(){
+        Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
+                events->{Session s=new Session(events);sessions.add(s);return s;},lane);
+        bridge.watchNavigation();bridge.start();lane.next();
+        Session old=sessions.get(0);
+        long receivedAt=SystemClock.uptimeMillis();
+        old.events.state("onDoInteractionAction",new Object[]{35});
+        SystemClock.sleep(25);idle();
+        assertEquals(receivedAt,listener.receivedAt);
+        bridge.navigationModeLost();lane.next();lane.next();
+        old.events.state("onDoInteractionAction",new Object[]{33});
+        old.events.state("onChangeNaviMode",new Object[]{1});
+        Session current=sessions.get(1);
+        current.events.state("onDoInteractionAction",new Object[]{34});
+        current.events.state("onDoInteractionAction",new Object[]{36});
+        current.events.state("onChangeNaviMode",new Object[]{3});idle();
+        bridge.stop();lane.next();
+        current.events.state("onDoInteractionAction",new Object[]{35});idle();
+        assertEquals(Arrays.asList("action=35","action=36","mode=3"),listener.navigation);
     }
     @Test public void navigationModeLossReplacesSubscriptionAndRejectsOldIdleEvidence(){
         Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
@@ -145,6 +199,15 @@ public class DimMenuVendorBridgeTest {
         public void unregisterDimMenuInteractionCallback(VendorCallback callback){callbacks.remove(callback);}
         public int getNaviMode(){if(failRead)throw new IllegalStateException("Binder unavailable");return 3;}
         public void notifyIHUReady(){}
+    }
+    @Test public void missingOptionalNavigationOwnerDoesNotDisableMenu() throws Exception {
+        VendorMenu menu=new VendorMenu();List<String> events=new ArrayList<>();
+        DimMenuVendorBridge.Connection connection=DimMenuVendorBridge.ReflectionConnection.open(
+                menu,VendorCallback.class,(name,args)->events.add(name),true);
+        connection.check();
+        menu.callbacks.iterator().next().onTabChanged(2);
+        assertEquals(Collections.singletonList("onTabChanged"),events);
+        connection.close();assertTrue(menu.callbacks.isEmpty());
     }
     @Test public void realReflectionProxyWorksInVendorHashRegistryAndPartialFailureCleansItUp()throws Exception{
         VendorMenu menu=new VendorMenu();List<String> events=new ArrayList<>();

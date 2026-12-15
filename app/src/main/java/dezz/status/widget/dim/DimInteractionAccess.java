@@ -38,4 +38,10 @@ public final class DimInteractionAccess {
         // Consumers unregister only their own callbacks, never this process-wide connection.
         return type.getMethod("getDimMenuInteraction").invoke(interaction);
     }
+
+    /** Optional secondary interface of the same owner, after menu(context) succeeded. */
+    static synchronized Object navigation() throws Exception {
+        if (interaction == null) throw new IllegalStateException("DIM owner unavailable");
+        return type.getMethod("getNaviInteraction").invoke(interaction);
+    }
 }

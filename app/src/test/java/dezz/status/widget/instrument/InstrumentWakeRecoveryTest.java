@@ -24,7 +24,10 @@ public final class InstrumentWakeRecoveryTest {
         final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
         final List<BooleanSupplier> guards = new ArrayList<>();
         final List<Consumer<Boolean>> completions = new ArrayList<>();
-        boolean hold, accept = true, readyWindow = true, idleNavigation;
+        boolean hold, accept = true, readyWindow = true, idleNavigation, busy;
+        int resumes;
+        @Override public boolean launchBusy() { return busy; }
+        @Override public void resumeLaunch() { resumes++; }
         long time;
         Stand() { wake.watch(2); wake.vendor(null, true, false); }
         @Override public long now() { return time; }
@@ -85,7 +88,7 @@ public final class InstrumentWakeRecoveryTest {
         assertEquals(0, s.count());
     }
 
-    @Test public void engineCallbackWorksWhenSensorUnavailableAndFalseCancels() {
+    @Test public void dimOnAloneIsNotDriveAndDimOffCancels() {
         Stand s = new Stand();
         s.wake.vendor(true, true, true);
         s.advance(300);
@@ -94,7 +97,8 @@ public final class InstrumentWakeRecoveryTest {
         assertEquals(0, s.count());
         s.wake.vendor(true, true, true);
         s.advance(16000);
-        assertEquals(1,s.count());
+        assertEquals(0,s.count());
+        s.wake.ignition(DRIVE);
         s.wake.vendor(true, true, true);
         s.advance(16000);
         assertEquals(1,s.count());
@@ -161,7 +165,7 @@ public final class InstrumentWakeRecoveryTest {
             s.advance(50);
             if (!sensorFirst) s.wake.ignition(UNKNOWN);
             s.advance(5_000);
-            assertEquals(1, s.count());
+            assertEquals(0, s.count());
             s.wake.ignition(DRIVE);
             s.wake.ignition(UNKNOWN);
             s.wake.vendor(true, true, true);
@@ -301,6 +305,133 @@ public final class InstrumentWakeRecoveryTest {
             assertEquals(2, s.count());
             s.advance(30_000);
             assertEquals(kind == 3 ? 3 : 2, s.count());
+        }
+    }
+
+    @Test public void dimReturnAndDriveCanArriveInEitherOrderOnceAfterOff() {
+        for (boolean sensorFirst : new boolean[]{true, false}) {
+            Stand s = new Stand();
+            s.wake.ignition(OFF);
+            s.wake.vendor(false, false, false);
+            assertFalse(s.wake.admit(true, false));
+            if (sensorFirst) s.wake.ignition(DRIVE);
+            s.advance(5000);
+            assertEquals(0, s.count());
+            s.wake.vendor(true, true, false);
+            if (!sensorFirst) s.wake.ignition(DRIVE);
+            s.advance(3000);
+            assertEquals(1, s.resumes);
+            assertEquals(1, s.count());
+        }
+    }
+
+    @Test public void acceptedRequestAndTabDoNotMeanPermission() {
+        Stand s = new Stand();
+        s.wake.vendor(null, true, true);
+        s.wake.ignition(DRIVE);
+        s.advance(990);
+        long ticket = s.wake.presentation.begin(s.time, "wake");
+        s.wake.presentation.sent(ticket, true);
+        s.wake.presentation.drawn(ticket);
+        assertFalse(s.wake.presentation.matched());
+        s.wake.action(35, s.time + 425);
+        assertTrue(s.wake.presentation.matched());
+        s.advance(33000);
+        assertFalse(s.wake.admit(true, true));
+        assertEquals(1, s.count());
+    }
+
+    @Test public void automaticHostCannotOvertakeOwnerProbeOrRepeatAfterLocalSend() {
+        Stand s = new Stand();
+        s.hold = true;
+        s.wake.ignition(DRIVE);
+        s.advance(990);
+        assertEquals(1, s.count());
+        s.advance(610);
+        assertFalse(s.wake.admit(true, true)); // host at DRIVE + 1600 ms
+        s.advance(1638);
+        s.completions.get(0).accept(true);
+        for (long ms : new long[]{8347, 21329}) {
+            s.advance(ms);
+            assertFalse(s.wake.admit(true, true));
+        }
+        assertEquals(1, s.count());
+        assertFalse(s.wake.presentation.matched());
+    }
+
+    @Test public void normalLaunchWithReplyAndDrawDoesNotSpendWakeBudget() {
+        Stand s = new Stand();
+        s.busy = true;
+        s.wake.ignition(DRIVE);
+        s.advance(1100);
+        long id = s.wake.presentation.begin(s.time, "launch");
+        s.advance(280);
+        s.wake.action(35, s.time);
+        s.wake.presentation.sent(id, true);
+        s.wake.presentation.drawn(id);
+        s.busy = false;
+        s.advance(20_000);
+        assertEquals(0, s.count());
+        assertTrue(s.wake.presentation.matched());
+    }
+
+    @Test public void driverSelectionExitArAndDenialRevokeInFlightEvenAcrossLateReplies() {
+        for (int signal : new int[]{33, 36, 1, 0}) {
+            Stand s = new Stand();
+            s.hold = true;
+            s.wake.ignition(DRIVE);
+            s.advance(1000);
+            long id = s.wake.presentation.begin(s.time, "wake");
+            if (signal == 1) s.wake.mode(1, s.time);
+            else if (signal == 0) s.wake.yieldDisplay("driver_choice");
+            else s.wake.action(signal, s.time);
+            assertFalse(s.guards.get(0).getAsBoolean());
+            s.completions.get(0).accept(true);
+            s.wake.action(35, s.time + 100);
+            s.wake.presentation.drawn(id);
+            s.wake.vendor(null, true, true);
+            s.advance(50000);
+            assertFalse(s.wake.admit(true, true));
+            assertFalse(s.wake.permitsRepair());
+            assertFalse(s.wake.presentation.matched());
+            assertEquals(1, s.count());
+            assertTrue(s.wake.admit(false, true));
+        }
+    }
+
+    @Test public void oldPermissionDoesNotSkipWakeAndOffInvalidatesIt() {
+        Stand s = new Stand();
+        long token = s.wake.presentation.begin(0, "launch");
+        s.wake.action(35, 300);
+        s.wake.presentation.sent(token, true);
+        s.wake.presentation.drawn(token);
+        assertTrue(s.wake.presentation.matched());
+        s.advance(5000);
+        s.wake.ignition(DRIVE);
+        assertFalse(s.wake.presentation.matched());
+        s.advance(1000);
+        assertEquals(1, s.count());
+        s.wake.ignition(OFF);
+        s.wake.action(35, 300);
+        assertFalse(s.wake.admit(true, true));
+        assertFalse(s.wake.presentation.matched());
+    }
+
+    @Test public void withdrawalNeedsBothNewIdleSignalsAndWheelChoiceAlwaysWins() {
+        for (boolean manual : new boolean[]{false,true}) {
+            Stand s = new Stand();
+            s.wake.ignition(DRIVE);
+            s.advance(500);
+            if (manual) s.wake.yieldDisplay("driver_choice");
+            else s.wake.action(33, 500);
+            s.advance(1000);
+            s.wake.navigationReturned(400, 600);
+            s.wake.navigationReturned(700, 400);
+            s.advance(1000);
+            assertEquals(0, s.count());
+            s.wake.navigationReturned(700, 750);
+            s.advance(1000);
+            assertEquals(manual ? 0 : 1, s.count());
         }
     }
 }

@@ -159,6 +159,8 @@ final class InstrumentPanelLaunchCoordinator {
 
     boolean isPending() { return pending != null; }
 
+    boolean automaticPending() { return pending != null && pending.automatic; }
+
     static boolean dimPrepared(boolean switchAccepted, Integer readback) {
         // A verified existing mode also covers the vendor returning false for an unchanged value.
         return readback == null ? switchAccepted : readback == 3;

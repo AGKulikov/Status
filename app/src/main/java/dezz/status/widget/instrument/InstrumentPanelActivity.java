@@ -32,10 +32,27 @@ public final class InstrumentPanelActivity extends Activity {
     private boolean receiverRegistered, authorized, started, drawn, destroyed;
     private int pendingAuthorizations;
     private long wakeFrameAt = -1;
+    private long postedPresentation;
+    private Runnable afterWakeDraw;
     private String lastWindowState = "";
     private final ViewTreeObserver.OnGlobalLayoutListener layoutListener =
             () -> reportWindowState("layout");
     private final ViewTreeObserver.OnDrawListener drawListener = () -> {
+        if (afterWakeDraw != null && started && panel != null && panel.isShown()) {
+            Runnable completion = afterWakeDraw;
+            afterWakeDraw = null;
+            panel.post(completion);
+        }
+        long ticket = InstrumentOemController.currentPresentation();
+        if (ticket != 0 && ticket != postedPresentation && started && panel != null && panel.isShown()) {
+            postedPresentation = ticket;
+            panel.post(() -> {
+                if (active.get() == this && started && !destroyed && panel != null
+                        && panel.isAttachedToWindow() && panel.isShown() && store != null && windowState().readyFor(store.load().displayId))
+                    InstrumentOemController.panelDrawn(ticket);
+                else if (postedPresentation == ticket) postedPresentation = 0;
+            });
+        }
         if (wakeFrameAt >= 0 && started && panel != null && panel.isShown()) {
             long delay = android.os.SystemClock.uptimeMillis() - wakeFrameAt;
             wakeFrameAt = -1;
@@ -63,6 +80,15 @@ public final class InstrumentPanelActivity extends Activity {
     public static boolean isActive() {
         InstrumentPanelActivity value = active.get();
         return value != null && !value.isFinishing() && !value.isDestroyed();
+    }
+
+    // Use the next traversal, never the historical "drawn" flag from before ignition.
+    // The owner check has its own deadline; a late runnable must retain its guard.
+    static void afterFreshFrame(int display, Runnable action) {
+        InstrumentPanelActivity value = active.get();
+        if (value == null || !windowState().readyFor(display)) return;
+        value.afterWakeDraw = action;
+        value.panel.postInvalidateOnAnimation();
     }
 
     static void requestWakeFrame(int display) {

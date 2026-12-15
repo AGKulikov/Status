@@ -42,6 +42,7 @@ public final class InstrumentOemController {
     private volatile long whiteGeneration;
     private dezz.status.widget.dim.DimMenuVendorBridge priorityMonitor;
     private boolean navigationRepairBusy;
+    private volatile long repairEpoch;
     private int navigationRepairAttempts;
     private String lastRepairGate = "";
     private boolean displayOwnerProbeBusy;
@@ -118,15 +119,33 @@ public final class InstrumentOemController {
                 && priorityMonitor.navigationIdleConfirmed();
         if (watchingPanel && priorityMonitor != null)
             wake.vendor(priorityMonitor.observedEngine(), priorityMonitor.permitsCurrentPresentation(),
-                    priorityMonitor.menuObserved());
+                    priorityMonitor.menuObserved(), priorityMonitor.isConnected());
+        if (retainedNavigationPriority)
+            wake.navigationReturned(priorityMonitor.navigationTabAt(), priorityMonitor.controlCenterAt());
     }
 
     private InstrumentOemController(Context context) {
         this.context = context;
         wake = new InstrumentWakeRecovery(new InstrumentPanelLaunchCoordinator.Scheduler() {
-            @Override public long now() { return SystemClock.elapsedRealtime(); }
+            @Override public long now() { return SystemClock.uptimeMillis(); }
             @Override public void after(long delay, Runnable task) { main.postDelayed(task, delay); }
         }, new InstrumentWakeRecovery.Host() {
+            @Override public boolean launchBusy() {
+                return navigationRepairBusy || InstrumentDisplayLauncher.launchPending();
+            }
+
+            @Override public void interruptLaunch(String reason) {
+                repairEpoch++;
+                if (InstrumentDisplayLauncher.interruptLaunch(reason)) wake.interruptedAutomatic();
+            }
+
+            @Override public void resumeLaunch() {
+                main.post(() -> {
+                    if (watchingPanel && !InstrumentDisplayLauncher.launchPending())
+                        InstrumentDisplayLauncher.reconcileAutomatic(context, "power-or-priority-return");
+                });
+            }
+
             @Override public boolean mayProbe(int display) {
                 return retainedNavigationPriority
                         || InstrumentPanelActivity.windowState().readyFor(display);
@@ -208,17 +227,61 @@ public final class InstrumentOemController {
                         public void onPrevious() {}
                         public void onNext() {}
                         public void onConfirm() {}
+                        @Override public void onNavigationAction(int action, long receivedAt) {
+                            if (watchingPanel) wake.action(action, receivedAt);
+                        }
+                        @Override public void onNavigationMode(int mode, long receivedAt) {
+                            if (watchingPanel) wake.mode(mode, receivedAt);
+                        }
                         public void onVendorStateChanged() {
                             syncVendorState();
                             if (whiteBarEnabled) scheduleWhiteBar();
                         }
                     });
+            priorityMonitor.watchNavigation();
             priorityMonitor.start();
         } else if (!whiteBarEnabled && !watchingPanel && priorityMonitor != null) {
             priorityMonitor.stop();
             priorityMonitor = null;
         }
     }
+    boolean admitLaunch(boolean automatic, boolean ready) {
+        if (!wake.admit(automatic, ready)) return false;
+        repairEpoch++;
+        return true;
+    }
+
+    static void driverSelectedOtherApp() {
+        if (instance != null) instance.wake.yieldDisplay("driver_choice");
+    }
+
+    static void displayInvalidated() {
+        if (instance == null) return;
+        instance.repairEpoch++;
+        instance.wake.watch(-1, true);
+    }
+
+    static long beginPresentation(long time, String reason) {
+        if (instance == null) return 0;
+        InstrumentPresentation state = instance.wake.presentation;
+        long ticket = state.begin(time, reason);
+        if (ticket != 0) instance.main.postDelayed(() -> state.deadline(ticket),
+                InstrumentPresentation.OBSERVE_MS);
+        return ticket;
+    }
+
+    static void presentationSent(long ticket, boolean sent) {
+        if (instance != null) instance.wake.presentation.sent(ticket, sent);
+    }
+
+    static long currentPresentation() {
+        return instance == null ? 0 : instance.wake.presentation.current();
+    }
+
+    static void panelDrawn(long ticket) {
+        if (instance != null && ticket != 0) instance.wake.presentation.drawn(ticket);
+    }
+
     static void panelWindowChanged() {
         if (instance == null) return;
         if (instance.watchingPanel) instance.wake.readinessChanged();
@@ -229,7 +292,8 @@ public final class InstrumentOemController {
     }
     private void maybeRestoreNavigation(int mode, boolean stackOwnerConfirmed) {
         if (mode == 3) { navigationRepairAttempts = 0; return; }
-        if (navigationRepairBusy || navigationRepairAttempts >= 3) return;
+        if (navigationRepairBusy || navigationRepairAttempts >= 3
+                || InstrumentDisplayLauncher.launchPending() || !wake.permitsRepair()) return;
         InstrumentPanelStore store = new InstrumentPanelStore(context);
         int display = store.load().displayId;
         dezz.status.widget.WidgetAccessibilityService accessibility =
@@ -266,12 +330,13 @@ public final class InstrumentOemController {
         }
         if (!InstrumentOemPolicy.restoreNavigation(whiteBarEnabled, mode, panelReady, ownForeground, idle)) return;
         navigationRepairBusy = true;
+        long epoch = ++repairEpoch;
         navigationRepairAttempts++;
         long owner = whiteGeneration;
         DiagnosticJournal.infoAsync("instrument-oem", "navigation_repair attempt="
                 + navigationRepairAttempts + ", mode=" + mode + ", foreground=Natro, navigation_idle=true");
         InstrumentDisplayLauncher.restoreNavigationMode(context,
-                () -> whiteBarEnabled && owner == whiteGeneration,
+                () -> whiteBarEnabled && owner == whiteGeneration && epoch == repairEpoch,
                 verified -> {
                     navigationRepairBusy = false;
                     if (verified && whiteBarEnabled) scheduleWhiteBar();

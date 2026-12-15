@@ -32,6 +32,7 @@ final class ButtonDriverAppLauncher {
                 && InstrumentPanelActivity.class.getName().equals(component.getClassName())) {
             InstrumentDisplayLauncher.launch(context); return;
         }
+        InstrumentDisplayLauncher.driverSelectedOtherApp();
         long owner = ++generation;
         String pkg = component.getPackageName();
         boolean dedicated = component.getClassName().contains(".Driver");

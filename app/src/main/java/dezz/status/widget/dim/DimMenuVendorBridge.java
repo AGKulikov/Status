@@ -12,8 +12,7 @@ import android.util.Log;
 import androidx.core.content.ContextCompat;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayDeque;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import dezz.status.widget.diagnostics.DiagnosticJournal;
@@ -26,6 +25,9 @@ public final class DimMenuVendorBridge {
         void onNext();
         void onConfirm();
         void onVendorStateChanged();
+        /** SDK observations only. Timestamps are uptime at receipt, before the hop to MAIN. */
+        default void onNavigationAction(int action, long receivedAt) {}
+        default void onNavigationMode(int mode, long receivedAt) {}
     }
     interface Events { void state(String method,Object[] args); }
     interface Connection {
@@ -48,8 +50,8 @@ public final class DimMenuVendorBridge {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Connector connector;
     private final Executor worker;
-    private final Map<String,Object[]> initialStates=new LinkedHashMap<>();
-    private boolean started,receiverRegistered,connected,connecting;
+    private final ArrayDeque<Runnable> initialStates=new ArrayDeque<>();
+    private boolean started,receiverRegistered,connected,connecting,watchNavigation;
     // Legacy menu visibility allows unknown. Recovery uses only observedEngine().
     private boolean engineOn=true, engineObserved, malformedPriority;
     private static final int MENU_CLOSE = 5;
@@ -72,7 +74,12 @@ public final class DimMenuVendorBridge {
     DimMenuVendorBridge(Context context,Listener listener,Connector connector,Executor worker){
         Context app=context.getApplicationContext();this.context=app==null?context:app;
         this.listener=listener;this.worker=worker;
-        this.connector=connector==null?events->ReflectionConnection.open(this.context,events):connector;
+        this.connector=connector==null?events->ReflectionConnection.open(this.context,events,watchNavigation):connector;
+    }
+    /** Only the instrument priority monitor opts into the process-wide navigation slot. */
+    public void watchNavigation(){
+        if(started)throw new IllegalStateException("Enable navigation before start");
+        watchNavigation=true;
     }
     public void start(){
         if(started)return;
@@ -89,7 +96,9 @@ public final class DimMenuVendorBridge {
         if(receiverRegistered){receiverRegistered=false;try{context.unregisterReceiver(steeringReceiver);}catch(RuntimeException ignored){}}
         release();
     }
-    boolean isConnected(){return connected;}
+    public boolean isConnected(){return connected;}
+    public long navigationTabAt(){return tabObservedAt;}
+    public long controlCenterAt(){return controlCenterObservedAt;}
     boolean isEngineOn(){return engineOn;}
     int currentTab(){return currentTab;}
     int controlCenterState(){return controlCenterState;}
@@ -134,11 +143,15 @@ public final class DimMenuVendorBridge {
         if(!started||connected||connecting)return;
         connecting=true;long epoch=++generation;initialStates.clear();
         Events events=(method,args)->{
+            long receivedAt=SystemClock.uptimeMillis();
             Object[] snapshot=args==null?null:args.clone();
             post(()->{
                 if(!started||generation!=epoch)return;
-                if(connected)handleCallback(method,snapshot);
-                else initialStates.put(method,snapshot);
+                if(connected)handleCallback(method,snapshot,receivedAt);
+                // Preserve ordering, including a withdrawal following a grant during registration.
+                // Never retain an unbounded queue or silently ignore a withdrawal if Binder hangs.
+                else if(initialStates.size()>=64)lost(epoch,"initial_callback_overflow");
+                else initialStates.add(()->handleCallback(method,snapshot,receivedAt));
             },0);
         };
         CausalDiagnostics.Span trace=CausalDiagnostics.begin("dim-connect","generation="+epoch,10000);
@@ -151,8 +164,12 @@ public final class DimMenuVendorBridge {
                 main.post(()->{
                     if(!started||epoch!=generation){trace.finish("stale_connection","generation="+epoch);worker.execute(candidate::close);return;}
                     connecting=false;connection=candidate;connected=true;retryIndex=0;
-                    for(Map.Entry<String,Object[]> state:initialStates.entrySet())handleCallback(state.getKey(),state.getValue());
-                    initialStates.clear();listener.onVendorStateChanged();
+                    while(!initialStates.isEmpty()){
+                        initialStates.remove().run();
+                        // A mode callback can synchronously invalidate this connection.
+                        if(!started||generation!=epoch){trace.finish("replaced_during_registration","generation="+epoch);return;}
+                    }
+                    listener.onVendorStateChanged();
                     trace.finish("connected","generation="+epoch);
                     DiagnosticJournal.infoAsync("dim-subscription","connected generation="+epoch);
                     scheduleHealth(epoch,candidate);
@@ -181,41 +198,62 @@ public final class DimMenuVendorBridge {
     }
     private void release(){
         Connection previous=connection;connection=null;connected=false;initialStates.clear();
-        engineOn=true;engineObserved=false;malformedPriority=false;currentTab=-1;controlCenterState=0;
-        tabObserved=false;controlCenterObserved=false;
-        tabObservedAt=-1;controlCenterObservedAt=-1;
+        engineOn=true;engineObserved=false;clearMenuState();
         if(previous!=null){
             CausalDiagnostics.Span trace=CausalDiagnostics.begin("dim-release","generation="+generation,5000);
             worker.execute(trace.wrap(()->{trace.stage("unregister","shared_owner_disconnect=false");previous.close();trace.finish("released","");}));
         }
     }
+    private void clearMenuState(){
+        malformedPriority=false;currentTab=-1;controlCenterState=0;
+        tabObserved=false;controlCenterObserved=false;
+        tabObservedAt=-1;controlCenterObservedAt=-1;
+    }
     private void post(Runnable task,long delay){main.postAtTime(task,this,SystemClock.uptimeMillis()+delay);}
-    private void handleCallback(String method,Object[] args){
-        if("onEngineStatusChanged".equals(method)){
-            engineObserved=args!=null&&args.length>0&&args[0] instanceof Boolean;
-            engineOn=booleanArg(args,true);
+    private void handleCallback(String method,Object[] args,long receivedAt){
+        // Keep the regular steering-menu observer's existing reconciliation on a mode change.
+        if("onDoInteractionAction".equals(method)||(watchNavigation&&"onChangeNaviMode".equals(method))){
+            if(!watchNavigation)return;
+            int value=intArg(args,-1);
+            boolean action="onDoInteractionAction".equals(method);
+            if(action ? value!=33 && value!=35 && value!=36 : value<1 || value>4)return;
+            DiagnosticJournal.infoAsync("dim-subscription","callback="+method+", value="+value
+                    +", received_uptime_ms="+receivedAt+", generation="+generation+", physical_effect=unobserved");
+            if(action)listener.onNavigationAction(value,receivedAt);
+            else listener.onNavigationMode(value,receivedAt);
+            return;
         }
-        else if("onTabChanged".equals(method)){currentTab=intArg(args,-1);tabObserved=args!=null&&args.length>0&&args[0] instanceof Number;tabObservedAt=SystemClock.uptimeMillis();}
-        else if("onControlCenterStateChanged".equals(method)){controlCenterState=intArg(args,-1);controlCenterObserved=args!=null&&args.length>0&&args[0] instanceof Number;controlCenterObservedAt=SystemClock.uptimeMillis();}
+        if("onEngineStatusChanged".equals(method)){
+            // KX11 AdaptAPI passes IGN_OFF, not engine-running. An initial ON may be silent.
+            if(args==null||args.length==0||!(args[0] instanceof Boolean))return;
+            engineObserved=true;
+            engineOn=!(boolean)args[0];
+            if(!engineOn)clearMenuState();
+        }
+        else if("onTabChanged".equals(method)){currentTab=intArg(args,-1);tabObserved=args!=null&&args.length>0&&args[0] instanceof Number;tabObservedAt=receivedAt;}
+        else if("onControlCenterStateChanged".equals(method)){controlCenterState=intArg(args,-1);controlCenterObserved=args!=null&&args.length>0&&args[0] instanceof Number;controlCenterObservedAt=receivedAt;}
         malformedPriority=currentTab<0 && tabObservedAt>=0
                 || controlCenterState<0 && controlCenterObservedAt>=0;
         DiagnosticJournal.infoAsync("dim-subscription", "callback="+method+", "+navigationEvidence());
         listener.onVendorStateChanged();
     }
     private static int intArg(Object[] args,int fallback){return args!=null&&args.length>0&&args[0] instanceof Number?((Number)args[0]).intValue():fallback;}
-    private static boolean booleanArg(Object[] args,boolean fallback){return args!=null&&args.length>0&&args[0] instanceof Boolean?(Boolean)args[0]:fallback;}
-
-    /** Uses only the already supported AdaptAPI menu. Never disconnects its shared owner. */
+    /** The optional navigation interface cannot prevent normal menu registration or readback. */
     static final class ReflectionConnection implements Connection {
         private Object menu,callback;
         private Method unregister,read;
-        static Connection open(Context context,Events events)throws Exception{
+        private Events navigationEvents;
+        private DimNavigationSubscription navigation;
+        static Connection open(Context context,Events events,boolean watchNavigation)throws Exception{
             Object menu=DimInteractionAccess.menu(context);
             if(menu==null)throw new IllegalStateException("DIM menu missing");
             Class<?> callbackClass=Class.forName("com.ecarx.xui.adaptapi.diminteraction.IDimMenuInteraction$IDimMenuInteractionCallback");
-            return open(menu,callbackClass,events);
+            return open(menu,callbackClass,events,watchNavigation);
         }
         static Connection open(Object menu,Class<?> callbackClass,Events events)throws Exception{
+            return open(menu,callbackClass,events,false);
+        }
+        static Connection open(Object menu,Class<?> callbackClass,Events events,boolean watchNavigation)throws Exception{
             ReflectionConnection result=new ReflectionConnection();result.menu=menu;
             try{
                 result.callback=Proxy.newProxyInstance(callbackClass.getClassLoader(),new Class<?>[]{callbackClass},(self,method,args)->{
@@ -228,18 +266,44 @@ public final class DimMenuVendorBridge {
                 });
                 result.unregister=menu.getClass().getMethod("unregisterDimMenuInteractionCallback",callbackClass);
                 result.read=menu.getClass().getMethod("getNaviMode");
+                if(watchNavigation){
+                    result.navigationEvents=events;
+                    result.subscribeNavigation(events);
+                }
                 menu.getClass().getMethod("registerDimMenuInteractionCallback",callbackClass).invoke(menu,result.callback);
                 try{menu.getClass().getMethod("notifyIHUReady").invoke(menu);}
                 catch(ReflectiveOperationException optional){Log.i(TAG,"Optional notifyIHUReady unavailable");}
-                result.check();return result;
+                result.checkMenu();return result;
             }catch(Exception|LinkageError failure){result.close();throw failure;}
         }
-        @Override public void check()throws Exception{
+        private void subscribeNavigation(Events events){
+            try{
+                Class<?> type=Class.forName("com.ecarx.xui.adaptapi.diminteraction.INaviInteraction$INavigationInteractionCallback");
+                navigation=DimNavigationSubscription.open(DimInteractionAccess.navigation(),type,
+                        action->events.state("onDoInteractionAction",new Object[]{action}));
+                DiagnosticJournal.infoAsync("dim-subscription","navigation_callback=installed delivery=unconfirmed");
+            }catch(Exception|LinkageError unavailable){
+                // A transient failure can retry at the next normal health check, never on MAIN.
+                if(unavailable instanceof ClassNotFoundException||unavailable instanceof NoSuchMethodException
+                        ||unavailable instanceof LinkageError)navigationEvents=null;
+                DiagnosticJournal.infoAsync("dim-subscription","navigation_callback=unavailable reason="
+                        +unavailable.getClass().getSimpleName()+" retry_on_health="+(navigationEvents!=null));
+            }
+        }
+        private void checkMenu()throws Exception{
             Object observed=read.invoke(menu);
             if(!(observed instanceof Number))throw new IllegalStateException("DIM mode read unavailable");
             CausalDiagnostics.current().stage("sdk_value","mode="+((Number)observed).intValue());
         }
+        @Override public void check()throws Exception{
+            checkMenu();
+            if(navigationEvents!=null&&navigation==null)subscribeNavigation(navigationEvents);
+        }
         @Override public void close(){
+            navigationEvents=null;
+            if(navigation!=null)try{navigation.close();}
+            catch(Exception|LinkageError failure){DiagnosticJournal.infoAsync("dim-subscription","navigation_unregister_failed="+failure.getClass().getSimpleName());}
+            navigation=null;
             if(unregister!=null&&callback!=null)try{unregister.invoke(menu,callback);}catch(Exception ignored){}
             unregister=null;callback=null;
         }

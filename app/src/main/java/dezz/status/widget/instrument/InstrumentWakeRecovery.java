@@ -5,11 +5,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import dezz.status.widget.driver.DriverClimateIgnitionPolicy;
 
-/**
- * One bounded presentation repair per real ignition cycle. Android can keep display 2 and
- * the panel task alive while the physical DIM wakes later. No boot-relative expiry.
- * Only the MAIN scheduler mutates this state. Workers can read the cancellation token.
- */
+/** MAIN owns one automatic presentation budget per genuine DRIVE. Workers only read tickets. */
 final class InstrumentWakeRecovery {
     static final String IGNITION = "ISensor.ignition_state";
     private static final long SETTLE_MS = 900;
@@ -18,29 +14,34 @@ final class InstrumentWakeRecovery {
     private static final int MAX_ATTEMPTS = 3;
 
     interface Host {
-        /** MAIN only. A missing window needs positive confirmation of idle navigation. */
         boolean mayProbe(int display);
         void present(int display, BooleanSupplier current, Consumer<Boolean> complete);
         void trace(String reason);
+        default boolean launchBusy() { return false; }
+        default void interruptLaunch(String reason) {}
+        default void resumeLaunch() {}
     }
 
     private final InstrumentPanelLaunchCoordinator.Scheduler scheduler;
     private final Host host;
+    final InstrumentPresentation presentation;
     private volatile long generation;
     private int display = -1, attempts;
     private long began;
     private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
+    private boolean powerOff, conflict, withdrawn, deferred, probing;
+    private long cycleAt = -1;
+    private boolean driverChoice;
     private Boolean dimEngine;
     private long ignition = -1;
 
     InstrumentWakeRecovery(InstrumentPanelLaunchCoordinator.Scheduler scheduler, Host host) {
         this.scheduler = scheduler;
         this.host = host;
+        presentation = new InstrumentPresentation(host::trace);
     }
 
-    void watch(int target) {
-        watch(target, false);
-    }
+    void watch(int target) { watch(target, false); }
 
     void watch(int target, boolean powerCycle) {
         if (!powerCycle && target == display) return;
@@ -48,8 +49,8 @@ final class InstrumentWakeRecovery {
         display = target;
         ignition = -1;
         dimEngine = null;
-        permitted = false;
-        feedback = false;
+        driverChoice = false;
+        permitted = feedback = powerOff = conflict = withdrawn = deferred = false;
         host.trace("watch display=" + display + " power_cycle=" + powerCycle);
     }
 
@@ -60,39 +61,52 @@ final class InstrumentWakeRecovery {
         ignition = next;
         host.trace("ignition raw=" + ignition);
         if (next == DriverClimateIgnitionPolicy.DRIVE) {
-            if (!Boolean.FALSE.equals(dimEngine)) arm("drive");
-        } else if (next == DriverClimateIgnitionPolicy.UNKNOWN
-                && driving && Boolean.TRUE.equals(dimEngine)) {
-            // The initial sensor snapshot may arrive after the affirmative engine event.
-            // UNKNOWN alone cannot arm a cycle or undo a previous explicit OFF.
-            host.trace("ignition unknown retaining_engine_confirmation");
-        } else {
-            // ACC/ON/START are not evidence the car reached DRIVE.
+            powerOff = false;
+            if (!Boolean.FALSE.equals(dimEngine)) arm();
+            resume();
+        } else if (next == DriverClimateIgnitionPolicy.OFF || next == DriverClimateIgnitionPolicy.LOCK) {
+            powerOff = true;
+            withdrawn = driverChoice = false;
+            reset();
+            host.interruptLaunch("ignition_off");
+        } else if (next != DriverClimateIgnitionPolicy.UNKNOWN) {
             reset();
         }
     }
 
     void vendor(Boolean observedEngine, boolean permit, boolean menuObserved) {
+        vendor(observedEngine, permit, menuObserved, true);
+    }
+
+    void vendor(Boolean observedEngine, boolean permit, boolean menuObserved, boolean connected) {
         if (display < 0) return;
-        boolean engineStarted = Boolean.TRUE.equals(observedEngine) && !Boolean.TRUE.equals(dimEngine);
+        boolean off = Boolean.FALSE.equals(observedEngine);
+        boolean offEdge = off && !Boolean.FALSE.equals(dimEngine);
         dimEngine = observedEngine;
-        if (Boolean.FALSE.equals(observedEngine)) reset();
         boolean changed = permit != permitted;
         permitted = permit;
-        if (!permitted && changed) {
-            generation++;
-            pending = false;
+        // An absent SDK must not prevent a normal cold window. Disconnection still revokes a
+        // pending owner probe. A known priority conflict stays latched across a reconnect.
+        boolean wasConflict = conflict;
+        if (connected) conflict = !permit && !off;
+        if (offEdge) {
+            powerOff = true;
+            reset();
+            withdrawn = driverChoice = false;
+            if (ignition == DriverClimateIgnitionPolicy.DRIVE) ignition = -1;
+            host.interruptLaunch("dim_off");
+        } else if (!permitted && (changed || conflict && !wasConflict)) {
+            invalidate();
+            if (conflict) host.interruptLaunch("oem_priority");
             host.trace("deferred reason=oem_priority_or_disconnected");
         }
         boolean firstFeedback = !feedback && menuObserved;
         feedback = menuObserved;
-        // Only an actual engine callback can substitute for missing sensor data.
-        if (engineStarted && (ignition < 0 || ignition == DriverClimateIgnitionPolicy.UNKNOWN
-                || ignition == DriverClimateIgnitionPolicy.DRIVE)) arm("engine_callback");
-        if (!driving || !permitted) return;
-        // At most one follow-up after a preliminary send with no DIM menu feedback.
-        // MENU_CLOSE alone cannot arm this path and never permits a mode change.
-        if (firstFeedback && sentBeforeFeedback) {
+        // DIM ON acknowledges IHU readiness. Only the independent sensor can establish DRIVE.
+        if (ignition == DriverClimateIgnitionPolicy.DRIVE && !off && permit) arm();
+        if (permit) resume();
+        if (!driving || !permitted || withdrawn) return;
+        if (firstFeedback && sentBeforeFeedback && !presentation.matched()) {
             sentBeforeFeedback = false;
             sent = false;
         }
@@ -100,22 +114,100 @@ final class InstrumentWakeRecovery {
         else readinessChanged();
     }
 
-    /** Either the last required menu callback or a normal launch can unblock the same wait. */
+    void action(int action, long receivedAt) {
+        if (display < 0 || receivedAt < cycleAt) return;
+        if (action == 35) {
+            if (!blocked()) presentation.permission(receivedAt);
+        } else if (action == 33 || action == 36) {
+            yieldDisplay("sdk_action_" + action);
+        }
+    }
+
+    void mode(int mode, long receivedAt) {
+        if (display < 0 || receivedAt < cycleAt) return;
+        host.trace("navigation_mode_event=" + mode + " source=menu");
+        if (mode == 1 || mode == 2 || mode == 4) yieldDisplay("navigation_mode_" + mode);
+    }
+
+    void yieldDisplay(String reason) {
+        driverChoice |= "driver_choice".equals(reason);
+        withdrawn = true;
+        deferred = false;
+        invalidate();
+        host.interruptLaunch(reason);
+        host.trace("yield reason=" + reason);
+    }
+
+    void navigationReturned(long tabAt, long centerAt) {
+        if (!withdrawn || driverChoice || !permitted || tabAt <= cycleAt || centerAt <= cycleAt) return;
+        withdrawn = false;
+        host.trace("priority_return confirmed_navigation=true");
+        queue(SETTLE_MS);
+    }
+
+    private boolean blocked() {
+        return powerOff || conflict || Boolean.FALSE.equals(dimEngine) || withdrawn;
+    }
+
+    boolean permitsRepair() { return !blocked() && !probing && !presentation.observing(); }
+
+    /** True means the request is owned by this cycle, including an outstanding normal launch. */
+    boolean admit(boolean automatic, boolean ready) {
+        if (!automatic) {
+            if (conflict || Boolean.FALSE.equals(dimEngine)) return false;
+            withdrawn = driverChoice = deferred = false;
+            invalidate();
+            return true;
+        }
+        if (blocked()) {
+            if (!withdrawn) deferred = true;
+            host.trace("automatic_deferred off=" + powerOff + " conflict=" + conflict
+                    + " withdrawn=" + withdrawn);
+            return false;
+        }
+        deferred = false;
+        if (probing || (ready && driving && !expired() && (pending || sent
+                || waitingForPanel || attempts >= MAX_ATTEMPTS || presentation.matched()))) {
+            host.trace("coalesced reason=drive_cycle");
+            return false;
+        }
+        return true;
+    }
+
+    void interruptedAutomatic() {
+        if (!withdrawn && display >= 0) deferred = true;
+    }
+
+    private void resume() {
+        if (!deferred || blocked() || display < 0) return;
+        deferred = false;
+        host.resumeLaunch();
+    }
+
     void readinessChanged() {
         if (waitingForPanel && permitted && !expired() && host.mayProbe(display)) queue(SETTLE_MS);
     }
 
-    private void arm(String source) {
+    private void arm() {
         if (driving) return;
         driving = true;
         began = scheduler.now();
-        host.trace("armed source=" + source + " vendor_permitted=" + permitted);
+        cycleAt = began;
+        presentation.invalidate(began);
+        host.trace("armed source=drive vendor_permitted=" + permitted);
         queue(SETTLE_MS);
     }
 
-    private void reset() {
+    private void invalidate() {
         generation++;
-        driving = pending = sent = sentBeforeFeedback = waitingForPanel = false;
+        pending = probing = sent = sentBeforeFeedback = waitingForPanel = false;
+        cycleAt = scheduler.now();
+        presentation.invalidate(cycleAt);
+    }
+
+    private void reset() {
+        invalidate();
+        driving = feedback = false;
         attempts = 0;
     }
 
@@ -125,20 +217,27 @@ final class InstrumentWakeRecovery {
     }
 
     private void queue(long delay) {
-        if (!driving || !permitted || pending || sent || attempts >= MAX_ATTEMPTS || expired()) return;
+        if (!driving || !permitted || blocked() || pending || sent || attempts >= MAX_ATTEMPTS
+                || expired() || presentation.matched()) return;
         waitingForPanel = false;
         pending = true;
         long ticket = ++generation;
         scheduler.after(delay, () -> {
             if (ticket != generation) return;
             if (expired()) { pending = false; host.trace("expired"); return; }
+            if (presentation.matched()) { pending = false; return; }
+            if (host.launchBusy() || presentation.observing()) {
+                pending = false;
+                queue(250);
+                return;
+            }
             if (!host.mayProbe(display)) {
-                // Do not spend one of the three owner checks while the DIM is still starting.
                 pending = false;
                 waitingForPanel = true;
                 host.trace("deferred reason=awaiting_window_or_idle_navigation");
                 return;
             }
+            probing = true;
             host.trace("probe attempt=" + (++attempts) + " since_ignition_ms=" + (scheduler.now()-began)
                     + " feedback=" + feedback);
             scheduler.after(6_000, () -> finish(ticket, false, "timeout"));
@@ -150,17 +249,15 @@ final class InstrumentWakeRecovery {
     private void finish(long ticket, boolean accepted, String source) {
         if (generation != ticket) return;
         generation++;
-        pending = false;
+        pending = probing = false;
+        // Local success pauses repeats. Only action 35 + a fresh draw can close the evidence.
         sent = accepted;
         sentBeforeFeedback = accepted && !feedback;
         host.trace(source + " sent=" + sent + " attempt=" + attempts
-                + " physical_effect=unobserved");
+                + " sdk_and_window_ready=" + presentation.matched() + " physical_effect=unobserved");
         if (sent || attempts >= MAX_ATTEMPTS) return;
         long remaining = LAST_PROBE_WITHOUT_FEEDBACK_MS - (scheduler.now() - began);
         if (attempts == MAX_ATTEMPTS - 1 && !feedback && remaining > 5_000) {
-            // Two negative startup snapshots are common before DIM has reported a tab.
-            // Leave the last check available to the first permitted callback, with a
-            // bounded fallback if the vendor never emits one. Any new ticket cancels it.
             long waiting = generation;
             host.trace("deferred reason=awaiting_dim_feedback fallback_ms=" + remaining);
             scheduler.after(remaining, () -> {

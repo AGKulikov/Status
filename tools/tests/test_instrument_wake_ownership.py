@@ -39,6 +39,7 @@ class WakeReplay {
     }
     static class SystemClock {
         static long now;
+        static long uptimeMillis() { return now; }
         static long elapsedRealtime() { return now; }
         static void sleep(long delay) {
             now += delay;
@@ -49,7 +50,17 @@ class WakeReplay {
             if (scenario.equals("mode_reset")) mode = 1;
         }
     }
+    static class InstrumentOemController {
+        static long beginPresentation(long at, String reason) { return 1; }
+        static void presentationSent(long owner, boolean sent) {
+            if (sent && owner != 1) throw new AssertionError("invalid owner");
+        }
+    }
     static class InstrumentPanelActivity {
+        static void afterFreshFrame(int display, Runnable done) {
+            if ("window_lost_before_draw".equals(scenario)) kx11WindowEpoch++;
+            done.run();
+        }
         static InstrumentPanelLaunchCoordinator.WindowState windowState() {
             return new InstrumentPanelLaunchCoordinator.WindowState(true,true,true,true,true,2,1920,720);
         }
@@ -82,7 +93,7 @@ class WakeReplay {
                 + stack(2,"[0,720][728,906]","com.ecarx.hud/.hud.HomeActivity")
                 + stack(3,"[728,720][1568,1032]","com.ecarx.dimmenu/.MainActivity");
         for (String event : new String[]{"live","mode_1","mode_reset","owner_stale",
-                "menu_opened","call_started","window_lost","conflict","unknown_task","wrong_activity"}) {
+                "menu_opened","call_started","window_lost","window_lost_before_draw","conflict","unknown_task","wrong_activity"}) {
             scenario = event;
             current = true; call = false;
             mode = event.equals("mode_1") ? 1 : 3;
@@ -106,7 +117,8 @@ class InstrumentWakeOwnershipTest(unittest.TestCase):
     def test_already_live_panel_against_lower_oem_tasks_and_priority_changes(self):
         source = (PANEL / "InstrumentDisplayLauncher.java").read_text()
         methods = "\n".join(method(source, key) for key in (
-            "static void refreshPresentation(", "private static boolean canRefresh("))
+            "static void refreshPresentation(", "private static void refreshAfterFrame(",
+            "private static final class PresentationAttempt", "private static boolean canRefresh("))
         with tempfile.TemporaryDirectory() as temp:
             shell, replay = Path(temp) / "PrivilegedShell.java", Path(temp) / "WakeReplay.java"
             shell.write_text(SHELL, encoding="utf-8")

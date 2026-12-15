@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "3d6313a5aaf3565b20316d167a48cdc76e80de83929adef257a370a0af87bead",
+  "ledger_sha256": "f14fdaf38c4e7a9f71649ea7050aa29cf66b0b62aa9643f2c0da2b3d4ada537b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5968,9 +5968,19 @@
     {
       "key": "S412",
       "start": 9207,
-      "end": 9209,
+      "end": 9210,
       "level": 2,
       "title": "15.12.2026 · Повторная проверка API запуска приборки KX11",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S413",
+      "start": 9211,
+      "end": 9213,
+      "level": 2,
+      "title": "15.12.2026 · Согласование показа приборки после DRIVE",
       "parents": [
         "S000"
       ]
