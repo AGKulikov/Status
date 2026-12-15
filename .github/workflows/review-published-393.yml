@@ -1,0 +1,71 @@
+name: Independent anonymous 3.9.3 channel and public source verification
+on:
+  push:
+    branches: ['audit/pair-3.9.3']
+    paths: ['.github/workflows/review-published-393.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 16
+    env:
+      DOC: docs/releases/3.9.3
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Resolve exact published source and tools
+        id: selected
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          r="repos/$GITHUB_REPOSITORY"
+          gh api "$r/releases/tags/natro-v3.9.3" > public-release.json
+          gh api "$r/git/ref/tags/natro-v3.9.3" > public-tag.json
+          gh api "$r/git/ref/heads/release/natro-3.9.3" > public-branch.json
+          source=$(jq -er '.sourceCommit' "$DOC/publish-input.json")
+          echo "sha=$source" >> "$GITHUB_OUTPUT"
+          run=$(jq -er '.runId' "$DOC/publish-input.json")
+          name="Natro-3.9.3-signing-tools-$(jq -er '.runNumber' "$DOC/publish-input.json")"
+          digest=$(jq -er --arg n "$name" '.artifactHashes[$n]' "$DOC/publish-input.json")
+          id=$(gh api "$r/actions/runs/$run/artifacts" | jq -er --arg n "$name" --arg d "$digest" '.artifacts[] | select(.name == $n and .digest == $d) | .id')
+          gh api "$r/actions/artifacts/$id/zip" > sdk.zip
+          echo "${digest#sha256:}  sdk.zip" | sha256sum -c -
+          unzip -q sdk.zip -d sdk
+          chmod +x sdk/{aapt,apksigner,zipalign}
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          ref: ${{ steps.selected.outputs.sha }}
+          persist-credentials: false
+      - name: Compare every publicly downloaded source byte with the frozen Git tree
+        run: |
+          set -euo pipefail
+          v=source/tools/release393/verification
+          src=$(jq -er '.sourceCommit' "$DOC/publish-input.json")
+          tree=$(jq -er '.sourceTree' "$DOC/publish-input.json")
+          mkdir receipt
+          jq -e --arg s "$src" '.target_commitish==$s and .draft==false and .prerelease==false' public-release.json
+          jq -e '.assets[] | select(.name=="Natro-3.9.3-source.tar.gz")' public-release.json > observed-asset.json
+          digest=$(jq -er '.digest|split(":")[1]' observed-asset.json)
+          python3 "$v/download_public_source.py" --url "$(jq -er .browser_download_url observed-asset.json)" --size "$(jq -er .size observed-asset.json)" --sha256 "$digest" --output receipt/Natro-3.9.3-source.tar.gz --receipt receipt/anonymous-source-download.json
+          python3 - <<'PY'
+          import json,pathlib
+          def load(p): return json.loads(pathlib.Path(p+'.json').read_text())
+          r,a=load('public-release'),load('observed-asset')
+          m=dict(releaseId=r['id'],tag=r['tag_name'],target=r['target_commitish'],draft=r['draft'],prerelease=r['prerelease'],publishedAt=r['published_at'],tagObject=load('public-tag')['object'],branch='release/natro-3.9.3',branchObject=load('public-branch')['object'],asset=dict(id=a['id'],name=a['name'],url=a['browser_download_url'],digest=a['digest'],size=a['size']),anonymousDownload=load('receipt/anonymous-source-download'))
+          pathlib.Path('receipt/public-source-metadata.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          python3 "$v/check_public_source.py" --checkout source --output-directory receipt --source "$src" --tree "$tree" --version 3.9.3 --expected-release-id "$(jq -er .id public-release.json)" --expected-asset-id "$(jq -er .id observed-asset.json)" --expected-sha256 "$digest"
+      - name: Download both APKs and check install-over identity and API 28 signatures
+        run: |
+          python3 .github/scripts/read_back_public_351.py --version 3.9.3 --sdk sdk --verified "$DOC" --source "$(jq -er '.sourceCommit' "$DOC/publish-input.json")" --output receipt/independent-public-channel-verification.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: independent-3.9.3-verified
+          path: receipt/*.json
+          if-no-files-found: error
+
