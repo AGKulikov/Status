@@ -625,6 +625,7 @@ public final class PhoneConnectorController {
             leEnrollmentV2 = null;
             leEnrollmentActive = false;
             enrollmentHfpActive = false;
+            String attemptedAddress = enrollmentClassicAddress;
             enrollmentClassicAddress = "";
             if (snapshot.phase == AndroidIphoneLeEnrollmentV2.Phase.SUCCEEDED) {
                 nonRetryableEnrollmentRequired = false;
@@ -638,9 +639,22 @@ public final class PhoneConnectorController {
             } else {
                 ancsStatus = "explicit_le_enrollment_failed";
                 // The old binding and any unfinished authenticated WAL remain recoverable.
-                if (hasExactEnrollmentRecord(selectedAddress) && worker != null) {
+                if (attemptedAddress.equalsIgnoreCase(selectedAddress)
+                        && hasExactEnrollmentRecord(selectedAddress) && worker != null) {
+                    // A manual attempt may have staged a key after the previous proof failed.
+                    // Release the old stop only for a verified local pending owner. The transport
+                    // must still complete fresh C4 and encrypted H before promoting anything.
+                    if (nonRetryableEnrollmentRequired
+                            && selectedAddress.equalsIgnoreCase(nonRetryableEnrollmentAddress)
+                            && recordMatchesAndroid(IphoneLeEnrollmentRecordV2.validForSelectedClassic(
+                                    prefs.phoneBleV2PendingEnrollmentRecord(), selectedAddress),
+                                    prefs.phoneBleV2AndroidInstallationId().trim())) {
+                        nonRetryableEnrollmentRequired = false;
+                        nonRetryableEnrollmentAddress = "";
+                    }
                     worker.postDelayed(() -> runIfCurrent(token, () -> {
-                        if (!leEnrollmentActive && enrollmentRequest == null) ensureGatt(token);
+                        if (!leEnrollmentActive && enrollmentRequest == null
+                                && attemptedAddress.equalsIgnoreCase(selectedAddress)) ensureGatt(token);
                     }), 500L);
                 }
             }

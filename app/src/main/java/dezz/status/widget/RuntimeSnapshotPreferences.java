@@ -45,6 +45,7 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private Map<String, Object> values;
     private long revision, savedRevision;
     private boolean scheduled;
+    private long scheduleGeneration;
 
     public static SharedPreferences open(Context context, String name) {
         // The legacy isolated HUD is a disk reader; preserve its explicit cross-process reload.
@@ -124,10 +125,25 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private void scheduleLocked() {
         if (scheduled || revision == savedRevision) return;
         scheduled = true;
+        long token = ++scheduleGeneration;
         schedule.accept(() -> {
+            synchronized (lock) { if (token != scheduleGeneration) return; }
             try { persistLatest(); }
-            finally { synchronized (lock) { scheduled = false; scheduleLocked(); } }
+            finally {
+                synchronized (lock) {
+                    if (token == scheduleGeneration) { scheduled = false; scheduleLocked(); }
+                }
+            }
         }, delaySeconds);
+    }
+
+    // Invalidate an outstanding long timer after an explicit fast flush or route end.
+    // Its callback cannot clear a newer schedule or re-publish an old snapshot.
+    private void resetIntervalLocked() {
+        if (delaySeconds <= 5L) return;
+        delaySeconds = 5L;
+        scheduleGeneration++;
+        scheduled = false;
     }
 
     static long nextDelaySeconds(boolean navigation, long current, boolean success, long elapsedMs) {
@@ -171,7 +187,11 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             synchronized (lock) {
                 if (success) savedRevision = saving;
                 superseded = revision - saving;
-                delaySeconds = nextDelaySeconds(navigation, delaySeconds, success, elapsedMs);
+                long next = nextDelaySeconds(navigation, delaySeconds, success, elapsedMs);
+                if (next < delaySeconds) {
+                    resetIntervalLocked();
+                    scheduleLocked();
+                } else delaySeconds = next;
                 delay = delaySeconds;
             }
             if (!success || elapsedMs >= 250L) {
@@ -212,6 +232,8 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                 changes.clear();
                 if (changed.isEmpty()) return;
                 revision++;
+                if (navigation && changed.contains("routeActive")
+                        && !Boolean.TRUE.equals(values.get("routeActive"))) resetIntervalLocked();
                 scheduleLocked();
                 targets = new HashSet<>(listeners.keySet());
             }

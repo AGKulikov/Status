@@ -108,10 +108,27 @@ public final class RuntimeSnapshotPreferencesTest {
         f.succeed = true;
         assertTrue(f.store.edit().putLong("position", 2).commit());
         assertEquals(2L, f.disk.get("position"));
-        f.tasks.remove(0).run();
-        assertEquals(3, f.commits);
         f.store.edit().putLong("position", 3).apply();
         assertEquals(Long.valueOf(5L), f.delays.get(3));
+        f.tasks.remove(0).run(); // obsolete long timer
+        assertEquals(3, f.commits);
+        f.tasks.remove(0).run();
+        assertEquals(3L, f.disk.get("position"));
+    }
+
+    @Test public void endingRouteDoesNotWaitForLongBackoff() {
+        Fixture f = new Fixture();
+        f.succeed = false;
+        f.store.edit().putBoolean("routeActive", true).apply();
+        f.tasks.remove(0).run();
+        f.tasks.remove(0).run();
+        f.store.edit().remove("routeActive").apply();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 20L, 5L), f.delays);
+        f.succeed = true;
+        f.tasks.remove(1).run();
+        f.tasks.remove(0).run();
+        assertEquals(3, f.commits);
+        assertFalse(f.disk.containsKey("routeActive"));
     }
 
     private static final class Fixture {

@@ -364,7 +364,7 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         dezz.status.widget.phone.transport.v2.IphoneLeEnrollmentProtocolV2.EnrollmentSession enrollmentSession;
         long j = this.generation;
         dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase phase = this.phase;
-        return new dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Snapshot(j, phase, this.error, (phase != dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_SAS_CONFIRMATION || (enrollmentSession = this.session) == null) ? "" : enrollmentSession.sas, this.detail);
+        return new dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Snapshot(j, phase, this.error, (phase != dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.WAITING_FOR_SAS_CONFIRMATION || (enrollmentSession = this.session) == null) ? "" : enrollmentSession.sas, this.detail, prior == Prior.REPLACE);
     }
 
     @Override // java.lang.AutoCloseable
@@ -571,6 +571,9 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         if (bluetoothGatt == this.gatt && bluetoothGattCharacteristic == this.enrollmentCharacteristic && !terminal()) {
             logEvent("write C4 status=" + i);
             if (i != 0) {
+                // An explicit ATT request-not-supported for FINAL_COMMIT precedes
+                // Keychain staging. A lost ACK or a later C4/H failure is ambiguous.
+                if (phase == Phase.SENDING_FINAL_COMMIT && i == 6) commitMayHaveReachedHelper = false;
                 if (phase == Phase.SENDING_HELLO) {
                     fail(i == 6 ? ErrorKind.HELLO_REJECTED : ErrorKind.GATT, "initial C4 HELLO write failed");
                 } else {
@@ -862,7 +865,6 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         try {
             this.finalCommit = this.session.encodeFinalCommit(this.confirm);
             transition(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.SENDING_FINAL_COMMIT, "sending final authenticated post-bond commit", "");
-            this.commitMayHaveReachedHelper = true;
             writeEnrollment(this.finalCommit);
         } catch (java.security.GeneralSecurityException unused) {
             preferences.discardExactPhoneEnrollment(stagedRecord);
@@ -1010,6 +1012,9 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
         try {
             bluetoothGattCharacteristic.setWriteType(2);
             bluetoothGattCharacteristic.setValue(bArr);
+            // Cancellation before submission is a local failure. Once submitted, retain
+            // the WAL across timeouts or an uncertain platform exception.
+            if (phase == Phase.SENDING_FINAL_COMMIT) commitMayHaveReachedHelper = true;
             if (this.gatt.writeCharacteristic(bluetoothGattCharacteristic)) {
                 return;
             }
@@ -1018,9 +1023,6 @@ public final class AndroidIphoneLeEnrollmentV2 implements java.lang.AutoCloseabl
             }
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.GATT, "C4 write was not accepted");
         } catch (java.lang.RuntimeException unused) {
-            if (this.phase == dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.Phase.SENDING_FINAL_COMMIT) {
-                this.commitMayHaveReachedHelper = false;
-            }
             fail(dezz.status.widget.phone.transport.v2.android.AndroidIphoneLeEnrollmentV2.ErrorKind.GATT, "C4 write failed to start");
         }
     }

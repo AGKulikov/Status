@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "6ec96c9652da514449c8945abd515ee5cb6ce5e122dcfb16f47e302a5458ae2a",
+      "sha256": "25c3fd5140d43aa4dfa9e832c6379f0461587429bf4611c24ffdfe1863705748",
       "access_kinds": [
         "preferences"
       ]
