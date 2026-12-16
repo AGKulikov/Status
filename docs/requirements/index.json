@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b0d0723dfe1890b5f14aa7fc0c63df03bd4e1e4676e8b0596f6a0dc3b3d2ecf3",
+  "ledger_sha256": "b32ca8aeaf65328cdc5eda33797c0da22cd8232bae979f59c10b27626623460b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6032,9 +6032,19 @@
     {
       "key": "S418",
       "start": 9235,
-      "end": 9237,
+      "end": 9238,
       "level": 2,
       "title": "16.12.2026 · RENEW-001, частичная проверка на KX11",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S419",
+      "start": 9239,
+      "end": 9241,
+      "level": 2,
+      "title": "16.12.2026 · RENEW-001, автоматическое чтение после сна автомобиля",
       "parents": [
         "S000"
       ]
