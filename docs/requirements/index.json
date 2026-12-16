@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "8ad4a59b17d3508dbfae246d1b4f2072ce4858adb14265ccfecf6b93340edf05",
+  "ledger_sha256": "63cbe23a0dca11d09869108c0f4ef38b01ed7297a500ce035b97bfc9a010427a",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5988,11 +5988,22 @@
     {
       "key": "S414",
       "start": 9215,
-      "end": 9219,
+      "end": 9220,
       "level": 2,
       "title": "16.12.2026 · Выезд после обновления 3.9.3 и проверка пары 3.9.4",
       "parents": [
         "S000"
+      ]
+    },
+    {
+      "key": "S415",
+      "start": 9221,
+      "end": 9223,
+      "level": 3,
+      "title": "Выпуск 3.9.4 · Подтверждение REL-001–017, BASE и FIELD",
+      "parents": [
+        "S000",
+        "S414"
       ]
     }
   ]
