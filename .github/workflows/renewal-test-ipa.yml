@@ -1,0 +1,59 @@
+name: Renewal Lab · Natro Test iPhone
+on:
+  push:
+    branches: [lab/ios-renewal-20261215]
+    paths:
+      - 'labs/renewal/ios-test/**'
+      - '.github/workflows/renewal-test-ipa.yml'
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Compile with iPhoneOS SDK and verify unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 tools/requirements.py check
+          mkdir -p out
+          git rev-parse HEAD > out/source.txt
+          xcodebuild -version | tee out/toolchain.txt
+          xcrun --sdk iphoneos --show-sdk-version | tee -a out/toolchain.txt
+          bash labs/renewal/ios-test/build.sh xcode "$PWD/out" | tee out/report.json
+          python3 -B labs/renewal/ios-test/test.py out/Natro-Test-1.1.ipa
+          shasum -a 256 out/*.ipa | tee out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-Test-1.1-${{ github.run_id }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Launch native app in an iPhone simulator with no signing profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd labs/renewal/ios-test
+          sim="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if "SimRuntime.iOS-" in k for d in ds if d["name"].startswith("iPhone")))' )"
+          xcrun simctl boot "$sim"
+          app="$RUNNER_TEMP/NatroInstallTest.app"
+          mkdir -p "$app"
+          cp Info.plist.in "$app/Info.plist"
+          plutil -replace CFBundleSupportedPlatforms.0 -string iPhoneSimulator "$app/Info.plist"
+          plutil -replace DTPlatformName -string iphonesimulator "$app/Info.plist"
+          plutil -remove UIRequiredDeviceCapabilities "$app/Info.plist"
+          xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios15.0-simulator" \
+            -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" -DNATRO_XCODE \
+            -fobjc-arc -framework UIKit -framework Foundation -framework QuartzCore App.m -o "$app/NatroInstallTest"
+          codesign --sign - --force "$app"
+          xcrun simctl bootstatus "$sim"
+          xcrun simctl install "$sim" "$app"
+          xcrun simctl launch "$sim" ru.natro.installtest
+          sleep 5
+          xcrun simctl spawn "$sim" launchctl list | grep -F 'ru.natro.installtest' | grep -E '^[0-9]+[[:space:]]'
