@@ -1,4 +1,5 @@
-// Natro Renewal Lab. The only profile operation in this target is Misagent CopyAll.
+// Read-only diagnostic. CopyAll is independent of the optional Natro Test Lookup.
+mod lookup;
 use idevice::{
     ReadWrite, RsdService,
     misagent::MisagentClient,
@@ -15,7 +16,7 @@ use jni::{
     sys::jint,
 };
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     net::{IpAddr, Ipv4Addr, SocketAddr},
     panic::{AssertUnwindSafe, catch_unwind},
     time::Duration,
@@ -33,6 +34,7 @@ struct Call<'a> {
     this: JObject<'a>,
     local: Ipv4Addr,
     peer: Ipv4Addr,
+    lookup_pending: Cell<bool>,
 }
 impl Call<'_> {
     fn event(&self, kind: i32, msg: &str) -> Result<()> {
@@ -58,6 +60,20 @@ impl Call<'_> {
         )
         .map_err(|_| 99)?;
         env.delete_local_ref(bytes).map_err(|_| 99)
+    }
+    fn lookup_targets(&self) -> Result<Option<lookup::Targets>> {
+        let mut env = self.env.borrow_mut();
+        let text = JString::from(
+            env.call_method(&self.this, "lookupTargets", "()Ljava/lang/String;", &[])
+                .and_then(|v| v.l())
+                .map_err(|_| 99)?,
+        );
+        if text.is_null() {
+            return Ok(None);
+        }
+        let names: String = env.get_string(&text).map_err(|_| 99)?.into();
+        env.delete_local_ref(text).map_err(|_| 99)?;
+        Ok(lookup::Targets::parse(&names))
     }
     async fn cancelled(&self) {
         loop {
@@ -179,7 +195,15 @@ impl Call<'_> {
             item.fill(0);
             r?;
         }
-        Ok(())
+        drop(profiles);
+        let Some(targets) = self.lookup_targets()? else {
+            return self.deliver(3, lookup::BAD.as_bytes());
+        };
+        self.event(10, "")?;
+        self.lookup_pending.set(true);
+        let response = lookup::run(targets, &mut link, &mut services).await;
+        self.lookup_pending.set(false);
+        self.deliver(3, response.as_bytes())
     }
 }
 
@@ -220,6 +244,7 @@ pub extern "system" fn Java_ru_natro_renewallab_Bridge_run<'a>(
             this,
             local,
             peer,
+            lookup_pending: Cell::new(false),
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -240,7 +265,12 @@ pub extern "system" fn Java_ru_natro_renewallab_Bridge_run<'a>(
             tokio::select! {
                 biased;
                 _ = context.cancelled() => Err(98),
-                outcome = timeout(limit, Box::pin(operation)) => outcome.unwrap_or(Err(97)),
+                outcome = timeout(limit, Box::pin(operation)) => match outcome {
+                    Ok(result) => result,
+                    // A slow CopyAll can leave less than six seconds in the total budget.
+                    Err(_) if context.lookup_pending.get() => context.deliver(3, lookup::TIMEOUT.as_bytes()),
+                    Err(_) => Err(97),
+                },
             }
         });
         bytes.fill(0);

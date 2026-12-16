@@ -17,7 +17,7 @@ grep -Fxq 'Signer #1 certificate SHA-256 digest: 6e9855aedc008bbdd8a7fbf3f490be0
 apksigner verify --min-sdk-version 28 --max-sdk-version 28 "$apk"
 aapt dump badging "$apk" > "$tmp/info"
 grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|native-code:|launchable-activity:|uses-permission:)' "$tmp/info"
-grep -Fq "package: name='ru.natro.renewallab' versionCode='2' versionName='0.1.1'" "$tmp/info"
+grep -Fq "package: name='ru.natro.renewallab' versionCode='3' versionName='0.2.0'" "$tmp/info"
 grep -Fxq "application-label:'Natro Renewal Lab'" "$tmp/info"
 grep -Fq "launchable-activity: name='ru.natro.renewallab.Lab'" "$tmp/info"
 grep -Fxq "sdkVersion:'28'" "$tmp/info"
@@ -48,7 +48,7 @@ if [ -n "${2:-}" ]; then
     grep -F 'Signer #1 certificate SHA-256 digest:' "$tmp/sign" > "$tmp/new-key"
     cmp "$tmp/old-key" "$tmp/new-key"
     aapt dump badging "$2" > "$tmp/prior"
-    grep -Fq "package: name='ru.natro.renewallab' versionCode='1' versionName='0.1.0'" "$tmp/prior"
-    echo '0.1.0 -> 0.1.1: matching package and signer, versionCode 1 -> 2'
+    grep -Fq "package: name='ru.natro.renewallab' versionCode='2' versionName='0.1.1'" "$tmp/prior"
+    echo '0.1.1 -> 0.2.0: matching package and signer, versionCode 2 -> 3'
 fi
 sha256sum "$apk" | cut -d' ' -f1

@@ -20,6 +20,8 @@ final class Bridge {
     private boolean aborted;
     private byte[] record;
     private final List<byte[]> profiles = new ArrayList<>();
+    private Profiles.Report parsed;
+    private String lookup;
     Bridge(Inet4Address local, Inet4Address peer, Observer ui) {
         this.local = local;
         this.peer = peer;
@@ -33,7 +35,18 @@ final class Bridge {
     private void receive(int kind, byte[] bytes) {
         if (stopped()) { Arrays.fill(bytes, (byte)0); return; }
         if (kind == 1) record = bytes;
-        else profiles.add(bytes);
+        else if (kind == 2 && parsed == null && profiles.size()<128) profiles.add(bytes);
+        else if (kind == 3) {
+            try {
+                lookup = lookup==null && parsed!=null && bytes.length<=4096 ?
+                        new String(bytes,java.nio.charset.StandardCharsets.US_ASCII) : "BAD";
+            } finally { Arrays.fill(bytes,(byte)0); }
+        } else { aborted=true; Arrays.fill(bytes,(byte)0); }
+    }
+    // Native requests exactly these bundle IDs in the same authenticated session.
+    private String lookupTargets() {
+        if (stopped()) return "";
+        return Inventory.targets(report());
     }
     private void event(int kind, String data) {
         if (stopped()) return;
@@ -60,6 +73,7 @@ final class Bridge {
             case 7: ui.phase(2, "Туннель открыт • поиск служб"); break;
             case 8: ui.phase(3, "Службы iPhone доступны • запрос доступа"); break;
             case 9: ui.phase(3, "Читаю профили • CopyAll"); break;
+            case 10: ui.phase(3,"Проверяю установку Natro Test • Lookup"); break;
             default: aborted = true;
         }
     }
@@ -77,8 +91,18 @@ final class Bridge {
         record = null;
         return value;
     }
-    Profiles.Report report() { return Profiles.inspect(profiles); }
+    Profiles.Report report() {
+        if (parsed==null) {
+            parsed=Profiles.inspect(profiles);
+            for (byte[] item:profiles) Arrays.fill(item,(byte)0);
+            profiles.clear();
+        }
+        return parsed;
+    }
+    Inventory inventory() { return Inventory.from(report(),lookup); }
     void clear() {
+        lookup=null;
+        parsed=null;
         if (record != null) Arrays.fill(record, (byte)0);
         for (byte[] bytes : profiles) Arrays.fill(bytes, (byte)0);
         profiles.clear();

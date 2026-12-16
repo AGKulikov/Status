@@ -8,8 +8,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
 import android.os.*;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.*;
+import android.view.inputmethod.EditorInfo;
 import android.widget.*;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -18,13 +20,23 @@ import java.util.concurrent.*;
 
 /** Visible-only lab. No receiver on boot and no background sign-in, sync or writes to iOS profiles. */
 public final class Lab extends Activity implements Attempt.Ui {
+    private static final String VERSION="0.2.0";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor(
         r -> new Thread(null,r,"RenewalLab",8L*1024*1024));
     private final Session sessions=new Session();
-    private final Deque<String> events=new ArrayDeque<>();
+    // Process memory, main thread only. Never retain a View, a network address,
+    // pairing material, profile report or Inventory across Activity instances.
+    private static final Deque<String> events=new ArrayDeque<>();
+    private static int screenCount;
+    private final int screenId=++screenCount;
+    private long pausedAt=-1;
+    private int attemptNumber;
+    private AlertDialog journal;
+    private TextView journalText;
+    private Inventory previous, fresh;
     private Vault vault;
     private WifiManager wifi;
     private ConnectivityManager cm;
@@ -36,7 +48,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     private boolean visible;
     private Attempt running;
     private int stage;
-    private TextView state,summary,message,pair,run,mode;
+    private TextView state,summary,message,pair,run,mode,compare;
     private final TextView[] values=new TextView[4];
     private final TextView[] numbers=new TextView[4];
 
@@ -51,6 +63,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         scale=Math.max(.35f,Math.min(dm.widthPixels/1640f,dm.heightPixels/690f));
         makeUi();
         idle();
+        log("Новый экран • только чтение");
     }
     private int px(int v) { return Math.round(v*scale); }
     private GradientDrawable round(int color,int radius) {
@@ -89,16 +102,18 @@ public final class Lab extends Activity implements Attempt.Ui {
     private void makeUi() {
         LinearLayout screen=box(false,BG,28);
         screen.setBackgroundColor(BG);
+        // Leave the ECARX music overlay clear of the title and every touch target.
+        screen.setPadding(px(28),px(70),px(28),px(12));
         LinearLayout head=box(true,0,0);
         ImageView icon=new ImageView(this);
         icon.setImageResource(getResources().getIdentifier("renewal","drawable",getPackageName()));
         add(head,icon,62,62,0,0);
         add(head,text("Natro  /  Renewal Lab",36,LIGHT,true),0,-1,17,1);
-        add(head,text("0.1.1    •    ТОЛЬКО ЧТЕНИЕ",21,MINT,true),-2,-1,10,0);
+        add(head,text(VERSION+"    •    ТОЛЬКО ЧТЕНИЕ",21,MINT,true),-2,-1,10,0);
         mode=button("Режим модема",SUB,v -> networkDialog());
         add(head,mode,245,62,36,0);
         add(head,button("Журнал",SUB,v -> logDialog()),156,62,14,0);
-        add(screen,head,-1,68,0,0);
+        add(screen,head,-1,64,0,0);
         LinearLayout body=box(true,0,0);
         LinearLayout steps=box(false,CARD,24);
         String[] names={"Сеть Wi-Fi","Обнаружение","Доверие и туннель","Профили Natro"};
@@ -117,24 +132,28 @@ public final class Lab extends Activity implements Attempt.Ui {
             if (i!=3) { View line=new View(this); line.setBackgroundColor(SUB); add(steps,line,-1,1,0,0); }
         }
         add(body,steps,0,-1,0,1.02f);
-        LinearLayout result=box(false,CARD,29);
+        LinearLayout result=box(false,CARD,24);
         state=text("ПРОВЕРКА",21,BLUE,true);
         add(result,state,-1,34,0,0);
         summary=text("",38,LIGHT,true);
-        add(result,summary,-1,-2,10,0);
+        add(result,summary,-1,-2,6,0);
         ScrollView scroll=new ScrollView(this);
-        message=text("",26,DIM,false);
-        message.setLineSpacing(px(5),1);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        message=text("",25,LIGHT,false);
+        message.setLineSpacing(px(6),1);
+        message.setPadding(0,0,px(16),px(4));
         scroll.addView(message);
-        add(result,scroll,-1,0,15,1);
+        add(result,scroll,-1,0,11,1);
         LinearLayout actions=box(true,0,0);
         pair=button("Создать пару",SUB,v -> pairing());
+        compare=button("Сверить метку",SUB,v -> compareDialog());
         run=button("Проверить",MINT,v -> { if(running==null) begin(false,"ручная"); else cancel("Остановлено", false); });
-        add(actions,pair,0,-1,0,1); add(actions,run,0,-1,14,1);
-        add(result,actions,-1,79,16,0);
+        add(actions,pair,0,-1,0,1); add(actions,compare,0,-1,12,1); add(actions,run,0,-1,12,1);
+        add(result,actions,-1,74,12,0);
         add(body,result,0,-1,22,1);
-        add(screen,body,-1,0,22,1);
-        add(screen,text("Проверяйте на стоянке.  Автопроверка работает, пока открыт этот экран.  Сроки приложений не меняются.",22,DIM,false),-1,39,12,0);
+        add(screen,body,-1,0,14,1);
+        add(screen,text("Проверяйте на стоянке.  Автопроверка работает, пока открыт этот экран.  Сроки приложений не меняются.",22,DIM,false),-1,34,7,0);
         setContentView(screen);
     }
     private void status(String badge,String title,String body,int color) {
@@ -145,6 +164,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     private void buttons() {
         boolean active=running!=null;
+        compare.setVisibility(!active && fresh!=null ? View.VISIBLE : View.GONE);
         pair.setText(vault.exists()?"Забыть пару":"Создать пару");
         run.setText(active?"Остановить":"Проверить");
         // Pairing can supersede the first automatic discovery.
@@ -166,15 +186,18 @@ public final class Lab extends Activity implements Attempt.Ui {
         values[n].setText(label); values[n].setTextColor(color); numbers[n].setTextColor(color);
     }
     private void idle() {
+        fresh=null;
         resetRows(); buttons();
         if (route==null) status("НЕТ СЕТИ","Подключите магнитолу",
             "Включите на iPhone режим модема и подключите магнитолу к его Wi-Fi. Нужен частный адрес IPv4 и шлюз.",AMBER);
         else status("WI-FI ПОДКЛЮЧЁН","Готово к проверке",
-            "Для первой связи нажмите «Создать пару». На iPhone откройте настройки режима разработчика. Для повторной проверки нажмите «Проверить».",BLUE);
+            vault.exists()?"Пара сохранена. Проверка начнётся автоматически при новом подключении. Для повторного чтения нажмите «Проверить».":
+            "Для первой связи нажмите «Создать пару». На iPhone откройте настройки режима разработчика.",BLUE);
     }
     private void log(String text) {
         if (events.size()>=100) events.removeFirst();
-        events.addLast(new SimpleDateFormat("HH:mm:ss",Locale.ROOT).format(new Date())+"   "+text);
+        events.addLast(new SimpleDateFormat("HH:mm:ss",Locale.ROOT).format(new Date())+"   Э"+screenId+"   "+text);
+        if (journalText!=null) refreshJournal(false);
     }
     private void flag(boolean secure) {
         if (secure) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -184,15 +207,49 @@ public final class Lab extends Activity implements Attempt.Ui {
         }
     }
     private void dismissPending() {
-        AlertDialog previous=pending;
+        AlertDialog old=pending;
         pending=null;
-        if (previous!=null) previous.dismiss();
+        if (old!=null) old.dismiss();
+    }
+    private AlertDialog.Builder dialog(String title) {
+        TextView heading=text(title,29,LIGHT,true);
+        heading.setPadding(px(26),px(20),px(26),px(8));
+        heading.setBackgroundColor(CARD);
+        return new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                .setCustomTitle(heading);
+    }
+    private void showDialog(AlertDialog dialog,int width) {
+        dialog.getWindow().setBackgroundDrawable(round(CARD,22));
+        dialog.show();
+        dialog.getWindow().setLayout(px(width),WindowManager.LayoutParams.WRAP_CONTENT);
+        TextView body=dialog.findViewById(android.R.id.message);
+        if (body!=null) {
+            body.setTextColor(LIGHT);
+            body.setBackgroundColor(CARD);
+            body.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(24));
+        }
+        for (int id:new int[]{AlertDialog.BUTTON_NEUTRAL,AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_POSITIVE}) {
+            Button control=dialog.getButton(id);
+            if (control==null || control.getVisibility()!=View.VISIBLE) continue;
+            control.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x3cffffff),round(CARD,14),null));
+            control.setTextColor(id==AlertDialog.BUTTON_NEGATIVE?LIGHT:MINT);
+            control.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(23));
+            control.setMinHeight(px(64));
+            control.setPadding(px(22),0,px(22),0);
+        }
     }
     private void present(AlertDialog dialog) {
+        present(dialog,null);
+    }
+    private void present(AlertDialog dialog,EditText sensitive) {
         dismissPending();
         pending=dialog;
-        dialog.setOnDismissListener(d -> { if (pending==d) pending=null; });
-        dialog.show();
+        dialog.setOnDismissListener(d -> {
+            if (sensitive!=null) sensitive.getText().clear();
+            if (pending==d) pending=null;
+        });
+        showDialog(dialog,1000);
     }
     private String routeKey() { return route==null?"":route.key(); }
     private void observeRoute() {
@@ -204,11 +261,14 @@ public final class Lab extends Activity implements Attempt.Ui {
         String key=next==null?"":next.key();
         boolean changed=!wifiKey.equals(key);
         if (changed) {
+            boolean replaced=route!=null && next!=null;
             dismissPending();
             cancel("Сеть сменилась", true);
+            previous=null;
             target="";
             route=next;
             wifiKey=key;
+            if (replaced) log("Маршрут Wi-Fi сменился");
             log(route==null?"Wi-Fi отключён":"Получен маршрут Wi-Fi");
             idle();
         }
@@ -230,11 +290,30 @@ public final class Lab extends Activity implements Attempt.Ui {
             handler.postDelayed(this,1000);
         }
     };
-    @Override protected void onStart() { super.onStart(); visible=true; watch.run(); }
+    @Override protected void onStart() {
+        super.onStart();
+        visible=true;
+        if (pausedAt>=0) {
+            long seconds=(SystemClock.elapsedRealtime()-pausedAt)/1000;
+            log("Возврат через "+seconds+" с • сверяю маршрут");
+            pausedAt=-1;
+        }
+        // The screen does not monitor connectivity while stopped. An unchanged
+        // route on return is not proof that Wi-Fi was available the whole time.
+        if (!refreshRoute())
+            log(route==null?"Нет маршрута Wi-Fi":"Маршрут при возврате прежний");
+        handler.postDelayed(watch,1000);
+    }
     @Override protected void onStop() {
         visible=false; handler.removeCallbacks(watch);
+        pausedAt=SystemClock.elapsedRealtime();
+        log("Экран скрыт • наблюдение приостановлено");
+        if (journal!=null) journal.dismiss();
         dismissPending();
-        cancel("Экран закрыт",true); super.onStop();
+        previous=null;
+        if (running!=null) cancel("Экран закрыт",true);
+        else idle();
+        super.onStop();
     }
     @Override protected void onDestroy() { worker.shutdownNow(); super.onDestroy(); }
     private void release() {
@@ -254,9 +333,12 @@ public final class Lab extends Activity implements Attempt.Ui {
     private void begin(boolean enroll,String reason) {
         if (!visible || running!=null || refreshRoute()) return;
         if (route==null) { idle(); return; }
+        if (pending!=null && fresh!=null) dismissPending();
+        fresh=null;
+        if (enroll) previous=null;
         resetRows(); enrolling=enroll; stage=1;
         running=new Attempt(wifi,route,vault,this,enroll);
-        log((enroll?"Сопряжение":"Проверка")+" • "+reason+" • "+(target.isEmpty()?"шлюз":"общая сеть"));
+        log((enroll?"Сопряжение":"Проверка")+" • "+reason+" • "+(target.isEmpty()?"шлюз":"общая сеть")+" • №"+(++attemptNumber));
         buttons();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (enroll) {
@@ -271,7 +353,12 @@ public final class Lab extends Activity implements Attempt.Ui {
         handler.post(() -> {
             if (!currentAttempt(owner)) return;
             if (index>stage) numbers[stage].setTextColor(MINT);
-            stage=index; row(stage,value,BLUE); log(value);
+            stage=index; row(stage,value,BLUE);
+            // Phase strings are safe protocol labels. Do not let a malformed
+            // future phase expose a PIN, profile tag or UUID in the journal.
+            if (value.matches("(?is).*(?:[\r\n]|[0-9]{6}|[0-9a-f]{8}|[0-9a-f]{4}[ -][0-9a-f]{4}[ -][0-9a-f]{4}).*"))
+                log("Шаг "+(stage+1));
+            else log(value);
 
         });
     }
@@ -292,15 +379,24 @@ public final class Lab extends Activity implements Attempt.Ui {
         handler.post(() -> {
             if (!currentAttempt(owner)) return;
             long now=SystemClock.elapsedRealtime();
-            long time=(now-owner.since)/1000;
+            String time=String.format(Locale.ROOT,"%.1f",(now-owner.since)/1000d).replace('.',',');
             sessions.handled(now);
+            Inventory inventory=owner.inventory;
+            String delta=result==0 && previous!=null && inventory!=null?inventory.delta(previous):"";
+            previous=result==0?inventory:null;
+            fresh=(result==0 || result==37) && inventory!=null && inventory.hasTest()?inventory:null;
             release();
-            String logged=result==0?"получен ответ CopyAll":result==36?"ошибка разбора списка профилей":detail;
-            log("Итог "+result+" • "+time+" с • "+logged);
+            // Never append the report to process memory, even for partial reads.
+            String logged=result==0?"CopyAll и Lookup ответили":result==36?"ошибка разбора списка профилей":
+                result==37?"CopyAll получен • Lookup недоступен":"шаг "+(stage+1);
+            log("Итог "+result+" • "+time+" с • "+logged+" • №"+attemptNumber);
             if (result==0) {
                 row(3,"Список профилей получен",MINT);
-                status("ОТВЕТ IPHONE   /   "+time+" С","Сроки из профилей",detail+
+                status("ОТВЕТ IPHONE   /   "+time+" С","Natro Test",delta+detail+
                     "\n\nДата в профиле не подтверждает запуск приложения после продления.",MINT);
+            } else if (result==37) {
+                row(3,"Профили прочитаны • установка не проверена",AMBER);
+                status("ПРОФИЛИ ПРОЧИТАНЫ   /   КОД 37   /   "+time+" С","Natro Test",detail,AMBER);
             } else if (result==36) {
                 row(3,"Список разобран не полностью",AMBER);
                 status("ШАГ 04   /   КОД 36   /   "+time+" С","Ошибка разбора профилей",
@@ -325,7 +421,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         if (!forget && route==null) { idle(); return; }
         String offered=routeKey();
         sessions.suppressCurrent();
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(forget?"Забыть пару Natro Lab?":"Создать пару с iPhone?")
+        AlertDialog dialog=dialog(forget?"Забыть пару Natro Lab?":"Создать пару с iPhone?")
             .setMessage(forget?"Магнитола удалит только свою запись Natro Lab. Доверие на iPhone этим действием не отзывается. Связь Helper и SideStore не меняется.":
                 "Подтверждение на iPhone даст магнитоле права доверенного компьютера разработчика. Используйте только свою магнитолу и свою сеть. Запись пары будет зашифрована на магнитоле. Эта версия запрашивает профили только для чтения.")
             .setNegativeButton("Отмена",null)
@@ -333,6 +429,8 @@ public final class Lab extends Activity implements Attempt.Ui {
                 if (!currentDialog(d,offered)) return;
                 if (!forget) begin(true,"по запросу");
                 else {
+                    fresh=previous=null;
+                    buttons();
                     try { vault.forget(); log("Локальная запись удалена"); idle(); }
                     catch (Exception e) { status("ХРАНИЛИЩЕ","Ошибка удаления","Проверьте хранилище Android.",AMBER); }
                 }
@@ -347,10 +445,13 @@ public final class Lab extends Activity implements Attempt.Ui {
         sessions.suppressCurrent();
         final EditText address=new EditText(this);
         address.setHint("IPv4 iPhone в общей сети");
+        address.setTextColor(LIGHT);
+        address.setHintTextColor(DIM);
+        address.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(26));
         address.setText(target);
         address.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
         address.setSingleLine();
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Как подключён iPhone?")
+        AlertDialog dialog=dialog("Как подключён iPhone?")
             .setMessage("В режиме модема используется шлюз Wi-Fi. Для проверки через общий роутер введите адрес iPhone из настроек Wi-Fi. Он должен быть в той же подсети.")
             .setView(address).setNegativeButton("Отмена",null)
             .setNeutralButton("Режим модема",(d,w)-> { if (currentDialog(d,offered)) select(""); })
@@ -368,20 +469,100 @@ public final class Lab extends Activity implements Attempt.Ui {
         if (now==null || !wifiKey.equals(now.key())) return false;
         try { now=now.withTarget(value); }
         catch (IOException e) { return false; }
+        previous=null;
         route=now; target=value; idle();
         observeRoute();
         begin(false,"после выбора сети"); return true;
     }
-    private void logDialog() {
-        StringBuilder data=new StringBuilder("Natro Renewal Lab 0.1.1 • API "+Build.VERSION.SDK_INT+"\n");
+    private void compareDialog() {
+        if (!visible || fresh==null || running!=null || refreshRoute()) return;
+        final Inventory source=fresh;
+        final String offered=routeKey();
+        EditText input=new EditText(this);
+        input.setHint("XXXX XXXX XXXX");
+        input.setSingleLine();
+        input.setSaveEnabled(false);
+        input.setSaveFromParentEnabled(false);
+        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE);
+        // Block invalid pastes in full. Truncating a longer value could match
+        // a profile the user did not mean to compare.
+        input.setFilters(new android.text.InputFilter[]{(s,start,end,dest,a,b) -> {
+            if (dest.length()-(b-a)+end-start>14 ||
+                    !s.subSequence(start,end).toString().matches("[0-9a-fA-F -]*"))
+                return dest.subSequence(a,b);
+            return null;
+        }});
+        input.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(29));
+        input.setTextColor(LIGHT);
+        input.setHintTextColor(DIM);
+        AlertDialog d=dialog("Сверить метку Natro Test")
+            .setMessage("Введите 12 знаков с экрана Natro Test на iPhone. Допустимы цифры и буквы A–F. Сверка выполняется только на магнитоле.")
+            .setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сверить",null).create();
+        d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        present(d,input);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (!currentDialog(d,offered) || fresh!=source || running!=null) return;
+            String tag=input.getText().toString().toUpperCase(Locale.ROOT);
+            if (!tag.matches("[A-F0-9]{4}([ -]?[A-F0-9]{4}){2}")) {
+                input.setError("Введите три группы по четыре знака от 0 до 9 и от A до F");
+                return;
+            }
+            String answer=source.compare(tag.replace(" ","").replace("-",""));
+            input.getText().clear();
+            AlertDialog result=dialog("Сверка метки Natro Test").setMessage(answer)
+                .setPositiveButton("Закрыть",null).create();
+            result.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            present(result);
+        });
+        input.setOnEditorActionListener((v,action,event) -> {
+            if (action!=EditorInfo.IME_ACTION_DONE) return false;
+            d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            return true;
+        });
+    }
+    private String journalSnapshot() {
+        StringBuilder data=new StringBuilder("Natro Renewal Lab "+VERSION+" • API "+Build.VERSION.SDK_INT
+            +" • текущий экран Э"+screenId+"\n");
         for (String event:events) data.append("\n").append(event);
-        final String text=data.toString();
-        new AlertDialog.Builder(this).setTitle("Журнал текущего запуска")
-            .setMessage(text).setPositiveButton("Закрыть",null)
-            .setNeutralButton("Скопировать",(d,w)->{
+        return data.toString();
+    }
+    private void refreshJournal(boolean first) {
+        ScrollView scroll=(ScrollView)journalText.getParent();
+        boolean atEnd=first || !scroll.canScrollVertically(1);
+        journalText.setText(journalSnapshot());
+        if (atEnd) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    private void logDialog() {
+        if (!visible || (journal!=null && journal.isShowing())) return;
+        // ECARX may override the system alert theme. Explicit paired foreground
+        // and background colours keep both the transcript and controls legible.
+        LinearLayout panel=box(false,CARD,22);
+        add(panel,text("Журнал текущего запуска",29,LIGHT,true),-1,44,0,0);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setBackground(round(BG,14));
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        journalText=text("",24,LIGHT,false);
+        journalText.setPadding(px(19),px(12),px(24),px(12));
+        journalText.setLineSpacing(px(6),1);
+        scroll.addView(journalText);
+        add(panel,scroll,-1,330,12,0);
+        AlertDialog d=new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+            .setView(panel).setPositiveButton("Закрыть",null)
+            .setNeutralButton("Скопировать",(dialog,w)->{
                 ClipboardManager c=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                if (c!=null) c.setPrimaryClip(ClipData.newPlainText("Natro Lab",text));
+                if (c!=null) c.setPrimaryClip(ClipData.newPlainText("Natro Lab",journalSnapshot()));
                 Toast.makeText(this,"Журнал скопирован",Toast.LENGTH_SHORT).show();
-            }).show();
+            }).create();
+        journal=d;
+        d.setOnDismissListener(item -> {
+            if (journal==d) { journal=null; journalText=null; }
+        });
+        showDialog(d,1220);
+        refreshJournal(true);
     }
 }

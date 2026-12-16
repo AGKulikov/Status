@@ -24,7 +24,7 @@ import org.xml.sax.helpers.DefaultHandler;
 final class Profiles {
     private static final int MIB = 1024 * 1024;
     private static final String HELPER = "ru.natro.kx11ancshelper";
-    private static final String TEST = "ru.natro.installtest";
+    static final String TEST = "ru.natro.installtest";
     private static final Pattern TEAM = Pattern.compile("[A-Z0-9]{10}");
     private static final DateTimeFormatter DATE = DateTimeFormatter
             .ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
@@ -36,9 +36,12 @@ final class Profiles {
     static final class Report {
         final boolean complete;
         final String text;
-        Report(boolean complete, String text) {
+        final List<Entry> entries;
+        Report(boolean complete, String text) { this(complete, text, Collections.emptyList()); }
+        Report(boolean complete, String text, List<Entry> entries) {
             this.complete = complete;
             this.text = text;
+            this.entries = Collections.unmodifiableList(entries);
         }
     }
 
@@ -66,8 +69,13 @@ final class Profiles {
                 require(f.expiry != null && f.expiry.length() == 20);
                 LocalDateTime expiry = LocalDateTime.parse(f.expiry, DATE);
                 require(expiry.getYear() > 0);
-                String identity = f.app + "/" + f.expiry + "/" + f.uuid;
-                if (seen.add(identity)) entries.add(new Entry(label, expiry));
+                boolean test = isTest(f.app.substring(11));
+                // Hash the unmodified CMS bytes. Two different envelopes can have the
+                // same UUID and date. Never collapse different test fingerprints.
+                String fingerprint = test ? digest(data) : "";
+                String identity = test ? fingerprint : f.app + "/" + f.expiry + "/" + f.uuid;
+                if (seen.add(identity)) entries.add(new Entry(label, expiry, test ? f.app : "",
+                        test && f.team != null ? f.team : "", fingerprint));
             } catch (Exception ignored) {
                 // Parser exceptions may contain device or account data.
                 incomplete = true;
@@ -78,7 +86,7 @@ final class Profiles {
         }
         Collections.sort(entries);
         StringBuilder result = new StringBuilder();
-        for (int i = 0; i < entries.size() && i < 12; i++) {
+        for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
             if (i > 0) result.append('\n');
             result.append(e.label).append(" · ").append(DISPLAY.format(e.expiry));
@@ -87,15 +95,36 @@ final class Profiles {
                 result.append(" · несколько профилей");
             }
         }
-        if (entries.size() > 12) result.append("\nПоказаны первые 12 профилей");
         if (incomplete) result.append("\nЧасть данных не прочитана");
-        return new Report(!incomplete, result.toString());
+        return new Report(!incomplete, result.toString(), entries);
     }
 
-    private static final class Entry implements Comparable<Entry> {
+    static boolean isTest(String bundle) {
+        return bundle.equals(TEST) || (bundle.startsWith(TEST + ".")
+                && TEAM.matcher(bundle.substring(TEST.length() + 1)).matches());
+    }
+
+    private static String digest(byte[] raw) throws java.security.NoSuchAlgorithmException {
+        byte[] sum = java.security.MessageDigest.getInstance("SHA-256").digest(raw);
+        String hex = "0123456789ABCDEF";
+        StringBuilder out = new StringBuilder(64);
+        for (byte b : sum) out.append(hex.charAt((b & 255) >>> 4)).append(hex.charAt(b & 15));
+        return out.toString();
+    }
+
+    static final class Entry implements Comparable<Entry> {
         final String label;
         final LocalDateTime expiry;
-        Entry(String label, LocalDateTime expiry) { this.label = label; this.expiry = expiry; }
+        final String appId, team, digest;
+        Entry(String label, LocalDateTime expiry, String appId, String team, String digest) {
+            this.label = label;
+            this.expiry = expiry;
+            this.appId = appId;
+            this.team = team;
+            this.digest = digest;
+        }
+        boolean isTest() { return !digest.isEmpty(); }
+        String bundle() { return appId.substring(11); }
         @Override public int compareTo(Entry other) {
             return label.equals(other.label) ? expiry.compareTo(other.expiry) : label.compareTo(other.label);
         }

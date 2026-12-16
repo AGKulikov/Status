@@ -7,6 +7,8 @@ import android.os.Build;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.net.InetAddress;
 import java.util.concurrent.TimeUnit;
@@ -351,7 +353,7 @@ public class LabSmokeTest {
         main.idleFor(3,TimeUnit.SECONDS);
         c.get().finish(r.tasks.get(0),0,"UTC sample");
         main.idleFor(100,TimeUnit.MILLISECONDS);
-        shown("Сроки из профилей");
+        shown("Natro Test");
         net(108,"192.168.1");
         main.idleFor(20,TimeUnit.SECONDS);
         assertEquals(1,r.tasks.size());
@@ -377,6 +379,281 @@ public class LabSmokeTest {
         AlertDialog log=dialog("Журнал текущего запуска");
         assertNull(find(log.getWindow().getDecorView(),"PARTIAL PROFILE"));
         assertNotNull(find(log.getWindow().getDecorView(),"Итог 36"));
+        log.dismiss();
+    }
+
+    private static final String LOOKUP="OK\nru.natro.installtest\tABCDE12345.ru.natro.installtest\tABCDE12345\t1.1\t2";
+    private static final String MARK="D1E2 A3B4 F5D6";
+    private static final String UUID="b4a88184-6c14-4f61-87be-1739d3c7fac2";
+    private static Inventory inventory(String lookup) {
+        Profiles.Entry entry=new Profiles.Entry("Natro Test",
+            java.time.LocalDateTime.of(2026,12,22,5,10,1),"ABCDE12345.ru.natro.installtest","ABCDE12345",
+            MARK.replace(" ","")+"CF6512CF6512CF6512CF6512CF6512CF6512CF6512CF6512CF65");
+        return Inventory.from(new Profiles.Report(true,"",java.util.Collections.singletonList(entry)),lookup);
+    }
+    private Recorder auto() throws Exception {
+        Recorder r=record();
+        net(174,"172.20.10");
+        main.idleFor(3,TimeUnit.SECONDS);
+        assertEquals(1,r.tasks.size());
+        return r;
+    }
+    private void finish(Recorder r, Inventory inv) {
+        Attempt owner=r.tasks.get(r.tasks.size()-1);
+        owner.inventory=inv;
+        c.get().show(owner,3,inv.logLine());
+        c.get().finish(owner,inv.result(),inv.display());
+        main.idleFor(150,TimeUnit.MILLISECONDS);
+    }
+    private static void noReportData(String log) {
+        for (String secret:new String[]{MARK,"D1E2A3B4F5D6","d1e2-a3b4-f5d6",
+                "ABCDE12345","172.20.10.",UUID,"123456","МСК","Срок этой записи"})
+            assertFalse("Unexpected log content: "+secret,log.contains(secret));
+    }
+    @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
+        int[] xy=new int[2];
+        for (String label:new String[]{"Renewal Lab","0.2.0","Журнал","Режим модема"}) {
+            shown(label).getLocationOnScreen(xy);
+            assertTrue("Clear of top overlay: "+label,xy[1]>=66);
+        }
+        tap("Журнал");
+        main.idleFor(150,TimeUnit.MILLISECONDS);
+        AlertDialog d=dialog("Журнал текущего запуска");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.2.0 • API 28");
+        assertNotNull(transcript);
+        assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
+        ScrollView scroll=(ScrollView)transcript.getParent();
+        assertEquals(0xff09121f,((android.graphics.drawable.GradientDrawable)scroll.getBackground())
+                .getColor().getDefaultColor());
+        assertTrue("readable width "+scroll.getWidth(),scroll.getWidth()>880);
+        assertTrue("readable height "+scroll.getHeight(),scroll.getHeight()>250);
+        for (int id:new int[]{AlertDialog.BUTTON_NEUTRAL,AlertDialog.BUTTON_POSITIVE}) {
+            TextView control=d.getButton(id);
+            assertEquals(0xff68e3cb,control.getCurrentTextColor());
+            assertTrue(control.isShown() && control.getHeight()>=48);
+        }
+        d.dismiss();
+    }
+    @Test public void longReportScrollDoesNotMoveActionsAndResetsOnNextRead() throws Exception {
+        Recorder r=auto();
+        Attempt first=r.tasks.get(0);
+        first.inventory=inventory(LOOKUP);
+        StringBuilder report=new StringBuilder(first.inventory.display());
+        for (int i=0; i<35; i++) report.append("\nHelper • 22.12.2026 19:30:41 МСК");
+        report.append("\nПоследняя строка");
+        c.get().finish(first,0,report.toString());
+        main.idleFor(150,TimeUnit.MILLISECONDS);
+        shown("Natro Test");
+        TextView message=find(content,"Последняя строка");
+        assertNotNull(message);
+        ScrollView scroll=(ScrollView)message.getParent();
+        assertEquals(0,scroll.getScrollY());
+        assertTrue(scroll.canScrollVertically(1));
+        TextView button=shown("Сверить метку",true);
+        int[] before=new int[2],after=new int[2];
+        button.getLocationOnScreen(before);
+        scroll.scrollTo(0,message.getHeight());
+        assertTrue(scroll.getScrollY()>0);
+        assertFalse(scroll.canScrollVertically(1));
+        button.getLocationOnScreen(after);
+        assertArrayEquals(before,after);
+        tap("Проверить");
+        assertFalse(button.isShown());
+        finish(r,inventory(LOOKUP));
+        assertEquals(0,scroll.getScrollY());
+        assertTrue(message.getText().toString().startsWith(inventory(LOOKUP).delta(first.inventory)));
+        assertTrue(message.getText().toString().contains(MARK));
+    }
+    @Test public void lookupWarningAndCopyNeverExposeProfileData() throws Exception {
+        Recorder r=auto();
+        Inventory inv=inventory("UNAVAILABLE");
+        Attempt owner=r.tasks.get(0);
+        c.get().show(owner,2,"private "+MARK);
+        c.get().show(owner,2,"private "+UUID);
+        c.get().show(owner,2,"private 123456");
+        finish(r,inv);
+        assertEquals(37,inv.result());
+        shown("Natro Test");
+        TextView badge=shown("ПРОФИЛИ ПРОЧИТАНЫ");
+        assertEquals(0xffffcf87,badge.getCurrentTextColor());
+        shown("КОД 37");
+        assertNotNull(find(content,MARK));
+        assertNull(find(content,"ОТВЕТ IPHONE"));
+        assertNull(field(c.get(),"previous"));
+        shown("Сверить метку",true);
+        tap("Журнал");
+        AlertDialog d=dialog("Журнал текущего запуска");
+        String screen=find(d.getWindow().getDecorView(),"Итог 37").getText().toString();
+        noReportData(screen);
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+        main.idle();
+        android.content.ClipboardManager cb=(android.content.ClipboardManager)c.get().getSystemService(Context.CLIPBOARD_SERVICE);
+        String copied=cb.getPrimaryClip().getItemAt(0).getText().toString();
+        assertEquals(screen,copied);
+        noReportData(copied);
+    }
+    @Test public void emptyLookupIsSuccessButNoTestProfileHidesCompare() throws Exception {
+        Recorder r=auto();
+        Inventory empty=Inventory.from(Profiles.inspect(java.util.Collections.emptyList()),"OK");
+        finish(r,empty);
+        assertEquals(0,empty.result());
+        shown("ОТВЕТ IPHONE");
+        shown("Natro Test");
+        assertNotNull(find(content,empty.display()));
+        assertFalse(find(content,"Сверить метку",true).isShown());
+        assertNull(find(content,"КОД 37"));
+    }
+    @Test public void compareIsLocalProtectedAndClearedOnDismiss() throws Exception {
+        Recorder r=auto();
+        Inventory inv=inventory(LOOKUP);
+        finish(r,inv);
+        tap("Сверить метку");
+        AlertDialog d=dialog("Сверить метку Natro Test");
+        assertTrue((d.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+        EditText edit=input(d.getWindow().getDecorView());
+        assertFalse(edit.isSaveEnabled());
+        assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS,edit.getImportantForAutofill());
+        assertTrue((edit.getImeOptions()&android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0);
+        edit.setText("d1e2-a3b4-f5d6F");
+        assertEquals(0,edit.length());
+        edit.setText("D1E-2A3B4-F5D6");
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertTrue(d.isShowing());
+        edit.setText("1234 A");
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertTrue(d.isShowing());
+        edit.setText("d1e2-a3b4-f5d6");
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertFalse(d.isShowing());
+        assertEquals(0,edit.length());
+        AlertDialog result=dialog("Сверка метки Natro Test");
+        assertTrue((result.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+        assertNotNull(find(result.getWindow().getDecorView(),inv.compare(MARK)));
+        assertEquals(1,r.tasks.size());
+        result.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        tap("Журнал");
+        AlertDialog log=dialog("Журнал текущего запуска");
+        String data=find(log.getWindow().getDecorView(),"Итог 0").getText().toString();
+        noReportData(data);
+        assertFalse(data.contains(inv.compare(MARK)));
+        log.dismiss();
+    }
+    @Test public void compareDiscardsStaleNetworkAndExitsWithScreen() throws Exception {
+        Recorder r=auto();
+        finish(r,inventory("TIMEOUT"));
+        tap("Сверить метку");
+        AlertDialog d=dialog("Сверить метку Natro Test");
+        EditText edit=input(d.getWindow().getDecorView());
+        edit.setText(MARK);
+        routeNow(175,"172.20.10");
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertFalse(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertEquals(0,edit.length());
+        assertNull(field(c.get(),"fresh"));
+        assertFalse(find(content,"Сверить метку",true).isShown());
+        tap("Проверить");
+        finish(r,inventory(LOOKUP));
+        tap("Сверить метку");
+        d=dialog("Сверить метку Natro Test");
+        edit=input(d.getWindow().getDecorView());
+        edit.setText(MARK);
+        c.pause().stop();
+        main.idleFor(30,TimeUnit.SECONDS);
+        assertFalse(d.isShowing());
+        assertEquals(0,edit.length());
+        assertNull(field(c.get(),"fresh"));
+        assertNull(field(c.get(),"previous"));
+        assertEquals(2,r.tasks.size());
+        c.restart().start().resume().visible();
+        assertFalse(find(content,"Сверить метку",true).isShown());
+    }
+    @Test public void comparisonResultClosesOnNetworkLoss() throws Exception {
+        Recorder r=auto();
+        Inventory inv=inventory("DENIED");
+        finish(r,inv);
+        tap("Сверить метку");
+        AlertDialog d=dialog("Сверить метку Natro Test");
+        EditText edit=input(d.getWindow().getDecorView());
+        edit.setText(MARK);
+        edit.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+        AlertDialog result=dialog("Сверка метки Natro Test");
+        TextView answer=find(result.getWindow().getDecorView(),inv.compare(MARK));
+        assertNotNull(answer);
+        assertEquals(0xfff2f8ff,answer.getCurrentTextColor());
+        assertEquals(0xff102137,((android.graphics.drawable.ColorDrawable)answer.getBackground()).getColor());
+        network.clearAllNetworks();
+        main.idleFor(2,TimeUnit.SECONDS);
+        assertFalse(result.isShowing());
+        assertEquals(1,r.tasks.size());
+        assertFalse(find(content,"Сверить метку",true).isShown());
+        shown("НЕТ СЕТИ");
+    }
+    @Test public void journalDisplaysNewAutoResultWhileOpenWithoutBackgroundWork() throws Exception {
+        Recorder r=record();
+        net(174,"172.20.10");
+        tap("Журнал");
+        AlertDialog log=dialog("Журнал текущего запуска");
+        main.idleFor(3,TimeUnit.SECONDS);
+        assertEquals(1,r.tasks.size());
+        finish(r,inventory(LOOKUP));
+        int id=(int)field(c.get(),"screenId");
+        assertNotNull(find(log.getWindow().getDecorView(),"Э"+id+"   Проверка • авто"));
+        assertNotNull(find(log.getWindow().getDecorView(),"Э"+id+"   Итог 0"));
+        c.pause().stop();
+        routeNow(175,"192.168.9");
+        main.idleFor(30,TimeUnit.SECONDS);
+        assertFalse(log.isShowing());
+        assertEquals(1,r.tasks.size());
+        c.restart().start().resume().visible();
+        main.idleFor(4,TimeUnit.SECONDS);
+        assertEquals(2,r.tasks.size());
+        tap("Журнал");
+        log=dialog("Журнал текущего запуска");
+        assertNotNull(find(log.getWindow().getDecorView(),"Э"+id+"   Маршрут Wi-Fi сменился"));
+        assertNull(find(log.getWindow().getDecorView(),"Э"+id+"   Wi-Fi отключён"));
+        log.dismiss();
+    }
+    @Test public void journalRecordsObservedWifiLossReturnAndNewActivity() throws Exception {
+        Recorder r=auto();
+        finish(r,inventory(LOOKUP));
+        c.pause().stop();
+        network.clearAllNetworks();
+        main.idleFor(20,TimeUnit.SECONDS);
+        assertEquals(1,r.tasks.size());
+        c.restart().start().resume().visible();
+        main.idleFor(18,TimeUnit.SECONDS);
+        int old=(int)field(c.get(),"screenId");
+        net(176,"172.20.10");
+        main.idleFor(5,TimeUnit.SECONDS);
+        assertEquals(2,r.tasks.size());
+        finish(r,inventory(LOOKUP));
+        network.clearAllNetworks();
+        c.pause().stop().destroy();
+        c=Robolectric.buildActivity(Lab.class);
+        c.get().setTheme(android.R.style.Theme_Material_NoActionBar);
+        c.setup();
+        content=c.get().findViewById(android.R.id.content);
+        main.idleFor(1,TimeUnit.SECONDS);
+        int id=(int)field(c.get(),"screenId");
+        assertNotEquals(old,id);
+        tap("Журнал");
+        AlertDialog log=dialog("Журнал текущего запуска");
+        TextView transcript=find(log.getWindow().getDecorView(),"Э"+id+"   Новый экран");
+        String data=transcript.getText().toString();
+        int start=data.indexOf("Э"+old+"   Экран скрыт");
+        int gap=data.indexOf("Wi-Fi отключён",start);
+        int back=data.indexOf("Получен маршрут Wi-Fi",gap);
+        int attempt=data.indexOf("Проверка • авто",back);
+        assertTrue(start>=0 && gap>start && back>gap && attempt>back);
+        assertTrue(data.indexOf("Возврат через",start)>start);
+        assertTrue(data.indexOf("Итог 0",attempt)>attempt);
+        noReportData(data);
         log.dismiss();
     }
 }

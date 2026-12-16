@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b25ffce077f59cd2d163e0ddeec1351f3675a34487a70755485b88ff79fab4f7",
+  "ledger_sha256": "ba69e40e17d7ff8d706f90ed3a9df20c7e53f3cb3dc52899e275e44997a0e77d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6052,9 +6052,19 @@
     {
       "key": "S420",
       "start": 9243,
-      "end": 9245,
+      "end": 9246,
       "level": 2,
       "title": "16.12.2026 · RENEW-001, повтор после переключения Wi-Fi",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S421",
+      "start": 9247,
+      "end": 9249,
+      "level": 2,
+      "title": "16.12.2026 · RENEW-001, проверка установленного тестового приложения",
       "parents": [
         "S000"
       ]

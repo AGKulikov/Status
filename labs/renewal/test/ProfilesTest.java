@@ -52,7 +52,7 @@ public final class ProfilesTest {
         return node(6, new byte[] {42, -122, 72, -122, -9, 13, 1, 7, (byte) last});
     }
 
-    private static byte[] cms(byte[] content, boolean stream) {
+    static byte[] cms(byte[] content, boolean stream) {
         byte[] data = stream
                 ? cat(new byte[] {0x24, -128}, node(4, Arrays.copyOf(content, 10)),
                       node(4, Arrays.copyOfRange(content, 10, content.length)), new byte[2])

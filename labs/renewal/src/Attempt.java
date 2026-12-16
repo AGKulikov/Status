@@ -18,6 +18,7 @@ final class Attempt implements Runnable, Bridge.Observer {
     private final Ui ui;
     private final boolean enroll;
     private volatile boolean cancelled;
+    volatile Inventory inventory;
     final long since = SystemClock.elapsedRealtime();
     Attempt(WifiManager wifi, WifiRoute route, Vault vault, Ui ui, boolean enroll) {
         this.wifi=wifi; this.route=route; this.vault=vault; this.ui=ui; this.enroll=enroll;
@@ -84,8 +85,9 @@ final class Attempt implements Runnable, Bridge.Observer {
                 int result=bridge.execute(port,dns.remoteIdentifier(),dns.remoteAuthTag(),bytes);
                 if (result!=0) { end(result,Bridge.error(result)); return; }
                 if (!stopped()) {
-                    Profiles.Report report = bridge.report();
-                    end(report.complete ? 0 : 36,report.text);
+                    inventory=bridge.inventory();
+                    phase(3,inventory.logLine());
+                    end(inventory.result(),inventory.display());
                 }
             } finally { Arrays.fill(bytes,(byte)0); bridge.clear(); }
         } catch (IOException e) { end(47,"Ошибка обмена mDNS по Wi-Fi"); }

@@ -1,6 +1,6 @@
 [package]
 name = "renewal"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
@@ -9,6 +9,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 jni = "=0.21.1"
+# Inspect plist events before building the response to cap depth and reject duplicate keys.
+plist = { version = "=1.10.5", features = ["enable_unstable_features_that_may_break_with_minor_version_bumps"] }
 idevice = { version = "=0.1.68", default-features = false, features = ["ring", "remote_pairing", "rsd", "tcp", "tunnel_tcp_stack", "misagent"] }
 tokio = { version = "1", features = ["rt", "time", "net", "macros", "io-util"] }
 
