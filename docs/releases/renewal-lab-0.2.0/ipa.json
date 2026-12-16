@@ -1,0 +1,26 @@
+{
+  "status": "OK",
+  "bundle": "ru.natro.installtest",
+  "version": "1.1 (2)",
+  "packaging": "unsigned",
+  "entries": 5,
+  "device_test": "OPEN",
+  "length": 21412,
+  "sha256": "255d2056f2a387edef96c5180db87205bc549eca1115afdead128cb2f8e856c3",
+  "binary": {
+    "arch": "arm64",
+    "platform": "iphoneos",
+    "minimum": "15.0",
+    "libraries": [
+      "/System/Library/Frameworks/UIKit.framework/UIKit",
+      "/System/Library/Frameworks/Foundation.framework/Foundation",
+      "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
+      "/usr/lib/libobjc.A.dylib",
+      "/usr/lib/libSystem.B.dylib",
+      "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+    ],
+    "symbol_count": 48,
+    "entry": 21012,
+    "executable_sha256": "3c449a71052fa1f3ad34f86162e20d069cd151bd309d31c65fe113de92e706cb"
+  }
+}
