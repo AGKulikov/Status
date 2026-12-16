@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "482c703a16e517ee23e1a9b6e78a6815b23b497ffaa491917ce003a5aa977213",
+  "ledger_sha256": "b0d0723dfe1890b5f14aa7fc0c63df03bd4e1e4676e8b0596f6a0dc3b3d2ecf3",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6022,9 +6022,19 @@
     {
       "key": "S417",
       "start": 9231,
-      "end": 9233,
+      "end": 9234,
       "level": 2,
       "title": "15.12.2026 · RENEW-001, повторная проверка и APK 0.1.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S418",
+      "start": 9235,
+      "end": 9237,
+      "level": 2,
+      "title": "16.12.2026 · RENEW-001, частичная проверка на KX11",
       "parents": [
         "S000"
       ]
