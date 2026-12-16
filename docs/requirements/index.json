@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b32ca8aeaf65328cdc5eda33797c0da22cd8232bae979f59c10b27626623460b",
+  "ledger_sha256": "b25ffce077f59cd2d163e0ddeec1351f3675a34487a70755485b88ff79fab4f7",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6042,9 +6042,19 @@
     {
       "key": "S419",
       "start": 9239,
-      "end": 9241,
+      "end": 9242,
       "level": 2,
       "title": "16.12.2026 · RENEW-001, автоматическое чтение после сна автомобиля",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S420",
+      "start": 9243,
+      "end": 9245,
+      "level": 2,
+      "title": "16.12.2026 · RENEW-001, повтор после переключения Wi-Fi",
       "parents": [
         "S000"
       ]
