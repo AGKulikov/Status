@@ -12,6 +12,37 @@ final class MediaAutoResumeWifi {
     private static ConnectivityManager manager;
     private static ConnectivityManager.NetworkCallback callback;
     private static Runnable ready;
+    private static long waitOwner, waitingSince = -1;
+    private static int polls, duplicates;
+
+    enum Wait { FIRST, POLL, DUPLICATE }
+
+    /** An exact alarm and the in-process timer can both deliver the same attempt zero.
+     * The first delivery has already moved the persisted poll deadline. A live Wi-Fi
+     * event always bypasses this method. No in-memory evidence survives process death. */
+    static synchronized Wait offline(long owner, long now, long nextDeadline) {
+        if (waitingSince < 0 || waitOwner != owner || now < waitingSince) {
+            waitOwner = owner;
+            waitingSince = now;
+            polls = duplicates = 0;
+            return Wait.FIRST;
+        }
+        if (now < nextDeadline) {
+            duplicates++;
+            return Wait.DUPLICATE;
+        }
+        polls++;
+        return Wait.POLL;
+    }
+
+    static synchronized String release(long owner, long now) {
+        String timing = waitingSince >= 0 && owner == waitOwner && now >= waitingSince
+                ? "observed_wait_ms=" + (now - waitingSince) + ", fallback_polls=" + polls
+                        + ", duplicate_deliveries=" + duplicates
+                : "observed_wait_ms=unknown";
+        stop();
+        return timing;
+    }
 
     /** Diagnostic snapshot only. It does not replace the user's connected-Wi-Fi gate. */
     static String snapshot(Context context) {
@@ -51,8 +82,9 @@ final class MediaAutoResumeWifi {
                     private void changed(){
                         Runnable run;
                         synchronized(MediaAutoResumeWifi.class){
-                            if(callback!=this || !connected(context))return;
+                            if(callback!=this || ready==null || !connected(context))return;
                             run=ready;
+                            ready=null;
                         }
                         if(run!=null)run.run();
                     }
@@ -62,13 +94,21 @@ final class MediaAutoResumeWifi {
                 callback=next;
                 manager.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities()
                         .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),next);
-            } catch(RuntimeException ignored) {stop();return;}
+            } catch(RuntimeException ignored) {clearSubscription();return;}
         }
         // Close the check/register race. The caller serializes execution with boot cancellation.
-        if(connected(context))action.run();
+        if(ready!=null && connected(context)){
+            ready=null;
+            action.run();
+        }
     }
 
     static synchronized void stop() {
+        waitingSince = -1;
+        clearSubscription();
+    }
+
+    private static void clearSubscription() {
         ConnectivityManager cm=manager;
         ConnectivityManager.NetworkCallback old=callback;
         callback=null;manager=null;ready=null;

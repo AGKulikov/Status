@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f14fdaf38c4e7a9f71649ea7050aa29cf66b0b62aa9643f2c0da2b3d4ada537b",
+  "ledger_sha256": "8ad4a59b17d3508dbfae246d1b4f2072ce4858adb14265ccfecf6b93340edf05",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -5978,9 +5978,19 @@
     {
       "key": "S413",
       "start": 9211,
-      "end": 9213,
+      "end": 9214,
       "level": 2,
       "title": "15.12.2026 · Согласование показа приборки после DRIVE",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S414",
+      "start": 9215,
+      "end": 9219,
+      "level": 2,
+      "title": "16.12.2026 · Выезд после обновления 3.9.3 и проверка пары 3.9.4",
       "parents": [
         "S000"
       ]

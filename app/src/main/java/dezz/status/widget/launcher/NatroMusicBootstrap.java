@@ -11,15 +11,30 @@ import android.os.*;
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 import java.util.UUID;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 /** Authenticated bootstrap of the paired Music mod; playback remains guarded by Natro. */
 final class NatroMusicBootstrap {
     static final String AUTHORITY="ru.yandex.music.natro.bootstrap";
+    private static final Uri ENDPOINT=Uri.parse("content://"+AUTHORITY);
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final ThreadPoolExecutor IPC=new ThreadPoolExecutor(0,1,30,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(1),r->new Thread(r,"natro-music-bootstrap"),new ThreadPoolExecutor.AbortPolicy());
     private static volatile Request current;
+    private static final AtomicLong REQUEST_NUMBER=new AtomicLong();
+    private static final AtomicReference<String> SPARE_ID=new AtomicReference<>();
+
+    /** Local class setup and one single-use correlation ID only. No Context, sessions,
+     * player IPC, permissions or deadlines are captured while waiting for connectivity. */
+    static void prepareLocal() {
+        if (SPARE_ID.get() == null) SPARE_ID.compareAndSet(null, UUID.randomUUID().toString());
+    }
+    private static String takeId() {
+        String spare = SPARE_ID.getAndSet(null);
+        return spare != null ? spare : UUID.randomUUID().toString();
+    }
     static boolean blocksColdPlay() {
         Request request = current;
         // A visible native session is not proof that onGetRoot has returned.
@@ -50,7 +65,8 @@ final class NatroMusicBootstrap {
         return "bootstrap_scheduled";
     }
     private static final class Request {
-        final Context context; final BooleanSupplier permit; final String id=UUID.randomUUID().toString();
+        final Context context; final BooleanSupplier permit; final String id=takeId();
+        final long number=REQUEST_NUMBER.incrementAndGet();
         final long started=SystemClock.elapsedRealtime();
         final long deadline=started+45000;
         final int attempt;
@@ -87,7 +103,7 @@ final class NatroMusicBootstrap {
                 callback.writeToParcel(parcel,0);parcel.setDataPosition(0);
                 journal("acquire_started,"+MediaAutoResumeWifi.snapshot(context));
                 long acquisitionAt=SystemClock.elapsedRealtime();
-                client=context.getContentResolver().acquireUnstableContentProviderClient(Uri.parse("content://"+AUTHORITY));
+                client=context.getContentResolver().acquireUnstableContentProviderClient(ENDPOINT);
                 long acquiredAt=SystemClock.elapsedRealtime();
                 if(!allowed()){finish("cancelled_after_acquire");return;}
                 if(client==null){finish("provider_unavailable");return;}
@@ -120,7 +136,7 @@ final class NatroMusicBootstrap {
                     +", phase_ms="+phase+", phase_scope=previous_reported_stage_or_request"
                     +", callback_delay_ms="+(now-source);
         }
-        void journal(String stage){DiagnosticJournal.infoAsync("music-bootstrap","request="+id+", attempt="+attempt+", elapsed_ms="+(SystemClock.elapsedRealtime()-started)+", stage="+stage);}
+        void journal(String stage){DiagnosticJournal.infoAsync("music-bootstrap","request_no="+number+", attempt="+attempt+", elapsed_ms="+(SystemClock.elapsedRealtime()-started)+", stage="+stage);}
         synchronized void finish(String reason){if(!active)return;active=false;journal(reason);}
     }
 }

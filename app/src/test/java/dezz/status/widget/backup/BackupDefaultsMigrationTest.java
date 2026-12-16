@@ -13,6 +13,10 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28,application=Application.class)
 public class BackupDefaultsMigrationTest {
+    @Test public void restores393AndOlderDefaultsOn394WithoutMutatingRejectedSnapshots() throws Exception {
+        verifyRestoreAndRejection(208021427);
+    }
+
     @Test public void restores392AndOlderDefaultsOn393WithoutMutatingRejectedSnapshots() throws Exception {
         verifyRestoreAndRejection(208021426);
     }

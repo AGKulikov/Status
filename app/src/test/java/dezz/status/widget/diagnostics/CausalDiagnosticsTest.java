@@ -102,6 +102,7 @@ public class CausalDiagnosticsTest {
     @Test public void mainRotationDoesNotDiscardPinnedIncident()throws Exception{
         DiagnosticJournal.recordIncident("incident-state","pin-this-failure");assertTrue(DiagnosticJournal.awaitPendingWrites());
         DiagnosticJournal.infoAsync("navigator-startup","phase=main_stack, frames=example.Provider.onCreate:9");
+        DiagnosticJournal.infoAsync("music-bootstrap","stage=acquired, acquisition_ms=2105");
         assertTrue(DiagnosticJournal.awaitPendingWrites());
         File journal=new File(context.getFilesDir(),"diagnostics/journal.log");
         byte[] row=("1\t1\tINFO\tfixture\t"+new String(new char[1000]).replace('\0','x')+"\n").getBytes(StandardCharsets.UTF_8);
@@ -110,6 +111,7 @@ public class CausalDiagnosticsTest {
         assertTrue(journal.length()<1500000);assertTrue(DiagnosticJournal.tailText(100).contains("after-rotation"));
         assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/incidents.log"),256000).text.contains("pin-this-failure"));
         assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/operations.log"),256000).text.contains("example.Provider.onCreate:9"));
+        assertTrue(DiagnosticFileSnapshot.read(new File(context.getFilesDir(),"diagnostics/operations.log"),256000).text.contains("stage=acquired, acquisition_ms=2105"));
     }
     @Test public void retiredObservationOwnerCannotReplaceNewStateOrReclaimIt() {
         CausalDiagnostics.ObservationOwner old=CausalDiagnostics.observationOwner("spruthub.session");old.activate();

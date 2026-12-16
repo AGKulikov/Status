@@ -51,7 +51,9 @@ class WakeReplay {
         }
     }
     static class InstrumentOemController {
-        static long beginPresentation(long at, String reason) { return 1; }
+        static long beginPresentation(long at, String reason, BooleanSupplier current) {
+            return current.getAsBoolean() ? 1 : 0;
+        }
         static void presentationSent(long owner, boolean sent) {
             if (sent && owner != 1) throw new AssertionError("invalid owner");
         }

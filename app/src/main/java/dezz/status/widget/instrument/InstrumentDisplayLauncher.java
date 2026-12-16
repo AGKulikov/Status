@@ -372,9 +372,7 @@ public final class InstrumentDisplayLauncher {
         private long ticket; // read and written on MAIN
         PresentationAttempt(String source, BooleanSupplier current) {
             long at = SystemClock.uptimeMillis();
-            MAIN.post(() -> {
-                if (current.getAsBoolean()) ticket = InstrumentOemController.beginPresentation(at, source);
-            });
+            MAIN.post(() -> ticket = InstrumentOemController.beginPresentation(at, source, current));
         }
         void result(boolean sent) {
             MAIN.post(() -> InstrumentOemController.presentationSent(ticket, sent));

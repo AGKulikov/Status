@@ -1195,8 +1195,9 @@ final class NavigatorStatePublisher {
         NavigationFrame frame = inputs.frame;
         boolean routeActive = route != null;
 
-        int remainingDistance = !routeActive || routePosition == null ? -1 : nonNegativeInt(
-                number(invoke(routePosition, "distanceToFinish"), -1d));
+        double remainingMeters = !routeActive || routePosition == null ? -1d
+                : number(invoke(routePosition, "distanceToFinish"), -1d);
+        int remainingDistance = nonNegativeInt(remainingMeters);
         int remainingDuration = !routeActive || routePosition == null ? -1 : nonNegativeInt(
                 number(invoke(routePosition, "timeToFinish"), -1d));
         int routeTotalDistance = routeActive ? activeRouteTotalDistanceMeters : -1;
@@ -1216,7 +1217,7 @@ final class NavigatorStatePublisher {
         double separation = routeActive && "NOT_ON_ROUTE".equals(routeStatus)
                 ? liveRouteSeparation(frame) : Double.NaN;
         turn = turnProgress.select(routeEpoch, SystemClock.elapsedRealtime(), onRoute,
-                remainingDistance, routePosition, annotations, turn, this::annotationKey,
+                remainingMeters, routePosition, annotations, turn, this::annotationKey,
                 routeStatus, separation);
         String progressEvent = turnProgress.diagnostic();
         if (!progressEvent.isEmpty()) sink.onDiagnostic(progressEvent);

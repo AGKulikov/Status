@@ -23,7 +23,7 @@ final class FactoryTurnRenderer {
     private static final Class<?>[] EMPTY = new Class<?>[0];
     private final Context context;
     private final int variant;
-    private final FactoryTurnRenderer[] alternatives = new FactoryTurnRenderer[6];
+    private final FactoryTurnRenderer[] alternatives = new FactoryTurnRenderer[7];
     private final HashMap<String, Object> anchors = new HashMap<>();
     private Object factory, texture;
     private boolean combined, night;
@@ -65,9 +65,11 @@ final class FactoryTurnRenderer {
                     ? "ManoeuvreWithLaneSignBalloonTextureFactory" : "ManoeuvreBalloonTextureFactory"));
             Class<?> colors = Class.forName("com.yandex.mapkit.styling.automotive.balloons.BalloonColors");
             Object candidate = type.getConstructor(Context.class, colors).newInstance(context, null);
-            // 0..3 are the regular lengths. 4..6 are the three intermediate
-            // lengths. All dimensions, including the attachment point, come from the SDK.
-            style.configureTurnFactory(candidate, variant < 4 ? variant + 1f : variant - 2.5f);
+            // 4..6 share one native measurement each for intermediate centre legs
+            // and longer diagonals. 7 can fit a narrow slot next to a HUD overlay.
+            float center = variant < 4 ? variant + 1f : variant == 7 ? .75f : variant - 2.5f;
+            float corner = variant >= 4 && variant <= 6 ? (variant - 3) * .5f : 0f;
+            style.configureTurnFactory(candidate, center, corner);
             factory = candidate;
         }
         if (prepared == input && requestedScale == percent && width == windowWidth
@@ -119,7 +121,7 @@ final class FactoryTurnRenderer {
 
     List<MapOverlayPlacementCoordinator.Footprint> prepareIntermediate(
             MapOverlayPlacementCoordinator coordinator, int index) throws Exception {
-        if (index < 4 || index > 6) return Collections.emptyList();
+        if (index < 4 || index > 7) return Collections.emptyList();
         return prepareOther(coordinator, index);
     }
 

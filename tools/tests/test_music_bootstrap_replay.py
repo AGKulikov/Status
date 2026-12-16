@@ -70,6 +70,23 @@ public class Replay {
  public static void main(String[] a)throws Exception{
   try{
    switch(a[0]){
+    case "local":
+     AtomicInteger acquisitions=new AtomicInteger();
+     context.resolver.acquire=acquisitions::incrementAndGet;
+     NatroMusicBootstrap.prepareLocal();NatroMusicBootstrap.prepareLocal();
+     check(acquisitions.get()==0 && context.resolver.client.calls==0 && MediaResumeCommand.plays==0,
+           "local preparation cannot start player or prepare its session");
+     check(!NatroMusicBootstrap.blocksColdPlay(),"local preparation cannot reserve a request");
+     SystemClock.now=170000; // wait longer than both the request and cold-start windows
+     req=request(1);invoke(req,"prepare");String first=context.resolver.client.id;
+     check(context.resolver.client.args.getLong("deadline")==185000,"fresh deadline after waiting");
+     check(!context.resolver.client.args.getBoolean("cold_boot_wave_v1"),"no stale cold flag");
+     finish(req);req=request(2);invoke(req,"prepare");
+     check(acquisitions.get()==2 && !first.equals(context.resolver.client.id),"correlation ID consumed once");
+     String log=dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString();
+     check(log.contains("request_no=1") && log.contains("request_no=2")
+            && !log.contains(first) && !log.contains(context.resolver.client.id),"no wire IDs in retained logs");
+     break;
     case "cold":
      req=request(1);context.resolver.acquire=()->SystemClock.now=30000;invoke(req,"prepare");
      check(NatroMusicBootstrap.blocksColdPlay(),"native session must not bypass pending preparation");
@@ -143,6 +160,6 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','retry','limit','blocked']:
+  for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)

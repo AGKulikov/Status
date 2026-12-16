@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 
 import dezz.status.widget.Preferences;
 import dezz.status.widget.StartupWorkCoordinator;
+import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.phone.PhoneConnectionJournal;
 
 /**
@@ -383,14 +384,31 @@ public final class MediaAutoResumeController {
         long planned = state.getLong(KEY_TARGET_ELAPSED, executeAt);
         // Initial startup only: delay has already elapsed before this method is dispatched.
         // Keep attempt zero while offline; do not start the provider or consume retry budgets.
-        if(attempt==0 && !MediaAutoResumeWifi.connected(app)) {
-            schedule(app,bootToken,attempt,5_000L,"wifi_wait_fallback");
-            MediaAutoResumeWifi.await(app,()->EXACT_TIMER.execute(()->execute(app,bootToken,attempt)));
-            PhoneConnectionJournal.append("media-auto-resume",
-                    "trace event=waiting_for_wifi, token="+bootToken+", configured_delay_elapsed=true");
+        if (attempt == 0 && !MediaAutoResumeWifi.connected(app)) {
+            MediaAutoResumeWifi.Wait wait = MediaAutoResumeWifi.offline(bootToken, executeAt, planned);
+            if (wait != MediaAutoResumeWifi.Wait.DUPLICATE) {
+                schedule(app, bootToken, attempt, 5_000L, "wifi_wait_fallback");
+                PhoneConnectionJournal.append("media-auto-resume",
+                        "trace event=waiting_for_wifi, token="+bootToken+", configured_delay_elapsed=true");
+            }
+            // Re-arm even after a transient connection that vanished before dispatch.
+            MediaAutoResumeWifi.await(app, () -> EXACT_TIMER.execute(() -> execute(app, bootToken, attempt)));
+            if (wait == MediaAutoResumeWifi.Wait.FIRST && YANDEX_MUSIC_PACKAGE.equals(target)) {
+                DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_wait_started, since_capture_ms="
+                        + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));
+                // No player process, provider, package checks, or media commands on this path.
+                // Leave the timer and the bounded IPC worker free if Wi-Fi connects now.
+                java.util.concurrent.CompletableFuture.runAsync(NatroMusicBootstrap::prepareLocal);
+            }
             return;
         }
-        MediaAutoResumeWifi.stop();
+        if (attempt == 0 && YANDEX_MUSIC_PACKAGE.equals(target)) {
+            String wait = MediaAutoResumeWifi.release(bootToken, SystemClock.elapsedRealtime());
+            DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_connected, " + wait
+                    + ", since_capture_ms=" + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));
+        } else {
+            MediaAutoResumeWifi.stop();
+        }
         long lateness = Math.max(0L, executeAt - planned);
         long dispatchStartedAt = SystemClock.elapsedRealtime();
         boolean yandexBootRecovery = YANDEX_MUSIC_PACKAGE.equals(target);
@@ -616,6 +634,12 @@ public final class MediaAutoResumeController {
         if (!target.equals(packageName.trim())) return;
         if (playing) {
             long observedAt = SystemClock.elapsedRealtime();
+            if (YANDEX_MUSIC_PACKAGE.equals(target)) {
+                DiagnosticJournal.infoAsync("music-bootstrap", "stage=playing_observed, since_capture_ms="
+                        + elapsedSince(state, KEY_CAPTURE_ELAPSED, observedAt)
+                        + ", since_first_dispatch_ms=" + elapsedSince(state, KEY_FIRST_COMMAND_ELAPSED, observedAt)
+                        + ", wave_mode=unknown, audio_output=unobserved");
+            }
             PhoneConnectionJournal.append("media-auto-resume",
                     "trace event=playing_observed, target=" + target
                             + ", evidence=playback_observation, wave_mode=unknown, applied_queue_relation=unproven"

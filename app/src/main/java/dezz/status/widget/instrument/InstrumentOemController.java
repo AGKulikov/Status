@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 
 import java.util.Collections;
+import java.util.function.BooleanSupplier;
 
 import dezz.status.widget.driver.DriverClimateIgnitionPolicy;
 import dezz.status.widget.car.CarIntegration;
@@ -261,12 +262,12 @@ public final class InstrumentOemController {
         instance.wake.watch(-1, true);
     }
 
-    static long beginPresentation(long time, String reason) {
+    static long beginPresentation(long time, String reason, BooleanSupplier current) {
         if (instance == null) return 0;
         InstrumentPresentation state = instance.wake.presentation;
-        long ticket = state.begin(time, reason);
-        if (ticket != 0) instance.main.postDelayed(() -> state.deadline(ticket),
-                InstrumentPresentation.OBSERVE_MS);
+        long ticket = state.begin(time, reason, current);
+        if (ticket != 0) instance.main.postAtTime(() -> state.deadline(ticket),
+                time + InstrumentPresentation.OBSERVE_MS);
         return ticket;
     }
 
@@ -275,7 +276,7 @@ public final class InstrumentOemController {
     }
 
     static long currentPresentation() {
-        return instance == null ? 0 : instance.wake.presentation.current();
+        return instance == null ? 0 : instance.wake.presentation.currentFrameTicket();
     }
 
     static void panelDrawn(long ticket) {

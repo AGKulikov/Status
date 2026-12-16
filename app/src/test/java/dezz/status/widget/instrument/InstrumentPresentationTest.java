@@ -34,7 +34,7 @@ public final class InstrumentPresentationTest {
 
     @Test public void delayedColdDrawIsValidOnlyForTheRightAttempt() {
         long old = state.begin(500, "cold");
-        state.invalidate(800);
+        state.invalidate(800, "test");
         assertEquals(0, state.begin(700, "stale"));
         long token = state.begin(900, "new");
         state.sent(token, true);

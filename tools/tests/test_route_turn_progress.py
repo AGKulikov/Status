@@ -1,4 +1,4 @@
-"""Replay 3.8.9 and 3.9.1 route transitions using live values, never view captures."""
+"""Replay 3.8.9, 3.9.1 and 3.9.3 route transitions using live values, never view captures."""
 import os
 from pathlib import Path
 import subprocess
@@ -310,6 +310,112 @@ public final class RouteProgressReplay {
         check(!progress.fixedRowDuringGap(),"another maneuver before target");
     }
 
+    // 3.9.3, 08:17:58.371. The SDK picked RIGHT at 927 m. At +731 ms the
+    // same selection was confirmed at 921 m, then rejected at +811 ms.
+    // The status gap lasted 1,352 ms. Intermediate cursor values are synthetic.
+    final Turn right393 = new Turn(188, 1027, Action.RIGHT);
+    void approach393() {
+        select(0,100,right393,right393);
+        select(150,102,right393,right393);
+        select(300,103,right393,right393);
+        select(425,105,right393,right393);
+        select(525,106,right393,right393);
+        select(635,106,right393,right393);
+    }
+    void shortGap393() {
+        approach393();
+        for (int dt=0;dt<1352;dt+=(dt==0?80:100)) {
+            Turn live=new Turn(188,1027,Action.RIGHT);
+            int m=106+dt/150;
+            GuidanceTurn chosen=off(731+dt,m,live,3,"NOT_ON_ROUTE",false);
+            check(progress.fixedRowDuringGap(),"premature loss after "+dt+" ms: "+progress.diagnostic());
+            if(dt==0) check(progress.diagnostic().contains("progress_age_ms=206")
+                       && progress.diagnostic().contains("separation_dm=30"),"first gap evidence");
+            card(731+dt,chosen,live,1027-m);
+        }
+        card(2083,select(2083,115,right393,right393),right393,912);
+        check(!progress.fixedRowDuringGap(),"normal route resumed");
+        check(progress.diagnostic().contains("status_gap_returned")
+              && progress.diagnostic().contains("gap_ms=1352"),"duration of same-turn gap");
+    }
+
+    GuidanceTurn fractional(long now,double cursor){
+        At here=new At(0,cursor);
+        List<Turn> events=Collections.singletonList(right393);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(Math.round(here.distanceTo(right393.position))),
+                                             here,events);
+        return progress.select(epoch,now,false,15000d-cursor,here,events,raw,RouteProgressReplay::key,
+                               "NOT_ON_ROUTE",4d);
+    }
+
+    void fractionalProgress(){
+        // The route advances at 1.25 m/s. Neither rounded label changes every sample.
+        select(0,100,right393,right393);
+        for(int i=1;i<=15;i++){
+            double cursor=100+i*0.125;
+            GuidanceTurn live=fractional(i*100,cursor);
+            check(progress.fixedRowDuringGap(),"fractional progress "+i);
+            card(i*100,live,right393,(int)Math.round(1027-cursor));
+        }
+        fractional(1600,102);
+        check(!progress.fixedRowDuringGap() && progress.diagnostic().contains("reason=timeout"),
+              "fresh fractional samples cannot extend deadline");
+
+        progress.reset();
+        select(0,100,right393,right393);
+        // Despite alternating integer labels the real cursor only jitters by two centimetres.
+        fractional(100,100.51);
+        fractional(200,100.49);
+        fractional(300,100.51);
+        fractional(400,100.49);
+        check(!progress.fixedRowDuringGap() && progress.diagnostic().contains("reason=stalled"),
+              "rounded jitter cannot prove motion");
+    }
+
+    void lostRoute393(){
+        // 08:14:08 — reject an apparent match at the crossing. Subsequent route
+        // loss and replacement must never reattach the old turn.
+        select(0,1023,right393,right393);
+        off(100,1024,right393,0,"NOT_ON_ROUTE",false);
+        check(!progress.fixedRowDuringGap() && progress.diagnostic().contains("reason=junction"),
+              "no extrapolation at the junction");
+        off(3169,1025,right393,0,"ROUTE_LOST",false);
+        check(!progress.fixedRowDuringGap(),"lost route");
+        epoch++;
+        Turn rerouted=new Turn(81,1234,Action.UTURN_LEFT);
+        off(3362,1026,rerouted,0,"NOT_ON_ROUTE",false);
+        check(!progress.fixedRowDuringGap(),"wait for the new route");
+        check(select(3687,1027,rerouted,rerouted).manoeuvre==rerouted,"fresh U-turn");
+    }
+
+    void movingGapGuards(){
+        for(int i=0;i<9;i++){
+            progress.reset();
+            approach393();
+            off(731,106,right393,3,"NOT_ON_ROUTE",false);
+            check(progress.fixedRowDuringGap(),"initial match");
+            if(i==0) {
+                off(981,106,right393,3,"NOT_ON_ROUTE",false);
+                check(progress.fixedRowDuringGap(),"entry budget edge");
+                off(982,106,right393,3,"NOT_ON_ROUTE",false);
+                check(progress.diagnostic().contains("reason=stalled")
+                      && progress.diagnostic().contains("progress_age_ms=457")
+                      && progress.diagnostic().contains("gap_ms=251"),"frozen after moving");
+            } else {
+                if(i==1) epoch++;
+                Turn t=i==2?new Turn(188,1027,Action.LEFT):i==3?new Turn(189,1027,Action.RIGHT):right393;
+                off(i==4?982:811,107,t,i==5?10.01:3,i==6?"ROUTE_LOST":i==7?"UNKNOWN":"NOT_ON_ROUTE",i==8);
+            }
+            check(!progress.fixedRowDuringGap(),"unsafe continuation "+i);
+            off(1000,108,right393,0,"NOT_ON_ROUTE",false);
+            check(!progress.fixedRowDuringGap(),"rejected gap must not restart "+i);
+        }
+        progress.reset();
+        approach393();
+        off(776,106,right393,3,"NOT_ON_ROUTE",false);
+        check(!progress.fixedRowDuringGap(),"stale before first match");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -335,6 +441,10 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().edges();
         new RouteProgressReplay().rewind();
         new RouteProgressReplay().statusGaps();
+        new RouteProgressReplay().shortGap393();
+        new RouteProgressReplay().fractionalProgress();
+        new RouteProgressReplay().lostRoute393();
+        new RouteProgressReplay().movingGapGuards();
         new RouteProgressReplay().drive();
     }
 }
@@ -349,6 +459,8 @@ class RouteTurnProgressTest(unittest.TestCase):
         self.assertLess(frame.index('turnProgress.select('), frame.index('readManoeuvre(turn)'))
         self.assertIn('turnProgress.reset();', body(publisher, 'private void resetCardSources('))
         self.assertIn('liveRouteSeparation(frame)', frame)
+        self.assertIn('remainingMeters, routePosition, annotations, turn, this::annotationKey', frame)
+        self.assertIn('int remainingDistance = nonNegativeInt(remainingMeters);', frame)
         self.assertIn('turnProgress.fixedRowDuringGap()', frame)
         card = body(publisher, 'private String routeCard(')
         self.assertIn('onRoute ? anchor : null', card)

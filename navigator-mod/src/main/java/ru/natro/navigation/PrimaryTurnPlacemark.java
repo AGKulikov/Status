@@ -226,9 +226,16 @@ final class PrimaryTurnPlacemark {
             if (variant == 3) outer = measured;
             plan.consider(measured);
         }
-        int intermediate = plan.intermediateVariant(candidates, outer);
-        if (intermediate > 0)
-            plan.consider(intermediate == priorVariant ? prior : alternateLegs(coordinator, intermediate));
+        // Keep a still-clear fractional slot eligible during a predicted conflict.
+        // Otherwise the prediction filter below can drop the *current* image
+        // before a safe replacement exists. Actual collisions are still vetoed.
+        if (priorVariant >= 4 && plan.needsOuterLeg()) plan.consider(prior);
+        // A predicted fit can be invalid after the SDK rounds its real geometry.
+        // Continue to the next viable candidate, never to an unmeasured placement.
+        for (int variant = 4; variant <= 7 && plan.needsOuterLeg(); variant++) {
+            if (variant != priorVariant && plan.mayFitIntermediate(candidates, outer, variant))
+                plan.consider(alternateLegs(coordinator, variant));
+        }
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
@@ -241,7 +248,7 @@ final class PrimaryTurnPlacemark {
                 case 1: return factory.prepareExtended(coordinator);
                 case 2: return factory.prepareFar(coordinator);
                 case 3: return factory.prepareOuter(coordinator);
-                case 4: case 5: case 6: return factory.prepareIntermediate(coordinator, variant);
+                case 4: case 5: case 6: case 7: return factory.prepareIntermediate(coordinator, variant);
                 default: return java.util.Collections.emptyList();
             }
         } catch (Exception | LinkageError unsupported) {

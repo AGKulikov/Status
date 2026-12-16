@@ -337,7 +337,8 @@ final class MapOverlayPlacementCoordinator {
         boolean keep(Footprint f) {
             if (screen == null || !f.isUsable()) return false;
             RectF b = body(f);
-            if (!insideSafeViewport(b) || overlappingOwner(b, owner) != null || risk(b)) return false;
+            if (!promising(b) || (additionalSlot(f)
+                    && routeOcclusion(b, screen, latitude, longitude, segment, position) > 0)) return false;
             best = f;
             bestBody = b;
             return true;
@@ -351,34 +352,52 @@ final class MapOverlayPlacementCoordinator {
             return threatened || (best == null && occupied > 0);
         }
 
-        // Only ask the native factory for a fractional leg when two measured
-        // endpoints predict a real gap. This is a hint, never an admission: consider()
-        // must recheck the native rectangle and the entire reservation set.
-        int intermediateVariant(List<Footprint> normal, List<Footprint> outer) {
-            if (screen == null || !needsOuterLeg() || outer == null || outer.isEmpty()) return -1;
-            for (int variant = 4; variant <= 6; variant++) {
-                float fraction = (variant - 3.5f) / 3f;
-                for (Footprint a : normal) {
-                    if (!a.isUsable() || !a.legName.endsWith("_CENTER")) continue;
-                    for (Footprint z : outer) {
-                        if (!z.isUsable() || !a.legName.equals(z.legName)) continue;
-                        RectF x = body(a), y = body(z);
-                        RectF estimate = new RectF(x.left + (y.left - x.left) * fraction,
-                                x.top + (y.top - x.top) * fraction,
-                                x.right + (y.right - x.right) * fraction,
-                                x.bottom + (y.bottom - x.bottom) * fraction);
-                        if (insideSafeViewport(estimate) && overlappingOwner(estimate, owner) == null
-                                && !risk(estimate)) return variant;
-                    }
-                }
+        // The four original lengths all produce the same four corners. When
+        // centred slots are clipped on a short HUD, those corners can be the
+        // only way past a pin. Predict space before asking for an SDK texture.
+        // Only the exact remeasured bounds in consider() can authorize a slot.
+        boolean mayFitIntermediate(List<Footprint> normal, List<Footprint> outer, int variant) {
+            if (screen == null || outer == null || outer.isEmpty()) return false;
+            float fraction = variant == 7 ? -1f / 12f : (variant - 3.5f) / 3f;
+            float unit = 0;
+            for (Footprint a : normal) {
+                if (!a.isUsable() || !a.legName.endsWith("_CENTER")) continue;
+                Footprint z = footprintFor(outer, a.legName);
+                if (z == null) continue;
+                RectF x = body(a), y = body(z);
+                // The longest stock centre differs by three native leg heights.
+                unit = Math.max(unit, Math.max(Math.abs(y.left - x.left), Math.abs(y.top - x.top)) / 3f);
+                RectF estimate = new RectF(x.left + (y.left - x.left) * fraction,
+                        x.top + (y.top - x.top) * fraction,
+                        x.right + (y.right - x.right) * fraction,
+                        x.bottom + (y.bottom - x.bottom) * fraction);
+                if (promising(estimate)) return true;
             }
-            return -1;
+            if (variant == 7 || unit <= 0f) return false;
+            float shift = unit * (variant - 3) * .5f;
+            for (Footprint f : normal) {
+                if (!f.isUsable() || f.legName.endsWith("_CENTER")) continue;
+                RectF b = body(f);
+                float x = f.legName.endsWith("_LEFT") ? shift : -shift;
+                float y = f.legName.startsWith("TOP_") ? shift : -shift;
+                if (promising(new RectF(b.left + x, b.top + y, b.right + x, b.bottom + y))) return true;
+            }
+            return false;
+        }
+
+        private boolean promising(RectF b) {
+            return insideSafeViewport(b) && overlappingOwner(b, owner) == null && !risk(b);
+        }
+
+        private boolean additionalSlot(Footprint f) {
+            return f.variant == 7 || (f.variant >= 4 && !f.legName.endsWith("_CENTER"));
         }
 
         void consider(List<Footprint> footprints) {
             if (screen == null) return;
             for (Footprint f : footprints) {
-                if (!f.isUsable() || (f.variant != 0 && !f.legName.endsWith("_CENTER"))) continue;
+                if (!f.isUsable() || (f.variant != 0 && !f.legName.endsWith("_CENTER")
+                        && (f.variant < 4 || f.variant > 6))) continue;
                 // A margin alone is not a reason to exchange sides. Keep the existing
                 // preference unless a projected or an actual collision requires a move.
                 if (f.variant != 0 && best != null && cursorEdge && !threatened
@@ -403,8 +422,10 @@ final class MapOverlayPlacementCoordinator {
                         && f.variant == previous.variant;
                 boolean moving = risk(b);
                 boolean edge = previous == null && f.variant == 0 && f.legName.endsWith("_CENTER") && nearCursor(b);
-                double cost = routeOcclusion(b, screen, latitude, longitude, segment, position)
-                        + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
+                double covered = routeOcclusion(b, screen, latitude, longitude, segment, position);
+                // Extra slots are optional. Do not gain one by hiding the road.
+                if (additionalSlot(f) && covered > 0) continue;
+                double cost = covered + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
                         + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {

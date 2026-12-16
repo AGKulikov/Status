@@ -58,4 +58,33 @@ public class MediaAutoResumeWifiTest {
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         shadow.getNetworkCallbacks().iterator().next().onAvailable(wifi);assertEquals(1,starts);
     }
+    @Test public void callbackBurstIsOneShotAndTransientLossCanRearm(){
+        MediaAutoResumeWifi.await(context,()->starts++);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onAvailable(wifi);
+        cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
+        assertEquals(1,starts);
+        shadow.clearAllNetworks();
+        MediaAutoResumeWifi.await(context,()->starts++);
+        assertEquals(1,starts);
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onAvailable(wifi);
+        assertEquals(2,starts);
+    }
+    @Test public void duplicateDeliveryCannotSlideDeadlineOrSpendAttempt(){
+        assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(1,15500,15495));
+        assertEquals(MediaAutoResumeWifi.Wait.DUPLICATE,MediaAutoResumeWifi.offline(1,15520,20500));
+        assertEquals(MediaAutoResumeWifi.Wait.POLL,MediaAutoResumeWifi.offline(1,20500,20500));
+        assertEquals(MediaAutoResumeWifi.Wait.DUPLICATE,MediaAutoResumeWifi.offline(1,20508,25500));
+        assertEquals("observed_wait_ms=5300, fallback_polls=1, duplicate_deliveries=2",
+                MediaAutoResumeWifi.release(1,20800));
+        assertEquals("observed_wait_ms=unknown",MediaAutoResumeWifi.release(1,20801));
+    }
+    @Test public void restartOrSupersedingBootCannotInheritPollSuppression(){
+        assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(1,100,100));
+        assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(2,101,5100));
+        MediaAutoResumeWifi.stop();
+        assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(2,102,5101));
+    }
 }

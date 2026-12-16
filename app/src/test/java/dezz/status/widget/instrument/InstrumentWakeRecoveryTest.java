@@ -24,6 +24,7 @@ public final class InstrumentWakeRecoveryTest {
         final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
         final List<BooleanSupplier> guards = new ArrayList<>();
         final List<Consumer<Boolean>> completions = new ArrayList<>();
+        final List<String> journal = new ArrayList<>();
         boolean hold, accept = true, readyWindow = true, idleNavigation, busy;
         int resumes;
         @Override public boolean launchBusy() { return busy; }
@@ -41,7 +42,7 @@ public final class InstrumentWakeRecoveryTest {
             }
             time = end;
         }
-        @Override public void trace(String ignored) {}
+        @Override public void trace(String event) { journal.add(event); }
         @Override public boolean mayProbe(int display) {
             return readyWindow || idleNavigation;
         }
@@ -373,6 +374,116 @@ public final class InstrumentWakeRecoveryTest {
         s.advance(20_000);
         assertEquals(0, s.count());
         assertTrue(s.wake.presentation.matched());
+    }
+
+    @Test public void firstDriveDuringPackageLaunchKeepsOnlyItsFreshReplyAndDraw() {
+        // 16 Dec 08:07:16. Begin 268553, DRIVE 268714, Binder 269023, window 269927.
+        Stand s = new Stand();
+        s.advance(268553);
+        s.busy = true;
+        InstrumentPresentation state = s.wake.presentation;
+        long command = state.begin(s.time, "launch", () -> s.busy);
+        long previousFrame = state.currentFrameTicket();
+        s.advance(161);
+        s.wake.ignition(DRIVE);
+        state.sent(command, true);
+        s.advance(309);
+        s.wake.action(35, s.time);
+        state.drawn(previousFrame); // Posted before DRIVE, processed afterwards.
+        assertFalse(state.matched());
+        s.advance(904);
+        state.drawn(state.currentFrameTicket());
+        assertTrue(state.matched());
+        s.busy = false;
+        s.advance(10_000);
+        assertEquals(0, s.count());
+        assertTrue(s.journal.stream().anyMatch(x -> x.contains("drive_join=active_launch")));
+    }
+
+    @Test public void initialDriveBeforeQueuedLaunchRegistrationNeedsSameLiveRequest() {
+        // Package replacement can deliver the sensor reading to MAIN before begin().
+        for (boolean live : new boolean[]{true, false}) {
+            Stand s = new Stand();
+            s.advance(276614);
+            s.wake.ignition(DRIVE);
+            s.advance(20);
+            InstrumentPresentation state = s.wake.presentation;
+            long command = state.begin(276520, "launch", () -> live);
+            assertEquals(live, command != 0);
+            state.sent(command, true);
+            s.advance(364);
+            s.wake.action(35, s.time);
+            s.advance(739);
+            state.drawn(state.currentFrameTicket());
+            assertEquals(live, state.matched());
+            assertEquals(live, s.journal.stream().anyMatch(x -> x.contains("drive_join=queued_launch")));
+            s.advance(10_000);
+            assertEquals(live ? 0 : 1, s.count());
+        }
+    }
+
+    @Test public void firstDriveWillNotReuseCompletedStaleOrNonLaunchCommands() {
+        for (String reason : new String[]{"withdrawn", "old", "permission", "draw", "wake", "acc", "failed"}) {
+            Stand s = new Stand();
+            s.advance(20);
+            if (reason.equals("acc")) s.wake.ignition(ACC);
+            s.advance(10);
+            InstrumentPresentation state = s.wake.presentation;
+            s.busy = true;
+            long token = state.begin(s.time, reason.equals("wake") ? "wake" : "launch", () -> s.busy);
+            if (reason.equals("withdrawn")) s.busy = false;
+            if (reason.equals("old")) s.advance(1_500);
+            if (reason.equals("permission")) s.wake.action(35, s.time + 1);
+            if (reason.equals("draw")) state.drawn(state.currentFrameTicket());
+            if (reason.equals("failed")) state.sent(token, false);
+            s.advance(10);
+            s.wake.ignition(DRIVE);
+            state.sent(token, true);
+            s.wake.action(35, s.time + 100);
+            state.drawn(state.currentFrameTicket());
+            assertFalse(state.matched());
+            assertEquals(0, state.currentFrameTicket());
+            s.busy = false;
+            s.advance(2_000);
+            assertEquals(1, s.count());
+        }
+    }
+
+    @Test public void joinedLaunchKeepsOriginalDeadlineAndIsRevokedOnLossOfPriority() {
+        for (int signal : new int[]{0, 1, 2, 33, 36, 4, 5, 6}) {
+            Stand s = new Stand();
+            InstrumentPresentation state = s.wake.presentation;
+            s.advance(100);
+            long command = state.begin(s.time, "launch", () -> true);
+            state.sent(command, true);
+            s.advance(800);
+            s.wake.ignition(DRIVE);
+            long draw = state.currentFrameTicket();
+            assertTrue(draw != 0);
+            s.wake.action(35, 899); // Earlier Binder event waiting on MAIN.
+            s.wake.action(35, 900);
+            state.drawn(draw);
+            assertFalse(state.matched());
+            s.advance(100);
+            switch (signal) {
+                case 0: s.wake.ignition(OFF); break;
+                case 1: s.wake.watch(2, true); break;
+                case 2: s.wake.watch(3); break;
+                case 4: s.wake.yieldDisplay("driver_choice"); break;
+                case 5: s.wake.vendor(false, false, false); break;
+                case 6:
+                    s.advance(601);
+                    s.wake.action(35, s.time);
+                    assertFalse(state.matched());
+                    state.deadline(command);
+                    assertFalse(state.observing());
+                    break;
+                default: s.wake.action(signal, s.time);
+            }
+            s.wake.action(35, s.time + 100);
+            state.drawn(draw);
+            assertFalse(state.matched());
+        }
     }
 
     @Test public void driverSelectionExitArAndDenialRevokeInFlightEvenAcrossLateReplies() {

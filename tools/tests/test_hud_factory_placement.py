@@ -21,6 +21,8 @@ public final class HudFactoryPlacement {
         boolean unavailable;
         int intermediateMeasurements;
         boolean oversized;
+        int height=75;
+        boolean extra=true;
 
         List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
                 boolean lanes, boolean night, LaneGuidanceAppearance style, int scale,
@@ -49,6 +51,7 @@ public final class HudFactoryPlacement {
                 MapOverlayPlacementCoordinator c, int variant) {
             intermediateMeasurements++;
             if (unavailable) throw new NoSuchMethodError("optional factory parameters");
+            if (!extra) return java.util.Collections.emptyList();
             return shapes(variant);
         }
 
@@ -56,9 +59,10 @@ public final class HudFactoryPlacement {
             // Measured stock body 136 x 75, corner offset 16, centre height 16 + offset 6.
             List<MapOverlayPlacementCoordinator.Footprint> shapes = new ArrayList<>();
             for (String leg : MapOverlayPlacementCoordinator.placementLegNames()) {
-                int gap = !leg.endsWith("_CENTER") ? 16
-                        : variant < 4 ? 16 * (1 + variant) + 6 : 30 + 16 * (variant - 4);
-                TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : 136,75,gap,leg);
+                int corner = variant >= 4 && variant <= 6 ? 16 + 8 * (variant - 3) : 16;
+                int gap = !leg.endsWith("_CENTER") ? corner
+                        : variant < 4 ? 16 * (1 + variant) + 6 : variant == 7 ? 18 : 30 + 16 * (variant - 4);
+                TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : 136,height,gap,leg);
                 shapes.add(new MapOverlayPlacementCoordinator.Footprint(leg,l.width,l.height,
                     l.anchorX(),l.anchorY(),new RectF(l.left,l.top,l.right,l.bottom),variant));
             }
@@ -73,7 +77,7 @@ public final class HudFactoryPlacement {
     private final LaneGuidanceAppearance style = new LaneGuidanceAppearance();
     private final Renderer renderer = new Renderer();
     private PrimaryTurnSample sample;
-    private boolean light, camera, signal;
+    private boolean light, camera, signal, lanes;
 
     private HudFactoryPlacement() {
         window.x = 364;
@@ -91,6 +95,7 @@ public final class HudFactoryPlacement {
     private void frame(long now, int meters) throws Exception {
         sample = RecordingMap.nativeInput(sample,meters,now);
         c.beginLayout();
+        sample.texture.combined=lanes;
         if (light) c.reserveFixed(MapOverlayPlacementCoordinator.OWNER_ROUTE_TRAFFIC_LIGHTS,
                 "pin",55.015,37,32,50,.5f,34f/36f);
         if (camera) c.reserveCentered(MapOverlayPlacementCoordinator.OWNER_CAMERAS,
@@ -382,7 +387,134 @@ public final class HudFactoryPlacement {
         }
     }
 
+    // Use the logged HUD clip and rejection counts. The log has no per-object
+    // rectangles, so these coordinates are synthetic, not a reconstructed frame.
+    private void testLightAtTurn(boolean alternatives) throws Exception {
+        renderer.extra = alternatives;
+        window.y=133;
+        light=true;
+        lanes=true;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},null);
+        frame(1000,88);
+        frame(1399,82);
+        check(map.pins.isEmpty());
+        frame(1400,80);
+        if (!alternatives) {
+            check(map.pins.isEmpty() && p.placementReason().equals(
+                    "body_clipped:17;occupied:3;owner:route_traffic_lights"));
+            return;
+        }
+        RecordingMap.Pin pin=map.pin;
+        check(pin!=null && !pin.visible);
+        pin.loaded.onTaskFinished();
+        frame(1600,75);
+        check(pin.visible && p.replacesCard(sample,c));
+        check(pin.point.x==55 && pin.point.y==37 && pin.style.scale==1f);
+        check(p.transitionState(sample).contains("leg_variant=4"));
+        for(RectF r:RecordingMap.primaryBounds(c)) {
+            // 32px route light plus 8px guard either side. Body stays above it
+            // and to the side, without changing any lane glyph or anchor.
+            check(r.left+8>=388 || r.right-8<=340);
+            check(r.top+8>=21 && r.bottom-8<=169);
+            check(r.right-r.left==136+16 && r.bottom-r.top==75+16);
+        }
+        light=false;
+        frame(1800,57);
+        check(p.replacesCard(sample,c) && p.transitionState(sample).contains("leg_variant=4"));
+        // A real conflict at the next complete pass still wins over GPU readiness.
+        RecordingMap.Pin pending=map.pin;
+        pending.loaded.onTaskFinished();
+        c.setProtectedAreas(null,new float[]{0,0,728,190});
+        frame(2000,32);
+        check(!pending.visible && map.pins.isEmpty());
+        c.setProtectedAreas(null,null);
+        frame(2400,17);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
+    private void laneFrame(long now, int meters, int panel, int cameraOffset) throws Exception {
+        sample=RecordingMap.nativeInput(sample,meters,now);
+        sample.texture.combined=true;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+                new float[]{0,0,375,190,375,0,728,90,panel,0,728,190});
+        c.beginLayout();
+        if (cameraOffset!=0)
+            c.reserveCentered(MapOverlayPlacementCoordinator.OWNER_CAMERAS,"speed",
+                    55,37+cameraOffset/1000d,44,44);
+        p.show(map,sample,100,5f,c,style,()->{});
+        p.reserve(c);
+        for(RectF r:RecordingMap.primaryBounds(c)) {
+            check(r.left+8>=375 && r.top+8>=90 && r.bottom-8<=169 && r.right-8<=panel);
+            check(r.right-r.left==136+16 && r.bottom-r.top==72+16);
+            if (cameraOffset!=0)
+                check(r.right-8<=364+cameraOffset-30 || r.left+8>=364+cameraOffset+30);
+        }
+    }
+
+    private void testTightPanel(boolean alternatives) throws Exception {
+        renderer.extra=alternatives;
+        renderer.height=72;
+        window.y=132;
+        if (!alternatives) {
+            laneFrame(1000,145,520,0);
+            check(map.pins.isEmpty() && p.placementReason().equals(
+                    "body_clipped:8;occupied:12;owner:app_overlay"));
+            laneFrame(1400,70,728,186);
+            check(map.pins.isEmpty() && p.placementReason().contains("occupied:12"));
+            laneFrame(1600,69,728,0);
+            check("waiting_for_stable_room".equals(p.placementReason()));
+            return;
+        }
+        laneFrame(1000,156,595,30);
+        laneFrame(1400,155,595,30);
+        RecordingMap.Pin first=map.pin;
+        first.loaded.onTaskFinished();
+        laneFrame(1600,153,595,30);
+        check(first.visible && p.transitionState(sample).contains("leg_variant=3"));
+        // The original side becomes unsafe and the stock centre still fits.
+        laneFrame(1800,152,572,0);
+        RecordingMap.Pin normal=map.pin;
+        check(first.visible && !normal.visible && normal.image.bitmap.getWidth()==158);
+        normal.loaded.onTaskFinished();
+        RecordingMap.Pin.expectedReplacement=normal;
+        laneFrame(2000,150,558,0);
+        RecordingMap.Pin.expectedReplacement=null;
+        check(!first.visible && normal.visible);
+        // As the panel approaches, the shorter native leg fits for longer.
+        laneFrame(2200,147,546,0);
+        RecordingMap.Pin compact=map.pin;
+        check(normal.visible && compact!=normal && !compact.visible && compact.image.bitmap.getWidth()==154);
+        compact.loaded.onTaskFinished();
+        RecordingMap.Pin.expectedReplacement=compact;
+        laneFrame(2400,145,538,0);
+        RecordingMap.Pin.expectedReplacement=null;
+        check(!normal.visible && compact.visible && p.replacesCard(sample,c));
+        check(compact.point.x==55 && compact.point.y==37 && compact.style.scale==1f);
+        long now=2400;
+        for(int edge:new int[]{533,529,526,524,523,522,521,520,728}) {
+            map.pin.loaded.onTaskFinished();
+            now+=200;
+            laneFrame(now,edge==728?70:123,edge,edge==728?186:0);
+            check(p.replacesCard(sample,c) && p.transitionState(sample).contains("leg_variant=7"));
+            check(map.pins.size()<=2 && map.pins.stream().filter(pin->pin.visible).count()==1);
+        }
+        RecordingMap.Pin pending=map.pin;
+        laneFrame(now+200,69,517,0);
+        pending.loaded.onTaskFinished();
+        check(map.pins.isEmpty() && !p.replacesCard(sample,c));
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("hud-light")) {
+            new HudFactoryPlacement().testLightAtTurn(false);
+            new HudFactoryPlacement().testLightAtTurn(true);
+            return;
+        }
+        if (args.length>0 && args[0].equals("hud-panel")) {
+            new HudFactoryPlacement().testTightPanel(false);
+            new HudFactoryPlacement().testTightPanel(true);
+            return;
+        }
         if (args.length>0 && args[0].equals("between")) {
             for (int v=4;v<=6;v++) new HudFactoryPlacement().testIntermediateSlot(v,false);
             new HudFactoryPlacement().testIntermediateSlot(5,true);
@@ -435,6 +567,12 @@ class HudFactoryPlacementTest(unittest.TestCase):
 
     def test_ready_image_swaps_before_expanding_edge_covers_old_body(self):
         self.run_replay('edge')
+
+    def test_hud_75m_diagonal_clears_fixed_route_light(self):
+        self.run_replay('hud-light')
+
+    def test_hud_145m_switch_before_app_and_camera_conflict(self):
+        self.run_replay('hud-panel')
 
     def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()

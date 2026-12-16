@@ -31,7 +31,7 @@ final class InstrumentWakeRecovery {
     private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
     private boolean powerOff, conflict, withdrawn, deferred, probing;
     private long cycleAt = -1;
-    private boolean driverChoice;
+    private boolean driverChoice, awaitingInitialIgnition;
     private Boolean dimEngine;
     private long ignition = -1;
 
@@ -45,9 +45,10 @@ final class InstrumentWakeRecovery {
 
     boolean watch(int target, boolean powerCycle) {
         if (!powerCycle && target == display) return false;
-        reset();
+        reset(powerCycle ? "power_cycle" : "display_changed");
         display = target;
         ignition = -1;
+        awaitingInitialIgnition = target >= 0;
         dimEngine = null;
         driverChoice = false;
         permitted = feedback = powerOff = conflict = withdrawn = deferred = false;
@@ -59,19 +60,21 @@ final class InstrumentWakeRecovery {
         if (display < 0 || !Double.isFinite(raw) || raw != Math.rint(raw)) return;
         long next = (long) raw;
         if (ignition == next) return;
+        boolean initial = awaitingInitialIgnition;
+        if (next != DriverClimateIgnitionPolicy.UNKNOWN) awaitingInitialIgnition = false;
         ignition = next;
         host.trace("ignition raw=" + ignition);
         if (next == DriverClimateIgnitionPolicy.DRIVE) {
             powerOff = false;
-            if (!Boolean.FALSE.equals(dimEngine)) arm();
+            if (!Boolean.FALSE.equals(dimEngine)) arm(initial);
             resume();
         } else if (next == DriverClimateIgnitionPolicy.OFF || next == DriverClimateIgnitionPolicy.LOCK) {
             powerOff = true;
             withdrawn = driverChoice = false;
-            reset();
+            reset("ignition_off");
             host.interruptLaunch("ignition_off");
         } else if (next != DriverClimateIgnitionPolicy.UNKNOWN) {
-            reset();
+            reset("ignition_transition");
         }
     }
 
@@ -92,19 +95,20 @@ final class InstrumentWakeRecovery {
         if (connected) conflict = !permit && !off;
         if (offEdge) {
             powerOff = true;
-            reset();
+            awaitingInitialIgnition = false;
+            reset("dim_off");
             withdrawn = driverChoice = false;
             if (ignition == DriverClimateIgnitionPolicy.DRIVE) ignition = -1;
             host.interruptLaunch("dim_off");
         } else if (!permitted && (changed || conflict && !wasConflict)) {
-            invalidate();
+            invalidate(conflict ? "oem_priority" : "disconnected");
             if (conflict) host.interruptLaunch("oem_priority");
             host.trace("deferred reason=oem_priority_or_disconnected");
         }
         boolean firstFeedback = !feedback && menuObserved;
         feedback = menuObserved;
         // DIM ON acknowledges IHU readiness. Only the independent sensor can establish DRIVE.
-        if (ignition == DriverClimateIgnitionPolicy.DRIVE && !off && permit) arm();
+        if (ignition == DriverClimateIgnitionPolicy.DRIVE && !off && permit) arm(false);
         if (permit) resume();
         if (!driving || !permitted || withdrawn) return;
         if (firstFeedback && sentBeforeFeedback && !presentation.matched()) {
@@ -116,7 +120,12 @@ final class InstrumentWakeRecovery {
     }
 
     void action(int action, long receivedAt) {
-        if (display < 0 || receivedAt < cycleAt) return;
+        if (display < 0) return;
+        if (receivedAt < cycleAt) {
+            if (action == 35) host.trace("sdk_action=35 unmatched=true reason=prior_cycle uptime="
+                    + receivedAt + " cycle_at=" + cycleAt);
+            return;
+        }
         if (action == 35) {
             if (!blocked()) presentation.permission(receivedAt);
         } else if (action == 33 || action == 36) {
@@ -134,7 +143,7 @@ final class InstrumentWakeRecovery {
         driverChoice |= "driver_choice".equals(reason);
         withdrawn = true;
         deferred = false;
-        invalidate();
+        invalidate(reason);
         host.interruptLaunch(reason);
         host.trace("yield reason=" + reason);
     }
@@ -157,7 +166,7 @@ final class InstrumentWakeRecovery {
         if (!automatic) {
             if (conflict || Boolean.FALSE.equals(dimEngine)) return false;
             withdrawn = driverChoice = deferred = false;
-            invalidate();
+            invalidate("manual");
             return true;
         }
         if (blocked()) {
@@ -189,25 +198,26 @@ final class InstrumentWakeRecovery {
         if (waitingForPanel && permitted && !expired() && host.mayProbe(display)) queue(SETTLE_MS);
     }
 
-    private void arm() {
+    private void arm(boolean initial) {
         if (driving) return;
         driving = true;
         began = scheduler.now();
         cycleAt = began;
-        presentation.invalidate(began);
+        if (initial && !blocked()) presentation.initialDrive(began);
+        else presentation.invalidate(began, "drive_boundary");
         host.trace("armed source=drive vendor_permitted=" + permitted);
         queue(SETTLE_MS);
     }
 
-    private void invalidate() {
+    private void invalidate(String reason) {
         generation++;
         pending = probing = sent = sentBeforeFeedback = waitingForPanel = false;
         cycleAt = scheduler.now();
-        presentation.invalidate(cycleAt);
+        presentation.invalidate(cycleAt, reason);
     }
 
-    private void reset() {
-        invalidate();
+    private void reset(String reason) {
+        invalidate(reason);
         driving = feedback = false;
         attempts = 0;
     }

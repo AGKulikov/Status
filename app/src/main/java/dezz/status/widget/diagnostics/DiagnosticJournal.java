@@ -518,7 +518,8 @@ public final class DiagnosticJournal {
 
     /** Low-rate lifecycle evidence survives routine polling and remains opt-in. */
     private static boolean retainsOperation(String component) {
-        return "music-transition".equals(component) || "hud-lca".equals(component) || "instrument-tsr".equals(component)
+        return "music-transition".equals(component) || "music-bootstrap".equals(component)
+                || "hud-lca".equals(component) || "instrument-tsr".equals(component)
                 || "launcher-navigation".equals(component) || "navigator-launch".equals(component)
                 || "navigator-window".equals(component) || "navigator-startup".equals(component)
                 || "maneuver-consumer".equals(component)

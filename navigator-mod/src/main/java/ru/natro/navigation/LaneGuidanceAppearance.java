@@ -46,27 +46,30 @@ final class LaneGuidanceAppearance {
     }
 
     void configureFactory(Object factory) throws Exception {
-        configureFactory(factory, "laneColor", 1);
+        configureFactory(factory, "laneColor", 1, 0);
     }
 
-    void configureTurnFactory(Object factory, float centerLegLengths) throws Exception {
+    void configureTurnFactory(Object factory, float centerLegLengths, float cornerExtension) throws Exception {
         // Both maneuver factories use textColor for distance, road, arrow or lane glyphs.
-        configureFactory(factory, "textColor", centerLegLengths);
+        configureFactory(factory, "textColor", centerLegLengths, cornerExtension);
     }
 
-    private void configureFactory(Object factory, String foregroundField, float centerLegLengths) throws Exception {
+    private void configureFactory(Object factory, String foregroundField, float centerLegLengths,
+                                  float cornerExtension) throws Exception {
         setDayNight(factory, "backgroundColor", cardColor);
         setDayNight(factory, foregroundField, signsColor);
-        if (cornerRadius < 0 && centerLegLengths == 1) return;
+        if (cornerRadius < 0 && centerLegLengths == 1 && cornerExtension == 0) return;
         Field field = field(factory, "balloonParams");
         Object params = field.get(factory);
         String[] getters = {"getSizeCornerLeg", "getSizeCornerLegInnerPart",
                 "getWidthCenterLeg", "getHeightCenterLeg", "getLegOffset"};
         Object[] values = new Object[6];
         for (int i = 0; i < getters.length; i++) values[i] = call(params, getters[i], new Class<?>[0]);
-        // A separate factory can move the body farther from a crowded route point.
-        // Leave the native tip, glyph sizes, width, border and corner positions intact.
-        if (centerLegLengths > 1) values[3] = centerLegLengths * ((Number) values[3]).floatValue();
+        // The SDK measures the corner span from the tip to the body plus an inner
+        // attachment. Keep the attachment, width, glyphs and tip offset unchanged.
+        float unit = ((Number) values[3]).floatValue();
+        if (cornerExtension > 0) values[0] = ((Number) values[0]).floatValue() + cornerExtension * unit;
+        if (centerLegLengths != 1) values[3] = centerLegLengths * unit;
         values[5] = cornerRadius < 0 ? call(params, "getCornerRadius", new Class<?>[0])
                 : (float) cornerRadius;
         Object copy = params.getClass().getConstructor(float.class, float.class, float.class,
