@@ -1,0 +1,51 @@
+{
+  "checkedAt": "2026-12-16T17:45:21.180992+00:00",
+  "latestUrl": "https://api.github.com/repos/AGKulikov/Status/releases/latest",
+  "latestPageUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.5",
+  "updaterUrl": "https://api.github.com/repos/AGKulikov/Status/releases?per_page=100",
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.5",
+  "tag": "natro-v3.9.5",
+  "sourceCommit": "b72697c05e585736520bfa7ff63ae25239181c50",
+  "publishedAt": "2026-12-16T17:38:16Z",
+  "releaseId": 485204089,
+  "draft": false,
+  "prerelease": false,
+  "targets": {
+    "natro": {
+      "eligibleManifests": 69,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.5/natro-update.json",
+      "manifestSha256": "11a7aef856880641dd43e395dc37f96a40ca72251968a168b6e76a52074a567d",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.5/release-report.json",
+      "reportSha256": "965e54a9915c2d3c4c24644ecb744753773eaea2d153d32e27893700ead63c43",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.5/Natro-3.9.5-signed.apk",
+      "bytes": 30866162,
+      "sha256": "ffb46edc24b62150738b229d69bf71fb33a7a7039d74400ac11f10d8f386205e",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021428,
+      "versionName": "3.9.5",
+      "minSdk": 28,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    },
+    "navigator": {
+      "eligibleManifests": 41,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.5/navigator-update.json",
+      "manifestSha256": "99d33ac3f8a9f3bda6a597b0f9752b6aa5efefff6dd85c02d4ce00742c729237",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.5/navigator-release-report.json",
+      "reportSha256": "da59665f7c166b5a14bdab9a32152030b4d5cc6786503396b0d2748acf337fe5",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v3.9.5/Navigator-30.3.0-Natro-3.9.5-signed.apk",
+      "bytes": 156513898,
+      "sha256": "82f36d1ff51b6e76364133664dd207305cadfcb76596416e682b9c3c8203b7f5",
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564672,
+      "versionName": "30.3.0 Natro 3.9.5",
+      "minSdk": 26,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true
+    }
+  }
+}

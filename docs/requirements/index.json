@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "99ceb1a0bd3ce618a30318960f4d24f8210a8b7d72e237f5358fea8da8bd039f",
+  "ledger_sha256": "c9ee2d6e5a8f258a7830fbfbbc088a9469d10a3613646f5333deaee052dd14f3",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6009,11 +6009,22 @@
     {
       "key": "S416",
       "start": 9225,
-      "end": 9229,
+      "end": 9230,
       "level": 2,
       "title": "16.12.2026 · Вечерний выезд 3.9.4 и условия 3.9.5",
       "parents": [
         "S000"
+      ]
+    },
+    {
+      "key": "S417",
+      "start": 9231,
+      "end": 9233,
+      "level": 3,
+      "title": "Выпуск 3.9.5 · Результат REL-001–017, BASE и FIELD",
+      "parents": [
+        "S000",
+        "S416"
       ]
     }
   ]
