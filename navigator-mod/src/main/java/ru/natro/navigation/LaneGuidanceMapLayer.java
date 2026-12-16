@@ -227,6 +227,8 @@ final class LaneGuidanceMapLayer {
         }
     }
 
+    boolean consumeFollowingReady() { return turnPlacemark.consumeFollowingReady(); }
+
     boolean hasManeuverReplacement() {
         return map != null && latestRouteActive && turnSample != null && showRouteTurns
                 && (!turnSample.texture.combined || enabled)
@@ -248,7 +250,9 @@ final class LaneGuidanceMapLayer {
         if (state.equals(lastTurnState)) return;
         lastTurnState = state;
         NavigationBridgeClient.reportDiagnostic("turn-target " + placementCoordinator.diagnosticContext()
-                + "; " + state + turnPlacemark.progress(turnSample));
+                + "; " + state + turnPlacemark.progress(turnSample)
+                + ("source_current".equals(reason) && turnPlacemark.placementReason().startsWith("body_clipped:")
+                        ? placementCoordinator.rejectedTurnGeometry() : ""));
     }
 
     private void scheduleExpiryIfNeeded() {

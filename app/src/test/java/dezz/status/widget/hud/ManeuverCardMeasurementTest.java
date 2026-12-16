@@ -28,12 +28,43 @@ public class ManeuverCardMeasurementTest {
         ManeuverCardAutoSizer.resolve(new RectF(10, 20, 910, 520), 1600, options,
                 px, scale, new TextPaint(), Typeface.DEFAULT, 32,
                 new ManeuverCardAutoSizer.Content(state.distance, state.nextRoad,
-                        Collections.emptyList(), state.auxiliaryText, true, false, state, 600),
+                        Collections.emptyList(), state.displayAuxiliaryText, true, false, state, 600),
                 result);
         assertEquals(10, result.left, 0f);
         assertEquals(20, result.top, 0f);
         assertEquals(900, result.width(), 0f);
         return result.height();
+    }
+
+    private static RectF measuredNextRow(JSONObject auxiliary) throws Exception {
+        JSONObject frame = new JSONObject().put("schema", 1).put("routeEpoch", 1)
+                .put("package", "ru.yandex.yandexnavi").put("visible", true)
+                .put("generation", 1).put("revision", 1)
+                .put("main", new JSONObject().put("imageVisible", true).put("image", "turn_left")
+                        .put("distance", "150 м"))
+                .put("auxiliary", auxiliary);
+        StockManeuverCardState state = StockManeuverCardState.parse(frame.toString(), 1, true);
+        assertTrue(state.hasMain());
+        RectF result = new RectF();
+        JSONObject options = new JSONObject().put("autoWidth", true).put("autoHeight", true)
+                .put("textRowGapPx", 8).put("auxiliaryFontSizeSp", 32);
+        ManeuverCardAutoSizer.resolve(new RectF(10, 20, 910, 520), 1600, options,
+                1, 1, new TextPaint(), Typeface.DEFAULT, 16,
+                new ManeuverCardAutoSizer.Content(state.distance, state.nextRoad,
+                        Collections.emptyList(), state.displayAuxiliaryText, true, false, state, 600),
+                result);
+        return result;
+    }
+
+    @Test public void hiddenThenConsumesNeitherSpaceNorAnEmptyRowInAutomaticLayout() throws Exception {
+        assertEquals("налево · 500 м", StockManeuverCardRenderer.EDITOR_PREVIEW.displayAuxiliaryText);
+        JSONObject row = new JSONObject().put("kind", "NEXT_UPCOMING_MANEUVER");
+        RectF mainOnly = measuredNextRow(row);
+        assertEquals(mainOnly, measuredNextRow(row.put("prefix", "Затем")));
+        RectF pair = measuredNextRow(row.put("image", "next_left").put("text", "20 м"));
+        assertTrue(pair.height() > mainOnly.height());
+        row.remove("prefix");
+        assertEquals(pair, measuredNextRow(row));
     }
 
     @Test public void previewAndRuntimeMeasureExactlyOnePerimeterAndOnlyVisibleGaps() throws Exception {

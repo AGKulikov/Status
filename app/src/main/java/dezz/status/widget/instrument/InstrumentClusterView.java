@@ -320,7 +320,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             String direction = element.options.optBoolean("showDirection", true)
                     ? effectiveCard.nextRoad : "";
             String auxiliary = effectiveCard.hasAuxiliary()
-                    ? nonEmptyMeasurementText(effectiveCard.auxiliaryText) : "";
+                    ? nonEmptyMeasurementText(effectiveCard.displayAuxiliaryText) : "";
             content = new ManeuverCardAutoSizer.Content(effectiveCard.distance,
                     direction, badgeRows, auxiliary, true, false, effectiveCard, 600);
         } else {
@@ -367,7 +367,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             result = fingerprintMix(result, card.hasAuxiliary() ? 1 : 0);
             result = fingerprintMix(result, card.auxiliaryImage.isEmpty() ? 0 : 1);
             result = fingerprintMix(result, card.auxiliaryLanes.isEmpty() ? 0 : 1);
-            result = fingerprintMix(result, card.auxiliaryText.hashCode());
+            result = fingerprintMix(result, card.displayAuxiliaryText.hashCode());
             result = fingerprintMix(result, card.signs.size());
             for (StockManeuverCardState.Sign sign : card.signs) {
                 result = fingerprintMix(result, sign.text.hashCode());
@@ -2800,15 +2800,10 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                 navigationCardText = value.maneuverNextRoad;
                 navigationDirectionSigns = parseManeuverDirectionSigns(
                         value.maneuverDirectionSignsJson);
-                navigationAuxiliaryText = value.maneuverAuxiliaryText;
-                if ("NEXT_MANEUVER".equals(value.maneuverAuxiliaryType)
-                        && value.maneuverAuxiliaryDistanceMeters >= 0) {
-                    String auxiliaryDistance = distanceText(
-                            value.maneuverAuxiliaryDistanceMeters);
-                    navigationAuxiliaryText = navigationAuxiliaryText.isEmpty()
-                            ? auxiliaryDistance
-                            : navigationAuxiliaryText + " · " + auxiliaryDistance;
-                }
+                navigationAuxiliaryText = StockManeuverCardState.legacyAuxiliaryText(
+                        value.maneuverAuxiliaryType, value.maneuverAuxiliaryText,
+                        value.maneuverAuxiliaryDistanceMeters < 0 ? ""
+                                : distanceText(value.maneuverAuxiliaryDistanceMeters));
                 navigationTotalDistanceMeters = value.routeTotalDistanceMeters;
                 if (value.routeTotalDistanceMeters > 0
                         && value.remainingDistanceMeters >= 0) {
@@ -2839,7 +2834,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             signs.add(new ManeuverDirectionSign(
                     "съезд 72", "#FF1478FF", "#FFFFFFFF"));
             navigationDirectionSigns = Collections.unmodifiableList(signs);
-            navigationAuxiliaryText = "Затем налево · 500 м";
+            navigationAuxiliaryText = "налево · 500 м";
         }
 
         boolean maneuverAutoSizeMatches(long contentFingerprint,

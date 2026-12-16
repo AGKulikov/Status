@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
@@ -64,7 +67,8 @@ public class NatroUpdater {
         begin("checking","Проверка GitHub Releases…");candidate=null;apk=null;
         worker.execute(()->{
             try {
-                JSONArray releases=new JSONArray(fetch(API,4*1024*1024));JSONObject best=null;
+                UpdateDnsHandover handover = new UpdateDnsHandover(this::networkPath);
+                JSONArray releases=new JSONArray(fetch(API,4*1024*1024,handover));JSONObject best=null;
                 PackageInfo installed=installed();requireStableSigner(installed,"Установленная "+target.title);
                 long current=installed.getLongVersionCode(),maximum=current;boolean channel=false;
                 for(int i=0;i<releases.length();i++) {
@@ -75,7 +79,7 @@ public class NatroUpdater {
                         JSONObject asset=assets.getJSONObject(j);
                         if(!target.manifestName.equals(asset.optString("name")))continue;
                         String manifestUrl=asset.getString("browser_download_url");requireAsset(manifestUrl);
-                        JSONObject manifest=new JSONObject(fetch(manifestUrl,64*1024));
+                        JSONObject manifest=new JSONObject(fetch(manifestUrl,64*1024,handover));
                         validateManifest(manifest,manifestUrl);channel=true;
                         long version=manifest.getLong("versionCode");
                         if(version>maximum){best=manifest;maximum=version;}
@@ -127,9 +131,9 @@ public class NatroUpdater {
     }
     public boolean canInstallPackages(){return context.getPackageManager().canRequestPackageInstalls();}
     private PackageInfo installed() throws Exception {return context.getPackageManager().getPackageInfo(target.packageName,SIGNATURE_FLAGS);}
-    String fetch(String url,int limit)throws Exception{return read(url,limit);}
+    String fetch(String url,int limit,UpdateDnsHandover handover)throws Exception{return read(url,limit,handover);}
     void transfer(JSONObject selected,File temporary)throws Exception {
-        HttpsURLConnection connection=open(selected.getString("url"));
+        HttpsURLConnection connection=open(selected.getString("url"),null);
         try(InputStream input=connection.getInputStream();OutputStream output=new FileOutputStream(temporary)) {
             byte[] block=new byte[65536];long total=0;int count,last=-1;
             while((count=input.read(block))!=-1){
@@ -181,17 +185,67 @@ public class NatroUpdater {
     private static void requireAsset(String value)throws IOException {
         if(!value.startsWith(ASSETS)||value.contains("..")||value.contains("?")||value.contains("#"))throw new IOException("Недоверенный адрес выпуска");
     }
-    private static HttpsURLConnection open(String address)throws Exception {
+    // Observe the OS default on the check worker only. Keep Android's default resolver,
+    // proxy, TLS verification and routing. A missing or restricted sample is never proof.
+    private UpdateDnsHandover.Path networkPath() {
+        ConnectivityManager manager=(ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if(manager==null || manager.getBoundNetworkForProcess()!=null) return UpdateDnsHandover.Path.OTHER;
+        Network active=manager.getActiveNetwork();
+        if(active==null) return UpdateDnsHandover.Path.NOT_READY;
+        NetworkCapabilities caps=manager.getNetworkCapabilities(active);
+        if(caps==null) return UpdateDnsHandover.Path.NOT_READY;
+        boolean wifi=caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+        boolean wired=caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+        if(wifi==wired || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+                || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))
+            return UpdateDnsHandover.Path.OTHER;
+        if(wired) return UpdateDnsHandover.Path.ETHERNET;
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                && active.equals(manager.getActiveNetwork())
+                ? UpdateDnsHandover.Path.WIFI_VALIDATED : UpdateDnsHandover.Path.NOT_READY;
+    }
+
+    private static final class Response {
+        final HttpsURLConnection connection;
+        final int status;
+        Response(HttpsURLConnection connection,int status) {
+            this.connection=connection;
+            this.status=status;
+        }
+    }
+
+    private static Response request(URL url,int connectMs)throws IOException {
+        HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
+        try {
+            connection.setConnectTimeout(connectMs);connection.setReadTimeout(30000);connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("User-Agent","Natro-Updater");connection.setRequestProperty("Accept","application/vnd.github+json");
+            return new Response(connection,connection.getResponseCode());
+        } catch(IOException | RuntimeException failure) {
+            connection.disconnect();
+            throw failure;
+        }
+    }
+    private static HttpsURLConnection open(String address,UpdateDnsHandover handover)throws Exception {
         URL url=new URL(address);
         for(int hop=0;hop<6;hop++) {
             String host=url.getHost();
             if(!"https".equals(url.getProtocol())||url.getUserInfo()!=null||(url.getPort()!=-1&&url.getPort()!=443)
                     ||!(host.equals("api.github.com")||host.equals("github.com")||host.equals("release-assets.githubusercontent.com")||host.equals("objects.githubusercontent.com")))
                 throw new IOException("Недоверенное перенаправление загрузки");
-            HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
-            connection.setConnectTimeout(15000);connection.setReadTimeout(30000);connection.setInstanceFollowRedirects(false);
-            connection.setRequestProperty("User-Agent","Natro-Updater");connection.setRequestProperty("Accept","application/vnd.github+json");
-            int status=connection.getResponseCode();
+            URL checked=url;
+            Response response=handover==null ? request(checked, UpdateDnsHandover.CONNECT_MS)
+                    : handover.open(timeout -> {
+                        if (timeout < UpdateDnsHandover.CONNECT_MS)
+                            DiagnosticJournal.infoAsync("updater", "metadata_retry=wifi_default_after_ethernet_dns"
+                                    + "; remaining_connect_ms=" + timeout);
+                        return request(checked,timeout);
+                    });
+            HttpsURLConnection connection=response.connection;
+            int status=response.status;
             if(status==200)return connection;
             String location=connection.getHeaderField("Location");connection.disconnect();
             if(status>=300&&status<400&&location!=null){url=new URL(url,location);continue;}
@@ -199,8 +253,8 @@ public class NatroUpdater {
         }
         throw new IOException("Слишком много перенаправлений");
     }
-    private static String read(String url,int limit)throws Exception {
-        HttpsURLConnection connection=open(url);
+    private static String read(String url,int limit,UpdateDnsHandover handover)throws Exception {
+        HttpsURLConnection connection=open(url,handover);
         try(InputStream input=connection.getInputStream();ByteArrayOutputStream output=new ByteArrayOutputStream()) {
             byte[] bytes=new byte[8192];int count;while((count=input.read(bytes))!=-1){if(output.size()+count>limit)throw new IOException("Ответ GitHub слишком большой");output.write(bytes,0,count);}
             return new String(output.toByteArray(),StandardCharsets.UTF_8);

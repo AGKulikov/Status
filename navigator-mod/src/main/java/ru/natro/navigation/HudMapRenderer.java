@@ -174,7 +174,7 @@ final class HudMapRenderer {
         roadEventRouteSynchronizer = new RoadEventRouteSynchronizer();
         routeRoadEventMapLayer = new RouteRoadEventMapLayer(displayName);
         routeRoadEventMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
-        laneGuidanceMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
+        laneGuidanceMapLayer.setPlacementInvalidationListener(this::requestTurnLayout);
         trafficLightMapLayer.setPlacementInvalidationListener(this::requestOverlayLayout);
         trafficLightMapLayer.setDisplayedLightsListener(() -> {
             syncDisplayedTrafficLights();
@@ -1399,6 +1399,7 @@ final class HudMapRenderer {
         // own distinct branch. Bounded nearer anchors preserve the required objects above.
         alternativeRouteMapLayer.relayout();
         applySublayerOrder();
+        observeFollowingTurn(android.os.SystemClock.elapsedRealtime());
         } finally {
             placementRunning = false;
             if (placementDirty) requestOverlayLayout();
@@ -1412,6 +1413,50 @@ final class HudMapRenderer {
                 if (report != null) NavigationBridgeClient.reportDiagnostic(report);
             } catch (RuntimeException ignored) { /* optional timing evidence */ }
         }
+    }
+
+    // Only positions from a live route are evidence. The current and next turn
+    // must agree with their own route epoch. No point or map object escapes the pass.
+    private void observeFollowingTurn(long now) {
+        NavigatorStatePublisher.NavigationFrame frame = latestNavigationFrame;
+        PrimaryTurnSample current = frame == null ? null : frame.turnBalloon;
+        if (frame == null || !frame.routeProgressValid || frame.routeTurns == null
+                || !PrimaryTurnPlacemark.isCurrent(current, activeRouteEpoch,
+                frame.routeActive, now, PrimaryTurnSample.FRESH_MS)
+                || !(current.texture.provider instanceof FactoryTurnArtwork)
+                || ((FactoryTurnArtwork) current.texture.provider).meters > 40d
+                || now < frame.routeTurnsSampleElapsedMs
+                || now - frame.routeTurnsSampleElapsedMs >= PrimaryTurnSample.FRESH_MS) {
+            overlayPlacement.forgetFollowingRoom();
+            return;
+        }
+        NavigatorStatePublisher.RouteTurnFrame next = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        double here = current.turn.routeSegmentIndex + current.turn.routeSegmentPosition;
+        for (int i = 0; i < frame.routeTurns.size(); i++) {
+            NavigatorStatePublisher.RouteTurnFrame candidate = frame.routeTurns.get(i);
+            if (candidate == null || !candidate.hasContent()) continue;
+            double key = candidate.routeSegmentIndex + candidate.routeSegmentPosition;
+            if (key <= here || key > nearest) continue;
+            next = key == nearest ? null : candidate;
+            nearest = key;
+        }
+        if (next == null) overlayPlacement.forgetFollowingRoom();
+        else overlayPlacement.observeFollowingRoom(now, activeRouteEpoch, next.routeSegmentIndex,
+                next.routeSegmentPosition, next.latitude, next.longitude, next.action);
+    }
+
+    private void requestTurnLayout() {
+        if (mapWindow == null || !laneGuidanceMapLayer.consumeFollowingReady()) {
+            requestOverlayLayout();
+            return;
+        }
+        // At 21 m the next normal pass may already be inside the 20 m cutoff.
+        // Always recheck all higher-priority reservations and the live distance.
+        placementHandler.removeCallbacks(placementPass);
+        placementDirty = true;
+        placementPosted = true;
+        placementHandler.postDelayed(placementPass, 0L);
     }
 
     private void requestOverlayLayout() {

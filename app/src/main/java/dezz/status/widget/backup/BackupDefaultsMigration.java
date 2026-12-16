@@ -7,7 +7,7 @@ import org.json.JSONObject;
 /** Compatibility across the verified, contiguous backup schemas. */
 final class BackupDefaultsMigration {
     private static final int FIRST_COMPATIBLE_VERSION = 208021335;
-    private static final int LAST_COMPATIBLE_VERSION = 208021427;
+    private static final int LAST_COMPATIBLE_VERSION = 208021428;
 
     private BackupDefaultsMigration(){}
     static void validate(JSONObject metadata,int target)throws Exception{

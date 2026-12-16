@@ -457,6 +457,7 @@ public final class SprutHubController {
                     == SprutHubRpcClient.EnvelopeMode.OFFICIAL_CLOUD;
             if (!official) cloudPolicy = null;
             else if (cloudPolicy == null) cloudPolicy = new SprutCloudTransport.Policy();
+            else if (handover != null) cloudPolicy.resetFailures();
             okhttp3.Dns resolver = official ? new SprutCloudTransport(dns, okhttp3.Dns.SYSTEM,
                     detail -> DiagnosticJournal.info("spruthub.recovery",
                             "connection_id=" + connectionId + ", " + detail)) : okhttp3.Dns.SYSTEM;
@@ -467,6 +468,7 @@ public final class SprutHubController {
                             synchronized (lock) {
                                 if (!isCurrent(source, expectedGeneration)) return;
                                 if (cloudPolicy != null && source.usesEthernet()) cloudPolicy.clear();
+                                else if (cloudPolicy != null) cloudPolicy.resetFailures();
                             }
                             authenticateAndSync(source, expectedGeneration, attemptStarted, connectionId);
                         }
@@ -1309,13 +1311,15 @@ public final class SprutHubController {
             long base = RECONNECT_DELAYS_MS[index];
             long jitter = (long) (base * (Math.random() * 0.4d - 0.2d));
             long normalDelay = Math.max(500L, base + jitter);
-            long delayMs = failed == null ? normalDelay : failed.retryDelay(normalDelay, handover);
+            long routeDelay = failed == null ? normalDelay : failed.retryDelay(normalDelay, handover);
+            long delayMs = cloudPolicy == null ? routeDelay : cloudPolicy.retryDelay(failed, routeDelay);
             long scheduledAt = SystemClock.elapsedRealtime();
             DiagnosticJournal.info("spruthub.recovery", "reconnect scheduled; delay_ms=" + delayMs
                     + ", previous_connection_id=" + activeConnectionId + ", generation="
                     + expectedGeneration + ", reconnect_ticket=" + ticket
                     + ", dns_failure=" + (failed != null)
                     + ", dns_backoff_added_ms=" + Math.max(0L, delayMs - normalDelay)
+                    + ", ethernet_repeat_added_ms=" + (delayMs - routeDelay)
                     + ", handover_backoff_saved_ms=" + Math.max(0L, normalDelay - delayMs));
             try {
                 reconnectFuture = recoveryScheduler.schedule(() -> {

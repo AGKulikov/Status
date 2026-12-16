@@ -26,7 +26,7 @@ public class MultiAppUpdaterTest {
     private final Map<String,String> responses=new HashMap<>();
     private final class Fake extends NatroUpdater {
         Fake(UpdateTarget target){super(app,target,Runnable::run);}
-        @Override String fetch(String url,int limit)throws Exception {
+        @Override String fetch(String url,int limit,UpdateDnsHandover handover)throws Exception {
             if(url.startsWith("https://api.github.com/"))return releases.toString();
             if(!responses.containsKey(url))throw new IOException("test network failure");
             return responses.get(url);

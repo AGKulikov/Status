@@ -6,6 +6,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Immutable native-command frame. A present but invalid frame explicitly hides the card. */
 public final class StockManeuverCardState {
@@ -19,11 +20,15 @@ public final class StockManeuverCardState {
     public interface Observer {
         void parsed(ParseReason reason, long routeEpoch, StockManeuverCardState state);
     }
+    private static final Pattern THEN_PREFIX = Pattern.compile(
+            "(?iu)^[\\s\\p{Zs}]*затем(?:[\\s\\p{Zs}·:,—–-]+|$)");
     public static final StockManeuverCardState LEGACY = new StockManeuverCardState(false);
     public static final StockManeuverCardState HIDDEN = new StockManeuverCardState(true);
     public final boolean enabled, visible, imageVisible, screenSaver;
     public final long generation, revision;
     public final String image, via, distance, nextRoad, auxiliaryKind, auxiliaryText, auxiliaryImage;
+    /** Both displays measure and draw this caption. auxiliaryText retains the original command. */
+    public final String displayAuxiliaryText;
     public final List<Lane> lanes, auxiliaryLanes;
     public final List<Sign> signs, followingSigns;
 
@@ -61,6 +66,7 @@ public final class StockManeuverCardState {
         this.enabled = enabled; visible = imageVisible = screenSaver = false;
         generation = revision = 0;
         image = via = distance = nextRoad = auxiliaryKind = auxiliaryText = auxiliaryImage = "";
+        displayAuxiliaryText = "";
         lanes = auxiliaryLanes = Collections.emptyList();
         signs = followingSigns = Collections.emptyList();
     }
@@ -81,10 +87,24 @@ public final class StockManeuverCardState {
         auxiliaryKind = label(aux.optString("kind"));
         auxiliaryImage = resource(aux.optString("image"));
         auxiliaryText = (label(aux.optString("prefix")) + " " + label(aux.optString("text"))).trim();
+        displayAuxiliaryText = auxiliaryCaption(auxiliaryKind, auxiliaryText);
         auxiliaryLanes = lanes(aux.optJSONArray("lanes"));
     }
+    private static String auxiliaryCaption(String kind, String text) {
+        if (!"NEXT_UPCOMING_MANEUVER".equals(kind) && !"NEXT_UPCOMING_LANES".equals(kind)
+                && !"NEXT_MANEUVER".equals(kind)) return text;
+        return THEN_PREFIX.matcher(text).replaceFirst("");
+    }
+
+    /** Older snapshots send the next maneuver description and distance separately. */
+    public static String legacyAuxiliaryText(String kind, String text, String distance) {
+        String caption = auxiliaryCaption(kind, text);
+        if (!"NEXT_MANEUVER".equals(kind) || distance.isEmpty()) return caption;
+        return caption.isEmpty() ? distance : caption + " · " + distance;
+    }
+
     public boolean hasMain() { return visible && ((imageVisible && !image.isEmpty()) || !lanes.isEmpty()); }
-    public boolean hasAuxiliary() { return visible && (!auxiliaryText.isEmpty() || !auxiliaryImage.isEmpty() || !auxiliaryLanes.isEmpty()); }
+    public boolean hasAuxiliary() { return visible && (!displayAuxiliaryText.isEmpty() || !auxiliaryImage.isEmpty() || !auxiliaryLanes.isEmpty()); }
     public static StockManeuverCardState parse(String raw, long epoch, boolean routeActive) {
         return parse(raw, epoch, routeActive, null);
     }

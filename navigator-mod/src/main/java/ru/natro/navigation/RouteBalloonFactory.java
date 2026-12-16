@@ -42,6 +42,19 @@ final class RouteBalloonFactory {
         return id;
     }
 
+    // MapKit 30.3.0 reserves a street row even for "". Only null hides the
+    // view before measurement, in both the plain and combined factories.
+    private static String mapCaption(String road) {
+        if (road == null) return null;
+        for (int i = 0; i < road.length(); ) {
+            int cp = road.codePointAt(i);
+            if (!Character.isWhitespace(cp) && !Character.isSpaceChar(cp)
+                    && Character.getType(cp) != Character.FORMAT) return road;
+            i += Character.charCount(cp);
+        }
+        return null;
+    }
+
     Object balloon(String name, int meters, String label, String road,
                    Object laneSign, Object directionSign) throws Exception {
         Class<?> value = Class.forName(KIT + "LocalizedValue");
@@ -50,7 +63,7 @@ final class RouteBalloonFactory {
         Class<?> union = Class.forName(LAYER + "Balloon");
         Object distance = value.getConstructor(double.class, String.class).newInstance((double) meters, label);
         Object maneuver = turn.getConstructor(Class.forName(DRIVE + "Action"), value, String.class)
-                .newInstance(action(name), distance, road);
+                .newInstance(action(name), distance, mapCaption(road));
         if (laneSign != null) {
             Class<?> joint = Class.forName(LAYER + "ManoeuvreWithLaneSignBalloon");
             Object model = joint.getConstructor(turn, Class.forName(DRIVE + "LaneSign"), sign)

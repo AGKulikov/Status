@@ -144,6 +144,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private static final long CAR_REMOTE_INTER_FRAME_MS = 40L;
     private static final long CAR_REMOTE_ANCS_PAUSE_MS = 250L;
     private static final int CAR_REMOTE_REJECT_LIMIT = 5;
+    private static final long CAR_REMOTE_RETRY_BASE_MS = 80L;
     private static final long CAR_REMOTE_BACKOFF_MIN_MS = 2_000L;
     private static final long CAR_REMOTE_BACKOFF_MAX_MS = 30_000L;
     private static final int PLATFORM_DIAGNOSTIC_LIMIT = 2_048;
@@ -457,6 +458,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private boolean processGateDrainRetained;
     private PendingHelperIdentity pendingHelperIdentity;
     private boolean selectedPhonePresencePending;
+    // Classic may be reported after start() but before the background enrollment read returns.
+    // This is only a short-lived liveness hint, never enrollment or permission to connect.
+    private boolean enrollmentReadPending;
+    private long enrollmentPresenceAt = -1L;
     private final RecoveryPresenceBudgetV2 recoveryPresenceBudget = new RecoveryPresenceBudgetV2();
     private long enrollmentLoadGeneration;
     private boolean closed;
@@ -525,8 +530,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     @Override public void selectedPhonePresent() {
+        long observedAt = SystemClock.elapsedRealtime();
         main.post(() -> {
             if (closed || ingressFrozen || state == null) {
+                if (!closed && !ingressFrozen && enrollmentReadPending && state == null) {
+                    enrollmentPresenceAt = observedAt;
+                    diagnosticDecision("presence_deferred", "enrollment_loading", "pending=true");
+                    return;
+                }
                 diagnosticDecision("presence_ignored", closed ? "closed"
                         : ingressFrozen ? "frozen" : "no_state", "");
                 return;
@@ -817,17 +828,22 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             IphoneTransportStartRequest request,
             IphoneTransportSessionListenerV2 exactListener) {
         long generation = ++enrollmentLoadGeneration;
+        enrollmentPresenceAt = -1L;
+        enrollmentReadPending = false;
         if (request.acquisitionMode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
             apply(AndroidCentralRoute.start(request));
             return;
         }
         try {
+            enrollmentReadPending = true;
             enrollmentIo.execute(() -> {
                 EnrollmentRecords records = readEnrollmentRecords(
                         request.selectedSystemBondAddress, request.helperInstallationId);
                 main.post(() -> {
                     if (closed || generation != enrollmentLoadGeneration
                             || startRequest != request || listener != exactListener) return;
+                    enrollmentReadPending = false;
+                    if (!records.failure.isEmpty()) enrollmentPresenceAt = -1L;
                     installEnrollmentRecords(records);
                     apply(AndroidCentralRoute.start(request));
                     if (!records.failure.isEmpty()) {
@@ -838,6 +854,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 });
             });
         } catch (RuntimeException unavailable) {
+            enrollmentReadPending = false;
+            enrollmentPresenceAt = -1L;
             installEnrollmentRecords(new EnrollmentRecords(null, null,
                     unavailable.getClass().getSimpleName()));
             apply(AndroidCentralRoute.start(request));
@@ -2162,6 +2180,23 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         + ", " + connectionTransitionDecision(retained)
                         + ", " + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
         if (!retained.accepted) return false;
+        // The update-specific positive registration check has already preserved the
+        // original late-success budget. Consume an early Classic hint only in that
+        // exact wait, never on an unproven owner, a later retry or a slow-133 scan.
+        if (replacementCheck && enrollmentPresenceAt >= 0L) {
+            long age = SystemClock.elapsedRealtime() - enrollmentPresenceAt;
+            enrollmentPresenceAt = -1L;
+            boolean usable = age >= 0L && age < AndroidCentralRoute.CONNECT_TIMEOUT_MS
+                    && !closed && !ingressFrozen && !enrollmentReadPending
+                    && enrollmentRecord != null && !enrollmentRecordPending
+                    && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                    && !current.connectionError133 && current.sameOwnerReassertions == 0
+                    && retained.state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
+                    && !exact.connectionAttempt.firstResponseQueued();
+            if (usable) selectedPhonePresencePending = true;
+            diagnosticDecision("enrollment_presence", usable ? "registered" : "discarded",
+                    "age_ms=" + age);
+        }
         apply(retained);
         return true;
     }
@@ -2413,16 +2448,20 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         PendingGattOperation pending = new PendingGattOperation(frame, characteristic);
         pendingGatt = pending;
         boolean started;
+        boolean threw = false;
         try {
             started = exactOwner.gatt.writeCharacteristic(characteristic);
         } catch (RuntimeException rejected) {
             started = false;
+            threw = true;
         }
         if (!started) {
             pendingGatt = null;
-            int rejects = Math.min(Integer.MAX_VALUE, carRemoteWriteTimeouts + 1);
+            int rejects = carRemoteWriteTimeouts == Integer.MAX_VALUE
+                    ? Integer.MAX_VALUE : carRemoteWriteTimeouts + 1;
             carRemoteWriteTimeouts = rejects;
             if (rejects >= CAR_REMOTE_REJECT_LIMIT) {
+                int queued = carRemoteWrites.size();
                 carRemoteWrites.clear();
                 int shift = Math.max(0, Math.min(3, rejects - CAR_REMOTE_REJECT_LIMIT));
                 long backoff = Math.min(CAR_REMOTE_BACKOFF_MAX_MS,
@@ -2432,13 +2471,24 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 reportPlatformDiagnostic(exactOwner.ownerToken,
                         "c5_quarantined synchronousRejects=" + rejects
                                 + ", backoffMs=" + backoff
+                                + ", queued_before_clear=" + queued + ", threw=" + threw
                                 + ", ancsPreserved=true");
                 return;
             }
+            // Android rejected this operation synchronously. Leave the ATT slot free for
+            // ANCS and spread the same four retries over 1.2 s rather than a 400 ms burst.
+            // The frame queue coalesces fresher state before the next drain.
+            long retryMs = CAR_REMOTE_RETRY_BASE_MS << (rejects - 1);
             carRemoteWrites.offerFirst(frame);
-            scheduleCarRemoteDrain(40L * rejects);
+            scheduleCarRemoteDrain(retryMs);
+            if (rejects == 1) reportPlatformDiagnostic(exactOwner.ownerToken,
+                    "c5_retry first_delay_ms=" + retryMs + ", threw=" + threw
+                            + ", ancsPreserved=true");
             return;
         }
+        if (carRemoteWriteTimeouts > 0) reportPlatformDiagnostic(exactOwner.ownerToken,
+                "c5_write_accepted_after_rejects count=" + carRemoteWriteTimeouts
+                        + ", peer_ack=unobserved");
         carRemoteWriteSettleTimer = () -> {
             carRemoteWriteSettleTimer = null;
             if (pendingGatt != pending || owner != exactOwner) return;

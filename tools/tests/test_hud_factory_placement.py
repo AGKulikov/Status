@@ -23,6 +23,7 @@ public final class HudFactoryPlacement {
         boolean oversized;
         int height=75;
         boolean extra=true;
+        boolean allowNewLegs;
 
         List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
                 boolean lanes, boolean night, LaneGuidanceAppearance style, int scale,
@@ -51,7 +52,7 @@ public final class HudFactoryPlacement {
                 MapOverlayPlacementCoordinator c, int variant) {
             intermediateMeasurements++;
             if (unavailable) throw new NoSuchMethodError("optional factory parameters");
-            if (!extra) return java.util.Collections.emptyList();
+            if (!extra || (variant>=8 && !allowNewLegs)) return java.util.Collections.emptyList();
             return shapes(variant);
         }
 
@@ -59,9 +60,11 @@ public final class HudFactoryPlacement {
             // Measured stock body 136 x 75, corner offset 16, centre height 16 + offset 6.
             List<MapOverlayPlacementCoordinator.Footprint> shapes = new ArrayList<>();
             for (String leg : MapOverlayPlacementCoordinator.placementLegNames()) {
-                int corner = variant >= 4 && variant <= 6 ? 16 + 8 * (variant - 3) : 16;
+                int corner = variant>=8 ? 16 + 8*(variant-4)
+                        : variant >= 4 && variant <= 6 ? 16 + 8 * (variant - 3) : 16;
                 int gap = !leg.endsWith("_CENTER") ? corner
-                        : variant < 4 ? 16 * (1 + variant) + 6 : variant == 7 ? 18 : 30 + 16 * (variant - 4);
+                        : variant < 4 ? 16 * (1 + variant) + 6 : variant == 7 ? 18
+                        : variant==8 ? 14 : variant==9 ? 78 : 30 + 16 * (variant - 4);
                 TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : 136,height,gap,leg);
                 shapes.add(new MapOverlayPlacementCoordinator.Footprint(leg,l.width,l.height,
                     l.anchorX(),l.anchorY(),new RectF(l.left,l.top,l.right,l.bottom),variant));
@@ -504,7 +507,106 @@ public final class HudFactoryPlacement {
         check(map.pins.isEmpty() && !p.replacesCard(sample,c));
     }
 
+    private void eveningFrame(long now, int meters, int left, int right, boolean pin) throws Exception {
+        sample=RecordingMap.nativeInput(sample,meters,now);
+        sample.texture.combined=true;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},new float[]{
+            0,0,left,190,375,0,728,90,right,0,728,190, 0,0,35,35, 35,0,80,30,
+            80,0,100,30,0,42,95,71,0,71,85,120,0,120,90,160,596,50,665,80,665,50,705,70});
+        c.beginLayout();
+        if(pin)c.reserveCentered("destination","opaque-id",55,37.035,64,54);
+        p.show(map,sample,100,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    private void testEvening(boolean allow, boolean destination) throws Exception {
+        // Synthetic positions: the trip retained only 4 of 11 occupied HUD rectangles.
+        // The stock 136x72 body fits either a 14px connector or a 78px one.
+        window.y=132;renderer.height=72;renderer.allowNewLegs=allow;
+        int right=destination?580:516;
+        eveningFrame(1000,136,375,right,destination);
+        eveningFrame(1399,134,375,right,destination);
+        check(map.pins.isEmpty());
+        eveningFrame(1400,133,375,right,destination);
+        if(!allow) {
+            check(map.pins.isEmpty() && p.placementReason().contains("occupied:"));
+            String d=c.rejectedTurnGeometry();
+            check(d.contains("turn_px=364.0,132.0") && d.split("app:",-1).length==12);
+            check(!d.contains("opaque-id") && d.contains("destination:")==destination);
+            return;
+        }
+        RecordingMap.Pin candidate=map.pin;
+        check(candidate!=null && !candidate.visible);
+        candidate.loaded.onTaskFinished();
+        eveningFrame(1600,129,375,right,destination);
+        check(candidate.visible && p.replacesCard(sample,c));
+        check(candidate.point.x==55 && candidate.point.y==37 && candidate.style.scale==1f);
+        check(p.transitionState(sample).contains("leg_variant="+(destination?9:8)));
+        for(RectF r: RecordingMap.primaryBounds(c)){
+            check(r.left+8>=(destination?439:375) && r.right-8<=right);
+            check(r.top+8>=90 && r.bottom-8<=169);
+        }
+        eveningFrame(1800,124,375,500,destination);
+        check(!candidate.visible && map.pins.isEmpty());
+    }
+
+    private void testAdjacentTurn(String mode) throws Exception {
+        // The log shows a 21 m transition and a 166 ms opportunity before late_entry.
+        // A free successor must have its own projected history, not the old sign's age.
+        for(long at:new long[]{1000,1200}) {
+            if(at==1200 && mode.equals("gap")) continue;
+            window.x=at==1000 && mode.equals("projection")?698:364;
+            c.setProtectedAreas(null,at==1000 && mode.equals("obstacle")
+                    ? new float[]{0,0,728,190} : null);
+            c.beginLayout();
+            if (at==1200 && mode.equals("overflow"))
+                for(int i=0;i<129;i++)c.reserveCentered("camera","id"+i,55,37.25,8,8);
+            c.observeFollowingRoom(at,mode.equals("epoch")?3:4,mode.equals("segment")?6:5,
+                    1d,55,mode.equals("coordinate")?37.01:37,mode.equals("action")?"left":"right");
+        }
+        if(mode.equals("clip"))c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},null);
+        if(mode.equals("inactive")){
+            c.updateNavigationState(false,false,2,0,55.045,37,0);
+            c.updateNavigationState(true,true,2,0,55.045,37,0);
+        }
+        if(mode.equals("lost"))p.clear(map,c,"no_source_confirmation");
+        else p.clear(map,c,"source_changed");
+        window.x=364;
+        c.setProtectedAreas(null,null);
+        frame(mode.equals("short")?1399:1400,21);
+        if(!mode.equals("yes") && !mode.equals("late") && !mode.equals("blocked")) {
+            check(map.pins.isEmpty() && "waiting_for_stable_room".equals(p.placementReason()));
+            frame(1566,18);check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+            return;
+        }
+        RecordingMap.Pin pin=map.pin;
+        check(pin!=null && !pin.visible && !p.consumeFollowingReady());
+        pin.loaded.onTaskFinished();
+        check(!pin.visible && p.consumeFollowingReady() && !p.consumeFollowingReady());
+        if(mode.equals("blocked")) c.setProtectedAreas(null,new float[]{0,0,728,190});
+        if(mode.equals("late")) frame(1566,18); else frame(1460,20);
+        check(pin.visible==mode.equals("yes"));
+        if(mode.equals("yes")){
+            check(p.replacesCard(sample,c));
+            frame(1566,18);
+            check(pin.visible && p.replacesCard(sample,c));
+        } else check(map.pins.isEmpty());
+    }
+
     public static void main(String[] args) throws Exception {
+        if(args.length>0 && args[0].equals("adjacent")) {
+            for(String m:new String[]{"yes","short","epoch","action","segment","gap","projection",
+                    "obstacle","lost","late","blocked","coordinate","inactive","clip","overflow"})
+                new HudFactoryPlacement().testAdjacentTurn(m);
+            return;
+        }
+        if(args.length>0 && args[0].equals("evening")) {
+            for(boolean destination:new boolean[]{false,true}) {
+                new HudFactoryPlacement().testEvening(false,destination);
+                new HudFactoryPlacement().testEvening(true,destination);
+            }
+            return;
+        }
         if (args.length>0 && args[0].equals("hud-light")) {
             new HudFactoryPlacement().testLightAtTurn(false);
             new HudFactoryPlacement().testLightAtTurn(true);
@@ -553,6 +655,12 @@ public final class HudFactoryPlacement {
 
 
 class HudFactoryPlacementTest(unittest.TestCase):
+    def test_adjacent_21m_turn_rechecks_actual_footprint_and_20m_deadline(self):
+        self.run_replay('adjacent')
+
+    def test_hud_evening_overlay_and_destination_with_complete_geometry(self):
+        self.run_replay('evening')
+
     def test_measured_body_height_and_longer_stock_leg(self):
         self.run_replay()
 

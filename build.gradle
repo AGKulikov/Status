@@ -35,6 +35,7 @@ int getVersionCode() {
     }
     def version = getVersionName()
     if (version == '3.9.4') { return 208021427 }
+    if (version == '3.9.5') { return 208021428 }
     if (version == '3.9.3') { return 208021426 }
     if (version == '3.9.2') { return 208021425 }
     if (version == '3.9.1') { return 208021424 }

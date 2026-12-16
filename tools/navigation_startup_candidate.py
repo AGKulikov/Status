@@ -66,6 +66,7 @@ PREVIOUS_390_SHA = "0a04b876f211ef411b6121edd52afa7e705171767625c6a5048afe874551
 PREVIOUS_391_SHA = "fc8332dc751d7042d1581d7d4e07ddfc57af64e342c6e06a6d0616469e3c8c74"
 PREVIOUS_392_SHA = "320167d58b574dac073775d5a6ac658d6064229cdcbc49295ad6f173d18c2f9b"
 PREVIOUS_393_SHA = "927f0887bf228af67412aa446812299792a5bf41fcfaf6415b7dc5300eedc91e"
+PREVIOUS_394_SHA = "c260fa8d823b607743436496e94ef5ce48743e507191e914723f7b8c2ec2a802"
 PREVIOUS_389_SHA = "e135afe5c6ff97c3cbe8a02f507962f572eb5ebad9ae098ffc18f1c7777a52d5"
 
 def release_options(version="3.6.3"):
@@ -320,6 +321,14 @@ def release_options(version="3.6.3"):
                     signed="Navigator-30.3.0-Natro-3.9.4-signed.apk",
                     previous_name="30.3.0 Natro 3.9.3", previous_code=739564670,
                     previous_sha=PREVIOUS_393_SHA)
+    if version == "3.9.5":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564672, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.9.5"),
+                    unsigned="Navigator-30.3.0-Natro-3.9.5-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.9.5-signed.apk",
+                    previous_name="30.3.0 Natro 3.9.4", previous_code=739564671,
+                    previous_sha=PREVIOUS_394_SHA)
     raise ValueError("Navigator release has not been reviewed: " + str(version))
 
 
@@ -389,7 +398,7 @@ def provenance(args):
 def verify_build_identity(bridge, version):
     # The compile-time identity is folded into the bounded wire prefix by javac.
     # Older released formats remain verifiable by their original exact-source rules.
-    if version in ("3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4"):
+    if version in ("3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5"):
         wire_format = "2" if version == "3.6.9" else "3"
         expected = ("v=1;mod=" + version + ";format=" + wire_format + ";role=").encode("ascii")
         if expected not in bridge:
@@ -417,7 +426,7 @@ def process(args):
     verify_build_identity(bridge, options["version"])
     replacements = {MANIFEST: replacement, "classes19.dex": bridge}
     native_boundary = None
-    if options["version"] in ("3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4"):
+    if options["version"] in ("3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5"):
         definitions = dex_class_definitions(bridge)
         for required in ("Lru/natro/navigation/NavigatorStartupHooks;", "Lru/natro/navigation/NavigatorStartupSpans;"):
             if required not in definitions:
@@ -522,9 +531,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned previous signed APK, required for every 3.6.4–3.9.4 action")
+                             help="Pinned previous signed APK, required for every 3.6.4–3.9.5 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")

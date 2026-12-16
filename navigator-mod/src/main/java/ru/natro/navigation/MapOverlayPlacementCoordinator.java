@@ -80,6 +80,7 @@ final class MapOverlayPlacementCoordinator {
 
     /** Runtime app composition, in this MapWindow's physical pixels; no settings are changed. */
     void setProtectedAreas(float[] viewport, float[] rectangles) {
+        if (!java.util.Arrays.equals(viewportMask, viewport)) forgetFollowingRoom();
         viewportMask = null;
         if (viewport != null && viewport.length == 7) {
             boolean finite = true;
@@ -114,11 +115,32 @@ final class MapOverlayPlacementCoordinator {
                 + ", clip=" + (viewportMask == null ? "unknown"
                 : viewportMask[2] <= viewportMask[0] || viewportMask[3] <= viewportMask[1] ? "empty" : "bounded");
     }
+    private float rejectedX, rejectedY;
     String lastOptionalFailure() { return optionalFailure; }
+    // Called only on entry to a rejected turn state. Reservation keys may contain
+    // road or camera identifiers, so include only pixel geometry and layer names.
+    String rejectedTurnGeometry() {
+        StringBuilder out = new StringBuilder(512);
+        out.append("; turn_px=").append(rejectedX).append(',').append(rejectedY)
+                .append("; mask_px=").append(java.util.Arrays.toString(viewportMask))
+                .append("; obstacles_px=");
+        int count = 0;
+        for (Reservation item : reservations) {
+            if ("primary_turn".equals(item.owner)) continue;
+            if (++count > 160) { out.append("|truncated"); break; }
+            if (count > 1) out.append('|');
+            RectF r = item.bounds;
+            out.append("app_overlay".equals(item.owner) ? "app" : item.owner)
+                    .append(':').append(r.left).append(',').append(r.top)
+                    .append(',').append(r.right).append(',').append(r.bottom);
+        }
+        return out.toString();
+    }
     int viewportWidth() { return viewportWidth; }
     int viewportHeight() { return viewportHeight; }
 
     void attach(Object nextMapWindow, int width, int height) {
+        forgetFollowingRoom();
         resetTurnPlan();
         mapWindow = nextMapWindow;
         viewportWidth = Math.max(1, width);
@@ -131,6 +153,7 @@ final class MapOverlayPlacementCoordinator {
 
     void detach() {
         reservations.clear();
+        forgetFollowingRoom();
         resetTurnPlan();
         mapWindow = null;
         viewportWidth = 0;
@@ -143,6 +166,7 @@ final class MapOverlayPlacementCoordinator {
     /** Caches immutable route coordinates once per route epoch; no MapKit object is retained. */
     void updateRoute(long nextRouteEpoch, Object drivingRoute) {
         if (drivingRoute != null && nextRouteEpoch == routeEpoch && !routePoints.isEmpty()) return;
+        forgetFollowingRoom();
         resetTurnPlan();
         routeEpoch = nextRouteEpoch;
         routePoints.clear();
@@ -178,6 +202,7 @@ final class MapOverlayPlacementCoordinator {
                                double segmentPosition, double latitude, double longitude,
                                int cursorSizePx) {
         routeActive = active;
+        if (!active || !progressValid) forgetFollowingRoom();
         currentRouteSegmentIndex = active && progressValid ? Math.max(0, segmentIndex) : -1;
         currentRouteSegmentPosition = active && progressValid
                 ? Math.max(0d, Math.min(1d, segmentPosition)) : Double.NaN;
@@ -216,6 +241,95 @@ final class MapOverlayPlacementCoordinator {
             Reservation item = reservations.get(i);
             if (owner.equals(item.owner) && key.equals(item.key)) reservations.remove(i);
         }
+    }
+
+    // A second turn can become current at 21 m. Only retain screen observations for its
+    // exact route position. There is no future icon, reservation, or transfer of artwork.
+    // Six reusable samples cover the 400 ms gate at normal 200 ms layout intervals.
+    private final RoomFrame[] following = new RoomFrame[6];
+    private int followingCount, followingWrite, followingSegment;
+    private long followingEpoch;
+    private double followingFraction, followingLatitude, followingLongitude;
+    private String followingAction;
+    private static final long MAX_OBSERVATION_GAP_MS = 300L;
+    private static final class RoomFrame {
+        long at;
+        float x, y;
+        int used;
+        final float[] obstacles = new float[4 * 128];
+    }
+
+    void forgetFollowingRoom() {
+        followingCount = followingWrite = 0;
+        followingAction = null;
+    }
+
+    private boolean sameFollowing(long epoch, int segment, double fraction, double lat,
+                                  double lon, String action) {
+        return followingCount > 0 && followingEpoch == epoch && followingSegment == segment
+                && followingFraction == fraction && followingLatitude == lat
+                && followingLongitude == lon && action != null && action.equals(followingAction);
+    }
+
+    void observeFollowingRoom(long now, long epoch, int segment, double fraction, double lat,
+                              double lon, String action) {
+        float[] p = projectOrNull(lat, lon);
+        if (!routeActive || currentRouteSegmentIndex < 0 || p == null || p[0] < 0f
+                || p[0] >= viewportWidth || p[1] < 0f || p[1] >= viewportHeight) {
+            forgetFollowingRoom();
+            return;
+        }
+        if (!sameFollowing(epoch, segment, fraction, lat, lon, action)) forgetFollowingRoom();
+        followingEpoch = epoch;
+        followingSegment = segment;
+        followingFraction = fraction;
+        followingLatitude = lat;
+        followingLongitude = lon;
+        followingAction = action;
+        RoomFrame frame = following[followingWrite];
+        if (frame == null) following[followingWrite] = frame = new RoomFrame();
+        frame.at = now;
+        frame.x = p[0];
+        frame.y = p[1];
+        frame.used = 0;
+        for (int i = 0; i < reservations.size(); i++) {
+            Reservation r = reservations.get(i);
+            // The outgoing maneuver cannot coexist with its successor.
+            if ("primary_turn".equals(r.owner)) continue;
+            if (frame.used == frame.obstacles.length) {
+                forgetFollowingRoom();
+                return;
+            }
+            frame.obstacles[frame.used++] = r.bounds.left;
+            frame.obstacles[frame.used++] = r.bounds.top;
+            frame.obstacles[frame.used++] = r.bounds.right;
+            frame.obstacles[frame.used++] = r.bounds.bottom;
+        }
+        followingWrite = (followingWrite + 1) % following.length;
+        followingCount = Math.min(followingCount + 1, following.length);
+    }
+
+    /** Reprojecting historical points with today's camera would be wrong. Check the
+     * newly measured body at the actual pixel of the successor in each completed pass. */
+    boolean hadFollowingRoom(long now, long requiredMs, long epoch, int segment, double fraction,
+                             double lat, double lon, String action, Footprint f) {
+        if (!sameFollowing(epoch, segment, fraction, lat, lon, action)) return false;
+        long newer = now;
+        for (int offset = 1; offset <= followingCount; offset++) {
+            RoomFrame frame = following[(followingWrite + following.length - offset) % following.length];
+            if (newer < frame.at || newer - frame.at > MAX_OBSERVATION_GAP_MS) return false;
+            RectF body = f.collisionBounds(rect(frame.x, frame.y, f.width, f.height,
+                    new Candidate(f.anchorX, f.anchorY, f.legName)));
+            if (!insideSafeViewport(body) || frame.y < safeTop() + body.bottom - body.top) return false;
+            for (int i = 0; i < frame.used; i += 4) {
+                if (body.left < frame.obstacles[i + 2] && body.right > frame.obstacles[i]
+                        && body.top < frame.obstacles[i + 3] && body.bottom > frame.obstacles[i + 1])
+                    return false;
+            }
+            if (now - frame.at >= requiredMs) return true;
+            newer = frame.at;
+        }
+        return false;
     }
 
     // One map, one current maneuver. Motion guides selection only; a forecast never authorizes
@@ -358,7 +472,8 @@ final class MapOverlayPlacementCoordinator {
         // Only the exact remeasured bounds in consider() can authorize a slot.
         boolean mayFitIntermediate(List<Footprint> normal, List<Footprint> outer, int variant) {
             if (screen == null || outer == null || outer.isEmpty()) return false;
-            float fraction = variant == 7 ? -1f / 12f : (variant - 3.5f) / 3f;
+            float fraction = variant == 7 ? -1f / 12f : variant == 8 ? -1f / 6f
+                    : variant == 9 ? 7f / 6f : (variant - 3.5f) / 3f;
             float unit = 0;
             for (Footprint a : normal) {
                 if (!a.isUsable() || !a.legName.endsWith("_CENTER")) continue;
@@ -374,7 +489,7 @@ final class MapOverlayPlacementCoordinator {
                 if (promising(estimate)) return true;
             }
             if (variant == 7 || unit <= 0f) return false;
-            float shift = unit * (variant - 3) * .5f;
+            float shift = unit * (variant >= 8 ? variant - 4 : variant - 3) * .5f;
             for (Footprint f : normal) {
                 if (!f.isUsable() || f.legName.endsWith("_CENTER")) continue;
                 RectF b = body(f);
@@ -390,14 +505,14 @@ final class MapOverlayPlacementCoordinator {
         }
 
         private boolean additionalSlot(Footprint f) {
-            return f.variant == 7 || (f.variant >= 4 && !f.legName.endsWith("_CENTER"));
+            return f.variant >= 7 || (f.variant >= 4 && !f.legName.endsWith("_CENTER"));
         }
 
         void consider(List<Footprint> footprints) {
             if (screen == null) return;
             for (Footprint f : footprints) {
                 if (!f.isUsable() || (f.variant != 0 && !f.legName.endsWith("_CENTER")
-                        && (f.variant < 4 || f.variant > 6))) continue;
+                        && (f.variant < 4 || f.variant == 7))) continue;
                 // A margin alone is not a reason to exchange sides. Keep the existing
                 // preference unless a projected or an actual collision requires a move.
                 if (f.variant != 0 && best != null && cursorEdge && !threatened
@@ -455,6 +570,8 @@ final class MapOverlayPlacementCoordinator {
             lightPreference = best == null || threatened ? requestedBody : bestBody;
             if (lightPreference != null) lightPreference.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
             if (best == null) {
+                rejectedX = screen[0];
+                rejectedY = screen[1];
                 optionalFailure = "body_clipped:" + clipped + ";occupied:" + occupied + ";owner:" + blocker;
             } else if (!displaying && threatened) {
                 // A position that would disappear during upload must not flash for one frame.

@@ -97,7 +97,6 @@ public final class RuntimeSnapshotPreferencesTest {
         assertEquals(20L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 10, true, 1000));
         assertEquals(20L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 20, false, 0));
         assertEquals(5L, RuntimeSnapshotPreferences.nextDelaySeconds(true, 20, true, 999));
-        assertEquals(5L, RuntimeSnapshotPreferences.nextDelaySeconds(false, 5, true, 3723));
         Fixture f = new Fixture();
         f.succeed = false;
         f.store.edit().putLong("position", 1).apply();
@@ -131,6 +130,114 @@ public final class RuntimeSnapshotPreferencesTest {
         assertFalse(f.disk.containsKey("routeActive"));
     }
 
+    @Test public void mediaAndTelemetryBackOffOnSlowDiskThenResume() {
+        Fixture media = new Fixture(false);
+        Fixture phone = new Fixture(false);
+        media.store.edit().putBoolean("playing", true).putLong("position", 0).apply();
+        phone.store.edit().putString("address", "a").putInt("battery_level", 70).apply();
+        media.beforeCommit = () -> {
+            for (int i = 1; i <= 15; i++) media.store.edit().putLong("position", i).apply();
+        };
+        media.checkpoint(3765);
+        assertEquals(15L, media.store.getLong("position", -1));
+        assertEquals(0L, media.disk.get("position"));
+        assertEquals(1, media.tasks.size());
+        assertTrue(media.messages.get(0).contains("newer_revisions=15, next_interval_s=10"));
+        media.beforeCommit = () -> {
+            for (int i = 16; i <= 31; i++) media.store.edit().putLong("position", i).apply();
+        };
+        media.checkpoint(3547);
+        assertEquals(15L, media.disk.get("position"));
+        assertEquals(1, media.tasks.size());
+        assertTrue(media.messages.get(1).contains("newer_revisions=16, next_interval_s=20"));
+        media.beforeCommit = () -> {};
+        media.checkpoint(250);
+        assertEquals(31L, media.disk.get("position"));
+        assertTrue(media.tasks.isEmpty());
+        media.store.edit().putLong("position", 32).apply();
+        media.checkpoint(249);
+        media.store.edit().putLong("position", 33).apply();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 20L, 20L, 5L), media.delays);
+        phone.checkpoint(860);
+        phone.store.edit().putInt("battery_level", 69).apply();
+        phone.checkpoint(15);
+        phone.store.edit().putInt("battery_level", 68).apply();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 5L), phone.delays);
+        assertEquals(69, phone.disk.get("battery_level"));
+        assertEquals(68, phone.store.getInt("battery_level", -1));
+    }
+
+    @Test public void mediaStopDuringSlowCheckpointKeepsLatestAndNormalDeadline() {
+        Fixture f = new Fixture(false);
+        f.store.edit().putBoolean("playing", true).putLong("position", 1).apply();
+        f.beforeCommit = () -> f.store.edit().putBoolean("playing", false)
+                .putLong("position", 2).apply();
+        f.checkpoint(3547);
+        assertEquals(java.util.Arrays.asList(5L, 5L), f.delays);
+        assertFalse(f.store.getBoolean("playing", true));
+        assertEquals(true, f.disk.get("playing"));
+        f.beforeCommit = () -> {};
+        f.checkpoint(9);
+        assertEquals(false, f.disk.get("playing"));
+        assertEquals(2L, f.disk.get("position"));
+        assertTrue(f.tasks.isEmpty());
+    }
+
+    @Test public void failedTelemetryRetryCannotRestorePriorPhoneAfterSwitch() {
+        Fixture f = new Fixture(false);
+        f.succeed = false;
+        f.store.edit().putString("address", "a").putInt("battery_level", 40).apply();
+        f.checkpoint(50);
+        f.checkpoint(50);
+        f.store.edit().putString("address", "b").putInt("battery_level", 70).apply();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 20L, 5L), f.delays);
+        f.succeed = true;
+        f.tasks.remove(0).run(); // old retry is inert
+        assertEquals(2, f.commits);
+        f.checkpoint(1);
+        assertEquals("b", f.disk.get("address"));
+        assertEquals(70, f.disk.get("battery_level"));
+        assertTrue(f.tasks.isEmpty());
+    }
+
+    @Test public void clearAndExplicitFlushOverrideLongMediaDelay() {
+        Fixture f = new Fixture(false);
+        f.store.edit().putString("title", "a").apply();
+        f.checkpoint(453);
+        f.store.edit().putString("title", "b").apply();
+        f.store.edit().clear().apply();
+        assertEquals(java.util.Arrays.asList(5L, 10L, 5L), f.delays);
+        f.tasks.remove(0).run();
+        assertEquals("a", f.disk.get("title"));
+        f.checkpoint(479);
+        assertTrue(f.disk.isEmpty());
+        f.store.edit().putString("title", "c").apply();
+        assertEquals(Long.valueOf(10), f.delays.get(3));
+        f.diskMs = 10;
+        assertTrue(f.store.edit().commit()); // drain the latest revision without waiting
+        assertEquals("c", f.disk.get("title"));
+        f.store.edit().putString("title", "d").apply();
+        assertEquals(Long.valueOf(5), f.delays.get(4));
+        f.tasks.remove(0).run();
+        assertEquals(3, f.commits);
+        f.checkpoint(10);
+        assertEquals("d", f.disk.get("title"));
+    }
+
+    @Test public void failedExplicitMediaFlushSupersedesShortTimer() {
+        Fixture f = new Fixture(false);
+        f.succeed = false;
+        assertFalse(f.store.edit().putString("title", "a").commit());
+        assertEquals(java.util.Arrays.asList(5L, 10L), f.delays);
+        f.store.edit().putString("title", "b").apply();
+        f.tasks.remove(0).run();
+        assertEquals(1, f.commits);
+        f.succeed = true;
+        f.checkpoint(2);
+        assertEquals("b", f.disk.get("title"));
+        assertTrue(f.tasks.isEmpty());
+    }
+
     private static final class Fixture {
         final Map<String, Object> disk = new HashMap<>();
         final List<Long> delays = new ArrayList<>();
@@ -138,6 +245,7 @@ public final class RuntimeSnapshotPreferencesTest {
         final List<String> messages = new ArrayList<>();
         boolean succeed = true;
         int commits;
+        long nowMs, diskMs;
         Runnable beforeCommit = () -> {};
         final SharedPreferences backing = (SharedPreferences) Proxy.newProxyInstance(
                 SharedPreferences.class.getClassLoader(), new Class<?>[]{SharedPreferences.class},
@@ -146,8 +254,20 @@ public final class RuntimeSnapshotPreferencesTest {
                     if (method.getName().equals("edit")) return editor();
                     throw new AssertionError("Unexpected disk read " + method.getName());
                 });
-        final RuntimeSnapshotPreferences store = new RuntimeSnapshotPreferences(
-                backing, true, (task, delay) -> { tasks.add(task); delays.add(delay); }, Runnable::run, messages::add);
+        final RuntimeSnapshotPreferences store;
+
+        Fixture() { this(true); }
+
+        Fixture(boolean navigation) {
+            store = new RuntimeSnapshotPreferences(backing, navigation,
+                    (task, delay) -> { tasks.add(task); delays.add(delay); },
+                    Runnable::run, messages::add, () -> TimeUnit.MILLISECONDS.toNanos(nowMs));
+        }
+
+        void checkpoint(long durationMs) {
+            diskMs = durationMs;
+            tasks.remove(0).run();
+        }
 
         SharedPreferences.Editor editor() {
             Map<String, Object> next = new HashMap<>(disk);
@@ -159,7 +279,7 @@ public final class RuntimeSnapshotPreferencesTest {
                             case "clear": next.clear(); return proxy;
                             case "remove": next.remove(args[0]); return proxy;
                             case "commit":
-                                beforeCommit.run(); commits++;
+                                beforeCommit.run(); commits++; nowMs += diskMs;
                                 if (succeed) { disk.clear(); disk.putAll(next); }
                                 return succeed;
                             default:

@@ -545,4 +545,57 @@ public final class InstrumentWakeRecoveryTest {
             assertEquals(manual ? 0 : 1, s.count());
         }
     }
+
+    @Test public void queuedOemReturnAfterExitUsesReceiptTimeWithoutReusingTheOldFrame() {
+        for (boolean mode : new boolean[] {false, true}) {
+            Stand s = new Stand();
+            s.wake.ignition(DRIVE);
+            s.advance(100);
+            long ticket = s.wake.presentation.begin(100, "launch");
+            s.wake.presentation.sent(ticket, true);
+            s.advance(150);
+            s.wake.action(35, 200);
+            s.wake.presentation.drawn(ticket);
+            assertTrue(s.wake.presentation.matched());
+            s.advance(550);
+            // Exit receipt at 500, processed at 800. Both OEM events were queued behind it.
+            if (mode) s.wake.mode(1, 500); else s.wake.action(33, 500);
+            s.wake.presentation.drawn(ticket);
+            s.wake.action(35, 700);
+            assertFalse(s.wake.presentation.matched());
+            s.wake.navigationReturned(500, 710);
+            s.wake.navigationReturned(650, 500);
+            s.wake.navigationReturned(650, 900);
+            assertFalse(s.wake.admit(true, true));
+            s.wake.navigationReturned(650, 710);
+            s.advance(899);
+            assertEquals(0, s.count());
+            s.advance(1);
+            assertEquals(1, s.count());
+            s.advance(5000);
+            assertEquals(1, s.count());
+        }
+    }
+
+    @Test public void delayedReturnNeverOverridesDriverOrLaterPriorityBoundary() {
+        for (int kind = 0; kind < 4; kind++) {
+            Stand s = new Stand();
+            s.wake.ignition(DRIVE);
+            s.advance(800);
+            s.wake.action(33, 500);
+            if (kind == 0) s.wake.yieldDisplay("driver_choice");
+            if (kind == 1) {
+                s.wake.vendor(null, false, true);
+                s.wake.vendor(null, true, true);
+            }
+            if (kind == 2) s.wake.ignition(OFF);
+            if (kind == 3) s.wake.mode(1, 800);
+            s.wake.navigationReturned(650, 710);
+            s.advance(2000);
+            if (kind == 0) s.wake.navigationReturned(1600, 1700);
+            s.advance(60000);
+            assertFalse(s.wake.admit(true, true));
+            assertEquals(0, s.count());
+        }
+    }
 }

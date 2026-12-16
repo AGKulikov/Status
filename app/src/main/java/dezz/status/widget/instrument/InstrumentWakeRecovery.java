@@ -31,6 +31,11 @@ final class InstrumentWakeRecovery {
     private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
     private boolean powerOff, conflict, withdrawn, deferred, probing;
     private long cycleAt = -1;
+    // Callback receipt and processing can be hundreds of milliseconds apart at startup.
+    // This boundary is ONLY for the two independent OEM return signals.
+    private long returnAfter = -1;
+    private int returnMask = -1;
+    private String withdrawalReason = "none";
     private boolean driverChoice, awaitingInitialIgnition;
     private Boolean dimEngine;
     private long ignition = -1;
@@ -129,29 +134,58 @@ final class InstrumentWakeRecovery {
         if (action == 35) {
             if (!blocked()) presentation.permission(receivedAt);
         } else if (action == 33 || action == 36) {
-            yieldDisplay("sdk_action_" + action);
+            yieldDisplay("sdk_action_" + action, receivedAt);
         }
     }
 
     void mode(int mode, long receivedAt) {
         if (display < 0 || receivedAt < cycleAt) return;
         host.trace("navigation_mode_event=" + mode + " source=menu");
-        if (mode == 1 || mode == 2 || mode == 4) yieldDisplay("navigation_mode_" + mode);
+        if (mode == 1 || mode == 2 || mode == 4) yieldDisplay("navigation_mode_" + mode, receivedAt);
     }
 
     void yieldDisplay(String reason) {
+        yieldDisplay(reason, scheduler.now());
+    }
+
+    private void yieldDisplay(String reason, long receivedAt) {
         driverChoice |= "driver_choice".equals(reason);
         withdrawn = true;
         deferred = false;
+        withdrawalReason = reason;
+        boolean confirmed = presentation.matched(), inProbe = probing;
         invalidate(reason);
+        // Keep cycleAt at processing time for command/permission and draw fences.
+        // Menu callbacks use the same Binder uptime as the exit callback. A fresh
+        // idle pair queued behind it may already have arrived before MAIN ran.
+        returnAfter = receivedAt >= 0 && receivedAt <= cycleAt ? receivedAt : cycleAt;
         host.interruptLaunch(reason);
-        host.trace("yield reason=" + reason);
+        host.trace("yield reason=" + reason + " exit_uptime_ms=" + returnAfter
+                + " callback_wait_ms=" + (cycleAt - returnAfter) + " prior_match=" + confirmed
+                + " in_probe=" + inProbe + " attempts=" + attempts + " driver_choice=" + driverChoice);
     }
 
     void navigationReturned(long tabAt, long centerAt) {
-        if (!withdrawn || driverChoice || !permitted || tabAt <= cycleAt || centerAt <= cycleAt) return;
+        if (!withdrawn) return;
+        long after = returnAfter >= 0 ? returnAfter : cycleAt;
+        long now = scheduler.now();
+        boolean tabFresh = tabAt > after && tabAt <= now;
+        boolean centerFresh = centerAt > after && centerAt <= now;
+        if (driverChoice || !permitted || !tabFresh || !centerFresh) {
+            int mask = (tabFresh ? 1 : 0) | (centerFresh ? 2 : 0) | (permitted ? 4 : 0)
+                    | (driverChoice ? 8 : 0);
+            if (returnMask != mask) {
+                returnMask = mask;
+                host.trace("priority_return waiting_after=" + withdrawalReason
+                        + " fresh_navigation_tab=" + tabFresh + " fresh_center=" + centerFresh
+                        + " permitted=" + permitted + " driver_choice=" + driverChoice);
+            }
+            return;
+        }
         withdrawn = false;
-        host.trace("priority_return confirmed_navigation=true");
+        host.trace("priority_return confirmed_navigation=true after=" + withdrawalReason
+                + " tab_after_ms=" + (tabAt - after) + " center_after_ms=" + (centerAt - after)
+                + " attempts=" + attempts + " expired=" + expired());
         queue(SETTLE_MS);
     }
 
@@ -172,7 +206,8 @@ final class InstrumentWakeRecovery {
         if (blocked()) {
             if (!withdrawn) deferred = true;
             host.trace("automatic_deferred off=" + powerOff + " conflict=" + conflict
-                    + " withdrawn=" + withdrawn);
+                    + " withdrawn=" + withdrawn
+                    + (withdrawn ? " last_exit=" + withdrawalReason + " driver_choice=" + driverChoice : ""));
             return false;
         }
         deferred = false;
@@ -213,6 +248,8 @@ final class InstrumentWakeRecovery {
         generation++;
         pending = probing = sent = sentBeforeFeedback = waitingForPanel = false;
         cycleAt = scheduler.now();
+        returnAfter = -1;
+        returnMask = -1;
         presentation.invalidate(cycleAt, reason);
     }
 

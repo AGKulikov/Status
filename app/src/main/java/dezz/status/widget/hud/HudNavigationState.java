@@ -366,7 +366,7 @@ public final class HudNavigationState {
         cached = new HudNavigationState(false, true, "TURN_RIGHT",
                 "Поворот направо", "Поворот направо", "держитесь правее",
                 "editor-maneuver-card", "Ленинградское шоссе · Санкт-Петербург",
-                signs, "NEXT_MANEUVER", "Затем налево", "TURN_LEFT", "500 м",
+                signs, "NEXT_MANEUVER", "налево", "TURN_LEFT", "500 м",
                 "Ленинградское шоссе", "Санкт-Петербург", "350 м",
                 "127 км", "1 ч 42 мин", "10 мин", "12 км", true,
                 "18:45", "90", 72d, "", "650 м", 650d, false,

@@ -14,7 +14,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 UPDATE = ROOT / 'app/src/main/java/dezz/status/widget/update'
-PRODUCTION_SOURCES = [UPDATE / 'NatroUpdater.java', UPDATE / 'UpdateTarget.java']
+PRODUCTION_SOURCES = [UPDATE / 'NatroUpdater.java', UPDATE / 'UpdateTarget.java', UPDATE / 'UpdateDnsHandover.java']
 STUBS = {
     'fixture/Boundary.java': '''package fixture;
 import java.util.*;
@@ -27,6 +27,8 @@ public final class Boundary {
 import java.io.File;
 import android.content.pm.PackageManager;
 public class Context {
+    public static final String CONNECTIVITY_SERVICE = "connectivity";
+    public Object getSystemService(String name) { throw new AssertionError("installation must not use the network"); }
     public final PackageManager pm = new PackageManager();
     private final File cache;
     public Context(File cache) { this.cache = cache; }
@@ -53,6 +55,21 @@ public final class Intent {
     public Uri getData() { return data; }
     public String getType() { return type; }
     public int getFlags() { return flags; }
+}''',
+    'android/net/Network.java': 'package android.net; public final class Network {}',
+    'android/net/NetworkCapabilities.java': '''package android.net;
+public final class NetworkCapabilities {
+    public static final int TRANSPORT_WIFI=1, TRANSPORT_ETHERNET=3, TRANSPORT_CELLULAR=0, TRANSPORT_VPN=4;
+    public static final int NET_CAPABILITY_INTERNET=12, NET_CAPABILITY_VALIDATED=16, NET_CAPABILITY_NOT_VPN=15,
+        NET_CAPABILITY_NOT_RESTRICTED=13, NET_CAPABILITY_CAPTIVE_PORTAL=17;
+    public boolean hasTransport(int id) { throw new AssertionError(); }
+    public boolean hasCapability(int id) { throw new AssertionError(); }
+}''',
+    'android/net/ConnectivityManager.java': '''package android.net;
+public final class ConnectivityManager {
+    public Network getBoundNetworkForProcess() { throw new AssertionError(); }
+    public Network getActiveNetwork() { throw new AssertionError(); }
+    public NetworkCapabilities getNetworkCapabilities(Network network) { throw new AssertionError(); }
 }''',
     'android/net/Uri.java': '''package android.net;
 public final class Uri {

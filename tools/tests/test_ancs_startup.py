@@ -19,6 +19,10 @@ class AncsStartupReplay(unittest.TestCase):
         sources = {
             "androidx/annotation/NonNull.java": "package androidx.annotation; public @interface NonNull {}",
             "android/os/SystemClock.java": "package android.os; public class SystemClock { public static long now=448346L; public static long elapsedRealtime(){return now;} }",
+            "android/os/Process.java": """package android.os; public class Process {
+ public static long started=-1; public static boolean unavailable;
+ public static long getStartElapsedRealtime(){if(unavailable)throw new IllegalStateException();return started;}
+}""",
             "android/content/ContentResolver.java": "package android.content; public class ContentResolver { public int boot=9,calls; }",
             "android/content/pm/PackageInfo.java": "package android.content.pm; public class PackageInfo {public long firstInstallTime=1,lastUpdateTime=System.currentTimeMillis()-100;}",
             "android/content/pm/PackageManager.java": """package android.content.pm;
@@ -103,6 +107,29 @@ public class StartupReplay {
    // Receiver-only process death before identity persistence loses reuse safely.
    processDeath();c.prefs.data.clear();PackageReplaceBleRecoveryGate.mark(c);SystemClock.now+=1000;processDeath();
    eq(8000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
+  }else if(scenario.equals("field394_crossing")){
+   for(int variant=0;variant<11;variant++){
+    processDeath();c=new Context();SystemClock.now=665365L;
+    android.os.Process.unavailable=false;android.os.Process.started=-1;
+    eq(8000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
+    processDeath();
+    // The old archive has application and receiver markers but not the OS start.
+    // Replay both sides of the actual first deadline at 673365.
+    android.os.Process.started=673364;
+    if(variant==1)android.os.Process.started=673365;
+    if(variant==2)android.os.Process.started=673504;
+    if(variant==3)android.os.Process.started=0;
+    if(variant==4)android.os.Process.started=673950;
+    if(variant==5)android.os.Process.started=665364;
+    if(variant==6)android.os.Process.unavailable=true;
+    if(variant==7)c.resolver.boot++;
+    if(variant==8)c.pm.info.lastUpdateTime++;
+    SystemClock.now=variant==10?681364:673949;
+    if(variant!=9)PackageReplaceBleRecoveryGate.mark(c);
+    SystemClock.now+=819;
+    eq(variant==0?0:variant==9?8000:7181,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
+    yes(PackageReplaceBleRecoveryGate.claimRecentReplacement()==(variant!=9));
+   }
   }else if(scenario.equals("expired")){
    eq(8000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));SystemClock.now+=8000;processDeath();
    eq(8000,PackageReplaceBleRecoveryGate.remainingQuietMillis(c));
@@ -177,6 +204,9 @@ public class StartupReplay {
 
     def test_expired_window_does_not_prove_no_previous_gatt_owner(self):
         self.run_scenario("expired")
+
+    def test_field394_broadcast_crossing_needs_proven_start_inside_closed_gate(self):
+        self.run_scenario("field394_crossing")
 
     def test_receiver_boundary_has_no_ipc_or_storage_and_worker_uses_original_time(self):
         self.run_scenario("receiver_boundary")

@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.9.5", "3.8.10", "3.6.40", "", None):
+        for version in ("3.9.6", "3.8.10", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -378,6 +378,20 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                          ("30.3.0 Natro 3.9.3", 739564670))
         self.assertEqual(record["previousSha256"],
                          "927f0887bf228af67412aa446812299792a5bf41fcfaf6415b7dc5300eedc91e")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
+
+    def test_395_requires_current_bridge_identity_and_exact_published_previous(self):
+        for prefix in ("", "v=1;mod=3.9.4;format=3;role=", "v=1;mod=3.9.5;format=2;role="):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                pack.verify_build_identity(dex_fixture([], (prefix,)), "3.9.5")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.9.5;format=3;role=",)), "3.9.5")
+        record = pack.provenance(self.args(version="3.9.5"))
+        self.assertEqual((record["versionName"], record["versionCode"]),
+                         ("30.3.0 Natro 3.9.5", 739564672))
+        self.assertEqual((record["previousVersionName"], record["previousVersionCode"]),
+                         ("30.3.0 Natro 3.9.4", 739564671))
+        self.assertEqual(record["previousSha256"],
+                         "c260fa8d823b607743436496e94ef5ce48743e507191e914723f7b8c2ec2a802")
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
 
     def test_392_requires_current_bridge_identity_and_exact_published_previous(self):

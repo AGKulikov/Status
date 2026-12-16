@@ -73,11 +73,22 @@ public final class PackageReplaceBleRecoveryGate {
     private static void resolveMark(@NonNull Context context, long boundary) {
         if (isRecentMark(inProcessMarkElapsed, boundary)) return;
         long selected = boundary;
+        long savedMark = Long.MIN_VALUE;
+        long processStart = Long.MIN_VALUE;
+        boolean confirmedReplacement = RECEIVER_MARK.get() == boundary;
+        if (confirmedReplacement) {
+            try {
+                processStart = android.os.Process.getStartElapsedRealtime();
+            } catch (RuntimeException | LinkageError unavailable) {
+                // Missing timing evidence cannot shorten the original gate.
+            }
+        }
         try {
             SharedPreferences saved = state(context);
-            selected = selectMark(saved.getLong(KEY_MARK_ELAPSED, Long.MIN_VALUE),
+            savedMark = saved.getLong(KEY_MARK_ELAPSED, Long.MIN_VALUE);
+            selected = selectMark(savedMark,
                     saved.getLong(KEY_PACKAGE_UPDATED, -1L), saved.getInt(KEY_BOOT_COUNT, -1),
-                    boundary, packageUpdated, bootCount);
+                    boundary, packageUpdated, bootCount, processStart);
         } catch (RuntimeException unavailable) {
             // An unreadable/missing checkpoint never grants an earlier BLE start.
         }
@@ -96,6 +107,10 @@ public final class PackageReplaceBleRecoveryGate {
                             + "; remaining_ms=" + remainingQuietMillis(selected, now)
                             + ", original_window_ms=" + QUIET_MS
                             + ", mark_age_ms=" + Math.max(0L, now - selected)
+                            + ", receiver=" + confirmedReplacement
+                            + ", saved_age_at_boundary_ms=" + age(savedMark, boundary)
+                            + ", saved_age_at_process_start_ms=" + age(savedMark, processStart)
+                            + ", process_to_receiver_ms=" + age(processStart, boundary)
                             + ", identity_known=" + (packageUpdated > 0L && bootCount >= 0));
         } catch (RuntimeException unavailable) {
             // The optional journal cannot reject an otherwise valid startup barrier.
@@ -152,17 +167,38 @@ public final class PackageReplaceBleRecoveryGate {
     /**
      * A process killed while this gate is still closed cannot have started gated GATT work.
      * Reuse only that unfinished window for the exact same installation and kernel boot.
-     * An expired window may have admitted a GATT owner, so a new process gets the full cleanup.
+     * An expired window at process start may have admitted a GATT owner, so restart cleanup.
      * Legacy, restored, missing or unreadable identity is deliberately not proof for reuse.
      */
     static long selectMark(long savedMark, long savedPackage, int savedBoot,
                            long now, long currentPackage, int currentBoot) {
+        return selectMark(savedMark, savedPackage, savedBoot, now, currentPackage,
+                currentBoot, Long.MIN_VALUE);
+    }
+
+    private static long age(long earlier, long later) {
+        return earlier >= 0L && later >= earlier ? later - earlier : -1L;
+    }
+
+    /**
+     * Only the default phone process and its MY_PACKAGE_REPLACED receiver use this gate.
+     * Android may start that successor while the previous process's gate was still closed,
+     * then deliver the broadcast after the deadline. Compare like elapsed-realtime clocks
+     * at process start in that case only. Never backdate a newly created gate, or trust an
+     * installation timestamp, an application marker or a mere package probe as a start time.
+     */
+    static long selectMark(long savedMark, long savedPackage, int savedBoot,
+                           long now, long currentPackage, int currentBoot, long processStart) {
         if (currentPackage <= 0L || currentBoot < 0
                 || savedPackage != currentPackage || savedBoot != currentBoot
-                || savedMark < 0L || now < savedMark || now - savedMark >= QUIET_MS) {
+                || savedMark < 0L || now < savedMark || now - savedMark > MAX_VALID_MARK_AGE_MS) {
             return now;
         }
-        return savedMark;
+        if (now - savedMark < QUIET_MS) return savedMark;
+        boolean closedAtStart = processStart > 0L && processStart >= savedMark
+                && processStart - savedMark < QUIET_MS && processStart <= now
+                && now - processStart < QUIET_MS;
+        return closedAtStart ? savedMark : now;
     }
 
     static boolean recentReplacement(long firstInstall, long updated, long now) {

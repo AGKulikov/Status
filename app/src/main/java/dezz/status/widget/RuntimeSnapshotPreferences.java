@@ -16,6 +16,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.BiConsumer;
+import java.util.function.LongSupplier;
 
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 
@@ -24,10 +25,12 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
  * Reads and apply() publish immediately in memory. One newest snapshot is checkpointed at most
  * every five seconds with commit() on a worker, so Android's process-wide QueuedWork cannot make
  * ActivityThread wait for these fsyncs at every service/broadcast lifecycle boundary.
- * After slow or failed navigation writes the next automatic checkpoint backs off to 10–20s.
+ * After slow or failed writes each store independently backs off to 10–20s.
  * Explicit commit and backup still flush immediately. A killed process can lose the last interval; each caller retains its freshness rules.
  */
 public final class RuntimeSnapshotPreferences implements SharedPreferences {
+    private static final long NORMAL_SECONDS = 5L, MAX_SECONDS = 20L;
+    private static final long SLOW_WRITE_MS = 250L, SLOW_NAVIGATION_MS = 1000L;
     private static final Map<String, RuntimeSnapshotPreferences> STORES = new HashMap<>();
     private static final ScheduledExecutorService DISK = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "runtime-snapshot-disk");
@@ -38,12 +41,13 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private final BiConsumer<Runnable, Long> schedule;
     private final Consumer<Runnable> callbacks;
     private final boolean navigation;
-    private long delaySeconds = 5L;
+    private final LongSupplier nanoTime;
+    private long delaySeconds = NORMAL_SECONDS;
     private final Consumer<String> report;
     private final Object lock = new Object(), diskLock = new Object();
     private final Map<OnSharedPreferenceChangeListener, Boolean> listeners = new WeakHashMap<>();
     private Map<String, Object> values;
-    private long revision, savedRevision;
+    private long revision, savedRevision, resetRevision;
     private boolean scheduled;
     private long scheduleGeneration;
 
@@ -80,8 +84,16 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     RuntimeSnapshotPreferences(SharedPreferences disk, boolean navigation,
                                BiConsumer<Runnable, Long> schedule,
                                Consumer<Runnable> callbacks, Consumer<String> report) {
+        this(disk, navigation, schedule, callbacks, report, System::nanoTime);
+    }
+
+    RuntimeSnapshotPreferences(SharedPreferences disk, boolean navigation,
+                               BiConsumer<Runnable, Long> schedule,
+                               Consumer<Runnable> callbacks, Consumer<String> report,
+                               LongSupplier nanoTime) {
         this.disk = disk;
         this.navigation = navigation;
+        this.nanoTime = nanoTime;
         this.schedule = schedule;
         this.callbacks = callbacks;
         this.report = report;
@@ -127,8 +139,7 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         scheduled = true;
         long token = ++scheduleGeneration;
         schedule.accept(() -> {
-            synchronized (lock) { if (token != scheduleGeneration) return; }
-            try { persistLatest(); }
+            try { persistLatest(token); }
             finally {
                 synchronized (lock) {
                     if (token == scheduleGeneration) { scheduled = false; scheduleLocked(); }
@@ -137,32 +148,38 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         }, delaySeconds);
     }
 
-    // Invalidate an outstanding long timer after an explicit fast flush or route end.
-    // Its callback cannot clear a newer schedule or re-publish an old snapshot.
-    private void resetIntervalLocked() {
-        if (delaySeconds <= 5L) return;
-        delaySeconds = 5L;
+    // An explicit flush may shorten or extend the interval while a timer is pending.
+    private void setIntervalLocked(long next) {
+        if (delaySeconds == next) return;
+        delaySeconds = next;
         scheduleGeneration++;
         scheduled = false;
     }
 
     static long nextDelaySeconds(boolean navigation, long current, boolean success, long elapsedMs) {
-        if (!navigation || (success && elapsedMs < 1000L)) return 5L;
-        return Math.min(20L, current * 2L);
+        long limit = navigation ? SLOW_NAVIGATION_MS : SLOW_WRITE_MS;
+        if (success && elapsedMs < limit) return NORMAL_SECONDS;
+        return Math.min(MAX_SECONDS, current * 2L);
     }
 
     private boolean persistLatest() {
+        return persistLatest(0L);
+    }
+
+    private boolean persistLatest(long timerToken) {
         // Serializes disk operations, never held by live getters/apply(). New updates replace the
         // pending snapshot while a slow fsync runs; they cannot accumulate a queue of old records.
         synchronized (diskLock) {
             Map<String, Object> snapshot;
             long saving;
             synchronized (lock) {
+                // Check after diskLock: another writer may have invalidated a waiting timer.
+                if (timerToken != 0L && timerToken != scheduleGeneration) return true;
                 if (savedRevision == revision) return true;
                 snapshot = copy(values);
                 saving = revision;
             }
-            long started = System.nanoTime();
+            long started = nanoTime.getAsLong();
             boolean success = false;
             try {
                 Editor editor = disk.edit().clear();
@@ -182,19 +199,20 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             } catch (RuntimeException failure) {
                 report.accept("checkpoint_error=" + failure.getClass().getSimpleName());
             }
-            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(nanoTime.getAsLong() - started);
             long delay, superseded;
             synchronized (lock) {
                 if (success) savedRevision = saving;
                 superseded = revision - saving;
-                long next = nextDelaySeconds(navigation, delaySeconds, success, elapsedMs);
-                if (next < delaySeconds) {
-                    resetIntervalLocked();
-                    scheduleLocked();
-                } else delaySeconds = next;
+                // A slow old snapshot must not defer a stop, clear or owner change received
+                // during the commit. Only the newest snapshot is retained for the next timer.
+                if (resetRevision <= saving) {
+                    setIntervalLocked(nextDelaySeconds(navigation, delaySeconds, success, elapsedMs));
+                }
+                scheduleLocked();
                 delay = delaySeconds;
             }
-            if (!success || elapsedMs >= 250L) {
+            if (!success || elapsedMs >= SLOW_WRITE_MS) {
                 report.accept("checkpoint_success=" + success + ", disk_ms=" + elapsedMs
                         + ", entries=" + snapshot.size() + ", newer_revisions=" + superseded
                         + ", next_interval_s=" + delay + ", live_reads_blocked=false");
@@ -232,8 +250,14 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                 changes.clear();
                 if (changed.isEmpty()) return;
                 revision++;
-                if (navigation && changed.contains("routeActive")
-                        && !Boolean.TRUE.equals(values.get("routeActive"))) resetIntervalLocked();
+                boolean reset = navigation
+                        ? changed.contains("routeActive") && !Boolean.TRUE.equals(values.get("routeActive"))
+                        : values.isEmpty() || changed.contains("address")
+                            || (changed.contains("playing") && !Boolean.TRUE.equals(values.get("playing")));
+                if (reset) {
+                    resetRevision = revision;
+                    setIntervalLocked(NORMAL_SECONDS);
+                }
                 scheduleLocked();
                 targets = new HashSet<>(listeners.keySet());
             }

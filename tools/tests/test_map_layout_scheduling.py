@@ -50,6 +50,8 @@ class MapLayoutSchedulingTest(unittest.TestCase):
         methods = "\n".join(method(renderer, signature) for signature in (
             "void updateProtectedAreas(",
             "private void requestOverlayLayout()",
+            "private void requestTurnLayout()",
+            "private void observeFollowingTurn(",
             "private void relayoutOverlays(boolean force)",
             "private void syncDisplayedTrafficLights()",
             "private void reserveDestination()",
@@ -109,7 +111,35 @@ public class MapLayoutSchedulingReplay {
   return target.getClass().getMethod(name,types).invoke(target,args);
  }
  static class MapLoadedListenerBinding {static void set(Object map,Object listener){}}
+ static class FactoryTurnArtwork {double meters=22;}
+ static class NavigatorStatePublisher {
+  static class RouteTurnFrame {
+   String action="left";int routeSegmentIndex;double routeSegmentPosition,latitude=55,longitude=37;
+   RouteTurnFrame(int i){routeSegmentIndex=i;}
+   boolean hasContent(){return true;}
+  }
+  static class NavigationFrame {
+   boolean routeProgressValid=true,routeActive=true;long routeTurnsSampleElapsedMs=1000;
+   PrimaryTurnSample turnBalloon=new PrimaryTurnSample();
+   List<RouteTurnFrame> routeTurns=new ArrayList<>();
+  }
+ }
+ static class PrimaryTurnPlacemark extends PrimaryTurnSample {}
+ static class PrimaryTurnSample {
+  static final long FRESH_MS=1500;
+  static class Texture { Object provider=new FactoryTurnArtwork(); }
+  Texture texture=new Texture();
+  NavigatorStatePublisher.RouteTurnFrame turn=new NavigatorStatePublisher.RouteTurnFrame(410);
+  static boolean isCurrent(PrimaryTurnSample sample,long epoch,boolean active,long now,long fresh) {
+   return sample!=null && epoch==3 && active;
+  }
+ }
  static class MapOverlayPlacementCoordinator {
+  int futureSegment=-1;
+  void forgetFollowingRoom(){futureSegment=-1;}
+  void observeFollowingRoom(long now,long epoch,int segment,double position,double lat,double lon,String action){
+   futureSegment=segment;
+  }
   List<String> trace=new ArrayList<>();int begins,protectedWrites,reservations;boolean inPass;
   float[] viewport,rects;
   void beginLayout(){check(!inPass,"recursive layout");inPass=true;begins++;trace.add("begin");}
@@ -124,6 +154,8 @@ public class MapLayoutSchedulingReplay {
   void detach(){viewport=null;rects=null;inPass=false;}
  }
  static class Layer {
+  boolean early;
+  boolean consumeFollowingReady(){boolean result=early;early=false;return result;}
   final Renderer renderer;final String name;Runnable during;
   Layer(Renderer r,String n){renderer=r;name=n;}
   void relayout(){
@@ -142,6 +174,8 @@ public class MapLayoutSchedulingReplay {
   void setDisplayedLights(long epoch,long sample,List<?> lights){}
  }
  static class Renderer {
+  long activeRouteEpoch=3;
+  NavigatorStatePublisher.NavigationFrame latestNavigationFrame;
   Object mapWindow=new Object(),map=new MapObject(),mapLoadedListener,placementCameraListener;
   java.lang.ref.WeakReference<Object> placementCameraListenerReference;
   Object runtimeSurface,offscreenMapWindow,trafficLayer,roadEventsLayer,roadEventsManager;
@@ -187,6 +221,33 @@ public class MapLayoutSchedulingReplay {
   Runnable uploadCallback(Object ownerMap,ReadyEvent ready,Object placemark){return EVENT_CALLBACK;}
  }
  static Renderer renderer(){android.os.SystemClock.now=1000;return new Renderer();}
+ static void readyFollowingTurnOnlyAdvancesOneCompletePass(){
+  Renderer r=renderer();
+  NavigatorStatePublisher.NavigationFrame frame=new NavigatorStatePublisher.NavigationFrame();
+  r.latestNavigationFrame=frame;
+  for(int segment:new int[]{408,410,420,414})frame.routeTurns.add(new NavigatorStatePublisher.RouteTurnFrame(segment));
+  r.relayoutOverlays(true);
+  check(r.overlayPlacement.futureSegment==414,"only nearest following route position");
+  android.os.SystemClock.now=1040;
+  r.requestTurnLayout();
+  check(r.placementHandler.due()==1200,"ordinary update still throttled");
+  r.laneGuidanceMapLayer.early=true;
+  r.requestTurnLayout();r.requestTurnLayout();
+  check(r.overlayPlacement.begins==1 && r.placementHandler.size()==1 && r.placementHandler.due()==1040,
+        "never publish during callback");
+  r.placementHandler.runTo(1040);
+  check(r.overlayPlacement.begins==2 && r.placementHandler.size()==0,"one complete recheck");
+  r.requestTurnLayout();
+  check(r.placementHandler.due()==1240,"throttle restored");
+  frame.routeTurns.add(new NavigatorStatePublisher.RouteTurnFrame(414));
+  r.placementHandler.runTo(1240);
+  check(r.overlayPlacement.futureSegment==-1,"ambiguous next position discarded");
+  frame.routeTurns.remove(4);
+  r.observeFollowingTurn(1240);check(r.overlayPlacement.futureSegment==414,"rebound");
+  r.observeFollowingTurn(2500);check(r.overlayPlacement.futureSegment==-1,"stale route sample");
+  r.activeRouteEpoch++;r.observeFollowingTurn(1240);
+  check(r.overlayPlacement.futureSegment==-1,"route epoch changed");
+ }
  static void coalescedFramesKeepOriginalDeadline(){
   Renderer r=renderer();r.relayoutOverlays(true);r.overlayPlacement.trace.clear();
   android.os.SystemClock.now=1050;r.relayoutOverlays(false);
@@ -390,6 +451,9 @@ public class MapLayoutSchedulingReplay {
 
     def test_requests_coalesce_without_postponing_200ms_deadline(self):
         self.replay("coalescedFramesKeepOriginalDeadline")
+
+    def test_following_turn_requires_fresh_unique_route_and_one_complete_pass(self):
+        self.replay("readyFollowingTurnOnlyAdvancesOneCompletePass")
 
     def test_last_throttled_frame_is_eventually_laid_out(self):
         self.replay("lastSuppressedFrameGetsGuaranteedDeferredPass")

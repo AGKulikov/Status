@@ -155,18 +155,19 @@ public final class ManeuverCardAutoSizer {
         } else {
             badgeWidth = 0;
         }
-        float auxiliaryWidth = textWidth(measure, content.auxiliary, auxiliarySize,
-                auxiliarySingleLine)
-                + textHorizontal + Math.max(6f * px, auxiliarySize * .35f) * 2f;
-
-        if (content.commands != null) {
+        float auxiliaryWidth;
+        if (content.commands == null) {
+            auxiliaryWidth = content.auxiliary.isEmpty() ? 0f
+                    : textWidth(measure, content.auxiliary, auxiliarySize, auxiliarySingleLine)
+                    + textHorizontal + Math.max(6f * px, auxiliarySize * .35f) * 2f;
+        } else {
+            float captionWidth = textWidth(measure, content.commands.displayAuxiliaryText,
+                    auxiliarySize, auxiliarySingleLine);
             if (!content.commands.auxiliaryLanes.isEmpty()) {
-                auxiliaryWidth = Math.max(auxiliarySize * 3f, (auxiliaryWidth - Math.max(6f * px,
-                        auxiliarySize * .35f) * 2f) / .28f);
+                auxiliaryWidth = Math.max(auxiliarySize * 3f, captionWidth / .28f);
             } else {
-                auxiliaryWidth = textWidth(measure, content.commands.auxiliaryText, auxiliarySize,
-                        auxiliarySingleLine) + (content.commands.auxiliaryImage.isEmpty()
-                        ? 0 : auxiliarySize * 1.25f + componentGap);
+                auxiliaryWidth = joinedWidth(componentGap, captionWidth,
+                        content.commands.auxiliaryImage.isEmpty() ? 0 : auxiliarySize * 1.25f);
             }
         }
         float primaryWidth;

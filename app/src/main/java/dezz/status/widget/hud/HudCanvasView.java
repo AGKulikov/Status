@@ -221,7 +221,7 @@ public final class HudCanvasView extends View {
             result = fingerprintMix(result, card.hasAuxiliary() ? 1 : 0);
             result = fingerprintMix(result, card.auxiliaryImage.isEmpty() ? 0 : 1);
             result = fingerprintMix(result, card.auxiliaryLanes.isEmpty() ? 0 : 1);
-            result = fingerprintMix(result, card.auxiliaryText.hashCode());
+            result = fingerprintMix(result, card.displayAuxiliaryText.hashCode());
             result = fingerprintMix(result, card.signs.size());
             for (StockManeuverCardState.Sign sign : card.signs) {
                 result = fingerprintMix(result, sign.text.hashCode());
@@ -268,7 +268,7 @@ public final class HudCanvasView extends View {
             String direction = item.options.optBoolean("showDirection", true)
                     ? nav.stockCard.nextRoad : "";
             String auxiliary = nav.stockCard.hasAuxiliary()
-                    ? nonEmptyMeasurementText(nav.stockCard.auxiliaryText) : "";
+                    ? nonEmptyMeasurementText(nav.stockCard.displayAuxiliaryText) : "";
             return new ManeuverCardAutoSizer.Content(nav.stockCard.distance,
                     direction, badgeRows, auxiliary, true, false, nav.stockCard, item.fontWeight);
         }
@@ -1054,13 +1054,8 @@ public final class HudCanvasView extends View {
     }
 
     private static String stockManeuverAuxiliaryText(HudNavigationState nav) {
-        String value = nav.maneuverAuxiliaryText;
-        if ("NEXT_MANEUVER".equals(nav.maneuverAuxiliaryType)
-                && !nav.maneuverAuxiliaryDistance.isEmpty()) {
-            value = value.isEmpty() ? nav.maneuverAuxiliaryDistance
-                    : value + " · " + nav.maneuverAuxiliaryDistance;
-        }
-        return value;
+        return StockManeuverCardState.legacyAuxiliaryText(nav.maneuverAuxiliaryType,
+                nav.maneuverAuxiliaryText, nav.maneuverAuxiliaryDistance);
     }
 
     private void drawStockManeuverCardText(Canvas canvas, HudElementConfig item,
@@ -1193,12 +1188,7 @@ public final class HudCanvasView extends View {
         if (sameCardText(direction, roadBadge)) direction = "";
 
         String auxiliary = nav == null ? (editor ? "2-й съезд" : "")
-                : nav.maneuverAuxiliaryText;
-        if (nav != null && "NEXT_MANEUVER".equals(nav.maneuverAuxiliaryType)
-                && !nav.maneuverAuxiliaryDistance.isEmpty()) {
-            auxiliary = auxiliary.isEmpty() ? nav.maneuverAuxiliaryDistance
-                    : auxiliary + " · " + nav.maneuverAuxiliaryDistance;
-        }
+                : stockManeuverAuxiliaryText(nav);
         RectF primaryBounds = new RectF(bounds);
         RectF auxiliaryBounds = null;
         if (!auxiliary.isEmpty()) {

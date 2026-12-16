@@ -28,7 +28,7 @@ public final class StockManeuverCardRenderer {
              "distance":"350 м","nextRoad":"Ленинградское шоссе · Санкт-Петербург"},
              "signs":[{"kind":"Road","text":"М-11","bg":-15359158,"color":-1},
                       {"kind":"Exit","text":"съезд 72","bg":-15435521,"color":-1}],
-             "auxiliary":{"text":"Затем налево · 500 м","image":"preview"}}
+             "auxiliary":{"kind":"NEXT_UPCOMING_MANEUVER","text":"налево · 500 м","image":"preview"}}
             """,
             1, true);
     private CardPlan lastPlan;
@@ -151,11 +151,11 @@ public final class StockManeuverCardRenderer {
                 canvas.drawRoundRect(row, Math.min(7 * scale, row.height() / 4), Math.min(7 * scale, row.height() / 4), paint);
                 RectF content = row;
                 if (!state.auxiliaryLanes.isEmpty()) {
-                    if (!state.auxiliaryText.isEmpty()) {
+                    if (!state.displayAuxiliaryText.isEmpty()) {
                         float prefixWidth = content.width() * .28f;
                         RectF prefix = new RectF(content.left, content.top,
                                 content.left + prefixWidth, content.bottom);
-                        labelFixed(canvas, state.auxiliaryText, prefix, auxiliaryTextColor, alpha,
+                        labelFixed(canvas, state.displayAuxiliaryText, prefix, auxiliaryTextColor, alpha,
                                 options.optInt("auxiliaryFontSizeSp", Math.max(8, fontSize / 2))
                                 * scale, weight, maxLines(options, "auxiliarySingleLine"),
                                 Layout.Alignment.ALIGN_NORMAL);
@@ -172,7 +172,7 @@ public final class StockManeuverCardRenderer {
                         else resources.drawTinted(canvas, state.auxiliaryImage, smallIcon, alpha, signTint, true);
                         content.left += side + plan.inlineGap;
                     }
-                    labelFixed(canvas, state.auxiliaryText, content, auxiliaryTextColor, alpha,
+                    labelFixed(canvas, state.displayAuxiliaryText, content, auxiliaryTextColor, alpha,
                             options.optInt("auxiliaryFontSizeSp", Math.max(8, fontSize / 2))
                                     * scale, weight,
                             maxLines(options, "auxiliarySingleLine"),
@@ -279,7 +279,7 @@ public final class StockManeuverCardRenderer {
         key = key * 31 + weight;
         key = key * 31 + state.distance.hashCode();
         key = key * 31 + state.nextRoad.hashCode();
-        key = key * 31 + state.auxiliaryText.hashCode();
+        key = key * 31 + state.displayAuxiliaryText.hashCode();
         key = key * 31 + (state.auxiliaryImage.isEmpty() ? 0 : 1);
         key = key * 31 + (state.auxiliaryLanes.isEmpty() ? 0 : 1);
         key = key * 31 + state.signs.size();
@@ -390,7 +390,7 @@ public final class StockManeuverCardRenderer {
                     : Math.min(width * .3f, auxSize * 1.25f);
             float auxWidth = lanes ? width * .28f : width - (auxIconSize > 0 ? auxIconSize + inlineGap : 0);
             Block extra = new Block(auxIconSize);
-            measureLabel(extra, measure, state.auxiliaryText, auxWidth, auxSize,
+            measureLabel(extra, measure, state.displayAuxiliaryText, auxWidth, auxSize,
                     maxLines(options, "auxiliarySingleLine"));
             rows = new ManeuverCardSpacing.Rows(height, requestedGap, vertical ? iconSize : 0,
                     primary, road, signs.block, extra, followingSigns.block);

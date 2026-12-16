@@ -98,10 +98,13 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
         private Object failedEthernet;
         private long failedAt;
         private long systemUntil;
+        private SprutDnsRecovery.Route lastFailure;
+        private long lastFailureAt;
+        private int consecutiveFailures;
         // An OEM may expose network capabilities yet deny per-network operations.
         // Reconnect normally through Android, never reuse this connection's DNS answer.
         synchronized void bindingUnavailable(long now) {
-            failedEthernet = null;
+            clear();
             systemUntil = now + 120_000L;
         }
         synchronized boolean systemOnly(long now) { return now < systemUntil; }
@@ -109,24 +112,40 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
         // usable network. The normal route-change and abandoned-lookup gates still apply.
         synchronized void inspectSlowDns(SprutDnsRecovery.Route pending, long startedAt, long now) {
             if (pending != null && pending.ethernet && pending.endpoint != null
-                    && now - startedAt >= 5_000L && !seekWifi(pending.network, now))
-                failed(pending, false, now);
+                    && now - startedAt >= 5_000L && !seekWifi(pending.network, now)) {
+                // A pending lookup is not a second negative DNS reply.
+                failedEthernet = pending.network;
+                failedAt = now;
+            }
         }
         synchronized void failed(SprutDnsRecovery.Route failure, boolean usedAlternate, long now) {
             if (failure != null && failure.ethernet && failure.network != null
-                    && failure.endpoint != null) {
+                    && failure.known && failure.ready && failure.endpoint != null && !systemOnly(now)) {
+                boolean repeated = lastFailure != null && !failure.replaces(lastFailure)
+                        && now >= lastFailureAt && now - lastFailureAt < 120_000L;
+                consecutiveFailures = repeated ? Math.min(3, consecutiveFailures + 1) : 1;
+                lastFailure = failure;
+                lastFailureAt = now;
                 failedEthernet = failure.network;
                 failedAt = now;
-            } else if (usedAlternate || (failure != null && failure.endpoint != null
-                    && failure.endpoint.alternate())) {
-                clear();
+            } else {
+                resetFailures();
+                if (usedAlternate || (failure != null && failure.endpoint != null
+                        && failure.endpoint.alternate())) clear();
             }
         }
+        // Apply only to the exact failed request. The independent network-change
+        // observer can still consume the reconnect ticket ahead of this timer.
+        synchronized long retryDelay(SprutDnsRecovery.Route failed, long delayMs) {
+            if (failed == null || failed != lastFailure || consecutiveFailures < 2) return delayMs;
+            return Math.max(delayMs, consecutiveFailures == 2 ? 15_000L : 30_000L);
+        }
+        synchronized void resetFailures() { lastFailure = null; consecutiveFailures = 0; }
         synchronized boolean seekWifi(Object ethernet, long now) {
             return !systemOnly(now) && failedEthernet != null && failedEthernet.equals(ethernet)
                     && now >= failedAt && now - failedAt < 120_000L;
         }
-        synchronized void clear() { failedEthernet = null; }
+        synchronized void clear() { failedEthernet = null; resetFailures(); }
     }
 
     /** Two consecutive absent-network samples are required; slow auth on an

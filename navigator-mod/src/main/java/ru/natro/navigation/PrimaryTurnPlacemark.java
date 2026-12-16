@@ -18,7 +18,15 @@ final class PrimaryTurnPlacemark {
     private boolean nightMode;
     private PrimaryTurnSample approach;
     private long stableSince = -1L, uploadStarted;
-    private boolean entered;
+    private boolean entered, followingRoom, requestedEarlyPass;
+
+    // One queued, complete layout after the upload, never direct publication
+    // from a callback. Ordinary updates retain the renderer's 200 ms throttle.
+    boolean consumeFollowingReady() {
+        if (!followingRoom || entered || !loadingReady || requestedEarlyPass) return false;
+        requestedEarlyPass = true;
+        return true;
+    }
     private Object placemark;
     private PrimaryTurnSample displayed;
     private int displayedScale;
@@ -93,6 +101,7 @@ final class PrimaryTurnPlacemark {
                 + "; leg=" + (displayedFootprint == null ? "none" : displayedFootprint.legName)
                 + "; reposition_pending=" + (displayed != null && loading != null
                         && !sameSlot(displayedFootprint, loadingFootprint))
+                + "; following_room=" + followingRoom
                 + "; last_withdrawal=" + lastWithdrawal;
     }
 
@@ -232,7 +241,7 @@ final class PrimaryTurnPlacemark {
         if (priorVariant >= 4 && plan.needsOuterLeg()) plan.consider(prior);
         // A predicted fit can be invalid after the SDK rounds its real geometry.
         // Continue to the next viable candidate, never to an unmeasured placement.
-        for (int variant = 4; variant <= 7 && plan.needsOuterLeg(); variant++) {
+        for (int variant = 4; variant <= 9 && plan.needsOuterLeg(); variant++) {
             if (variant != priorVariant && plan.mayFitIntermediate(candidates, outer, variant))
                 plan.consider(alternateLegs(coordinator, variant));
         }
@@ -248,7 +257,8 @@ final class PrimaryTurnPlacemark {
                 case 1: return factory.prepareExtended(coordinator);
                 case 2: return factory.prepareFar(coordinator);
                 case 3: return factory.prepareOuter(coordinator);
-                case 4: case 5: case 6: case 7: return factory.prepareIntermediate(coordinator, variant);
+                case 4: case 5: case 6: case 7: case 8: case 9:
+                    return factory.prepareIntermediate(coordinator, variant);
                 default: return java.util.Collections.emptyList();
             }
         } catch (Exception | LinkageError unsupported) {
@@ -260,6 +270,7 @@ final class PrimaryTurnPlacemark {
         approach = null;
         stableSince = -1L;
         entered = false;
+        followingRoom = requestedEarlyPass = false;
         if (factory != null) factory.reset();
     }
 
@@ -336,18 +347,28 @@ final class PrimaryTurnPlacemark {
                     || !isCurrent(approach, sample.routeEpoch, true,
                     SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)))
                 clear(collection, coordinator, sameSource(approach, sample) ? "source_expired" : "source_changed");
+            boolean first = approach == null;
             choice = factoryLayout(sample, scale, coordinator, appearance);
             approach = sample;
             if (choice == null) {
                 stableSince = -1L;
                 entered = false;
+                followingRoom = false;
                 if (displayed != null) lastWithdrawal = "no_room";
                 clearVisuals(collection, coordinator);
                 return;
             }
             long now = SystemClock.elapsedRealtime();
             if (stableSince < 0L) stableSince = now;
-            if (!entered && now - stableSince < STABLE_ROOM_MS) {
+            if (first && ((FactoryTurnArtwork) texture.provider).meters <= 40d)
+                followingRoom = coordinator.hadFollowingRoom(now, STABLE_ROOM_MS,
+                        sample.routeEpoch, turn.routeSegmentIndex, turn.routeSegmentPosition,
+                        turn.latitude, turn.longitude, turn.action, choice.footprint);
+            else if (followingRoom && !entered && (!sameStructure(loadingSample, sample)
+                    || !sameSlot(loadingFootprint, choice.footprint) || loadingScale != scale
+                    || loadingZ != zIndex || !appearance.same(loadingStyle)))
+                followingRoom = false;
+            if (!entered && !followingRoom && now - stableSince < STABLE_ROOM_MS) {
                 clearVisuals(collection, coordinator);
                 placementReason = "waiting_for_stable_room";
                 return;
@@ -597,6 +618,7 @@ final class PrimaryTurnPlacemark {
 
     void clear(Object collection, MapOverlayPlacementCoordinator coordinator, String reason) {
         if (displayed != null) lastWithdrawal = reason;
+        if (!"source_changed".equals(reason)) coordinator.forgetFollowingRoom();
         resetApproach();
         coordinator.resetTurnPlan();
         clearVisuals(collection, coordinator);

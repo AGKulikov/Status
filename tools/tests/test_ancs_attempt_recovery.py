@@ -19,6 +19,7 @@ class AncsAttemptRecoveryReplay(unittest.TestCase):
         source = (ROOT / "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java").read_text()
         signatures = [
             "private void apply(BleRouteTransition", "private void applySelectedPhonePresenceIfPossible()",
+            "public void selectedPhonePresent()",
             "private boolean currentConnectionAttemptExpired(", "private String connectionRecoverySnapshot(",
             "private static String connectionTransitionDecision(", "private boolean recoverRegisteredSilentGatt(",
             "private boolean recoverRegisteredSilentGatt(AndroidCentralRoute.State current,\n"
@@ -100,6 +101,7 @@ public class AncsAttemptReplay {
  }
  static class Transport {
   AndroidCentralRoute.State state;GattOwner owner;boolean selectedPhonePresencePending,closed,ingressFrozen;
+  boolean enrollmentReadPending;long enrollmentPresenceAt=-1L;
   boolean onWorker=true,throwPlatformDiagnostics,throwError,throwLifecycle;
   boolean receiptDuringReassertTrace,receiptDuringProbe,unavailableRegistration,enrollmentRecordPending;
   java.util.concurrent.atomic.AtomicLong diagnosticSinkFailures=new java.util.concurrent.atomic.AtomicLong();
@@ -782,6 +784,49 @@ public class AncsAttemptReplay {
   Transport.enrolledRecovery.activate(new BleRouteEpoch(11,47),IphoneAcquisitionModeV2.EXPLICIT_BOOTSTRAP_SCAN);
   return acquiredClient(48,264_963L,enrolledRecord("12:34:56:78:9A:BC"),true);
  }
+ static void enrollmentEdgeDuringReplacement(){
+  for(int mode=0;mode<10;mode++){
+   // 3.9.4: selected phone edge 73 ms before the enrollment read completed.
+   final long base=686226;
+   Handler.reset();SystemClock.now=683082;ProcessGattRegistrationGateV2.radioReset();
+   Transport t=new Transport();
+   t.enrollmentReadPending=mode!=1;
+   t.closed=mode==2;t.ingressFrozen=mode==3;
+   t.selectedPhonePresent();Handler.advance(SystemClock.now);
+   check(!t.selectedPhonePresencePending&&t.owner==null&&t.effects.isEmpty(),"hint cannot allocate or wake");
+   check((t.enrollmentPresenceAt>=0)==(mode==0||mode>=4),"only a loading epoch can retain the edge");
+   t.closed=t.ingressFrozen=t.enrollmentReadPending=false;
+   if(mode==4)t.enrollmentPresenceAt=base-5000; // expires exactly at registration
+   if(mode==5)t.enrollmentPresenceAt=base+4000; // clock regression
+   t.startRequest=enrolledRequest(48);
+   t.enrollmentRecord=enrolledRecord("12:34:56:78:9A:BC");
+   t.enrollmentRecordPending=mode==6;
+   AndroidCentralRoute.State s=AndroidCentralRoute.start(t.startRequest).state;
+   t.state=AndroidCentralRoute.startupQuietElapsed(s,s.expected,true).state;
+   Transport.enrolledRecovery.activate(new BleRouteEpoch(11,47),IphoneAcquisitionModeV2.EXPLICIT_BOOTSTRAP_SCAN);
+   boolean replaced=mode!=7;
+   Transport.enrolledRecovery.activate(t.state.epoch,t.state.acquisitionMode,()->replaced);
+   SystemClock.now=base;t.owner=new GattOwner(t.state.expected);t.owner.gatt=null;
+   t.acquireProcessGateAndConnect(t.owner,false);
+   t.armRouteTimer(t.state.expected,AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+   if(mode==8)t.owner.gatt.mClientIf=0;
+   if(mode==9)t.receiptDuringProbe=true;
+   Handler.advance(base+2999);
+   check(t.owner.device.nativeCalls==1&&t.owner.gatt.connects==0,"no early second call");
+   Handler.advance(base+3000);
+   check(t.owner.gatt.connects==(mode==0?1:0),"mode "+mode+" registration, identity, freshness, replacement");
+   if(mode!=0)continue;
+   check(t.enrollmentPresenceAt<0&&!t.scanRunning&&t.state.sameOwnerReassertions==1,"one wake consumed");
+   check(t.decisions.stream().anyMatch(v->v.startsWith("enrollment_presence:registered:age_ms=6144")),
+      "measured hint age without exposing identity");
+   Handler.advance(base+16999);
+   check(t.owner.gatt.connects==1&&t.closeRequests==0,"late callback budget is preserved");
+   Handler.advance(base+27088);
+   check(t.owner.gatt.connects==2&&t.owner.device.nativeCalls==1,"bounded original ladder, sole owner");
+   t.handleConnectionState(t.owner.gatt,0,2,SystemClock.now);
+   check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING,"late success retained");
+  }
+ }
  static void replacement388Timings(){
   for(int mode=0;mode<3;mode++){
    Transport t=replacementClient();
@@ -1112,6 +1157,9 @@ public class AncsAttemptReplay {
 
     def test_confirmed_replacement_388_timings_and_early_presence(self):
         self.replay("replacement388Timings")
+
+    def test_replacement_394_presence_during_enrollment_is_bounded_by_registration(self):
+        self.replay("enrollmentEdgeDuringReplacement")
 
     def test_no_early_reassert_after_receipt_or_without_registration_proof(self):
         self.replay("replacementProofAndQueuedReceipts")

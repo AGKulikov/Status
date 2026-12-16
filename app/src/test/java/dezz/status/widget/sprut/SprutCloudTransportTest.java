@@ -146,6 +146,54 @@ public final class SprutCloudTransportTest {
         assertEquals(0, ordinaryQueries);
     }
 
+    @Test public void repeatedEthernetFailuresBackOffWithoutPenalizingANewPath() throws Exception {
+        SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
+        SprutDnsRecovery.Route first = selected("ethernet", true, endpoint);
+        // A slow lookup was already inspected before DNS actually failed in the field.
+        policy.inspectSlowDns(first, 0, 5_500);
+        policy.failed(first, false, 20_014);
+        assertEquals(5_000L, policy.retryDelay(first, first.retryDelay(2_100L)));
+        SprutDnsRecovery.Route second = selected("ethernet", true, endpoint);
+        policy.failed(second, false, 45_034);
+        assertEquals(15_000L, policy.retryDelay(second, second.retryDelay(4_339L)));
+        assertEquals(5_000L, policy.retryDelay(first, 5_000L));
+        assertTrue(policy.seekWifi("ethernet", 45_035));
+        SprutDnsRecovery.Route third = selected("ethernet", true, endpoint);
+        policy.failed(third, false, 80_034);
+        assertEquals(30_000L, policy.retryDelay(third, 8_200L));
+        assertEquals(34_000L, policy.retryDelay(third, 34_000L));
+        // A different DNS server on the same physical network may work again.
+        SprutDnsRecovery.Route changed = new SprutDnsRecovery.Route(true, "ethernet", true,
+                true, Collections.singletonList(InetAddress.getByAddress(new byte[]{10,0,0,2})), endpoint);
+        policy.failed(changed, false, 80_035);
+        assertEquals(5_000L, policy.retryDelay(changed, 5_000L));
+        SprutDnsRecovery.Route moved = selected("other", true, endpoint);
+        policy.failed(moved, false, 80_036);
+        assertEquals(5_000L, policy.retryDelay(moved, 5_000L));
+    }
+
+    @Test public void resetOrStaleFailuresDoNotDelayRecovery() {
+        SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
+        SprutDnsRecovery.Route path = selected("ethernet", true, endpoint);
+        policy.failed(path, false, 0);
+        policy.failed(path, false, 120_000);
+        assertEquals(5_000L, policy.retryDelay(path, 5_000L));
+        policy.failed(path, false, 120_010);
+        assertEquals(15_000L, policy.retryDelay(path, 5_000L));
+        policy.resetFailures();
+        assertEquals(5_000L, policy.retryDelay(path, 5_000L));
+        policy.failed(path, false, 120_020);
+        assertEquals(5_000L, policy.retryDelay(path, 5_000L));
+        policy.failed(path, false, 120_030);
+        policy.clear();
+        assertFalse(policy.seekWifi("ethernet", 120_031));
+        assertEquals(5_000L, policy.retryDelay(path, 5_000L));
+        policy.failed(path, false, 120_041);
+        policy.failed(null, false, 120_042);
+        policy.failed(path, false, 120_043);
+        assertEquals(5_000L, policy.retryDelay(path, 5_000L));
+    }
+
     @Test public void staleEthernetAnswerCannotWinAgainstConfirmedWifiDuringLookup() {
         SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
         route.set(selected("lan", true, endpoint));

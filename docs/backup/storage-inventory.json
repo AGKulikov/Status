@@ -222,7 +222,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/update/NatroUpdater.java": {
-      "sha256": "69eb71cb39322e75e20b1e9e4caf17b9d55a79121c8688348b996478acd94b08",
+      "sha256": "b5b31df0cb305fe6fd9deade1d8139719e1c4c50a34e29c3e148d89afffb9691",
       "access_kinds": [
         "files"
       ]
@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "25c3fd5140d43aa4dfa9e832c6379f0461587429bf4611c24ffdfe1863705748",
+      "sha256": "330b140baa321a8d1c7fd8bbf057b18d98812821b61826dd496e7346a1be7285",
       "access_kinds": [
         "preferences"
       ]
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "7dcb747f2b720dda98dfb66d897b10ad2adde1b6e00c0d838c6ebe1382796b4b",
+      "sha256": "b55bc65db8c331a99d346b5e81a5c58b2bc736f13246ce2688018a660869d4a9",
       "access_kinds": [
         "files"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "1259f0ddce0bbfd0c5f2b9e31f6132d40fb371196afdf8a2fa91ccea65bc1f00",
+      "sha256": "5c417c741101e96b52fddc5178d2b3b8640a99059f8a4eff9a96369fdf1a74f6",
       "access_kinds": [
         "external_resource"
       ]
@@ -590,7 +590,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PackageReplaceBleRecoveryGate.java": {
-      "sha256": "03fb2e7576f5732dffa871b87710291bba8681b3ab82adea1af6f827e05875be",
+      "sha256": "45caa25ade80f80a394c88348690d70f0a79bd0ec0f4cd7d210d69c39ac0b02a",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "8d2194674e4ba332f84f2388ecf4ef79ad2ec8accba39ef9471b602f9e1206ec",
+      "sha256": "43bd44e9dbb427dc933300e3f0303239744ca1a72d551c484cde50d9bb285902",
       "access_kinds": [
         "keystore"
       ]
