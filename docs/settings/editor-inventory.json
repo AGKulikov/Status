@@ -1012,49 +1012,49 @@
         },
         {
           "dialogs": 1,
-          "line": 1009,
+          "line": 1015,
           "method": "editHudRoadEvents",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1095,
+          "line": 1101,
           "method": "editNavigatorIntegration",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1658,
+          "line": 1664,
           "method": "editHorizontalGroup",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1897,
+          "line": 1903,
           "method": "editBackdrop",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2087,
+          "line": 2093,
           "method": "editGlobalOptions",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2202,
+          "line": 2208,
           "method": "editStockHudControls",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2347,
+          "line": 2353,
           "method": "confirmReset",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2398,
+          "line": 2404,
           "method": "deleteSelected",
           "numeric_controls": 0
         }
@@ -1262,6 +1262,7 @@
         "По маршруту",
         "По направлению движения",
         "По центру",
+        "Поворот и полосы 90 % · живые светофоры 70 %",
         "Подложка HUD",
         "Подложка всегда рисуется ниже всех HUD-виджетов.",
         "Подписи",
@@ -1506,7 +1507,7 @@
       ],
       "numeric_controls": 1,
       "path": "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java",
-      "sha256": "f69389777b12fdfbc4b613682e274391d6ee25f8253699a58d79fa92bd43717e"
+      "sha256": "fc180b6286439ec4cc87c26235ecf798b9323853d1869941b547b53538e4352f"
     },
     {
       "class": "dezz.status.widget.InformationPanelSettingsActivity",

@@ -6,6 +6,51 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class NavigationSignAppearanceTest {
+    @Test public void onlyMissingHudSignScalesUseTheNewSizes() throws Exception {
+        for (NavigationIntegrationConfig config : new NavigationIntegrationConfig[]{
+                new NavigationIntegrationConfig(), NavigationIntegrationConfig.fromJson("{}"),
+                NavigationIntegrationConfig.fromJson("{\"hudMap\":{}}")}) {
+            assertEquals(90, config.hudMap.laneGuidanceScalePercent);
+            assertEquals(70, config.hudMap.trafficLightScalePercent);
+            assertEquals(100, config.hudMap.routeTrafficLightScalePercent);
+            assertEquals(100, config.hudMap.routeTurnLengthPercent);
+            assertEquals(100, config.hudMap.routeTurnHeadSizePercent);
+            assertEquals(100, config.hudMap.cursorScalePercent);
+            assertEquals(100, config.hudMap.cameraScalePercent);
+            assertEquals(100, config.hudMap.mapScalePercent);
+            for (NavigationIntegrationConfig.MapProfile other : new NavigationIntegrationConfig.MapProfile[]{
+                    config.mainMap, config.clusterMap}) {
+                assertEquals(100, other.laneGuidanceScalePercent);
+                assertEquals(100, other.trafficLightScalePercent);
+            }
+        }
+        assertHudSignScales(new JSONObject().put("laneGuidanceScalePercent", 115), 115, 70);
+        assertHudSignScales(new JSONObject().put("trafficLightScalePercent", 100), 90, 100);
+    }
+
+    @Test public void savedHudSizesAreAbsoluteIncludingThePreviousDefaults() throws Exception {
+        for (int[] pair : new int[][]{{100, 100}, {90, 70}, {65, 125}, {50, 250}}) {
+            assertHudSignScales(new JSONObject().put("laneGuidanceScalePercent", pair[0])
+                    .put("trafficLightScalePercent", pair[1]), pair[0], pair[1]);
+        }
+    }
+
+    private static void assertHudSignScales(JSONObject profile, int lanes, int live) throws Exception {
+        profile.put("routeTrafficLightScalePercent", 135);
+        String raw = new JSONObject().put("schema", 1).put("hudMap", profile).toString();
+        for (int pass = 0; pass < 3; pass++) {
+            NavigationIntegrationConfig config = NavigationIntegrationConfig.fromJson(raw);
+            assertEquals(lanes, config.hudMap.laneGuidanceScalePercent);
+            assertEquals(live, config.hudMap.trafficLightScalePercent);
+            assertEquals(135, config.hudMap.routeTrafficLightScalePercent);
+            JSONObject output = config.toJson();
+            JSONObject hud = output.getJSONObject("hudMap");
+            assertEquals(lanes, hud.getInt("laneGuidanceScalePercent"));
+            assertEquals(live, hud.getInt("trafficLightScalePercent"));
+            raw = output.toString();
+        }
+    }
+
     @Test public void oldConfigurationKeepsNativeAppearance() throws Exception {
         NavigationIntegrationConfig config = NavigationIntegrationConfig.fromJson("{}");
         NavigationIntegrationConfig restored = NavigationIntegrationConfig.fromJson(config.toJson().toString());

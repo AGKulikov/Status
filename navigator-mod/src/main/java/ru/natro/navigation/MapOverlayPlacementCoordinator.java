@@ -62,6 +62,14 @@ final class MapOverlayPlacementCoordinator {
 
     private final ArrayList<Reservation> reservations = new ArrayList<>();
     private final ArrayList<RoutePoint> routePoints = new ArrayList<>();
+    private final boolean hud;
+
+    MapOverlayPlacementCoordinator() { this(false); }
+
+    MapOverlayPlacementCoordinator(boolean hud) {
+        this.hud = hud;
+    }
+
     private Object mapWindow;
     private int viewportWidth;
     private int viewportHeight;
@@ -363,7 +371,7 @@ final class MapOverlayPlacementCoordinator {
         private final float dx, dy;
         private int clipped, occupied;
         private String blocker = "none";
-        private RectF bestBody, requestedBody;
+        private RectF bestBody, requestedBody, priorBody;
         private Footprint best;
         private double bestCost = Double.POSITIVE_INFINITY, requestCost = Double.POSITIVE_INFINITY;
         private boolean threatened, cursorEdge;
@@ -421,9 +429,14 @@ final class MapOverlayPlacementCoordinator {
         }
 
         private boolean risk(RectF body) {
-            if ((dx != 0 || dy != 0) && !insideSafeViewport(new RectF(body.left + dx, body.top + dy,
+            return risk(body, false);
+        }
+
+        private boolean risk(RectF body, boolean panelsOnly) {
+            if (!panelsOnly && (dx != 0 || dy != 0) && !insideSafeViewport(new RectF(body.left + dx, body.top + dy,
                     body.right + dx, body.bottom + dy))) return true;
             for (Reservation r : reservations) {
+                if (panelsOnly && !"app_overlay".equals(r.owner)) continue;
                 if (owner.equals(r.owner) || (r.relativeX == 0 && r.relativeY == 0
                         && r.relativeRight == 0 && r.relativeBottom == 0)) continue;
                 // Check the approach as well as the end of the prediction interval.
@@ -466,12 +479,51 @@ final class MapOverlayPlacementCoordinator {
             return true;
         }
 
+        // The first free standard leg can be on the opposite side of the road.
+        // On the HUD also try the factory's other lengths before accepting that jump.
+        // The common keep() path never enters this search. Stop at the first length
+        // that wins on the original leg, without waiting for a future frame.
+        private boolean changingLeg() {
+            return hud && previous != null && best != null && !previous.legName.equals(best.legName);
+        }
+
         boolean needsAlternative() {
-            return best == null || threatened || cursorEdge;
+            return best == null || threatened || cursorEdge || changingLeg();
         }
 
         boolean needsOuterLeg() {
-            return threatened || (best == null && occupied > 0);
+            return threatened || (best == null && occupied > 0) || changingLeg();
+        }
+
+        private int sideOf(String leg) {
+            if (leg.startsWith("LEFT_") || leg.endsWith("_LEFT")) return 1;
+            if (leg.startsWith("RIGHT_") || leg.endsWith("_RIGHT")) return -1;
+            return 0;
+        }
+
+        private double hudMovementCost(Footprint f, RectF b) {
+            // A sign above its tip has room to follow the tip towards the cursor
+            // on a shallow display. Only prefer this initial direction when
+            // we can also assess how much of the road it would cover.
+            double cost = !routeActive || routePoints.size() < 2 || "BOTTOM_CENTER".equals(f.legName) ? 0d
+                    : (f.legName.startsWith("BOTTOM_") ? 2d : 3d) * SLOT_CHANGE_PENALTY;
+            if (previous == null) return cost;
+            // Reproject the old footprint at THIS tip. Do not penalize camera motion.
+            if (priorBody == null) priorBody = body(previous);
+            // App panels have no padding in beginLayout(). A slot that barely
+            // clears an approaching panel often closes again on the next tick.
+            // Other map objects already reserve this margin.
+            if (!protectedAreas.isEmpty()) {
+                RectF margin = new RectF(b);
+                margin.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
+                if (risk(margin, true)) cost += 12d * SLOT_CHANGE_PENALTY;
+            }
+            if (!previous.legName.equals(f.legName)) cost += 4d * SLOT_CHANGE_PENALTY;
+            if (sideOf(previous.legName) != sideOf(f.legName)) cost += 4d * SLOT_CHANGE_PENALTY;
+            // A 25 px displacement costs one ordinary slot change. No hard lock:
+            // route coverage still counts, and a safe slot always beats a threatened one.
+            return cost + Math.hypot(b.left - priorBody.left, b.top - priorBody.top)
+                    * (SLOT_CHANGE_PENALTY / 25d);
         }
 
         // The four original lengths all produce the same four corners. When
@@ -577,6 +629,7 @@ final class MapOverlayPlacementCoordinator {
                 if (additionalSlot(f) && covered > 0) continue;
                 double cost = covered + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
                         + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
+                if (hud) cost += hudMovementCost(f, b);
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
                         requestCost = cost;
@@ -748,25 +801,49 @@ final class MapOverlayPlacementCoordinator {
             Footprint measured = footprintFor(footprints, fallback.legName);
             return placement(fallback, measured);
         }
-        Candidate best = candidates[0];
-        Footprint bestFootprint = footprintFor(footprints, best.legName);
-        RectF bestRect = rect(screen[0], screen[1], safeWidth, safeHeight,
-                best, bestFootprint);
-        double bestScore = score(bestRect, best, 0, previous, screen,
-                latitude, longitude, routeSegmentIndex, routeSegmentPosition);
-        for (int index = 1; index < candidates.length; index++) {
+        // A measured, unobstructed lane sign takes precedence over scoring a
+        // partly covered one. Preserve the mandatory fallback if none fits.
+        boolean preferClearLane = hud && OWNER_LANES.equals(owner);
+        boolean bestClear = false;
+        boolean stabilize = hud && previous != null
+                && (OWNER_TRAFFIC_LIGHTS.equals(owner) || OWNER_LANES.equals(owner));
+        Candidate best = null, prior = null;
+        Footprint bestFootprint = null, priorFootprint = null;
+        RectF bestRect = null, priorRect = null;
+        double bestScore = Double.POSITIVE_INFINITY, priorScore = Double.POSITIVE_INFINITY;
+        for (int index = 0; index < candidates.length; index++) {
             Candidate candidate = candidates[index];
             Footprint footprint = footprintFor(footprints, candidate.legName);
             RectF bounds = rect(screen[0], screen[1], safeWidth, safeHeight,
                     candidate, footprint);
             double score = score(bounds, candidate, index, previous, screen,
                     latitude, longitude, routeSegmentIndex, routeSegmentPosition);
-            if (score < bestScore) {
+            if (stabilize && candidate.legName.equals(previous.legName)) {
+                prior = candidate;
+                priorFootprint = footprint;
+                priorRect = bounds;
+                priorScore = score;
+            }
+            boolean clear = preferClearLane && footprint != null
+                    && insideSafeViewport(bounds) && !overlapsReservation(bounds);
+            if (best == null || (clear != bestClear ? clear : score < bestScore)) {
+                bestClear = clear;
                 best = candidate;
                 bestFootprint = footprint;
                 bestRect = bounds;
                 bestScore = score;
             }
+        }
+        // Do not flip a timer or lane sign for a small change in route coverage.
+        // Recheck the previous leg in the current frame. Check each obstacle
+        // independently so an improvement at one cannot mask a new collision.
+        if (prior != null && prior != best && (!bestClear || priorFootprint != null)
+                && priorScore < bestScore + 4d * SLOT_CHANGE_PENALTY
+                && insideSafeViewport(priorRect) && noWorseOverlap(priorRect, bestRect)) {
+            best = prior;
+            bestFootprint = priorFootprint;
+            bestRect = priorRect;
+            bestScore = priorScore;
         }
         // A live light can free the planned turn slot if an equally safe measured placement
         // exists. Never sacrifice viewport clearance or another reserved body for a hint.
@@ -792,6 +869,13 @@ final class MapOverlayPlacementCoordinator {
         occupied.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, occupied));
         return placement(best, bestFootprint);
+    }
+
+    private boolean noWorseOverlap(RectF prior, RectF best) {
+        for (Reservation item : reservations) {
+            if (overlapArea(prior, item.bounds) > overlapArea(best, item.bounds)) return false;
+        }
+        return true;
     }
 
     /**

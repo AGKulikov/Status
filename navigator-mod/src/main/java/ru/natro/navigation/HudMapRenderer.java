@@ -159,7 +159,7 @@ final class HudMapRenderer {
         this.displayName = displayName;
         this.adaptiveFrameRate = adaptiveFrameRate;
         cursorStyler = new MapCursorStyler(this.context);
-        overlayPlacement = new MapOverlayPlacementCoordinator();
+        overlayPlacement = new MapOverlayPlacementCoordinator("hudMap".equals(profileSection));
         overlayPlacement.setDiagnosticProfile(profileSection);
         trafficLightMapLayer = new TrafficLightMapLayer(this.context, overlayPlacement);
         routeTrafficLightMapLayer = new RouteTrafficLightMapLayer(

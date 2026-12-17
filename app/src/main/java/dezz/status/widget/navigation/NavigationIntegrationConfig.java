@@ -15,6 +15,8 @@ import java.util.Map;
 public final class NavigationIntegrationConfig {
     public static final int SCHEMA_VERSION = 1;
     public static final int MAX_JSON_CHARS = 384 * 1024;
+    public static final int HUD_LANE_GUIDANCE_SCALE_PERCENT = 90;
+    public static final int HUD_LIVE_TRAFFIC_LIGHT_SCALE_PERCENT = 70;
 
     @NonNull public MapProfile mainMap = MapProfile.defaults(Target.MAIN);
     @NonNull public MapProfile hudMap = MapProfile.defaults(Target.HUD);
@@ -320,6 +322,9 @@ public final class NavigationIntegrationConfig {
             result.enabled = true;
             result.maximumFps = target == Target.CLUSTER ? 60 : 30;
             if (target == Target.HUD) {
+                // Apply only to missing fields. A saved 100% may be a deliberate choice.
+                result.laneGuidanceScalePercent = HUD_LANE_GUIDANCE_SCALE_PERCENT;
+                result.trafficLightScalePercent = HUD_LIVE_TRAFFIC_LIGHT_SCALE_PERCENT;
                 result.roadColor = "#FF536274";
                 result.showPois = false;
                 result.showBuildings = false;

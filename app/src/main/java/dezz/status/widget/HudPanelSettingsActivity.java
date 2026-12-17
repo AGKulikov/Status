@@ -610,6 +610,15 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         SliderField laneGuidanceScale = slider(form,
                 "Размер знаков движения по полосам",
                 profile.laneGuidanceScalePercent, 50, 250, 5, " %");
+        SliderField trafficLightScale = slider(form,
+                "Размер живых светофоров и плашек секунд",
+                profile.trafficLightScalePercent, 50, 250, 5, " %");
+        Button hudSignSizes = button("Поворот и полосы 90 % · живые светофоры 70 %");
+        hudSignSizes.setOnClickListener(view -> {
+            laneGuidanceScale.setValue(NavigationIntegrationConfig.HUD_LANE_GUIDANCE_SCALE_PERCENT);
+            trafficLightScale.setValue(NavigationIntegrationConfig.HUD_LIVE_TRAFFIC_LIGHT_SCALE_PERCENT);
+        });
+        form.addView(hudSignSizes, marginTop(8));
         form.addView(section("Оформление знаков по полосам и таблички у поворота"), marginTop(12));
         OptionalColorButton laneCardColor = new OptionalColorButton(this, form,
                 "Цвет таблички", profile.laneGuidanceCardColor);
@@ -690,9 +699,6 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         form.addView(text("Ширина меняет только дальнее широкое основание треугольника; "
                 + "длина и положение вершины при этом не меняются.",
                 12, 0xFF95A0AF), marginTop(4));
-        SliderField trafficLightScale = slider(form,
-                "Размер живых светофоров и плашек секунд",
-                profile.trafficLightScalePercent, 50, 250, 5, " %");
         SliderField routeTrafficLightScale = slider(form,
                 "Размер обычных светофоров маршрута",
                 profile.routeTrafficLightScalePercent, 50, 250, 5, " %");

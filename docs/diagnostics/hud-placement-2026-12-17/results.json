@@ -1,0 +1,376 @@
+{
+  "hud": {
+    "before": {
+      "ticks": 382693,
+      "target": 300961,
+      "visible": 235870,
+      "signs": 297679,
+      "seen": 6727,
+      "clean": 6724,
+      "jump": 4317,
+      "paused": 1384,
+      "clearTicks": 231560,
+      "delayMs": 8042600,
+      "flips": 5153,
+      "rapid": 451,
+      "legs": 7744,
+      "gaps": 1623,
+      "gapTicks": 9039,
+      "tail": 7804,
+      "blocked": 4310,
+      "margin": 12197,
+      "covered": 58030,
+      "lights": 192595,
+      "lit": 189978,
+      "lightConflict": 145592,
+      "lightMoves": 5915,
+      "lanes": 31197,
+      "laneShown": 31197,
+      "laneBad": 20012,
+      "hitTarget": 4310,
+      "near": 275665,
+      "nearClear": 214682,
+      "litTarget": 96065,
+      "litClear": 57660,
+      "stable": 216010,
+      "allFit": 177198,
+      "jointLit": 10841,
+      "two": 49923,
+      "twoClear": 26148,
+      "twoJoint": 1109,
+      "pairs": 289329,
+      "directSide": 4352,
+      "gapSide": 801,
+      "leg": 6636,
+      "shift": 8443,
+      "px40": 6677,
+      "px80": 3007,
+      "gapPairs": 1623,
+      "gap40": 1138,
+      "gap80": 642,
+      "turnFixed": 0,
+      "turnOutside": 0,
+      "turnLane": 4310,
+      "turnSignal": 0,
+      "clearPairs": 223045,
+      "clearSide": 1943,
+      "clear40": 3315,
+      "clear80": 1398,
+      "reversal": 336,
+      "cleanPct": 76.9402,
+      "avgFirstMs": 1195.57,
+      "maxGapTicks": 41
+    },
+    "after": {
+      "ticks": 382693,
+      "target": 300961,
+      "visible": 236091,
+      "signs": 298850,
+      "seen": 6724,
+      "clean": 6722,
+      "jump": 2986,
+      "paused": 1262,
+      "clearTicks": 232107,
+      "delayMs": 8067400,
+      "flips": 2426,
+      "rapid": 132,
+      "legs": 4707,
+      "gaps": 1485,
+      "gapTicks": 8873,
+      "tail": 7492,
+      "blocked": 3984,
+      "margin": 12158,
+      "covered": 41956,
+      "lights": 192595,
+      "lit": 189978,
+      "lightConflict": 145029,
+      "lightMoves": 5581,
+      "lanes": 31197,
+      "laneShown": 31197,
+      "laneBad": 20002,
+      "hitTarget": 3984,
+      "near": 275665,
+      "nearClear": 215190,
+      "litTarget": 96065,
+      "litClear": 57761,
+      "stable": 220369,
+      "allFit": 177442,
+      "jointLit": 11010,
+      "two": 49923,
+      "twoClear": 26093,
+      "twoJoint": 1172,
+      "pairs": 290641,
+      "directSide": 1754,
+      "gapSide": 672,
+      "leg": 3803,
+      "shift": 7528,
+      "px40": 3852,
+      "px80": 1524,
+      "gapPairs": 1485,
+      "gap40": 922,
+      "gap80": 574,
+      "turnFixed": 0,
+      "turnOutside": 0,
+      "turnLane": 3984,
+      "turnSignal": 0,
+      "clearPairs": 223774,
+      "clearSide": 1078,
+      "clear40": 2126,
+      "clear80": 887,
+      "reversal": 74,
+      "cleanPct": 77.122,
+      "avgFirstMs": 1199.79,
+      "maxGapTicks": 41
+    },
+    "identical": false,
+    "changedTurns": {
+      "seen": {
+        "higher": 3,
+        "lower": 6
+      },
+      "clearTicks": {
+        "higher": 456,
+        "lower": 273
+      },
+      "directSide": {
+        "higher": 121,
+        "lower": 2372
+      },
+      "gaps": {
+        "higher": 108,
+        "lower": 237
+      },
+      "gapTicks": {
+        "higher": 148,
+        "lower": 271
+      },
+      "px40": {
+        "higher": 294,
+        "lower": 2158
+      },
+      "px80": {
+        "higher": 196,
+        "lower": 1457
+      }
+    },
+    "changedRoutes": {
+      "directSide": {
+        "higher": 22,
+        "same": 173,
+        "lower": 805
+      },
+      "flips": {
+        "higher": 24,
+        "same": 159,
+        "lower": 817
+      },
+      "gaps": {
+        "higher": 88,
+        "same": 723,
+        "lower": 189
+      },
+      "clearTicks": {
+        "higher": 299,
+        "same": 521,
+        "lower": 180
+      },
+      "px80": {
+        "higher": 56,
+        "same": 268,
+        "lower": 676
+      },
+      "lightMoves": {
+        "higher": 40,
+        "same": 798,
+        "lower": 162
+      }
+    }
+  },
+  "cluster": {
+    "before": {
+      "ticks": 382693,
+      "target": 300961,
+      "visible": 277811,
+      "signs": 351872,
+      "seen": 6922,
+      "clean": 6922,
+      "jump": 6148,
+      "paused": 464,
+      "clearTicks": 277611,
+      "delayMs": 4461000,
+      "flips": 9695,
+      "rapid": 2830,
+      "legs": 13725,
+      "gaps": 537,
+      "gapTicks": 776,
+      "tail": 22,
+      "blocked": 200,
+      "margin": 780,
+      "covered": 39989,
+      "lights": 192489,
+      "lit": 189866,
+      "lightConflict": 79590,
+      "lightMoves": 5043,
+      "lanes": 31197,
+      "laneShown": 31197,
+      "laneBad": 14175,
+      "hitTarget": 200,
+      "near": 275665,
+      "nearClear": 257383,
+      "litTarget": 96024,
+      "litClear": 87836,
+      "stable": 270350,
+      "allFit": 222996,
+      "jointLit": 40164,
+      "two": 49923,
+      "twoClear": 45591,
+      "twoJoint": 12379,
+      "pairs": 344413,
+      "directSide": 9351,
+      "gapSide": 344,
+      "leg": 13230,
+      "shift": 14092,
+      "px40": 13233,
+      "px80": 7707,
+      "gapPairs": 537,
+      "gap40": 497,
+      "gap80": 358,
+      "turnFixed": 0,
+      "turnOutside": 0,
+      "turnLane": 200,
+      "turnSignal": 0,
+      "clearPairs": 270130,
+      "clearSide": 1722,
+      "clear40": 4865,
+      "clear80": 1596,
+      "reversal": 2777,
+      "cleanPct": 92.2415,
+      "avgFirstMs": 644.47,
+      "maxGapTicks": 15
+    },
+    "after": {
+      "ticks": 382693,
+      "target": 300961,
+      "visible": 277811,
+      "signs": 351872,
+      "seen": 6922,
+      "clean": 6922,
+      "jump": 6148,
+      "paused": 464,
+      "clearTicks": 277611,
+      "delayMs": 4461000,
+      "flips": 9695,
+      "rapid": 2830,
+      "legs": 13725,
+      "gaps": 537,
+      "gapTicks": 776,
+      "tail": 22,
+      "blocked": 200,
+      "margin": 780,
+      "covered": 39989,
+      "lights": 192489,
+      "lit": 189866,
+      "lightConflict": 79590,
+      "lightMoves": 5043,
+      "lanes": 31197,
+      "laneShown": 31197,
+      "laneBad": 14175,
+      "hitTarget": 200,
+      "near": 275665,
+      "nearClear": 257383,
+      "litTarget": 96024,
+      "litClear": 87836,
+      "stable": 270350,
+      "allFit": 222996,
+      "jointLit": 40164,
+      "two": 49923,
+      "twoClear": 45591,
+      "twoJoint": 12379,
+      "pairs": 344413,
+      "directSide": 9351,
+      "gapSide": 344,
+      "leg": 13230,
+      "shift": 14092,
+      "px40": 13233,
+      "px80": 7707,
+      "gapPairs": 537,
+      "gap40": 497,
+      "gap80": 358,
+      "turnFixed": 0,
+      "turnOutside": 0,
+      "turnLane": 200,
+      "turnSignal": 0,
+      "clearPairs": 270130,
+      "clearSide": 1722,
+      "clear40": 4865,
+      "clear80": 1596,
+      "reversal": 2777,
+      "cleanPct": 92.2415,
+      "avgFirstMs": 644.47,
+      "maxGapTicks": 15
+    },
+    "identical": true,
+    "changedTurns": {
+      "seen": {
+        "higher": 0,
+        "lower": 0
+      },
+      "clearTicks": {
+        "higher": 0,
+        "lower": 0
+      },
+      "directSide": {
+        "higher": 0,
+        "lower": 0
+      },
+      "gaps": {
+        "higher": 0,
+        "lower": 0
+      },
+      "gapTicks": {
+        "higher": 0,
+        "lower": 0
+      },
+      "px40": {
+        "higher": 0,
+        "lower": 0
+      },
+      "px80": {
+        "higher": 0,
+        "lower": 0
+      }
+    },
+    "changedRoutes": {
+      "directSide": {
+        "higher": 0,
+        "same": 1000,
+        "lower": 0
+      },
+      "flips": {
+        "higher": 0,
+        "same": 1000,
+        "lower": 0
+      },
+      "gaps": {
+        "higher": 0,
+        "same": 1000,
+        "lower": 0
+      },
+      "clearTicks": {
+        "higher": 0,
+        "same": 1000,
+        "lower": 0
+      },
+      "px80": {
+        "higher": 0,
+        "same": 1000,
+        "lower": 0
+      },
+      "lightMoves": {
+        "higher": 0,
+        "same": 1000,
+        "lower": 0
+      }
+    }
+  }
+}

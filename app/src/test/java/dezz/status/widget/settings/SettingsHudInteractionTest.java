@@ -16,11 +16,13 @@ import dezz.status.widget.HudPanelSettingsActivity;
 import dezz.status.widget.car.CarIntegrations;
 import dezz.status.widget.car.NoCarIntegration;
 import dezz.status.widget.hud.*;
+import dezz.status.widget.navigation.NavigationIntegrationConfig;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
@@ -45,6 +47,56 @@ public class SettingsHudInteractionTest {
             assertFalse("Opening is not an edit",SettingsEditSession.find(activity).dirty());
             SettingsEditSession.find(activity).cancel(activity);controller.pause().stop();
             assertEquals("Late onStop must not save an abandoned config",before,disk.getAll());
+        }
+    }
+    @Test public void hudSignPresetChangesOnlyTwoSlidersInTheEditableDraft() throws Exception {
+        NavigationIntegrationConfig saved = new NavigationIntegrationConfig();
+        saved.hudMap.laneGuidanceScalePercent = 100;
+        saved.hudMap.trafficLightScalePercent = 100;
+        saved.hudMap.routeTrafficLightScalePercent = 115;
+        saved.hudMap.cameraScalePercent = 85;
+        saved.clusterMap.laneGuidanceScalePercent = 125;
+        saved.clusterMap.trafficLightScalePercent = 95;
+        String key = "navigationIntegrationConfigJson";
+        String before = saved.toJson().toString();
+        SharedPreferences disk = durable(RuntimeEnvironment.getApplication());
+        assertTrue(disk.edit().putString(key, before).commit());
+        try (ActivityController<HudPanelSettingsActivity> controller =
+                     Robolectric.buildActivity(HudPanelSettingsActivity.class)) {
+            HudPanelSettingsActivity activity = controller.setup().visible().get();
+            idle();
+            HudPanelConfig config = ReflectionHelpers.getField(activity, "config");
+            HudElementConfig map = HudElementConfig.create(HudElementType.NAV_MAP, 1,
+                    config.gridColumns, config.gridRows);
+            config.elements.add(map);
+            ReflectionHelpers.callInstanceMethod(activity, "editMapSurface",
+                    ClassParameter.from(HudElementConfig.class, map));
+            AlertDialog dialog = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+            View decor = dialog.getWindow().getDecorView();
+            measure(decor);
+            idle();
+            find(decor, "Положение").performClick();
+            measure(decor);
+            Button preset = find(decor, "Поворот и полосы 90 % · живые светофоры 70 %");
+            assertNotNull(preset);
+            assertTrue(preset.isShown());
+            preset.performClick();
+            preset.performClick();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            idle();
+            assertFalse(dialog.isShowing());
+            NavigationIntegrationConfig edited = NavigationIntegrationConfig.fromJson(
+                    new dezz.status.widget.Preferences(activity).navigationIntegrationConfigJson.get());
+            assertEquals(90, edited.hudMap.laneGuidanceScalePercent);
+            assertEquals(70, edited.hudMap.trafficLightScalePercent);
+            assertEquals(115, edited.hudMap.routeTrafficLightScalePercent);
+            assertEquals(85, edited.hudMap.cameraScalePercent);
+            assertEquals(125, edited.clusterMap.laneGuidanceScalePercent);
+            assertEquals(95, edited.clusterMap.trafficLightScalePercent);
+            assertEquals(before, disk.getString(key, null));
+            SettingsEditSession.find(activity).cancel(activity);
+            controller.pause().stop();
+            assertEquals(before, disk.getString(key, null));
         }
     }
     @Test public void appearancePreviewCanBeCancelledWithoutLosingTheOuterDraft() throws Exception {

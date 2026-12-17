@@ -75,7 +75,8 @@ public final class HudFactoryPlacement {
         }
     }
 
-    private final MapOverlayPlacementCoordinator c = new MapOverlayPlacementCoordinator();
+    private static boolean hud;
+    private final MapOverlayPlacementCoordinator c = new MapOverlayPlacementCoordinator(hud);
     private final RecordingMap map = new RecordingMap();
     private final RecordingMap.Window window = new RecordingMap.Window();
     private final PrimaryTurnPlacemark p = new PrimaryTurnPlacemark();
@@ -228,7 +229,11 @@ public final class HudFactoryPlacement {
         frame(1610);
         // The right body still fits. 450 ms ahead it would hit the app panel.
         RecordingMap.Pin next=map.pin;
-        check(first.visible && !next.visible && next.style.anchor.x==1f && p.replacesCard(sample,c));
+        check(first.visible && !next.visible && p.replacesCard(sample,c));
+        // The upper position clears this panel with a smaller shift on HUD.
+        // A corner on the right barely fits, then closes on the next frame.
+        if (hud) check(next.style.anchor.x==.5f && next.style.anchor.y==1f);
+        else check(next.style.anchor.x==1f);
         next.loaded.onTaskFinished();
         window.x=387;
         frame(1810);
@@ -682,7 +687,104 @@ public final class HudFactoryPlacement {
         } else check(map.pins.isEmpty());
     }
 
+
+    public record Vertex(double getLatitude, double getLongitude) {}
+    public record Geometry(List<Vertex> getPoints) {}
+    public record Route(Geometry getGeometry) {}
+
+    private void testTimerContinuity(String owner) {
+        var previous = new MapOverlayPlacementCoordinator.Placement(-.32f,.5f,"LEFT_CENTER");
+        var right = new MapOverlayPlacementCoordinator.Footprint("LEFT_CENTER",50,24,-.32f,.5f);
+        var left = new MapOverlayPlacementCoordinator.Footprint("RIGHT_CENTER",50,24,1.32f,.5f);
+        // The 14 px road ends 7 px into the clearance band of the previous slot.
+        c.updateRoute(1,new Route(new Geometry(List.of(new Vertex(55,37),new Vertex(55,37.014)))));
+        c.beginLayout();
+        var next=c.reserve(owner,"test",55,37,50,24,true,0,0,previous,List.of(right,left),true);
+        check(next.legName.equals(hud?"LEFT_CENTER":"RIGHT_CENTER"));
+        // Even one pixel of new overlap must veto the extra preference.
+        c.setProtectedAreas(null,new float[]{405,90,406,120});
+        c.beginLayout();
+        next=c.reserve(owner,"test",55,37,50,24,true,0,0,previous,List.of(right,left),true);
+        check(next.legName.equals("RIGHT_CENTER"));
+        if (MapOverlayPlacementCoordinator.OWNER_LANES.equals(owner)) {
+            // A thin obstruction is cheap by area, but the other measured
+            // position is free. Keep the old scoring on the cluster.
+            c.updateRoute(2,null);
+            c.beginLayout();
+            next=c.reserve(owner,"test",55,37,50,24,true,0,0,previous,List.of(right,left),true);
+            check(next.legName.equals(hud?"RIGHT_CENTER":"LEFT_CENTER"));
+        }
+        c.setProtectedAreas(null,null);
+        c.beginLayout();
+        next=c.reserve(owner,"test",55,37,50,24,true,0,0,previous,List.of(left),true);
+        check(next.legName.equals("RIGHT_CENTER"));
+        // Extending the road through the sign outweighs the HUD preference.
+        c.updateRoute(2,new Route(new Geometry(List.of(new Vertex(55,37),new Vertex(55,37.09)))));
+        c.beginLayout();
+        next=c.reserve(owner,"test",55,37,50,24,true,0,0,previous,List.of(right,left),true);
+        check(next.legName.equals("RIGHT_CENTER"));
+    }
+
+    private void testKeepSide(boolean hud) throws Exception {
+        // A growing widget just grazes the existing right-hand body. There is
+        // space on the left, but a longer measured leg on the right also fits.
+        c.setProtectedAreas(null, new float[]{375,60,393,153});
+        c.beginLayout();
+        MapOverlayPlacementCoordinator.Footprint current = new MapOverlayPlacementCoordinator.Footprint(
+                "LEFT_CENTER",100,44,-.22f,.5f);
+        MapOverlayPlacementCoordinator.Footprint left = new MapOverlayPlacementCoordinator.Footprint(
+                "RIGHT_CENTER",100,44,1.22f,.5f);
+        MapOverlayPlacementCoordinator.Footprint extra = new MapOverlayPlacementCoordinator.Footprint(
+                "LEFT_CENTER",100,44,-.38f,.5f,null,1);
+        MapOverlayPlacementCoordinator.TurnPlan plan = c.new TurnPlan(
+                "primary_turn",55,37,2,0,current,1000);
+        check(!plan.keep(current));
+        plan.consider(List.of(current,left));
+        check(plan.needsAlternative()==hud);
+        if(plan.needsAlternative())plan.consider(List.of(extra));
+        check(!plan.needsAlternative());
+        check(plan.finish(true)==(hud?extra:left));
+        if(!hud)return;
+
+        // The next 1px camera drift does not trigger another factory search.
+        window.x++;
+        c.beginLayout();
+        plan=c.new TurnPlan("primary_turn",55,37,2,0,extra,1200);
+        check(plan.keep(extra));
+        check(!plan.needsAlternative()&&!plan.needsOuterLeg()&&plan.finish(true)==extra);
+
+        // A hard obstacle vetoes the whole right side and cannot be overruled.
+        c.setProtectedAreas(null,new float[]{375,0,728,190});
+        c.beginLayout();
+        plan=c.new TurnPlan("primary_turn",55,37,2,0,extra,1400);
+        check(!plan.keep(extra));
+        plan.consider(List.of(current,left));
+        plan.consider(List.of(extra));
+        check(plan.finish(true)==left);
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("timer")) {
+            for (boolean profile : new boolean[]{false,true}) {
+                hud=profile;
+                new HudFactoryPlacement().testTimerContinuity(MapOverlayPlacementCoordinator.OWNER_TRAFFIC_LIGHTS);
+                new HudFactoryPlacement().testTimerContinuity(MapOverlayPlacementCoordinator.OWNER_LANES);
+            }
+            return;
+        }
+        if (args.length>0 && args[0].equals("continuity")) {
+            new HudFactoryPlacement().testKeepSide(false);
+            hud=true;
+            new HudFactoryPlacement().testKeepSide(true);
+            return;
+        }
+        if (args.length>0 && args[0].equals("hud-all")) {
+            hud=true;
+            for (String scenario : new String[]{"morning","adjacent","evening","hud-light","hud-panel",
+                    "between","edge","destination","moving"}) main(new String[]{scenario});
+            main(new String[0]);
+            return;
+        }
         if(args.length>0 && args[0].equals("morning")) {
             for(int m:new int[]{145,121,69}) {
                 new HudFactoryPlacement().testMorning(m,false);
@@ -780,6 +882,15 @@ class HudFactoryPlacementTest(unittest.TestCase):
 
     def test_hud_145m_switch_before_app_and_camera_conflict(self):
         self.run_replay('hud-panel')
+
+    def test_same_side_remeasured_on_hud_only(self):
+        self.run_replay("continuity")
+
+    def test_timer_and_lanes_respect_each_reservation_and_route(self):
+        self.run_replay("timer")
+
+    def test_hud_profile_preserves_existing_scenarios(self):
+        self.run_replay("hud-all")
 
     def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()

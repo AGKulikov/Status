@@ -56,6 +56,11 @@
   },
   {
     "activity": "dezz.status.widget.AllAppsSettingsActivity",
+    "text": "Выберите приложения, затем нажмите кнопку внизу экрана.",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.AllAppsSettingsActivity",
     "text": "Масштаб иконок",
     "route": ""
   },
@@ -1211,17 +1216,17 @@
   },
   {
     "activity": "dezz.status.widget.HomeAssistantSettingsActivity",
+    "text": "Применить и подключиться",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.HomeAssistantSettingsActivity",
     "text": "Состояние",
     "route": ""
   },
   {
     "activity": "dezz.status.widget.HomeAssistantSettingsActivity",
     "text": "Состояние:",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HomeAssistantSettingsActivity",
-    "text": "Сохранить и подключиться",
     "route": ""
   },
   {
@@ -1331,22 +1336,7 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Внутренний отступ карточки сверху",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Внутренний отступ карточки слева",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Внутренний отступ карточки снизу",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Внутренний отступ карточки справа",
+    "text": "Внутренние поля",
     "route": ""
   },
   {
@@ -1428,11 +1418,6 @@
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Высота окна",
     "route": "editNavigatorIntegration"
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Высота строки расстояния",
-    "route": ""
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
@@ -1566,7 +1551,7 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Интервал между строками",
+    "text": "Интервалы",
     "route": ""
   },
   {
@@ -1666,13 +1651,28 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Между строками",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Между элементами",
     "route": "editHorizontalGroup"
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "На время индикатора громкости — 2 секунды после последнего",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Навигатор 30.3",
     "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Название нового режима на белой плашке сверху HUD на 3 секунды.",
+    "route": "editGlobalOptions"
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
@@ -1811,16 +1811,6 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Отступ номера дороги по вертикали",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Отступ номера дороги по горизонтали",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Отступ перед линией пробок",
     "route": ""
   },
@@ -1831,22 +1821,12 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Отступы исходного знака",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Отступы текстового блока",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Оформление день / ночь",
     "route": "editNavigatorIntegration"
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Оформление знака полос",
+    "text": "Оформление знаков по полосам и таблички у поворота",
     "route": "editMapSurface"
   },
   {
@@ -1888,6 +1868,11 @@
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Плавность основной карты",
     "route": "editNavigatorIntegration"
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Поворот и полосы 90 % · живые светофоры 70 %",
+    "route": "editMapSurface"
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
@@ -1983,6 +1968,11 @@
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Положение содержимого по горизонтали",
     "route": "editHorizontalGroup"
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Поля одинаковы со всех сторон. Для плотной рамки",
+    "route": ""
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
@@ -2151,11 +2141,6 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Расстояние между знаком и текстом",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Режим «Только на маршруте» проверяет штатный признак MapKit",
     "route": "editHudRoadEvents"
   },
@@ -2262,6 +2247,11 @@
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Скругление плашки",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Скрывать при изменении громкости",
     "route": ""
   },
   {
@@ -2418,6 +2408,11 @@
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "У виджета нет собственной подложки. Размер фрейма меняет место",
     "route": "editElement"
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Уведомление о режиме вождения",
+    "route": "editGlobalOptions"
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
@@ -2741,6 +2736,11 @@
   },
   {
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
+    "text": "Выключите, чтобы убрать нижнюю цветную полосу Natro.",
+    "route": "editSelected"
+  },
+  {
+    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
     "text": "Выносные знаки дополнительных маршрутов",
     "route": "editMapPerformance"
   },
@@ -2813,6 +2813,11 @@
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
     "text": "Запустить",
     "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
+    "text": "Затемнение нижнего края карты (цветная полоса)",
+    "route": "editSelected"
   },
   {
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
@@ -3016,17 +3021,7 @@
   },
   {
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
-    "text": "Отступы исходного знака",
-    "route": "editSelected"
-  },
-  {
-    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
-    "text": "Отступы текста",
-    "route": "editSelected"
-  },
-  {
-    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
-    "text": "Оформление знака полос",
+    "text": "Оформление знаков по полосам и таблички у поворота",
     "route": "editMapPerformance"
   },
   {
@@ -3083,6 +3078,11 @@
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
     "text": "Полезные места",
     "route": "editMapPerformance"
+  },
+  {
+    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
+    "text": "Поля одинаковы со всех сторон. Для плотной рамки",
+    "route": "editSelected"
   },
   {
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
@@ -3581,6 +3581,11 @@
   },
   {
     "activity": "dezz.status.widget.LauncherSettingsActivity",
+    "text": "Автоматически открывать лаунчер пассажира при запуске Natro",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.LauncherSettingsActivity",
     "text": "Автоматически продолжать музыку после загрузки",
     "route": ""
   },
@@ -3707,6 +3712,11 @@
   {
     "activity": "dezz.status.widget.LauncherSettingsActivity",
     "text": "Сейчас Natro выбран как HOME.",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.LauncherSettingsActivity",
+    "text": "Срабатывает при следующем запуске приложения. После открытия другого",
     "route": ""
   },
   {
@@ -4011,12 +4021,22 @@
   },
   {
     "activity": "dezz.status.widget.MediaButtonsSettingsActivity",
+    "text": "Изменение штатного действия выполнится после «Применить»",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.MediaButtonsSettingsActivity",
     "text": "Камера 360 через broadcast",
     "route": ""
   },
   {
     "activity": "dezz.status.widget.MediaButtonsSettingsActivity",
     "text": "Кнопки",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.MediaButtonsSettingsActivity",
+    "text": "Назначения работают при включённых MEDIA и «Отключить действие по умолчанию».",
     "route": ""
   },
   {
@@ -4052,11 +4072,6 @@
   {
     "activity": "dezz.status.widget.MediaButtonsSettingsActivity",
     "text": "Пользовательские действия",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.MediaButtonsSettingsActivity",
-    "text": "Применение…",
     "route": ""
   },
   {
@@ -4286,17 +4301,27 @@
   },
   {
     "activity": "dezz.status.widget.MqttSettingsActivity",
+    "text": "Порт",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.MqttSettingsActivity",
     "text": "После сохранения виджет переподключится сам. Старое состояние",
     "route": ""
   },
   {
     "activity": "dezz.status.widget.MqttSettingsActivity",
-    "text": "Состояние:",
+    "text": "Применить и подключиться",
     "route": ""
   },
   {
     "activity": "dezz.status.widget.MqttSettingsActivity",
-    "text": "Сохранить и подключиться",
+    "text": "Проверка связи",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.MqttSettingsActivity",
+    "text": "Состояние:",
     "route": ""
   },
   {
@@ -4687,6 +4712,11 @@
   {
     "activity": "dezz.status.widget.PhoneConnectorSettingsActivity",
     "text": "Журнал подключения к телефону",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.PhoneConnectorSettingsActivity",
+    "text": "Журнал подключения очищен",
     "route": ""
   },
   {
@@ -5251,17 +5281,17 @@
   },
   {
     "activity": "dezz.status.widget.SprutHubSettingsActivity",
+    "text": "Применить и подключиться",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.SprutHubSettingsActivity",
     "text": "Сервис",
     "route": ""
   },
   {
     "activity": "dezz.status.widget.SprutHubSettingsActivity",
     "text": "Состояние:",
-    "route": ""
-  },
-  {
-    "activity": "dezz.status.widget.SprutHubSettingsActivity",
-    "text": "Сохранить и подключиться",
     "route": ""
   },
   {
@@ -5601,6 +5631,11 @@
   },
   {
     "activity": "dezz.status.widget.PassengerLauncherSettingsActivity",
+    "text": "Автоматически открывать лаунчер пассажира при запуске Natro",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.PassengerLauncherSettingsActivity",
     "text": "Автоматически продолжать музыку после загрузки",
     "route": ""
   },
@@ -5727,6 +5762,11 @@
   {
     "activity": "dezz.status.widget.PassengerLauncherSettingsActivity",
     "text": "Сейчас Natro выбран как HOME.",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.PassengerLauncherSettingsActivity",
+    "text": "Срабатывает при следующем запуске приложения. После открытия другого",
     "route": ""
   },
   {
@@ -6197,6 +6237,11 @@
   {
     "activity": "dezz.status.widget.PassengerAllAppsSettingsActivity",
     "text": "В меню",
+    "route": ""
+  },
+  {
+    "activity": "dezz.status.widget.PassengerAllAppsSettingsActivity",
+    "text": "Выберите приложения, затем нажмите кнопку внизу экрана.",
     "route": ""
   },
   {
