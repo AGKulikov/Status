@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "296a0c412076259d4e40212053f24d32662c2b704dece94b846bd1e64a66971b",
+  "ledger_sha256": "016589ab0d1ad7b7b271f7969c43d12b2ad863ece3f9f1e8ae3e65f1b1d23b41",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6072,9 +6072,19 @@
     {
       "key": "S422",
       "start": 9251,
-      "end": 9253,
+      "end": 9255,
       "level": 2,
       "title": "16.12.2026 · RENEW-001, тестовые файлы Lab 0.2.0 и Natro Test 1.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S423",
+      "start": 9256,
+      "end": 9258,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, установка и сверка профиля на KX11",
       "parents": [
         "S000"
       ]
