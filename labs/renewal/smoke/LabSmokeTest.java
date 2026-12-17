@@ -2,6 +2,7 @@ package ru.natro.renewallab;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.net.*;
 import android.os.Build;
 import android.os.Looper;
@@ -106,7 +107,7 @@ public class LabSmokeTest {
     @Test public void offlineControlsAndLifecycle() {
         assertEquals(1760, content.getWidth());
         assertEquals(720, content.getHeight());
-        for (String s : new String[]{"Renewal Lab","ТОЛЬКО ЧТЕНИЕ","Сеть Wi-Fi","Обнаружение",
+        for (String s : new String[]{"Renewal Lab","АВТОЧТЕНИЕ","Сеть Wi-Fi","Обнаружение",
                 "Доверие и туннель","Профили Natro","Подключите магнитолу","Проверяйте на стоянке"}) shown(s);
         tap("Проверить");
         tap("Создать пару");
@@ -412,14 +413,14 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Renewal Lab","0.2.0","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Renewal Lab","0.3.0","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
         tap("Журнал");
         main.idleFor(150,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Журнал текущего запуска");
-        TextView transcript=find(d.getWindow().getDecorView(),"0.2.0 • API 28");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.3.0 • API 28");
         assertNotNull(transcript);
         assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();
@@ -541,6 +542,139 @@ public class LabSmokeTest {
         noReportData(data);
         assertFalse(data.contains(inv.compare(MARK)));
         log.dismiss();
+    }
+    private AlertDialog compareMark(String mark) {
+        tap("Сверить метку");
+        AlertDialog d=dialog("Сверить метку Natro Test");
+        input(d.getWindow().getDecorView()).setText(mark);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+        return dialog("Сверка метки Natro Test");
+    }
+    @Test public void deniedLookupWrongBuildOrMarkNeverOfferImport() throws Exception {
+        Recorder r=auto();
+        ShadowActivity activity=Shadow.extract(c.get());
+        for(String lookup:new String[]{"DENIED","OK",LOOKUP.replace("1.1","1.2"),
+                LOOKUP.replace("\t2","\t3"),LOOKUP.replace("ABCDE12345","ABCDE12346"),LOOKUP}) {
+            finish(r,inventory(lookup));
+            AlertDialog result=compareMark(LOOKUP.equals(lookup)?"0000 0000 0000":MARK);
+            View picker=result.getButton(AlertDialog.BUTTON_NEUTRAL);
+            assertTrue(lookup,picker==null || !picker.isShown());
+            result.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            main.idle();
+            assertNull(activity.getNextStartedActivity());
+            if(!LOOKUP.equals(lookup)) tap("Проверить");
+        }
+    }
+    private void openPicker() {
+        AlertDialog result=compareMark(MARK);
+        TextView picker=result.getButton(AlertDialog.BUTTON_NEUTRAL);
+        assertTrue(picker.isShown() && picker.isEnabled());
+        assertEquals("Выбрать профиль",picker.getText().toString());
+        picker.performClick();
+        main.idle();
+        ShadowActivity activity=Shadow.extract(c.get());
+        Intent i=activity.getNextStartedActivity();
+        assertNotNull(i);
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT,i.getAction());
+        assertTrue(i.hasCategory(Intent.CATEGORY_OPENABLE));
+        assertTrue(i.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY,false));
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION,i.getFlags() &
+                (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
+    }
+    private void pickerResult(int result,Intent data) throws Exception {
+        c.get().onActivityResult((int)field(c.get(),"PICK_PROFILE"),result,data);
+        main.idle();
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+        while((boolean)field(c.get(),"importing") && System.nanoTime()<deadline) {
+            Thread.sleep(5);
+            main.idle();
+        }
+        assertFalse((boolean)field(c.get(),"importing"));
+        assertNull(field(c.get(),"fileAnchor"));
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+    }
+    private Intent document(byte... body) {
+        Uri uri=Uri.parse("content://synthetic/test.mobileprovision");
+        ShadowContentResolver resolver=Shadow.extract(c.get().getContentResolver());
+        resolver.registerInputStream(uri,new java.io.ByteArrayInputStream(body));
+        return new Intent().setData(uri);
+    }
+    @Test public void pickerCancellationReplayInvalidSchemeAndBadFileCannotSend() throws Exception {
+        Recorder r=auto();
+        finish(r,inventory(LOOKUP));
+        openPicker();
+        pickerResult(Lab.RESULT_CANCELED,null);
+        pickerResult(Lab.RESULT_OK,document((byte)0x30,(byte)0));
+        assertEquals(1,r.tasks.size());
+        openPicker();
+        pickerResult(Lab.RESULT_OK,new Intent().setData(Uri.parse("file:///test.mobileprovision")));
+        shown("Не удалось открыть файл");
+        openPicker();
+        pickerResult(Lab.RESULT_OK,document((byte)0x50,(byte)0x4B));
+        shown("Файл не принят");
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"review"));
+    }
+    @Test public void pickerResultOnReplacedWifiIsIgnored() throws Exception {
+        Recorder r=auto();
+        finish(r,inventory(LOOKUP));
+        openPicker();
+        routeNow(175,"172.20.10");
+        pickerResult(Lab.RESULT_OK,document((byte)0x30,(byte)0));
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"fresh"));
+        assertNull(field(c.get(),"review"));
+    }
+    // Simulate only the worker's positive preview result. transaction.py tests
+    // the real CMS and policy path, here no worker is allowed to contact iOS.
+    private AlertDialog preview(Recorder r) throws Exception {
+        finish(r,inventory(LOOKUP));
+        openPicker();
+        pickerResult(Lab.RESULT_OK,document((byte)0x30,(byte)0));
+        assertEquals(2,r.tasks.size());
+        Attempt check=r.tasks.get(1);
+        assertNotNull(check.trial);
+        assertFalse(check.applying);
+        java.lang.reflect.Field state=Trial.class.getDeclaredField("state");
+        state.setAccessible(true);
+        for(Object value:state.getType().getEnumConstants())
+            if("REVIEW".equals(value.toString())) state.set(check.trial,value);
+        java.lang.reflect.Field deadline=Trial.class.getDeclaredField("deadline");
+        deadline.setAccessible(true);
+        deadline.setLong(check.trial,Trial.tick()+120000L);
+        c.get().finish(check,54,"");
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+        AlertDialog d=dialog("Установить профиль Natro Test?");
+        assertTrue((d.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+        assertEquals("Установить один раз",d.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+        assertTrue(d.getButton(AlertDialog.BUTTON_POSITIVE).getFilterTouchesWhenObscured());
+        assertEquals(2,r.tasks.size());
+        return d;
+    }
+    @Test public void cancelPreviewDiscardsBytesAndInvalidatesOldButton() throws Exception {
+        Recorder r=auto();
+        AlertDialog d=preview(r);
+        d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        main.idle();
+        assertFalse(d.isShowing());
+        assertNull(field(c.get(),"review"));
+        assertNull(field(r.tasks.get(1).trial,"file"));
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertEquals(2,r.tasks.size());
+    }
+    @Test public void explicitConsentQueuesOnlyOneApplyForReviewedFile() throws Exception {
+        Recorder r=auto();
+        AlertDialog d=preview(r);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertEquals(3,r.tasks.size());
+        assertTrue(r.tasks.get(2).applying);
+        assertSame(r.tasks.get(1).trial,r.tasks.get(2).trial);
+        assertNull(field(c.get(),"review"));
     }
     @Test public void compareDiscardsStaleNetworkAndExitsWithScreen() throws Exception {
         Recorder r=auto();

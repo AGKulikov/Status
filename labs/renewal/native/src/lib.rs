@@ -1,4 +1,6 @@
-// Read-only diagnostic. CopyAll is independent of the optional Natro Test Lookup.
+// Default is read-only. A separate, explicitly approved operation may install
+// one Natro Test profile in the same validated session as CopyAll + Lookup.
+mod install;
 mod lookup;
 use idevice::{
     ReadWrite, RsdService,
@@ -35,6 +37,7 @@ struct Call<'a> {
     local: Ipv4Addr,
     peer: Ipv4Addr,
     lookup_pending: Cell<bool>,
+    trial: Cell<install::Stage>,
 }
 impl Call<'_> {
     fn event(&self, kind: i32, msg: &str) -> Result<()> {
@@ -75,19 +78,64 @@ impl Call<'_> {
         env.delete_local_ref(text).map_err(|_| 99)?;
         Ok(lookup::Targets::parse(&names))
     }
+    fn stopped(&self) -> bool {
+        self.env
+            .borrow_mut()
+            .call_method(&self.this, "stopped", "()Z", &[])
+            .and_then(|v| v.z())
+            .unwrap_or(true)
+    }
     async fn cancelled(&self) {
-        loop {
-            let stopped = self
-                .env
-                .borrow_mut()
-                .call_method(&self.this, "stopped", "()Z", &[])
-                .and_then(|v| v.z())
-                .unwrap_or(true);
-            if stopped {
-                return;
-            }
+        while !self.stopped() {
             sleep(Duration::from_millis(150)).await;
         }
+    }
+    fn approved_profile(&self, udid: &str) -> Result<Option<Vec<u8>>> {
+        let mut env = self.env.borrow_mut();
+        let device = env.new_string(udid).map_err(|_| 99)?;
+        let data = JByteArray::from(
+            env.call_method(
+                &self.this,
+                "approvedProfile",
+                "(Ljava/lang/String;)[B",
+                &[JValue::Object(&device)],
+            )
+            .and_then(|v| v.l())
+            .map_err(|_| 99)?,
+        );
+        env.delete_local_ref(device).map_err(|_| 99)?;
+        if data.is_null() {
+            return Ok(None);
+        }
+        let len = env.get_array_length(&data).map_err(|_| 99)? as usize;
+        if !(1..=install::MAX_PROFILE).contains(&len) {
+            return Err(50);
+        }
+        let mut profile = env.convert_byte_array(&data).map_err(|_| 99)?;
+        if env.set_byte_array_region(&data, 0, &vec![0; len]).is_err()
+            || env.delete_local_ref(data).is_err()
+        {
+            profile.fill(0);
+            return Err(99);
+        }
+        Ok(Some(profile))
+    }
+    fn deliver_profiles(&self, kind: i32, mut payload: Vec<Vec<u8>>) -> Result<()> {
+        let mut outcome = if payload.len() > 128
+            || payload.iter().any(|p| p.len() > install::MAX_PROFILE)
+            || payload.iter().map(Vec::len).sum::<usize>() > 8 * 1024 * 1024
+        {
+            Err(35)
+        } else {
+            Ok(())
+        };
+        for item in &mut payload {
+            if outcome.is_ok() {
+                outcome = self.deliver(kind, item);
+            }
+            item.fill(0);
+        }
+        outcome
     }
     async fn pair(&self) -> Result<()> {
         let host = PairableHostInfo::generate(NAME, "Mac17,7");
@@ -184,17 +232,7 @@ impl Call<'_> {
             .map_err(|_| 33)?;
         self.event(9, "")?;
         let payload = profiles.copy_all().await.map_err(|_| 34)?;
-        if payload.len() > 128
-            || payload.iter().any(|p| p.len() > 1024 * 1024)
-            || payload.iter().map(Vec::len).sum::<usize>() > 8 * 1024 * 1024
-        {
-            return Err(35);
-        }
-        for mut item in payload {
-            let r = self.deliver(2, &item);
-            item.fill(0);
-            r?;
-        }
+        self.deliver_profiles(2, payload)?;
         drop(profiles);
         let Some(targets) = self.lookup_targets()? else {
             return self.deliver(3, lookup::BAD.as_bytes());
@@ -203,7 +241,26 @@ impl Call<'_> {
         self.lookup_pending.set(true);
         let response = lookup::run(targets, &mut link, &mut services).await;
         self.lookup_pending.set(false);
-        self.deliver(3, response.as_bytes())
+        self.deliver(3, response.as_bytes())?;
+        let Some(profile) = install::approved(&response, &services, |udid| {
+            if self.stopped() {
+                return Err(98);
+            }
+            self.approved_profile(udid)
+        })?
+        else {
+            return Ok(());
+        };
+        let payload = Box::pin(install::run(
+            profile,
+            &mut link,
+            &mut services,
+            &self.trial,
+            || self.stopped(),
+            |kind| self.event(kind, ""),
+        ))
+        .await?;
+        self.deliver_profiles(4, payload).map_err(|_| 53)
     }
 }
 
@@ -245,6 +302,7 @@ pub extern "system" fn Java_ru_natro_renewallab_Bridge_run<'a>(
             local,
             peer,
             lookup_pending: Cell::new(false),
+            trial: Cell::new(install::Stage::Read),
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -264,12 +322,12 @@ pub extern "system" fn Java_ru_natro_renewallab_Bridge_run<'a>(
         let answer = runtime.block_on(async {
             tokio::select! {
                 biased;
-                _ = context.cancelled() => Err(98),
+                _ = context.cancelled() => Err(context.trial.get().interrupted(98)),
                 outcome = timeout(limit, Box::pin(operation)) => match outcome {
                     Ok(result) => result,
                     // A slow CopyAll can leave less than six seconds in the total budget.
                     Err(_) if context.lookup_pending.get() => context.deliver(3, lookup::TIMEOUT.as_bytes()),
-                    Err(_) => Err(97),
+                    Err(_) => Err(context.trial.get().interrupted(97)),
                 },
             }
         });

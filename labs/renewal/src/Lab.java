@@ -18,9 +18,9 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Visible-only lab. No receiver on boot and no background sign-in, sync or writes to iOS profiles. */
+/** Automatic sessions only read. One foreground confirmation permits one Natro Test profile. */
 public final class Lab extends Activity implements Attempt.Ui {
-    private static final String VERSION="0.2.0";
+    private static final String VERSION="0.3.0";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -46,6 +46,12 @@ public final class Lab extends Activity implements Attempt.Ui {
     private AlertDialog pending;
     private float scale;
     private boolean visible;
+    private static final int PICK_PROFILE=741;
+    private String fileAnchor, fileRoute;
+    private int fileGeneration;
+    private boolean importing;
+    private Trial review;
+    private TextView scope;
     private Attempt running;
     private int stage;
     private TextView state,summary,message,pair,run,mode,compare;
@@ -63,7 +69,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         scale=Math.max(.35f,Math.min(dm.widthPixels/1640f,dm.heightPixels/690f));
         makeUi();
         idle();
-        log("Новый экран • только чтение");
+        log("Новый экран • автопроверка без записи");
     }
     private int px(int v) { return Math.round(v*scale); }
     private GradientDrawable round(int color,int radius) {
@@ -109,7 +115,8 @@ public final class Lab extends Activity implements Attempt.Ui {
         icon.setImageResource(getResources().getIdentifier("renewal","drawable",getPackageName()));
         add(head,icon,62,62,0,0);
         add(head,text("Natro  /  Renewal Lab",36,LIGHT,true),0,-1,17,1);
-        add(head,text(VERSION+"    •    ТОЛЬКО ЧТЕНИЕ",21,MINT,true),-2,-1,10,0);
+        scope=text(VERSION+"  •  АВТОЧТЕНИЕ",21,MINT,true);
+        add(head,scope,-2,-1,10,0);
         mode=button("Режим модема",SUB,v -> networkDialog());
         add(head,mode,245,62,36,0);
         add(head,button("Журнал",SUB,v -> logDialog()),156,62,14,0);
@@ -153,7 +160,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         add(result,actions,-1,74,12,0);
         add(body,result,0,-1,22,1);
         add(screen,body,-1,0,14,1);
-        add(screen,text("Проверяйте на стоянке.  Автопроверка работает, пока открыт этот экран.  Сроки приложений не меняются.",22,DIM,false),-1,34,7,0);
+        add(screen,text("Проверяйте на стоянке. Автопроверка только читает. Установка профиля требует подтверждения.",22,DIM,false),-1,34,7,0);
         setContentView(screen);
     }
     private void status(String badge,String title,String body,int color) {
@@ -164,13 +171,18 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     private void buttons() {
         boolean active=running!=null;
+        boolean writing=active && running.applying;
+        scope.setText(VERSION+(writing?"  •  УСТАНОВКА":"  •  АВТОЧТЕНИЕ"));
+        scope.setTextColor(writing?AMBER:MINT);
+        run.setEnabled(!importing && !writing);
+        run.setAlpha(run.isEnabled()?1f:.55f);
         compare.setVisibility(!active && fresh!=null ? View.VISIBLE : View.GONE);
         pair.setText(vault.exists()?"Забыть пару":"Создать пару");
-        run.setText(active?"Остановить":"Проверить");
+        run.setText(writing?"Установка…":active?"Остановить":"Проверить");
         // Pairing can supersede the first automatic discovery.
-        boolean allow=!active || (stage==1 && !vault.exists() && !enrolling);
+        boolean allow=!importing && (!active || (stage==1 && !vault.exists() && !enrolling && running.trial==null));
         pair.setEnabled(allow); pair.setAlpha(allow?1f:.48f);
-        mode.setEnabled(!active || !enrolling);
+        mode.setEnabled(!importing && (!active || (!enrolling && running.trial==null)));
         mode.setText(target.isEmpty()?"Режим модема":"Общая сеть");
     }
     private boolean enrolling;
@@ -262,6 +274,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         boolean changed=!wifiKey.equals(key);
         if (changed) {
             boolean replaced=route!=null && next!=null;
+            dropFile();
             dismissPending();
             cancel("Сеть сменилась", true);
             previous=null;
@@ -285,7 +298,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         public void run() {
             if (!visible) return;
             refreshRoute();
-            if (pending==null && running==null && sessions.due(SystemClock.elapsedRealtime()))
+            if (!importing && fileAnchor==null && pending==null && running==null && sessions.due(SystemClock.elapsedRealtime()))
                 begin(false,"авто");
             handler.postDelayed(this,1000);
         }
@@ -304,8 +317,15 @@ public final class Lab extends Activity implements Attempt.Ui {
             log(route==null?"Нет маршрута Wi-Fi":"Маршрут при возврате прежний");
         handler.postDelayed(watch,1000);
     }
+    @Override protected void onPause() {
+        if (review!=null) { dismissPending(); dropReview(); }
+        if (running!=null && running.trial!=null) cancel("Экран неактивен",false);
+        super.onPause();
+    }
     @Override protected void onStop() {
         visible=false; handler.removeCallbacks(watch);
+        if(importing) dropFile();
+        dropReview();
         pausedAt=SystemClock.elapsedRealtime();
         log("Экран скрыт • наблюдение приостановлено");
         if (journal!=null) journal.dismiss();
@@ -326,18 +346,31 @@ public final class Lab extends Activity implements Attempt.Ui {
         if (running==null) return;
         if (interrupted) sessions.interrupted();
         else sessions.handled(SystemClock.elapsedRealtime());
-        running.stop(); release(); log(reason);
+        boolean uncertain=running.applying;
+        running.stop(); release();
+        if(uncertain) log("Попытка установки прервана • итог неизвестен • только чтение при возврате");
+        log(reason);
         status("ОСТАНОВЛЕНО",reason,"При необходимости повторите проверку.",AMBER);
         row(stage,"Прервано",AMBER);
     }
-    private void begin(boolean enroll,String reason) {
-        if (!visible || running!=null || refreshRoute()) return;
-        if (route==null) { idle(); return; }
+    private void begin(boolean enroll,String reason) { begin(enroll,reason,null,false); }
+    private void begin(boolean enroll,String reason,Trial trial,boolean applying) {
+        if (!visible || importing || running!=null || refreshRoute() || route==null) {
+            if(trial!=null) trial.close();
+            if (visible && route==null) idle();
+            return;
+        }
         if (pending!=null && fresh!=null) dismissPending();
         fresh=null;
         if (enroll) previous=null;
         resetRows(); enrolling=enroll; stage=1;
         running=new Attempt(wifi,route,vault,this,enroll);
+        if(trial!=null) {
+            running.trial=trial;
+            running.network=cm;
+            running.initialKey=wifiKey;
+            running.applying=applying;
+        }
         log((enroll?"Сопряжение":"Проверка")+" • "+reason+" • "+(target.isEmpty()?"шлюз":"общая сеть")+" • №"+(++attemptNumber));
         buttons();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -345,6 +378,10 @@ public final class Lab extends Activity implements Attempt.Ui {
             flag(true);
             status("СОПРЯЖЕНИЕ","Выберите Natro Lab",
                 "На разблокированном iPhone откройте Настройки → Конфиденциальность и безопасность → Режим разработчика. Выберите Natro Lab. Здесь появится код.",BLUE);
+        } else if(trial!=null) {
+            status(applying?"ОДНА УСТАНОВКА":"БЕЗ ЗАПИСИ",applying?"Установка профиля":"Проверка файла",
+                    applying?"Снова проверяю пару, установку и подпись. Оставьте Lab открытым.":
+                    "Сверяю файл с профилем на iPhone. До подтверждения запись не выполняется.",BLUE);
         } else status("ДИАГНОСТИКА","Проверяю соединение",
                 vault.exists()?"Сверю метку пары и запрошу список профилей iPhone.":"Ищу службу iPhone. Для чтения профилей сначала создайте пару с Natro Lab.",BLUE);
         worker.execute(running);
@@ -381,6 +418,10 @@ public final class Lab extends Activity implements Attempt.Ui {
             long now=SystemClock.elapsedRealtime();
             String time=String.format(Locale.ROOT,"%.1f",(now-owner.since)/1000d).replace('.',',');
             sessions.handled(now);
+            if(owner.trial!=null) {
+                finishTrial(owner,result,time);
+                return;
+            }
             Inventory inventory=owner.inventory;
             String delta=result==0 && previous!=null && inventory!=null?inventory.delta(previous):"";
             previous=result==0?inventory:null;
@@ -423,7 +464,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         sessions.suppressCurrent();
         AlertDialog dialog=dialog(forget?"Забыть пару Natro Lab?":"Создать пару с iPhone?")
             .setMessage(forget?"Магнитола удалит только свою запись Natro Lab. Доверие на iPhone этим действием не отзывается. Связь Helper и SideStore не меняется.":
-                "Подтверждение на iPhone даст магнитоле права доверенного компьютера разработчика. Используйте только свою магнитолу и свою сеть. Запись пары будет зашифрована на магнитоле. Эта версия запрашивает профили только для чтения.")
+                "Подтверждение на iPhone даст магнитоле права доверенного компьютера разработчика. Используйте только свою магнитолу и свою сеть. Запись пары будет зашифрована на магнитоле. Проверки автоматические. Один профиль Natro Test можно установить вручную.")
             .setNegativeButton("Отмена",null)
             .setPositiveButton(forget?"Забыть":"Начать",(d,w) -> {
                 if (!currentDialog(d,offered)) return;
@@ -513,8 +554,14 @@ public final class Lab extends Activity implements Attempt.Ui {
             }
             String answer=source.compare(tag.replace(" ","").replace("-",""));
             input.getText().clear();
-            AlertDialog result=dialog("Сверка метки Natro Test").setMessage(answer)
-                .setPositiveButton("Закрыть",null).create();
+            Profiles.Entry ref=source.reference(tag.replace(" ","").replace("-",""));
+            AlertDialog.Builder builder=dialog("Сверка метки Natro Test").setMessage(answer)
+                .setPositiveButton("Закрыть",null);
+            if(ref!=null) builder.setNeutralButton("Выбрать профиль",(window,which) -> {
+                if(currentDialog(window,offered) && fresh==source && running==null)
+                    chooseFile(ref.digest,offered);
+            });
+            AlertDialog result=builder.create();
             result.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             present(result);
         });
@@ -524,6 +571,127 @@ public final class Lab extends Activity implements Attempt.Ui {
             return true;
         });
     }
+    private void dropReview() {
+        if (review!=null) { review.close(); review=null; }
+    }
+    private void dropFile() {
+        fileGeneration++;
+        fileAnchor=null; fileRoute=null; importing=false;
+        dropReview();
+    }
+    private void chooseFile(String digest,String key) {
+        dropFile();
+        fileAnchor=digest; fileRoute=key;
+        sessions.suppressCurrent();
+        // No broad storage access, grants are temporary, no external intents can authorize a write.
+        for (String action:new String[]{Intent.ACTION_OPEN_DOCUMENT,Intent.ACTION_GET_CONTENT}) {
+            Intent i=new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_LOCAL_ONLY,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try { startActivityForResult(i,PICK_PROFILE); return; }
+            catch(ActivityNotFoundException | SecurityException ignored) { }
+        }
+        dropFile();
+        status("ИМПОРТ","Нет выбора файлов","Система не нашла файловый менеджер. Ничего не отправлено.",AMBER);
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(request!=PICK_PROFILE || fileAnchor==null) return;
+        String anchor=fileAnchor, key=fileRoute;
+        fileAnchor=fileRoute=null;
+        android.net.Uri uri=result==RESULT_OK && data!=null ? data.getData() : null;
+        if(uri==null) return;
+        if(!"content".equals(uri.getScheme()) || data.getClipData()!=null && data.getClipData().getItemCount()>1) {
+            status("ИМПОРТ","Не удалось открыть файл","Выберите один локальный файл .mobileprovision.",AMBER);
+            return;
+        }
+        // Activity results may arrive before onResume. Never resume an old confirmation.
+        int generation=++fileGeneration;
+        handler.post(() -> {
+            if(!visible || refreshRoute() || generation!=fileGeneration || running!=null ||
+                    route==null || !routeKey().equals(key)) return;
+            importing=true; fresh=null; buttons();
+            status("БЕЗ ЗАПИСИ","Чтение файла","Проверяю выбранный файл .mobileprovision.",BLUE);
+            Thread reader=new Thread(() -> {
+                byte[] raw=null;
+                Trial chosen=null;
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)) {
+                    raw=Trial.load(in);
+                    chosen=new Trial(anchor,raw);
+                } catch(Exception invalid) {
+                    if(chosen!=null) chosen.close();
+                    chosen=null;
+                } finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
+                final Trial file=chosen;
+                handler.post(() -> {
+                    if(!visible || refreshRoute() || generation!=fileGeneration || !routeKey().equals(key)) {
+                        if(file!=null) file.close();
+                        return;
+                    }
+                    importing=false; buttons();
+                    if(file==null) status("БЕЗ ЗАПИСИ","Файл не принят",
+                            "Выберите исходный .mobileprovision до 1 МиБ. Для новой попытки нажмите «Проверить».",AMBER);
+                    else begin(false,"сверка файла",file,false);
+                });
+            },"ProfileReader");
+            reader.setDaemon(true);
+            reader.start();
+            handler.postDelayed(() -> {
+                if(!importing || generation!=fileGeneration) return;
+                dropFile(); buttons();
+                status("БЕЗ ЗАПИСИ","Чтение прервано","Файловый менеджер не ответил. Нажмите «Проверить».",AMBER);
+            },15000);
+        });
+    }
+    private void finishTrial(Attempt owner,int code,String time) {
+        Trial item=owner.trial;
+        previous=fresh=null;
+        release();
+        String phase=owner.applying?"Установка":"Проверка файла";
+        log(phase+" • итог "+code+" • "+time+" с • №"+attemptNumber);
+        if(code==54 && !owner.applying && item.preview()) {
+            final String key=routeKey();
+            review=item;
+            row(3,"Проверки пройдены • жду решения",MINT);
+            status("БЕЗ ЗАПИСИ","Профиль подходит",item.summary()+"\nДля повторной проверки нажмите «Проверить».",MINT);
+            AlertDialog d=dialog("Установить профиль Natro Test?")
+                .setMessage(item.summary()+"\n\nРазрешить одну отправку на сопряжённый iPhone? Lab повторно сверит данные. IPA и рабочий Natro останутся без изменений.")
+                .setNegativeButton("Отмена",null)
+                .setPositiveButton("Установить один раз",(view,w) -> {
+                    if(!currentDialog(view,key) || review!=item || running!=null) return;
+                    review=null;
+                    if(!item.authorize(Trial.tick())) {
+                        status("БЕЗ ЗАПИСИ","Время вышло","Повторите проверку и выберите файл заново.",AMBER);
+                        return;
+                    }
+                    begin(false,"установка подтверждена",item,true);
+                }).create();
+            d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            present(d);
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+            d.setOnDismissListener(x -> {
+                if(pending==d) pending=null;
+                if(review==item) { dropReview(); log("Профиль не отправлен"); }
+            });
+            handler.postDelayed(() -> { if(review==item) { d.dismiss(); dropReview(); } },120000);
+            return;
+        }
+        if(code==56 && owner.applying && item.verified()) {
+            row(3,"Новый профиль найден на iPhone",MINT);
+            status("ПОВТОРНОЕ ЧТЕНИЕ","Профиль установлен",
+                item.summary()+"\nСовпал полный хеш. Запуск после старого срока ещё не проверен.",MINT);
+            log("Установка принята • новый профиль подтверждён чтением");
+        } else {
+            if(item.acknowledged()) code=53;
+            else if(item.submitted() && code!=51) code=52;
+            String why=code==55?item.error():Bridge.error(code);
+            row(3,"Проверка не завершена • код "+code,AMBER);
+            status("NATRO TEST  /  КОД "+code,code==53?"Запись не подтверждена":
+                   code==52?"Результат неизвестен":code==51?"Установка отклонена":"Профиль не отправлен",why,AMBER);
+            log(code==55?"Файл не прошёл проверку":why);
+        }
+        item.close();
+    }
+
     private String journalSnapshot() {
         StringBuilder data=new StringBuilder("Natro Renewal Lab "+VERSION+" • API "+Build.VERSION.SDK_INT
             +" • текущий экран Э"+screenId+"\n");

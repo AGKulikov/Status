@@ -10,6 +10,7 @@ import java.util.List;
 final class Bridge {
     interface Observer {
         boolean stopped();
+        default boolean routeValid() { return false; }
         void phase(int stage, String safeText);
         void pin(String pin);
     }
@@ -22,6 +23,12 @@ final class Bridge {
     private final List<byte[]> profiles = new ArrayList<>();
     private Profiles.Report parsed;
     private String lookup;
+    private Trial trial;
+    private final List<byte[]> after = new ArrayList<>();
+    Bridge(Inet4Address local, Inet4Address peer, Observer ui, Trial trial) {
+        this(local,peer,ui);
+        this.trial=trial;
+    }
     Bridge(Inet4Address local, Inet4Address peer, Observer ui) {
         this.local = local;
         this.peer = peer;
@@ -30,12 +37,13 @@ final class Bridge {
     private native int run(int local, int peer, int port, String id, String tag, byte[] record);
     private boolean stopped() {
         if (ad != null && ad.isClosed()) aborted = true;
-        return aborted || ui.stopped();
+        return aborted || ui.stopped() || (trial!=null && trial.submitted() && !ui.routeValid());
     }
     private void receive(int kind, byte[] bytes) {
         if (stopped()) { Arrays.fill(bytes, (byte)0); return; }
         if (kind == 1) record = bytes;
         else if (kind == 2 && parsed == null && profiles.size()<128) profiles.add(bytes);
+        else if (kind==4 && trial!=null && trial.acknowledged() && after.size()<128) after.add(bytes);
         else if (kind == 3) {
             try {
                 lookup = lookup==null && parsed!=null && bytes.length<=4096 ?
@@ -47,6 +55,18 @@ final class Bridge {
     private String lookupTargets() {
         if (stopped()) return "";
         return Inventory.targets(report());
+    }
+    private byte[] approvedProfile(String device) {
+        if (trial==null || stopped() || parsed==null || lookup==null) return null;
+        try {
+            byte[] bytes=trial.decide(inventory(),profiles,device,System.currentTimeMillis(),Trial.tick());
+            if (bytes!=null && stopped()) { Arrays.fill(bytes,(byte)0); return null; }
+            return bytes;
+        } finally { wipe(profiles); }
+    }
+    private static void wipe(List<byte[]> items) {
+        for (byte[] bytes : items) Arrays.fill(bytes,(byte)0);
+        items.clear();
     }
     private void event(int kind, String data) {
         if (stopped()) return;
@@ -74,6 +94,12 @@ final class Bridge {
             case 8: ui.phase(3, "Службы iPhone доступны • запрос доступа"); break;
             case 9: ui.phase(3, "Читаю профили • CopyAll"); break;
             case 10: ui.phase(3,"Проверяю установку Natro Test • Lookup"); break;
+            case 11:
+                if (trial==null || !trial.sending()) { aborted=true; break; }
+                ui.phase(3,"Отправляю один профиль Natro Test"); break;
+            case 12:
+                if (trial==null || !trial.accepted()) { aborted=true; break; }
+                ui.phase(3,"iPhone принял профиль • повторное чтение"); break;
             default: aborted = true;
         }
     }
@@ -81,6 +107,11 @@ final class Bridge {
     int execute(int port, String id, String tag, byte[] bytes) {
         try {
             int code = run(ip(local), ip(peer), port, id, tag, bytes);
+            if(trial!=null && code==0 && !aborted && !stopped()) {
+                if(trial.acknowledged()) return trial.checkReadback(Profiles.inspect(after)) ? 56 : 53;
+                if(trial.submitted()) return 52;
+                return trial.preview() ? 54 : 55;
+            }
             return aborted ? 14 : code;
         } finally {
             if (ad != null) ad.close();
@@ -94,8 +125,7 @@ final class Bridge {
     Profiles.Report report() {
         if (parsed==null) {
             parsed=Profiles.inspect(profiles);
-            for (byte[] item:profiles) Arrays.fill(item,(byte)0);
-            profiles.clear();
+            if(trial==null) wipe(profiles);
         }
         return parsed;
     }
@@ -104,8 +134,7 @@ final class Bridge {
         lookup=null;
         parsed=null;
         if (record != null) Arrays.fill(record, (byte)0);
-        for (byte[] bytes : profiles) Arrays.fill(bytes, (byte)0);
-        profiles.clear();
+        wipe(after); wipe(profiles);
     }
     static String error(int code) {
         switch (code) {
@@ -128,6 +157,10 @@ final class Bridge {
             case 33: return "Служба профилей недоступна";
             case 34: return "iPhone не вернул профили";
             case 35: return "Слишком большой ответ iPhone";
+            case 50: return "Служба установки недоступна. Отправки не было.";
+            case 51: return "iPhone отклонил установку профиля. Не меняйте сертификаты.";
+            case 52: return "Ответ на установку неизвестен. Нажмите «Проверить» для чтения.";
+            case 53: return "iPhone принял профиль, но повторное чтение не подтвердило его. Нажмите «Проверить».";
             case 90: return "Нужны разные частные адреса IPv4";
             case 97: return "Время ожидания истекло";
             case 98: return "Проверка остановлена";

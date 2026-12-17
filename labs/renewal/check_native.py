@@ -29,12 +29,12 @@ def check_library(library, dex):
     methods = data.split("Class descriptor  : 'Lru/natro/renewallab/Bridge;'")[1].split("Class descriptor")[0]
     for method, descriptor in {
             "run":"(IIILjava/lang/String;Ljava/lang/String;[B)I",
-            "lookupTargets":"()Ljava/lang/String;", "stopped":"()Z", "receive":"(I[B)V", "event":"(ILjava/lang/String;)V"}.items():
+            "approvedProfile":"(Ljava/lang/String;)[B", "lookupTargets":"()Ljava/lang/String;", "stopped":"()Z", "receive":"(I[B)V", "event":"(ILjava/lang/String;)V"}.items():
         pattern = r"name\s*:\s*'%s'\s*type\s*:\s*'%s'" % (method,re.escape(descriptor))
         if method=="run":
             pattern += r"\s*access[^\n]*NATIVE"
         assert re.search(pattern, methods), method
-    print("JNI: native entry point and 4 callback descriptors checked")
+    print("JNI: native entry point and 5 callback descriptors checked")
 
 if __name__ == "__main__":
     check_library(Path(sys.argv[1]), Path(sys.argv[2]))

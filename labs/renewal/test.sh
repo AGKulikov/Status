@@ -7,7 +7,7 @@ cargo test --manifest-path native/Cargo.toml --locked
 cargo build --manifest-path native/Cargo.toml --locked
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$out" src/{Bridge,Bonjour,HostAd,Profiles,Inventory,Session}.java test/*.java
-for suite in Bonjour HostAd Profiles Inventory Session Bridge; do
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$out" src/{Bridge,Bonjour,HostAd,Profiles,Inventory,Session,Trial,ProfilePolicy,ProfileSignature}.java test/*.java
+for suite in Bonjour HostAd Profiles Inventory Session ProfilePolicy Trial Bridge; do
   java -Xss8m -Xcheck:jni -Djava.library.path="$CARGO_TARGET_DIR/debug" -cp "$out" "ru.natro.renewallab.${suite}Test"
 done

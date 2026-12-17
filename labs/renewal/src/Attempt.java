@@ -18,12 +18,25 @@ final class Attempt implements Runnable, Bridge.Observer {
     private final Ui ui;
     private final boolean enroll;
     private volatile boolean cancelled;
+    Trial trial;
+    boolean applying;
+    android.net.ConnectivityManager network;
+    @Override public boolean routeValid() {
+        if(network==null) return false;
+        WifiRoute current=WifiRoute.find(network);
+        return current!=null && current.net.equals(route.net) && current.local.equals(route.local)
+                && current.bits==route.bits && current.key().equals(initialKey);
+    }
+    String initialKey;
     volatile Inventory inventory;
     final long since = SystemClock.elapsedRealtime();
     Attempt(WifiManager wifi, WifiRoute route, Vault vault, Ui ui, boolean enroll) {
         this.wifi=wifi; this.route=route; this.vault=vault; this.ui=ui; this.enroll=enroll;
     }
-    void stop() { cancelled=true; }
+    void stop() {
+        cancelled=true;
+        if (trial!=null) trial.close();
+    }
     @Override public boolean stopped() { return cancelled; }
     @Override public void phase(int stage,String text) { if (!cancelled) ui.show(this,stage,text); }
     @Override public void pin(String pin) { if (!cancelled) ui.code(this,pin); }
@@ -80,11 +93,17 @@ final class Attempt implements Runnable, Bridge.Observer {
             byte[] bytes;
             try { bytes=vault.read(); }
             catch (Exception e) { end(46,"Не удалось открыть запись пары"); return; }
-            Bridge bridge=new Bridge(route.local,route.peer,this);
+            Bridge bridge=new Bridge(route.local,route.peer,this,trial);
             try {
+                if(trial!=null && !routeValid()) { end(98,Bridge.error(98)); return; }
                 int result=bridge.execute(port,dns.remoteIdentifier(),dns.remoteAuthTag(),bytes);
-                if (result!=0) { end(result,Bridge.error(result)); return; }
+                if (result!=0) {
+                    if (trial!=null && result==55) end(result,trial.error());
+                    else end(result,Bridge.error(result));
+                    return;
+                }
                 if (!stopped()) {
+                    if(trial!=null) { end(55,trial.error()); return; }
                     inventory=bridge.inventory();
                     phase(3,inventory.logLine());
                     end(inventory.result(),inventory.display());

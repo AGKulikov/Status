@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "2763d6c20db90f2400d100892f3a43c181962dfa8aee4deb90453ccceb1e8a09",
+  "ledger_sha256": "f75f9c856b2616b660c45da6327ec6f32391580c34108af924a5c379da011b73",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6092,9 +6092,19 @@
     {
       "key": "S424",
       "start": 9260,
-      "end": 9262,
+      "end": 9263,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, проверка алгоритма SideStore",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S425",
+      "start": 9264,
+      "end": 9266,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, испытание записи на отдельном пакете",
       "parents": [
         "S000"
       ]

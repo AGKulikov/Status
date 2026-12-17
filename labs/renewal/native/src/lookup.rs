@@ -21,7 +21,7 @@ pub(super) const BAD: &str = "BAD";
 pub(super) const TIMEOUT: &str = "TIMEOUT";
 type Reply<T> = Result<T, &'static str>;
 
-fn valid_code(text: &str) -> bool {
+pub(super) fn valid_code(text: &str) -> bool {
     text.len() == 10
         && text
             .bytes()
@@ -138,7 +138,7 @@ impl Targets {
     }
 }
 
-fn has_error(dict: &Dictionary) -> bool {
+pub(super) fn has_error(dict: &Dictionary) -> bool {
     [
         "Error",
         "ErrorDescription",
@@ -172,7 +172,7 @@ fn version<'a>(app: &'a Dictionary, key: &str) -> Reply<&'a str> {
 
 // Reject duplicate keys (otherwise last-value-wins), deep nesting and oversize
 // decoded binary plists before trusting any dictionary.
-fn decode(bytes: &[u8]) -> Reply<Value> {
+pub(super) fn decode(bytes: &[u8]) -> Reply<Value> {
     if !bytes.starts_with(b"bplist00") {
         let xml = bytes.trim_ascii();
         if !xml.starts_with(b"<") || !xml.ends_with(b"</plist>") {

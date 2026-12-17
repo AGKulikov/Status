@@ -1,5 +1,6 @@
 """Optional JVM smoke check. Run with Python 3.9+, curl and a JDK 17 or 21."""
 from concurrent.futures import ThreadPoolExecutor
+from transaction import fixtures, TEAM, DEVICE, OTHER
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -49,6 +50,7 @@ def main():
         root = Path(tmp)
         classes = root / "classes"
         classes.mkdir()
+        now = fixtures(root)
         jars = []
         for dep in deps:
             if dep.suffix == ".aar":
@@ -61,11 +63,12 @@ def main():
         cp = os.pathsep.join(jars)
         run(["javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options",
              "-proc:none", "-cp", cp, "-d", str(classes), *sorted((HERE.parent / "src").glob("*.java")),
-             HERE / "LabSmokeTest.java"], cwd=tmp, check=True)
+             HERE / "LabSmokeTest.java", HERE / "TransactionTest.java", HERE / "AndroidProfilesTest.java"], cwd=tmp, check=True)
         run(["java", "-Drobolectric.offline=true", "-Drobolectric.usePreinstrumentedJars=false",
              "-Drobolectric.dependency.dir=" + str(CACHE), "-Djava.io.tmpdir=" + tmp,
+             "-Dlab.now="+now, "-Dlab.team="+TEAM, "-Dlab.device="+DEVICE, "-Dlab.other="+OTHER,
              "-cp", str(classes) + os.pathsep + cp, "org.junit.runner.JUnitCore",
-             "ru.natro.renewallab.LabSmokeTest"], cwd=tmp, check=True, timeout=120)
+             "ru.natro.renewallab.LabSmokeTest", "ru.natro.renewallab.AndroidProfilesTest"], cwd=tmp, check=True, timeout=120)
 
 
 if __name__ == "__main__":

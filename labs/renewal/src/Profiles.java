@@ -104,7 +104,7 @@ final class Profiles {
                 && TEAM.matcher(bundle.substring(TEST.length() + 1)).matches());
     }
 
-    private static String digest(byte[] raw) throws java.security.NoSuchAlgorithmException {
+    static String digest(byte[] raw) throws java.security.NoSuchAlgorithmException {
         byte[] sum = java.security.MessageDigest.getInstance("SHA-256").digest(raw);
         String hex = "0123456789ABCDEF";
         StringBuilder out = new StringBuilder(64);

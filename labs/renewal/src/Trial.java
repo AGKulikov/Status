@@ -1,0 +1,144 @@
+package ru.natro.renewallab;
+
+import java.io.InputStream;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Memory-only one-shot transaction. A preview can never return bytes.
+ * A second connection requires fresh evidence and explicit user consent.
+ */
+final class Trial {
+    static long tick() { return System.nanoTime()/1000000L; }
+    static final int MAX=1024*1024;
+    private enum State { DRAFT, REVIEW, ARMED, HANDED_OFF, SENDING, ACK, FOUND, CLOSED }
+    private State state=State.DRAFT;
+    private final String anchor;
+    private byte[] file;
+    private Profiles.Entry candidate;
+    private String prior, reviewedDevice;
+    private long deadline;
+    private String reason="Не подтверждена единственная установка Natro Test 1.1 (2).";
+    private boolean sent, accepted;
+
+    Trial(String anchor,byte[] file) {
+        if (anchor==null || !anchor.matches("[A-F0-9]{64}") || file==null || file.length==0
+                || file.length>MAX) throw new IllegalArgumentException();
+        this.anchor=anchor;
+        this.file=file.clone();
+    }
+
+    static byte[] load(InputStream stream) throws IOException {
+        if (stream==null) throw new IOException();
+        byte[] bytes = new byte[MAX+1];
+        try {
+            int used=0;
+            while(used<bytes.length) {
+                int n=stream.read(bytes,used,bytes.length-used);
+                if(n<0) break;
+                if(n==0) throw new IOException();
+                used+=n;
+            }
+            if(used<2 || used>MAX || bytes[0]!=0x30) throw new IOException();
+            return Arrays.copyOf(bytes,used);
+        } finally { Arrays.fill(bytes,(byte)0); }
+    }
+
+    private void erase() {
+        if (file!=null) Arrays.fill(file,(byte)0);
+        file=null;
+    }
+    synchronized void close() { erase(); reviewedDevice=null; state=State.CLOSED; }
+    private byte[] reject(String cause) { reason=cause; close(); return null; }
+    synchronized boolean preview() { return state==State.REVIEW; }
+    synchronized boolean submitted() { return sent; }
+    synchronized boolean acknowledged() { return accepted; }
+    synchronized boolean verified() { return state==State.FOUND; }
+    synchronized String error() { return reason; }
+    synchronized String summary() {
+        return candidate==null ? "" : "Встроенный профиль до "+prior+"\nНовый профиль до "+Inventory.date(candidate);
+    }
+    synchronized boolean authorize(long tick) {
+        if (state!=State.REVIEW || tick>deadline) { close(); return false; }
+        state=State.ARMED;
+        deadline=tick+45000;
+        return true;
+    }
+
+    // Called on the I/O worker after CopyAll + exact, nonempty Lookup.
+    synchronized byte[] decide(Inventory inv,List<byte[]> raw,String device,long now,long tick) {
+        if (state!=State.DRAFT && state!=State.ARMED) return null;
+        if(state==State.ARMED && tick>deadline) return reject("Подтверждение устарело.");
+        if(device==null || "INVALID".equals(device)) return reject("Не удалось подтвердить устройство.");
+        if (state==State.ARMED && !device.equals(reviewedDevice))
+            return reject("Данные устройства изменились. Повторите проверку.");
+        Profiles.Entry ref=inv.reference(anchor.substring(0,12));
+        if(ref==null || !anchor.equals(ref.digest))
+            return reject("Установка или исходный профиль изменились. Повторите сверку.");
+        byte[] oldBody=null, nextBody=null;
+        try {
+            byte[] old=null;
+            for(byte[] item:raw) if(anchor.equals(Profiles.digest(item))) { old=item; break; }
+            if(old==null) return reject("Исходный профиль отсутствует.");
+            Profiles.Report report=Profiles.inspect(Collections.singletonList(file));
+            if(!report.complete || report.entries.size()!=1 || !report.entries.get(0).isTest())
+                return reject("Нужен файл .mobileprovision именно для Natro Test.");
+            Profiles.Entry next=report.entries.get(0);
+            if(!ref.appId.equals(next.appId) || !ref.team.equals(next.team))
+                return reject("ID приложения или команда подписи различаются.");
+            if(!inv.newerThanAll(next))
+                return reject("Срок не увеличился или профили противоречат друг другу. Запись отменена.");
+            if(candidate!=null && !next.digest.equals(candidate.digest)) return reject("Файл изменился.");
+            oldBody=ProfileSignature.verify(old,old);
+            nextBody=ProfileSignature.verify(file,old);
+            // The parser used for display and the verified signature must
+            // refer to exactly the same signed content (including the date).
+            if(!consistent(ref,oldBody) || !consistent(next,nextBody))
+                return reject("Подписанные данные не совпали с описанием профиля.");
+            String error=ProfilePolicy.reject(oldBody,nextBody,device,now);
+            if(error!=null) return reject(error);
+            if(state==State.DRAFT) {
+                reviewedDevice=device; candidate=next; prior=Inventory.date(ref);
+                state=State.REVIEW; deadline=tick+120000;
+                return null;
+            }
+            byte[] pass=file.clone();
+            erase();
+            state=State.HANDED_OFF;
+            return pass;
+        } catch(Exception ex) {
+            return reject("Не подтверждена подпись профиля. Нужен тот же подписант, что у исходной записи.");
+        } finally {
+            if(oldBody!=null) Arrays.fill(oldBody,(byte)0);
+            if(nextBody!=null) Arrays.fill(nextBody,(byte)0);
+        }
+    }
+    private static boolean consistent(Profiles.Entry e,byte[] body) {
+        Profiles.Report check=Profiles.inspect(Collections.singletonList(body));
+        if(!check.complete || check.entries.size()!=1) return false;
+        Profiles.Entry x=check.entries.get(0);
+        return e.appId.equals(x.appId) && e.team.equals(x.team) && e.expiry.equals(x.expiry);
+    }
+    synchronized boolean sending() {
+        if(state!=State.HANDED_OFF) return false;
+        state=State.SENDING;
+        return sent=true;
+    }
+    synchronized boolean accepted() {
+        if(state!=State.SENDING) return false;
+        state=State.ACK;
+        return accepted=true;
+    }
+    synchronized boolean checkReadback(Profiles.Report after) {
+        if (state!=State.ACK || !after.complete) return false;
+        for (Profiles.Entry entry:after.entries) {
+            if(candidate.digest.equals(entry.digest) && candidate.expiry.equals(entry.expiry)
+                    && candidate.appId.equals(entry.appId) && candidate.team.equals(entry.team)) {
+                state=State.FOUND; return true;
+            }
+        }
+        return false;
+    }
+}

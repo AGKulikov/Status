@@ -113,7 +113,7 @@ final class Inventory {
         return diagnostic()+" • профилей Natro Test "+tests.size();
     }
 
-    private static String date(Profiles.Entry e) {
+    static String date(Profiles.Entry e) {
         try { return DISPLAY.format(e.expiry.plusHours(3)); }
         catch (DateTimeException ignored) { return "дата вне диапазона"; }
     }
@@ -154,6 +154,28 @@ final class Inventory {
             }
         }
         return out.toString();
+    }
+
+    // Select a reference only. File signatures and policy are checked again
+    // in the authenticated connection immediately before a one-shot write.
+    Profiles.Entry reference(String mark) {
+        App app=one();
+        if (result()!=0 || app==null || !app.full() || !"1.1".equals(app.version)
+                || !"2".equals(app.build) || mark==null || !mark.matches("[A-F0-9]{12}")) return null;
+        Profiles.Entry match=null;
+        for (Profiles.Entry e:tests) if(e.digest.startsWith(mark)) {
+            if (match!=null || !app.exact(e)) return null;
+            match=e;
+        }
+        return match;
+    }
+
+    boolean newerThanAll(Profiles.Entry candidate) {
+        App app=one();
+        if (app==null || !app.exact(candidate)) return false;
+        for (Profiles.Entry e:tests) if (e.bundle().equals(candidate.bundle())
+                && (!app.exact(e) || !candidate.expiry.isAfter(e.expiry))) return false;
+        return true;
     }
 
     // 48-bit prefix for manual comparison only. It must never authorize writes.
