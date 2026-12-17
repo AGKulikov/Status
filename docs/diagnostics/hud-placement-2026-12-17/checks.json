@@ -1,0 +1,49 @@
+{
+  "source": "a19fa58b74ef94638f2ae8ad729a068c995706f1",
+  "tree": "69d1669e4d98976c8d3f824ce6a25531b978c273",
+  "workflowCommit": "37acb8a0171bf56e4f3ddd29a7b2cd16575e599f",
+  "workflowRun": 50065130014,
+  "workflowJob": 154345749026,
+  "dexSha256": "3eeb0de6e186e18bc182be2f7a6533982ce0941f749c6eb2c67e2ea88a3d791f",
+  "geely": {
+    "errors": 0,
+    "failures": 0,
+    "invalid": 0,
+    "skipped": 0,
+    "source": "a19fa58b74ef94638f2ae8ad729a068c995706f1",
+    "suites": 558,
+    "tests": 3128,
+    "tree": "69d1669e4d98976c8d3f824ce6a25531b978c273"
+  },
+  "python": {
+    "tests": 715,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "java": "21",
+    "orgJson": "20240303"
+  },
+  "sha256": {
+    "stats-before/old_90_70.csv": "533cbb0bd55f1dfd07192872a12d5f9d72778ecb016d97e10af738aa8f2e4324",
+    "stats-before/old_100_100.csv": "c393c9fbfbbf38dca004974967c315b1aa9ff33edbdc47c2654b7ed6dd5ba3df",
+    "stats-before/old_90_70.movement.csv": "75e6812493b8456614b20fc7ab4ceec783eaaa3ba8dd1bed1c2af54cafe50df0",
+    "stats-before/old_100_100.movement.csv": "f57c486e9b7d514be7241ae1a64073841383556a6b3a995c8fd32b21550719d7",
+    "stats-after/old_90_70.csv": "96747819febd0b4e714ad71439a3d434ea1d96c7394ecdf4e4f735c13468c650",
+    "stats-after/old_100_100.csv": "c393c9fbfbbf38dca004974967c315b1aa9ff33edbdc47c2654b7ed6dd5ba3df",
+    "stats-after/old_90_70.movement.csv": "097ae594565858dcbf199b217875877cb9971435dd72a2267aed99b54c1594aa",
+    "stats-after/old_100_100.movement.csv": "f57c486e9b7d514be7241ae1a64073841383556a6b3a995c8fd32b21550719d7",
+    "delay-before/old_90_70.csv": "63ad5da9c1f1df56e7ee7b3c7d269fa9f2822aa9a42b9b58b26be89f15021326",
+    "delay-before/old_90_70.movement.csv": "a458bd1dee6902920f14a313ad4195ec0f8be5a85296ac8eaccbb14d9c6867e9",
+    "delay-after/old_90_70.csv": "400963523bc647f66d338c70863bb78ca4d01c4e513872701e3f03c105ca9485",
+    "delay-after/old_90_70.movement.csv": "ad5e7635f6adb4c50d78bd2cb753a9a7887dc342308a6dc38a3bfeefd14ccb7c",
+    "compare.py": "4af6c96d611df8238a3d0940f0018dfd7b0adbdd58510a2998c2c89b64178148",
+    "distance.py": "d0ad363d3aad0526a5c6690c82dedc274dae7834fe69b367f9e24642ea1e131d",
+    "lanes.py": "a1a06471f880a1b9ba256ff74b5dc701753aab8e50bd2e6717d025d08cd69cf4",
+    "delayed.py": "aff6c7a17822fcb118baa2065e08c9d4eea5233377f60a143d84b9f47ee884a3",
+    "summarize.py": "e3d927171a79930c86cda24d21d4e72b4a0f062da7ea1ad668cf70c8d64baa04",
+    "Movement.java": "c5de679759a2babbb24771d9ccff5e5da90c8b42207ac28036f1f45e518d39b1",
+    "results.json": "3fb366f796ef4ab19a4264bb9049c4d3aaac3528d46dbdd44a537ba20f93bad2",
+    "delayed-results.json": "ea74ab7db288c6ac9efb83def97f9a90c49e78d41778abe47e4d7b1b21e67ee2",
+    "lanes-results.json": "a62bb1c99db9d155ae3b0da39533f194f9f7434fce906aa542451c8c9fad856a"
+  }
+}

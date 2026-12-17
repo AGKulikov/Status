@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "39797dae6875b0b614495a28270b5f41b0319571d63d81aefaecef191bb9fe98",
+  "ledger_sha256": "e82e3b9be1c2140bdea2bd97d90e1189ad5500031b93fcf2867b235d3341749c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6128,9 +6128,20 @@
     {
       "key": "S427",
       "start": 9271,
-      "end": 9273,
+      "end": 9274,
       "level": 3,
       "title": "17.12.2026 · Проверка удержания позиции HUD",
+      "parents": [
+        "S000",
+        "S418"
+      ]
+    },
+    {
+      "key": "S428",
+      "start": 9275,
+      "end": 9277,
+      "level": 3,
+      "title": "17.12.2026 · Проверки исходников HUD 90 / 70",
       "parents": [
         "S000",
         "S418"
