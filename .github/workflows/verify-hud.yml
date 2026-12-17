@@ -1,0 +1,137 @@
+name: Verify HUD 90-70 on pinned sources
+
+on:
+  push:
+    branches: ['ci/hud-layout-9070-20261217']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      NATRO_SOURCE_SHA: 'a19fa58b74ef94638f2ae8ad729a068c995706f1'
+      NATRO_SOURCE_TREE: '69d1669e4d98976c8d3f824ce6a25531b978c273'
+      VERSION_NAME: '3.9.7'
+      VERSION_CODE: '208021430'
+      ALLOW_UNSIGNED_RELEASE: 'true'
+    steps:
+      - name: Check out only the pinned runtime
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          ref: ${{ env.NATRO_SOURCE_SHA }}
+          persist-credentials: false
+
+      - name: Verify the exact source commit, tree and historical test fixtures
+        working-directory: source
+        run: |
+          set -euo pipefail
+          [[ "$NATRO_SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$NATRO_SOURCE_TREE" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219
+          test -z "$(git status --porcelain)"
+          printf 'Runtime source %s tree %s\n' "$NATRO_SOURCE_SHA" "$NATRO_SOURCE_TREE"
+
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Android platform and build tools
+        id: platform
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          test -s "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/d8"
+
+      - name: Download and verify the public Android 9 updater fixture
+        id: fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fixture=Natro-3.2.5-signed.apk
+          gh release download natro-v3.2.5 --repo "$GITHUB_REPOSITORY" --pattern "$fixture" --dir "$RUNNER_TEMP"
+          echo "d3fed86ca73c76d1ff10eb3a89a22a731abc50df33ab1782e0986aa164a2daf6  $RUNNER_TEMP/$fixture" | sha256sum -c -
+          echo "NATRO_UPDATER_FIXTURE_APK=$RUNNER_TEMP/$fixture" >> "$GITHUB_ENV"
+
+      - name: Check requirements, editor and storage contracts
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 tools/requirements.py check
+          python3 tools/audit_settings_editors.py --check
+          python3 tools/check_backup_inventory.py
+
+      - name: Compile Navigator sources and produce the API 28 bridge DEX
+        if: ${{ !cancelled() && steps.platform.outcome == 'success' }}
+        working-directory: source
+        run: |
+          set -euo pipefail
+          bash tools/build_navigation_patch_dex.sh
+          test -s build/navigation-mod/classes19.dex
+          sha256sum build/navigation-mod/classes19.dex
+
+      - name: Compile both Geely variants and run all Geely Android unit tests
+        id: android
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' }}
+        working-directory: source
+        run: |
+          set -euo pipefail
+          mkdir -p .github
+          ln -sT ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          ./gradlew :app:compileGeelyDebugJavaWithJavac :app:compileGeelyReleaseJavaWithJavac :app:testGeelyDebugUnitTest \
+            --no-daemon --no-configuration-cache --max-workers=2 --continue --console=plain
+
+      - name: Count Android xUnit records and report all failures, errors and skips
+        if: ${{ !cancelled() && (steps.android.outcome == 'success' || steps.android.outcome == 'failure') }}
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import collections, json, os, sys
+          import xml.etree.ElementTree as xml
+
+          root = Path('app/build/test-results/testGeelyDebugUnitTest')
+          reports = sorted(root.glob('TEST-*.xml'))
+          totals = collections.Counter(tests=0, failures=0, errors=0, skipped=0)
+          invalid = []
+          for path in reports:
+              try:
+                  suite = xml.parse(path).getroot()
+                  if suite.tag != 'testsuite':
+                      raise ValueError(suite.tag)
+                  cases = suite.findall('testcase')
+                  counts = dict(tests=len(cases), failures=0, errors=0, skipped=0)
+                  for case in cases:
+                      for node, key in [('failure', 'failures'), ('error', 'errors'), ('skipped', 'skipped')]:
+                          issue = case.find(node)
+                          if issue is not None:
+                              counts[key] += 1
+                              print(node, case.get('classname'), case.get('name'),
+                                    (issue.get('message') or issue.text or '').strip()[:2000])
+                  totals.update(counts)
+                  if any(int(suite.attrib[k]) != v for k, v in counts.items()):
+                      raise ValueError('xUnit counters differ from recorded cases')
+              except (KeyError, ValueError, xml.ParseError) as error:
+                  print('Invalid xUnit report', path.name, error)
+                  invalid.append(path.name)
+          result = dict(source=os.environ['NATRO_SOURCE_SHA'], tree=os.environ['NATRO_SOURCE_TREE'],
+                        suites=len(reports), invalid=len(invalid), **totals)
+          print('HUD_ANDROID_XUNIT', json.dumps(result, sort_keys=True))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('### Geely Android unit tests', file=summary)
+              print('~~~json', json.dumps(result, indent=2), '~~~', sep='\n', file=summary)
+          if not totals['tests'] or invalid or any(totals[k] for k in ('failures', 'errors', 'skipped')):
+              sys.exit(1)
+          PY
