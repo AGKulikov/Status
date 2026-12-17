@@ -36,11 +36,8 @@ public final class StockManeuverResources {
         return navigator != null && PACKAGE.equals(navigator.packageName)
                 && manager.checkSignatures(host, PACKAGE) == PackageManager.SIGNATURE_MATCH;
     }
-    private Drawable get(String name) {
-        if (name.isEmpty() || !name.matches("[a-z0-9_]{1,160}")) {
-            lookup = Availability.INVALID_RESOURCE;
-            return null;
-        }
+    /** A distance-only HUD frame has no drawable lookup to verify its source package. */
+    private Availability trustedResources() {
         try {
             long now = SystemClock.elapsedRealtime();
             int config = context.getResources().getConfiguration().hashCode();
@@ -48,8 +45,8 @@ public final class StockManeuverResources {
                 PackageManager manager = context.getPackageManager();
                 PackageInfo info = manager.getPackageInfo(PACKAGE, 0);
                 if (!compatiblePackage(info, manager, context.getPackageName())) {
-                    lookup = Availability.UNTRUSTED_PACKAGE;
-                    cache.evictAll(); resources = null; return null;
+                    cache.evictAll(); resources = null;
+                    return Availability.UNTRUSTED_PACKAGE;
                 }
                 if (resources == null || updatedAt != info.lastUpdateTime || configuration != config) {
                     cache.evictAll(); resources = manager.getResourcesForApplication(PACKAGE);
@@ -57,6 +54,24 @@ public final class StockManeuverResources {
                 }
                 checkedAt = now;
             }
+            return Availability.READY;
+        } catch (PackageManager.NameNotFoundException unavailable) {
+            cache.evictAll(); resources = null;
+            return Availability.PACKAGE_UNAVAILABLE;
+        } catch (Exception unavailable) {
+            cache.evictAll(); resources = null;
+            return Availability.RESOURCE_ERROR;
+        }
+    }
+
+    private Drawable get(String name) {
+        if (name.isEmpty() || !name.matches("[a-z0-9_]{1,160}")) {
+            lookup = Availability.INVALID_RESOURCE;
+            return null;
+        }
+        lookup = trustedResources();
+        if (lookup != Availability.READY) return null;
+        try {
             Drawable value = cache.get(name);
             if (value == null) {
                 int id = resources.getIdentifier(name, "drawable", PACKAGE);
@@ -66,8 +81,6 @@ public final class StockManeuverResources {
             }
             lookup = Availability.READY;
             return value;
-        } catch (PackageManager.NameNotFoundException unavailable) {
-            lookup = Availability.PACKAGE_UNAVAILABLE;
         } catch (Resources.NotFoundException unavailable) {
             lookup = Availability.MISSING_DRAWABLE;
         } catch (Exception unavailable) {
@@ -81,6 +94,10 @@ public final class StockManeuverResources {
     }
     public Availability availability(StockManeuverCardState state) {
         if (!state.visible) return Availability.HIDDEN;
+        if (state.distanceOnly) {
+            Availability trust = trustedResources();
+            if (trust != Availability.READY) return trust;
+        }
         if (state.imageVisible && !available(state.image)) return lookup;
         if (!state.auxiliaryImage.isEmpty() && !available(state.auxiliaryImage)) return lookup;
         for (StockManeuverCardState.Sign sign : state.signs)

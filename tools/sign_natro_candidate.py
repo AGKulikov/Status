@@ -44,6 +44,24 @@ def run(*args, check=True):
     return result
 
 
+def check_version_step(package, version, old_code, new_code, previous_hash):
+    """3.9.6 was signed but never offered. Verify both exact +1 steps from stable."""
+    if version == "3.9.7":
+        report = Path(__file__).resolve().parents[1] / "docs/releases/3.9.6/independent-apk-verification.json"
+        if sha256(report) != "8375dd1547305acfa436a6f89443f10ebc1cd41ed541c192c0b416017c1c506a":
+            raise ValueError("Unverified 3.9.6 signed pair")
+        matches = [a for a in json.loads(report.read_text())["apks"] if a["package"] == package]
+        if len(matches) != 1:
+            raise ValueError("Missing signed predecessor")
+        prior = matches[0]
+        if (prior["previousSha256"] != previous_hash or prior["certificateSha256"] != CERT
+                or prior["versionCode"] != old_code + 1 or not prior["exactApi28SignatureVerified"]):
+            raise ValueError("Invalid stable to 3.9.6 transition")
+        old_code = prior["versionCode"]
+    if new_code != old_code + 1:
+        raise ValueError("Release must advance the previous signed versionCode by one")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", required=True, type=Path)
@@ -94,8 +112,9 @@ def main():
     if validate_release_version(args.version) <= validate_release_version(previous["versionName"]):
         raise ValueError("Release versionName must advance beyond the previous APK")
     previous_verification = verify_certificate(args.previous_apk)
-    if previous["package"] != PACKAGE or args.version_code != previous["versionCode"] + 1:
-        raise ValueError("Release must update the previous Natro package with versionCode +1")
+    if previous["package"] != PACKAGE:
+        raise ValueError("Release must update the previous Natro package")
+    check_version_step(PACKAGE, args.version, previous["versionCode"], args.version_code, sha256(args.previous_apk))
     current, badging = identity(unsigned)
     if current != {k: expected[k] for k in ("package", "versionCode", "versionName")}:
         raise ValueError("APK identity differs from the candidate manifest")

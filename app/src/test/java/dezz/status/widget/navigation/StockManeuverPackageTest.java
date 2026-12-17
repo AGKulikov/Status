@@ -6,6 +6,8 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -32,6 +34,30 @@ public class StockManeuverPackageTest {
         assertEquals(StockManeuverResources.Availability.UNTRUSTED_PACKAGE,
                 resources.availability(card));
         assertFalse(resources.available(card));
+    }
+
+    @Test public void distanceOnlyHudStillRequiresInstalledTrustedNavigator() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        PackageManager pm = app.getPackageManager();
+        JSONObject frame = StockManeuverCardStateTest.frame().put("source", "fixed_command");
+        frame.getJSONObject("main").put("imageVisible", false)
+                .put("lanes", new JSONArray().put(new JSONObject()
+                        .put("secondary", new JSONArray()).put("highlighted", "unused_lane")
+                        .put("width", 36).put("height", 40).put("left", 0).put("right", 0)));
+        StockManeuverCardState hud = StockManeuverCardState.parse(
+                frame.toString(), 3, true, "hud").forHudCard();
+        assertTrue(hud.distanceOnly);
+        assertEquals("600 м", hud.distance);
+        assertTrue(hud.image.isEmpty() && hud.lanes.isEmpty());
+        StockManeuverResources resources = new StockManeuverResources(app);
+        assertEquals(StockManeuverResources.Availability.PACKAGE_UNAVAILABLE,
+                resources.availability(hud));
+        install(pm, app.getPackageName(), 22101, 1, "1234");
+        install(pm, "ru.yandex.yandexnavi", 22102, Integer.MAX_VALUE, "5678");
+        assertEquals(StockManeuverResources.Availability.UNTRUSTED_PACKAGE,
+                resources.availability(hud));
+        install(pm, "ru.yandex.yandexnavi", 22102, Integer.MAX_VALUE, "1234");
+        assertEquals(StockManeuverResources.Availability.READY, resources.availability(hud));
     }
 
     private static void install(PackageManager pm, String name, int uid, long code, String signer) {

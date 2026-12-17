@@ -13,12 +13,12 @@ import zipfile
 if __package__:
     from .navigation_startup_manifest import check_manifest, patch_manifest, verify_bridge, dex_class_definitions
     from .navigation_startup_payload import native_payload, BOUNDARY
-    from .sign_natro_candidate import CERT, payload_hashes, run, sha256, signature_entry
+    from .sign_natro_candidate import CERT, payload_hashes, run, sha256, signature_entry, check_version_step
     from .verify_kx11_navigation_pair import verify_signer, verify_zipalign
 else:
     from navigation_startup_manifest import check_manifest, patch_manifest, verify_bridge, dex_class_definitions
     from navigation_startup_payload import native_payload, BOUNDARY
-    from sign_natro_candidate import CERT, payload_hashes, run, sha256, signature_entry
+    from sign_natro_candidate import CERT, payload_hashes, run, sha256, signature_entry, check_version_step
     from verify_kx11_navigation_pair import verify_signer, verify_zipalign
 
 BASE_SHA = "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
@@ -322,6 +322,14 @@ def release_options(version="3.6.3"):
                     signed="Navigator-30.3.0-Natro-3.9.4-signed.apk",
                     previous_name="30.3.0 Natro 3.9.3", previous_code=739564670,
                     previous_sha=PREVIOUS_393_SHA)
+    if version == "3.9.7":
+        return dict(version=version,
+                    versions=dict(old_code=OLD_CODE, new_code=739564674, old_name=OLD_NAME,
+                                  new_name="30.3.0 Natro 3.9.7"),
+                    unsigned="Navigator-30.3.0-Natro-3.9.7-unsigned.apk",
+                    signed="Navigator-30.3.0-Natro-3.9.7-signed.apk",
+                    previous_name="30.3.0 Natro 3.9.5", previous_code=739564672,
+                    previous_sha=PREVIOUS_395_SHA)
     if version == "3.9.6":
         return dict(version=version,
                     versions=dict(old_code=OLD_CODE, new_code=739564673, old_name=OLD_NAME,
@@ -360,8 +368,8 @@ def previous_signature(args, options, baseline, sdk):
                     f"versionName='{options['previous_name']}'")
         if not badging.startswith(identity):
             raise ValueError("Previous Navigator identity differs from the reviewed release")
-        if options["versions"]["new_code"] != options["previous_code"] + 1:
-            raise ValueError("Navigator update must advance the installed versionCode by one")
+        check_version_step("ru.yandex.yandexnavi", options["version"], options["previous_code"],
+                           options["versions"]["new_code"], options["previous_sha"])
         run(sdk / "apksigner", "verify", "--min-sdk-version", "28", "--max-sdk-version", "28", previous)
         verify_zipalign(sdk / "zipalign", previous)
     return signature
@@ -407,7 +415,7 @@ def provenance(args):
 def verify_build_identity(bridge, version):
     # The compile-time identity is folded into the bounded wire prefix by javac.
     # Older released formats remain verifiable by their original exact-source rules.
-    if version in ("3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5", "3.9.6"):
+    if version in ("3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5", "3.9.6", "3.9.7"):
         wire_format = "2" if version == "3.6.9" else "3"
         expected = ("v=1;mod=" + version + ";format=" + wire_format + ";role=").encode("ascii")
         if expected not in bridge:
@@ -435,7 +443,7 @@ def process(args):
     verify_build_identity(bridge, options["version"])
     replacements = {MANIFEST: replacement, "classes19.dex": bridge}
     native_boundary = None
-    if options["version"] in ("3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5", "3.9.6"):
+    if options["version"] in ("3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5", "3.9.6", "3.9.7"):
         definitions = dex_class_definitions(bridge)
         for required in ("Lru/natro/navigation/NavigatorStartupHooks;", "Lru/natro/navigation/NavigatorStartupSpans;"):
             if required not in definitions:
@@ -540,9 +548,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("stage", "sign", "verify"):
         command = commands.add_parser(action)
-        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5", "3.9.6"), default="3.6.3")
+        command.add_argument("--version", choices=("3.6.3", "3.6.4", "3.6.5", "3.6.6", "3.6.7", "3.6.8", "3.6.9", "3.7.0", "3.7.1", "3.7.2", "3.7.3", "3.7.4", "3.7.5", "3.7.6", "3.7.7", "3.7.8", "3.7.9", "3.8.0", "3.8.1", "3.8.2", "3.8.3", "3.8.4", "3.8.5", "3.8.6", "3.8.7", "3.8.8", "3.8.9", "3.9.0", "3.9.1", "3.9.2", "3.9.3", "3.9.4", "3.9.5", "3.9.6", "3.9.7"), default="3.6.3")
         command.add_argument("--previous-apk", type=Path,
-                             help="Pinned previous signed APK, required for every 3.6.4–3.9.6 action")
+                             help="Pinned previous signed APK, required for every 3.6.4–3.9.7 action")
         paths = ["baseline", "sdk", "candidate"]
         if action != "stage":
             paths.append("output")
