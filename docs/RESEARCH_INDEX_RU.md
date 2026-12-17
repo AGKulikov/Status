@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [17.12.2026 · Только живые светофоры HUD до 70 %, исходный размер манёвра и полос](diagnostics/hud-size-2026-12-17/TIMER_70_RU.md) · [Показатели](diagnostics/hud-size-2026-12-17/timer70.csv)
+
 - [17.12.2026 · Размеры знака поворота, полос и таймера на HUD](diagnostics/hud-size-2026-12-17/README_RU.md) · [60 конфигураций](diagnostics/hud-size-2026-12-17/profiles.csv) · [Группы маршрутов](diagnostics/hud-size-2026-12-17/groups.csv)
 
 - [17.12.2026 · 1000 маршрутов, шесть вариантов раскладки HUD и приборки](diagnostics/map-simulation-2026-12-17/README_RU.md) · [Результаты по сценариям](diagnostics/map-simulation-2026-12-17/families.csv)
