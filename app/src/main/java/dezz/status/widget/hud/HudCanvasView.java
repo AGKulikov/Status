@@ -200,7 +200,7 @@ public final class HudCanvasView extends View {
         RectF resolved = new RectF();
         ManeuverCardAutoSizer.resolve(maximum, geometry.safeClip.bottom, item.options,
                 geometry.scale, geometry.scale, textPaint, face,
-                item.fontSizeSp, content, resolved);
+                item.fontSizeSp, content, resolved, true);
         maneuverAutoSizeCache.put(item, new ManeuverAutoSizeEntry(contentFingerprint, maximum,
                 geometry.safeClip.bottom, geometry.scale, face, item.fontSizeSp, resolved));
         return resolved;
@@ -214,8 +214,9 @@ public final class HudCanvasView extends View {
                 item.options, item.fontSizeSp));
         if (nav == null) return fingerprintMix(result, editor ? 1 : 0);
         result = fingerprintMix(result, nav.stockCard.enabled ? 1 : 0);
-        if (nav.stockCard.enabled && commandCardRenderer().available(nav.stockCard)) {
-            StockManeuverCardState card = nav.stockCard;
+        if (nav.stockCard.enabled && commandCardRenderer().available(nav.stockCard.forHudCard())) {
+            StockManeuverCardState card = nav.stockCard.forHudCard();
+            result = fingerprintMix(result, card.distanceOnly ? 1 : 0);
             result = fingerprintMix(result, card.distance.hashCode());
             result = fingerprintMix(result, card.nextRoad.hashCode());
             result = fingerprintMix(result, card.hasAuxiliary() ? 1 : 0);
@@ -259,18 +260,19 @@ public final class HudCanvasView extends View {
     private ManeuverCardAutoSizer.Content maneuverCardContent(
             @NonNull HudElementConfig item, @Nullable HudNavigationState nav) {
         if (nav != null && nav.stockCard.enabled
-                && commandCardRenderer().available(nav.stockCard)) {
+                && commandCardRenderer().available(nav.stockCard.forHudCard())) {
+            StockManeuverCardState card = nav.stockCard.forHudCard();
             ArrayList<List<String>> badgeRows = new ArrayList<>();
             if (item.options.optBoolean("showRoadBadge", true)) {
-                addStockBadgeRow(badgeRows, nav.stockCard.signs);
-                addStockBadgeRow(badgeRows, nav.stockCard.followingSigns);
+                addStockBadgeRow(badgeRows, card.signs);
+                addStockBadgeRow(badgeRows, card.followingSigns);
             }
             String direction = item.options.optBoolean("showDirection", true)
-                    ? nav.stockCard.nextRoad : "";
-            String auxiliary = nav.stockCard.hasAuxiliary()
-                    ? nonEmptyMeasurementText(nav.stockCard.displayAuxiliaryText) : "";
-            return new ManeuverCardAutoSizer.Content(nav.stockCard.distance,
-                    direction, badgeRows, auxiliary, true, false, nav.stockCard, item.fontWeight);
+                    ? card.nextRoad : "";
+            String auxiliary = card.hasAuxiliary()
+                    ? nonEmptyMeasurementText(card.displayAuxiliaryText) : "";
+            return new ManeuverCardAutoSizer.Content(card.distance,
+                    direction, badgeRows, auxiliary, !card.distanceOnly, false, card, item.fontWeight);
         }
 
         String distance = nav == null ? (editor ? "350 м" : "") : nav.turnDistance;
@@ -908,7 +910,7 @@ public final class HudCanvasView extends View {
                                         int color, int unitColor, float scale) {
         HudNavigationState commandNav = navigationFor(item);
         if (commandNav != null && commandNav.stockCard.enabled
-                && !commandCardRenderer().available(commandNav.stockCard)) return;
+                && !commandCardRenderer().available(commandNav.stockCard.forHudCard())) return;
         if (item.options.optBoolean("showCardBackground", true)) {
             int card = optionColor(item, "cardColor", 0xFF0758E8);
             int opacity = clamp(item.options.optInt("cardOpacityPercent", 94), 0, 100);
@@ -1054,6 +1056,7 @@ public final class HudCanvasView extends View {
     }
 
     private static String stockManeuverAuxiliaryText(HudNavigationState nav) {
+        if ("NEXT_UPCOMING_LANES".equals(nav.maneuverAuxiliaryType)) return "";
         return StockManeuverCardState.legacyAuxiliaryText(nav.maneuverAuxiliaryType,
                 nav.maneuverAuxiliaryText, nav.maneuverAuxiliaryDistance);
     }
@@ -1065,7 +1068,8 @@ public final class HudCanvasView extends View {
         if (!distanceBounds.isEmpty()) {
             float size = Math.min(item.options.optInt("distanceFontSizeSp", item.fontSizeSp)
                     * scale, distanceBounds.height() * .72f);
-            drawManeuverText(canvas, nav.turnDistance, distanceBounds, color, size,
+            drawManeuverText(canvas, HudManeuverDistance.format(nav.turnDistance,
+                    item.options.optBoolean("distanceSingleLine", true)), distanceBounds, color, size,
                     Layout.Alignment.ALIGN_NORMAL,
                     item.options.optBoolean("distanceSingleLine", true),
                     Math.max(600, item.fontWeight));
@@ -1219,7 +1223,8 @@ public final class HudCanvasView extends View {
                 Math.max(8, Math.round(item.fontSizeSp * .52f))) * scale);
         float badgeSize = Math.max(8f, item.options.optInt("roadBadgeFontSizeSp",
                 Math.max(8, Math.round(item.fontSizeSp * .50f))) * scale);
-        drawManeuverText(canvas, distance, distanceBounds, color, distanceSize,
+        drawManeuverText(canvas, HudManeuverDistance.format(distance,
+                    item.options.optBoolean("distanceSingleLine", true)), distanceBounds, color, distanceSize,
                 Layout.Alignment.ALIGN_NORMAL,
                 item.options.optBoolean("distanceSingleLine", true),
                 Math.max(600, item.fontWeight));
@@ -1964,21 +1969,24 @@ public final class HudCanvasView extends View {
     }
 
     /** Fixed-size maneuver text: one ellipsized line or at most two wrapped lines. */
-    private void drawManeuverText(Canvas canvas, String value, RectF bounds, int color,
+    private void drawManeuverText(Canvas canvas, CharSequence value, RectF bounds, int color,
                                   float size, Layout.Alignment alignment,
                                   boolean singleLine, int weight) {
-        if (value == null || value.isEmpty() || bounds.isEmpty()) return;
+        if (value == null || value.length() == 0 || bounds.isEmpty()) return;
         if (Color.alpha(color) > 0) protectDrawnBounds(bounds);
         textPaint.setColor(color);
         textPaint.setTextSize(Math.max(1f, size));
         textPaint.setTypeface(typeface(weight));
         int width = Math.max(1, Math.round(bounds.width()));
-        String normalized = singleLine
-                ? value.replace('\n', ' ').replace('\r', ' ') : value;
-        CharSequence displayed = singleLine
-                ? android.text.TextUtils.ellipsize(normalized, textPaint, width,
-                android.text.TextUtils.TruncateAt.END) : normalized;
+        CharSequence normalized = singleLine && value instanceof String
+                ? value.toString().replace('\n', ' ').replace('\r', ' ') : value;
+        CharSequence displayed = normalized;
         if (singleLine) {
+            displayed = android.text.TextUtils.ellipsize(normalized, textPaint, width,
+                    android.text.TextUtils.TruncateAt.END);
+        }
+        // Canvas.drawText ignores spans. Keep the direct path for all unstyled lines.
+        if (singleLine && !(displayed instanceof android.text.Spanned)) {
             float x;
             if (alignment == Layout.Alignment.ALIGN_NORMAL) {
                 textPaint.setTextAlign(Paint.Align.LEFT);
@@ -2004,7 +2012,7 @@ public final class HudCanvasView extends View {
                         textPaint, width)
                 .setAlignment(alignment)
                 .setIncludePad(false)
-                .setMaxLines(2)
+                .setMaxLines(singleLine ? 1 : 2)
                 .setEllipsize(android.text.TextUtils.TruncateAt.END)
                 .setEllipsizedWidth(width)
                 .build();

@@ -33,7 +33,8 @@ class CardReplay {
  static class Canvas {int draws;void drawRoundRect(RectF b,float x,float y,Paint p){if(!b.isEmpty()&&Color.alpha(p.color)>0)draws++;}}
  static class Options extends HashMap<String,Object> {boolean optBoolean(String k,boolean d){return containsKey(k)?(Boolean)get(k):d;}
   int optInt(String k,int d){return containsKey(k)?((Number)get(k)).intValue():d;}String optString(String k,String d){return containsKey(k)?String.valueOf(get(k)):d;}}
- static class StockManeuverCardState {boolean enabled=true,visible=true;String nextRoad="";}
+ static class StockManeuverCardState {boolean enabled=true,visible=true;String nextRoad="";
+  StockManeuverCardState forHudCard(){return this;}}
  static class StockManeuverCardRenderer {static final StockManeuverCardState EDITOR_PREVIEW=new StockManeuverCardState();}
  static class Renderer {boolean resources=true;boolean available(StockManeuverCardState c){return c.enabled&&c.visible&&resources;}
   void draw(Canvas c,StockManeuverCardState s,RectF b,Options o,float scale,int size,int weight,int text,int detail){if(available(s)&&!b.isEmpty()&&(Color.alpha(text)>0||(!s.nextRoad.isEmpty()&&o.optBoolean("showDirection",true)&&Color.alpha(detail)>0)))c.draws++;}}

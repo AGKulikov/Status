@@ -77,7 +77,7 @@ public class SettingsHudInteractionTest {
             idle();
             find(decor, "Положение").performClick();
             measure(decor);
-            Button preset = find(decor, "Поворот и полосы 90 % · живые светофоры 70 %");
+            Button preset = find(decor, "Поворот и полосы 90 % · живые светофоры 75 %");
             assertNotNull(preset);
             assertTrue(preset.isShown());
             preset.performClick();
@@ -88,7 +88,7 @@ public class SettingsHudInteractionTest {
             NavigationIntegrationConfig edited = NavigationIntegrationConfig.fromJson(
                     new dezz.status.widget.Preferences(activity).navigationIntegrationConfigJson.get());
             assertEquals(90, edited.hudMap.laneGuidanceScalePercent);
-            assertEquals(70, edited.hudMap.trafficLightScalePercent);
+            assertEquals(75, edited.hudMap.trafficLightScalePercent);
             assertEquals(115, edited.hudMap.routeTrafficLightScalePercent);
             assertEquals(85, edited.hudMap.cameraScalePercent);
             assertEquals(125, edited.clusterMap.laneGuidanceScalePercent);

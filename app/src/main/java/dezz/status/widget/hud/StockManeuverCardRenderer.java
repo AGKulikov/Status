@@ -72,6 +72,8 @@ public final class StockManeuverCardRenderer {
     }
     public void draw(Canvas canvas, StockManeuverCardState state, RectF bounds,
                      JSONObject options, float scale, int fontSize, int weight, int color, int detailColor) {
+        boolean hud = target == ManeuverCardDiagnostics.Target.HUD;
+        if (hud) state = state.forHudCard();
         if (!available(state)) return;
         if (bounds.isEmpty()) {
             ManeuverCardDiagnostics.emptyBounds(target, state, editor);
@@ -83,9 +85,9 @@ public final class StockManeuverCardRenderer {
         color |= 0xFF000000;
         float px = target == ManeuverCardDiagnostics.Target.CLUSTER ? 1f : scale;
         long key = planKey(state, options, bounds, px, scale, fontSize, weight);
-        if (lastPlan == null || key != lastPlanKey) {
+        if (lastPlan == null || key != lastPlanKey || !state.distance.equals(lastPlan.rawDistance)) {
             lastPlan = new CardPlan(state, options, bounds.width(), bounds.height(),
-                    px, scale, fontSize, weight);
+                    px, scale, fontSize, weight, hud);
             lastPlanKey = key;
         }
         CardPlan plan = lastPlan;
@@ -121,7 +123,7 @@ public final class StockManeuverCardRenderer {
         try {
             clipVisible = canvas.clipRect(bounds);
             if (!icon.isEmpty()) drawMain(canvas, state, icon, alpha, signTint, textTint);
-            labelFixed(canvas, state.distance, distance,
+            labelFixed(canvas, plan.distance, distance,
                     color, alpha, options.optInt("distanceFontSizeSp", fontSize) * scale,
                     Math.max(600, weight), maxLines(options, "distanceSingleLine"),
                     Layout.Alignment.ALIGN_NORMAL);
@@ -234,17 +236,17 @@ public final class StockManeuverCardRenderer {
     }
 
     /** Keeps the configured font size; constrained cards clip/ellipsize instead of shrinking text. */
-    private void labelFixed(Canvas canvas, String value, RectF bounds, int color, int alpha,
+    private void labelFixed(Canvas canvas, CharSequence value, RectF bounds, int color, int alpha,
                             float size, int weight, int lines, Layout.Alignment alignment) {
-        if (value.isEmpty() || bounds.width() < 1 || bounds.height() < 1) return;
+        if (value.length() == 0 || bounds.width() < 1 || bounds.height() < 1) return;
         text.setTypeface(face(weight));
         text.setColor((color & 0xFFFFFF)
                 | Math.round(Color.alpha(color) * alpha / 255f) << 24);
         text.setTextSize(Math.max(1, size));
         int width = Math.max(1, (int) bounds.width());
         int maxLines = Math.max(1, lines);
-        String normalized = maxLines == 1
-                ? value.replace('\n', ' ').replace('\r', ' ') : value;
+        CharSequence normalized = maxLines == 1 && value instanceof String
+                ? value.toString().replace('\n', ' ').replace('\r', ' ') : value;
         CharSequence displayed = normalized;
         if (maxLines == 1) {
             displayed = TextUtils.ellipsize(
@@ -278,6 +280,7 @@ public final class StockManeuverCardRenderer {
         key = key * 31 + Float.floatToIntBits(scale);
         key = key * 31 + weight;
         key = key * 31 + state.distance.hashCode();
+        key = key * 31 + (state.distanceOnly ? 1 : 0);
         key = key * 31 + state.nextRoad.hashCode();
         key = key * 31 + state.displayAuxiliaryText.hashCode();
         key = key * 31 + (state.auxiliaryImage.isEmpty() ? 0 : 1);
@@ -342,11 +345,21 @@ public final class StockManeuverCardRenderer {
         final ManeuverCardSpacing.Rows rows;
         final float iconSize, iconWidth, arrowGap, inlineGap, auxIconSize;
         final BadgePlan signs, followingSigns;
-        final String layout;
+        final String layout, rawDistance;
+        final CharSequence distance;
         final boolean vertical;
 
         CardPlan(StockManeuverCardState state, JSONObject options, float width, float height,
                  float px, float textScale, int font, int weight) {
+            this(state, options, width, height, px, textScale, font, weight, false);
+        }
+
+        CardPlan(StockManeuverCardState state, JSONObject options, float width, float height,
+                 float px, float textScale, int font, int weight, boolean hud) {
+            if (hud) state = state.forHudCard();
+            rawDistance = state.distance;
+            distance = hud ? HudManeuverDistance.format(rawDistance,
+                    options.optBoolean("distanceSingleLine", true)) : rawDistance;
             TextPaint measure = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             float requestedGap = clamp(options.optInt("textRowGapPx", 2), 0, ManeuverCardSpacing.MAX_GAP) * px;
             inlineGap = Math.min(3f * px, width * .1f);
@@ -357,20 +370,20 @@ public final class StockManeuverCardRenderer {
             float directionSize = options.optInt("directionFontSizeSp", Math.max(8, font / 2)) * textScale;
             float badgeSize = options.optInt("roadBadgeFontSizeSp", Math.max(8, font / 2)) * textScale;
             float auxSize = options.optInt("auxiliaryFontSizeSp", Math.max(8, font / 2)) * textScale;
-            iconSize = Math.min(width, Math.max(1f, size * 1.25f
+            iconSize = state.distanceOnly ? 0 : Math.min(width, Math.max(1f, size * 1.25f
                     * clamp(options.optInt("sourceIconScalePercent", 100), 25, 250) / 100f));
             measure.setTypeface(face(Math.max(600, weight)));
             measure.setTextSize(size);
-            float textWidth = (float)Math.ceil(measure.measureText(state.distance));
+            float textWidth = (float)Math.ceil(HudManeuverDistance.width(measure, distance));
             float reserve = Math.min(width * .25f, iconSize);
             float free = Math.max(0, width - textWidth);
-            float horizontalGap = state.distance.isEmpty() ? 0
+            float horizontalGap = state.distanceOnly || state.distance.isEmpty() ? 0
                     : Math.min(4 * px, Math.max(0, free - reserve));
-            iconWidth = state.distance.isEmpty() ? width
+            iconWidth = state.distanceOnly ? 0 : state.distance.isEmpty() ? width
                     : Math.min(width * fraction, Math.max(reserve, free - horizontalGap));
             float distanceWidth = vertical ? width : width - iconWidth - horizontalGap;
             Block primary = new Block(vertical ? 0 : Math.min(iconSize, iconWidth));
-            measureLabel(primary, measure, state.distance, distanceWidth, size,
+            measureLabel(primary, measure, distance, distanceWidth, size,
                     maxLines(options, "distanceSingleLine"));
             measure.setTypeface(face(weight));
             Block road = new Block(0);
@@ -394,13 +407,13 @@ public final class StockManeuverCardRenderer {
                     maxLines(options, "auxiliarySingleLine"));
             rows = new ManeuverCardSpacing.Rows(height, requestedGap, vertical ? iconSize : 0,
                     primary, road, signs.block, extra, followingSigns.block);
-            arrowGap = vertical && !state.distance.isEmpty() ? rows.gap : horizontalGap;
+            arrowGap = vertical && !state.distanceOnly && !state.distance.isEmpty() ? rows.gap : horizontalGap;
         }
     }
 
-    private static void measureLabel(Block block, TextPaint paint, String value, float width,
+    private static void measureLabel(Block block, TextPaint paint, CharSequence value, float width,
                                      float size, int lines) {
-        if (value.isEmpty()) return;
+        if (value.length() == 0) return;
         paint.setTextSize(Math.max(1f, size));
         int w = Math.max(1, (int) width);
         if (lines == 1) {

@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [17.12.2026 · HUD 90 / 75, штатная стрелка манёвра и единицы расстояния](diagnostics/hud-card-2026-12-17/README_RU.md) · [Сравнение на 1000 маршрутах](diagnostics/hud-card-2026-12-17/hud75.json)
+
 - [17.12.2026 · Сигнал и отсчёт на знаке с полосами](diagnostics/hud-lane-signal-2026-12-17/README_RU.md) · [Результаты 38 вариантов](diagnostics/hud-lane-signal-2026-12-17/results.csv)
 
 - [17.12.2026 · Удержание знаков на HUD, 90 / 70](diagnostics/hud-placement-2026-12-17/README_RU.md) · [Измерения на обеих панелях](diagnostics/hud-placement-2026-12-17/results.json) · [Проверки](diagnostics/hud-placement-2026-12-17/checks.json)

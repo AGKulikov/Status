@@ -101,6 +101,15 @@ public final class ManeuverCardAutoSizer {
                                float textScale, @NonNull TextPaint measure,
                                @NonNull Typeface typeface, int fallbackFontSizeSp,
                                @NonNull Content content, @NonNull RectF out) {
+        resolve(maximum, bottomLimit, options, pixelScale, textScale, measure, typeface,
+                fallbackFontSizeSp, content, out, false);
+    }
+
+    static void resolve(@NonNull RectF maximum, float bottomLimit,
+                               @NonNull JSONObject options, float pixelScale,
+                               float textScale, @NonNull TextPaint measure,
+                               @NonNull Typeface typeface, int fallbackFontSizeSp,
+                               @NonNull Content content, @NonNull RectF out, boolean hud) {
         boolean autoWidth = options.optBoolean("autoWidth", false);
         boolean autoHeight = options.optBoolean("autoHeight", false);
         out.set(maximum);
@@ -136,7 +145,9 @@ public final class ManeuverCardAutoSizer {
         boolean directionSingleLine = options.optBoolean("directionSingleLine", true);
         boolean roadBadgeSingleLine = options.optBoolean("roadBadgeSingleLine", true);
         boolean auxiliarySingleLine = options.optBoolean("auxiliarySingleLine", true);
-        float distanceWidth = textWidth(measure, content.distance, distanceSize,
+        CharSequence distance = hud ? HudManeuverDistance.format(content.distance, distanceSingleLine)
+                : content.distance;
+        float distanceWidth = textWidth(measure, distance, distanceSize,
                 distanceSingleLine)
                 + textHorizontal;
         if (content.commands != null) measure.setTypeface(StockManeuverCardRenderer.face(content.weight));
@@ -208,13 +219,13 @@ public final class ManeuverCardAutoSizer {
         float innerWidth = Math.max(1f, resolvedWidth - outerLeft - outerRight);
         float desiredInnerHeight = content.commands != null
                 ? new StockManeuverCardRenderer.CardPlan(content.commands, options, innerWidth,
-                Float.MAX_VALUE, px, textPx, fallbackFontSizeSp, content.weight).rows.height
+                Float.MAX_VALUE, px, textPx, fallbackFontSizeSp, content.weight, hud).rows.height
                 : content.horizontalPrimary
-                ? horizontalHeight(options, measure, content, innerWidth, px,
+                ? horizontalHeight(options, measure, content, distance, innerWidth, px,
                 distanceSize, directionSize, badgeSize, auxiliarySize,
                 textHorizontal, textVertical, badgePaddingHorizontal,
                 badgePaddingVertical, componentGap, rowGap)
-                : stackedHeight(options, measure, content, innerWidth, px,
+                : stackedHeight(options, measure, content, distance, innerWidth, px,
                 distanceSize, directionSize, badgeSize, auxiliarySize,
                 textHorizontal, textVertical, badgePaddingHorizontal,
                 badgePaddingVertical, rowGap);
@@ -223,14 +234,14 @@ public final class ManeuverCardAutoSizer {
         out.bottom = out.top + Math.min(desiredHeight, availableHeight);
     }
 
-    private static float horizontalHeight(JSONObject options, TextPaint paint, Content content,
+    private static float horizontalHeight(JSONObject options, TextPaint paint, Content content, CharSequence distance,
                                           float width, float px, float distanceSize,
                                           float directionSize, float badgeSize,
                                           float auxiliarySize, float textHorizontal,
                                           float textVertical, float badgePaddingHorizontal,
                                           float badgePaddingVertical, float componentGap,
                                           float rowGap) {
-        float distanceDesired = textWidth(paint, content.distance, distanceSize,
+        float distanceDesired = textWidth(paint, distance, distanceSize,
                 options.optBoolean("distanceSingleLine", true))
                 + textHorizontal;
         float badgeDesired = widestBadgeRow(paint, content.badgeRows, badgeSize,
@@ -247,7 +258,7 @@ public final class ManeuverCardAutoSizer {
 
         float primary = 0f;
         if (!content.distance.isEmpty()) {
-            primary = Math.max(primary, textBlockHeight(paint, content.distance,
+            primary = Math.max(primary, textBlockHeight(paint, distance,
                     distanceSize, Math.max(1f, distanceAvailable - textHorizontal),
                     options.optBoolean("distanceSingleLine", true)) + textVertical);
         }
@@ -276,7 +287,7 @@ public final class ManeuverCardAutoSizer {
         return Math.max((primary + rowGap) / .70f, auxiliary / .30f);
     }
 
-    private static float stackedHeight(JSONObject options, TextPaint paint, Content content,
+    private static float stackedHeight(JSONObject options, TextPaint paint, Content content, CharSequence distance,
                                        float width, float px, float distanceSize,
                                        float directionSize, float badgeSize,
                                        float auxiliarySize, float textHorizontal,
@@ -295,7 +306,7 @@ public final class ManeuverCardAutoSizer {
             }
         }
         float distanceHeight = content.distance.isEmpty() ? 0f
-                : textBlockHeight(paint, content.distance, distanceSize,
+                : textBlockHeight(paint, distance, distanceSize,
                 Math.max(1f, distanceAvailable - textHorizontal),
                 options.optBoolean("distanceSingleLine", true)) + textVertical;
         float main = Math.max(distanceHeight, graphicHeight);
@@ -404,9 +415,9 @@ public final class ManeuverCardAutoSizer {
         return seed * 1_000_003L + value;
     }
 
-    private static float textBlockHeight(TextPaint paint, String value, float size,
+    private static float textBlockHeight(TextPaint paint, CharSequence value, float size,
                                          float width, boolean singleLine) {
-        if (value == null || value.trim().isEmpty()) return 0f;
+        if (value == null || value.toString().trim().isEmpty()) return 0f;
         paint.setTextSize(size);
         Paint.FontMetrics metrics = paint.getFontMetrics();
         float oneLine = Math.max(1f, metrics.descent - metrics.ascent);
@@ -423,12 +434,13 @@ public final class ManeuverCardAutoSizer {
         return Math.max(oneLine, layout.getHeight());
     }
 
-    private static float textWidth(TextPaint paint, String value, float size,
+    private static float textWidth(TextPaint paint, CharSequence value, float size,
                                    boolean singleLine) {
-        if (value == null || value.trim().isEmpty()) return 0f;
+        if (value == null || value.toString().trim().isEmpty()) return 0f;
         paint.setTextSize(size);
+        if (value instanceof android.text.Spanned) return HudManeuverDistance.width(paint, value);
         if (singleLine) {
-            return paint.measureText(value.replace('\n', ' ').replace('\r', ' '));
+            return paint.measureText(value.toString().replace('\n', ' ').replace('\r', ' '));
         }
         float widest = 0f;
         int start = 0;

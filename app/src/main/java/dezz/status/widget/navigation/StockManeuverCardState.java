@@ -25,6 +25,8 @@ public final class StockManeuverCardState {
     public static final StockManeuverCardState LEGACY = new StockManeuverCardState(false);
     public static final StockManeuverCardState HIDDEN = new StockManeuverCardState(true);
     public final boolean enabled, visible, imageVisible, screenSaver;
+    private final StockManeuverCardState hudCard;
+    public final boolean distanceOnly;
     public final long generation, revision;
     public final String image, via, distance, nextRoad, auxiliaryKind, auxiliaryText, auxiliaryImage;
     /** Both displays measure and draw this caption. auxiliaryText retains the original command. */
@@ -63,6 +65,7 @@ public final class StockManeuverCardState {
         }
     }
     private StockManeuverCardState(boolean enabled) {
+        hudCard = this; distanceOnly = false;
         this.enabled = enabled; visible = imageVisible = screenSaver = false;
         generation = revision = 0;
         image = via = distance = nextRoad = auxiliaryKind = auxiliaryText = auxiliaryImage = "";
@@ -71,6 +74,7 @@ public final class StockManeuverCardState {
         signs = followingSigns = Collections.emptyList();
     }
     private StockManeuverCardState(JSONObject source) throws Exception {
+        distanceOnly = false;
         enabled = visible = true;
         generation = source.getLong("generation"); revision = source.getLong("revision");
         if (generation <= 0 || revision <= 0) throw new IllegalArgumentException();
@@ -89,6 +93,39 @@ public final class StockManeuverCardState {
         auxiliaryText = (label(aux.optString("prefix")) + " " + label(aux.optString("text"))).trim();
         displayAuxiliaryText = auxiliaryCaption(auxiliaryKind, auxiliaryText);
         auxiliaryLanes = lanes(aux.optJSONArray("lanes"));
+        hudCard = hasMain() && (!lanes.isEmpty() || !auxiliaryLanes.isEmpty()
+                || "NEXT_UPCOMING_LANES".equals(auxiliaryKind))
+                ? new StockManeuverCardState(this, "route_factory".equals(source.optString("source")))
+                : this;
+    }
+
+    /** Only the fixed HUD card uses this view. Keep the original frame for other consumers. */
+    public StockManeuverCardState forHudCard() { return hudCard; }
+
+    private StockManeuverCardState(StockManeuverCardState original, boolean routeFactory) {
+        hudCard = this;
+        enabled = original.enabled;
+        visible = original.visible;
+        generation = original.generation;
+        revision = original.revision;
+        screenSaver = original.screenSaver;
+        // RouteFactoryCard builds image from this action before it selects the lane artwork.
+        // Hidden images in commands from other producers can belong to an earlier action.
+        imageVisible = !original.image.isEmpty() && (original.imageVisible
+                || (routeFactory && !original.lanes.isEmpty()));
+        image = imageVisible ? original.image : "";
+        via = imageVisible ? original.via : "";
+        distance = original.distance;
+        distanceOnly = !imageVisible && !distance.isEmpty();
+        nextRoad = original.nextRoad;
+        signs = original.signs;
+        followingSigns = original.followingSigns;
+        lanes = auxiliaryLanes = Collections.emptyList();
+        boolean lanesRow = "NEXT_UPCOMING_LANES".equals(original.auxiliaryKind);
+        auxiliaryKind = lanesRow ? "" : original.auxiliaryKind;
+        auxiliaryImage = lanesRow ? "" : original.auxiliaryImage;
+        auxiliaryText = lanesRow ? "" : original.auxiliaryText;
+        displayAuxiliaryText = lanesRow ? "" : original.displayAuxiliaryText;
     }
     private static String auxiliaryCaption(String kind, String text) {
         if (!"NEXT_UPCOMING_MANEUVER".equals(kind) && !"NEXT_UPCOMING_LANES".equals(kind)
@@ -103,7 +140,7 @@ public final class StockManeuverCardState {
         return caption.isEmpty() ? distance : caption + " · " + distance;
     }
 
-    public boolean hasMain() { return visible && ((imageVisible && !image.isEmpty()) || !lanes.isEmpty()); }
+    public boolean hasMain() { return visible && (distanceOnly || (imageVisible && !image.isEmpty()) || !lanes.isEmpty()); }
     public boolean hasAuxiliary() { return visible && (!displayAuxiliaryText.isEmpty() || !auxiliaryImage.isEmpty() || !auxiliaryLanes.isEmpty()); }
     public static StockManeuverCardState parse(String raw, long epoch, boolean routeActive) {
         return parse(raw, epoch, routeActive, null);

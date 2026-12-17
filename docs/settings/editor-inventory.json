@@ -1262,7 +1262,7 @@
         "По маршруту",
         "По направлению движения",
         "По центру",
-        "Поворот и полосы 90 % · живые светофоры 70 %",
+        "Поворот и полосы 90 % · живые светофоры 75 %",
         "Подложка HUD",
         "Подложка всегда рисуется ниже всех HUD-виджетов.",
         "Подписи",
@@ -1507,7 +1507,7 @@
       ],
       "numeric_controls": 1,
       "path": "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java",
-      "sha256": "fc180b6286439ec4cc87c26235ecf798b9323853d1869941b547b53538e4352f"
+      "sha256": "92970fd26ee99d82d1238b3020cf677c534a8df31e7685a697f5cc67d7e43b69"
     },
     {
       "class": "dezz.status.widget.InformationPanelSettingsActivity",

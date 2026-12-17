@@ -265,7 +265,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java": {
-      "sha256": "fc180b6286439ec4cc87c26235ecf798b9323853d1869941b547b53538e4352f",
+      "sha256": "92970fd26ee99d82d1238b3020cf677c534a8df31e7685a697f5cc67d7e43b69",
       "access_kinds": [
         "external_resource"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "5c417c741101e96b52fddc5178d2b3b8640a99059f8a4eff9a96369fdf1a74f6",
+      "sha256": "c2c792d3c29bc3a0451a2e990be5b9a09c734506ae54e837ed224e3552cc3e3e",
       "access_kinds": [
         "external_resource"
       ]

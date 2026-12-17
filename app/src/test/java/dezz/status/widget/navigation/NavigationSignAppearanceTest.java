@@ -11,7 +11,7 @@ public final class NavigationSignAppearanceTest {
                 new NavigationIntegrationConfig(), NavigationIntegrationConfig.fromJson("{}"),
                 NavigationIntegrationConfig.fromJson("{\"hudMap\":{}}")}) {
             assertEquals(90, config.hudMap.laneGuidanceScalePercent);
-            assertEquals(70, config.hudMap.trafficLightScalePercent);
+            assertEquals(75, config.hudMap.trafficLightScalePercent);
             assertEquals(100, config.hudMap.routeTrafficLightScalePercent);
             assertEquals(100, config.hudMap.routeTurnLengthPercent);
             assertEquals(100, config.hudMap.routeTurnHeadSizePercent);
@@ -24,12 +24,13 @@ public final class NavigationSignAppearanceTest {
                 assertEquals(100, other.trafficLightScalePercent);
             }
         }
-        assertHudSignScales(new JSONObject().put("laneGuidanceScalePercent", 115), 115, 70);
+        assertHudSignScales(new JSONObject().put("laneGuidanceScalePercent", 115), 115, 75);
+        assertHudSignScales(new JSONObject().put("trafficLightScalePercent", 70), 90, 70);
         assertHudSignScales(new JSONObject().put("trafficLightScalePercent", 100), 90, 100);
     }
 
     @Test public void savedHudSizesAreAbsoluteIncludingThePreviousDefaults() throws Exception {
-        for (int[] pair : new int[][]{{100, 100}, {90, 70}, {65, 125}, {50, 250}}) {
+        for (int[] pair : new int[][]{{100, 100}, {90, 70}, {90, 75}, {65, 125}, {50, 250}}) {
             assertHudSignScales(new JSONObject().put("laneGuidanceScalePercent", pair[0])
                     .put("trafficLightScalePercent", pair[1]), pair[0], pair[1]);
         }
