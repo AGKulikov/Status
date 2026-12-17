@@ -1,0 +1,47 @@
+{
+  "sourceCommit": "8da2421028f6b863534450074accbf7e4883aab3",
+  "sourceTree": "1ffea7d72df80e0f4bad6fbed70929ef1591594c",
+  "orchestratorCommit": "87e721b7b96c9407c3a7a0573fa04e4a185cf766",
+  "buildRunId": 50031087883,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/50031087883",
+  "androidTests": {
+    "tests": 3125,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 712,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonEvidenceSha256": "4a308b95c1a5e2978f11a7fcec7f92cf2dd98f8fae2ce0538a6dbdf5ae153dc9",
+  "releaseApks": [
+    "Natro-3.9.6-signed.apk",
+    "Navigator-30.3.0-Natro-3.9.6-signed.apk"
+  ],
+  "natroSignedSha256": "39b94a58d90f488beb221f208a6e1cc8f688a2b669443c95fd942d009cc4af84",
+  "navigatorSignedSha256": "f4ffa83b6105e136fedf0e8a96aecb9f2718b4957d96a5488c2cf89cb9fce94e",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "helperVersion": 71,
+  "helperChanged": false,
+  "navigatorChanged": true,
+  "releaseComposition": "Natro and Navigator",
+  "navigatorPairRequired": true,
+  "requiredNavigatorVersion": "30.3.0 Natro 3.9.6",
+  "musicVersion": 8,
+  "musicChanged": false,
+  "natroBuildStagedIndependently": true,
+  "installOverNatroVersion": "3.9.5",
+  "installOverNavigatorVersion": "30.3.0 Natro 3.9.5",
+  "protectedAreasIpc": {
+    "capabilityBit": 17,
+    "capabilityValue": 131072,
+    "message": 23,
+    "actualDexPairVerified": true,
+    "unsignedEvidenceSha256": "4ff4eff52119b1a9800b66c590ec0f923f83c9b4d624fa730b733a7c1b90f9d5",
+    "signedEvidenceSha256": "30588e4177645295d115072da907510f9526a22e22c7f849890ebaefd403fac9"
+  },
+  "physicalKx11Verification": "pending"
+}
