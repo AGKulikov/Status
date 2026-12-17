@@ -1,5 +1,6 @@
 """Exercise the production Trial path with ephemeral CMS envelopes. No Apple account or device."""
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 import plistlib
 from subprocess import DEVNULL, run
@@ -12,13 +13,47 @@ DEVICE = "12345678-ABCDEF1234567890"
 OTHER = "12345678-ABCDEF1234567891"
 
 
+def tlv(tag, payload):
+    n = len(payload)
+    length = n.to_bytes(max(1, (n.bit_length() + 7) // 8), "big")
+    if n >= 128:
+        length = bytes([128 + len(length)]) + length
+    return bytes([tag]) + length + payload
+
+
+def value(v):
+    if isinstance(v, bool):
+        return tlv(1, b"\xff" if v else b"\x00")
+    if isinstance(v, int) and 0 <= v < 128:
+        return tlv(2, bytes([v]))
+    if isinstance(v, bytes):
+        return tlv(4, v)
+    if isinstance(v, datetime):
+        return tlv(0x17, v.strftime("%y%m%d%H%M%SZ").encode("ascii"))
+    if isinstance(v, str):
+        return tlv(0x0c, v.encode("utf-8"))
+    if isinstance(v, list):
+        return tlv(0x30, b"".join(value(item) for item in v))
+    if isinstance(v, dict):  # versioned entitlements, ordered by key
+        return tlv(0x70, value(1) + tlv(0xb0, b"".join(value([k, v[k]]) for k in sorted(v))))
+    raise ValueError("unexpected synthetic field")
+
+
+def profile_der(fields):
+    # Independently encode the complete signed SET. Certificate data become SHA-256 digests.
+    fields = {"ProfileDistributionType": "LIMITED", **fields}
+    fields["DeveloperCertificates"] = [sha256(c).digest() for c in fields["DeveloperCertificates"]]
+    return tlv(0x31, b"".join(sorted(value([k, v]) for k, v in fields.items())))
+
+
 def fixtures(tmp):
     def openssl(*args, data=None):
         run(["openssl", *args], cwd=tmp, input=data, stdout=DEVNULL, stderr=DEVNULL, check=True)
 
     # The CMS signer and the developer certificate embedded in the XML are independent.
-    for serial, name in enumerate(("signer", "other", "developer"), start=1):
-        openssl("req", "-x509", "-nodes", "-newkey", "rsa:2048", "-days", "14",
+    for serial, name in enumerate(("signer", "other", "developer", "inner", "inner-other"), start=1):
+        key = ("ec", "-pkeyopt", "ec_paramgen_curve:P-256") if name.startswith("inner") else ("rsa:2048",)
+        openssl("req", "-x509", "-nodes", "-newkey", *key, "-days", "14",
                 "-set_serial", str(serial), "-subj", "/CN=Synthetic test " + name,
                 "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "keyUsage=digitalSignature",
                 "-keyout", name + ".key", "-out", name + ".pem")
@@ -29,20 +64,25 @@ def fixtures(tmp):
     base = now.replace(tzinfo=None)
     day = timedelta(days=1)
 
-    def sign(name, number, *, team=TEAM, bundle="ru.natro.installtest", leaf="signer",
-             developer="developer", devices=(DEVICE,), rights=None, created=-1, expires=6):
+    def cms(name, body, leaf, digest):
+        openssl("cms", "-sign", "-binary", "-nodetach", "-nosmimecap", "-md", digest,
+                "-outform", "DER", "-out", name, "-signer", leaf + ".pem", "-inkey", leaf + ".key",
+                data=body)
+
+    def profile(number, *, team=TEAM, bundle="ru.natro.installtest", developer="developer",
+                devices=(DEVICE,), rights=None, created=-1, expires=6):
         ent = {"application-identifier": f"{team}.{bundle}.{team}",
                "com.apple.developer.team-identifier": team, "get-task-allow": True}
         ent.update(rights or {})
-        body = plistlib.dumps({
+        return {
             "TeamIdentifier": [team], "ApplicationIdentifierPrefix": [team], "Platform": ["iOS"],
             "ProvisionedDevices": list(devices), "Entitlements": ent, "UUID": str(UUID(int=number)),
             "CreationDate": base + created * day, "ExpirationDate": base + expires * day,
             "DeveloperCertificates": [(tmp / (developer + ".der")).read_bytes()],
-        })
-        openssl("cms", "-sign", "-binary", "-nodetach", "-nosmimecap", "-md", "sha256",
-                "-outform", "DER", "-out", name, "-signer", leaf + ".pem", "-inkey", leaf + ".key",
-                data=body)
+        }
+
+    def sign(name, number, *, leaf="signer", **kwargs):
+        cms(name, plistlib.dumps(profile(number, **kwargs)), leaf, "sha256")
 
     sign("oldest", 1, created=-6, expires=1)
     sign("older", 2, created=-5, expires=2)
@@ -60,7 +100,55 @@ def fixtures(tmp):
     sign("older-creation", 13, created=-5)
     sign("more-devices", 14, devices=(DEVICE, OTHER))
     sign("newest", 15, created=0, expires=7)
-    for name in ("fresh", "reference"):
+
+    # Both envelopes are signed, even for mismatched payloads. Every negative
+    # case keeps the outer application, team and expiry eligible for preview.
+    old = dict(profile(16), LocalProvision=True, Version=1, TimeToLive=7, IsXcodeManaged=False,
+               Name="Synthetic test", AppIDName="Natro Test", TeamName="Тест",
+               Platform=["iOS", "xrOS", "visionOS"])
+    old["Entitlements"].update({"keychain-access-groups": [TEAM + ".*"],
+                                "com.apple.security.application-groups": []})
+    gap = timedelta(minutes=94)
+    current = dict(old, UUID=str(UUID(int=17)), CreationDate=old["CreationDate"] + gap,
+                   ExpirationDate=old["ExpirationDate"] + gap)
+
+    def dual(name, outer=current, *, patch=None, leaf="signer", inner="inner", digest="sha256",
+             corrupt=False, suffix=b"", wrapper="sha1"):
+        body = outer.copy()
+        if inner:
+            cms("nested", profile_der({**outer, **(patch or {})}) + suffix, inner, digest)
+            nested = (tmp / "nested").read_bytes()
+            if corrupt:
+                nested = nested[:-1] + bytes([nested[-1] ^ 1])
+            body["DER-Encoded-Profile"] = nested
+        cms(name, plistlib.dumps(body), leaf, wrapper)
+
+    dual("dual-reference", old)
+    dual("dual-fresh")
+    dual("dual-wrong-outer", leaf="other")
+    dual("dual-wrong-inner", inner="inner-other")
+    dual("dual-broken-inner", corrupt=True)
+    dual("dual-broken-reference", old, corrupt=True)
+    dual("dual-weak-inner", digest="sha1")
+    dual("dual-trailing", suffix=b"\0")
+    dual("dual-missing", inner=None)
+    dual("dual-missing-reference", old, inner=None)
+    dual("dual-strong-reference", old, wrapper="sha256")
+    dual("dual-stripped", wrapper="sha256", inner=None)
+    rights = current["Entitlements"]
+    for tag, patch in {
+        "date": {"ExpirationDate": old["ExpirationDate"]},
+        "created": {"CreationDate": old["CreationDate"]},
+        "app": {"Entitlements": {**rights, "application-identifier": TEAM + ".ru.other"}},
+        "rights": {"Entitlements": {**rights, "get-task-allow": False}},
+        "cert": {"DeveloperCertificates": [(tmp / "other.der").read_bytes()]},
+        "device": {"ProvisionedDevices": [OTHER]},
+        "uuid": {"UUID": old["UUID"]},
+        "distribution": {"ProfileDistributionType": "OTHER"},
+        "extra": {"Unexpected": True},
+    }.items():
+        dual("dual-different-" + tag, patch=patch)
+    for name in ("fresh", "reference", "dual-fresh"):
         cms = (tmp / name).read_bytes()
         (tmp / ("broken-" + name)).write_bytes(cms[:-1] + bytes([cms[-1] ^ 1]))
     return str(int(now.timestamp()) * 1000)
@@ -70,7 +158,7 @@ def main():
     with TemporaryDirectory(prefix="renewal-trial-") as directory:
         tmp = Path(directory)
         now = fixtures(tmp)
-        sources = ["Profiles", "Inventory", "ProfileSignature", "ProfilePolicy", "Trial"]
+        sources = ["Profiles", "Inventory", "ProfileSignature", "ProfilePolicy", "ProfileDer", "Trial"]
         run(["javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options",
              "-proc:none", "-d", directory, *["src/" + s + ".java" for s in sources],
              "smoke/TransactionTest.java"], cwd=ROOT, check=True)

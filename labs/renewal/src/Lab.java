@@ -20,7 +20,7 @@ import java.util.concurrent.*;
 
 /** Automatic sessions only read. One foreground confirmation permits one Natro Test profile. */
 public final class Lab extends Activity implements Attempt.Ui {
-    private static final String VERSION="0.3.0";
+    private static final String VERSION="0.3.1";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());

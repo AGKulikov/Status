@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "fe6d2ea9e33c22d437cd8890c968ad5578aacc4fa975bffd3647c6356c941710",
+  "ledger_sha256": "a8bd0eb9146b821e9da0869c72c7c85ffa796cb76af1cd6c3d96b13e43cc26c2",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6132,9 +6132,19 @@
     {
       "key": "S428",
       "start": 9276,
-      "end": 9278,
+      "end": 9279,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, большой журнал SideStore",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S429",
+      "start": 9280,
+      "end": 9282,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, проверка двух подписей профиля",
       "parents": [
         "S000"
       ]

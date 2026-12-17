@@ -143,7 +143,7 @@ final class ProfilePolicy {
     /** Small typed plist reader. Dict order is irrelevant. Arrays preserve order.
      * Reject unsupported types, nested duplicate keys and declarations before use.
      */
-    private static final class Plist extends DefaultHandler {
+    static final class Plist extends DefaultHandler {
         private static final Pattern DTD = Pattern.compile(
                 "<!DOCTYPE\\s+plist\\s+PUBLIC\\s+\"-//Apple//DTD PLIST 1\\.0//EN\"\\s+"
                 + "\"https?://www\\.apple\\.com/DTDs/PropertyList-1\\.0\\.dtd\"\\s*>");

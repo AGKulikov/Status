@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.security.auth.x500.X500Principal;
 
@@ -33,6 +34,31 @@ final class ProfileSignature {
         if (raw == trustedReference) return reference.body;
         Arrays.fill(reference.body, (byte) 0);
         return new Envelope(raw, reference).body;
+    }
+
+    // Only this fixed flag may cross the UI boundary. Provider exceptions can
+    // disclose identifiers and certificate details.
+    static final class InvalidProfile extends GeneralSecurityException {
+        final boolean fromPhone;
+        InvalidProfile(boolean fromPhone) { this.fromPhone = fromPhone; }
+    }
+
+    /** Only the phone supplies the authenticated reference. Verify both
+     * encodings before exposing either XML body to compatibility checks. */
+    static byte[][] profiles(byte[] phone, byte[] imported) throws Exception {
+        Envelope source;
+        try {
+            source = new Envelope(phone, null, true);
+        } catch (Exception e) {
+            throw new InvalidProfile(true);
+        }
+        try {
+            Envelope candidate = new Envelope(imported, source, true);
+            return new byte[][]{source.body, candidate.body};
+        } catch (Exception e) {
+            Arrays.fill(source.body, (byte)0);
+            throw new InvalidProfile(false);
+        }
     }
 
     private static final String SIGNED = "2a864886f70d010702";
@@ -57,7 +83,13 @@ final class ProfileSignature {
         final byte[] body;
         final boolean usesAttributes;
 
+        final boolean legacy;
+        final Envelope inner;
         Envelope(byte[] raw, Envelope trusted) throws Exception {
+            this(raw, trusted, false);
+        }
+
+        Envelope(byte[] raw, Envelope trusted, boolean profile) throws Exception {
             Cursor c = new Cursor(raw);
             int outer = c.open(0x30);
             check(SIGNED.equals(c.oid()));
@@ -99,7 +131,14 @@ final class ProfileSignature {
             check(digestAlgorithm.equals(c.algorithm()));
             int bits;
             String rsa, ec;
+            legacy = digestAlgorithm.equals("2b0e03021a");
+            if (trusted != null) check(legacy == trusted.legacy);
             switch (digestAlgorithm) {
+                case "2b0e03021a":
+                    // Only the outer CMS of a dual-signed profile. Never a
+                    // generic SHA-1 signature or the inner authority.
+                    check(profile && version == 1);
+                    bits = 1; rsa = "05"; ec = null; break;
                 case "608648016503040201": bits = 256; rsa = "0b"; ec = "02"; break;
                 case "608648016503040202": bits = 384; rsa = "0c"; ec = "03"; break;
                 case "608648016503040203": bits = 512; rsa = "0d"; ec = "04"; break;
@@ -117,7 +156,7 @@ final class ProfileSignature {
                 check(((RSAPublicKey) signer.getPublicKey()).getModulus().bitLength() >= 2048);
                 keyType = "RSA";
             } else {
-                check(algorithm.equals("2a8648ce3d0403" + ec) && signer.getPublicKey() instanceof ECPublicKey);
+                check(!legacy && algorithm.equals("2a8648ce3d0403" + ec) && signer.getPublicKey() instanceof ECPublicKey);
                 check(((ECPublicKey) signer.getPublicKey()).getParams().getOrder().bitLength() >= 256);
                 keyType = "ECDSA";
             }
@@ -132,6 +171,24 @@ final class ProfileSignature {
             verifier.initVerify(signer.getPublicKey());
             verifier.update(signedBytes);
             check(verifier.verify(sig));
+            if (!profile) { inner = null; return; }
+            Map<?,?> xml = ProfilePolicy.Plist.read(body);
+            byte[] nested = ProfileDer.embedded(xml);
+            if (trusted != null) check((nested != null) == (trusted.inner != null));
+            if (nested == null) {
+                check(!legacy);
+                inner = null;
+                return;
+            }
+            check(usesAttributes);
+            inner = new Envelope(nested, trusted == null ? null : trusted.inner);
+            try {
+                check(inner.usesAttributes && inner.signer.getPublicKey() instanceof ECPublicKey);
+                ProfileDer.match(xml, inner.body);
+            } finally {
+                Arrays.fill(inner.body, (byte)0);
+                Arrays.fill(nested, (byte)0);
+            }
         }
 
         private boolean contains(byte[] cert) {

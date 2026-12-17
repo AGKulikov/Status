@@ -58,6 +58,7 @@ with TemporaryDirectory(prefix='cms-synthetic-') as tmp:
     assert cms.count(oid) == 1
     (tmp / 'duplicate').write_bytes(cms.replace(oid, oid[:-1] + b'\x03'))
     run(['javac', '-encoding', 'UTF-8', '-source', '8', '-target', '8', '-Xlint:-options',
-         '-d', str(tmp), 'src/ProfileSignature.java', 'test/ProfileSignatureTest.java'],
+         '-d', str(tmp), 'src/Profiles.java', 'src/ProfilePolicy.java', 'src/ProfileDer.java',
+         'src/ProfileSignature.java', 'test/ProfileSignatureTest.java'],
         cwd=ROOT, check=True)
     run(['java', '-cp', str(tmp), 'ru.natro.renewallab.ProfileSignatureTest'], cwd=tmp, check=True)

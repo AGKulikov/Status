@@ -413,14 +413,14 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Renewal Lab","0.3.0","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Renewal Lab","0.3.1","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
         tap("Журнал");
         main.idleFor(150,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Журнал текущего запуска");
-        TextView transcript=find(d.getWindow().getDecorView(),"0.3.0 • API 28");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.3.1 • API 28");
         assertNotNull(transcript);
         assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();

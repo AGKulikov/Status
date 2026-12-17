@@ -91,8 +91,9 @@ final class Trial {
             if(!inv.newerThanAll(next))
                 return reject("Срок не увеличился или профили противоречат друг другу. Запись отменена.");
             if(candidate!=null && !next.digest.equals(candidate.digest)) return reject("Файл изменился.");
-            oldBody=ProfileSignature.verify(old,old);
-            nextBody=ProfileSignature.verify(file,old);
+            byte[][] checked=ProfileSignature.profiles(old,file);
+            oldBody=checked[0];
+            nextBody=checked[1];
             // The parser used for display and the verified signature must
             // refer to exactly the same signed content (including the date).
             if(!consistent(ref,oldBody) || !consistent(next,nextBody))
@@ -108,8 +109,12 @@ final class Trial {
             erase();
             state=State.HANDED_OFF;
             return pass;
+        } catch(ProfileSignature.InvalidProfile ex) {
+            return reject(ex.fromPhone
+                    ? "Исходный профиль с iPhone не прошёл проверку подписей и содержимого."
+                    : "Новый файл не прошёл сверку подписей и содержимого с профилем iPhone.");
         } catch(Exception ex) {
-            return reject("Не подтверждена подпись профиля. Нужен тот же подписант, что у исходной записи.");
+            return reject("Не удалось проверить профили. Запись отменена.");
         } finally {
             if(oldBody!=null) Arrays.fill(oldBody,(byte)0);
             if(nextBody!=null) Arrays.fill(nextBody,(byte)0);

@@ -26,15 +26,15 @@ public final class TransactionTest {
             return Trial.load(in);
         }
     }
-    private TransactionTest(String[] args) throws Exception {
+    private TransactionTest(String[] args, String source, String candidate) throws Exception {
         now = Long.parseLong(args[0]);
         String team = args[1], bundle = Profiles.TEST + "." + team;
         wire = "OK\n" + bundle + "\t" + team + "." + bundle + "\t" + team + "\t1.1\t2";
         device = args[2];
         other = args[3];
-        reference = load("reference");
+        reference = load(source);
         anchor = Profiles.digest(reference);
-        fresh = load("fresh");
+        fresh = load(candidate);
         before = Arrays.asList(load("older"), reference, load("helper"), load("oldest"));
         after = Profiles.inspect(Arrays.asList(reference, fresh, load("helper")));
         check(after.complete && after.entries.size() == 3, "fixture readback");
@@ -128,10 +128,34 @@ public final class TransactionTest {
         check(ambiguous.decide(lookup(before), before, "", now, START) == null && !ambiguous.preview(),
                 "missing device ID with multiple candidates");
     }
+    private static void nestedProfiles(String[] args) throws Exception {
+        TransactionTest dual = new TransactionTest(args, "dual-reference", "dual-fresh");
+        Trial sent = dual.sent();
+        check(sent.checkReadback(dual.after) && sent.verified(), "nested CMS readback");
+        Trial alteredNew = new Trial(dual.anchor, load("dual-different-device"));
+        alteredNew.decide(dual.lookup(dual.before), dual.before, dual.device, dual.now, START);
+        check(alteredNew.error().startsWith("Новый файл") && !alteredNew.preview(), "safe candidate error");
+        TransactionTest invalidOld = new TransactionTest(args, "dual-broken-reference", "dual-fresh");
+        Trial alteredOld = new Trial(invalidOld.anchor, invalidOld.fresh);
+        alteredOld.decide(invalidOld.lookup(invalidOld.before), invalidOld.before, invalidOld.device, invalidOld.now, START);
+        check(alteredOld.error().startsWith("Исходный профиль") && !alteredOld.preview(), "safe phone error");
+        for (String name : new String[]{"broken-dual-fresh", "dual-wrong-outer", "dual-wrong-inner",
+                "dual-broken-inner", "dual-weak-inner", "dual-trailing", "dual-missing", "dual-stripped"})
+            dual.rejectImport(name);
+        for (String field : new String[]{"date", "created", "app", "rights", "cert", "device", "uuid",
+                "distribution", "extra"})
+            dual.rejectImport("dual-different-" + field);
+        for (String source : new String[]{"dual-broken-reference", "dual-missing-reference",
+                "dual-strong-reference"}) {
+            TransactionTest bad = new TransactionTest(args, source, "dual-fresh");
+            bad.rejectImport("dual-fresh");
+        }
+    }
     public static void main(String[] args) throws Exception {
-        TransactionTest suite = new TransactionTest(args);
+        TransactionTest suite = new TransactionTest(args, "reference", "fresh");
         suite.readback();
         suite.changes();
+        nestedProfiles(args);
         for (byte[] input : new byte[][] {new byte[0], {0x30}, {1,2}, new byte[Trial.MAX + 1]}) {
             if (input.length > Trial.MAX) input[0] = 0x30;
             try {
