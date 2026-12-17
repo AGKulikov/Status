@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a8bd0eb9146b821e9da0869c72c7c85ffa796cb76af1cd6c3d96b13e43cc26c2",
+  "ledger_sha256": "aaf956154f6ed41bc0a730e8be639cd3330414b36576d77584eeb754efdc1bdf",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6142,9 +6142,19 @@
     {
       "key": "S429",
       "start": 9280,
-      "end": 9282,
+      "end": 9283,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, проверка двух подписей профиля",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S430",
+      "start": 9284,
+      "end": 9286,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.1",
       "parents": [
         "S000"
       ]
