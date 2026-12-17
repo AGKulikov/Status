@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "990bf8b6d984ced5e2eaba9fa3a7efd3b32aed5bd2b058737c6271d0ee948b4c",
+  "ledger_sha256": "920f5db74c0446e2e649cf39d641f4f84ae885f11f19e7ab3cddb560f6af902f",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6112,9 +6112,19 @@
     {
       "key": "S426",
       "start": 9268,
-      "end": 9270,
+      "end": 9271,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S427",
+      "start": 9272,
+      "end": 9274,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, пустой список после запроса профиля",
       "parents": [
         "S000"
       ]
