@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 COUNTS = ("tests", "failures", "errors", "skipped")
 REQUIRED_REGRESSION_TESTS = (
+    'test_navigation_mod_tools.NavigationModToolsTest.test_hud_renderer_forbids_native_navigation_layer_on_external_map',
     'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_397_requires_current_bridge_identity_and_exact_published_previous',
     'test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_397_only_advances_over_exact_stable_and_signed_candidate',
     'test_hud_factory_placement.HudFactoryPlacementTest.test_timer_and_lanes_respect_each_reservation_and_route',
