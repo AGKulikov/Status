@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Natro · Светофор и полосы на HUD</title>
+<style>
+:root{--ink:#102937;--dim:#49616c;--mint:#04675c;--edge:#cfdddf;--dark:#081b29;--ground:#eef3f3}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+main{max-width:1456px;margin:auto;padding:28px clamp(15px,3.5vw,52px) 32px}
+h1,h2,p,figure{margin:0}
+.mast,.brand,.option,.bar,.line,.cap,.choices,.alert,.toggle{display:flex;align-items:center}
+.mast,.bar,.cap,.line{justify-content:space-between}
+.brand,.mast{font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:750;color:var(--mint)}
+.brand{gap:10px}
+.brand svg{width:25px;height:25px}
+.brand b{font-size:15px;letter-spacing:.13em}
+.brand i{display:block;width:1px;height:13px;background:#94b0b2}
+.mast>span{font-size:11px;letter-spacing:.085em;border:1px solid #a9c9c6;padding:5px 11px;border-radius:20px}
+h1{font-size:clamp(29px,3.55vw,48px);line-height:1.11;font-weight:750;letter-spacing:-.045em;margin:20px 0 7px}
+p{color:var(--dim)}
+header p{font-size:16px}
+.options{margin-top:22px;display:grid;grid-template-columns:auto auto 1fr;gap:22px;border-radius:19px;background:#fff;border:1px solid var(--edge);padding:17px 21px;align-items:center}
+h2{font-size:13px;font-weight:650;color:var(--dim);margin-bottom:6px}
+.option{background:#edf2f3;border-radius:12px;padding:3px;gap:2px}
+button{border:0;background:transparent;color:var(--dim);font:inherit;line-height:1.18;font-weight:620;cursor:pointer;min-height:39px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:6px 14px;border-radius:9px;white-space:nowrap;font-size:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button[aria-pressed=true]{color:#fff;background:#123448}
+button:focus-visible,.toggle input:focus-visible+.switch,summary:focus-visible{outline:3px solid #ed9e3b;outline-offset:3px}
+button i{width:10px;height:10px;background:var(--bullet);border-radius:50%;border:1px solid #18415033;box-shadow:0 0 0 1px #ffffff45}
+button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.toggle{justify-self:end;margin-top:22px;padding:6px 0;position:relative;color:var(--ink);font-weight:620;font-size:14px;gap:9px;cursor:pointer;min-height:41px}
+.toggle input{position:absolute;opacity:0;width:42px;height:32px;margin:0}
+.switch{display:block;flex:none;width:42px;height:25px;border-radius:20px;background:#687b85;padding:3px}
+.switch:before{content:"";display:block;width:19px;height:19px;border-radius:50%;background:white;box-shadow:0 1px 3px #0a27354b}
+.toggle input:checked+.switch{background:var(--mint)}
+.toggle input:checked+.switch:before{transform:translateX(17px)}
+.toggle input:disabled+.switch{opacity:.5}
+.toggle:has(input:disabled){color:#697e85;cursor:default}
+#feedback{font-size:14px;color:#245853;padding:11px 3px 1px}
+#feedback.warn{color:#82460a}
+.bar{margin:23px 0 11px;gap:10px}
+.bar h2{margin:0;font-size:19px;letter-spacing:-.025em;color:var(--ink)}
+.bar .option,#choice{background:#dfe9e9}
+.bar button[aria-pressed=true],#choice button[aria-pressed=true]{color:#0b423c;background:white;box-shadow:0 1px 4px #07262820}
+.bar button,#choice button{min-height:34px;font-size:13px}
+#choice{max-width:580px;margin:0 auto 12px}
+#choice button{flex:1}
+#board{display:grid;gap:15px;align-items:start;margin-inline:auto}
+#board[data-mode="rows"]{grid-template-columns:minmax(0,1fr);max-width:740px}
+#board[data-mode="cols"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#board[data-mode="one"]{grid-template-columns:minmax(0,1fr);max-width:860px}
+figure{min-width:0;overflow:hidden;background:white;border:1px solid var(--edge);border-radius:18px;box-shadow:0 3px 6px #12334405}
+.cap{background:#102d3e;gap:6px;padding:12px 14px;line-height:1.2;color:#edf6f7;font-weight:650;font-size:15px}
+.cap b{display:block;background:#274959;min-width:23px;height:23px;line-height:23px;color:#8ff2d8;font-size:13px;text-align:center;border-radius:7px;font-weight:730}
+.cap span{flex:1;min-width:0}
+.cap output{font-size:12px;color:#c4d6dd;font-weight:520;white-space:nowrap}
+figure svg{display:block;width:100%;height:auto;background:var(--dark)}
+figcaption{padding:13px 16px;color:var(--dim);font-size:14px;min-height:66px;line-height:1.4}
+figure[data-id="2"] .cap b{background:#9cf4d9;color:#0a463a}
+#board:not([data-mode="cols"]) figcaption{min-height:0}
+.alert{align-items:flex-start;gap:11px;font-size:14px;padding:17px 2px 15px;color:var(--dim)}
+.alert svg{flex:none;width:19px;height:19px;stroke:var(--mint);fill:none;stroke-width:1.8}
+.alert strong{color:var(--ink)}
+details{border-block:1px solid #c8d6d9;padding:12px 3px;font-size:14px}
+summary{cursor:pointer;font-weight:640;color:var(--mint)}
+details p{margin-top:8px;max-width:88ch}
+footer{color:#577079;margin-top:14px;font-size:12px}
+@media(max-width:1070px){
+.options{grid-template-columns:1fr auto;gap:9px 20px}
+.option button{flex:1}
+.toggle{grid-column:1/-1;justify-self:start;margin-top:0;min-height:32px}
+.cap{padding:9px 10px;font-size:14px}.cap output{font-size:11px}
+#board{gap:10px}
+figcaption{font-size:13px;min-height:82px;padding:10px 12px}
+}
+@media(min-width:781px) and (max-width:950px){
+.cap{display:grid;grid-template-columns:auto 1fr;gap:3px 7px}
+.cap b{grid-row:1/3}
+.cap output{grid-column:2}
+}
+@media(max-width:780px){
+main{padding:15px 13px 23px;max-width:644px}
+.mast>span{font-size:10px;padding:4px 8px;letter-spacing:.04em}
+.brand{font-size:11px;gap:7px;letter-spacing:.04em}
+.brand b{font-size:13px}
+.brand svg{width:22px;height:22px}
+h1{font-size:clamp(23px,6.8vw,37px);margin:14px 0 5px}
+header p{font-size:13px;line-height:1.36}
+.options{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:13px;gap:8px;padding:9px 10px;border-radius:15px}
+.options>div:first-child{width:100%}
+.options>div:nth-child(2){display:flex;align-items:center;justify-content:space-between;width:100%}
+.options>div:nth-child(2) .option{min-width:67%}
+h2{font-size:12px;margin-bottom:4px}
+.options>div:nth-child(2) h2{margin-bottom:0}
+button{font-size:13px;min-height:35px;gap:5px;padding:5px 7px}
+.toggle{width:100%;font-size:13px;justify-content:space-between;flex-direction:row-reverse;padding:0 2px;min-height:30px}
+#feedback{font-size:12px;line-height:1.33;padding-top:7px}
+.bar{margin:11px 0 9px;justify-content:center}
+.bar h2{display:none}
+.bar .option{width:100%}
+.bar button,#choice button{font-size:12px;padding-inline:4px;gap:4px;min-height:34px}
+.bar button svg{width:16px;height:16px}
+#board[data-mode="cols"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#board[data-mode="cols"] .cap{display:grid;grid-template-columns:auto 1fr;font-size:12px;gap:3px 5px;padding:7px}
+#board[data-mode="cols"] .cap output{grid-column:2;font-size:11px}
+#board[data-mode="cols"] .cap b{min-width:18px;height:18px;font-size:11px;line-height:18px}
+#board[data-mode="cols"] figcaption{font-size:12px;min-height:106px;padding:8px}
+figure{border-radius:14px}
+.cap{font-size:14px;padding:7px 10px}
+.cap output{font-size:12px}
+figcaption{min-height:0;font-size:13px;line-height:1.34;padding:9px 11px}
+#board[data-mode="rows"] figcaption{display:none}
+.alert{font-size:13px;gap:8px;padding:14px 2px}
+details{font-size:13px}
+}
+@media(max-width:355px){
+main{padding-inline:9px}
+.options{padding-inline:7px}
+.options button{font-size:12px;padding-inline:5px}
+.bar button svg{display:none}
+.brand{font-size:10px}
+.brand b{font-size:12px}
+#board[data-mode="cols"] .cap span{font-size:11px}
+}
+@media print{
+.options,.bar,#choice{display:none!important}
+#board{grid-template-columns:repeat(3,minmax(0,1fr))!important;max-width:none!important;margin-top:18px}
+#board figure{display:block!important}
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+.numbers{font-size:14px;margin:5px 0 18px;padding:18px;border:1px solid #cadcde;border-radius:16px;background:white;color:#122d3b}
+.numbers h2{font-size:19px;letter-spacing:-.3px;margin:0 0 6px}
+.numbers p{color:#405f70;line-height:1.46;max-width:90ch;margin:6px 0}
+.numbers table{font-size:inherit;width:100%;max-width:840px;border-collapse:collapse;margin:14px 0 12px;text-align:right}
+.numbers th,.numbers td{font-weight:500;padding:10px 6px;border-bottom:1px solid #d8e4e6}
+.numbers td{font-weight:700;white-space:nowrap}
+.numbers th:first-child{text-align:left}
+.numbers thead th{font-weight:600;color:#456172;background:#edf4f4}
+.numbers tr.focus{color:#006c5b;background:#e1f5ee}
+@media(max-width:520px){.numbers{font-size:13px;padding:13px}.numbers table{font-size:12px}.numbers th,.numbers td{padding:9px 4px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="mast">
+  <div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#09675b"/><path d="M7 21L14 5l7 16-7-3z" fill="#c0ffe8"/></svg><b>Natro</b><i></i> HUD 90 / 70</div>
+  <span>Учебный макет</span>
+ </div>
+ <h1>Светофор и полосы на HUD</h1>
+ <p>Сравните три варианта на одном перекрёстке. Цвет стрелки не даёт разрешения на манёвр.</p>
+</header>
+<noscript><p>Для сравнения схем откройте файл в браузере с включённым JavaScript. Интернет не нужен.</p></noscript>
+<section id="app" hidden>
+ <div class="options">
+  <div>
+   <h2 id="phase-label">Условный сигнал</h2>
+   <div class="option" id="phase" role="group" aria-labelledby="phase-label">
+    <button data-value="red"><i style="--bullet:#ff515c"></i>Красный</button>
+    <button data-value="green"><i style="--bullet:#19cc8b"></i>Зелёный</button>
+    <button data-value="none">Нет данных</button>
+   </div>
+  </div>
+  <div>
+   <h2 id="dir-label">Манёвр</h2>
+   <div class="option" id="dir" role="group" aria-labelledby="dir-label">
+    <button data-value="left"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M15 17v-6Q15 6 10 6H3m4-4L3 6l4 4"/></svg>Налево</button>
+    <button data-value="ahead"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 17V3M5 8l5-5 5 5"/></svg>Прямо</button>
+   </div>
+  </div>
+  <label class="toggle"><input type="checkbox" id="match" checked><span class="switch"></span>Направление сигнала совпадает</label>
+ </div>
+ <p id="feedback" aria-live="polite"></p>
+ <div class="bar">
+  <h2>Одинаковый масштаб и положение знака</h2>
+  <div class="option" id="mode" role="group" aria-label="Расположение схем">
+   <button data-value="rows"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="5" rx="1"/><rect x="2" y="12" width="16" height="5" rx="1"/></svg>Столбцом</button>
+   <button data-value="cols"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1"/><rect x="12" y="2" width="5" height="16" rx="1"/></svg>Рядом</button>
+   <button data-value="one"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/></svg>По одной</button>
+  </div>
+ </div>
+ <div id="choice" class="option" role="group" aria-label="Выбор схем"></div>
+ <div id="board"></div>
+ <div class="alert">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v1"/></svg>
+  <p><strong>Сигнал и секунды заданы вручную.</strong> Макет не подключён к светофору. Объединять подсказки можно только при проверенном совпадении сигнала с направлением манёвра. Здесь это условие задаёт переключатель.</p>
+ </div>
+ <section class="numbers">
+ <h2>Проверка на 1 000 маршрутах</h2>
+ <p>В 831 из 6 936 смоделированных манёвров встречались и подсказка по полосам, и связанный с поворотом таймер. Сравнение учитывает 33 904 шага по 0,2 с с расстоянием до манёвра от 20 до 800 м.</p>
+ <table><thead><tr><th>Как разместить секунды</th><th>Видны<br>оба</th><th>Смены<br>позиции</th></tr></thead>
+ <tbody><tr><th>Отдельно, как сейчас</th><td>7,32 %</td><td>1 754</td></tr>
+ <tr><th>Снизу, после наложения</th><td>7,87 %</td><td>1 754</td></tr>
+ <tr><th>Снизу, при выборе места</th><td>18,73 %</td><td>1 817</td></tr>
+ <tr><th>Внутри, знак остаётся на месте</th><td>23,44 %</td><td>1 754</td></tr>
+ <tr class="focus"><th>Внутри без сдвига, одно включение за манёвр</th><td>22,22 %</td><td>1 754</td></tr>
+ <tr><th>Внутри, место можно изменить</th><td>36,05 %</td><td>1 833</td></tr></tbody></table>
+ <p><strong>«Видны оба»</strong> — доля времени, когда для подсказки по полосам и сигнала с таймером не было пересечений. Корпус исходного таймера учитывался целиком, включая тень. Видимость стрелок на стекле требует отдельной проверки.</p>
+ <p><strong>Смены позиции</strong> посчитаны на всех маршрутах для одного и того же знака поворота между соседними кадрами. При ограничении в одно включение на манёвр число быстрых переключений таймера между отдельным и встроенным режимом снизилось со 192 до 127 по сравнению с повторным включением.</p>
+ <p>Стенд знает, какой сигнал создан у каждого поворота. Для машины ещё нужно установить, к какой секции и к каким полосам он относится. Вариант внутри рамки предполагает, что место для секунд есть без уменьшения стрелок и расстояния.</p>
+ </section>
+ <details>
+  <summary>Что меняется в трёх схемах</summary>
+  <p>В первой схеме таймер расположен на карте отдельно. Во второй под знаком появляется строка высотой 22 пикселя модели. В третьей таймер и цветная точка занимают свободное место справа от расстояния. Высота остаётся прежней.</p>
+  <p>Белый контур выделяет рекомендованные полосы. Другие направления показаны приглушённым цветом. Если нет данных, остаются обычные белые стрелки. Если связь с манёвром не подтверждена, светофор остаётся на карте отдельно.</p>
+  <p>Во всех схемах одинаковы масштаб фрагмента, точка манёвра и положение знака. За основу взят условный знак 138 × 64 пикселя. Для манёвра и полос выбран масштаб 90 %, для отдельного таймера 70 % от размера в модели. Размеры экрана телефона на эти пропорции не влияют.</p>
+ </details>
+ <footer>Natro · Схемы для сравнения компоновки. Читаемость на стекле и соответствие реальному светофору не проверялись.</footer>
+</section>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const narrow=matchMedia('(max-width:780px)');
+const state={phase:'red',dir:'left',mode:narrow.matches?'rows':'cols',one:2,pair:1};
+const headings=['Отдельный таймер','Секунды снизу','Секунды внутри'];
+const pairs=[[0,1],[0,2],[1,2]];
+const chosen=(id,value)=>el(id).querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.value===String(value))));
+for(const id of ['phase','dir','mode']){
+ el(id).querySelectorAll('button').forEach(btn=>btn.onclick=()=>{state[id]=btn.dataset.value;refresh()});
+}
+el('match').onchange=refresh;
+if(narrow.addEventListener)narrow.addEventListener('change',refresh);else narrow.addListener(refresh);
+for(const [i,title] of headings.entries()){
+ const card=document.createElement('figure');
+ card.dataset.id=i;
+ card.innerHTML='<div class="cap"><b>'+(i+1)+'</b><span>'+title+'</span><output></output></div><svg viewBox="0 0 216 108" role="img"></svg><figcaption></figcaption>';
+ el('board').append(card);
+}
+function select(i){
+ state[state.mode==='one'?'one':'pair']=i;
+ refresh();
+}
+function refresh(){
+ for(const k of ['phase','dir','mode'])chosen(k,state[k]);
+ const noData=state.phase==='none',match=el('match').checked;
+ el('match').disabled=noData;
+ el('feedback').className=(!match&&!noData)?'warn':'';
+ el('feedback').textContent=noData?'Нет сигнала и отсчёта. Рекомендованные стрелки остаются белыми.':match?'В примере сигнал относится к выбранному направлению. Сравните, где легче прочитать секунды.':'Связь с манёвром не подтверждена. Таймер остаётся отдельно, стрелки остаются белыми.';
+ const one=state.mode==='one',pair=state.mode==='cols'&&narrow.matches;
+ const group=el('choice');
+ group.hidden=!one&&!pair;
+ if(!group.hidden){
+  if(group.dataset.type!==state.mode){
+   group.dataset.type=state.mode;
+   group.innerHTML='';
+   (one?['1 · Отдельно','2 · Снизу','3 · Внутри']:['1 и 2','1 и 3','2 и 3']).forEach((text,i)=>{
+    const button=document.createElement('button');
+    button.textContent=text;button.dataset.value=i;button.onclick=()=>select(i);group.append(button);
+   });
+  }
+  chosen('choice',one?state.one:state.pair);
+ }
+ const board=el('board');board.dataset.mode=state.mode;
+ [...board.children].forEach((card,i)=>{
+  card.hidden=(one&&state.one!==i)||(pair&&!pairs[state.pair].includes(i));
+  const variant=match&&!noData?i:0;
+  const captions=['Сигнал и секунды вынесены на карту. Рекомендованные стрелки белые.','Под полосами добавлена строка таймера. Высота знака выросла на 22 пикселя.','Точка и секунды рядом с расстоянием. Размер знака сохранён.'];
+  card.querySelector('output').textContent='138 × '+(variant===1?86:64)+' px';
+  card.querySelector('figcaption').textContent=noData?'Данных о фазе нет. Остаются манёвр, расстояние и полосы.':!match?'Связь не подтверждена. Сигнал показан отдельно.':captions[i];
+  draw(card.querySelector('svg'),variant);
+ });
+}
+function line(d,color,width){
+ return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+function arrow(x,y,dir,size,chosen,color){
+ const d=dir==='ahead'?'M0 8V-8M-6-2L0-8 6-2':'M5 8V1Q5-5-1-5H-8M-3-10L-8-5-3 0';
+ const scale=size/20;
+ const outside=chosen&&color?line(d,'#ffffff',5.7):'';
+ return '<g transform="translate('+x+' '+y+') scale('+(dir==='right'?-scale:scale)+' '+scale+')">'+outside+line(d,chosen?(color||'#ffffff'):'#80a0c9',chosen?(color?3.45:4.55):2.8)+'</g>';
+}
+function text(x,y,v,size,weight=680,fill='#ffffff'){
+ return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="'+weight+'" text-anchor="middle" fill="'+fill+'">'+v+'</text>';
+}
+function dot(x,y,r,color){
+ return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#f7fbff" stroke-width=".8"/>';
+}
+function draw(svg,variant){
+ const left=state.dir==='left',on=state.phase!=='none',green=state.phase==='green';
+ const color=on?(green?'#14da83':'#ff4257'):null;
+ const seconds=green?'08 с':'24 с';
+ const route=left?'M35 98V80Q35 69 24 69H-2':'M35 98V-2';
+ const h=variant===1?86:64;
+ let s='';
+ // Один и тот же фрагмент карты во всех трёх вариантах.
+ const roads='M35 112V-5M-5 69H226M8 108V96Q8 89 15 89H73M151 114V94H223M136-4V42Q136 49 143 49H222';
+ s+=line(roads,'#173246',6)+line(roads,'#10293a',3.8);
+ s+=line(route,'#164e5e',9)+line(route,'#63e8ce',3.6);
+ s+=line('M35 69L73 50','#78aef4',1.9);
+ s+=dot(35,69,3.1,'#3e8cff');
+ s+='<path d="M35 86L41 101 35 98 29 101z" fill="#26dac3" stroke="white" stroke-width="1.35" stroke-linejoin="round"/>';
+ if(on&&variant===0){
+  s+=line('M35 65V39','#b7ccda',1.8);
+  s+='<rect x="6" y="19" width="54" height="28" rx="7" fill="#102638" stroke="#b8cbda" stroke-width=".9"/>';
+  s+=dot(18,33,7.5,color)+text(41,37.7,seconds,13.3,670);
+ }
+ s+='<g transform="translate(69 10)">';
+ s+='<rect x=".65" y=".65" width="136.7" height="'+(h-1.3)+'" rx="7.6" fill="#064795" stroke="#bedfff" stroke-width="1.3"/>';
+ s+=line('M5 32H133','#5184bd',.86);
+ s+=arrow(17.5,17,state.dir,21.4,true,null)+text(60.5,23.8,'150 м',20.2,700);
+ const dirs=['left','left','ahead','ahead','right'];
+ dirs.forEach((dir,j)=>{
+  const active=dir===state.dir;
+  s+=arrow(17+j*26.2,48.9,dir,20.4,active,variant&&active?color:null);
+ });
+ if(variant===1){
+  s+='<path d="M1.35 64H136.65V78Q136.65 84.65 130 84.65H8Q1.35 84.65 1.35 78Z" fill="#05366f"/>';
+  s+=line('M1.5 63.7H136.5','#8eb9e8',.85)+dot(48,74.4,5.4,color)+text(77,80.2,seconds,16.3);
+ }else if(variant===2){
+  s+=line('M91.5 7V26','#6190c4',.85)+dot(99.3,16.7,3.7,color)+text(119.5,21.65,seconds,13.8);
+ }
+ s+='</g>';
+ svg.innerHTML=s;
+ const signal=on?(green?'зелёный':'красный')+', '+seconds:'данных нет';
+ svg.setAttribute('aria-label',(left?'Налево':'Прямо')+' через 150 метров. '+(on?headings[variant]+'. ':'')+'Учебный сигнал — '+signal+'.');
+}
+refresh();
+el('app').hidden=false;
+</script>
+</body></html>

@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [17.12.2026 · Сигнал и отсчёт на знаке с полосами](diagnostics/hud-lane-signal-2026-12-17/README_RU.md) · [Результаты 38 вариантов](diagnostics/hud-lane-signal-2026-12-17/results.csv)
+
 - [17.12.2026 · Удержание знаков на HUD, 90 / 70](diagnostics/hud-placement-2026-12-17/README_RU.md) · [Измерения на обеих панелях](diagnostics/hud-placement-2026-12-17/results.json) · [Проверки](diagnostics/hud-placement-2026-12-17/checks.json)
 
 - [17.12.2026 · Знак манёвра и полосы 90 %, светофор 70 %](diagnostics/hud-size-2026-12-17/COMBO_90_70_RU.md) · [Сравнение с 100 / 70](diagnostics/hud-size-2026-12-17/combo.csv)
