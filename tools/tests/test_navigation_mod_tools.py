@@ -1133,7 +1133,15 @@ public final class MapOverlayPlacementHarness {
         self.assertIn('options.optBoolean("autoHeight", false)', auto_sizer)
         self.assertIn("Math.min(maximumWidth", auto_sizer)
         self.assertIn("float arrowRequired", auto_sizer)
-        self.assertIn(r"value.replace('\n', ' ').replace('\r', ' ')", auto_sizer)
+        # Plain labels use CharSequence. Formatted HUD distances have to keep their
+        # spans during measurement, with line breaks normalized before styling.
+        distance_formatter = (TOOLS.parent / "app" / "src" / "main" / "java" / "dezz"
+                              / "status" / "widget" / "hud" / "HudManeuverDistance.java").read_text()
+        self.assertIn(r"value.toString().replace('\n', ' ').replace('\r', ' ')", auto_sizer)
+        self.assertIn("hud ? HudManeuverDistance.format(content.distance, distanceSingleLine)", auto_sizer)
+        self.assertIn("if (value instanceof android.text.Spanned) return HudManeuverDistance.width(paint, value)", auto_sizer)
+        self.assertIn(r"singleLine ? value.replace('\n', ' ').replace('\r', ' ') : value", distance_formatter)
+        self.assertIn("Layout.getDesiredWidth(text, paint)", distance_formatter)
         self.assertIn("bottomLimit - maximum.top", auto_sizer)
         self.assertIn("out.right = out.left + resolvedWidth", auto_sizer)
         self.assertIn("out.bottom = out.top + Math.min", auto_sizer)
