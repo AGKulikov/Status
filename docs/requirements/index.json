@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "016589ab0d1ad7b7b271f7969c43d12b2ad863ece3f9f1e8ae3e65f1b1d23b41",
+  "ledger_sha256": "2763d6c20db90f2400d100892f3a43c181962dfa8aee4deb90453ccceb1e8a09",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6082,9 +6082,19 @@
     {
       "key": "S423",
       "start": 9256,
-      "end": 9258,
+      "end": 9259,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, установка и сверка профиля на KX11",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S424",
+      "start": 9260,
+      "end": 9262,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, проверка алгоритма SideStore",
       "parents": [
         "S000"
       ]
