@@ -20,7 +20,7 @@ import java.util.concurrent.*;
 
 /** Automatic sessions only read. One foreground confirmation permits one Natro Test profile. */
 public final class Lab extends Activity implements Attempt.Ui {
-    private static final String VERSION="0.3.2";
+    private static final String VERSION="0.3.3";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -225,12 +225,15 @@ public final class Lab extends Activity implements Attempt.Ui {
         pending=null;
         if (old!=null) old.dismiss();
     }
-    private AlertDialog.Builder dialog(String title) {
+    private TextView dialogTitle(String title) {
         TextView heading=text(title,29,LIGHT,true);
         heading.setPadding(px(26),px(20),px(26),px(8));
         heading.setBackgroundColor(CARD);
+        return heading;
+    }
+    private AlertDialog.Builder dialog(String title) {
         return new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
-                .setCustomTitle(heading);
+                .setCustomTitle(dialogTitle(title));
     }
     private void showDialog(AlertDialog dialog,int width) {
         dialog.getWindow().setBackgroundDrawable(round(CARD,22));
@@ -557,7 +560,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             String answer=source.compare(tag.replace(" ","").replace("-",""));
             input.getText().clear();
             Profiles.Entry ref=source.reference(tag.replace(" ","").replace("-",""));
-            if(ref!=null) answer+="\n\n«Выбрать профиль» покажет файлы из Natro и загрузок. Для этого Lab запросит чтение памяти, если доступ ещё не разрешён.";
+            if(ref!=null) answer+="\n\nНа магнитоле нажмите «Выбрать профиль». При запросе разрешите чтение памяти.";
             AlertDialog.Builder builder=dialog("Сверка метки Natro Test").setMessage(answer)
                 .setPositiveButton("Закрыть",null);
             if(ref!=null) {
@@ -565,7 +568,7 @@ public final class Lab extends Activity implements Attempt.Ui {
                     if(currentDialog(window,offered) && fresh==source && running==null)
                         chooseInbox(ref.digest,offered);
                 });
-                builder.setNegativeButton("Проводник",(window,which) -> {
+                if(systemPickerAvailable()) builder.setNegativeButton("Проводник",(window,which) -> {
                     if(currentDialog(window,offered) && fresh==source && running==null)
                         chooseFile(ref.digest,offered);
                 });
@@ -592,7 +595,8 @@ public final class Lab extends Activity implements Attempt.Ui {
         dropFile();
         buttons();
         status("БЕЗ ЗАПИСИ","Нет доступа к файлам",
-            "Разрешите Lab чтение памяти в настройках приложений и повторите проверку. Можно также выбрать «Проводник» при сверке метки.",AMBER);
+            "Разрешите Lab чтение памяти в настройках приложений и повторите проверку."+
+            (systemPickerAvailable()?" Можно также выбрать «Проводник» при сверке метки.":""),AMBER);
     }
 
     // Only an explicit tap following a unique match can invoke the local picker.
@@ -661,8 +665,11 @@ public final class Lab extends Activity implements Attempt.Ui {
 
     private void showInbox(ProfileInbox.Result result,String digest,String key,int generation) {
         boolean empty=result.items.isEmpty();
-        String hint=empty?"Профили не найдены. Передайте файл .mobileprovision до 1 МиБ через локальный обмен Natro и нажмите «Обновить».":
-                "Выберите профиль Natro Test. Сначала Lab проверит его без установки.";
+        boolean single=result.items.size()==1 && !result.truncated;
+        log(empty?"Список файлов • пусто":single?"Список файлов • один профиль":"Список файлов • выберите строку");
+        String hint=empty?"Профили не найдены. Передайте файл .mobileprovision до 1 МиБ через локальный обмен Natro и нажмите «Обновить список».":
+                single?"Найден один профиль. Нажмите «Проверить файл» внизу. Установка потребует отдельного подтверждения.":
+                "Нажмите на нужный файл для проверки без установки.";
         if(!result.incomingReadable) hint+="\nПапка обмена недоступна. Можно положить файл в «Загрузки».";
         if(result.truncated) hint+="\nПоказана часть списка.";
         status("БЕЗ ЗАПИСИ",empty?"Профили не найдены":"Профили на магнитоле",
@@ -673,29 +680,55 @@ public final class Lab extends Activity implements Attempt.Ui {
         scroll.addView(rows);
         LinearLayout panel=box(false,0,0);
         add(panel,scroll,-1,Math.min(330,Math.max(170,100+result.items.size()*104)),0,0);
-        AlertDialog dialog=dialog("Профили на магнитоле").setView(panel)
-            .setNegativeButton("Отмена",null)
-            .setPositiveButton("Обновить",(d,w) -> {
-                if(currentDialog(d,key) && generation==fileGeneration) scanInbox(digest,key);
-            }).create();
+        AlertDialog.Builder builder=dialog("Профили на магнитоле").setView(panel)
+            .setNegativeButton("Отмена",null);
+        DialogInterface.OnClickListener refresh=(d,w) -> {
+            if(currentDialog(d,key) && generation==fileGeneration) {
+                log("Обновление списка • без проверки файла");
+                scanInbox(digest,key);
+            }
+        };
+        if(single) builder.setNeutralButton("Обновить список",refresh).setPositiveButton("Проверить файл",null);
+        else builder.setPositiveButton("Обновить список",refresh);
+        AlertDialog dialog=builder.create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         SimpleDateFormat stamp=new SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.ROOT);
         stamp.setTimeZone(TimeZone.getTimeZone("Europe/Moscow"));
         for(ProfileInbox.Item item:result.items) {
             String label=item.name+"\n"+item.location+"  •  "+stamp.format(new Date(item.modified))+" МСК  •  "+item.size+" Б";
-            TextView select=button(label,SUB,v -> {
-                if(!dialog.isShowing() || !currentDialog(dialog,key) || !canImport(generation,key)) return;
-                dismissPending();
-                readProfile(digest,key,item::open);
-            });
+            TextView select=button(label,SUB,v ->
+                    checkLocal(dialog,item,digest,key,generation,"строка"));
             select.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(23));
             select.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             select.setPadding(px(20),px(12),px(20),px(12));
             select.setMinHeight(px(90));
-            select.setFilterTouchesWhenObscured(true);
+            observePreviewTouch(select);
             add(rows,select,-1,-2,12,0);
         }
         present(dialog);
+        if(single) {
+            Button check=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            check.setTextColor(BG);
+            check.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x40ffffff),round(MINT,14),null));
+            check.setOnClickListener(v -> checkLocal(dialog,result.items.get(0),digest,key,generation,"кнопка"));
+            observePreviewTouch(check);
+        }
+    }
+    // The list can only request a read-only preview. It has no path to authorize().
+    private void observePreviewTouch(View v) {
+        v.setOnTouchListener((view,event) -> {
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN &&
+                    (event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED)!=0)
+                log("Касание через другое окно • только проверка");
+            return false;
+        });
+    }
+    private void checkLocal(AlertDialog dialog,ProfileInbox.Item item,String digest,String key,int generation,String action) {
+        if(!dialog.isShowing() || !currentDialog(dialog,key) || !canImport(generation,key)) return;
+        log("Файл выбран • "+action+" • только проверка");
+        dismissPending();
+        readProfile(digest,key,item::open);
     }
 
     private void importDeadline(int generation) {
@@ -706,20 +739,35 @@ public final class Lab extends Activity implements Attempt.Ui {
         },15000);
     }
 
+    private static Intent pickerIntent(String action) {
+        return new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_LOCAL_ONLY,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
+    private boolean systemPickerAvailable() {
+        if(Build.VERSION.SDK_INT>28) return true;
+        try {
+            return pickerIntent(Intent.ACTION_OPEN_DOCUMENT).resolveActivity(getPackageManager())!=null ||
+                   pickerIntent(Intent.ACTION_GET_CONTENT).resolveActivity(getPackageManager())!=null;
+        } catch(RuntimeException ignored) { return false; }
+    }
     private void chooseFile(String digest,String key) {
         dropFile();
         fileAnchor=digest; fileRoute=key;
         sessions.suppressCurrent();
         // System picker uses a temporary content grant only.
         for (String action:new String[]{Intent.ACTION_OPEN_DOCUMENT,Intent.ACTION_GET_CONTENT}) {
-            Intent i=new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                    .putExtra(Intent.EXTRA_LOCAL_ONLY,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent i=pickerIntent(action);
             try { startActivityForResult(i,PICK_PROFILE); return; }
             catch(ActivityNotFoundException | SecurityException ignored) { }
         }
+        if(Build.VERSION.SDK_INT<=28) {
+            log("Проводник недоступен • открываю список Lab");
+            chooseInbox(digest,key);
+            return;
+        }
         dropFile();
         status("ИМПОРТ","Проводник недоступен",
-            "Нажмите «Сверить метку», затем «Выбрать профиль». Lab откроет встроенный список.",AMBER);
+            "Система не открыла выбор файла. Профиль не отправлен.",AMBER);
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
@@ -748,7 +796,9 @@ public final class Lab extends Activity implements Attempt.Ui {
             Thread reader=new Thread(() -> {
                 byte[] raw=null;
                 Trial chosen=null;
+                boolean opened=false;
                 try(java.io.InputStream in=source.open()) {
+                    opened=in!=null;
                     raw=Trial.load(in);
                     chosen=new Trial(anchor,raw);
                 } catch(Exception invalid) {
@@ -756,14 +806,19 @@ public final class Lab extends Activity implements Attempt.Ui {
                     chosen=null;
                 } finally { if(raw!=null) Arrays.fill(raw,(byte)0); }
                 final Trial file=chosen;
+                final boolean wasOpened=opened;
                 handler.post(() -> {
                     if(!visible || refreshRoute() || generation!=fileGeneration || !routeKey().equals(key)) {
                         if(file!=null) file.close();
                         return;
                     }
                     importing=false; buttons();
-                    if(file==null) status("БЕЗ ЗАПИСИ","Файл не принят",
-                            "Выберите исходный .mobileprovision до 1 МиБ. Для новой попытки нажмите «Проверить».",AMBER);
+                    if(file==null) {
+                        log(wasOpened?"Файл открыт • не удалось прочитать профиль":"Файл недоступен • ошибка открытия");
+                        status("БЕЗ ЗАПИСИ","Файл не принят",
+                            (wasOpened?"Выберите исходный .mobileprovision до 1 МиБ.":"Не удалось открыть файл. Проверьте его наличие и доступ Lab к памяти.")+
+                            " Для новой попытки нажмите «Проверить».",AMBER);
+                    }
                     else begin(false,"сверка файла",file,false);
                 });
             },"ProfileReader");
@@ -783,10 +838,26 @@ public final class Lab extends Activity implements Attempt.Ui {
             review=item;
             row(3,"Проверки пройдены • жду решения",MINT);
             status("БЕЗ ЗАПИСИ","Профиль подходит",item.summary()+"\nДля повторной проверки нажмите «Проверить».",MINT);
-            AlertDialog d=dialog("Установить профиль Natro Test?")
-                .setMessage(item.summary()+"\n\nРазрешить одну отправку на сопряжённый iPhone? Lab повторно сверит данные. IPA и рабочий Natro останутся без изменений.")
-                .setNegativeButton("Отмена",null)
-                .setPositiveButton("Установить один раз",(view,w) -> {
+            AlertDialog d=new AlertDialog(this,android.R.style.Theme_Material_Dialog_Alert) {
+                @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                    // Report the rejection before the framework drops the touch silently.
+                    if((event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED)!=0) {
+                        if(pending==this && review==item) {
+                            dismissPending();
+                            dropReview();
+                            log("Подтверждение перекрыто • профиль не отправлен");
+                            status("БЕЗ ЗАПИСИ","Окно перекрыто",
+                                "Закройте плавающие окна над Lab и повторите проверку. Профиль не отправлен.",AMBER);
+                        }
+                        return true;
+                    }
+                    return super.dispatchTouchEvent(event);
+                }
+            };
+            d.setCustomTitle(dialogTitle("Установить профиль Natro Test?"));
+            d.setMessage(item.summary()+"\n\nРазрешить одну отправку на сопряжённый iPhone? Lab повторно сверит данные. IPA и рабочий Natro останутся без изменений.");
+            d.setButton(AlertDialog.BUTTON_NEGATIVE,"Отмена",(DialogInterface.OnClickListener)null);
+            d.setButton(AlertDialog.BUTTON_POSITIVE,"Установить один раз",(view,w) -> {
                     if(!currentDialog(view,key) || review!=item || running!=null) return;
                     review=null;
                     if(!item.authorize(Trial.tick())) {
@@ -794,7 +865,7 @@ public final class Lab extends Activity implements Attempt.Ui {
                         return;
                     }
                     begin(false,"установка подтверждена",item,true);
-                }).create();
+                });
             d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             present(d);
             d.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);

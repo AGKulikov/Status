@@ -10,8 +10,12 @@ import android.content.pm.PackageManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -420,14 +424,14 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Renewal Lab","0.3.2","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Renewal Lab","0.3.3","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
         tap("Журнал");
         main.idleFor(150,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Журнал текущего запуска");
-        TextView transcript=find(d.getWindow().getDecorView(),"0.3.2 • API 28");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.3.3 • API 28");
         assertNotNull(transcript);
         assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();
@@ -575,7 +579,26 @@ public class LabSmokeTest {
             if(!LOOKUP.equals(lookup)) tap("Проверить");
         }
     }
-    private void openPicker() {
+    @Test public void noSystemPickerOffersOnlyInternalProfileChooser() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        for(String action:new String[]{Intent.ACTION_OPEN_DOCUMENT,Intent.ACTION_GET_CONTENT})
+            assertNull(new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .resolveActivity(c.get().getPackageManager()));
+        AlertDialog result=compareMark(MARK);
+        View system=result.getButton(AlertDialog.BUTTON_NEGATIVE);
+        assertTrue(system==null || !system.isShown());
+        action(result,AlertDialog.BUTTON_NEUTRAL,"Выбрать профиль").performClick();
+        localRow(localList());
+        assertEquals(1,r.tasks.size());
+    }
+    private void openPicker() throws Exception {
+        ShadowPackageManager pm=Shadow.extract(c.get().getPackageManager());
+        android.content.ComponentName pickerActivity=new android.content.ComponentName("test.documents","test.documents.Open");
+        pm.addActivityIfNotPresent(pickerActivity).exported=true;
+        android.content.IntentFilter filter=new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT,"*/*");
+        filter.addCategory(Intent.CATEGORY_DEFAULT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        pm.addIntentFilterForActivity(pickerActivity,filter);
         AlertDialog result=compareMark(MARK);
         TextView picker=result.getButton(AlertDialog.BUTTON_NEGATIVE);
         assertTrue(picker.isShown() && picker.isEnabled());
@@ -652,6 +675,41 @@ public class LabSmokeTest {
         assertTrue(item.isShown() && item.isClickable());
         return item;
     }
+    private TextView action(AlertDialog d,int id,String label) {
+        TextView control=d.getButton(id);
+        assertNotNull(label,control);
+        assertEquals(label,control.getText().toString());
+        assertTrue(label,control.isShown() && control.isEnabled() && control.isClickable());
+        assertTrue(label,control.getWidth()>0 && control.getHeight()>0);
+        return control;
+    }
+    private void touch(AlertDialog d,View target,long start,int action,int flags) {
+        int[] xy=new int[2];
+        target.getLocationInWindow(xy);
+        MotionEvent.PointerProperties finger=new MotionEvent.PointerProperties();
+        finger.id=0;
+        finger.toolType=MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords point=new MotionEvent.PointerCoords();
+        point.x=xy[0]+target.getWidth()/2f;
+        point.y=xy[1]+target.getHeight()/2f;
+        point.pressure=point.size=1f;
+        MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),action,1,
+                new MotionEvent.PointerProperties[]{finger},new MotionEvent.PointerCoords[]{point},
+                0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,flags);
+        try { d.dispatchTouchEvent(event); } finally { event.recycle(); }
+    }
+    private void checkedOnly(Recorder r,AlertDialog d,byte[] expected) throws Exception {
+        awaitImport();
+        assertFalse(d.isShowing());
+        assertNull(field(c.get(),"fresh"));
+        assertNull(field(c.get(),"review"));
+        assertEquals(2,r.tasks.size());
+        Attempt check=r.tasks.get(1);
+        assertFalse(check.applying);
+        assertNotNull(check.trial);
+        assertFalse(check.trial.submitted());
+        assertArrayEquals(expected,(byte[])field(check.trial,"file"));
+    }
     private void permissionResult(boolean grant) throws Exception {
         int code=(int)field(c.get(),"READ_PROFILE");
         ShadowActivity a=Shadow.extract(c.get());
@@ -673,16 +731,7 @@ public class LabSmokeTest {
         assertNull(activity.getLastRequestedPermission());
         assertEquals(1,r.tasks.size());
         localRow(d).performClick();
-        awaitImport();
-        assertFalse(d.isShowing());
-        assertNull(field(c.get(),"fresh"));
-        assertNull(field(c.get(),"review"));
-        assertEquals(2,r.tasks.size());
-        Attempt check=r.tasks.get(1);
-        assertFalse(check.applying);
-        assertNotNull(check.trial);
-        assertFalse(check.trial.submitted());
-        assertArrayEquals(BODY,(byte[])field(check.trial,"file"));
+        checkedOnly(r,d,BODY);
         tap("Журнал");
         AlertDialog journal=dialog("Журнал текущего запуска");
         String log=find(journal.getWindow().getDecorView(),"Итог 0").getText().toString();
@@ -690,6 +739,90 @@ public class LabSmokeTest {
         assertFalse(log.contains(LOCAL_NAME));
         assertFalse(log.contains(LOCAL_DATA));
         journal.dismiss();
+    }
+    @Test public void singleInboxFileHasFixedActionAndAcceptsDialogTouch() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        chooseLocal();
+        AlertDialog d=localList();
+        ViewParent list=localRow(d).getParent();
+        while(list!=null && !(list instanceof ScrollView)) list=list.getParent();
+        assertNotNull(list);
+        action(d,AlertDialog.BUTTON_NEUTRAL,"Обновить список");
+        action(d,AlertDialog.BUTTON_NEGATIVE,"Отмена");
+        View check=action(d,AlertDialog.BUTTON_POSITIVE,"Проверить файл");
+        // Material may wrap the entire dialog. Only the file list must scroll independently.
+        for(ViewParent p=check.getParent();p!=null;p=p.getParent()) assertNotSame(list,p);
+        long down=SystemClock.uptimeMillis();
+        touch(d,check,down,MotionEvent.ACTION_DOWN,0);
+        main.idleFor(40,TimeUnit.MILLISECONDS);
+        touch(d,check,down,MotionEvent.ACTION_UP,0);
+        checkedOnly(r,d,BODY);
+    }
+    @Test public void overlayAtPreviewCanNeverGrantInstallation() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        chooseLocal();
+        AlertDialog d=localList();
+        View check=action(d,AlertDialog.BUTTON_POSITIVE,"Проверить файл");
+        long down=SystemClock.uptimeMillis();
+        touch(d,check,down,MotionEvent.ACTION_DOWN,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        main.idleFor(40,TimeUnit.MILLISECONDS);
+        touch(d,check,down,MotionEvent.ACTION_UP,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        checkedOnly(r,d,BODY);
+        tap("Журнал");
+        AlertDialog journal=dialog("Журнал текущего запуска");
+        assertNotNull(find(journal.getWindow().getDecorView(),"Касание через другое окно"));
+        assertNotNull(find(journal.getWindow().getDecorView(),"Файл выбран • кнопка"));
+        journal.dismiss();
+    }
+    @Test public void refreshInvalidatesOldActionAndDoubleTapQueuesOneCheck() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        chooseLocal();
+        AlertDialog first=localList();
+        View stale=action(first,AlertDialog.BUTTON_POSITIVE,"Проверить файл");
+        action(first,AlertDialog.BUTTON_NEUTRAL,"Обновить список").performClick();
+        AlertDialog next=localList();
+        assertFalse(first.isShowing());
+        stale.performClick();
+        awaitImport();
+        assertTrue(next.isShowing());
+        assertEquals(1,r.tasks.size());
+        View check=action(next,AlertDialog.BUTTON_POSITIVE,"Проверить файл");
+        check.performClick();
+        check.performClick();
+        checkedOnly(r,next,BODY);
+    }
+    @Test public void multipleFilesRequireExplicitRowAndReadOnlyChosenBytes() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        String other="Second.mobileprovision";
+        byte[] second={0x30,0};
+        Path older=Files.write(Files.createDirectories(Environment.getExternalStorageDirectory().toPath()
+                .resolve("Download/Natro")).resolve(other),second);
+        // Pick the older file, catching an implementation that always checks the first row.
+        Files.setLastModifiedTime(older,java.nio.file.attribute.FileTime.fromMillis(1000000L));
+        chooseLocal();
+        AlertDialog d=localList();
+        localRow(d);
+        action(d,AlertDialog.BUTTON_POSITIVE,"Обновить список");
+        View root=d.getWindow().getDecorView();
+        assertNull(find(root,"Проверить файл",true));
+        TextView item=find(root,other);
+        assertNotNull(item);
+        assertTrue(item.isShown());
+        assertTrue(item.performClick());
+        checkedOnly(r,d,second);
+    }
+    @Test public void singleFileActionRefusesWifiChangeBeforeNextPoll() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        chooseLocal();
+        AlertDialog d=localList();
+        View check=action(d,AlertDialog.BUTTON_POSITIVE,"Проверить файл");
+        routeNow(175,"172.20.10");
+        check.performClick();
+        awaitImport();
+        assertFalse(d.isShowing());
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"fresh"));
+        assertNull(field(c.get(),"review"));
     }
     @Test public void localPermissionDenialAndReplayDoNotReadOrSend() throws Exception {
         Recorder r=inboxSetup(false,true);
@@ -721,6 +854,8 @@ public class LabSmokeTest {
         chooseLocal();
         AlertDialog d=localList();
         assertNotNull(find(d.getWindow().getDecorView(),"Профили не найдены"));
+        action(d,AlertDialog.BUTTON_POSITIVE,"Обновить список");
+        assertNull(find(d.getWindow().getDecorView(),"Проверить файл",true));
         d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
         main.idle();
         assertFalse(d.isShowing());
@@ -826,6 +961,37 @@ public class LabSmokeTest {
         assertTrue(d.getButton(AlertDialog.BUTTON_POSITIVE).getFilterTouchesWhenObscured());
         assertEquals(2,r.tasks.size());
         return d;
+    }
+    @Test public void obscuredConfirmationDiscardsReviewBeforeButtonCanApply() throws Exception {
+        Recorder r=auto();
+        AlertDialog d=preview(r);
+        View install=d.getButton(AlertDialog.BUTTON_POSITIVE);
+        assertTrue(install.getFilterTouchesWhenObscured());
+        assertNotNull(field(c.get(),"review"));
+        touch(d,install,SystemClock.uptimeMillis(),MotionEvent.ACTION_DOWN,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+        assertFalse(d.isShowing());
+        assertNull(field(c.get(),"review"));
+        assertNull(field(r.tasks.get(1).trial,"file"));
+        shown("Окно перекрыто");
+        install.performClick();
+        main.idle();
+        assertEquals(2,r.tasks.size());
+    }
+    @Test public void overlayAppearingOnReleaseInvalidatesEvenCleanDown() throws Exception {
+        Recorder r=auto();
+        AlertDialog d=preview(r);
+        View install=d.getButton(AlertDialog.BUTTON_POSITIVE);
+        long down=SystemClock.uptimeMillis();
+        touch(d,install,down,MotionEvent.ACTION_DOWN,0);
+        main.idleFor(40,TimeUnit.MILLISECONDS);
+        touch(d,install,down,MotionEvent.ACTION_UP,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+        assertFalse(d.isShowing());
+        shown("Окно перекрыто");
+        assertNull(field(c.get(),"review"));
+        assertNull(field(r.tasks.get(1).trial,"file"));
+        assertEquals(2,r.tasks.size());
     }
     @Test public void cancelPreviewDiscardsBytesAndInvalidatesOldButton() throws Exception {
         Recorder r=auto();

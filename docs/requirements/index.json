@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "0bb9051dfa05a295b5eacd1336aa71ac172654b323d5a686bb5b5a79a43886e8",
+  "ledger_sha256": "3f91e94bf6cbbb19721851a1d21a712dcfb213a0437b6732c66b22999a542e89",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6172,9 +6172,19 @@
     {
       "key": "S432",
       "start": 9292,
-      "end": 9294,
+      "end": 9295,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S433",
+      "start": 9296,
+      "end": 9298,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, раздельные действия в списке профилей",
       "parents": [
         "S000"
       ]
