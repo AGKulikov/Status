@@ -5,6 +5,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.*;
 import android.os.Build;
+import android.os.Environment;
+import android.content.pm.PackageManager;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -173,7 +177,10 @@ public class LabSmokeTest {
     private static final class Recorder extends java.util.concurrent.ScheduledThreadPoolExecutor {
         java.util.List<Attempt> tasks=new java.util.ArrayList<>();
         Recorder() { super(1); }
-        @Override public void execute(Runnable r) { tasks.add((Attempt)r); }
+        @Override public void execute(Runnable r) {
+            if (r instanceof Attempt) tasks.add((Attempt)r);
+            else super.execute(r); // Local directory work only.
+        }
     }
     private Recorder record() throws Exception {
         Recorder r=new Recorder();
@@ -413,14 +420,14 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Renewal Lab","0.3.1","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Renewal Lab","0.3.2","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
         tap("Журнал");
         main.idleFor(150,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Журнал текущего запуска");
-        TextView transcript=find(d.getWindow().getDecorView(),"0.3.1 • API 28");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.3.2 • API 28");
         assertNotNull(transcript);
         assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();
@@ -560,6 +567,8 @@ public class LabSmokeTest {
             AlertDialog result=compareMark(LOOKUP.equals(lookup)?"0000 0000 0000":MARK);
             View picker=result.getButton(AlertDialog.BUTTON_NEUTRAL);
             assertTrue(lookup,picker==null || !picker.isShown());
+            View provider=result.getButton(AlertDialog.BUTTON_NEGATIVE);
+            assertTrue(lookup,provider==null || !provider.isShown());
             result.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             main.idle();
             assertNull(activity.getNextStartedActivity());
@@ -568,9 +577,9 @@ public class LabSmokeTest {
     }
     private void openPicker() {
         AlertDialog result=compareMark(MARK);
-        TextView picker=result.getButton(AlertDialog.BUTTON_NEUTRAL);
+        TextView picker=result.getButton(AlertDialog.BUTTON_NEGATIVE);
         assertTrue(picker.isShown() && picker.isEnabled());
-        assertEquals("Выбрать профиль",picker.getText().toString());
+        assertEquals("Проводник",picker.getText().toString());
         picker.performClick();
         main.idle();
         ShadowActivity activity=Shadow.extract(c.get());
@@ -585,6 +594,10 @@ public class LabSmokeTest {
     }
     private void pickerResult(int result,Intent data) throws Exception {
         c.get().onActivityResult((int)field(c.get(),"PICK_PROFILE"),result,data);
+        awaitImport();
+        assertNull(field(c.get(),"fileAnchor"));
+    }
+    private void awaitImport() throws Exception {
         main.idle();
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
         while((boolean)field(c.get(),"importing") && System.nanoTime()<deadline) {
@@ -592,8 +605,169 @@ public class LabSmokeTest {
             main.idle();
         }
         assertFalse((boolean)field(c.get(),"importing"));
-        assertNull(field(c.get(),"fileAnchor"));
         main.idleFor(100,TimeUnit.MILLISECONDS);
+    }
+    private static final String READ = android.Manifest.permission.READ_EXTERNAL_STORAGE;
+    private static final String LOCAL_NAME = "Synthetic-Inbox.mobileprovision";
+    private static final String LOCAL_DATA = "local-profile-sentinel";
+    private static final byte[] BODY = ("0" + LOCAL_DATA).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    private void storage(boolean allow) {
+        ShadowApplication app=Shadow.extract(RuntimeEnvironment.getApplication());
+        if(allow) app.grantPermissions(READ); else app.denyPermissions(READ);
+        assertEquals(allow ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED,
+                c.get().checkSelfPermission(READ));
+    }
+    private Recorder inboxSetup(boolean allow, boolean populate) throws Exception {
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED);
+        ShadowEnvironment.setExternalStorageDirectory(Files.createTempDirectory("inbox-"));
+        Path inbox=Files.createDirectories(Environment.getExternalStorageDirectory().toPath()
+                .resolve("Android/data/ru.natro.statuswidget/files/Download/Natro-Incoming"));
+        Files.write(inbox.resolve("unfinished.mobileprovision.part"),BODY);
+        if(populate) Files.write(inbox.resolve(UUID+"_"+LOCAL_NAME),BODY);
+        storage(allow);
+        Recorder r=auto();
+        finish(r,inventory(LOOKUP));
+        return r;
+    }
+    private void chooseLocal() {
+        AlertDialog result=compareMark(MARK);
+        TextView picker=result.getButton(AlertDialog.BUTTON_NEUTRAL);
+        assertTrue(picker.isShown() && picker.isEnabled());
+        assertEquals("Выбрать профиль",picker.getText().toString());
+        picker.performClick();
+        main.idle();
+    }
+    private AlertDialog localList() throws Exception {
+        awaitImport();
+        AlertDialog d=dialog("Профили на магнитоле");
+        assertTrue((d.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+        assertNull(find(d.getWindow().getDecorView(),"unfinished.mobileprovision.part"));
+        assertNull(find(d.getWindow().getDecorView(),UUID));
+        return d;
+    }
+    private TextView localRow(AlertDialog d) {
+        TextView item=find(d.getWindow().getDecorView(),LOCAL_NAME);
+        assertNotNull(item);
+        assertTrue(item.isShown() && item.isClickable());
+        return item;
+    }
+    private void permissionResult(boolean grant) throws Exception {
+        int code=(int)field(c.get(),"READ_PROFILE");
+        ShadowActivity a=Shadow.extract(c.get());
+        ShadowActivity.PermissionsRequest request=a.getLastRequestedPermission();
+        assertNotNull(request);
+        assertEquals(code,request.requestCode);
+        assertArrayEquals(new String[]{READ},request.requestedPermissions);
+        storage(grant);
+        c.get().onRequestPermissionsResult(code,new String[]{READ},new int[]{
+                grant ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED});
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+    }
+    @Test public void localSelectionQueuesOnlyVerificationAndKeepsJournalPrivate() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        chooseLocal();
+        AlertDialog d=localList();
+        ShadowActivity activity=Shadow.extract(c.get());
+        assertNull(activity.getNextStartedActivity());
+        assertNull(activity.getLastRequestedPermission());
+        assertEquals(1,r.tasks.size());
+        localRow(d).performClick();
+        awaitImport();
+        assertFalse(d.isShowing());
+        assertNull(field(c.get(),"fresh"));
+        assertNull(field(c.get(),"review"));
+        assertEquals(2,r.tasks.size());
+        Attempt check=r.tasks.get(1);
+        assertFalse(check.applying);
+        assertNotNull(check.trial);
+        assertFalse(check.trial.submitted());
+        assertArrayEquals(BODY,(byte[])field(check.trial,"file"));
+        tap("Журнал");
+        AlertDialog journal=dialog("Журнал текущего запуска");
+        String log=find(journal.getWindow().getDecorView(),"Итог 0").getText().toString();
+        noReportData(log);
+        assertFalse(log.contains(LOCAL_NAME));
+        assertFalse(log.contains(LOCAL_DATA));
+        journal.dismiss();
+    }
+    @Test public void localPermissionDenialAndReplayDoNotReadOrSend() throws Exception {
+        Recorder r=inboxSetup(false,true);
+        chooseLocal();
+        permissionResult(false);
+        shown("Нет доступа к файлам");
+        permissionResult(true); // No new match or request, the previous result has already been consumed.
+        awaitImport();
+        assertFalse(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"review"));
+    }
+    @Test public void localGrantAllowsListOnlyAndCancellationInvalidatesRow() throws Exception {
+        Recorder r=inboxSetup(false,true);
+        chooseLocal();
+        permissionResult(true);
+        AlertDialog d=localList();
+        TextView item=localRow(d);
+        d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        main.idle();
+        assertFalse(d.isShowing());
+        item.performClick();
+        awaitImport();
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"review"));
+    }
+    @Test public void emptyInboxIgnoresIncompleteTransfers() throws Exception {
+        Recorder r=inboxSetup(true,false);
+        chooseLocal();
+        AlertDialog d=localList();
+        assertNotNull(find(d.getWindow().getDecorView(),"Профили не найдены"));
+        d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        main.idle();
+        assertFalse(d.isShowing());
+        assertEquals(1,r.tasks.size());
+    }
+    @Test public void localRefreshShowsCompletedTransferAndRejectsRemovedEntry() throws Exception {
+        Recorder r=inboxSetup(true,false);
+        chooseLocal();
+        AlertDialog empty=localList();
+        Path incoming=Environment.getExternalStorageDirectory().toPath()
+                .resolve("Android/data/ru.natro.statuswidget/files/Download/Natro-Incoming");
+        Path completed=Files.move(incoming.resolve("unfinished.mobileprovision.part"),
+                incoming.resolve(UUID+"_"+LOCAL_NAME));
+        empty.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        AlertDialog refreshed=localList();
+        assertFalse(empty.isShowing());
+        TextView row=localRow(refreshed);
+        Files.delete(completed);
+        row.performClick();
+        awaitImport();
+        shown("Файл не принят");
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"review"));
+    }
+    @Test public void wifiChangeBeforeStorageGrantDropsOldImport() throws Exception {
+        Recorder r=inboxSetup(false,true);
+        chooseLocal();
+        routeNow(176,"172.20.10");
+        permissionResult(true);
+        awaitImport();
+        assertFalse(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"fileAnchor"));
+        assertNull(field(c.get(),"review"));
+    }
+    @Test public void replacedWifiInvalidatesLocalSelectionBeforeNextPoll() throws Exception {
+        Recorder r=inboxSetup(true,true);
+        chooseLocal();
+        AlertDialog d=localList();
+        TextView item=localRow(d);
+        routeNow(175,"172.20.10");
+        item.performClick();
+        awaitImport();
+        assertFalse(d.isShowing());
+        assertEquals(1,r.tasks.size());
+        assertNull(field(c.get(),"fresh"));
+        assertNull(field(c.get(),"review"));
     }
     private Intent document(byte... body) {
         Uri uri=Uri.parse("content://synthetic/test.mobileprovision");

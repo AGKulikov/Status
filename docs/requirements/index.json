@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "aaf956154f6ed41bc0a730e8be639cd3330414b36576d77584eeb754efdc1bdf",
+  "ledger_sha256": "64678917c2f39d6566f0ebdaff4d8e42c2389a1a4e47b12983672056e88997c6",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6152,9 +6152,19 @@
     {
       "key": "S430",
       "start": 9284,
-      "end": 9286,
+      "end": 9287,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S431",
+      "start": 9288,
+      "end": 9290,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, выбор файла на ECARX",
       "parents": [
         "S000"
       ]

@@ -20,7 +20,7 @@ import java.util.concurrent.*;
 
 /** Automatic sessions only read. One foreground confirmation permits one Natro Test profile. */
 public final class Lab extends Activity implements Attempt.Ui {
-    private static final String VERSION="0.3.1";
+    private static final String VERSION="0.3.2";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -46,7 +46,9 @@ public final class Lab extends Activity implements Attempt.Ui {
     private AlertDialog pending;
     private float scale;
     private boolean visible;
-    private static final int PICK_PROFILE=741;
+    private static final int PICK_PROFILE=741, READ_PROFILE=742;
+    private static final String STORAGE=android.Manifest.permission.READ_EXTERNAL_STORAGE;
+    private boolean requestingRead;
     private String fileAnchor, fileRoute;
     private int fileGeneration;
     private boolean importing;
@@ -176,7 +178,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         scope.setTextColor(writing?AMBER:MINT);
         run.setEnabled(!importing && !writing);
         run.setAlpha(run.isEnabled()?1f:.55f);
-        compare.setVisibility(!active && fresh!=null ? View.VISIBLE : View.GONE);
+        compare.setVisibility(!importing && !active && fresh!=null ? View.VISIBLE : View.GONE);
         pair.setText(vault.exists()?"Забыть пару":"Создать пару");
         run.setText(writing?"Установка…":active?"Остановить":"Проверить");
         // Pairing can supersede the first automatic discovery.
@@ -516,7 +518,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         begin(false,"после выбора сети"); return true;
     }
     private void compareDialog() {
-        if (!visible || fresh==null || running!=null || refreshRoute()) return;
+        if (!visible || fresh==null || importing || running!=null || refreshRoute()) return;
         final Inventory source=fresh;
         final String offered=routeKey();
         EditText input=new EditText(this);
@@ -555,12 +557,19 @@ public final class Lab extends Activity implements Attempt.Ui {
             String answer=source.compare(tag.replace(" ","").replace("-",""));
             input.getText().clear();
             Profiles.Entry ref=source.reference(tag.replace(" ","").replace("-",""));
+            if(ref!=null) answer+="\n\n«Выбрать профиль» покажет файлы из Natro и загрузок. Для этого Lab запросит чтение памяти, если доступ ещё не разрешён.";
             AlertDialog.Builder builder=dialog("Сверка метки Natro Test").setMessage(answer)
                 .setPositiveButton("Закрыть",null);
-            if(ref!=null) builder.setNeutralButton("Выбрать профиль",(window,which) -> {
-                if(currentDialog(window,offered) && fresh==source && running==null)
-                    chooseFile(ref.digest,offered);
-            });
+            if(ref!=null) {
+                builder.setNeutralButton("Выбрать профиль",(window,which) -> {
+                    if(currentDialog(window,offered) && fresh==source && running==null)
+                        chooseInbox(ref.digest,offered);
+                });
+                builder.setNegativeButton("Проводник",(window,which) -> {
+                    if(currentDialog(window,offered) && fresh==source && running==null)
+                        chooseFile(ref.digest,offered);
+                });
+            }
             AlertDialog result=builder.create();
             result.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             present(result);
@@ -576,14 +585,132 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     private void dropFile() {
         fileGeneration++;
-        fileAnchor=null; fileRoute=null; importing=false;
+        fileAnchor=null; fileRoute=null; importing=false; requestingRead=false;
         dropReview();
     }
+    private void deniedStorage() {
+        dropFile();
+        buttons();
+        status("БЕЗ ЗАПИСИ","Нет доступа к файлам",
+            "Разрешите Lab чтение памяти в настройках приложений и повторите проверку. Можно также выбрать «Проводник» при сверке метки.",AMBER);
+    }
+
+    // Only an explicit tap following a unique match can invoke the local picker.
+    // Never ask for storage permission from the automatic read path.
+    private void chooseInbox(String digest,String key) {
+        dropFile();
+        sessions.suppressCurrent();
+        if(Build.VERSION.SDK_INT>28) {
+            status("ИМПОРТ","Откройте «Проводник»","Встроенный список предназначен для Android 9.",AMBER);
+            return;
+        }
+        if(checkSelfPermission(STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            scanInbox(digest,key);
+            return;
+        }
+        requestingRead=true;
+        fileAnchor=digest; fileRoute=key;
+        status("ИМПОРТ","Доступ к файлам","Для списка профилей из Natro разрешите чтение памяти магнитолы.",BLUE);
+        try { requestPermissions(new String[]{STORAGE}, READ_PROFILE); }
+        catch(RuntimeException unavailable) { deniedStorage(); }
+    }
+
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants) {
+        super.onRequestPermissionsResult(request,permissions,grants);
+        if(request!=READ_PROFILE || !requestingRead || fileAnchor==null) return;
+        String digest=fileAnchor, key=fileRoute;
+        requestingRead=false;
+        fileAnchor=fileRoute=null;
+        int generation=++fileGeneration;
+        boolean granted=permissions.length==1 && STORAGE.equals(permissions[0]) && grants.length==1 &&
+                grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED;
+        handler.post(() -> {
+            if(!canImport(generation,key)) return;
+            if(!granted || checkSelfPermission(STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                deniedStorage();
+            else scanInbox(digest,key);
+        });
+    }
+
+    private boolean canImport(int generation,String key) {
+        return visible && generation==fileGeneration && !refreshRoute() && running==null &&
+                route!=null && routeKey().equals(key);
+    }
+
+    private void scanInbox(String digest,String key) {
+        int generation=++fileGeneration;
+        if(!canImport(generation,key)) return;
+        importing=true; buttons();
+        status("БЕЗ ЗАПИСИ","Ищу профили","Проверяю папку локального обмена Natro и загрузки.",BLUE);
+        Thread scan=new Thread(() -> {
+            ProfileInbox.Result found;
+            try { found=ProfileInbox.scan(Environment.getExternalStorageDirectory()); }
+            catch(RuntimeException error) { found=null; }
+            final ProfileInbox.Result result=found;
+            handler.post(() -> {
+                if(!canImport(generation,key)) return;
+                importing=false; buttons();
+                if(result==null) { deniedStorage(); return; }
+                showInbox(result,digest,key,generation);
+            });
+        },"ProfileList");
+        scan.setDaemon(true);
+        scan.start();
+        importDeadline(generation);
+    }
+
+    private void showInbox(ProfileInbox.Result result,String digest,String key,int generation) {
+        boolean empty=result.items.isEmpty();
+        String hint=empty?"Профили не найдены. Передайте файл .mobileprovision до 1 МиБ через локальный обмен Natro и нажмите «Обновить».":
+                "Выберите профиль Natro Test. Сначала Lab проверит его без установки.";
+        if(!result.incomingReadable) hint+="\nПапка обмена недоступна. Можно положить файл в «Загрузки».";
+        if(result.truncated) hint+="\nПоказана часть списка.";
+        status("БЕЗ ЗАПИСИ",empty?"Профили не найдены":"Профили на магнитоле",
+            "Для нового поиска нажмите «Сверить метку» или «Проверить».",empty?AMBER:BLUE);
+        LinearLayout rows=box(false,0,14);
+        add(rows,text(hint,23,empty?AMBER:DIM,false),-1,-2,0,0);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(rows);
+        LinearLayout panel=box(false,0,0);
+        add(panel,scroll,-1,Math.min(330,Math.max(170,100+result.items.size()*104)),0,0);
+        AlertDialog dialog=dialog("Профили на магнитоле").setView(panel)
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Обновить",(d,w) -> {
+                if(currentDialog(d,key) && generation==fileGeneration) scanInbox(digest,key);
+            }).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        SimpleDateFormat stamp=new SimpleDateFormat("dd.MM.yyyy HH:mm:ss",Locale.ROOT);
+        stamp.setTimeZone(TimeZone.getTimeZone("Europe/Moscow"));
+        for(ProfileInbox.Item item:result.items) {
+            String label=item.name+"\n"+item.location+"  •  "+stamp.format(new Date(item.modified))+" МСК  •  "+item.size+" Б";
+            TextView select=button(label,SUB,v -> {
+                if(!dialog.isShowing() || !currentDialog(dialog,key) || !canImport(generation,key)) return;
+                dismissPending();
+                readProfile(digest,key,item::open);
+            });
+            select.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(23));
+            select.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            select.setPadding(px(20),px(12),px(20),px(12));
+            select.setMinHeight(px(90));
+            select.setFilterTouchesWhenObscured(true);
+            add(rows,select,-1,-2,12,0);
+        }
+        present(dialog);
+    }
+
+    private void importDeadline(int generation) {
+        handler.postDelayed(() -> {
+            if(!importing || generation!=fileGeneration) return;
+            dropFile(); buttons();
+            status("БЕЗ ЗАПИСИ","Чтение прервано","Хранилище не ответило. Нажмите «Проверить».",AMBER);
+        },15000);
+    }
+
     private void chooseFile(String digest,String key) {
         dropFile();
         fileAnchor=digest; fileRoute=key;
         sessions.suppressCurrent();
-        // No broad storage access, grants are temporary, no external intents can authorize a write.
+        // System picker uses a temporary content grant only.
         for (String action:new String[]{Intent.ACTION_OPEN_DOCUMENT,Intent.ACTION_GET_CONTENT}) {
             Intent i=new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     .putExtra(Intent.EXTRA_LOCAL_ONLY,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -591,11 +718,12 @@ public final class Lab extends Activity implements Attempt.Ui {
             catch(ActivityNotFoundException | SecurityException ignored) { }
         }
         dropFile();
-        status("ИМПОРТ","Нет выбора файлов","Система не нашла файловый менеджер. Ничего не отправлено.",AMBER);
+        status("ИМПОРТ","Проводник недоступен",
+            "Нажмите «Сверить метку», затем «Выбрать профиль». Lab откроет встроенный список.",AMBER);
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if(request!=PICK_PROFILE || fileAnchor==null) return;
+        if(request!=PICK_PROFILE || requestingRead || fileAnchor==null) return;
         String anchor=fileAnchor, key=fileRoute;
         fileAnchor=fileRoute=null;
         android.net.Uri uri=result==RESULT_OK && data!=null ? data.getData() : null;
@@ -604,17 +732,23 @@ public final class Lab extends Activity implements Attempt.Ui {
             status("ИМПОРТ","Не удалось открыть файл","Выберите один локальный файл .mobileprovision.",AMBER);
             return;
         }
+        readProfile(anchor,key,() -> getContentResolver().openInputStream(uri));
+    }
+
+    private interface Source { java.io.InputStream open() throws IOException; }
+
+    private void readProfile(String anchor,String key,Source source) {
+        // Both choices use the same bounded reader and independent phone verification.
         // Activity results may arrive before onResume. Never resume an old confirmation.
         int generation=++fileGeneration;
         handler.post(() -> {
-            if(!visible || refreshRoute() || generation!=fileGeneration || running!=null ||
-                    route==null || !routeKey().equals(key)) return;
+            if(!canImport(generation,key)) return;
             importing=true; fresh=null; buttons();
             status("БЕЗ ЗАПИСИ","Чтение файла","Проверяю выбранный файл .mobileprovision.",BLUE);
             Thread reader=new Thread(() -> {
                 byte[] raw=null;
                 Trial chosen=null;
-                try(java.io.InputStream in=getContentResolver().openInputStream(uri)) {
+                try(java.io.InputStream in=source.open()) {
                     raw=Trial.load(in);
                     chosen=new Trial(anchor,raw);
                 } catch(Exception invalid) {
@@ -635,11 +769,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             },"ProfileReader");
             reader.setDaemon(true);
             reader.start();
-            handler.postDelayed(() -> {
-                if(!importing || generation!=fileGeneration) return;
-                dropFile(); buttons();
-                status("БЕЗ ЗАПИСИ","Чтение прервано","Файловый менеджер не ответил. Нажмите «Проверить».",AMBER);
-            },15000);
+            importDeadline(generation);
         });
     }
     private void finishTrial(Attempt owner,int code,String time) {
