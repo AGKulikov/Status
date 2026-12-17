@@ -1,0 +1,571 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Natro · Как ведут себя знаки на маршруте</title>
+<style>
+:root{
+  --ink:#122d3c;--muted:#506975;--line:#d4e0e2;--navy:#0c2130;--deep:#061824;
+  --green:#0f7065;--mint:#68edc8;--ochre:#ffbd70;--ice:#e7eff0
+}
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f4;font:16px/1.43 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{width:min(1260px,100%);padding:24px clamp(12px,3vw,38px) 32px;margin:auto}
+header,.row,.mode,.toolbar,.status,.legend,.heading,.kicker{display:flex;align-items:center}
+header,.row,.status,.heading{justify-content:space-between}
+header{margin-bottom:20px;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3.5vw,41px);font-weight:740;letter-spacing:-.04em;line-height:1.13;margin-top:7px}
+h2{font-size:22px;font-weight:715;line-height:1.18;letter-spacing:-.024em}
+p{color:var(--muted)}
+.kicker{gap:9px;font-weight:730;color:var(--green);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.kicker i{width:4px;height:4px;border-radius:50%;background:var(--green)}
+button,select{font:inherit;font-weight:640;color:inherit;cursor:pointer}
+button{padding:0 14px;border:none;background:transparent;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;touch-action:manipulation}
+button:disabled{opacity:.38;cursor:default}
+button,select,input{-webkit-tap-highlight-color:transparent}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #df8e39;outline-offset:2px}
+button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+select{width:100%;min-width:0;padding:10px 30px 10px 12px;border:1px solid #bbcccf;border-radius:10px;background:#fff;min-height:44px;text-overflow:ellipsis}
+.mode{background:#dfe8e9;border-radius:14px;padding:4px;gap:4px;color:#425b68}
+.mode button{min-width:104px}
+.mode button[aria-pressed=true]{background:var(--navy);color:white;box-shadow:0 2px 4px #18384b21}
+.policies{display:flex;align-items:center;gap:15px;margin:0 0 14px}
+#compare{display:grid;grid-template-columns:auto auto;flex:none;gap:3px;background:#dfe8e9;border-radius:12px;padding:3px}
+#compare button{font-size:14px;line-height:1.2;min-height:36px}
+#compare button[aria-pressed=true]{background:white;color:#0f7065;box-shadow:0 1px 4px #12364416}
+#method{max-width:43em;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(335px,1fr);align-items:start;gap:18px}
+aside,.left{min-width:0}
+.card{background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(16px,2vw,24px)}
+.replay{border-radius:20px;background:var(--navy);color:white;padding:16px}
+.pick{display:grid;grid-template-columns:1fr 40px 40px;gap:5px;align-items:center}
+.selector{display:flex;position:relative;align-items:center;justify-content:space-between;padding:8px 12px;min-height:44px;min-width:0;font-size:16px;font-weight:640;background:#183546;color:#f7fafa;border:1px solid #456072;border-radius:10px;gap:6px;line-height:1.25}
+.selector:after{content:"";border:solid #f7fafa;border-width:0 1.7px 1.7px 0;width:6px;height:6px;transform:rotate(45deg);margin-right:2px;flex:none}
+.selector select{position:absolute;inset:0;height:100%;min-height:0;opacity:0}
+.selector:focus-within{outline:3px solid #df8e39;outline-offset:2px}
+.pick button,.controls button,.icon{padding:0;background:#203f51;color:#e9f5f8;border:1px solid #3a5868}
+.pick button:hover,.controls button:hover{background:#31536a}
+.heading{margin:10px 2px 16px;gap:10px;flex-wrap:wrap}
+#family{font-size:14px;color:#b6cbd4;flex:1}
+#scale{min-height:34px;font-size:13px;padding:0 10px;border-radius:8px}
+#scale[aria-pressed=true]{color:var(--mint);border-color:#46b59d}
+#scale svg{width:16px;height:16px}
+.context{gap:8px;flex-wrap:wrap;color:#bfced7;font-size:14px;padding:0 2px 8px}
+#maneuver{color:#fff;font-size:17px;font-weight:655}
+.fig{background:var(--deep);overflow:hidden;border-radius:12px;border:1px solid #2b4554}
+.fig+.fig{margin-top:10px}
+.status{gap:6px;font-size:14px;line-height:1.25;min-height:36px;padding:8px 11px 7px;background:#112d3d}
+.status strong,.key{display:flex;align-items:center;gap:7px}
+.key:before,.status strong:before,.legend i{content:"";display:inline-block;width:9px;height:9px;background:var(--mark);border-radius:50%;flex:none}
+.old{--mark:var(--ochre)}
+.trial{--mark:var(--mint)}
+.state{color:#c7d8df;text-align:right;font-size:13px}
+.state.on{color:white}
+svg.map{display:block;width:100%;height:auto;background:#091c2b}
+.controls{margin-top:9px}
+.toolbar{gap:6px}
+.controls button{height:40px;min-width:40px}
+.controls #play{background:var(--mint);color:var(--deep);border-color:transparent;min-width:55px}
+.controls #play svg{fill:currentColor;stroke:none}
+.controls #speed{font-size:14px;min-width:53px}
+#clock{margin-left:auto;color:#deebef;font-size:14px;white-space:nowrap}
+.timeline{padding:8px 6px 8px 0;display:flex;gap:11px;align-items:center}
+.keys{font-size:11px;line-height:18px;color:#c0d2db}
+.tracks{position:relative;flex:1;min-width:0}
+#track{display:block;width:100%;height:36px;border-radius:4px;overflow:hidden}
+#scrub{position:absolute;inset:-4px -8px;display:block;height:44px;width:calc(100% + 16px);background:transparent;appearance:none;-webkit-appearance:none;cursor:pointer;margin:0}
+#scrub::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;height:38px;width:16px;background:linear-gradient(90deg,transparent 40%,white 40%,white 60%,transparent 60%);filter:drop-shadow(0 0 2px #000)}
+#scrub::-moz-range-thumb{border:none;height:38px;width:16px;background:linear-gradient(90deg,transparent 40%,white 40%,white 60%,transparent 60%);filter:drop-shadow(0 0 2px #000)}
+#scrub::-moz-range-track{background:transparent}
+.hint{font-size:12px;color:#b6cbd4;margin-top:4px}
+.legend{flex-wrap:wrap;gap:5px 13px;font-size:13px;color:#475e6a;padding:15px 4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px}
+small,.small{font-size:13px;line-height:1.45;color:var(--muted)}
+.left>p{padding:9px 4px 0}
+.headnote{margin:6px 0 16px}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.22;table-layout:fixed}
+th,td{padding:12px 0;border-bottom:1px solid #e5eded;text-align:right}
+th{font-weight:550;color:var(--muted)}
+th:first-child,td:first-child{text-align:left;width:50%}
+thead th{font-size:12px;vertical-align:bottom}
+thead th:last-child{color:var(--green)}
+td{font-weight:680;white-space:nowrap}
+td:last-child{color:var(--ink)}
+td.better{color:#086656}
+td.worse{color:#9a3d15;background:#fff0e5}
+.risk{font-size:12px;color:#884120;line-height:1.3;margin-top:10px}
+.risk:before{content:"";display:inline-block;background:#fff0e5;border:1px solid #dbad87;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+th,td{padding:11px 4px 11px 0}
+th:first-child{padding-right:8px}
+@media(max-width:380px){td{font-size:12px}}
+tbody tr:last-child>*{border-bottom:none}
+.coverage{background:#f2f6f6;border-radius:14px;padding:14px}
+.coverage h3{margin:0 0 12px;font-size:15px}
+.coverage .row{font-size:13px;line-height:1.2;margin-top:9px}
+.coverage b{font-size:18px;font-weight:680}
+.meter{height:7px;background:#dde5e6;border-radius:5px;margin-top:5px;overflow:hidden}
+.meter i{display:block;height:100%;background:#ad611c;border-radius:5px}
+#trialBar{background:#0c8977}
+details{padding:15px 0 0;border-top:1px solid #dbe6e8;margin-top:12px}
+summary{font-weight:660;font-size:15px;cursor:pointer}
+details p{font-size:14px;margin:10px 0 0}
+.scope{font-size:13px;padding:16px 1px 0;line-height:1.5}
+.scope strong{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);margin-top:22px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:950px){
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .policies{display:block}
+ #method{margin:7px 3px 0}
+ #compare{grid-template-columns:2fr 3fr}
+ #compare button{height:36px;font-size:13px;padding:0 4px}
+ main{max-width:810px}
+ .coverage{margin:0}
+ .card{padding:20px}
+}
+@media(max-width:600px){
+ main{padding-top:16px}
+ header{margin-bottom:6px}
+ .policies{margin:0 0 9px}
+ #method{font-size:12px;min-height:2.86em}
+ h1{font-size:27px}
+ .kicker{font-size:11px}
+ .mode{width:100%;border-radius:12px}
+ .mode button{flex:1;min-height:36px}
+ .replay{margin:0 -5px;padding:10px;border-radius:15px}
+ .status{padding:7px 8px;min-height:34px;font-size:13px}
+ .state{font-size:12px}
+ #family{font-size:12px;line-height:1.28}
+ .heading{margin:6px 1px 10px;gap:4px}
+ .context{font-size:13px}
+ #maneuver{font-size:15px}
+ .pick{grid-template-columns:minmax(0,1fr) 36px 36px;gap:4px}
+ .pick button{min-height:40px}
+ .selector{font-size:14px;padding:6px 9px;min-height:40px}
+ .legend{font-size:12px;gap:5px 10px}
+ .controls #play{min-width:45px}
+ .controls #speed{min-width:46px}
+ #clock{font-size:12px}
+ .card{padding:16px;border-radius:16px}
+ th:first-child{width:46%}
+ table{font-size:13px}
+ .fig+.fig{margin-top:7px}
+ .layout{gap:16px}
+}
+@media(max-width:360px){
+ .controls button{min-width:33px}
+ .toolbar{gap:4px}
+ #compare button{font-size:12px}
+ h1{font-size:24px}
+ #clock{font-size:11px}
+ .state{font-size:11px}
+ .status{font-size:12px}
+}
+@media print{
+ @page{size:A4 landscape;margin:7mm}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:#fff}
+ main{padding:0;max-width:none}
+ .layout{grid-template-columns:1.55fr 1fr;gap:12px}
+ .policies,.controls,.pick button,#scale,.mode button[aria-pressed=false],footer,details{display:none}
+ .pick{grid-template-columns:1fr}
+ .replay,.card{padding:12px}
+ .legend{padding:8px 0 0}
+ .heading{margin:5px 0}
+ h1{font-size:22px}
+ h2{font-size:18px}
+ header{margin-bottom:7px}
+ .map{max-height:176px}
+ .status{min-height:30px;padding:6px 10px}
+ th,td{padding:4px}
+ .scope{padding-top:9px;font-size:11px}
+ table{font-size:13px}
+ .coverage{padding:10px 12px}
+ .coverage b{font-size:16px}
+ .coverage h3{margin-bottom:8px}
+ .headnote{margin:5px 0 10px}
+ .legend{font-size:12px}
+ .selector{min-height:34px;padding:5px 10px}
+ .selector:after{display:none}
+ .context{padding-bottom:5px}
+ .left>p{font-size:12px}
+ .mode button{min-height:32px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="kicker">Natro <i></i> KX11 <i></i> Симуляция</div>
+      <h1>Знаки на маршруте</h1>
+    </div>
+    <nav class="mode" aria-label="Экран">
+      <button type="button" id="hud" aria-pressed="true">HUD</button>
+      <button type="button" id="cluster" aria-pressed="false">Приборка</button>
+    </nav>
+  </header>
+  <noscript><div class="card">Сравнение расположения знаков на 1 000 синтетических маршрутах. Чтобы запустить повторы и посмотреть результаты, откройте этот файл в браузере с включённым JavaScript. Интернет не требуется.</div></noscript>
+  <div class="policies" id="policies" hidden>
+    <nav id="compare" aria-label="Сравнение с версией 3.9.6">
+      <button type="button" id="initial" aria-pressed="false">Первый вариант</button>
+      <button type="button" id="trial" aria-pressed="true">С удержанием позиции</button>
+    </nav>
+    <p id="method"></p>
+  </div>
+  <div class="layout" id="screen" hidden>
+    <div class="left">
+      <section class="replay" aria-label="Синхронное сравнение">
+        <div class="pick">
+          <div class="selector"><span id="caption" aria-hidden="true"></span><select id="examples" aria-label="Фрагмент маршрута"></select></div>
+          <button id="back" type="button" aria-label="Предыдущий фрагмент"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button id="forward" type="button" aria-label="Следующий фрагмент"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <div class="heading">
+          <span id="family"></span>
+          <button id="scale" type="button" class="icon" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg><span id="zoomLabel">Ближе</span></button>
+        </div>
+        <div class="context row"><span id="maneuver"></span><span id="pace"></span></div>
+        <div class="fig">
+          <div class="status old"><strong>3.9.6</strong><span class="state" id="oldState"></span></div>
+          <svg id="oldMap" class="map" role="img" aria-label="Схема 3.9.6"></svg>
+        </div>
+        <div class="fig">
+          <div class="status trial"><strong id="trialLabel">Прототип</strong><span class="state" id="trialState"></span></div>
+          <svg id="trialMap" class="map" role="img" aria-label="Схема прототипа"></svg>
+        </div>
+        <div class="controls">
+          <div class="timeline">
+            <div class="keys"><div class="old key">3.9.6</div><div class="trial key variant">Тест</div></div>
+            <div class="tracks">
+              <svg id="track" viewBox="0 0 1000 36" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <input type="range" id="scrub" min="0" value="0" step="1" aria-label="Кадр фрагмента">
+            </div>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="play" aria-label="Воспроизвести"></button>
+            <button type="button" id="prev" aria-label="На 0,2 секунды назад"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-9 7 9 7z"/></svg></button>
+            <button type="button" id="next" aria-label="На 0,2 секунды вперёд"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
+            <button type="button" id="speed" aria-label="Изменить скорость воспроизведения">1×</button>
+            <span id="clock"></span>
+          </div>
+          <p class="hint">Цвет на шкале — знак у поворота виден. Серый — скрыт. Шаг 0,2 с.</p>
+        </div>
+      </section>
+      <div class="legend">
+        <span><i style="--mark:#2168d1"></i>Манёвр</span>
+        <span><i style="--mark:#00aab3"></i>Полосы</span>
+        <span><i style="--mark:#e49545"></i>Светофор</span>
+        <span><i style="--mark:#805fbd"></i>Альтернатива</span>
+        <span><i style="--mark:#53677a"></i>Занятая зона</span>
+      </div>
+      <p class="small" id="area"></p>
+    </div>
+    <aside>
+      <section class="card" aria-label="Суммарные результаты">
+        <h2 id="totals"></h2>
+        <p class="small headnote" id="counts"></p>
+        <div class="coverage">
+          <h3>Доля времени со знаком у поворота</h3>
+          <div class="row"><span>3.9.6</span><b id="oldPct"></b></div>
+          <div class="meter"><i id="oldBar"></i></div>
+          <div class="row"><span class="variant">Прототип</span><b id="trialPct"></b></div>
+          <div class="meter"><i id="trialBar"></i></div>
+        </div>
+        <table>
+          <thead><tr><th>Показатель</th><th>3.9.6</th><th class="variant">Прототип</th></tr></thead>
+          <tbody id="results"></tbody>
+        </table>
+        <p class="risk" id="risks" hidden>Подсвечены показатели, по которым прототип уступил версии 3.9.6.</p>
+        <details>
+          <summary>Как читать показатели</summary>
+          <p id="sample"></p>
+          <p>Доля времени и паузы учитывают только подходящие такты. Смены стороны и конфликты учитываются на всём маршруте. В строке «Знак появился» манёвр засчитывается, если знак был виден хотя бы один раз.</p>
+          <p>Смена стороны — перемещение одной таблички между положениями слева, по центру и справа. Быстрый возврат — ещё одна смена стороны в обратном направлении в течение 2 с. Внутренняя пауза — исчезновение до повторного показа у того же поворота.</p>
+          <p>Задержка — медиана от первого подходящего такта до первого показа среди манёвров с показом. Манёвры без показа в медиану не входят.</p>
+          <p>Конфликт — такт, когда корпус знака пересекает неподвижное препятствие, светофор или полосы либо выходит за границу карты. Для наложения на линию пути учитывается более 1 пикселя осевой линии внутри знака, за все такты с его показом.</p>
+          <p>Доля видимых светофоров учитывает каждую активную точку в каждом такте. Доля конфликтов — число показов светофоров с пересечением чужих габаритов или выходом за край, делённое на число всех показов светофоров по тактам. В расчёт входит вся текстура с прозрачными полями. По этой доле нельзя определить, сколько сигналов было скрыто. Смены крепления светофора включают все направления ножки.</p>
+        </details>
+      </section>
+      <p class="scope"><strong>Ограничения модели.</strong> Схемы показывают рассчитанные границы видимых табличек. Текст, линии и значки условны. «Далее» и «Объезд» дорисованы после размещения и на расчёт не влияют. Реальная отрисовка на стекле и приборке требует проверки в автомобиле.</p>
+    </aside>
+  </div>
+  <footer>17 декабря 2026 · Синтетические маршруты · Один и тот же манёвр для обоих алгоритмов</footer>
+</main>
+<script>
+'use strict';
+const data=__PAYLOAD__;
+const byId = id => document.getElementById(id);
+const esc = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const fmt = (x,d=0) => Number(x).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d});
+const pct = n => n==null?'—':fmt(n,Math.abs(n-Math.round(n))<1e-9?0:2)+' %';
+const turn = item => item.pins.find(p=>p[0]==='turn');
+const direction = x => ({'-1':'Налево','0':'Прямо','1':'Направо','2':'Круг'})[x]||'Манёвр';
+let profile='hud',index=0,pos=0,zoom=false,timer=null,rate=1;
+let algorithm='trial';
+const outputFor=(obj,k)=>k==='old'?obj.old:(obj[algorithm]||obj.trial);
+const current = () => data.examples[index];
+const frames = () => current()[profile];
+const view = () => profile==='hud'?[0,0,728,190]:[307.2,115.2,1612.8,720];
+const label = () => profile==='hud'?'HUD':'Приборка';
+function summary(){
+  const s=data.stats[profile],a=s.old,b=outputFor(s,'trial');
+  byId('totals').textContent=fmt(data.count)+' маршрутов · '+label();
+  byId('counts').textContent=fmt(data.turns)+' манёвров и '+fmt(data.frames)+' тактов на экран. Итоги по всем маршрутам.';
+  byId('sample').textContent='В расчёт попадают такты с точкой манёвра внутри карты на расстоянии от 20 до 800 м. На этом экране таких манёвров '+fmt(a.turns)+'.';
+  for(const k of ['old','trial']){
+    byId(k+'Bar').style.width=outputFor(s,k).coverage+'%';
+    byId(k+'Pct').textContent=pct(outputFor(s,k).coverage);
+  }
+  let risk=false;
+  function row(name,read,sense=0,show=fmt){
+    const before=read(a),after=read(b);
+    const change=before==null||after==null?0:Math.sign((after-before)*sense);
+    const mark=change>0?'better':change<0?'worse':'';
+    risk=risk||change<0;
+    return '<tr><th scope="row">'+name+'</th><td>'+show(before)+'</td><td class="'+mark+'">'+show(after)+'</td></tr>';
+  }
+  byId('results').innerHTML=[
+    row('Манёвры в расчёте',x=>x.turns),
+    row('Знак появился',x=>x.seen,1),
+    row('Ни одного показа',x=>x.turns-x.seen,-1),
+    row('Смены стороны',x=>x.flips,-1),
+    row('Быстрые возвраты',x=>x.rapid,-1),
+    row('Внутренние паузы',x=>x.gaps,-1),
+    row('Задержка показа',x=>x.delay,-1,x=>x==null?'—':fmt(x)+' мс'),
+    row('Конфликты знака, тактов',x=>x.blocked,-1),
+    row('Наложение на линию пути',x=>x.routePct,-1,pct),
+    row('Видимые светофоры',x=>x.lightPct,1,pct),
+    row('Светофоры с конфликтом',x=>x.lightBadPct,-1,pct),
+    row('Смены крепления светофора',x=>x.lightMoves,-1)
+  ].join('');
+  byId('risks').hidden=!risk;
+}
+function rect(l,t,r,b,fill,stroke='none',rad=5,extra=''){
+  return '<rect x="'+l+'" y="'+t+'" width="'+Math.max(0,r-l)+'" height="'+Math.max(0,b-t)+'" rx="'+rad+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.6" '+extra+'/>';
+}
+function text(x,y,word,size,fill='white',bold=650){
+  return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+'" font-weight="'+bold+'" fill="'+fill+'">'+esc(word)+'</text>';
+}
+function path(d,color,width,fill='none',other=''){
+  return '<path d="'+d+'" stroke="'+color+'" fill="'+fill+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" '+other+'/>';
+}
+function dot(x,y,r,c,s='none',w=0){
+  return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>';
+}
+function arrow(x,y,dir,size,color='white'){
+  const d=dir===0?'M0 10V-9M-7 -2L0 -9L7 -2':dir===2?'M-1 10V6A7 7 0 1 1 6 -1M5 -1L9 -9M3 -8L9 -9L11 -3':'M-6 10V2Q-6 -4 0 -4H9M3 -10L9 -4L3 2';
+  return '<g transform="translate('+x+' '+y+') scale('+(size/24*(dir===-1?-1:1))+' '+(size/24)+')">'+path(d,color,3.7)+'</g>';
+}
+function sign(l,t,r,b,f,main){
+  const w=r-l,h=b-t,mid=(b+t)/2,sz=Math.min(h*.5,w*.245),signColor=main?'#273e56':'#175ac5';
+  const box=rect(l,t,r,b,signColor,main?'#c9deea':'#9ecaff',Math.min(12,h*.2));
+  if(!main&&f.combined&&f.lanes){
+    const unit=Math.min(h*.4,w*.21);
+    let combined=box+arrow(l+w*.2,t+h*.31,f.direction,unit*1.17)+text(l+w*.635,t+h*.31,f.meters+' м',unit);
+    for(let i=0;i<f.lanes;i++){
+      combined+=arrow(l+w*.16+(i+.5)*w*.68/f.lanes,t+h*.77,0,Math.min(h*.36,w*.59/f.lanes),'#b3f6f1');
+    }
+    return combined;
+  }
+  return box+arrow(l+w*.19,mid,f.direction,sz*1.08)+text(l+w*.636,mid,f.meters+' м',sz*.865);
+}
+function fixedShapes(f){
+  let panels='',symbols='',card=false;
+  for(const [k,l,t,r,b] of f.fixed){
+    const x=(l+r)/2,y=(t+b)/2,m=Math.min(r-l,b-t);
+    if(k==='app'){
+      if(!card&&profile==='hud'&&Math.abs(l-91)<2&&Math.abs(r-265)<3&&t<2&&b>60){
+        symbols+=sign(l,t,r,b,f,true);
+        card=true;
+      }else panels+=rect(l,t,r,b,'#34495c','#546b80',6,'opacity=".83"');
+    }else if(k==='cursor'){
+      symbols+=path('M'+x+' '+(y-m*.45)+'l'+m*.38+' '+m*.85+'l-'+m*.38+' -'+m*.2+'l-'+m*.38+' '+m*.2+'Z','#eefbff',2.8,'#1fd9b7');
+    }else if(k==='camera'){
+      symbols+=rect(l,t,r,b,'#263a56','#b6c9e2',m*.25);
+      symbols+=rect(x-m*.34,y-m*.21,x+m*.34,y+m*.25,'#c8d8eb','none',3);
+      symbols+=dot(x,y,m*.13,'#263a56');
+    }else if(k==='finish'){
+      symbols+=rect(l,t,r,b,'#21374d','#ccdcf3');
+      symbols+=path('M'+(x-m*.15)+' '+(y+m*.34)+'v-'+m*.65+'h'+m*.45+'v'+m*.28+'h-'+m*.45,'#fff',2.5,'#ffffff');
+    }else symbols+=dot(x,y,Math.max(2,m*.45),'#ec8d50','#ffe1ac',2)+text(x,y,'!',m*.64,'#342415',800);
+  }
+  return panels+symbols;
+}
+function pinShape(pin,f){
+  const [k,id,leg,x,y,l,t,r,b]=pin;
+  const w=r-l,h=b-t,cx=(r+l)/2,cy=(b+t)/2;
+  const color=({turn:'#72adfa',lane:'#22d6cc',alt:'#c4a6ff',next:'#97bdf7',light:'#ffca7b'})[k]||'#9ebde1';
+  let out=path('M'+x+' '+y+'L'+cx+' '+cy,color,3)+dot(x,y,3.4,color);
+  if(k==='turn')return out+sign(l,t,r,b,f,false);
+  if(k==='lane'){
+    out+=rect(l,t,r,b,'#116674',color,8);
+    const n=Math.max(1,f.lanes||3);
+    for(let i=0;i<n;i++)out+=arrow(l+w*(i+.5)/n,cy,0,Math.min(h*.71,w*.86/n));
+    return out;
+  }
+  if(k==='light'){
+    const s=f.lights.find(q=>q[0]===id)?.[3];
+    const timer=Number.isFinite(s)&&s>=0;
+    out+=rect(l,t,r,b,'#433321',color,Math.min(w,h)*.25);
+    out+=dot(cx-(timer?w*.22:0),cy,Math.min(w,h)*.17,'#ffc46b','#ffdb9b',2);
+    if(timer)out+=text(l+w*.68,cy,s,Math.min(h*.47,w*.3),'#fff3df');
+    return out;
+  }
+  out+=rect(l,t,r,b,k==='alt'?'#674599':'#305488',color,8);
+  return out+text(cx,cy,k==='alt'?'Объезд':'Далее',Math.min(w*.18,h*.62));
+}
+function draw(k,f){
+  const el=byId(k+'Map'),st=byId(k+'State');
+  const output=outputFor(f,k),body=turn(output),[l,t,r,b]=view();
+  const [x,y]=f.tip,w=r-l,h=b-t;
+  const W=w/(zoom?1.95:1),H=h/(zoom?1.95:1);
+  const left=zoom?Math.max(l,Math.min(r-W,x-W*.5)):l;
+  const top=zoom?Math.max(t,Math.min(b-H,y-H*.5)):t;
+  el.setAttribute('viewBox',[left,top,W,H].join(' '));
+  el.setAttribute('width',w);
+  el.setAttribute('height',h);
+  let content='';
+  const d='M'+f.road.map(pt=>pt.join(' ')).join('L');
+  const q=profile==='hud'?1:1.65;
+  content+=path(d,'#223e50',18*q)+path(d,'#284d61',12*q)+path(d,'#52e4ca',6*q);
+  for(const light of f.lights)content+=dot(light[1],light[2],6*q,'#122c39','#e8ad5a',2.2*q);
+  content+=dot(x,y,7*q,'#0b2130','#e1f9ff',2.5*q)+dot(x,y,3*q,'#90d5fc');
+  content+=fixedShapes(f);
+  const levels={alt:0,light:1,lane:2,next:3,turn:4};
+  [...output.pins].sort((a,b)=>levels[a[0]]-levels[b[0]]).forEach(pin=>content+=pinShape(pin,f));
+  el.innerHTML=content;
+  let status=output.reason||'Нет знака';
+  if(body){
+    const corner=body[2];
+    const side=corner.includes('RIGHT')?'Слева':corner.includes('LEFT')?'Справа':'По центру';
+    status=side+(body[9]?' · компактно':'');
+  }
+  st.className='state'+(body?' on':'');
+  st.textContent=status;
+  el.setAttribute('aria-label',(k==='old'?'3.9.6':'Прототип')+'. Знак у поворота. '+status+'. '+f.meters+' м.');
+}
+function render(){
+  const list=frames(),f=list[pos];
+  byId('maneuver').textContent=direction(f.direction)+' · '+f.meters+' м';
+  byId('pace').textContent='Манёвр '+f.turn+' · '+f.speed+' км/ч';
+  byId('scrub').value=pos;
+  byId('scrub').setAttribute('aria-valuetext',fmt(pos/5,1)+' с, '+f.meters+' м');
+  byId('clock').textContent=fmt(pos/5,1)+' / '+fmt((list.length-1)/5,1)+' с';
+  byId('prev').disabled=pos<=0;
+  byId('next').disabled=pos>=list.length-1;
+  draw('old',f);
+  draw('trial',f);
+}
+function timeline(){
+  const list=frames();
+  byId('scrub').max=list.length-1;
+  let svg='';
+  for(const k of ['old','trial']){
+    const color=k==='old'?'#ffbd70':'#68edc8',y=k==='old'?3:21;
+    svg+=rect(0,y,1000,y+11,'#304c5e','none',2);
+    for(let i=0;i<list.length;){
+      if(!turn(outputFor(list[i],k))){ i++; continue; }
+      const start=i++;
+      while(i<list.length&&turn(outputFor(list[i],k)))i++;
+      const x=n=>Math.min(1,Math.max(0,(n-.5)/(list.length-1)))*1000;
+      svg+=rect(x(start),y,x(i),y+11,color,'none',1);
+    }
+  }
+  byId('track').innerHTML=svg;
+}
+function selectAlgorithm(id){
+  algorithm=id;
+  const early=id==='initial';
+  byId('initial').setAttribute('aria-pressed',early);
+  byId('trial').setAttribute('aria-pressed',!early);
+  byId('trialLabel').textContent=early?'Первый вариант':'С удержанием позиции';
+  document.querySelectorAll('.variant').forEach(el=>el.textContent=early?'Вариант 1':'Вариант 2');
+  byId('method').textContent=early?
+    'Вариант 1 подбирает места для знака, полос и светофоров одновременно.':
+    'Вариант 2 подбирает места совместно, готовит запасные позиции и старается сохранить сторону знака.';
+  summary();timeline();render();
+}
+function selectProfile(id){
+  profile=id;
+  byId('hud').setAttribute('aria-pressed',id==='hud');
+  byId('cluster').setAttribute('aria-pressed',id==='cluster');
+  byId('area').textContent=(id==='hud'?'HUD 728 × 190. Основная табличка в углу показана при наличии её зоны.':'Приборка 1920 × 720. Показана область карты 1306 × 605, основная табличка находится за её пределами.')+
+  ' Обе схемы в одном масштабе. Круг на линии отмечает точку манёвра.';
+  pos=Math.min(frames().length-1,pos);
+  summary();timeline();render();
+}
+function loadExample(i){
+  pause();
+  index=(i+data.examples.length)%data.examples.length;
+  const e=current(),list=frames();
+  byId('examples').value=index;
+  byId('caption').textContent=e.title;
+  byId('family').textContent='№ '+e.id+' · '+e.family;
+  pos=Math.max(0,Math.min(list.length-1,e.focus??list.findIndex(f=>!!turn(f.old)!==!!turn(outputFor(f,'trial')))));
+  timeline();render();
+}
+function playButton(){
+  byId('play').setAttribute('aria-label',timer?'Пауза':'Воспроизвести');
+  byId('play').innerHTML='<svg viewBox="0 0 24 24"><path d="'+(timer?'M5 3h5v18H5zM14 3h5v18h-5z':'M6 3l15 9-15 9z')+'"/></svg>';
+}
+function pause(){
+  clearInterval(timer);
+  timer=null;
+  playButton();
+}
+function play(){
+  if(pos>=frames().length-1){pos=0;render();}
+  timer=setInterval(()=>{
+    pos++;render();
+    if(pos>=frames().length-1)pause();
+  },200/rate);
+  playButton();
+}
+function seek(v){
+  pause();
+  pos=Math.min(frames().length-1,Math.max(v,0));
+  render();
+}
+data.examples.forEach((e,i)=>byId('examples').add(new Option(e.title,i)));
+byId('examples').onchange=e=>loadExample(+e.target.value);
+byId('back').onclick=()=>loadExample(index-1);
+byId('forward').onclick=()=>loadExample(index+1);
+byId('play').onclick=()=>timer?pause():play();
+byId('scrub').oninput=e=>seek(+e.target.value);
+byId('prev').onclick=()=>seek(pos-1);
+byId('next').onclick=()=>seek(pos+1);
+byId('speed').onclick=()=>{
+  rate=rate===1 ? .5 : rate===.5 ? 2 : 1;
+  byId('speed').textContent=String(rate).replace('.',',')+'×';
+  if(timer){pause();play();}
+};
+byId('scale').onclick=()=>{
+  zoom=!zoom;
+  byId('scale').setAttribute('aria-pressed',zoom);
+  byId('zoomLabel').textContent=zoom?'Вся карта':'Ближе';
+  render();
+};
+for(const id of ['hud','cluster'])byId(id).onclick=()=>selectProfile(id);
+for(const id of ['initial','trial'])byId(id).onclick=()=>selectAlgorithm(id);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+window.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT','BUTTON','SUMMARY'].includes(e.target.tagName))return;
+  if(e.key==='ArrowLeft')seek(pos-1);
+  else if(e.key==='ArrowRight')seek(pos+1);
+  else if(e.key===' '){e.preventDefault();timer?pause():play();}
+});
+loadExample(0);
+selectProfile(profile);
+if(data.stats.hud.initial&&data.stats.cluster.initial){
+  selectAlgorithm('trial');
+  byId('policies').hidden=false;
+}
+byId('screen').hidden=false;
+</script>
+</body></html>

@@ -1,5 +1,7 @@
 # Natro — карта требований, исследований и открытых вопросов
 
+- [17.12.2026 · 1000 маршрутов, шесть вариантов раскладки HUD и приборки](diagnostics/map-simulation-2026-12-17/README_RU.md) · [Результаты по сценариям](diagnostics/map-simulation-2026-12-17/families.csv)
+
 - [17.12.2026 · Основной Навигатор 30.3.0, совместное размещение двух подсказок и приоритет ближайшей](diagnostics/map-layers-2026-12-17/STOCK_NAVIGATOR_30_3_RU.md) · [Проверка выбора позиции на ARM64](diagnostics/map-layers-2026-12-17/verify_stock_placement.py)
 
 - [17.12.2026 · Слои маршрута, скачки, исчезновение знаков и три экспериментальных алгоритма](diagnostics/map-layers-2026-12-17/README_RU.md)
