@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -424,14 +426,14 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Renewal Lab","0.3.3","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Renewal Lab","0.3.4","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
         tap("Журнал");
         main.idleFor(150,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Журнал текущего запуска");
-        TextView transcript=find(d.getWindow().getDecorView(),"0.3.3 • API 28");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.3.4 • API 28");
         assertNotNull(transcript);
         assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();
@@ -938,14 +940,25 @@ public class LabSmokeTest {
     }
     // Simulate only the worker's positive preview result. transaction.py tests
     // the real CMS and policy path, here no worker is allowed to contact iOS.
-    private AlertDialog preview(Recorder r) throws Exception {
-        finish(r,inventory(LOOKUP));
+    private Consent preview(Recorder r) throws Exception {
+        int before=r.tasks.size();
+        Inventory inv=inventory(LOOKUP);
+        finish(r,inv);
         openPicker();
         pickerResult(Lab.RESULT_OK,document((byte)0x30,(byte)0));
-        assertEquals(2,r.tasks.size());
-        Attempt check=r.tasks.get(1);
+        assertEquals(before+1,r.tasks.size());
+        Attempt check=r.tasks.get(before);
         assertNotNull(check.trial);
         assertFalse(check.applying);
+        Profiles.Entry original=inv.reference(MARK.replace(" ",""));
+        Profiles.Entry next=new Profiles.Entry(original.label,original.expiry.plusDays(1),original.appId,
+                original.team,Profiles.digest(new byte[]{0x30,0}));
+        java.lang.reflect.Field candidate=Trial.class.getDeclaredField("candidate");
+        candidate.setAccessible(true);
+        candidate.set(check.trial,next);
+        java.lang.reflect.Field prior=Trial.class.getDeclaredField("prior");
+        prior.setAccessible(true);
+        prior.set(check.trial,Inventory.date(original));
         java.lang.reflect.Field state=Trial.class.getDeclaredField("state");
         state.setAccessible(true);
         for(Object value:state.getType().getEnumConstants())
@@ -956,65 +969,242 @@ public class LabSmokeTest {
         c.get().finish(check,54,"");
         main.idleFor(100,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Установить профиль Natro Test?");
+        // Simulate the focus notification normally delivered by WindowManager.
+        d.onWindowFocusChanged(true);
         assertTrue((d.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
-        assertEquals("Установить один раз",d.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
-        assertTrue(d.getButton(AlertDialog.BUTTON_POSITIVE).getFilterTouchesWhenObscured());
-        assertEquals(2,r.tasks.size());
-        return d;
+        View root=d.getWindow().getDecorView();
+        assertNotNull(find(root,Inventory.date(original)));
+        assertNotNull(find(root,Inventory.date(next)));
+        for(int id:new int[]{AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEUTRAL}) {
+            View control=d.getButton(id);
+            assertTrue(control==null || !control.isShown());
+        }
+        action(d,AlertDialog.BUTTON_NEGATIVE,"Отмена");
+        assertEquals(before+1,r.tasks.size());
+        assertSame(check.trial,field(c.get(),"review"));
+        return new Consent(r,d,check.trial);
     }
-    @Test public void obscuredConfirmationDiscardsReviewBeforeButtonCanApply() throws Exception {
-        Recorder r=auto();
-        AlertDialog d=preview(r);
-        View install=d.getButton(AlertDialog.BUTTON_POSITIVE);
-        assertTrue(install.getFilterTouchesWhenObscured());
-        assertNotNull(field(c.get(),"review"));
-        touch(d,install,SystemClock.uptimeMillis(),MotionEvent.ACTION_DOWN,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
-        main.idleFor(100,TimeUnit.MILLISECONDS);
-        assertFalse(d.isShowing());
-        assertNull(field(c.get(),"review"));
-        assertNull(field(r.tasks.get(1).trial,"file"));
+    private final class Consent {
+        final Recorder recorder;
+        final AlertDialog dialog;
+        final Trial trial;
+        final int count;
+        final EditText edit;
+        final String code;
+
+        Consent(Recorder recorder,AlertDialog dialog,Trial trial) {
+            this.recorder=recorder;
+            this.dialog=dialog;
+            this.trial=trial;
+            count=recorder.tasks.size();
+            View root=dialog.getWindow().getDecorView();
+            TextView label=find(root,"Код ");
+            assertNotNull(label);
+            assertTrue(label.isShown());
+            assertTrue(label.getText().toString().matches("Код [0-9]{6}"));
+            code=label.getText().toString().substring(4);
+            edit=input(root);
+            assertNotNull(edit);
+            assertTrue(edit.isShown() && edit.isFocused());
+            assertTrue(edit.getFilterTouchesWhenObscured());
+            assertFalse(edit.isSaveEnabled());
+            assertTrue(edit.getImportantForAutofill()==View.IMPORTANT_FOR_AUTOFILL_NO ||
+                    edit.getImportantForAutofill()==View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            assertEquals(EditorInfo.IME_ACTION_DONE,edit.getImeOptions()&EditorInfo.IME_MASK_ACTION);
+            assertEquals(0,edit.length());
+        }
+        void type(String digits) {
+            for(int i=0;i<digits.length();i++) edit.getText().append(digits.charAt(i));
+            assertEquals(digits.length(),edit.length());
+        }
+        void done() { edit.onEditorAction(EditorInfo.IME_ACTION_DONE); }
+        void discarded() throws Exception {
+            main.idleFor(100,TimeUnit.MILLISECONDS);
+            assertFalse(dialog.isShowing());
+            assertEquals(0,edit.length());
+            assertNull(field(c.get(),"review"));
+            assertNull(field(trial,"file"));
+            assertFalse(trial.submitted());
+            assertEquals(count,recorder.tasks.size());
+        }
+        void appliedOnce() throws Exception {
+            main.idleFor(100,TimeUnit.MILLISECONDS);
+            assertFalse(dialog.isShowing());
+            assertEquals(0,edit.length());
+            assertNull(field(c.get(),"review"));
+            assertEquals(count+1,recorder.tasks.size());
+            Attempt attempt=recorder.tasks.get(count);
+            assertTrue(attempt.applying);
+            assertSame(trial,attempt.trial);
+        }
+        void assertPrivate() {
+            tap("Журнал");
+            AlertDialog log=LabSmokeTest.this.dialog("Журнал текущего запуска");
+            String data=find(log.getWindow().getDecorView(),"Итог 0").getText().toString();
+            noReportData(data);
+            assertFalse(data.contains(code));
+            log.dismiss();
+        }
+    }
+    @Test public void obscuredConfirmationDiscardsReviewBeforeDoneCanApply() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        touch(p.dialog,p.edit,SystemClock.uptimeMillis(),MotionEvent.ACTION_DOWN,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        p.done();
+        p.discarded();
         shown("Окно перекрыто");
-        install.performClick();
-        main.idle();
-        assertEquals(2,r.tasks.size());
+        p.assertPrivate();
     }
     @Test public void overlayAppearingOnReleaseInvalidatesEvenCleanDown() throws Exception {
-        Recorder r=auto();
-        AlertDialog d=preview(r);
-        View install=d.getButton(AlertDialog.BUTTON_POSITIVE);
+        Consent p=preview(auto());
+        p.type(p.code);
         long down=SystemClock.uptimeMillis();
-        touch(d,install,down,MotionEvent.ACTION_DOWN,0);
+        touch(p.dialog,p.edit,down,MotionEvent.ACTION_DOWN,0);
         main.idleFor(40,TimeUnit.MILLISECONDS);
-        touch(d,install,down,MotionEvent.ACTION_UP,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
-        main.idleFor(100,TimeUnit.MILLISECONDS);
-        assertFalse(d.isShowing());
+        touch(p.dialog,p.edit,down,MotionEvent.ACTION_UP,MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        p.discarded();
         shown("Окно перекрыто");
-        assertNull(field(c.get(),"review"));
-        assertNull(field(r.tasks.get(1).trial,"file"));
-        assertEquals(2,r.tasks.size());
     }
-    @Test public void cancelPreviewDiscardsBytesAndInvalidatesOldButton() throws Exception {
-        Recorder r=auto();
-        AlertDialog d=preview(r);
-        d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-        main.idle();
-        assertFalse(d.isShowing());
-        assertNull(field(c.get(),"review"));
-        assertNull(field(r.tasks.get(1).trial,"file"));
-        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        main.idle();
-        assertEquals(2,r.tasks.size());
+    @Test public void cancelPreviewDiscardsBytesAndInvalidatesOldEditor() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        p.dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        p.discarded();
+        p.done();
+        p.discarded();
+    }
+    @Test public void correctCodeAndClicksAloneNeverApply() throws Exception {
+        Consent p=preview(auto());
+        android.content.ClipboardManager clips=(android.content.ClipboardManager)c.get()
+                .getSystemService(Context.CLIPBOARD_SERVICE);
+        clips.setPrimaryClip(android.content.ClipData.newPlainText("synthetic","123456"));
+        p.edit.onTextContextMenuItem(android.R.id.paste);
+        p.edit.onTextContextMenuItem(android.R.id.pasteAsPlainText);
+        assertEquals(0,p.edit.length());
+        p.type(p.code);
+        p.edit.performClick();
+        long down=SystemClock.uptimeMillis();
+        touch(p.dialog,p.edit,down,MotionEvent.ACTION_DOWN,0);
+        touch(p.dialog,p.edit,down,MotionEvent.ACTION_UP,0);
+        main.idleFor(1,TimeUnit.SECONDS);
+        assertTrue(p.dialog.isShowing());
+        assertSame(p.trial,field(c.get(),"review"));
+        assertEquals(p.count,p.recorder.tasks.size());
+        p.dialog.dismiss();
+        p.discarded();
     }
     @Test public void explicitConsentQueuesOnlyOneApplyForReviewedFile() throws Exception {
-        Recorder r=auto();
-        AlertDialog d=preview(r);
-        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        Consent p=preview(auto());
+        p.type(p.code);
+        p.done();
+        p.done();
+        p.appliedOnce();
+        p.assertPrivate();
+    }
+    @Test public void pairedPhysicalEnterQueuesOnlyAfterRelease() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        long down=SystemClock.uptimeMillis();
+        p.edit.dispatchKeyEvent(new KeyEvent(down,down,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_ENTER,0));
         main.idle();
-        assertEquals(3,r.tasks.size());
-        assertTrue(r.tasks.get(2).applying);
-        assertSame(r.tasks.get(1).trial,r.tasks.get(2).trial);
-        assertNull(field(c.get(),"review"));
+        assertTrue(p.dialog.isShowing());
+        assertEquals(p.count,p.recorder.tasks.size());
+        p.edit.dispatchKeyEvent(new KeyEvent(down,down+20,KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER,0));
+        p.appliedOnce();
+    }
+    @Test public void unpairedOrRepeatedEnterAndOtherImeActionsCannotApply() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        ShadowTextView view=Shadow.extract(p.edit);
+        TextView.OnEditorActionListener listener=view.getOnEditorActionListener();
+        long down=SystemClock.uptimeMillis();
+        listener.onEditorAction(p.edit,EditorInfo.IME_ACTION_NEXT,null);
+        listener.onEditorAction(p.edit,EditorInfo.IME_NULL,
+                new KeyEvent(down,down,KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER,0));
+        for(int repeat:new int[]{0,1}) {
+            listener.onEditorAction(p.edit,EditorInfo.IME_NULL,
+                    new KeyEvent(down,down,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_ENTER,0));
+            if(repeat==1) listener.onEditorAction(p.edit,EditorInfo.IME_NULL,
+                    new KeyEvent(down,down+10,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_ENTER,1));
+            listener.onEditorAction(p.edit,EditorInfo.IME_NULL,
+                    new KeyEvent(down+1-repeat,down+20,KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER,0));
+        }
+        main.idle();
+        assertTrue(p.dialog.isShowing());
+        assertEquals(p.count,p.recorder.tasks.size());
+        p.dialog.dismiss();
+        p.discarded();
+    }
+    @Test public void wrongCodeConsumesReviewAndCannotRetry() throws Exception {
+        Consent p=preview(auto());
+        p.type((p.code.startsWith("0")?"1":"0")+p.code.substring(1));
+        p.done();
+        p.discarded();
+        p.done();
+        p.discarded();
+        p.assertPrivate();
+    }
+    @Test public void emptyDoneDiscardsReview() throws Exception {
+        Consent p=preview(auto());
+        p.done();
+        p.discarded();
+    }
+    @Test public void extraDigitCannotBeSilentlyTruncated() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code+"0");
+        p.done();
+        p.discarded();
+    }
+    @Test public void pauseInvalidatesEvenFullyTypedConsent() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        c.pause();
+        p.done();
+        p.discarded();
+        c.resume();
+        p.done();
+        p.discarded();
+    }
+    @Test public void changedRouteBeforeNextTickInvalidatesDone() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        routeNow(175,"172.20.10");
+        p.done();
+        p.discarded();
+    }
+    @Test public void reviewDeadlineDiscardsTypedCode() throws Exception {
+        Consent p=preview(auto());
+        p.type(p.code);
+        main.idleFor(121,TimeUnit.SECONDS);
+        p.done();
+        p.discarded();
+    }
+    @Test public void lossOfDialogFocusInvalidatesDone() throws Exception {
+        Consent p=preview(auto());
+        p.dialog.onWindowFocusChanged(true);
+        p.type(p.code);
+        p.dialog.onWindowFocusChanged(false);
+        p.done();
+        p.discarded();
+    }
+    @Test public void staleEditorCannotAuthorizeNewReview() throws Exception {
+        Recorder r=auto();
+        Consent first=preview(r);
+        first.dialog.dismiss();
+        first.discarded();
+        tap("Проверить");
+        Consent current=preview(r);
+        current.type(current.code);
+        // Replay the dismissed editor even with the current digits. No assumption
+        // about uniqueness of random six-digit values across independent trials.
+        first.edit.setText(current.code);
+        first.done();
+        main.idleFor(100,TimeUnit.MILLISECONDS);
+        assertTrue(current.dialog.isShowing());
+        assertSame(current.trial,field(c.get(),"review"));
+        assertEquals(current.count,r.tasks.size());
+        current.done();
+        current.appliedOnce();
     }
     @Test public void compareDiscardsStaleNetworkAndExitsWithScreen() throws Exception {
         Recorder r=auto();

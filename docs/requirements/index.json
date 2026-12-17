@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f2bccb33906070e8e605a73ffac191f4227ebce8fd80a872cb5b9a34183c7894",
+  "ledger_sha256": "78f69d64a681903b4e2c55d4527d269ad509b18ce45c1cfd366d12d4a137a637",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6192,9 +6192,19 @@
     {
       "key": "S434",
       "start": 9300,
-      "end": 9302,
+      "end": 9303,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S435",
+      "start": 9304,
+      "end": 9306,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, согласие на установку через клавиатуру",
       "parents": [
         "S000"
       ]

@@ -20,7 +20,7 @@ import java.util.concurrent.*;
 
 /** Automatic sessions only read. One foreground confirmation permits one Natro Test profile. */
 public final class Lab extends Activity implements Attempt.Ui {
-    private static final String VERSION="0.3.3";
+    private static final String VERSION="0.3.4";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -827,6 +827,136 @@ public final class Lab extends Activity implements Attempt.Ui {
             importDeadline(generation);
         });
     }
+    /** No button or touch gesture can grant a write. Only a fresh challenge
+     * and a separate action in the trusted keyboard can complete this review. */
+    private final class ConsentDialog extends AlertDialog {
+        private final Trial item;
+        private final String key;
+        private final long expires=SystemClock.elapsedRealtime()+120000L;
+        private final EditText input=new EditText(Lab.this) {
+            @Override public boolean onTextContextMenuItem(int id) { return false; }
+        };
+        private final TextView prompt;
+        private String expected;
+        private boolean focused;
+        private long enterDown=-1;
+        private final Runnable expire=() -> reject("Время вышло");
+        private final Runnable showKeyboard=() -> {
+            if(!active() || !input.hasFocus()) return;
+            android.view.inputmethod.InputMethodManager ime=getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if(ime!=null) ime.showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        };
+
+        ConsentDialog(Trial item,String key) {
+            super(Lab.this,android.R.style.Theme_Material_Dialog_Alert);
+            this.item=item;
+            this.key=key;
+            expected=String.valueOf(100000+new java.security.SecureRandom().nextInt(900000));
+            setCustomTitle(dialogTitle("Установить профиль Natro Test?"));
+            LinearLayout panel=box(false,0,0);
+            panel.setPadding(px(26),0,px(26),0);
+            add(panel,text(item.summary(),23,LIGHT,false),-1,-2,0,0);
+            add(panel,text("Для одной отправки на iPhone введите код и нажмите «Готово» на клавиатуре.",22,LIGHT,false),-1,-2,7,0);
+            LinearLayout line=box(true,0,0);
+            prompt=text("Код "+expected,34,MINT,true);
+            prompt.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            add(line,prompt,0,-2,0,1);
+            input.setSingleLine(true);
+            input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            input.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            input.setLongClickable(false);
+            input.setSaveEnabled(false);
+            input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            input.setFilterTouchesWhenObscured(true);
+            input.setTextColor(LIGHT);
+            input.setHintTextColor(DIM);
+            input.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(30));
+            input.setHint("6 цифр");
+            input.setOnEditorActionListener((v,action,event) -> confirm(action,event));
+            add(line,input,0,65,12,1);
+            add(panel,line,-1,-2,4,0);
+            setView(panel);
+            setButton(BUTTON_NEGATIVE,"Отмена",(d,w)->reject("Установка отменена"));
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        }
+        void open() {
+            present(this);
+            getButton(BUTTON_NEGATIVE).setOnClickListener(v -> reject("Установка отменена"));
+            input.requestFocus();
+            input.post(showKeyboard);
+            handler.postDelayed(expire,120000);
+        }
+        private boolean active() {
+            return expected!=null && isShowing() && review==item && pending==this && visible && running==null;
+        }
+        private void reject(String reason) {
+            if(!active()) return;
+            dismiss();
+            log(reason+" • профиль не отправлен");
+            status("БЕЗ ЗАПИСИ",reason,"Профиль не отправлен. Для новой проверки нажмите «Проверить».",AMBER);
+        }
+        @Override public void onWindowFocusChanged(boolean hasFocus) {
+            super.onWindowFocusChanged(hasFocus);
+            if(hasFocus) {
+                focused=true;
+                input.post(showKeyboard);
+            } else if(focused) reject("Окно потеряло фокус");
+        }
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if((event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED)!=0) {
+                reject("Окно перекрыто");
+                return true;
+            }
+            return super.dispatchTouchEvent(event);
+        }
+        @Override public void dismiss() {
+            // Invalidate synchronously. Android delivers onDismiss asynchronously.
+            if(expected!=null) {
+                expected=null;
+                handler.removeCallbacks(expire);
+                input.removeCallbacks(showKeyboard);
+                input.getText().clear();
+                prompt.setText("");
+                if(review==item) dropReview();
+                if(pending==this) pending=null;
+            }
+            super.dismiss();
+        }
+        private boolean confirm(int action,KeyEvent event) {
+            if(!active() || !focused || !input.hasFocus() || !currentDialog(this,key)) return true;
+            if(SystemClock.elapsedRealtime()>=expires) { reject("Время вышло"); return true; }
+            if(event==null) {
+                if(action!=EditorInfo.IME_ACTION_DONE) return true;
+            } else {
+                if(action!=EditorInfo.IME_NULL || event.getKeyCode()!=KeyEvent.KEYCODE_ENTER
+                    || event.isCanceled() || event.getRepeatCount()!=0) {
+                    enterDown=-1;
+                    return true;
+                }
+                if(event.getAction()==KeyEvent.ACTION_DOWN) {
+                    enterDown=expected.contentEquals(input.getText())?event.getDownTime():-1;
+                    return true;
+                }
+                boolean complete=event.getAction()==KeyEvent.ACTION_UP && enterDown>=0
+                    && event.getDownTime()==enterDown;
+                enterDown=-1;
+                if(!complete) return true;
+            }
+            if(!expected.contentEquals(input.getText())) { reject("Неверный код"); return true; }
+            review=null; // Transfer ownership to the one-shot attempt before dismissing.
+            dismiss();
+            if(!item.authorize(Trial.tick())) {
+                status("БЕЗ ЗАПИСИ","Время вышло","Повторите проверку и выберите файл заново.",AMBER);
+                return true;
+            }
+            begin(false,"установка подтверждена кодом",item,true);
+            return true;
+        }
+    }
+
     private void finishTrial(Attempt owner,int code,String time) {
         Trial item=owner.trial;
         previous=fresh=null;
@@ -838,42 +968,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             review=item;
             row(3,"Проверки пройдены • жду решения",MINT);
             status("БЕЗ ЗАПИСИ","Профиль подходит",item.summary()+"\nДля повторной проверки нажмите «Проверить».",MINT);
-            AlertDialog d=new AlertDialog(this,android.R.style.Theme_Material_Dialog_Alert) {
-                @Override public boolean dispatchTouchEvent(MotionEvent event) {
-                    // Report the rejection before the framework drops the touch silently.
-                    if((event.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED)!=0) {
-                        if(pending==this && review==item) {
-                            dismissPending();
-                            dropReview();
-                            log("Подтверждение перекрыто • профиль не отправлен");
-                            status("БЕЗ ЗАПИСИ","Окно перекрыто",
-                                "Закройте плавающие окна над Lab и повторите проверку. Профиль не отправлен.",AMBER);
-                        }
-                        return true;
-                    }
-                    return super.dispatchTouchEvent(event);
-                }
-            };
-            d.setCustomTitle(dialogTitle("Установить профиль Natro Test?"));
-            d.setMessage(item.summary()+"\n\nРазрешить одну отправку на сопряжённый iPhone? Lab повторно сверит данные. IPA и рабочий Natro останутся без изменений.");
-            d.setButton(AlertDialog.BUTTON_NEGATIVE,"Отмена",(DialogInterface.OnClickListener)null);
-            d.setButton(AlertDialog.BUTTON_POSITIVE,"Установить один раз",(view,w) -> {
-                    if(!currentDialog(view,key) || review!=item || running!=null) return;
-                    review=null;
-                    if(!item.authorize(Trial.tick())) {
-                        status("БЕЗ ЗАПИСИ","Время вышло","Повторите проверку и выберите файл заново.",AMBER);
-                        return;
-                    }
-                    begin(false,"установка подтверждена",item,true);
-                });
-            d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            present(d);
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
-            d.setOnDismissListener(x -> {
-                if(pending==d) pending=null;
-                if(review==item) { dropReview(); log("Профиль не отправлен"); }
-            });
-            handler.postDelayed(() -> { if(review==item) { d.dismiss(); dropReview(); } },120000);
+            new ConsentDialog(item,key).open();
             return;
         }
         if(code==56 && owner.applying && item.verified()) {
