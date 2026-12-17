@@ -1,0 +1,54 @@
+[test]
+test install::tests::rsd_id_is_scoped_and_conflicts_cannot_be_treated_as_absent ... ok
+test install::tests::only_one_identified_test_build_can_request_approval ... ok
+test install::tests::bounded_profile_and_bad_status_never_become_success ... ok
+test install::tests::stop_after_checkin_does_not_send_an_install ... ok
+test install::tests::refusal_eof_truncation_and_oversize_never_retry ... ok
+test install::tests::service_unavailable_and_failed_readback_are_distinct ... ok
+test lookup::tests::bounded_plist_rejects_duplicates_truncation_and_excessive_depth ... ok
+test lookup::tests::only_validated_fields_reach_java ... ok
+test lookup::tests::no_service_or_locked_peer_does_not_claim_absence ... ok
+test lookup::tests::conflicting_identifiers_and_unsafe_versions_are_rejected ... ok
+test lookup::tests::frame_size_and_truncation_are_checked ... ok
+test lookup::tests::paired_memory_service_receives_only_targeted_lookup_xml_and_binary ... ok
+test lookup::tests::malformed_or_partial_reply_never_becomes_an_empty_or_partial_success ... ok
+test lookup::tests::filter_is_required_exact_and_bounded ... ok
+test tests::advertisement_tag_bound_to_record ... ok
+test tests::address_order ... ok
+test tests::enrollment_requires_both_keys_and_peer_irk ... ok
+test install::tests::one_data_install_and_one_separate_copy_all_for_xml_and_binary ... ok
+test lookup::tests::stalled_checkin_returns_only_timeout ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.01s
+test large_plist_rejected_from_length_header_only ... ok
+test empty_or_nonempty_success ... ok
+test error_and_malformed_payload_are_not_success ... ok
+test payload_cannot_mask_bad_status ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+BonjourTest OK: 48 checks, all truncations, 3000 mutations
+HostAdTest OK (157 assertions)
+ProfilesTest OK (47)
+Inventory: 92 checks
+Session: 32 checks
+ProfilePolicy: 87 checks
+TrialTest 30 checks
+ProfileInboxTest: 21 checks
+JNI: 11 checks
+
+[pair]
+test simulated_phone_wrong_code ... ok
+test simulated_phone_correct_code ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+[marks]
+MarkVectors: 128/128 Java, Mark.h and Python SHA-256 (synthetic XML/DER/BER)
+
+[transaction]
+TransactionTest: 271 checks, synthetic CMS only
+
+[ui]
+JUnit version 4.13.2
+............................................TransactionTest: 271 checks, synthetic CMS only
+OK (44 tests)
+
+[signatures]
+ProfileSignature: 7 valid, 34 refused
