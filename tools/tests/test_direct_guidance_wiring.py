@@ -25,13 +25,16 @@ class DirectGuidanceWiring(unittest.TestCase):
             self.assertNotIn(removed, src)
         snapshot = body('NavigatorStatePublisher.java', 'private JSONObject buildSnapshot(')
         for required in ['GuidanceTurn.select(', '"unavailable".equals(turn.reason)',
-                         'readManoeuvre(turn)', 'routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes)',
+                         'readManoeuvre(turn)', 'routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes,',
+                         'frame.bearingDegrees)',
                          '.put("maneuverCardJson", card)']:
             self.assertIn(required, snapshot)
         card = body('NavigatorStatePublisher.java', 'private String routeCard(')
         for required in ['StockManeuverCommands.directSnapshot(', 'StockTurnTextures.directCard(',
                          'factoryCard.update(', 'activeTurnSample = factoryCard.sample', 'directCard.update(',
-                         'turn.otherMeters', 'NavigationPositionPolicy.mayUseRoutePosition(']:
+                         'turn.otherMeters', 'NavigationPositionPolicy.mayUseRoutePosition(',
+                         'anchor == null && onRoute && cursor != null && "matched".equals(turn.reason)',
+                         'anchor = currentTurnAnchor(identity, cursor, bearingDegrees, turn.manoeuvre)']:
             self.assertIn(required, card)
         self.assertNotIn('StockTurnTextures.directSample(', card)
         self.assertIn('factoryCard.reset();', body('NavigatorStatePublisher.java', 'private void resetCardSources('))

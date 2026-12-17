@@ -72,6 +72,8 @@ public final class RecentFilesDialog {
             categories.clear();
             for (RecentFiles.Category type : RecentFiles.Category.values())
                 if (selected.contains(type.name())) categories.add(type);
+            // A selection made before the inbox existed must not hide all phone transfers.
+            if (!selected.contains("-PHONE")) categories.add(RecentFiles.Category.PHONE);
         }
 
         LinearLayout content = new LinearLayout(owner);
@@ -146,6 +148,7 @@ public final class RecentFilesDialog {
                         categories.add(types[i]);
                         keys.add(types[i].name());
                     }
+                    if (!categories.contains(RecentFiles.Category.PHONE)) keys.add("-PHONE");
                     preferences.edit().putString(TYPE_SETTING, TextUtils.join(",", keys)).apply();
                     refresh();
                 }).show();
@@ -154,6 +157,7 @@ public final class RecentFilesDialog {
     private void cancel() {
         generation++;
         main.removeCallbacks(scan);
+        main.removeCallbacks(received);
         if (pending != null) pending.cancel(true);
         if (pendingMembers != null) pendingMembers.cancel(true);
         if (menu != null) menu.dismiss();
@@ -162,6 +166,16 @@ public final class RecentFilesDialog {
     }
 
     public void refresh() { queueScan(0); }
+
+    // Do not close a file menu or discard a selection while a batch is arriving.
+    private final Runnable received = this::refreshIncoming;
+    public void refreshIncoming() {
+        main.removeCallbacks(received);
+        if (!showing()) return;
+        if ((menu != null && menu.isShowing()) || (child != null && child.isShowing()))
+            main.postDelayed(received, 500);
+        else queueScan(200);
+    }
 
     private void queueScan(int delay) {
         if (!showing()) return;
@@ -190,7 +204,8 @@ public final class RecentFilesDialog {
                     if (!"emulated".equals(root.getName()) && !"self".equals(root.getName())
                             && root.isDirectory() && root.canRead()) roots.add(root);
                 }
-                RecentFiles found = RecentFiles.scan(roots, showHidden, selected, query);
+                RecentFiles found = RecentFiles.scan(roots, showHidden, selected, query,
+                        System.currentTimeMillis(), FileLocation.phoneFiles(owner));
                 main.post(() -> {
                     if (request != generation || !showing()) return;
                     result = found;
@@ -209,6 +224,7 @@ public final class RecentFilesDialog {
     }
 
     private String source(RecentFiles.Group group) {
+        if (group.category == RecentFiles.Category.PHONE) return "Локальный обмен";
         return volumeLabel(group.root) + " · " + group.parent;
     }
 
@@ -411,7 +427,8 @@ public final class RecentFilesDialog {
             }
             RecentFiles.Entry entry = getItem(i);
             TextView name = (TextView) row.getChildAt(0);
-            name.setText(entry.file.name + "  ·  " + Formatter.formatFileSize(owner, entry.file.size));
+            name.setText(entry.file.name + "  ·  " + Formatter.formatFileSize(owner, entry.file.size)
+                    + (entry.incoming ? "  ·  " + dateFormat.format(new Date(entry.time)) : ""));
             View more = row.getChildAt(1);
             more.setContentDescription("Действия с файлом " + entry.file.name);
             more.setOnClickListener(v -> options(entry));

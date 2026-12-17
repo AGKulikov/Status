@@ -393,6 +393,20 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     pack.check_version_step(package, v, low, high, sha)
 
+    def test_398_requires_current_bridge_identity_and_exact_published_previous(self):
+        for prefix in ("", "v=1;mod=3.9.5;format=3;role=", "v=1;mod=3.9.6;format=3;role=", "v=1;mod=3.9.7;format=3;role=", "v=1;mod=3.9.8;format=2;role="):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                pack.verify_build_identity(dex_fixture([], (prefix,)), "3.9.8")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.9.8;format=3;role=",)), "3.9.8")
+        record = pack.provenance(self.args(version="3.9.8"))
+        self.assertEqual((record["versionName"], record["versionCode"]),
+                         ("30.3.0 Natro 3.9.8", 739564675))
+        self.assertEqual((record["previousVersionName"], record["previousVersionCode"]),
+                         ("30.3.0 Natro 3.9.7", 739564674))
+        self.assertEqual(record["previousSha256"],
+                         "f4a2af62c98458c24133c7f59f51848bf09f796b1b06538400809f05ad566062")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
+
     def test_397_requires_current_bridge_identity_and_exact_published_previous(self):
         for prefix in ("", "v=1;mod=3.9.5;format=3;role=", "v=1;mod=3.9.6;format=3;role=", "v=1;mod=3.9.7;format=2;role="):
             with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):

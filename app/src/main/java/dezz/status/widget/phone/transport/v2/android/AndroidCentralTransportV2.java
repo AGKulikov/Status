@@ -3469,7 +3469,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         return new IphoneTransportStatusV2(mode(), route.epoch, lifecycle(route.phase),
                 route.selectedSystemBondAddress, route.helperInstallationId,
                 route.detail, route.consecutiveFailures, recoveryState(route.phase),
-                route.retiringAfter133);
+                route.retiringAfter133, route.helperServiceMissing());
     }
 
     private static IphoneTransportRecoveryStateV2 recoveryState(
@@ -4417,7 +4417,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         resetRoutineExchange(); // Keep the negotiated MTU and the validated enrollment.
         reportPlatformDiagnostic(token, "helper_recheck reason=" + block
                 + (block == AndroidCentralRoute.HelperBlock.HELLO_REJECTED
-                    ? ", stage=routine_hello_write, status=6, cause=unknown" : ""));
+                    ? ", stage=routine_hello_write, status=6, cause=unknown"
+                    : block == AndroidCentralRoute.HelperBlock.HELLO_STATUS_242
+                    ? ", stage=routine_hello_write, status=242, cause=unknown" : ""));
         apply(wait);
     }
 
@@ -4580,6 +4582,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.HELLO_WRITE) {
             if (status == BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED) {
                 deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_REJECTED);
+                return;
+            }
+            // A completed HELLO with raw 242 coincided with Helper republication on Android P.
+            // It proves neither identity nor link loss. Never retry CONFIRM or a timed-out write here.
+            if (status == 242 && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+                deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_STATUS_242);
                 return;
             }
             if (owner != null && owner.gatt == callbackGatt

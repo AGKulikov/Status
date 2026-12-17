@@ -195,10 +195,35 @@ public class DimMenuVendorBridgeTest {
     public interface VendorCallback {void onTabChanged(int tab);}
     public static final class VendorMenu {
         final Set<VendorCallback> callbacks=new HashSet<>();boolean failRead;
+        int mode=3, announcements;
         public void registerDimMenuInteractionCallback(VendorCallback callback){callbacks.add(callback);}
         public void unregisterDimMenuInteractionCallback(VendorCallback callback){callbacks.remove(callback);}
-        public int getNaviMode(){if(failRead)throw new IllegalStateException("Binder unavailable");return 3;}
-        public void notifyIHUReady(){}
+        public int getNaviMode(){if(failRead)throw new IllegalStateException("Binder unavailable");return mode;}
+        public void notifyIHUReady(){announcements++;}
+    }
+    @Test public void refreshKeepsOriginalSubscriptionAndRequiresLiveModeOneAndCurrentTicket() {
+        Lane lane=new Lane();VendorMenu menu=new VendorMenu();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),new Listener(),
+                events->DimMenuVendorBridge.ReflectionConnection.open(menu,VendorCallback.class,events),lane);
+        bridge.watchNavigation();bridge.start();lane.next();
+        VendorCallback original=menu.callbacks.iterator().next();
+        assertEquals(1,menu.announcements);
+        assertTrue(bridge.requestNavigationEvidence(()->true));lane.next();
+        assertEquals("mode 3",1,menu.announcements);
+        menu.mode=1;
+        assertTrue(bridge.requestNavigationEvidence(()->false));lane.next();
+        assertEquals(1,menu.announcements);
+        assertTrue(bridge.requestNavigationEvidence(()->true));lane.next();
+        assertEquals(2,menu.announcements);
+        assertSame(original,menu.callbacks.iterator().next());
+        assertFalse(bridge.navigationIdleConfirmed());
+        original.onTabChanged(4);idle();
+        assertFalse(bridge.requestNavigationEvidence(()->true));
+        original.onTabChanged(5);idle();
+        assertTrue(bridge.requestNavigationEvidence(()->true));
+        bridge.stop();lane.next();lane.next();
+        assertEquals(2,menu.announcements);
+        assertTrue(menu.callbacks.isEmpty());
     }
     @Test public void missingOptionalNavigationOwnerDoesNotDisableMenu() throws Exception {
         VendorMenu menu=new VendorMenu();List<String> events=new ArrayList<>();

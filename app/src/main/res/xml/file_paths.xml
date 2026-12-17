@@ -2,6 +2,7 @@
 <paths>
     <cache-path name="exports" path="exports/" />
     <cache-path name="crashes" path="." />
+    <files-path name="transfer_fallback" path="Natro-Incoming/" />
     <external-path name="file_manager_primary" path="." />
     <root-path name="file_manager_volumes" path="storage/" />
 </paths>

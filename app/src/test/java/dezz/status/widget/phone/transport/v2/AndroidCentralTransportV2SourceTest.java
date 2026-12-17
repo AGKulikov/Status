@@ -632,6 +632,12 @@ public final class AndroidCentralTransportV2SourceTest {
         assertTrue(status > write.indexOf("routineStage == RoutineStage.HELLO_WRITE"));
         assertTrue(status < write.indexOf("routineStage == RoutineStage.CONFIRM_WRITE"));
         assertTrue(write.contains("deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_REJECTED)"));
+        int status242 = write.indexOf("status == 242");
+        assertTrue(status242 > write.indexOf("routineStage == RoutineStage.HELLO_WRITE"));
+        assertTrue(status242 < write.indexOf("routineStage == RoutineStage.CONFIRM_WRITE"));
+        assertEquals(status242, write.lastIndexOf("status == 242"));
+        assertTrue(write.contains("deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_STATUS_242)"));
+        assertTrue(source.contains("stage=routine_hello_write, status=242, cause=unknown"));
         String check = between(source, "private boolean currentRoutineCallback(",
                 "private void handleCharacteristicRead(");
         assertTrue(check.contains("receivedSlot == pendingGatt"));

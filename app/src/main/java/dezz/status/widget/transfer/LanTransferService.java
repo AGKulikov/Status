@@ -62,7 +62,7 @@ public final class LanTransferService extends Service {
         new Thread(() -> {
             try {
                 File root = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); if (root == null) root = getFilesDir();
-                files = new LanFileStore(new File(root, "Natro-Incoming"));
+                files = new LanFileStore(new File(root, LanFileStore.INBOX));
                 sharedFolder = new NatroSharedFolder(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Natro"));
                 trust = new LanTrustStore(this);
                 pairing = new LanPairing(SystemClock.elapsedRealtime(),trust); adb = new AdbConsoleSession(this);

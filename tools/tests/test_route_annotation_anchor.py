@@ -38,6 +38,8 @@ def publisher_fixture(source):
     anchor = 'private RouteProgressSample readAnnotationRouteProgress('
     if anchor in source:  # Also replay the unmodified 3.8.3 source.
         methods.append(anchor)
+    if 'private RouteTurnFrame readRouteTurn(' in source:
+        methods.extend(('private RouteTurnFrame readRouteTurn(', 'private RouteTurnFrame currentTurnAnchor('))
     diagnostics = ''
     if 'private String currentAnchorDelta(' in source:
         methods.extend(('private String currentAnchorDelta(', 'private static String anchorDeltaMeters(',
@@ -80,7 +82,20 @@ DELTA_REPLAY = '''
         for (int i = 0; i < generic.length; i++) {
             screen.events.add(new Event(new RoutePosition("A", i + 1, .25, generic[i])));
         }
+        activeRouteTurns = Collections.emptyList();
+        Event first = screen.events.get(0);
+        String selected = manoeuvreIdentity("RIGHT", first.position);
+        RouteTurnFrame live = currentTurnAnchor(selected, cursor, 10, first);
+        expect(live != null && live.longitude == 31.25, "fresh selection before 1s poll");
+        expect(currentTurnAnchor(selected, cursor, 10, screen.events.get(1)) == null, "wrong segment");
+        expect(currentTurnAnchor(selected.replace("RIGHT", "LEFT"), cursor, 10, first) == null, "wrong action");
+        expect(currentTurnAnchor(selected.replace("maneuver:5:", "maneuver:4:"), cursor, 10, first) == null,
+               "wrong epoch");
+        expect(currentTurnAnchor(selected, cursor, 10, new Event(new RoutePosition("B", 1, .25, generic[0]))) == null,
+               "foreign route");
+        expect(activeRouteTurns.isEmpty() && activeRouteTurnsSampleElapsedMs == 0, "no cache restamp");
         activeRouteTurns = readRouteTurns(cursor, 10);
+        expect(activeRouteTurns.get(0).id.equals(live.id), "stable between immediate and periodic projection");
         activeRouteTurnsSampleElapsedMs = 1000;
         expect(activeRouteTurns.size() == generic.length, "diagnostic failure never suppresses a valid turn");
         for (int i = 0; i < generic.length; i++) {

@@ -12,6 +12,7 @@ final class InstrumentWakeRecovery {
     private static final long WINDOW_MS = 120_000;
     private static final long LAST_PROBE_WITHOUT_FEEDBACK_MS = 60_000;
     private static final int MAX_ATTEMPTS = 3;
+    private static final long DIM_SETTLE_MS = 6_000;
 
     interface Host {
         boolean mayProbe(int display);
@@ -22,6 +23,8 @@ final class InstrumentWakeRecovery {
         default void resumeLaunch() {}
         /** MAIN only. Re-read existing DIM menu observations without sending any command. */
         default void checkNavigationReturn() {}
+        /** Ask the existing menu binding to announce readiness. Never implies a grant. */
+        default boolean requestNavigationEvidence(int display, BooleanSupplier current) { return false; }
     }
 
     private final InstrumentPanelLaunchCoordinator.Scheduler scheduler;
@@ -40,6 +43,8 @@ final class InstrumentWakeRecovery {
     private int returnMask = -1;
     private String withdrawalReason = "none";
     private boolean driverChoice, awaitingInitialIgnition;
+    private boolean bootExit, bootAnnounced, restartAnnounced, evidencePending;
+    private long lastAnnouncement = -1, processAt = -1;
     private Boolean dimEngine;
     private long ignition = -1;
 
@@ -118,6 +123,7 @@ final class InstrumentWakeRecovery {
         // DIM ON acknowledges IHU readiness. Only the independent sensor can establish DRIVE.
         if (ignition == DriverClimateIgnitionPolicy.DRIVE && !off && permit) arm(false);
         if (permit) resume();
+        if (changed && permit) scheduleEvidence();
         if (!driving || !permitted || withdrawn) return;
         if (firstFeedback && sentBeforeFeedback && !presentation.matched()) {
             sentBeforeFeedback = false;
@@ -156,6 +162,9 @@ final class InstrumentWakeRecovery {
     }
 
     private void yieldDisplay(String reason, long receivedAt) {
+        // Only an exit during the initial DRIVE window can start a recovery episode.
+        if (!"navigation_mode_1".equals(reason) || !withdrawn)
+            bootExit = driving && !expired() && "sdk_action_33".equals(reason);
         driverChoice |= "driver_choice".equals(reason);
         withdrawn = true;
         deferred = false;
@@ -173,11 +182,48 @@ final class InstrumentWakeRecovery {
         // Menu and navigation use different Binder callbacks. A later idle pair
         // may have reached MAIN first. Apply the same two strict receipt checks.
         if (!driverChoice) host.checkNavigationReturn();
+        scheduleEvidence();
+    }
+
+    private void scheduleEvidence() {
+        if (bootExit && withdrawn && !driverChoice && !bootAnnounced && !evidencePending && !expired()) {
+            evidencePending = true;
+            long cycle = began;
+            scheduler.after(DIM_SETTLE_MS, () -> {
+                if (cycle != began) return;
+                evidencePending = false;
+                requestEvidence(false);
+            });
+        }
+    }
+
+    /** A real process edge can arrive long after the launch budget expires. It may
+     * request callbacks, but cannot reopen that budget or lift a withdrawal. */
+    void dimMenuRestarted() {
+        if (!bootExit || !withdrawn) return;
+        // A pre-restart tab cannot form a pair with the new process's center, or vice versa.
+        processAt = scheduler.now();
+        returnMask = -1;
+        requestEvidence(true);
+    }
+
+    private void requestEvidence(boolean restart) {
+        if (!bootExit || !driving || !withdrawn || !permitted || driverChoice || conflict
+                || powerOff || Boolean.FALSE.equals(dimEngine) || host.launchBusy()
+                || (restart ? restartAnnounced : bootAnnounced || expired())
+                || lastAnnouncement >= 0 && scheduler.now() - lastAnnouncement < DIM_SETTLE_MS) return;
+        long ticket = generation;
+        if (!host.requestNavigationEvidence(display, () -> ticket == generation)) return;
+        lastAnnouncement = scheduler.now();
+        if (restart) restartAnnounced = true;
+        else bootAnnounced = true;
+        host.trace("priority_refresh source=" + (restart ? "dim_process" : "boot_exit")
+                + " withdrawn=true grant=false");
     }
 
     void navigationReturned(long tabAt, long centerAt) {
         if (!withdrawn) return;
-        long after = returnAfter >= 0 ? returnAfter : cycleAt;
+        long after = Math.max(processAt, returnAfter >= 0 ? returnAfter : cycleAt);
         long now = scheduler.now();
         boolean tabFresh = tabAt > after && tabAt <= now;
         boolean centerFresh = centerAt > after && centerAt <= now;
@@ -192,7 +238,8 @@ final class InstrumentWakeRecovery {
             }
             return;
         }
-        withdrawn = false;
+        generation++; // Also retire a pending menu request when the wake budget has expired.
+        withdrawn = bootExit = false;
         host.trace("priority_return confirmed_navigation=true after=" + withdrawalReason
                 + " tab_after_ms=" + (tabAt - after) + " center_after_ms=" + (centerAt - after)
                 + " attempts=" + attempts + " expired=" + expired());
@@ -209,7 +256,7 @@ final class InstrumentWakeRecovery {
     boolean admit(boolean automatic, boolean ready) {
         if (!automatic) {
             if (conflict || Boolean.FALSE.equals(dimEngine)) return false;
-            withdrawn = driverChoice = deferred = false;
+            withdrawn = driverChoice = deferred = bootExit = false;
             invalidate("manual");
             return true;
         }
@@ -267,6 +314,8 @@ final class InstrumentWakeRecovery {
     private void reset(String reason) {
         invalidate(reason);
         driving = feedback = false;
+        bootExit = bootAnnounced = restartAnnounced = evidencePending = false;
+        lastAnnouncement = processAt = -1;
         attempts = 0;
     }
 

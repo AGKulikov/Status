@@ -21,6 +21,7 @@ import androidx.core.content.FileProvider;
 import dezz.status.widget.backup.BackupPreferences;
 import dezz.status.widget.settings.SettingsBackNavigation;
 import dezz.status.widget.files.*;
+import dezz.status.widget.transfer.LanFileStore;
 import java.io.*;
 import java.text.DateFormat;
 import java.util.*;
@@ -43,10 +44,20 @@ public final class FileManagerActivity extends AppCompatActivity {
     private List<FileEntry> clipboard=new ArrayList<>();
     private boolean cut;
     private long seenRevision=-1;
+    private long seenIncoming = LanFileStore.receivedRevision();
+    private static final String OPEN_INBOX = "open_natro_inbox";
     private final Runnable poll=new Runnable(){@Override public void run(){
         if(isDestroyed())return;
         operation.setText(FileTaskService.status+(FileTaskService.busy?" · нажмите, чтобы отменить":""));
         if(seenRevision!=FileTaskService.revision){seenRevision=FileTaskService.revision;if(!FileTaskService.busy){reloadBoth();if(recent!=null && recent.showing())recent.refresh();}}
+        long incoming = LanFileStore.receivedRevision();
+        if (incoming != seenIncoming) {
+            seenIncoming = incoming;
+            for (Pane p : panes) if ("incoming".equals(p.location.kind)
+                    || ("local".equals(p.location.kind) && p.location.path.endsWith("/" + LanFileStore.INBOX)))
+                load(p);
+            if (recent != null && recent.showing()) recent.refreshIncoming();
+        }
         main.postDelayed(this,500);
     }};
     private final class Pane {
@@ -65,6 +76,13 @@ public final class FileManagerActivity extends AppCompatActivity {
         Pane(int index,FileLocation location){this.index=index;this.location=location;}
     }
     public static void launch(Context context){context.startActivity(new Intent(context,FileManagerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
+    public static void openInbox(Context context) {
+        context.startActivity(new Intent(context, FileManagerActivity.class).putExtra(OPEN_INBOX, true));
+    }
+    private void showInbox() {
+        try {setLocation(current(), FileLocation.incoming());}
+        catch (IOException unavailable) {error(unavailable);}
+    }
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private GradientDrawable background(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));return d;}
     private TextView text(String label,float size,int color){TextView view=new TextView(this);view.setText(label);view.setTextSize(size);view.setTextColor(color);return view;}
@@ -92,6 +110,7 @@ public final class FileManagerActivity extends AppCompatActivity {
         header.addView(button("Войти в Яндекс",()->startActivityForResult(new Intent(this,YandexDiskConnectActivity.class),LOGIN)));
         header.addView(button("Ещё",this::more));root.addView(header);
         HorizontalScrollView actions=new HorizontalScrollView(this);actions.setHorizontalScrollBarEnabled(false);LinearLayout tools=new LinearLayout(this);
+        tools.addView(button(PhoneFiles.LABEL, this::showInbox));
         tools.addView(button("Новая папка",this::newFolder));tools.addView(button("Копировать",()->copySelection(false)));
         tools.addView(button("Вырезать",()->copySelection(true)));tools.addView(button("Вставить",this::paste));
         tools.addView(button("Переименовать",this::rename));tools.addView(button("Удалить",this::delete));
@@ -106,6 +125,7 @@ public final class FileManagerActivity extends AppCompatActivity {
         operation=text("Готово к работе",15,MUTED);operation.setMinHeight(dp(36));operation.setGravity(Gravity.CENTER_VERTICAL);operation.setOnClickListener(v->{if(FileTaskService.busy)new AlertDialog.Builder(this).setTitle("Отменить текущую операцию?").setMessage("Уже завершённые файлы останутся в назначении.").setNegativeButton("Продолжить",null).setPositiveButton("Отменить",(d,w)->FileTaskService.cancel()).show();});root.addView(operation);
         setContentView(root);SettingsBackNavigation.applySafeTopInset(this,root);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         activate(active);
+        if (state == null && getIntent().getBooleanExtra(OPEN_INBOX, false)) showInbox();
         if (state != null && state.getBoolean("showRecent")) showRecent();
         if(checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,Manifest.permission.WRITE_EXTERNAL_STORAGE},STORAGE);
@@ -114,11 +134,17 @@ public final class FileManagerActivity extends AppCompatActivity {
         if (recent != null && recent.showing()) return;
         recent = new RecentFilesDialog(this, settings, reads, showHidden, new RecentFilesDialog.Actions() {
             @Override public void open(RecentFiles.Entry entry, boolean share) {
-                openLocal(entry.root, entry.file.path, share);
+                openLocal(entry.root, entry.file.path, share, entry.incoming ? entry.file.name : null);
             }
             @Override public void showFolder(RecentFiles.Entry entry) {
                 try {
                     Pane pane = current();
+                    if (entry.incoming) {
+                        String path = FileLocation.phoneFiles(FileManagerActivity.this).path(entry.root, entry.file.path);
+                        setLocation(pane, FileLocation.incoming());
+                        pane.selected.add(path);
+                        return;
+                    }
                     setLocation(pane, new FileLocation("local", entry.root.getPath(),
                             FilePaths.parent(entry.file.path), RecentFilesDialog.volumeLabel(entry.root)));
                     pane.selected.add(entry.file.path);
@@ -163,6 +189,8 @@ public final class FileManagerActivity extends AppCompatActivity {
         if(pane.list==null)return;String filter=pane.filter.getText().toString().toLowerCase(Locale.ROOT);
         pane.visible=new ArrayList<>();for(FileEntry e:pane.entries)if((showHidden||!e.name.startsWith("."))&&e.name.toLowerCase(Locale.ROOT).contains(filter))pane.visible.add(e);
         Comparator<FileEntry> order=sort==1?Comparator.comparingLong((FileEntry e)->e.modified).reversed():sort==2?Comparator.comparingLong((FileEntry e)->e.size).reversed():Comparator.comparing(e->e.name.toLowerCase(Locale.ROOT));
+        if ("incoming".equals(pane.location.kind) && sort == 0 && !settings.contains("sort"))
+            order = Comparator.comparingLong((FileEntry e) -> e.modified).reversed();
         pane.visible.sort(Comparator.comparing((FileEntry e)->!e.directory).thenComparing(order));
         pane.summary.setText((pane.searchResults?"Результаты поиска · ":"")+pane.visible.size()+" объектов"+(pane.selected.isEmpty()?" · удерживайте для выбора":" · выбрано "+pane.selected.size()));
         pane.list.setAdapter(new BaseAdapter(){
@@ -175,7 +203,7 @@ public final class FileManagerActivity extends AppCompatActivity {
                 TextView name=text(e.name,19,TEXT);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.MIDDLE);labels.addView(name);
                 String detail=e.directory?"Папка":e.size<0?"Размер неизвестен":Formatter.formatFileSize(FileManagerActivity.this,e.size);
                 if(e.modified>0)detail+="  ·  "+DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(e.modified));
-                if(pane.searchResults)detail=FilePaths.parent(e.path)+"  ·  "+detail;
+                if(pane.searchResults && !"incoming".equals(pane.location.kind))detail=FilePaths.parent(e.path)+"  ·  "+detail;
                 TextView sub=text(detail,13,MUTED);sub.setSingleLine();sub.setEllipsize(TextUtils.TruncateAt.MIDDLE);labels.addView(sub);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
                 CheckBox select=new CheckBox(FileManagerActivity.this);select.setFocusable(false);select.setFocusableInTouchMode(false);select.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));select.setChecked(pane.selected.contains(e.path));select.setContentDescription("Выбрать "+e.name);select.setOnClickListener(v->{activate(pane.index);toggle(pane,e);});row.addView(select,new LinearLayout.LayoutParams(dp(48),dp(48)));return row;
             }
@@ -185,7 +213,7 @@ public final class FileManagerActivity extends AppCompatActivity {
     private List<FileEntry> selection(){List<FileEntry> result=new ArrayList<>();Pane p=current();for(FileEntry e:p.entries)if(p.selected.contains(e.path))result.add(e);
         List<FileEntry> roots=new ArrayList<>(result);result.removeIf(child->roots.stream().anyMatch(parent->parent.directory&&!parent.path.equals(child.path)&&FilePaths.contains(parent.path,child.path)));return result;}
     private List<FileEntry> requireSelection(){List<FileEntry> result=selection();if(result.isEmpty())message("Выберите файлы флажками или долгим нажатием");return result;}
-    private void copySelection(boolean move){List<FileEntry> selected=requireSelection();if(selected.isEmpty())return;if(move&&current().location.kind.equals("public")){message("Публичные файлы можно только копировать");return;}clipboardSource=current().location;clipboard=selected;cut=move;message("Выбрано "+selected.size()+". Откройте папку назначения и нажмите «Вставить».");}
+    private void copySelection(boolean move){List<FileEntry> selected=requireSelection();if(selected.isEmpty())return;if(move&&"incoming".equals(current().location.kind)){message("Входящие можно скопировать в обычную папку");return;}if(move&&current().location.kind.equals("public")){message("Публичные файлы можно только копировать");return;}clipboardSource=current().location;clipboard=selected;cut=move;message("Выбрано "+selected.size()+". Откройте папку назначения и нажмите «Вставить».");}
     private void paste() {
         if(clipboard.isEmpty()){message("Сначала выберите «Копировать» или «Вырезать»");return;}
         FileLocation src=clipboardSource,dst=current().location;List<FileEntry> files=new ArrayList<>(clipboard);boolean move=cut;Context app=getApplicationContext();
@@ -214,6 +242,7 @@ public final class FileManagerActivity extends AppCompatActivity {
         File storage=new File("/storage");File[] volumes=storage.listFiles();if(volumes!=null)for(File volume:volumes)if(volume.isDirectory()&&!Arrays.asList("emulated","self").contains(volume.getName()))try{extra.add(new FileLocation("local",volume.getAbsolutePath(),"/","USB / SD · "+volume.getName()));}catch(Exception ignored){}
         for(android.content.UriPermission grant:getContentResolver().getPersistedUriPermissions())if(grant.isReadPermission()&&DocumentsContract.isTreeUri(grant.getUri()))try{extra.add(new FileLocation("tree",grant.getUri().toString(),"/","Подключённый накопитель"));}catch(Exception ignored){}
         for(String raw:new TreeSet<>(settings.getStringSet("bookmarks",Collections.emptySet())))try{extra.add(FileLocation.decode(raw));}catch(Exception ignored){}
+        labels.add(PhoneFiles.LABEL);
         for(FileLocation l:extra)labels.add(l.label+" · "+l.path);
         new AlertDialog.Builder(this).setTitle("Места · панель "+(pane.index+1)).setItems(labels.toArray(new String[0]),(d,which)->{try{
             switch(which){
@@ -223,7 +252,8 @@ public final class FileManagerActivity extends AppCompatActivity {
                 case 3:input("Публичная ссылка Яндекс Диска","",value->setLocation(pane,FileLocation.publicLink(value)));break;
                 case 4:treePane=pane.index;try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),TREE);}catch(ActivityNotFoundException e){message("Системный выбор папок отсутствует. Выберите USB / SD в списке мест.");}break;
                 case 5:input("Название закладки",pane.location.label,name->{Set<String> bookmarks=new LinkedHashSet<>(settings.getStringSet("bookmarks",Collections.emptySet()));bookmarks.add(new FileLocation(pane.location.kind,pane.location.root,pane.location.path,name).encode());settings.edit().putStringSet("bookmarks",bookmarks).apply();message("Закладка сохранена");});break;
-                default:setLocation(pane,extra.get(which-6));
+                case 6:setLocation(pane,FileLocation.incoming());break;
+                default:setLocation(pane,extra.get(which-7));
             }
         }catch(Exception e){error(e);}}).show();
     }
@@ -232,7 +262,7 @@ public final class FileManagerActivity extends AppCompatActivity {
             if(index<=2){sort=index;settings.edit().putInt("sort",sort).apply();for(Pane p:panes)render(p);}
             else if(index==3){showHidden=!showHidden;settings.edit().putBoolean("showHidden",showHidden).apply();for(Pane p:panes)render(p);}
             else if(index==4){List<FileEntry> list=requireSelection();if(list.size()==1&&!list.get(0).directory)new AlertDialog.Builder(this).setItems(new String[]{"Открыть","Поделиться"},(a,b)->openEntry(current(),list.get(0),b==1)).show();}
-            else if(index==5){List<FileEntry> selected=requireSelection();if(selected.isEmpty())return;long size=0;for(FileEntry e:selected)if(!e.directory&&e.size>0)size+=e.size;new AlertDialog.Builder(this).setTitle("Свойства").setMessage(selected.size()+" объектов\nФайлы: "+Formatter.formatFileSize(this,size)+"\n"+current().location.label+"\n"+selected.get(0).path).setPositiveButton("Закрыть",null).show();}
+            else if(index==5){List<FileEntry> selected=requireSelection();if(selected.isEmpty())return;long size=0;for(FileEntry e:selected)if(!e.directory&&e.size>0)size+=e.size;new AlertDialog.Builder(this).setTitle("Свойства").setMessage(selected.size()+" объектов\nФайлы: "+Formatter.formatFileSize(this,size)+"\n"+current().location.label+"\n"+("incoming".equals(current().location.kind)?selected.get(0).name:selected.get(0).path)).setPositiveButton("Закрыть",null).show();}
             else if(index==6){List<String> values=new ArrayList<>(settings.getStringSet("bookmarks",Collections.emptySet()));List<String> names=new ArrayList<>();for(String v:values)try{FileLocation l=FileLocation.decode(v);names.add(l.label+" "+l.path);}catch(Exception e){names.add("Недоступная закладка");}new AlertDialog.Builder(this).setTitle("Удалить закладку").setItems(names.toArray(new String[0]),(a,b)->{Set<String> set=new LinkedHashSet<>(values);set.remove(values.get(b));settings.edit().putStringSet("bookmarks",set).apply();}).show();}
             else if(index==7){if(FileTaskService.busy){message("Сначала завершите передачу файлов");return;}new AlertDialog.Builder(this).setTitle("Отключить Яндекс Диск?").setMessage("Локальные файлы останутся. Для следующего подключения потребуется вход.").setNegativeButton("Отмена",null).setPositiveButton("Отключить",(a,b)->{try{YandexDiskSession.disconnect(this);YandexDiskLoginActivity.clearWebSession();reloadBoth();}catch(Exception e){error(e);}}).show();}
         }).show();
@@ -251,6 +281,10 @@ public final class FileManagerActivity extends AppCompatActivity {
     }
     private void openEntry(Pane pane,FileEntry entry,boolean share) {
         FileLocation location=pane.location;Context app=getApplicationContext();
+        if ("incoming".equals(location.kind)) {
+            openLocal(null, entry.path, share, entry.name);
+            return;
+        }
         if(location.kind.equals("local")){openLocal(new File(location.root),entry.path,share);return;}
         if(location.kind.equals("tree")){reads.submit(()->{try{Uri uri=new DocumentFiles(app.getContentResolver(),Uri.parse(location.root)).uri(entry.path);main.post(()->openUri(uri,entry.name,share));}catch(Exception e){main.post(()->error(e));}});return;}
         if(entry.directory)return;
@@ -261,15 +295,25 @@ public final class FileManagerActivity extends AppCompatActivity {
         }).show();
     }
     private void openLocal(File root, String path, boolean share) {
+        openLocal(root, path, share, null);
+    }
+    private void openLocal(File root, String path, boolean share, String original) {
         int request = ++localOpenRequest;
         RecentFilesDialog source = recent != null && recent.showing() ? recent : null;
         reads.submit(() -> {
             try {
-                File file = new LocalFiles(root).resolve(path);
+                File file;
+                if (original != null) {
+                    PhoneFiles backend = FileLocation.phoneFiles(this);
+                    file = backend.resolve(root == null ? path : backend.path(root, path));
+                } else file = new LocalFiles(root).resolve(path);
                 if (!file.isFile()) throw new IOException("Файл больше недоступен");
-                Uri uri = FileProvider.getUriForFile(this, getPackageName()+".fileprovider", file);
+                String name = original == null ? file.getName() : original;
+                String authority = getPackageName()+".fileprovider";
+                Uri uri = original == null ? FileProvider.getUriForFile(this, authority, file)
+                        : FileProvider.getUriForFile(this, authority, file, name);
                 main.post(() -> {
-                    if (canOpenLocal(request, source) && openUri(uri, file.getName(), share) && !share)
+                    if (canOpenLocal(request, source) && openUri(uri, name, share) && !share)
                         RecentFileTimes.recordOpen(settings, file, System.currentTimeMillis());
                 });
             } catch (Exception failure) {

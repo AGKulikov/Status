@@ -44,6 +44,10 @@ public final class AndroidCentralRoute {
     private static final long[] REGISTERED_ERROR_REASSERT_MS = {FIRST_REGISTERED_REASSERT_MS, 3_000L};
     /** Present ANCS with a transient CCCD failure needs no Service Changed indication. */
     private static final long[] ANCS_SUBSCRIPTION_RETRY_MS = {1_000L, 3_000L, 10_000L, 30_000L, 60_000L};
+    // Recheck the same GATT around Helper startup/restoration (2, 6, 12, 21, 36, 56 s).
+    // The budget belongs to the owner, even across Service Changed and intermittent F201.
+    private static final long[] HELPER_PUBLICATION_RETRY_MS =
+            {2_000L, 4_000L, 6_000L, 9_000L, 15_000L, 20_000L};
     /** Two fast reassertions plus one stack-recovery window, then retire the proven wrapper. */
     private static final int REGISTERED_ERROR_RETIRE_AFTER_REASSERTIONS = 3;
     /** A concrete 133 allows one real reassert before proven-owner retirement. */
@@ -86,11 +90,34 @@ public final class AndroidCentralRoute {
     // Continuity is earned only by a complete C4/H/NS/DS session on this live owner.
     // A saved bond, an advertisement or the mere presence of ANCS can never set it.
     private enum HelperPath {
-        FULL, VERIFIED_REDISCOVERY, FIRST_WAIT, WAITING, NOTIFICATIONS_ONLY,
-        RECHECK, SLOW_RECHECK
+        FULL, VERIFIED_REDISCOVERY, WAITING, NOTIFICATIONS_ONLY
     }
 
-    public enum HelperBlock { MULTIPLE_SERVICES, HELLO_REJECTED, ROUTINE_UNAVAILABLE }
+    public enum HelperBlock { MULTIPLE_SERVICES, HELLO_REJECTED, HELLO_STATUS_242, ROUTINE_UNAVAILABLE }
+
+    // Absence is not a refusal. Preserve the short first HELLO retry even if F201 first
+    // appears after minutes, without restarting either budget on changing inventories.
+    private static final class HelperProgress {
+        static final HelperProgress INITIAL = new HelperProgress(HelperPath.FULL, 0, 0);
+        final HelperPath path;
+        final int checks;
+        final int blocks;
+
+        private HelperProgress(HelperPath path, int checks, int blocks) {
+            this.path = path;
+            this.checks = checks;
+            this.blocks = blocks;
+        }
+
+        HelperProgress withPath(HelperPath next) {
+            return path == next ? this : new HelperProgress(next, checks, blocks);
+        }
+
+        HelperProgress afterWait(HelperPath next) {
+            return new HelperProgress(next, Math.min(checks + 1, HELPER_PUBLICATION_RETRY_MS.length),
+                    next == HelperPath.WAITING ? blocks : Math.min(blocks + 1, 2));
+        }
+    }
 
     public enum AuthorizationStep {
         NONE,
@@ -122,7 +149,7 @@ public final class AndroidCentralRoute {
         public final int authorizationRetries;
         public final int invalidHandleRediscoveries;
         public final int serviceChangedRetries;
-        private final HelperPath helperPath;
+        private final HelperProgress helper;
         public final boolean retiringAfter133;
         public final String detail;
 
@@ -135,7 +162,7 @@ public final class AndroidCentralRoute {
             this(epoch, selectedSystemBondAddress, helperInstallationId, acquisitionMode,
                     phase, expected, activeOwnerId, nextOwnerId, consecutiveFailures,
                     sameOwnerReassertions, ancsAvailable, false, ownerOperationCursor,
-                    AuthorizationStep.NONE, 0, 0, 0, false, 0, HelperPath.FULL, false, detail);
+                    AuthorizationStep.NONE, 0, 0, 0, false, 0, HelperProgress.INITIAL, false, detail);
         }
 
         private State(BleRouteEpoch epoch, String selectedSystemBondAddress,
@@ -147,8 +174,8 @@ public final class AndroidCentralRoute {
                       AuthorizationStep authorizationStep, int authorizationRetries,
                       int invalidHandleRediscoveries, int serviceChangedRetries,
                       boolean connectionError133, int post133Reassertions,
-                      HelperPath helperPath, boolean retiringAfter133, String detail) {
-            this.helperPath = helperPath;
+                      HelperProgress helper, boolean retiringAfter133, String detail) {
+            this.helper = helper;
             this.retiringAfter133 = retiringAfter133;
             this.epoch = epoch;
             this.selectedSystemBondAddress = selectedSystemBondAddress;
@@ -176,8 +203,12 @@ public final class AndroidCentralRoute {
             return phase == Phase.READY || phase == Phase.NOTIFICATIONS_ONLY;
         }
 
+        public boolean helperServiceMissing() {
+            return phase == Phase.WAIT_HELPER_PUBLICATION && helper.path == HelperPath.WAITING;
+        }
+
         public boolean requiresLiveBond() {
-            return helperPath == HelperPath.NOTIFICATIONS_ONLY;
+            return helper.path == HelperPath.NOTIFICATIONS_ONLY;
         }
 
         public boolean isReady() {
@@ -199,7 +230,8 @@ public final class AndroidCentralRoute {
                 state.sameOwnerReassertions, state.ancsAvailable, state.serviceChangedArmed,
                 expectedOperationId, state.authorizationStep, state.authorizationRetries,
                 state.invalidHandleRediscoveries, state.serviceChangedRetries,
-                state.connectionError133, state.post133Reassertions, state.helperPath, state.retiringAfter133, state.detail);
+                state.connectionError133, state.post133Reassertions, state.helper,
+                state.retiringAfter133, state.detail);
     }
 
     public static BleRouteTransition<State> start(IphoneTransportStartRequest request) {
@@ -538,16 +570,13 @@ public final class AndroidCentralRoute {
             // The enrolled runtime supplies the ID only upon a verified C4/H exchange.
             // Waiting is safe without an ID. Delivery never is.
             boolean continuity = !state.helperInstallationId.isEmpty()
-                    && state.helperPath == HelperPath.VERIFIED_REDISCOVERY
+                    && state.helper.path == HelperPath.VERIFIED_REDISCOVERY
                     && exactLiveBond && inventory.serviceChangedIndicatable;
-            HelperPath watch = state.helperPath == HelperPath.WAITING
-                    ? HelperPath.WAITING : HelperPath.FIRST_WAIT;
-            state = context(state, continuity ? HelperPath.NOTIFICATIONS_ONLY : watch, false);
+            state = context(state, continuity ? HelperPath.NOTIFICATIONS_ONLY : HelperPath.WAITING, false);
             if (!inventory.serviceChangedIndicatable) {
                 return waitForHelper(withGattInventory(state, true, false), token);
             }
-        } else if (state.helperPath != HelperPath.RECHECK
-                && state.helperPath != HelperPath.SLOW_RECHECK) {
+        } else {
             state = context(state, HelperPath.FULL, false);
         }
         if (!absent && (inventory == null || !inventory.completeHelperV2())) {
@@ -610,7 +639,7 @@ public final class AndroidCentralRoute {
                     AuthorizationStep.SERVICE_CHANGED_CCCD);
         }
         State armed = withServiceChangedArmed(state, true);
-        if (state.helperPath == HelperPath.WAITING || state.helperPath == HelperPath.FIRST_WAIT) {
+        if (state.helper.path == HelperPath.WAITING) {
             return waitForHelper(armed, token);
         }
         if (state.requiresLiveBond()) return beginNotificationSubscription(armed, token);
@@ -620,14 +649,16 @@ public final class AndroidCentralRoute {
     private static BleRouteTransition<State> waitForHelper(State state, BleRouteToken token) {
         BleRouteToken timer = nextOperation(token);
         if (timer == null) return counterExhausted(state, token, "operation");
+        long backstop = state.serviceChangedArmed ? 30_000L : 15_000L;
+        long delay = state.helper.checks < HELPER_PUBLICATION_RETRY_MS.length
+                ? Math.min(HELPER_PUBLICATION_RETRY_MS[state.helper.checks], backstop) : backstop;
+        HelperProgress progress = state.helper.afterWait(HelperPath.WAITING);
         State waiting = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
-                "ANCS visible; awaiting Helper C4/H on same owner; subscriptions blocked; "
-                        + "service_changed=" + state.serviceChangedArmed);
-        // Keep the existing first publication grace, then leave a slow lost-indication backup.
-        long delay = state.helperPath == HelperPath.FIRST_WAIT ? 2_000L
-                : (state.serviceChangedArmed ? 60_000L : 15_000L);
-        return BleRouteTransition.accepted(context(waiting, HelperPath.WAITING, false),
+                "ANCS visible; Helper service absent; subscriptions blocked; "
+                        + "service_changed=" + state.serviceChangedArmed + ", retry_ms=" + delay
+                        + ", fast_checks_left=" + (HELPER_PUBLICATION_RETRY_MS.length - progress.checks));
+        return BleRouteTransition.accepted(context(waiting, progress, false),
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "retain enrolled GATT"),
                 BleRouteEffect.deadline(timer, delay));
     }
@@ -648,14 +679,14 @@ public final class AndroidCentralRoute {
         }
         BleRouteToken timer = nextOperation(token);
         if (timer == null) return counterExhausted(state, token, "operation");
-        long delay = state.helperPath == HelperPath.SLOW_RECHECK ? 60_000L
-                : state.helperPath == HelperPath.RECHECK ? 20_000L : 2_000L;
+        long delay = state.helper.blocks >= 2 ? 60_000L
+                : state.helper.blocks == 1 ? 20_000L : 2_000L;
+        HelperProgress progress = state.helper.afterWait(HelperPath.FULL);
         State next = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
                 "Helper publication blocked: " + block + ", retry_ms=" + delay
                         + ", retaining enrolled GATT, subscriptions blocked");
-        return BleRouteTransition.accepted(context(next,
-                        delay == 2_000L ? HelperPath.RECHECK : HelperPath.SLOW_RECHECK, false),
+        return BleRouteTransition.accepted(context(next, progress, false),
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "Helper operation completed"),
                 BleRouteEffect.deadline(timer, delay));
     }
@@ -675,7 +706,7 @@ public final class AndroidCentralRoute {
         }
         boolean learned = state.helperInstallationId.isEmpty();
         State identityState = learned ? withHelperInstallationId(state, proof.peerId) : state;
-        identityState = context(identityState, HelperPath.FULL, false);
+        identityState = context(identityState, HelperProgress.INITIAL, false);
         List<BleRouteEffect> effects = new ArrayList<>();
         effects.add(op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "peer proof completed"));
         if (learned) {
@@ -1663,7 +1694,8 @@ public final class AndroidCentralRoute {
                 state.sameOwnerReassertions, state.ancsAvailable, state.serviceChangedArmed,
                 state.ownerOperationCursor, state.authorizationStep, state.authorizationRetries,
                 state.invalidHandleRediscoveries, state.serviceChangedRetries,
-                known133, reassertions, state.helperPath, state.retiringAfter133, state.detail);
+                known133, reassertions, state.helper,
+                state.retiringAfter133, state.detail);
     }
 
     private static State withReassertIssued(State state) {
@@ -1688,7 +1720,7 @@ public final class AndroidCentralRoute {
                 activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0,
                 keepsConnectionRecovery(state, phase, activeOwnerId) && state.connectionError133,
                 keepsConnectionRecovery(state, phase, activeOwnerId) ? state.post133Reassertions : 0,
-                activeOwnerId == state.activeOwnerId && ownsGatt(phase) ? state.helperPath : HelperPath.FULL,
+                activeOwnerId == state.activeOwnerId && ownsGatt(phase) ? state.helper : HelperProgress.INITIAL,
                 false, detail);
     }
 
@@ -1711,7 +1743,7 @@ public final class AndroidCentralRoute {
                 activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0,
                 keepsConnectionRecovery(state, phase, activeOwnerId) && state.connectionError133,
                 keepsConnectionRecovery(state, phase, activeOwnerId) ? state.post133Reassertions : 0,
-                activeOwnerId == state.activeOwnerId && ownsGatt(phase) ? state.helperPath : HelperPath.FULL,
+                activeOwnerId == state.activeOwnerId && ownsGatt(phase) ? state.helper : HelperProgress.INITIAL,
                 false, detail);
     }
 
@@ -1733,17 +1765,21 @@ public final class AndroidCentralRoute {
                 activeOwnerId == state.activeOwnerId ? state.serviceChangedRetries : 0,
                 keepsConnectionRecovery(state, phase, activeOwnerId) && state.connectionError133,
                 keepsConnectionRecovery(state, phase, activeOwnerId) ? state.post133Reassertions : 0,
-                activeOwnerId == state.activeOwnerId && ownsGatt(phase) ? state.helperPath : HelperPath.FULL,
+                activeOwnerId == state.activeOwnerId && ownsGatt(phase) ? state.helper : HelperProgress.INITIAL,
                 false, detail);
     }
 
     private static State context(State s, HelperPath path, boolean retiringAfter133) {
+        return context(s, s.helper.withPath(path), retiringAfter133);
+    }
+
+    private static State context(State s, HelperProgress helper, boolean retiringAfter133) {
         return new State(s.epoch, s.selectedSystemBondAddress, s.helperInstallationId,
                 s.acquisitionMode, s.phase, s.expected, s.activeOwnerId, s.nextOwnerId,
                 s.consecutiveFailures, s.sameOwnerReassertions, s.ancsAvailable,
                 s.serviceChangedArmed, s.ownerOperationCursor, s.authorizationStep,
                 s.authorizationRetries, s.invalidHandleRediscoveries, s.serviceChangedRetries,
-                s.connectionError133, s.post133Reassertions, path, retiringAfter133, s.detail);
+                s.connectionError133, s.post133Reassertions, helper, retiringAfter133, s.detail);
     }
 
     private static State withHelperInstallationId(State state, String helperInstallationId) {
@@ -1754,7 +1790,8 @@ public final class AndroidCentralRoute {
                 state.ancsAvailable, state.serviceChangedArmed,
                 state.ownerOperationCursor, state.authorizationStep,
                 state.authorizationRetries, state.invalidHandleRediscoveries, state.serviceChangedRetries,
-                state.connectionError133, state.post133Reassertions, state.helperPath, state.retiringAfter133, state.detail);
+                state.connectionError133, state.post133Reassertions, state.helper,
+                state.retiringAfter133, state.detail);
     }
 
     private static State withGattInventory(State state, boolean ancsAvailable,
@@ -1766,7 +1803,8 @@ public final class AndroidCentralRoute {
                 state.ownerOperationCursor,
                 state.authorizationStep, state.authorizationRetries,
                 state.invalidHandleRediscoveries, state.serviceChangedRetries,
-                state.connectionError133, state.post133Reassertions, state.helperPath, state.retiringAfter133, state.detail);
+                state.connectionError133, state.post133Reassertions, state.helper,
+                state.retiringAfter133, state.detail);
     }
 
     private static State withServiceChangedArmed(State state, boolean armed) {
@@ -1780,7 +1818,8 @@ public final class AndroidCentralRoute {
                 state.sameOwnerReassertions, state.ancsAvailable, state.serviceChangedArmed,
                 state.ownerOperationCursor, state.authorizationStep, state.authorizationRetries,
                 state.invalidHandleRediscoveries, retries,
-                state.connectionError133, state.post133Reassertions, state.helperPath, state.retiringAfter133, state.detail);
+                state.connectionError133, state.post133Reassertions, state.helper,
+                state.retiringAfter133, state.detail);
     }
 
     private static boolean ownsGatt(Phase phase) {

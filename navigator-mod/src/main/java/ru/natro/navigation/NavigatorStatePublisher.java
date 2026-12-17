@@ -1236,7 +1236,8 @@ final class NavigatorStatePublisher {
         builtManeuverArtworkIdentity = manoeuvre.identity;
         builtManeuverArtwork = manoeuvre.artwork;
         builtManeuverArtworkSignature = manoeuvre.artworkSignature;
-        String card = routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes);
+        String card = routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes,
+                frame.bearingDegrees);
         JSONObject result = new JSONObject()
                 .put("schema", 1)
                 .put("sequence", snapshotSequence)
@@ -1392,7 +1393,7 @@ final class NavigatorStatePublisher {
     }
 
     private String routeCard(GuidanceTurn turn, Manoeuvre manoeuvre, String routeStatus,
-                             List<?> annotations, Object cursor, LaneState lanes) {
+                             List<?> annotations, Object cursor, LaneState lanes, double bearingDegrees) {
         long now = SystemClock.elapsedRealtime();
         activeTurnSample = null;
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(activeRoute != null, routeStatus);
@@ -1420,6 +1421,13 @@ final class NavigatorStatePublisher {
                 anchor = frame;
                 break;
             }
+        }
+        // A short maneuver can appear between the 1 s Windshield list refreshes.
+        // Resolve only this explicit selection, never restamp the cached set or
+        // attach a map anchor during a status gap.
+        if (anchor == null && onRoute && cursor != null && "matched".equals(turn.reason)
+                && !identity.isEmpty() && meters >= 10 && meters <= 150) {
+            anchor = currentTurnAnchor(identity, cursor, bearingDegrees, turn.manoeuvre);
         }
         Activity context = activityReference.get();
         Object sign = null;
@@ -1670,40 +1678,50 @@ final class NavigatorStatePublisher {
         }
         for (Object upcoming : manoeuvres) {
             if (result.size() >= MAX_ROUTE_TURNS) break;
-            try {
-                Object position = invoke(upcoming, "getPosition");
-                double ahead = routePosition == null ? 0d : distance(routePosition, position);
-                if (!finite(ahead) || ahead < -5d || ahead > 12_000d) continue;
-                Object annotation = invoke(upcoming, "getAnnotation");
-                String action = annotation == null ? ""
-                        : enumName(invoke(annotation, "getAction"));
-                if (!isVisibleRouteTurn(action)) continue;
-                RouteProgressSample anchor = readAnnotationRouteProgress(activeRoute, position, true);
-                if (!anchor.valid) continue;
-                Object point = anchor.currentPoint;
-                double latitude = number(invoke(point, "getLatitude"), Double.NaN);
-                double longitude = number(invoke(point, "getLongitude"), Double.NaN);
-                if (!finite(latitude) || !finite(longitude)) continue;
-                float bearing = normalizeBearing((float) fallbackBearingDegrees);
-                try {
-                    bearing = normalizeBearing((float) number(
-                            invoke(position, "heading"), bearing));
-                } catch (Throwable ignored) {}
-                String key = action + ':' + Math.round(latitude * 100_000d)
-                        + ':' + Math.round(longitude * 100_000d)
-                        + ':' + anchor.segmentIndex + ':' + anchor.segmentPosition;
-                if (!seen.add(key)) continue;
-                RouteTurnFrame frame = new RouteTurnFrame(
-                        "route-turn:" + routeEpoch + ':' + key,
-                        action, latitude, longitude, bearing,
-                        anchor.segmentIndex, anchor.segmentPosition,
-                        anchorDeltaMeters(position, latitude, longitude));
-                if (frame.hasContent()) result.add(frame);
-            } catch (Throwable malformedItem) {
-                // A single incomplete manoeuvre never interrupts route/camera publication.
-            }
+            RouteTurnFrame frame = readRouteTurn(routePosition, fallbackBearingDegrees, upcoming);
+            if (frame != null && seen.add(frame.id)) result.add(frame);
         }
         return result;
+    }
+
+    private RouteTurnFrame currentTurnAnchor(String identity, Object cursor, double bearing, Object upcoming) {
+        RouteTurnFrame frame = readRouteTurn(cursor, bearing, upcoming);
+        return frame != null && identity.equals(routeManoeuvreIdentity(frame.routeSegmentIndex,
+                frame.routeSegmentPosition, frame.action)) ? frame : null;
+    }
+
+    private RouteTurnFrame readRouteTurn(Object routePosition, double fallbackBearingDegrees, Object upcoming) {
+        try {
+            Object position = invoke(upcoming, "getPosition");
+            double ahead = routePosition == null ? 0d : distance(routePosition, position);
+            if (!finite(ahead) || ahead < -5d || ahead > 12_000d) return null;
+            Object annotation = invoke(upcoming, "getAnnotation");
+            String action = annotation == null ? ""
+                    : enumName(invoke(annotation, "getAction"));
+            if (!isVisibleRouteTurn(action)) return null;
+            RouteProgressSample anchor = readAnnotationRouteProgress(activeRoute, position, true);
+            if (!anchor.valid) return null;
+            Object point = anchor.currentPoint;
+            double latitude = number(invoke(point, "getLatitude"), Double.NaN);
+            double longitude = number(invoke(point, "getLongitude"), Double.NaN);
+            if (!finite(latitude) || !finite(longitude)) return null;
+            float bearing = normalizeBearing((float) fallbackBearingDegrees);
+            try {
+                bearing = normalizeBearing((float) number(
+                        invoke(position, "heading"), bearing));
+            } catch (Throwable ignored) {}
+            String key = action + ':' + Math.round(latitude * 100_000d)
+                    + ':' + Math.round(longitude * 100_000d)
+                    + ':' + anchor.segmentIndex + ':' + anchor.segmentPosition;
+            RouteTurnFrame frame = new RouteTurnFrame(
+                    "route-turn:" + routeEpoch + ':' + key,
+                    action, latitude, longitude, bearing,
+                    anchor.segmentIndex, anchor.segmentPosition,
+                    anchorDeltaMeters(position, latitude, longitude));
+            return frame.hasContent() ? frame : null;
+        } catch (Throwable malformedItem) {
+            return null;
+        }
     }
 
     private static boolean isVisibleRouteTurn(String action) {

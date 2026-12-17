@@ -1,4 +1,4 @@
-"""Replay 3.8.9 through 3.9.5 route transitions using live values, never view captures."""
+"""Replay 3.8.9 through 3.9.7 route transitions using live values, never view captures."""
 import os
 from pathlib import Path
 import subprocess
@@ -525,6 +525,94 @@ public final class RouteProgressReplay {
         check(select(3350,1001,rerouted,rerouted).manoeuvre==rerouted,"accept confirmed new route");
     }
 
+    // Reproduce the field timing, with synthetic directed distances and fresh
+    // objects. The gap can bridge only while the original target remains ahead.
+    void junction397(){
+        Turn left=new Turn(373,100,Action.LEFT);
+        select(0,88,left,left);
+        select(100,89,left,left);
+        for(int dt=0;dt<=600;dt+=100){
+            Turn live=new Turn(373,100,Action.LEFT);
+            int m=90+dt/100;
+            GuidanceTurn chosen=off(200+dt,m,live,4.3,"NOT_ON_ROUTE",false);
+            check(progress.fixedRowDuringGap(),"613ms gap "+dt+" "+progress.diagnostic());
+            if(dt==0) check(progress.diagnostic().contains("status_gap_junction"),"tight evidence");
+            card(200+dt,chosen,live,100-m);
+        }
+        card(813,select(813,96,left,left),left,4);
+        check(progress.diagnostic().contains("gap_ms=613"),"first gap time");
+        select(913,97,left,left);
+        for(int dt=0;dt<=300;dt+=100){
+            int m=97+dt/150;
+            GuidanceTurn chosen=off(959+dt,m,left,5.4,"NOT_ON_ROUTE",false);
+            check(progress.fixedRowDuringGap(),"320ms gap "+dt+" "+progress.diagnostic());
+            card(959+dt,chosen,left,100-m);
+        }
+        Turn right=new Turn(410,115,Action.RIGHT);
+        card(1279,select(1279,100,right,left,right),right,15);
+        check(!progress.fixedRowDuringGap(),"immediate next maneuver, no stale left");
+    }
+
+    void junction397Guards(){
+        Turn left=new Turn(373,100,Action.LEFT);
+        for(int i=0;i<14;i++){
+            progress.reset();
+            select(0,80,left,left);
+            select(100,i==0?80:81,left,left);
+            if(i==1) epoch++;
+            Turn target=i==2?new Turn(373,100,Action.RIGHT):i==3?new Turn(374,100,Action.LEFT):left;
+            int m=i==4?80:i==5?100:82;
+            At here=new At(i==6?373:i==7?-1:0,m);
+            List<Turn> events=Collections.singletonList(target);
+            if(i==13) events=Arrays.asList(left,new Turn(374,105.3,Action.RIGHT));
+            GuidanceTurn raw=GuidanceTurn.select(new Guidance(100-m+(i==8?-1.5:0)),here,events);
+            check(raw.manoeuvre==target,"explicit match "+i);
+            // Simulate a rival arriving between reads of the annotation list.
+            if(i==9) events=Arrays.asList(left,new Turn(374,104,Action.RIGHT));
+            progress.select(epoch,200,false,15000-m,here,events,raw,RouteProgressReplay::key,
+                            "NOT_ON_ROUTE",i==10?6.01:4.3);
+            if(i==11 || i==12){
+                check(progress.fixedRowDuringGap(),"valid entry "+i);
+                for(int dt=100;dt<=(i==11?300:700);dt+=100)
+                    off(200+dt,i==11?82:82+dt/100,left,4.3,"NOT_ON_ROUTE",false);
+                if(i==12) off(950,90,left,4.3,"NOT_ON_ROUTE",false);
+                check(progress.diagnostic().contains(i==11?"reason=stalled":"reason=junction_timeout"),
+                      "bounded gap "+i);
+            }
+            if(i==13) check(progress.diagnostic().contains("reason=junction_rival"),"rounded rival");
+            check(!progress.fixedRowDuringGap(),"reject crossing "+i);
+            off(1000,92,left,4.3,"NOT_ON_ROUTE",false);
+            check(!progress.fixedRowDuringGap(),"no restart without confirmation "+i);
+        }
+    }
+
+    void final397(){
+        Turn left=new Turn(414,100,Action.LEFT);
+        Turn right=new Turn(417,139,Action.RIGHT);
+        for(int i=0;i<5;i++){
+            progress.reset();
+            select(0,98,left,left,right);
+            select(100,100,right,left,right);
+            card(200,select(200,100,left,left,right),right,39);
+            check(progress.diagnostic().contains("reselected"),"correct #414");
+            GuidanceTurn chosen=off(300,i==1||i==2?100:101,i==1?left:right,
+                                    i==3?10.5:4,"NOT_ON_ROUTE",false);
+            if(i==0 || i==4){
+                check(progress.fixedRowDuringGap() && progress.diagnostic().contains("status_gap_reconfirmed"),
+                      "fresh SDK confirmation of #417 "+progress.diagnostic());
+                card(300,chosen,right,38);
+                if(i==4) off(400,102,right,7,"NOT_ON_ROUTE",false);
+                else off(400,102,right,4,"ROUTE_FINISHED",false);
+            } else {
+                check(progress.diagnostic().contains("previous_segment=417")
+                      && progress.diagnostic().contains("correcting=true"),"diagnose #417 "+i);
+            }
+            check(!progress.fixedRowDuringGap(),"drop unconfirmed final maneuver "+i);
+            off(3706,102,right,4,"NOT_ON_ROUTE",false);
+            check(!progress.fixedRowDuringGap(),"no 3406ms hold to finish");
+        }
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -556,6 +644,9 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().movingGapGuards();
         new RouteProgressReplay().shortGap395();
         new RouteProgressReplay().gap395Guards();
+        new RouteProgressReplay().junction397();
+        new RouteProgressReplay().junction397Guards();
+        new RouteProgressReplay().final397();
         new RouteProgressReplay().drive();
     }
 }

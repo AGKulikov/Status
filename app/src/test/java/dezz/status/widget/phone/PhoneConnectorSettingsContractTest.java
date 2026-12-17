@@ -256,6 +256,8 @@ public final class PhoneConnectorSettingsContractTest {
             assertTrue(source.contains("name=\"phone_connector_title\""));
             assertTrue(source.contains("name=\"phone_choose_required\""));
             assertTrue(source.contains("name=\"phone_diag_ancs_iphone\""));
+            assertTrue(source.contains("name=\"phone_diag_ancs_helper_missing\""));
+            assertTrue(source.contains("name=\"phone_diag_ancs_helper_verifying\""));
             assertTrue(source.contains("name=\"phone_sprut_target_title\""));
             assertTrue(source.contains("name=\"phone_sprut_ancs_enable_title\""));
             assertTrue(source.contains("name=\"phone_sprut_ancs_target_title\""));

@@ -1982,7 +1982,9 @@ public final class PhoneConnectorController {
                 resetAncsSession(token, lifecycle.name().toLowerCase(Locale.ROOT));
             }
         }
-        if (status.recoveryState == IphoneTransportRecoveryStateV2.WAIT_SERVICE_CHANGED) {
+        if (status.helperServiceMissing) {
+            ancsStatus = "waiting_for_helper_service";
+        } else if (status.recoveryState == IphoneTransportRecoveryStateV2.WAIT_SERVICE_CHANGED) {
             ancsStatus = "waiting_for_ancs_service_changed";
         } else if (status.recoveryState ==
                 IphoneTransportRecoveryStateV2.WAIT_AUTHORIZATION) {

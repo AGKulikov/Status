@@ -143,6 +143,7 @@ final class HudMapRenderer {
     private final Runnable placementPass = () -> {
         placementPosted = false;
         if (!placementDirty || mapWindow == null) return;
+        compositionDiagnostics.scheduledLayoutStarted(android.os.SystemClock.elapsedRealtime());
         relayoutOverlays(true);
     };
     private NavigationMapProfile profile = new NavigationMapProfile();
@@ -302,9 +303,16 @@ final class HudMapRenderer {
     /** Canonical navigation location, independent from every visual operation on the main map. */
     void updateNavigationState(long routeEpoch, NavigatorStatePublisher.NavigationFrame frame) {
         if (frame == null || routeEpoch != activeRouteEpoch) return;
+        long started = android.os.SystemClock.elapsedRealtime();
+        long owner = generation;
+        if (runtimeSurfaceAttached) compositionDiagnostics.navigationInput(started);
+        applyNavigationFrame(routeEpoch, frame);
+        if (runtimeSurfaceAttached && generation == owner)
+            compositionDiagnostics.navigationApplied(started, android.os.SystemClock.elapsedRealtime());
+    }
+
+    private void applyNavigationFrame(long routeEpoch, NavigatorStatePublisher.NavigationFrame frame) {
         latestNavigationFrame = frame;
-        if (runtimeSurfaceAttached)
-            compositionDiagnostics.navigationInput(android.os.SystemClock.elapsedRealtime());
         syncOverlayNavigationState();
         boolean routeVisibilityChanged = routeGuidanceActive != frame.routeActive;
         routeGuidanceActive = frame.routeActive;
@@ -649,6 +657,8 @@ final class HudMapRenderer {
                 profile.routeTurnOutlineColor,
                 profile.routeTurnOutlineWidth);
         alternativeRouteMapLayer.apply(profile, night);
+        compositionDiagnostics.appliedScales(profile.laneGuidanceScalePercent,
+                profile.trafficLightScalePercent, profile.routeTrafficLightScalePercent);
         try {
             applyMaximumFps();
             invoke(currentWindow, "setScaleFactor", new Class<?>[]{float.class},
@@ -748,9 +758,6 @@ final class HudMapRenderer {
         // broken until the renderer was recreated.
         NavigatorStatePublisher.CameraState source = free ? freeCameraSource : liveSource;
         try {
-            Class<?> pointClass = Class.forName("com.yandex.mapkit.geometry.Point");
-            Object target = pointClass.getConstructor(double.class, double.class)
-                    .newInstance(source.latitude, source.longitude);
             double requestedZoom = profile.fixedZoomEnabled
                     ? profile.fixedZoomLevel : source.zoom + profile.zoomDelta;
             float zoom = (float) Math.max(0d, Math.min(23d, requestedZoom));
@@ -764,6 +771,10 @@ final class HudMapRenderer {
                 // Trust a cached request only while MapKit still reports the same output values.
                 if (next.nearlyEquals(actual)) return;
             }
+            // Stationary and free cameras often repeat. Allocate MapKit objects only for a move.
+            Class<?> pointClass = Class.forName("com.yandex.mapkit.geometry.Point");
+            Object target = pointClass.getConstructor(double.class, double.class)
+                    .newInstance(source.latitude, source.longitude);
             Class<?> cameraClass = Class.forName("com.yandex.mapkit.map.CameraPosition");
             Object camera = cameraClass.getConstructor(
                     pointClass, float.class, float.class, float.class)
@@ -1409,7 +1420,7 @@ final class HudMapRenderer {
         if (runtimeSurfaceAttached) {
             try {
                 String report = compositionDiagnostics.layoutCompleted(
-                        android.os.SystemClock.elapsedRealtime(), profileSection, generation);
+                        android.os.SystemClock.elapsedRealtime(), profileSection, generation, now);
                 if (report != null) NavigationBridgeClient.reportDiagnostic(report);
             } catch (RuntimeException ignored) { /* optional timing evidence */ }
         }
@@ -1456,6 +1467,7 @@ final class HudMapRenderer {
         placementHandler.removeCallbacks(placementPass);
         placementDirty = true;
         placementPosted = true;
+        compositionDiagnostics.layoutScheduled(android.os.SystemClock.elapsedRealtime(), 0L);
         placementHandler.postDelayed(placementPass, 0L);
     }
 
@@ -1465,6 +1477,7 @@ final class HudMapRenderer {
         long now = android.os.SystemClock.elapsedRealtime();
         long delay = Math.max(0L, 200L - Math.max(0L, now - lastOverlayLayoutElapsedMs));
         placementPosted = true;
+        compositionDiagnostics.layoutScheduled(now, delay);
         placementHandler.postDelayed(placementPass, delay);
     }
 

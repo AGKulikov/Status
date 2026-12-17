@@ -2,11 +2,11 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "3.9.7 extends backup restore through 208021430. HUD defaults for missing values only are 90/75. Existing sizes, storage, schemas and adapters are retained.",
+  "scope": "3.9.8 extends backup restore through 208021431. HUD defaults 95/60 for absent fields. Existing profile values retained. The phone inbox is a read-only view of existing transfer files. Backup content, trust, schemas and adapters do not change.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
-      "contents": "CE pane0/pane1 JSON, sort0, showHidden false, bookmarks StringSet, encrypted v1 yandexSession; no password or transfer replay. recentLocalOpens: up to 200 local paths and open times; absent means empty. recentFileTypes: comma-separated category names; missing selects nine defaults and an explicit empty string selects none. Opens do not affect the Recent feed.",
+      "contents": "CE pane0/pane1 JSON, sort0, showHidden false, bookmarks StringSet, encrypted v1 yandexSession; no password or transfer replay. recentLocalOpens: up to 200 local paths and open times; absent means empty. recentFileTypes: comma-separated category names; missing selects defaults including PHONE. Legacy filter sets also include PHONE unless explicitly disabled with -PHONE. The incoming pane has a fixed root and no stored file grant. Opens do not affect the Recent feed.",
       "source": "app/src/main/java/dezz/status/widget/FileManagerActivity.java; RecentFilesDialog.java; RecentFileTimes.java; YandexDiskSession.java",
       "restore_policy": "Full prefs adapter, v1 secrets rewrapped by existing PortableBackupSecrets. Restore locations/bookmarks; SAF grants require reconnection on a new installation, expired cloud session requires login."
     },
@@ -265,7 +265,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java": {
-      "sha256": "92970fd26ee99d82d1238b3020cf677c534a8df31e7685a697f5cc67d7e43b69",
+      "sha256": "9c37a918bc15aff83979ec6f4444b3f3b0b085cbffae33c61fc66221f5143b75",
       "access_kinds": [
         "external_resource"
       ]
@@ -277,7 +277,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "79620e4aea352a2006c188195dc985daa5d0b687423c9cde8381a1309d91028e",
+      "sha256": "2ecc9f388f87c76861cdb4b1d0e77dc8b07b9d176003eda34b4d7017dcbed5b7",
       "access_kinds": [
         "files"
       ]
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "2884a1a8ecb85086d85082fe1685b6ba2d72d850dac1a339fe5ed8f59ec71f06",
+      "sha256": "87eb7695c85f46b14cba14da498edcd8287507494c87bdf4292576f462f29b19",
       "access_kinds": [
         "files"
       ]
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "60f2f8e0b931314dfef5aacd154ee9674dd33bc674af08c1e9de51dce1a620ce",
+      "sha256": "a1d46141e2a1ce598b92e7f720e0cf43b06ee5b5fb350553da76a451a447b20b",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "4993093c3d237b9f91a164e41cff8b31410ee945761b618045fe18bfa8f8a9e3",
+      "sha256": "67e89b3a78f9fa16a5e16ce7fcee4568d40d283afefd13d3532dba57842d644d",
       "access_kinds": [
         "keystore"
       ]
@@ -718,7 +718,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/transfer/LanFileStore.java": {
-      "sha256": "bcfd51f1d4300099fe4fdc782ea90bb3a341cc3d68d22fec6f8d991e0f7c087c",
+      "sha256": "0cb3df4185bbcd0dabacaea82e03d4d9e6864e08b9ceecdc979d261d6f9977bb",
       "access_kinds": [
         "files"
       ]
@@ -730,7 +730,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/transfer/LanTransferService.java": {
-      "sha256": "7692f0a38a7700ca6103182b579aa50939125566654e04cff39050099ae87645",
+      "sha256": "abf806215cac5181dc8aae035cf955aed6251d0f9e94a888562a0759a23ac9e4",
       "access_kinds": [
         "files"
       ]
@@ -786,7 +786,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/files/FileLocation.java": {
-      "sha256": "6cba8f38c71147a7713018fc2011e84e55ba02c4ec71acecaff50e2475f7f1f0",
+      "sha256": "bad81c97827a106091f136cd4fd10123819b27b5b6bab2ee685736b1bd1f7aa0",
       "access_kinds": [
         "files"
       ]
@@ -804,7 +804,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/FileManagerActivity.java": {
-      "sha256": "81ec820bc4823d2e18f75d8a8ae53b875cd9ffc2eebfc9b12e0a59e3320f551e",
+      "sha256": "2f1d0006cdb2201d65c2cabc90cb3cda60ba056fadea810375d51625a9d548e9",
       "access_kinds": [
         "external_resource",
         "files",
@@ -818,7 +818,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/files/RecentFilesDialog.java": {
-      "sha256": "628819b0cb1745bb2b70948e7b7adfc80e392d897ab40ce806ee741cb2695882",
+      "sha256": "407ab0c655eb2dfc2f9911d3d6a0ca66b4b4df1a2eca6bfb1ec2d4c3ffcaab57",
       "access_kinds": [
         "files"
       ]
@@ -832,6 +832,12 @@
     },
     "app/src/main/java/dezz/status/widget/diagnostics/CompleteJournalFile.java": {
       "sha256": "651f4d6aff39310ebeebcc718b6a211485b492fae76ac51c10f953fa9f440889",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    "app/src/main/java/dezz/status/widget/files/PhoneFiles.java": {
+      "sha256": "718e6e5de0849518e7ffc47aaed49c0cb20357697866afcfc6127ec70e044688",
       "access_kinds": [
         "files"
       ]

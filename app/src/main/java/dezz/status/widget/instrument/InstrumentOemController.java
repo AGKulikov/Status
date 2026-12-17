@@ -23,7 +23,7 @@ import dezz.status.widget.shell.PrivilegedShell;
 
 /** These settings affect the stock driver display, independently of any Natro panel preset. */
 public final class InstrumentOemController {
-    private static InstrumentOemController instance;
+    private static volatile InstrumentOemController instance;
     public static synchronized InstrumentOemController get(Context context) {
         if (instance == null) instance = new InstrumentOemController(context.getApplicationContext());
         return instance;
@@ -48,6 +48,8 @@ public final class InstrumentOemController {
     private String lastRepairGate = "";
     private boolean displayOwnerProbeBusy;
     private int whiteAttempt;
+    private final DimMenuObservation dimProcess = new DimMenuObservation();
+    private long snapshotAt = -1;
     private int lastIgnition = -1;
     private boolean watchingPanel, ignitionSubscribed;
     private volatile boolean retainedNavigationPriority;
@@ -147,6 +149,32 @@ public final class InstrumentOemController {
                 } else {
                     trace("priority_return idle_unconfirmed " + priorityMonitor.navigationEvidence());
                 }
+            }
+
+            @Override public boolean requestNavigationEvidence(int display, BooleanSupplier current) {
+                if (!watchingPanel || priorityMonitor == null
+                        || !InstrumentPanelActivity.windowState().readyFor(display)) return false;
+                long epoch = repairEpoch;
+                long deadline = SystemClock.elapsedRealtime() + 3_000;
+                BooleanSupplier live = () -> current.getAsBoolean() && epoch == repairEpoch
+                        && SystemClock.elapsedRealtime() <= deadline;
+                boolean queued = priorityMonitor.requestNavigationEvidence(live);
+                if (queued && DiagnosticJournal.isEnabled()) {
+                    // Capture current ownership even if the two OEM callbacks stay silent.
+                    // Never reuse this snapshot later to authorize a mode change.
+                    InstrumentOwnerQuery query = new InstrumentOwnerQuery();
+                    PrivilegedShell.get(context).runCommand(() -> live.getAsBoolean()
+                            && DiagnosticJournal.isEnabled() ? query.command(SystemClock.elapsedRealtime()) : null,
+                            (output, error) -> {
+                                if (!DiagnosticJournal.isEnabled()) return;
+                                InstrumentOwnerQuery.Observation result = query.finish(output, error,
+                                        SystemClock.elapsedRealtime(), display, context.getPackageName());
+                                trace("priority_refresh observed_only=true " + result.wakeDescription
+                                        + " priority=" + (priorityMonitor == null ? "unknown"
+                                        : priorityMonitor.navigationEvidence()));
+                            });
+                }
+                return queued;
             }
 
             @Override public void resumeLaunch() {
@@ -294,13 +322,54 @@ public final class InstrumentOemController {
 
     static void panelWindowChanged() {
         if (instance == null) return;
+        instance.repairEpoch++; // Invalidate worker tickets without accessing View state off MAIN.
         if (instance.watchingPanel) instance.wake.readinessChanged();
         if (instance.whiteBarEnabled) instance.scheduleWhiteBar();
     }
-    private void maybeRestoreNavigation(int mode) {
-        maybeRestoreNavigation(mode, false);
+
+    /** Diagnostic observer only. Debug state must never change recovery decisions. */
+    public static void dimMenuStarted(String pid, long receivedAt) {
+        InstrumentOemController owner = instance;
+        if (owner == null || pid == null || !pid.matches("[1-9][0-9]{0,7}")) return;
+        owner.main.post(() -> {
+            long now = SystemClock.elapsedRealtime();
+            if (now < receivedAt || now - receivedAt > 1_500 || !owner.whiteBarEnabled
+                    || !DiagnosticJournal.isEnabled()
+                    || owner.snapshotAt >= 0 && now - owner.snapshotAt < 30_000) return;
+            owner.snapshotAt = now;
+            // Capture after service creation and again after the media transition.
+            for (int delay : new int[]{300, 1_800}) owner.main.postDelayed(
+                    () -> owner.captureDimWindow(pid, receivedAt), delay);
+        });
     }
-    private void maybeRestoreNavigation(int mode, boolean stackOwnerConfirmed) {
+
+    private void captureDimWindow(String pid, long receivedAt) {
+        if (!whiteBarEnabled || !DiagnosticJournal.isEnabled()) return;
+        long deadline = receivedAt + 4_000;
+        PrivilegedShell.get(context).runCommand(() -> whiteBarEnabled && DiagnosticJournal.isEnabled()
+                && SystemClock.elapsedRealtime() <= deadline ? DimMenuObservation.SNAPSHOT : null,
+                (output, error) -> {
+                    if (!DiagnosticJournal.isEnabled()) return;
+                    DiagnosticJournal.infoAsync("instrument-oem", "dim_process_probe pid=" + pid
+                            + " age_ms=" + (SystemClock.elapsedRealtime() - receivedAt)
+                            + " failed=" + (error != null) + " "
+                            + DimMenuObservation.describe(output, pid)
+                            + " panel=" + InstrumentPanelActivity.windowState()
+                            + " priority=" + (priorityMonitor == null ? "unknown" : priorityMonitor.navigationEvidence()));
+                });
+    }
+
+    private void observeDimProcess(String output) {
+        if (dimProcess.restarted(output)) {
+            DiagnosticJournal.infoAsync("instrument-oem", "dim_process_changed confirmed_mode=1 grant=false");
+            wake.dimMenuRestarted();
+        }
+    }
+
+    private void maybeRestoreNavigation(int mode) {
+        maybeRestoreNavigation(mode, -1L);
+    }
+    private void maybeRestoreNavigation(int mode, long stackObservedAt) {
         if (mode == 3) { navigationRepairAttempts = 0; return; }
         if (navigationRepairBusy || navigationRepairAttempts >= 3
                 || InstrumentDisplayLauncher.launchPending() || !wake.permitsRepair()) return;
@@ -308,25 +377,32 @@ public final class InstrumentOemController {
         int display = store.load().displayId;
         dezz.status.widget.WidgetAccessibilityService accessibility =
                 dezz.status.widget.WidgetAccessibilityService.getInstance();
-        boolean ownForeground = stackOwnerConfirmed || (accessibility != null && context.getPackageName().equals(
+        boolean ownForeground = stackObservedAt >= 0 || (accessibility != null && context.getPackageName().equals(
                 accessibility.getForegroundPackageOnDisplay(display)));
         boolean panelReady = store.isEnabled()
                 && InstrumentPanelActivity.windowState().readyFor(display);
         boolean idle = priorityMonitor != null && priorityMonitor.navigationIdleConfirmed();
-        if (whiteBarEnabled && mode == 1 && panelReady && !ownForeground
+        if (whiteBarEnabled && mode == 1 && panelReady && idle && !ownForeground
                 && android.os.Build.VERSION.SDK_INT < 30 && !displayOwnerProbeBusy) {
             // API 28 accessibility does not identify secondary-display owners. Read the
             // actual task snapshot off MAIN instead; keep the independent OEM priority gate.
             displayOwnerProbeBusy = true;
             long generation = whiteGeneration;
-            PrivilegedShell.get(context).runCommand("am stack list", (output, error) -> {
+            long requested = repairEpoch;
+            InstrumentOwnerQuery query = new InstrumentOwnerQuery();
+            PrivilegedShell.get(context).runCommand(
+                    () -> query.command(SystemClock.elapsedRealtime()), (output, error) -> {
                 displayOwnerProbeBusy = false;
-                boolean own = error == null && InstrumentDisplayOwner.owns(output, display, context.getPackageName());
+                InstrumentOwnerQuery.Observation observation = query.finish(output, error,
+                        SystemClock.elapsedRealtime(), display, context.getPackageName());
+                boolean own = observation.panelOwnsDisplay;
                 DiagnosticJournal.infoAsync("instrument-oem", "display_owner_probe own=" + own
                         + ", display=" + display + ", failed=" + (error != null)
-                        + ", " + InstrumentDisplayOwner.describe(output, display, context.getPackageName())
+                        + ", " + observation.wakeDescription
                         + ", navigation_evidence=" + (priorityMonitor == null ? "unavailable" : priorityMonitor.navigationEvidence()));
-                if (own && generation == whiteGeneration) maybeRestoreNavigation(mode, true);
+                if (own && generation == whiteGeneration && requested == repairEpoch
+                        && display == new InstrumentPanelStore(context).load().displayId)
+                    maybeRestoreNavigation(mode, observation.observedAt);
             });
         }
         String gate = "mode=" + mode + ", panel_ready=" + panelReady
@@ -341,12 +417,15 @@ public final class InstrumentOemController {
         if (!InstrumentOemPolicy.restoreNavigation(whiteBarEnabled, mode, panelReady, ownForeground, idle)) return;
         navigationRepairBusy = true;
         long epoch = ++repairEpoch;
+        long validUntil = (stackObservedAt >= 0 ? stackObservedAt : SystemClock.elapsedRealtime())
+                + InstrumentOwnerQuery.MAX_AGE_MS;
         navigationRepairAttempts++;
         long owner = whiteGeneration;
         DiagnosticJournal.infoAsync("instrument-oem", "navigation_repair attempt="
                 + navigationRepairAttempts + ", mode=" + mode + ", foreground=Natro, navigation_idle=true");
         InstrumentDisplayLauncher.restoreNavigationMode(context,
-                () -> whiteBarEnabled && owner == whiteGeneration && epoch == repairEpoch,
+                () -> whiteBarEnabled && owner == whiteGeneration && epoch == repairEpoch
+                        && SystemClock.elapsedRealtime() <= validUntil,
                 verified -> {
                     navigationRepairBusy = false;
                     if (verified && whiteBarEnabled) scheduleWhiteBar();
@@ -394,6 +473,8 @@ public final class InstrumentOemController {
             wrote[0] = forceWhiteApply || lastWhiteDeny == null || lastWhiteDeny != deny;
             trace.stage("appop_submitted", "write=" + wrote[0]);
             String read = "appops get com.ecarx.dimmenu SYSTEM_ALERT_WINDOW";
+            if (whiteBarEnabled && sdkAvailable[0] && modes[1] == 1)
+                read += DimMenuObservation.PID_QUERY;
             return wrote[0] ? "appops set com.ecarx.dimmenu SYSTEM_ALERT_WINDOW "
                     + InstrumentOemPolicy.whiteBarAppOp(deny) + " && " + read : read;
         }, (output, error) -> {
@@ -431,6 +512,8 @@ public final class InstrumentOemController {
                 main.removeCallbacks(applyWhiteBar); whiteScheduled = true;
                 main.post(applyWhiteBar); return;
             }
+            if (success && whiteBarEnabled && sdkAvailable[0] && modes[1] == 1)
+                observeDimProcess(output);
             if (success) maybeRestoreNavigation(modes[1]);
             if (!success && whiteAttempt < 3) { whiteScheduled = true; main.postDelayed(applyWhiteBar, 100); return; }
             whiteStatus = success ? (deny ? "Скрытие штатного наложения подтверждено"

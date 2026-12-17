@@ -208,4 +208,42 @@ public class FactoryTurnRendererProbe {
         assertEquals(96, same);
         assertEquals(96, customized);
     }
+
+    @Test public void raisedCornerPreservesEveryBodyPixelAndTip() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        androidx.constraintlayout.widget.R.resources = context.getResources();
+        FactoryTurnRenderer renderer = new FactoryTurnRenderer(context);
+        MapOverlayPlacementCoordinator map = new MapOverlayPlacementCoordinator(true);
+        map.attach(null, 728, 190);
+        LaneGuidanceAppearance style = new LaneGuidanceAppearance(new NavigationMapProfile(), context);
+        for (boolean night : new boolean[]{false, true}) {
+            FactoryTurnArtwork source = new FactoryTurnArtwork(balloon(true, 105), 105);
+            int tested = 0;
+            for (var stock : renderer.prepare(source, true, night, style, 95, map)) {
+                if (!(stock.legName.equals("BOTTOM_LEFT") || stock.legName.equals("BOTTOM_RIGHT"))) continue;
+                Bitmap original = renderer.render(stock);
+                for (int variant = 12; variant <= 15; variant++) {
+                    var slot = stock.raisedCorner(variant, 190);
+                    assertNotNull(slot);
+                    Bitmap raised = renderer.render(slot);
+                    assertEquals(slot.width, raised.getWidth());
+                    assertEquals(slot.height, raised.getHeight());
+                    float span = stock.anchorY * stock.height - slot.split;
+                    assertEquals(stock.anchorX * stock.width + slot.bodyOffset + slot.shear * span,
+                            slot.anchorX * slot.width, .001f);
+                    assertEquals(slot.split + slot.stretch * span, slot.anchorY * slot.height, .001f);
+                    Bitmap before = Bitmap.createBitmap(original, 0, 0, stock.width, slot.split);
+                    Bitmap after = Bitmap.createBitmap(raised, slot.bodyOffset, 0, stock.width, slot.split);
+                    assertTrue(before.sameAs(after));
+                    boolean tail = false;
+                    for (int y = slot.split; y < slot.height && !tail; y++)
+                        for (int x = 0; x < slot.width; x++)
+                            if ((raised.getPixel(x, y) >>> 24) > 128) { tail = true; break; }
+                    assertTrue(tail);
+                    tested++;
+                }
+            }
+            assertEquals(8, tested);
+        }
+    }
 }

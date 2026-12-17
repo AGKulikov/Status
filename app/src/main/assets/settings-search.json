@@ -1871,7 +1871,7 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
-    "text": "Поворот и полосы 90 % · живые светофоры 75 %",
+    "text": "Поворот и полосы 95 % · живые светофоры 60 %",
     "route": "editMapSurface"
   },
   {

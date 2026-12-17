@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 /** Owns one published maneuver and at most one hidden upload on one destination map. */
@@ -14,26 +15,32 @@ final class PrimaryTurnPlacemark {
     private static final String OWNER = "primary_turn";
     private static final long STABLE_ROOM_MS = 400L;
     private static final double MAX_ROUTE_METERS = 800d, MIN_ENTRY_METERS = 20d;
+    private static final double MIN_NEW_TURN_METERS = 10d;
+    // Source restarts and loss of a slot must not make an old turn new again.
+    private final HashSet<String> receivedTurns = new HashSet<>();
+    private long receivedEpoch;
+    private PrimaryTurnSample newCloseTurn;
+    private MapOverlayPlacementCoordinator.Footprint closeSlot;
     private FactoryTurnRenderer factory;
     private boolean nightMode;
     private PrimaryTurnSample approach;
     private long stableSince = -1L, uploadStarted;
     private boolean entered, followingRoom, requestedEarlyPass;
 
-    private boolean waitingForRelocation;
+    private boolean waitingForRelocation, pendingMove;
     private long lastRelocationPass = -1L;
 
     // A short following turn and a suddenly blocked sign can each need one early
     // shared pass. Never publish from a callback or accelerate routine metre updates.
     boolean consumeFollowingReady() {
         if (!loadingReady) return false;
-        if (followingRoom && !entered && !requestedEarlyPass) {
+        if ((followingRoom || newCloseTurn != null) && !entered && !requestedEarlyPass) {
             requestedEarlyPass = true;
             return true;
         }
-        if (!waitingForRelocation || !entered || displayed != null || !fromFactory(loadingSample))
+        if ((!waitingForRelocation && !pendingMove) || !entered || !fromFactory(loadingSample))
             return false;
-        waitingForRelocation = false;
+        waitingForRelocation = pendingMove = false;
         long now = SystemClock.elapsedRealtime();
         // Even a synchronous callback and repeatedly changing obstacles cannot
         // generate a chain of zero-delay passes.
@@ -212,7 +219,7 @@ final class PrimaryTurnPlacemark {
             placementReason = "outside_approach";
             return null;
         }
-        if (!entered && input.meters < MIN_ENTRY_METERS) {
+        if (!entered && input.meters < MIN_ENTRY_METERS && newCloseTurn == null) {
             placementReason = "late_entry";
             return null;
         }
@@ -241,7 +248,8 @@ final class PrimaryTurnPlacemark {
                 previous, SystemClock.elapsedRealtime());
         int priorVariant = previous == null ? 0 : previous.variant;
         List<MapOverlayPlacementCoordinator.Footprint> prior = priorVariant == 0
-                ? candidates : alternateLegs(coordinator, priorVariant);
+                ? candidates : priorVariant >= 12 ? raisedCorners(candidates, priorVariant, coordinator.viewportHeight())
+                : alternateLegs(coordinator, priorVariant);
         if (previous != null) {
             for (MapOverlayPlacementCoordinator.Footprint f : prior) {
                 if (sameSlot(f, previous) && plan.keep(f)) break;
@@ -275,10 +283,25 @@ final class PrimaryTurnPlacemark {
                 if (variant != priorVariant && plan.mayFitIntermediate(candidates, outer, variant))
                     plan.consider(alternateLegs(coordinator, variant));
             }
+            // A destination on one side and a route event on the other can
+            // leave a taller than wide gap. Prefer every native option first.
+            for (int variant = 12; variant <= 15 && plan.needsRaisedCorner(); variant++)
+                if (variant != priorVariant)
+                    plan.consider(raisedCorners(candidates, variant, coordinator.viewportHeight()));
         }
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
+    }
+
+    private static List<MapOverlayPlacementCoordinator.Footprint> raisedCorners(
+            List<MapOverlayPlacementCoordinator.Footprint> candidates, int variant, int height) {
+        List<MapOverlayPlacementCoordinator.Footprint> result = new ArrayList<>(2);
+        for (MapOverlayPlacementCoordinator.Footprint candidate : candidates) {
+            MapOverlayPlacementCoordinator.Footprint raised = candidate.raisedCorner(variant, height);
+            if (raised != null) result.add(raised);
+        }
+        return result;
     }
 
     private List<MapOverlayPlacementCoordinator.Footprint> alternateLegs(
@@ -299,6 +322,8 @@ final class PrimaryTurnPlacemark {
 
     private void resetApproach() {
         approach = null;
+        newCloseTurn = null;
+        closeSlot = null;
         stableSince = -1L;
         entered = false;
         followingRoom = requestedEarlyPass = false;
@@ -316,6 +341,21 @@ final class PrimaryTurnPlacemark {
                 && now >= sample.sampledAt && now - sample.sampledAt < maxAge;
     }
 
+    // Receipt can precede the shared layout by 200 ms. A 21 m sample followed
+    // by an 18 m sample in that interval is not a new close maneuver.
+    private void recordReceipt(PrimaryTurnSample sample) {
+        if (receivedEpoch != sample.routeEpoch) {
+            receivedTurns.clear();
+            receivedEpoch = sample.routeEpoch;
+            newCloseTurn = null;
+        }
+        double meters = ((FactoryTurnArtwork) sample.texture.provider).meters;
+        boolean first = receivedTurns.add(sample.turn.id);
+        if (meters < MIN_NEW_TURN_METERS || meters >= MIN_ENTRY_METERS) newCloseTurn = null;
+        else if (first || sameSource(newCloseTurn, sample)) newCloseTurn = sample;
+        else newCloseTurn = null;
+    }
+
     /** Invalid data is withdrawn immediately, even when the shared placement pass is throttled.
      * This path never selects a slot or publishes an uploaded image. */
     void withdrawInvalid(Object collection, PrimaryTurnSample current,
@@ -328,12 +368,14 @@ final class PrimaryTurnPlacemark {
             return;
         }
         if (fromFactory(current) && ((FactoryTurnArtwork) current.texture.provider).meters > MAX_ROUTE_METERS) {
+            recordReceipt(current);
             clear(collection, coordinator, "outside_approach");
             return;
         }
         if (approach != null && (!sameSource(approach, current)
                 || !isCurrent(approach, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
             clear(collection, coordinator, sameSource(approach, current) ? "source_expired" : "source_changed");
+        if (fromFactory(current)) recordReceipt(current);
         if (sameSource(displayed, current) && displayed.texture == current.texture) displayed = current;
         if (displayed != null && (!sameSource(displayed, current)
                 || !isCurrent(displayed, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
@@ -379,7 +421,16 @@ final class PrimaryTurnPlacemark {
                     SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)))
                 clear(collection, coordinator, sameSource(approach, sample) ? "source_expired" : "source_changed");
             boolean first = approach == null;
+            double meters = ((FactoryTurnArtwork) texture.provider).meters;
+            recordReceipt(sample);
             choice = factoryLayout(sample, scale, coordinator, appearance);
+            if (newCloseTurn != null && choice != null) {
+                if (!sameSlot(closeSlot, choice.footprint) || !sameStructure(approach, sample)) {
+                    stableSince = -1L;
+                    followingRoom = false;
+                }
+                closeSlot = choice.footprint;
+            }
             approach = sample;
             if (choice == null) {
                 stableSince = -1L;
@@ -391,7 +442,7 @@ final class PrimaryTurnPlacemark {
             }
             long now = SystemClock.elapsedRealtime();
             if (stableSince < 0L) stableSince = now;
-            if (first && ((FactoryTurnArtwork) texture.provider).meters <= 40d)
+            if (first && meters <= 40d)
                 followingRoom = coordinator.hadFollowingRoom(now, STABLE_ROOM_MS,
                         sample.routeEpoch, turn.routeSegmentIndex, turn.routeSegmentPosition,
                         turn.latitude, turn.longitude, turn.action, choice.footprint);
@@ -463,7 +514,11 @@ final class PrimaryTurnPlacemark {
                 clearDisplayed(collection, coordinator);
                 placemark = loading;
                 displayed = loadingSample;
-                if (nativeFactory) entered = true;
+                if (nativeFactory) {
+                    entered = true;
+                    newCloseTurn = null;
+                    closeSlot = null;
+                }
                 displayedStyle = loadingStyle;
                 displayedScale = loadingScale;
                 displayedZ = loadingZ;
@@ -528,6 +583,9 @@ final class PrimaryTurnPlacemark {
         loadingZ = zIndex;
         loadingLayout = nextLayout;
         loadingFootprint = choice.footprint;
+        // Do not spend another normal layout interval on an old position that
+        // is about to close. The shared pass must still revalidate both pins.
+        pendingMove = nativeFactory && displayed != null && !sameSlot(displayedFootprint, loadingFootprint);
         loadingReservation = turn.id + "/image/" + (++nextReservation);
         loadingReady = false;
         coordinator.reserveExact(OWNER, loadingReservation, turn.latitude, turn.longitude, loadingFootprint);
@@ -624,6 +682,7 @@ final class PrimaryTurnPlacemark {
         loadingFootprint = null;
         loadingReservation = null;
         loadingReady = false;
+        pendingMove = false;
     }
 
     private void clearLoading(Object collection, MapOverlayPlacementCoordinator coordinator) {

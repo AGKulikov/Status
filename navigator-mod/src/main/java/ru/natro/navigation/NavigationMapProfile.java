@@ -214,7 +214,7 @@ final class NavigationMapProfile {
             result.showLaneGuidance = source.optBoolean("showLaneGuidance", true);
             result.showHudSpeedCameras = source.optBoolean("showHudSpeedCameras", true);
             result.laneGuidanceScalePercent = clamp(
-                    source.optInt("laneGuidanceScalePercent", 100), 50, 250);
+                    source.optInt("laneGuidanceScalePercent", "hudMap".equals(section) ? 95 : 100), 50, 250);
             result.laneGuidanceCardColor = optionalColor(source, "laneGuidanceCardColor");
             result.laneGuidanceSignsColor = optionalColor(source, "laneGuidanceSignsColor");
             result.laneGuidanceBorderColor = optionalColor(source, "laneGuidanceBorderColor");
@@ -234,7 +234,7 @@ final class NavigationMapProfile {
             result.cameraDirectionOpacityPercent = clamp(
                     source.optInt("cameraDirectionOpacityPercent", 30), 0, 100);
             result.trafficLightScalePercent = clamp(
-                    source.optInt("trafficLightScalePercent", 100), 50, 250);
+                    source.optInt("trafficLightScalePercent", "hudMap".equals(section) ? 60 : 100), 50, 250);
             result.routeTrafficLightScalePercent = clamp(
                     source.optInt("routeTrafficLightScalePercent", 100), 50, 250);
             String configuredTrafficLightCardColor = optionalColor(

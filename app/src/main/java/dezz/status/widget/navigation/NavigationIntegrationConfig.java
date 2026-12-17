@@ -15,8 +15,8 @@ import java.util.Map;
 public final class NavigationIntegrationConfig {
     public static final int SCHEMA_VERSION = 1;
     public static final int MAX_JSON_CHARS = 384 * 1024;
-    public static final int HUD_LANE_GUIDANCE_SCALE_PERCENT = 90;
-    public static final int HUD_LIVE_TRAFFIC_LIGHT_SCALE_PERCENT = 75;
+    public static final int HUD_LANE_GUIDANCE_SCALE_PERCENT = 95;
+    public static final int HUD_LIVE_TRAFFIC_LIGHT_SCALE_PERCENT = 60;
 
     @NonNull public MapProfile mainMap = MapProfile.defaults(Target.MAIN);
     @NonNull public MapProfile hudMap = MapProfile.defaults(Target.HUD);

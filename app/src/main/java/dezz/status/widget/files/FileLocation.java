@@ -3,6 +3,7 @@ package dezz.status.widget.files;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.Environment;
 import dezz.status.widget.YandexDiskSession;
 import java.io.*;
 import java.util.*;
@@ -12,12 +13,21 @@ import org.json.JSONObject;
 public final class FileLocation {
     public final String kind,root,path,label;
     public FileLocation(String kind,String root,String path,String label)throws IOException {
-        if(!Arrays.asList("local","tree","disk","public").contains(kind))throw new IOException("Неизвестное хранилище");
+        if(!Arrays.asList("local","tree","disk","public","incoming").contains(kind))throw new IOException("Неизвестное хранилище");
+        if ("incoming".equals(kind) && (!"".equals(root) || !"/".equals(path)))
+            throw new IOException("Неизвестная папка приёма");
         this.kind=kind;this.root=root;this.path=FilePaths.normalize(path);this.label=label;
+    }
+    public static FileLocation incoming() throws IOException {
+        return new FileLocation("incoming", "", "/", PhoneFiles.LABEL);
+    }
+    public static PhoneFiles phoneFiles(Context context) throws IOException {
+        return new PhoneFiles(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), context.getFilesDir());
     }
     public FileLocation at(String path)throws IOException{return new FileLocation(kind,root,path,label);}
     public FileBackend backend(Context context)throws Exception {
         switch(kind) {
+            case "incoming": return phoneFiles(context);
             case "local": return new LocalFiles(new File(root));
             case "tree": return new DocumentFiles(context.getContentResolver(),Uri.parse(root));
             case "disk": return new YandexFiles(YandexDiskSession.get(context),null);

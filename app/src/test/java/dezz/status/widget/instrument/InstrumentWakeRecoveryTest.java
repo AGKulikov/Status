@@ -23,6 +23,12 @@ public final class InstrumentWakeRecoveryTest {
         final PriorityQueue<Event> jobs = new PriorityQueue<>(Comparator.comparingLong(e -> e.due));
         final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
         final List<BooleanSupplier> guards = new ArrayList<>();
+        final List<BooleanSupplier> refreshes = new ArrayList<>();
+        @Override public boolean requestNavigationEvidence(int display, BooleanSupplier current) {
+            if (!readyWindow || display != 2) return false;
+            assertTrue(current.getAsBoolean());
+            return refreshes.add(current);
+        }
         final List<Consumer<Boolean>> completions = new ArrayList<>();
         final List<String> journal = new ArrayList<>();
         boolean hold, accept = true, readyWindow = true, idleNavigation, busy;
@@ -58,6 +64,91 @@ public final class InstrumentWakeRecoveryTest {
             if (!hold) complete.accept(accept);
         }
         int count() { return guards.size(); }
+    }
+
+    @Test public void bootWithdrawalAndLateDimRestartRequestEvidenceWithoutGrantOrLaunch() {
+        Stand s = new Stand();
+        s.wake.ignition(DRIVE);
+        s.advance(100);
+        long presentation = s.wake.presentation.begin(s.time, "boot", () -> true);
+        s.wake.presentation.sent(presentation, true);
+        s.advance(50);
+        s.wake.action(35, s.time);
+        s.wake.presentation.drawn(presentation);
+        assertTrue(s.wake.presentation.matched());
+        s.advance(374);
+        s.wake.action(33, s.time - 225);
+        s.wake.vendor(null, false, false, false);
+        s.advance(500);
+        s.wake.vendor(null, true, false); // healthy binding, no priority pair
+        s.advance(5499);
+        assertTrue(s.refreshes.isEmpty());
+        s.advance(1);
+        assertEquals(1, s.refreshes.size());
+        s.advance(800_000);
+        assertFalse(s.wake.permitsRepair());
+        assertFalse(s.wake.admit(true, true));
+        long oldTab = s.time;
+        s.wake.dimMenuRestarted();
+        s.advance(10_000);
+        s.wake.dimMenuRestarted();
+        s.advance(1);
+        assertEquals(2, s.refreshes.size());
+        s.wake.navigationReturned(s.time, -1);
+        assertFalse("one callback is insufficient", s.wake.permitsRepair());
+        s.wake.navigationReturned(oldTab, s.time);
+        assertFalse("mixed process evidence cannot permit a return", s.wake.permitsRepair());
+        s.wake.navigationReturned(s.time, s.time);
+        assertTrue(s.wake.permitsRepair());
+        for (BooleanSupplier current : s.refreshes) assertFalse(current.getAsBoolean());
+        s.advance(10_000);
+        assertEquals("expired DRIVE budget stays closed", 0, s.count());
+    }
+
+    @Test public void refreshIsLimitedToLiveBootExitWithNoOtherOwner() {
+        for (String stop : new String[]{"choice", "off", "conflict", "window", "display",
+                "mode", "exit36", "manual", "expired", "busy"}) {
+            Stand s = new Stand();
+            s.wake.ignition(DRIVE);
+            s.advance(stop.equals("expired") ? 130_000 : 1);
+            s.wake.action(33, s.time);
+            s.advance(1);
+            switch (stop) {
+                case "choice": s.wake.yieldDisplay("driver_choice"); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "conflict": s.wake.vendor(true, false, true); break;
+                case "window": s.readyWindow = false; break;
+                case "display": s.wake.watch(3); break;
+                case "mode": s.wake.mode(2, s.time); break;
+                case "exit36": s.wake.action(36, s.time); break;
+                case "manual": s.wake.admit(false, true); break;
+                case "busy": s.busy = true; break;
+            }
+            s.advance(6_000);
+            s.wake.dimMenuRestarted();
+            assertTrue(stop, s.refreshes.isEmpty());
+        }
+    }
+
+    @Test public void reconnectDuringDriveCanResumeASkippedRequestAndCoalescesRepeatedExits() {
+        Stand s = new Stand();
+        s.wake.ignition(DRIVE);
+        s.advance(50);
+        s.wake.action(33, s.time);
+        s.wake.vendor(null, false, false, false);
+        s.advance(7_000);
+        assertTrue(s.refreshes.isEmpty());
+        s.wake.vendor(null, true, false, true);
+        for (int i = 0; i < 10; i++) {
+            s.advance(10);
+            s.wake.mode(1, s.time);
+        }
+        s.advance(10_000);
+        assertEquals(1, s.refreshes.size());
+        assertTrue(s.refreshes.get(0).getAsBoolean());
+        s.wake.yieldDisplay("driver_choice");
+        assertFalse(s.refreshes.get(0).getAsBoolean());
+        assertFalse(s.wake.permitsRepair());
     }
 
     @Test public void lateDriveHasNoBootTimeoutAndNoRepeatedActionForSameSignal() {

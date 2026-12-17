@@ -3,6 +3,9 @@ package ru.natro.navigation;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
 import android.graphics.PointF;
 import android.graphics.RectF;
 import android.view.View;
@@ -175,6 +178,7 @@ final class FactoryTurnRenderer {
     }
 
     Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
+        if (footprint.nativeCorner != null) return raiseCorner(render(footprint.nativeCorner), footprint);
         if (variant == 0 && footprint.variant != 0) {
             FactoryTurnRenderer other = alternatives[footprint.variant - 1];
             if (other != null && other.prepared == prepared && prepared != null && other.scale == scale)
@@ -192,6 +196,27 @@ final class FactoryTurnRenderer {
                 || bitmap.getHeight() != footprint.height)
             throw new IllegalArgumentException("Maneuver image differs from measured footprint");
         return bitmap;
+    }
+
+    static Bitmap raiseCorner(Bitmap source, MapOverlayPlacementCoordinator.Footprint f) {
+        Bitmap target = Bitmap.createBitmap(f.width, f.height, Bitmap.Config.ARGB_8888);
+        target.setDensity(source.getDensity());
+        Canvas canvas = new Canvas(target);
+        // A direct, integer-aligned copy of every row containing the sign.
+        canvas.save();
+        canvas.clipRect(0, 0, f.width, f.split);
+        canvas.drawBitmap(source, f.bodyOffset, 0f, null);
+        canvas.restore();
+        // Both transforms agree exactly at the join. Only the original tail
+        // below it is resampled, including its own colour, alpha and border.
+        canvas.clipRect(0, f.split, f.width, f.height);
+        Matrix tail = new Matrix();
+        tail.setValues(new float[]{
+                1f, f.shear, f.bodyOffset - f.shear * f.split,
+                0f, f.stretch, (1f - f.stretch) * f.split,
+                0f, 0f, 1f});
+        canvas.drawBitmap(source, tail, new Paint(Paint.FILTER_BITMAP_FLAG));
+        return target;
     }
 
     private static Object get(Object target, String method) throws Exception {

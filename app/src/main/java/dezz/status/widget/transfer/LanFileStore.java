@@ -11,8 +11,16 @@ public final class LanFileStore {
         public final String id, name; public final File file;
         Item(File file) { this.file = file; id = file.getName().substring(0, 36); name = file.getName().substring(37); }
     }
+    public static final String INBOX = "Natro-Incoming";
+    private static final java.util.concurrent.atomic.AtomicLong received = new java.util.concurrent.atomic.AtomicLong();
+    public static long receivedRevision() { return received.get(); }
     private final File directory;
     private static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    private static final java.util.regex.Pattern FINISHED = java.util.regex.Pattern.compile(UUID_PATTERN + "_.+");
+    /** Parse a committed leaf only. Never construct a store to browse an active inbox. */
+    public static String originalName(String stored) {
+        return FINISHED.matcher(stored).matches() ? stored.substring(37) : null;
+    }
     private final Set<String> active = new HashSet<>();
     public LanFileStore(File directory) throws IOException {
         this.directory = directory.getCanonicalFile();
@@ -28,7 +36,7 @@ public final class LanFileStore {
     public synchronized List<Item> list() {
         List<Item> result = new ArrayList<>(); File[] files = directory.listFiles();
         if (files != null) for (File file : files) if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)
-                && file.getName().matches(UUID_PATTERN + "_.+") && !active.contains(file.getName())) result.add(new Item(file));
+                && originalName(file.getName()) != null && !active.contains(file.getName())) result.add(new Item(file));
         result.sort((a, b) -> Long.compare(b.file.lastModified(), a.file.lastModified())); return result;
     }
     public Item find(String id) { if (id == null || !id.matches(UUID_PATTERN)) return null; for (Item item : list()) if (item.id.equals(id)) return item; return null; }
@@ -59,7 +67,10 @@ public final class LanFileStore {
           if (!partial.renameTo(target)) throw new IOException("Не удалось завершить сохранение файла");
           complete = true; return new Item(target);
         } finally {
-            synchronized (this) { active.remove(target.getName()); }
+            synchronized (this) {
+                active.remove(target.getName());
+                if (complete) received.incrementAndGet();
+            }
             if (created && !complete) partial.delete(); // Retried by the next store startup if necessary.
         }
     }

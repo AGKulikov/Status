@@ -15,6 +15,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.diagnostics.CausalDiagnostics;
 
@@ -32,6 +33,7 @@ public final class DimMenuVendorBridge {
     interface Events { void state(String method,Object[] args); }
     interface Connection {
         void check() throws Exception;
+        default boolean refreshIfIdleMode(BooleanSupplier current) throws Exception { return false; }
         void close();
     }
     interface Connector { Connection connect(Events events) throws Exception; }
@@ -57,7 +59,7 @@ public final class DimMenuVendorBridge {
     private static final int MENU_CLOSE = 5;
     private boolean tabObserved,controlCenterObserved;
     private int currentTab=-1,controlCenterState,retryIndex;
-    private long generation;
+    private volatile long generation;
     private long tabObservedAt=-1,controlCenterObservedAt=-1;
     private Connection connection;
 
@@ -117,8 +119,30 @@ public final class DimMenuVendorBridge {
 
     /** Unknown initial callback values never authorize reclaiming the driver display. */
     public boolean navigationIdleConfirmed(){
-        return connected && engineOn && tabObserved && controlCenterObserved
+        return connected && !malformedPriority && engineOn && tabObserved && controlCenterObserved
                 && currentTab==DimMenuPanelConfig.STOCK_NAVIGATION_TAB && controlCenterState==0;
+    }
+
+    /** MAIN. Keep the callback slot and all priority observations. The SDK has no
+     * getter for the current tab or control center. Only callbacks can supply them. */
+    public boolean requestNavigationEvidence(BooleanSupplier current) {
+        if (!started || !watchNavigation || !permitsCurrentPresentation() || connection == null)
+            return false;
+        Connection active = connection;
+        long ticket = generation;
+        BooleanSupplier valid = () -> ticket == generation && current.getAsBoolean();
+        worker.execute(() -> {
+            if (!valid.getAsBoolean()) return;
+            try {
+                boolean sent = active.refreshIfIdleMode(valid);
+                DiagnosticJournal.infoAsync("dim-subscription", "priority_refresh ready_sent=" + sent
+                        + " generation=" + ticket + " grant=false");
+            } catch (Exception | LinkageError failure) {
+                DiagnosticJournal.infoAsync("dim-subscription", "priority_refresh unavailable="
+                        + failure.getClass().getSimpleName() + " generation=" + ticket);
+            }
+        });
+        return true;
     }
 
     /** A mode reset invalidates callback evidence even when the cached SDK getter still works. */
@@ -298,6 +322,11 @@ public final class DimMenuVendorBridge {
         @Override public void check()throws Exception{
             checkMenu();
             if(navigationEvents!=null&&navigation==null)subscribeNavigation(navigationEvents);
+        }
+        @Override public boolean refreshIfIdleMode(BooleanSupplier current)throws Exception{
+            if(!Integer.valueOf(1).equals(read.invoke(menu))||!current.getAsBoolean())return false;
+            menu.getClass().getMethod("notifyIHUReady").invoke(menu);
+            return true;
         }
         @Override public void close(){
             navigationEvents=null;

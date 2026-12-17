@@ -391,7 +391,7 @@ public class MapLayoutSchedulingReplay {
   android.os.SystemClock.now=31000;r.relayoutOverlays(true);
   check(!r.placementRunning && r.mapWindow!=null,"report failure must not break renderer");
   r.stopRenderer(false);
-  check(r.compositionDiagnostics.layoutCompleted(70000,"hudMap",5)==null,"no timing across surface owners");
+  check(r.compositionDiagnostics.layoutCompleted(70000,"hudMap",5,70000)==null,"no timing across surface owners");
  }
  static void compositionDiagnosticsCannotRestoreDetachedMaskOrRejectValidGeometry(){
   Renderer r=renderer();NavigationBridgeClient.callback=()->r.stopRenderer(true);

@@ -101,6 +101,10 @@ public final class SystemProcessDiagnostics {
                             ?", "+timeline.launch(SystemClock.elapsedRealtime()-Math.max(0,age))+", dispatch_clock=wall_estimate":"";
                     DiagnosticJournal.warn("system-process",event+", source_wall_ms="+sourceWall+", source_age_ms="+age
                             +", "+timeline.process(facts,sourceWall)+correlation);
+                    if ("process_start".equals(facts.event) && "com.ecarx.dimmenu".equals(facts.name)
+                            && sourceWall >= readerWall && age >= 0 && age <= 1_000)
+                        dezz.status.widget.instrument.InstrumentOemController.dimMenuStarted(
+                                facts.pid, SystemClock.elapsedRealtime() - age);
                     if(!event.contains("event=process_start"))CausalDiagnostics.capture("external_process_lifecycle",false);
                 }
             }

@@ -21,7 +21,7 @@ public final class HudFactoryPlacement {
         boolean unavailable;
         int intermediateMeasurements;
         boolean oversized;
-        int height=75;
+        int width=136, height=75;
         boolean extra=true;
         boolean allowNewLegs, allowSideReach;
 
@@ -67,7 +67,7 @@ public final class HudFactoryPlacement {
                         : !leg.endsWith("_CENTER") ? corner
                         : variant < 4 ? 16 * (1 + variant) + 6 : variant == 7 ? 18
                         : variant==8 ? 14 : variant==9 ? 78 : 30 + 16 * (variant - 4);
-                TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : 136,height,gap,leg);
+                TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : width,height,gap,leg);
                 shapes.add(new MapOverlayPlacementCoordinator.Footprint(leg,l.width,l.height,
                     l.anchorX(),l.anchorY(),new RectF(l.left,l.top,l.right,l.bottom),variant));
             }
@@ -230,11 +230,12 @@ public final class HudFactoryPlacement {
         // The right body still fits. 450 ms ahead it would hit the app panel.
         RecordingMap.Pin next=map.pin;
         check(first.visible && !next.visible && p.replacesCard(sample,c));
-        // The upper position clears this panel with a smaller shift on HUD.
+        // The upper position clears this panel with a smaller shift on both displays.
         // A corner on the right barely fits, then closes on the next frame.
-        if (hud) check(next.style.anchor.x==.5f && next.style.anchor.y==1f);
-        else check(next.style.anchor.x==1f);
+        check(next.style.anchor.x==.5f && next.style.anchor.y==1f);
         next.loaded.onTaskFinished();
+        check(p.consumeFollowingReady() && !p.consumeFollowingReady());
+        check(first.visible && !next.visible);
         window.x=387;
         frame(1810);
         check(!first.visible && next.visible && p.replacesCard(sample,c));
@@ -644,6 +645,101 @@ public final class HudFactoryPlacement {
         check(map.pins.isEmpty() && !candidate.visible);
     }
 
+    private void testNewCloseTurn() throws Exception {
+        sample=RecordingMap.nativeInput(null,19,950);
+        p.withdrawInvalid(map,sample,c);
+        frame(1000,19);
+        frame(1399,15);
+        check(map.pins.isEmpty());
+        // A slot on the opposite side must earn its own 400 ms.
+        c.setProtectedAreas(null,new float[]{365,0,728,190});
+        frame(1400,15);
+        frame(1799,11);
+        check(map.pins.isEmpty());
+        frame(1800,10);
+        RecordingMap.Pin pin=map.pin;
+        check(pin!=null && !pin.visible);
+        pin.loaded.onTaskFinished();
+        check(!pin.visible && p.consumeFollowingReady() && !p.consumeFollowingReady());
+        frame(1810,10);
+        check(pin.visible && p.replacesCard(sample,c));
+        p.clear(map,c,"source_changed");
+        sample=null;
+        frame(1900,14);
+        frame(2400,12);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
+    private void testBeforeThrottledLayout() throws Exception {
+        sample=RecordingMap.nativeInput(null,21,950);
+        p.withdrawInvalid(map,sample,c);
+        frame(1000,19);
+        frame(1400,13);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
+    private void testCloseDeadline() throws Exception {
+        frame(1000,17);
+        frame(1400,10);
+        RecordingMap.Pin pin=map.pin;
+        check(pin!=null && !pin.visible);
+        pin.loaded.onTaskFinished();
+        frame(1410,9);
+        check(!pin.visible && map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+        frame(1600,11);
+        frame(2100,10);
+        check(map.pins.isEmpty());
+    }
+
+    // Four logged projections for turn 373. The second size is an estimate
+    // for 95/90, not a claim about the scale or route geometry in the car.
+    private void testDestinationGap(int index, boolean larger) throws Exception {
+        float[][] snapshots = {
+            {371.26263f,114.19569f,275.3073f,25.657211f,840.3588f,-135.36145f,448.5672f,101.15433f},
+            {363.6544f,114.81484f,260.72488f,38.385414f,699.8666f,-170.04771f,439.94434f,84.43356f},
+            {363.6536f,115.27167f,260.64896f,38.81627f,700.02313f,-169.96397f,440.04184f,84.89374f},
+            {363.65216f,116.10918f,260.50977f,39.606087f,700.30963f,-169.81073f,440.22058f,85.7374f}
+        };
+        renderer.width=larger?114:108;
+        renderer.height=larger?61:58;
+        renderer.allowSideReach=renderer.allowNewLegs=true;
+        float[] s=snapshots[index];
+        window.x=s[0];window.y=s[1];
+        float[] app={673.4f,58.9f,728,110.2f, 0,0,101.92f,38, 498.68002f,0,728,34.2f,
+                0,133,313.04f,165.3f, 0,157.7f,276.64f,186.2f, 0,108.299995f,112.840004f,138.7f,
+                2.2800064f,41.800003f,66.88f,106.399994f, 91,0,236,68.5f, 91,0,236,68.5f,
+                98,7,229,61.5f};
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},app);
+        for(int at:new int[]{1000,1400,1410}){
+            sample=RecordingMap.nativeInput(sample,100,at);
+            sample.texture.combined=true;
+            c.beginLayout();
+            obstacle("cursor",344,124.399994f,40,40);
+            obstacle("destination",s[2],s[3],56,74);
+            obstacle("route_events",s[4],s[5],37,40);
+            obstacle("route_events",s[6],s[7],37,40);
+            p.show(map,sample,95,5f,c,style,()->{});
+            p.reserve(c);
+            if(at==1000)check(map.pins.isEmpty());
+            if(at==1400){
+                check(map.pin!=null && !map.pin.visible);
+                map.pin.loaded.onTaskFinished();
+            }
+        }
+        check(p.replacesCard(sample,c));
+        if(index==0)return; // A native corner still clears the first event.
+        check(p.transitionState(sample).contains("leg_variant=12"));
+        List<RectF> bounds=RecordingMap.primaryBounds(c);
+        RectF body=bounds.get(bounds.size()-1);
+        check(Math.abs(body.right-body.left-16-renderer.width)<.01f);
+        check(Math.abs(body.bottom-body.top-16-renderer.height)<.01f);
+        check(Math.abs(body.bottom-8+31-s[1])<.01f && body.bottom-8<=s[7]);
+        check(body.top+8>=21 && body.right-8<=498.681f);
+        // A new fixed panel touching only the stem still withdraws the image.
+        c.setProtectedAreas(null,new float[]{s[0]+2,s[1]-15,s[0]+5,s[1]-12});
+        check(!p.replacesCard(sample,c));
+    }
+
     private void testAdjacentTurn(String mode) throws Exception {
         // The log shows a 21 m transition and a 166 ms opportunity before late_entry.
         // A free successor must have its own projected history, not the old sign's age.
@@ -725,7 +821,7 @@ public final class HudFactoryPlacement {
         check(next.legName.equals("RIGHT_CENTER"));
     }
 
-    private void testKeepSide(boolean hud) throws Exception {
+    private void testKeepSide() throws Exception {
         // A growing widget just grazes the existing right-hand body. There is
         // space on the left, but a longer measured leg on the right also fits.
         c.setProtectedAreas(null, new float[]{375,60,393,153});
@@ -740,11 +836,10 @@ public final class HudFactoryPlacement {
                 "primary_turn",55,37,2,0,current,1000);
         check(!plan.keep(current));
         plan.consider(List.of(current,left));
-        check(plan.needsAlternative()==hud);
+        check(plan.needsAlternative());
         if(plan.needsAlternative())plan.consider(List.of(extra));
         check(!plan.needsAlternative());
-        check(plan.finish(true)==(hud?extra:left));
-        if(!hud)return;
+        check(plan.finish(true)==extra);
 
         // The next 1px camera drift does not trigger another factory search.
         window.x++;
@@ -764,6 +859,17 @@ public final class HudFactoryPlacement {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("late-and-finish")) {
+            for (boolean profile : new boolean[]{false,true}) {
+                hud=profile;
+                new HudFactoryPlacement().testNewCloseTurn();
+                new HudFactoryPlacement().testBeforeThrottledLayout();
+                new HudFactoryPlacement().testCloseDeadline();
+                for(int i=0;i<4;i++)for(boolean larger:new boolean[]{false,true})
+                    new HudFactoryPlacement().testDestinationGap(i,larger);
+            }
+            return;
+        }
         if (args.length>0 && args[0].equals("timer")) {
             for (boolean profile : new boolean[]{false,true}) {
                 hud=profile;
@@ -773,9 +879,9 @@ public final class HudFactoryPlacement {
             return;
         }
         if (args.length>0 && args[0].equals("continuity")) {
-            new HudFactoryPlacement().testKeepSide(false);
+            new HudFactoryPlacement().testKeepSide();
             hud=true;
-            new HudFactoryPlacement().testKeepSide(true);
+            new HudFactoryPlacement().testKeepSide();
             return;
         }
         if (args.length>0 && args[0].equals("hud-all")) {
@@ -853,6 +959,9 @@ public final class HudFactoryPlacement {
 
 
 class HudFactoryPlacementTest(unittest.TestCase):
+    def test_four_destination_projections_and_first_close_turn(self):
+        self.run_replay('late-and-finish')
+
     def test_morning_hud_right_exit_respects_lights_and_available_space(self):
         self.run_replay('morning')
 
@@ -883,7 +992,7 @@ class HudFactoryPlacementTest(unittest.TestCase):
     def test_hud_145m_switch_before_app_and_camera_conflict(self):
         self.run_replay('hud-panel')
 
-    def test_same_side_remeasured_on_hud_only(self):
+    def test_same_side_remeasured_on_hud_and_cluster(self):
         self.run_replay("continuity")
 
     def test_timer_and_lanes_respect_each_reservation_and_route(self):

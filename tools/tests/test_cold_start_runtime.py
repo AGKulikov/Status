@@ -33,13 +33,13 @@ public class ColdStartReplay {
  static class DiagnosticJournal {static void infoAsync(String t,String s){}}
  interface Result {void complete(boolean ok,String s);}
  interface Callback {void accept(String result,String error);}
- static String op="allow";
+ static String op="allow",pid="";
  static class Command {Supplier<String> command;Callback callback;Command(Supplier<String> c,Callback r){command=c;callback=r;}}
  static class PrivilegedShell {
   static PrivilegedShell instance=new PrivilegedShell();static ArrayDeque<Command> pending=new ArrayDeque<>();static List<String> executed=new ArrayList<>();
   static PrivilegedShell get(Context c){return instance;}
   void runCommand(Supplier<String> c,Callback r){pending.add(new Command(c,r));}
-  static void complete(){Command q=pending.remove();String c=q.command.get();executed.add(c);if(c.startsWith("appops set"))op=c.contains("WINDOW ignore")?"ignore":c.contains("WINDOW deny")?"deny":"allow";String result="SYSTEM_ALERT_WINDOW: "+op;new Handler().post(()->q.callback.accept(result,null));}
+  static void complete(){Command q=pending.remove();String c=q.command.get();executed.add(c);if(c.startsWith("appops set"))op=c.contains("WINDOW ignore")?"ignore":c.contains("WINDOW deny")?"deny":"allow";String result="SYSTEM_ALERT_WINDOW: "+op+(c.contains("pidof com.ecarx.dimmenu")?"\nNATRO_DIM_PID="+pid:"");new Handler().post(()->q.callback.accept(result,null));}
  }
  static class White {
   static class Monitor {int refreshes;void navigationModeLost(){refreshes++;}}
@@ -47,6 +47,10 @@ public class ColdStartReplay {
   Context context=new Context();Object preferences=new Object();Handler main=new Handler();boolean whiteBarEnabled=true,whiteOwned,whiteScheduled,shellBusy,forceWhiteApply=true,observing;
   Boolean lastWhiteDeny;long whiteGeneration;int whiteAttempt;String whiteStatus;Result whitePending;
   void maybeRestoreNavigation(int mode) {}
+  final DimMenuObservation dimProcess=new DimMenuObservation();
+  static class Wake {int edges;void dimMenuRestarted(){edges++;}}
+  final Wake wake=new Wake();
+  OBSERVE
   final Runnable applyWhiteBar=this::applyWhiteBarNow;
   final Runnable verifyWhiteBar=()->{if(whiteBarEnabled&&!shellBusy&&!whiteScheduled){whiteAttempt=0;applyWhiteBarNow();}};
   SCHEDULE
@@ -77,6 +81,17 @@ public class ColdStartReplay {
    check(w.priorityMonitor.refreshes==1,"one subscription refresh on confirmed mode3 to mode1");
    advance(now+5000);PrivilegedShell.complete();advance(now);
    check(w.priorityMonitor.refreshes==1,"unchanged mode1 must not repeatedly register callbacks");break;
+  }
+  case "dim_process_starts_in_mode1":{
+   White w=new White();InstrumentDisplayLauncher.actual=1;w.scheduleWhiteBar();advance(1500);
+   PrivilegedShell.complete();advance(now);check(op.equals("allow")&&w.wake.edges==0,"absent at baseline");
+   pid="4431";advance(now+5000);PrivilegedShell.complete();advance(now);
+   check(op.equals("allow")&&w.wake.edges==1,"real process edge without suppressing OEM overlays");
+   advance(now+5000);PrivilegedShell.complete();advance(now);
+   check(w.wake.edges==1&&w.priorityMonitor.refreshes==0,"same PID never refreshes the menu");
+   InstrumentDisplayLauncher.actual=null;Settings.Global.mode=1;pid="4411";
+   advance(now+5000);PrivilegedShell.complete();advance(now);
+   check(w.wake.edges==1,"stale Global fallback cannot authorize refresh");break;
   }
   case "external_appop_reset":{
    White w=new White();w.scheduleWhiteBar();advance(1500);PrivilegedShell.complete();advance(now);check(op.equals("ignore"),"initial state");
@@ -120,10 +135,13 @@ public class ColdStartReplay {
 }
 '''
         source = source.replace('SCHEDULE', method(oem, 'private void scheduleWhiteBar()'))
+        source = source.replace('OBSERVE', method(oem, 'private void observeDimProcess('))
         source = source.replace('APPLY', method(oem, 'private void applyWhiteBarNow()'))
         source = source.replace('REQUEST', method(selector, 'public static void request('))
         files = {
             'ColdStartReplay.java': source,
+            'DimMenuObservation.java': (JAVA / 'instrument/DimMenuObservation.java').read_text().replace(
+                'package dezz.status.widget.instrument;', 'import dezz.status.widget.instrument.InstrumentOemPolicy;'),
             'android/os/SystemClock.java': 'package android.os; public class SystemClock {public static long now; public static long uptimeMillis(){return now;}}',
             'dezz/status/widget/media/RuntimePreferenceWriter.java': 'package dezz.status.widget.media;public class RuntimePreferenceWriter {public static void put(Object p,Object... pairs){}}',
         }
@@ -146,7 +164,7 @@ public class ColdStartReplay {
         cls.tmp.cleanup()
 
     def test_runtime_scenarios(self):
-        for name in ['notification_burst', 'mode_changes_in_queue', 'native_mode_wins',
+        for name in ['notification_burst', 'mode_changes_in_queue', 'native_mode_wins', 'dim_process_starts_in_mode1',
                      'external_appop_reset', 'off_while_queued', 'legacy_deny_migrates', 'expired_selector',
                      'deadline_preserved', 'fresh_selector', 'partial_restore_batch']:
             with self.subTest(name=name):

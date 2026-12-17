@@ -610,10 +610,11 @@ final class TrafficLightMapLayer {
         }
         String signature = renderer + ":" + marker.placement.legName + ":"
                 + (selected == null ? "unknown" : selected.width + "x" + selected.height)
-                + ":" + anchorX + ":" + anchorY;
+                + ":" + anchorX + ":" + anchorY + ":" + scalePercent;
         if (signature.equals(marker.geometrySignature)) return;
         marker.geometrySignature = signature;
         NavigationBridgeClient.reportDiagnostic("traffic-light-geometry renderer=" + renderer
+                + ", " + placementCoordinator.diagnosticContext() + ", live_scale_pct=" + scalePercent
                 + ", id=" + light.id
                 + ", leg=" + marker.placement.legName
                 + ", texture=" + (selected == null ? "unknown" : selected.width + "x" + selected.height)

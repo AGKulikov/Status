@@ -245,6 +245,7 @@ final class LaneGuidanceMapLayer {
     private void reportTurn(String reason) {
         String state = reason + "; presentation=" + turnPlacemark.presentation()
                 + "; placement=" + turnPlacemark.placementReason()
+                + "; requested_scale_pct=" + scalePercent + "; effective_scale_pct=" + effectiveScalePercent
                 + "; replacement_ready=" + hasManeuverReplacement()
                 + turnPlacemark.transitionState(turnSample);
         if (state.equals(lastTurnState)) return;

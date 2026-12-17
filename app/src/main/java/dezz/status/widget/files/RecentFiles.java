@@ -45,7 +45,8 @@ public final class RecentFiles {
         ARCHIVE("Архивы", "zip rar 7z tar gz gzip bz2 cab jar esi"),
         OTHER("Другие документы", "chm epub umd fb2 azw azw1 azw3 azw4 prc ebk ebk2 ebk3 mobi "
                 + "html htm mht et ett wps wpt dps dpt xml text ini properties prop conf classpath "
-                + "project php js rss jsp asp aspx java vb vbs checksum log");
+                + "project php js rss jsp asp aspx java vb vbs checksum log"),
+        PHONE(PhoneFiles.LABEL, "");
 
         public final String label;
         private final String extensions;
@@ -57,7 +58,8 @@ public final class RecentFiles {
         private static final Map<String, Category> BY_EXTENSION = new HashMap<>();
         static {
             for (Category category : values())
-                for (String extension : category.extensions.split(" ")) BY_EXTENSION.put(extension, category);
+                for (String extension : category.extensions.split(" "))
+                    if (!extension.isEmpty()) BY_EXTENSION.put(extension, category);
         }
         static Category forName(String lowerName) {
             int dot = lowerName.lastIndexOf('.');
@@ -73,8 +75,16 @@ public final class RecentFiles {
         public final File root;
         public final FileEntry file;
         public final long time;
+        public final boolean incoming;
+        private Entry(File root, FileEntry stored) {
+            this.root = root;
+            incoming = true;
+            file = stored;
+            time = stored.modified;
+        }
         private Entry(File root, String relative, String name, BasicFileAttributes attrs) {
             this.root = root;
+            incoming = false;
             time = attrs.lastModifiedTime().toMillis();
             file = new FileEntry(relative, name, false, attrs.size(), time);
         }
@@ -134,7 +144,13 @@ public final class RecentFiles {
 
     static RecentFiles scan(List<File> volumes, boolean showHidden, Set<Category> categories,
                             String nameFilter, long now) throws IOException {
+        return scan(volumes, showHidden, categories, nameFilter, now, null);
+    }
+
+    public static RecentFiles scan(List<File> volumes, boolean showHidden, Set<Category> categories,
+                                   String nameFilter, long now, PhoneFiles phone) throws IOException {
         RecentFiles result = new RecentFiles(showHidden, categories, nameFilter, now);
+        List<File> inboxes = phone == null ? Collections.emptyList() : phone.directories();
         checkCancelled();
         if (categories.isEmpty()) return result;
         Set<Path> roots = new LinkedHashSet<>();
@@ -148,7 +164,26 @@ public final class RecentFiles {
         for (Path root : roots) {
             checkCancelled();
             if (roots.stream().noneMatch(parent -> !root.equals(parent) && root.startsWith(parent)))
-                result.scanVolume(root);
+                result.scanVolume(root, inboxes);
+        }
+        if (categories.contains(Category.PHONE)) for (File inbox : inboxes) {
+            checkCancelled();
+            try {
+                Map<Long, Group> byTime = new HashMap<>();
+                for (FileEntry file : PhoneFiles.completed(inbox)) {
+                    if (!result.recentTransfer(file)) continue;
+                    Entry entry = new Entry(inbox, file);
+                    long bucket = timeBucket(now - file.modified);
+                    Group group = byTime.get(bucket);
+                    if (group == null) {
+                        group = new Group(entry, Category.PHONE, bucket);
+                        byTime.put(bucket, group);
+                        result.groups.add(group);
+                    }
+                    group.add(entry);
+                }
+            } catch (InterruptedIOException cancelled) { throw cancelled; }
+            catch (IOException | SecurityException unavailable) { result.incomplete = true; }
         }
         result.groups.sort(Comparator.comparingLong(Group::latestTime).reversed()
                 .thenComparing(group -> group.root.getPath()).thenComparing(group -> group.parent)
@@ -156,7 +191,12 @@ public final class RecentFiles {
         return result;
     }
 
-    private void scanVolume(Path root) throws IOException {
+    private boolean recentTransfer(FileEntry item) {
+        return item.modified > now - WINDOW && item.modified <= now
+                && item.name.toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    private void scanVolume(Path root, List<File> inboxes) throws IOException {
         File volume = root.toFile();
         // A directory can be revisited after one of its child directories. Drop its lookup
         // table at postVisitDirectory; only the four previews and count survive in groups.
@@ -166,7 +206,7 @@ public final class RecentFiles {
                 @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
                         throws IOException {
                     checkCancelled();
-                    if (!root.equals(dir) && skipDirectory(root, dir)) return FileVisitResult.SKIP_SUBTREE;
+                    if (inboxes.contains(dir.toFile()) || (!root.equals(dir) && skipDirectory(root, dir))) return FileVisitResult.SKIP_SUBTREE;
                     return FileVisitResult.CONTINUE;
                 }
 
@@ -221,6 +261,14 @@ public final class RecentFiles {
     /** Reopen only the chosen directory. Apply the same time origin, file filter and category. */
     public List<Entry> members(Group group) throws IOException {
         checkCancelled();
+        if (group.category == Category.PHONE) {
+            List<Entry> result = new ArrayList<>();
+            for (FileEntry f : PhoneFiles.completed(group.root))
+                if (recentTransfer(f) && timeBucket(now - f.modified) == group.bucket)
+                    result.add(new Entry(group.root, f));
+            result.sort(NEWEST);
+            return result;
+        }
         Path root = group.root.toPath();
         Path directory = root.resolve(group.parent.substring(1));
         if (!directory.toRealPath().equals(directory)) throw new IOException("Исходная папка перемещена");

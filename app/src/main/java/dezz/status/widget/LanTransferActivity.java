@@ -76,6 +76,7 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
             } catch (RuntimeException error) { Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show(); }
         }));
         clipboard.addView(button("В терминал ADB", () -> { AdbRemoteInbox.draft(text.getText().toString()); startActivity(new Intent(this, AdbSettingsActivity.class)); })); root.addView(clipboard);
+        root.addView(button("Полученные с телефона", () -> FileManagerActivity.openInbox(this)));
         root.addView(button("Папка полученных файлов", () -> {
             LanTransferService service = LanTransferService.instance;
             new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Полученные файлы")

@@ -3,18 +3,23 @@ package dezz.status.widget.files;
 
 import android.Manifest;
 import android.app.*;
+import android.content.Intent;
 import android.graphics.*;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
+import androidx.core.content.FileProvider;
 import dezz.status.widget.*;
+import dezz.status.widget.transfer.LanFileStore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.*;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.android.controller.ServiceController;
 import org.robolectric.util.ReflectionHelpers;
 import java.io.*;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.*;
 import static org.junit.Assert.*;
@@ -90,6 +95,163 @@ public class FileManagerScreenTest {
             assertEquals("/Download/Natro-test/recent-ui-test.apk", clipboard.get(0).path);
         } finally { download.delete(); folder.delete(); }
     }
+    @Test public void receivedApkRefreshesOpenRecentsAndLaunchesWithOriginalName() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        // Each Robolectric sandbox has a different filesDir but the same provider authority.
+        Map<?, ?> strategies = ReflectionHelpers.getStaticField(FileProvider.class, "sCache");
+        synchronized (strategies) { strategies.clear(); }
+        LanFileStore external = new LanFileStore(new File(
+                app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), LanFileStore.INBOX));
+        LanFileStore fallback = new LanFileStore(new File(app.getFilesDir(), LanFileStore.INBOX));
+        LanFileStore.Item first = receive(external, "Телефон-UI.ipa", new byte[]{1}, 120_000);
+        LanFileStore.Item apk = null;
+        try (ActivityController<FileManagerActivity> controller =
+                     Robolectric.buildActivity(FileManagerActivity.class).setup().visible()) {
+            FileManagerActivity activity = controller.get();
+            ListView groups = openFilteredRecents(activity, "Телефон-UI");
+            awaitCount(groups, 1);
+            RecentFiles.Group initial = (RecentFiles.Group) groups.getItemAtPosition(0);
+            assertEquals(RecentFiles.Category.PHONE, initial.category);
+            assertEquals(first.name, initial.preview.get(0).file.name);
+
+            // No manual refresh, new query or reopening. Allow the 500 ms activity poll
+            // and the dialog's 200 ms coalescing interval to elapse on the paused looper.
+            apk = receive(fallback, "Телефон-UI.apk", new byte[]{2, 3}, 1_000);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+            awaitCount(groups, 2);
+            ListView members = openFirstPhoneGroup(groups);
+            RecentFiles.Entry entry = (RecentFiles.Entry) members.getItemAtPosition(0);
+            assertTrue(entry.incoming);
+            assertEquals(apk.name, entry.file.name);
+            assertEquals(apk.file.getParentFile(), entry.root);
+            members.performItemClick(null, 0, 0);
+            long end = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            Intent opened = null;
+            while (opened == null && System.nanoTime() < end) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                opened = Shadows.shadowOf(activity).getNextStartedActivity();
+                if (opened == null) Thread.sleep(10);
+            }
+            assertNotNull("Opening a received APK must launch a viewer", opened);
+            assertEquals(Intent.ACTION_VIEW, opened.getAction());
+            assertEquals("application/vnd.android.package-archive", opened.getType());
+            assertEquals("content", opened.getData().getScheme());
+            assertEquals(app.getPackageName() + ".fileprovider", opened.getData().getAuthority());
+            assertEquals(apk.file.getName(), opened.getData().getLastPathSegment());
+            assertEquals(apk.name, opened.getData().getQueryParameter("displayName"));
+            assertEquals(apk.name, opened.getClipData().getDescription().getLabel().toString());
+            assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, opened.getFlags()
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+        } finally {
+            synchronized (strategies) { strategies.clear(); }
+            first.file.delete();
+            if (apk != null) apk.file.delete();
+        }
+    }
+
+    @Test public void recentPhoneApkLocatesExactDuplicateAndPastesWithoutTransferId() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        LanFileStore store = new LanFileStore(new File(
+                app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), LanFileStore.INBOX));
+        String name = "Сборка с iPhone.apk";
+        byte[] bytes = {3, 9, 8};
+        LanFileStore.Item old = receive(store, name, new byte[]{3, 9, 7}, Duration.ofDays(40).toMillis());
+        LanFileStore.Item latest = receive(store, name, bytes, 1_000);
+        File folder = new File(Environment.getExternalStorageDirectory(), "Phone-copy-ui");
+        assertTrue(folder.isDirectory() || folder.mkdirs());
+        File destination = new File(folder, name);
+        try (ActivityController<FileManagerActivity> controller =
+                     Robolectric.buildActivity(FileManagerActivity.class).setup().visible()) {
+            FileManagerActivity activity = controller.get();
+            ListView groups = openFilteredRecents(activity, name);
+            awaitCount(groups, 1);
+            ListView members = openFirstPhoneGroup(groups);
+            members.getOnItemLongClickListener().onItemLongClick(members, null, 0, 0);
+            AlertDialog menu = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            menu.getListView().performItemClick(null, 1, 1); // Открыть папку файла
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Object[] panes = ReflectionHelpers.getField(activity, "panes");
+            FileLocation location = ReflectionHelpers.getField(panes[0], "location");
+            assertEquals("incoming", location.kind);
+            ListView inbox = ReflectionHelpers.getField(panes[0], "list");
+            awaitCount(inbox, 2); // The inbox also shows the copy outside the 31-day window.
+            FileEntry newer = (FileEntry) inbox.getItemAtPosition(0);
+            FileEntry older = (FileEntry) inbox.getItemAtPosition(1);
+            assertEquals(name, newer.name);
+            assertEquals(name, older.name);
+            assertNotEquals(newer.path, older.path);
+            click(activity, "Копировать");
+            List<FileEntry> clipboard = ReflectionHelpers.getField(activity, "clipboard");
+            assertEquals(1, clipboard.size());
+            assertEquals(newer.path, clipboard.get(0).path);
+            assertEquals(latest.file, FileLocation.phoneFiles(app).resolve(clipboard.get(0).path));
+
+            EditText filter = ReflectionHelpers.getField(panes[1], "filter");
+            filter.setText(folder.getName());
+            ListView right = ReflectionHelpers.getField(panes[1], "list");
+            awaitCount(right, 1);
+            right.performItemClick(null, 0, 0);
+            click(activity, "Вставить");
+            AlertDialog confirmation = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            // Robolectric records startForegroundService without dispatching its lifecycle.
+            assertTrue(FileTaskService.busy);
+            ServiceController<FileTaskService> service = Robolectric.buildService(FileTaskService.class).create();
+            try {
+                service.get().onStartCommand(new Intent(app, FileTaskService.class), 0, 1);
+                long end = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+                while (FileTaskService.busy && System.nanoTime() < end) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                assertFalse(FileTaskService.status, FileTaskService.busy);
+                assertTrue(FileTaskService.status, destination.isFile());
+                assertArrayEquals(bytes, Files.readAllBytes(destination.toPath()));
+                assertArrayEquals(new String[]{name}, folder.list());
+                assertArrayEquals(bytes, Files.readAllBytes(latest.file.toPath()));
+                assertArrayEquals(new byte[]{3, 9, 7}, Files.readAllBytes(old.file.toPath()));
+            } finally { service.destroy(); }
+        } finally {
+            destination.delete();
+            folder.delete();
+            latest.file.delete();
+            old.file.delete();
+        }
+    }
+
+    private static LanFileStore.Item receive(LanFileStore store, String name, byte[] bytes, long ageMs)
+            throws Exception {
+        LanFileStore.Item item = store.receive(name, bytes.length, new ByteArrayInputStream(bytes));
+        assertTrue(item.file.setLastModified(System.currentTimeMillis() - ageMs));
+        return item;
+    }
+
+    private static ListView openFilteredRecents(FileManagerActivity activity, String query) {
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        click(activity, "Недавние");
+        AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        View view = dialog.getWindow().getDecorView();
+        findType(view, EditText.class).setText(query);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));
+        return findType(view, ListView.class);
+    }
+
+    private static ListView openFirstPhoneGroup(ListView groups) throws InterruptedException {
+        RecentFiles.Group group = (RecentFiles.Group) groups.getItemAtPosition(0);
+        assertEquals(RecentFiles.Category.PHONE, group.category);
+        assertEquals(1, group.count);
+        groups.performItemClick(null, 0, 0);
+        AlertDialog detail = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        ListView members = findType(detail.getWindow().getDecorView(), ListView.class);
+        awaitCount(members, 1);
+        return members;
+    }
+
     @Test public void recentCardsExpandAndRememberDocumentTypes() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE,

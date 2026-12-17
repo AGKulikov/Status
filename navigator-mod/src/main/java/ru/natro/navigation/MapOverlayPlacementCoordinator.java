@@ -480,11 +480,11 @@ final class MapOverlayPlacementCoordinator {
         }
 
         // The first free standard leg can be on the opposite side of the road.
-        // On the HUD also try the factory's other lengths before accepting that jump.
+        // Also try the factory's other lengths before accepting that jump.
         // The common keep() path never enters this search. Stop at the first length
         // that wins on the original leg, without waiting for a future frame.
         private boolean changingLeg() {
-            return hud && previous != null && best != null && !previous.legName.equals(best.legName);
+            return previous != null && best != null && !previous.legName.equals(best.legName);
         }
 
         boolean needsAlternative() {
@@ -501,11 +501,11 @@ final class MapOverlayPlacementCoordinator {
             return 0;
         }
 
-        private double hudMovementCost(Footprint f, RectF b) {
+        private double movementCost(Footprint f, RectF b) {
             // A sign above its tip has room to follow the tip towards the cursor
             // on a shallow display. Only prefer this initial direction when
             // we can also assess how much of the road it would cover.
-            double cost = !routeActive || routePoints.size() < 2 || "BOTTOM_CENTER".equals(f.legName) ? 0d
+            double cost = !hud || !routeActive || routePoints.size() < 2 || "BOTTOM_CENTER".equals(f.legName) ? 0d
                     : (f.legName.startsWith("BOTTOM_") ? 2d : 3d) * SLOT_CHANGE_PENALTY;
             if (previous == null) return cost;
             // Reproject the old footprint at THIS tip. Do not penalize camera motion.
@@ -585,7 +585,13 @@ final class MapOverlayPlacementCoordinator {
             if (f.variant < 10) return b;
             // Include the arm in the hint during the 400 ms wait, before
             // there is a real reservation for a pending or displayed icon.
-            return new RectF(Math.min(b.left, screen[0]), b.top, Math.max(b.right, screen[0]), b.bottom);
+            RectF stem = leaderGuard(b, screen[0], screen[1]);
+            return new RectF(Math.min(b.left, stem.left), Math.min(b.top, stem.top),
+                    Math.max(b.right, stem.right), Math.max(b.bottom, stem.bottom));
+        }
+
+        boolean needsRaisedCorner() {
+            return best == null && occupied > 0;
         }
 
         private boolean additionalSlot(Footprint f) {
@@ -595,7 +601,7 @@ final class MapOverlayPlacementCoordinator {
         void consider(List<Footprint> footprints) {
             if (screen == null) return;
             for (Footprint f : footprints) {
-                if (!f.isUsable() || (f.variant >= 10 && !lateral(f.legName))
+                if (!f.isUsable() || (f.variant >= 10 && f.nativeCorner == null && !lateral(f.legName))
                         || (f.variant != 0 && !f.legName.endsWith("_CENTER")
                         && (f.variant < 4 || f.variant == 7))) continue;
                 // A margin alone is not a reason to exchange sides. Keep the existing
@@ -629,7 +635,7 @@ final class MapOverlayPlacementCoordinator {
                 if (additionalSlot(f) && covered > 0) continue;
                 double cost = covered + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
                         + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
-                if (hud) cost += hudMovementCost(f, b);
+                if (hud || previous != null) cost += movementCost(f, b);
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
                         requestCost = cost;
@@ -677,6 +683,12 @@ final class MapOverlayPlacementCoordinator {
     // The two longer lengths must also clear the path between body and tip.
     // Never permit an arbitrarily long arm on a scaled or cropped map.
     private static RectF leaderGuard(RectF body, float x, float y) {
+        if (body.bottom < y) {
+            // Include the full join at the lower corner as well as the tip.
+            float join = x < body.left ? body.left + 2 * ITEM_MARGIN_PX : body.right - 2 * ITEM_MARGIN_PX;
+            return new RectF(Math.min(join, x) - ITEM_MARGIN_PX, body.bottom,
+                    Math.max(join, x) + ITEM_MARGIN_PX, y + ITEM_MARGIN_PX);
+        }
         return new RectF(Math.min(body.right, x), y - ITEM_MARGIN_PX,
                 Math.max(body.left, x), y + ITEM_MARGIN_PX);
     }
@@ -1422,6 +1434,9 @@ final class MapOverlayPlacementCoordinator {
         final float anchorY;
         final RectF collisionBody;
         final int variant;
+        final Footprint nativeCorner;
+        final int bodyOffset, split;
+        final float shear, stretch;
 
         Footprint(String legName, int width, int height, float anchorX, float anchorY) {
             this(legName, width, height, anchorX, anchorY, null);
@@ -1441,6 +1456,44 @@ final class MapOverlayPlacementCoordinator {
             this.anchorY = anchorY;
             this.collisionBody = collisionBody == null ? null : new RectF(collisionBody);
             this.variant = variant;
+            nativeCorner = null;
+            bodyOffset = split = 0;
+            shear = 0;
+            stretch = 1;
+        }
+
+        // The factory ties the two corner gaps together. Only if all its positions
+        // fail, extend the part below the measured body. This same transform drives
+        // the bitmap, the exact geographic tip and the collision rectangles.
+        Footprint raisedCorner(int variant, int viewportHeight) {
+            if (this.variant != 0 || collisionBody == null
+                    || !("BOTTOM_LEFT".equals(legName) || "BOTTOM_RIGHT".equals(legName))) return null;
+            int cut = (int) Math.ceil(collisionBody.bottom);
+            float span = anchorY * height - cut;
+            int gap = variant < 14 ? Math.min(32, viewportHeight / 6) : Math.min(24, viewportHeight / 8);
+            float length = gap + collisionBody.bottom - cut;
+            if (span < 8 || length <= span || length > 2.75f * span || height - cut > span + 8) return null;
+            float shift = (variant & 1) == 0 ? 0f : Math.min(6f, span * .4f);
+            if ("BOTTOM_RIGHT".equals(legName)) shift = -shift;
+            return new Footprint(this, variant, cut, shift / span, length / span);
+        }
+
+        private Footprint(Footprint source, int variant, int cut, float shear, float stretch) {
+            this.nativeCorner = source;
+            this.variant = variant;
+            this.legName = source.legName;
+            this.split = cut;
+            this.shear = shear;
+            this.stretch = stretch;
+            int padding = (int) Math.ceil(Math.abs(shear) * (source.height - cut));
+            bodyOffset = shear < 0 ? padding : 0;
+            width = source.width + padding;
+            height = cut + (int) Math.ceil(stretch * (source.height - cut));
+            float span = source.anchorY * source.height - cut;
+            anchorX = (bodyOffset + source.anchorX * source.width + shear * span) / width;
+            anchorY = (cut + stretch * span) / height;
+            RectF b = source.collisionBody;
+            collisionBody = new RectF(b.left + bodyOffset, b.top, b.right + bodyOffset, b.bottom);
         }
 
         RectF collisionBounds(RectF textureBounds) {

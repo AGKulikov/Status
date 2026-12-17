@@ -51,8 +51,8 @@ public class SettingsHudInteractionTest {
     }
     @Test public void hudSignPresetChangesOnlyTwoSlidersInTheEditableDraft() throws Exception {
         NavigationIntegrationConfig saved = new NavigationIntegrationConfig();
-        saved.hudMap.laneGuidanceScalePercent = 100;
-        saved.hudMap.trafficLightScalePercent = 100;
+        saved.hudMap.laneGuidanceScalePercent = 90;
+        saved.hudMap.trafficLightScalePercent = 75;
         saved.hudMap.routeTrafficLightScalePercent = 115;
         saved.hudMap.cameraScalePercent = 85;
         saved.clusterMap.laneGuidanceScalePercent = 125;
@@ -77,7 +77,7 @@ public class SettingsHudInteractionTest {
             idle();
             find(decor, "Положение").performClick();
             measure(decor);
-            Button preset = find(decor, "Поворот и полосы 90 % · живые светофоры 75 %");
+            Button preset = find(decor, "Поворот и полосы 95 % · живые светофоры 60 %");
             assertNotNull(preset);
             assertTrue(preset.isShown());
             preset.performClick();
@@ -87,8 +87,8 @@ public class SettingsHudInteractionTest {
             assertFalse(dialog.isShowing());
             NavigationIntegrationConfig edited = NavigationIntegrationConfig.fromJson(
                     new dezz.status.widget.Preferences(activity).navigationIntegrationConfigJson.get());
-            assertEquals(90, edited.hudMap.laneGuidanceScalePercent);
-            assertEquals(75, edited.hudMap.trafficLightScalePercent);
+            assertEquals(95, edited.hudMap.laneGuidanceScalePercent);
+            assertEquals(60, edited.hudMap.trafficLightScalePercent);
             assertEquals(115, edited.hudMap.routeTrafficLightScalePercent);
             assertEquals(85, edited.hudMap.cameraScalePercent);
             assertEquals(125, edited.clusterMap.laneGuidanceScalePercent);

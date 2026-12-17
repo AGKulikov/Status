@@ -22,6 +22,10 @@ final class RouteTurnProgress {
     // samples. Require a net half metre from the last accepted mark, not a label change.
     private static final double TURN_STEP_METERS = 0.5d;
     private static final double NEAR_METERS = 30d;
+    // Two short status transitions at a turn in 3.9.7 lasted 613 and 320 ms.
+    // Use a shorter absolute budget and tighter live evidence near a crossing.
+    private static final long JUNCTION_GAP_MS = 750L;
+    private static final double JUNCTION_SEPARATION_METERS = 6d;
     private static final double PROGRESS_NOISE_METERS = 5d;
     // 3.9.1 recorded a 28 m rewind, followed by 1.46 s of the previous U-turn.
     // A slow reversal must still take effect, even at that same intersection.
@@ -34,8 +38,9 @@ final class RouteTurnProgress {
     private String action, retiredAction, pendingAction, diagnostic = "";
     private int leastRemaining, previousRemaining;
     private long jumpedAt, gapAt, progressAt;
-    private double lastMeters, targetOffset, gapOffset, progressMark;
+    private double lastMeters, lastRemainingMeters, targetOffset, gapOffset, progressMark;
     private boolean correcting, matched, advancedOnTarget;
+    private boolean strictGap;
     private double gapTurnMark;
     private long turnProgressAt;
     private boolean turnProgressUsed;
@@ -49,7 +54,7 @@ final class RouteTurnProgress {
         turnProgressAt = -1;
         turnProgressUsed = false;
         action = retiredAction = pendingAction = diagnostic = "";
-        correcting = matched = advancedOnTarget = false;
+        correcting = matched = advancedOnTarget = strictGap = false;
     }
 
     GuidanceTurn select(long routeEpoch, long now, boolean onRoute, int remaining,
@@ -81,6 +86,7 @@ final class RouteTurnProgress {
             }
             epoch = routeEpoch;
             boolean continuous = sampledAt >= 0 && now - sampledAt <= MAX_SAMPLE_GAP_MS;
+            boolean wasAdvancing = advancedOnTarget;
             if (!continuous || active != key || !action.equals(type) || !matched
                     || (onRoute && remainingMeters > progressMark + PROGRESS_NOISE_METERS)) {
                 progressAt = now;
@@ -97,10 +103,16 @@ final class RouteTurnProgress {
                 // Only the fixed row can use a fresh explicit match in a brief status gap.
                 // Neither a retained cursor nor a nearest annotation is evidence by itself.
                 String rejection = gapRejection(status, now, continuous, remainingMeters, separation,
-                        raw, key, type);
+                        raw, key, type, cursor, annotations, projection, wasAdvancing);
                 if (rejection != null) {
                     boolean report = active >= 0 && "NOT_ON_ROUTE".equals(status);
-                    String evidence = report ? gapEvidence(now, separation) : "";
+                    String evidence = report ? gapEvidence(now, separation)
+                            + ", previous_segment=" + (active >> 20) + ", raw_segment=" + (key >> 20)
+                            + ", same_target=" + (active == key && action.equals(type))
+                            + ", previous_m=" + Math.round(lastMeters) + ", raw_m=" + Math.round(raw.meters)
+                            + ", next_m=" + raw.nextMeters + ", other_m=" + raw.otherMeters
+                            + ", continuous=" + continuous + ", correcting=" + correcting
+                            + ", pending=" + (pending >= 0) + ", previous_matched=" + matched : "";
                     reset();
                     if (report) diagnostic = "maneuver-progress decision=status_gap_rejected, reason="
                             + rejection + ", source=" + raw.reason + ", epoch=" + epoch + evidence;
@@ -110,7 +122,8 @@ final class RouteTurnProgress {
                     gapAt = now;
                     gapOffset = previousRemaining - lastMeters;
                     gapTurnMark = Math.min(lastMeters, raw.meters);
-                    note("status_gap_matched", raw, key, remaining, raw.meters);
+                    note(correcting ? "status_gap_reconfirmed" : strictGap ? "status_gap_junction"
+                            : "status_gap_matched", raw, key, remaining, raw.meters);
                     diagnostic += gapEvidence(now, separation);
                 }
                 retired = jumpedAt = -1;
@@ -121,12 +134,14 @@ final class RouteTurnProgress {
                     diagnostic += ", gap_ms=" + (now - gapAt);
                 }
                 gapAt = -1;
+                strictGap = false;
                 turnProgressAt = -1;
                 turnProgressUsed = false;
             }
             if (!continuous) pending = -1;
             int step = remaining - previousRemaining;
             previousRemaining = remaining;
+            lastRemainingMeters = remainingMeters;
             boolean wasMatched = matched;
             matched = "matched".equals(raw.reason);
             sampledAt = now;
@@ -142,7 +157,7 @@ final class RouteTurnProgress {
             if (active == key && action.equals(type)) {
                 if (pending >= 0) note("advance_cancelled", raw, key, remaining, raw.meters);
                 pending = -1;
-                if (correcting) note("confirmed", raw, key, remaining, raw.meters);
+                if (correcting && onRoute) note("confirmed", raw, key, remaining, raw.meters);
                 correcting = false;
                 lastMeters = raw.meters;
                 leastRemaining = Math.min(remaining, leastRemaining);
@@ -227,12 +242,35 @@ final class RouteTurnProgress {
     }
 
     private String gapRejection(String status, long now, boolean continuous, double remainingMeters,
-                                double separation, GuidanceTurn raw, long key, String type) {
-        if (!"NOT_ON_ROUTE".equals(status) || !continuous || !matched || correcting
+                                double separation, GuidanceTurn raw, long key, String type,
+                                Object cursor, List<?> annotations, RouteCardDetails.Projection projection,
+                                boolean wasAdvancing) throws Exception {
+        if (!"NOT_ON_ROUTE".equals(status) || !continuous || !matched
                 || pending >= 0 || !action.equals(type) || active != key
                 || !"matched".equals(raw.reason)) return "unconfirmed";
-        if (raw.meters <= NEAR_METERS || (raw.nextMeters >= 0 && raw.nextMeters < raw.meters)
+        if ((raw.nextMeters >= 0 && raw.nextMeters < raw.meters)
                 || (raw.otherMeters >= 0 && raw.otherMeters < raw.meters)) return "junction";
+        strictGap |= correcting || Math.min(lastMeters, raw.meters) <= NEAR_METERS;
+        if (strictGap) {
+            // A corrected selection (e.g. #414 -> #417) must come back from NaviKit itself
+            // with both distances advancing. Otherwise require motion before the status gap.
+            boolean bothAdvanced = lastRemainingMeters - remainingMeters >= PROGRESS_STEP_METERS
+                    && lastMeters - raw.meters >= PROGRESS_STEP_METERS;
+            if (!(correcting ? bothAdvanced : wasAdvancing)) return "junction_motion";
+            if (!(separation >= 0 && separation <= JUNCTION_SEPARATION_METERS)) return "junction_position";
+            if (raw.meters < TURN_STEP_METERS || raw.meters > lastMeters + PROGRESS_STEP_METERS
+                    || remainingMeters > lastRemainingMeters + PROGRESS_STEP_METERS) return "junction_progress";
+            if (hasCloseRival(raw)) return "junction_rival";
+            if (gapAt >= 0 && now - gapAt >= JUNCTION_GAP_MS) return "junction_timeout";
+            long here = projection.key(cursor);
+            if (here < 0 || here >= key) return "crossing";
+            // Re-measure the exact annotation. This is independent corroboration only:
+            // the displayed turn and distance must still be the current explicit SDK choice.
+            GuidanceTurn directed = GuidanceTurn.fallback(cursor, annotations, raw.manoeuvre);
+            if (directed.manoeuvre != raw.manoeuvre || directed.meters < TURN_STEP_METERS
+                    || Math.abs(directed.meters - raw.meters) > 1d
+                    || hasCloseRival(directed)) return "direction";
+        }
         if (!(separation >= 0 && separation <= MAX_LIVE_SEPARATION_METERS)) return "position";
         if (gapAt >= 0 && now - gapAt >= PrimaryTurnSample.FRESH_MS) return "timeout";
         int remaining = (int) Math.round(remainingMeters);
@@ -265,6 +303,11 @@ final class RouteTurnProgress {
             }
         }
         return null;
+    }
+
+    private static boolean hasCloseRival(GuidanceTurn turn) {
+        return (turn.nextMeters >= 0 && turn.nextMeters <= turn.meters + PROGRESS_NOISE_METERS)
+                || (turn.otherMeters >= 0 && turn.otherMeters <= turn.meters + PROGRESS_NOISE_METERS);
     }
 
     private String gapEvidence(long now, double separation) {

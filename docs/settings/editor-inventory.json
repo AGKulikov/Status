@@ -1262,7 +1262,7 @@
         "По маршруту",
         "По направлению движения",
         "По центру",
-        "Поворот и полосы 90 % · живые светофоры 75 %",
+        "Поворот и полосы 95 % · живые светофоры 60 %",
         "Подложка HUD",
         "Подложка всегда рисуется ниже всех HUD-виджетов.",
         "Подписи",
@@ -1507,7 +1507,7 @@
       ],
       "numeric_controls": 1,
       "path": "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java",
-      "sha256": "92970fd26ee99d82d1238b3020cf677c534a8df31e7685a697f5cc67d7e43b69"
+      "sha256": "9c37a918bc15aff83979ec6f4444b3f3b0b085cbffae33c61fc66221f5143b75"
     },
     {
       "class": "dezz.status.widget.InformationPanelSettingsActivity",
@@ -3524,37 +3524,37 @@
         },
         {
           "dialogs": 2,
-          "line": 1669,
+          "line": 1673,
           "method": "chooseSprutAccessory",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1709,
+          "line": 1713,
           "method": "chooseSprutService",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1734,
+          "line": 1738,
           "method": "chooseSprutCharacteristic",
           "numeric_controls": 0
         },
         {
           "dialogs": 3,
-          "line": 1838,
+          "line": 1842,
           "method": "testAncsConnection",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1943,
+          "line": 1947,
           "method": "showEnrollmentSasDialog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1997,
+          "line": 2001,
           "method": "confirmForgetLeEnrollment",
           "numeric_controls": 0
         }
@@ -3580,9 +3580,11 @@
         "A protected recovery transaction is pending. Natro will authenticate it before applying or discarding it.",
         "ANCS authorization source",
         "ANCS is not exposed by this iPhone connection",
+        "ANCS is visible, but the Natro Helper service is missing. Retrying automatically.",
         "ANCS state switch",
         "ANCS transport v2 uses fixed service UUIDs and stable installation identity; no BLE local name is advertised",
         "ANCS transport v2 использует фиксированные UUID сервисов и identity установки; отдельное BLE-имя не рекламируется",
+        "ANCS виден, но сервис Natro Helper пока недоступен. Повторим проверку автоматически.",
         "ANCS недоступен в этом подключении iPhone",
         "API штатного Bluetooth недоступен; после ограниченных повторов проверяется прямой GATT",
         "Accessory",
@@ -3730,6 +3732,7 @@
         "Turn on a separate switch only after ANCS subscriptions are confirmed, and turn it off immediately when they are lost",
         "Two exact-percentage warnings; each uses the same status-row, popup and lock switches as ordinary iPhone notifications",
         "Verifying the new binding before saving…",
+        "Waiting for Natro Helper verification. Notifications will resume after verification.",
         "authorized by iPhone, receiving data",
         "charging",
         "charging state has not been published yet; it will appear after an explicit BAS/HFP flag or a percentage change",
@@ -3816,6 +3819,7 @@
         "Добавьте элемент «Статусы iPhone» в редакторе статусной строки, а здесь выберите, какие актуальные значения в нём показывать.",
         "Доступные данные",
         "Есть незавершённая защищённая транзакция. Natro сначала аутентифицирует её и только затем применит либо удалит.",
+        "Ждём подтверждения от Natro Helper. После проверки подключим уведомления.",
         "Журнал подключения Natro во вложении",
         "Журнал подключения к телефону",
         "Журнал подключения очищен",
@@ -3968,7 +3972,7 @@
       ],
       "numeric_controls": 0,
       "path": "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java",
-      "sha256": "79620e4aea352a2006c188195dc985daa5d0b687423c9cde8381a1309d91028e"
+      "sha256": "2ecc9f388f87c76861cdb4b1d0e77dc8b07b9d176003eda34b4d7017dcbed5b7"
     },
     {
       "class": "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",

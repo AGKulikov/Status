@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b8e1d2d1e98ec49fc30d1d7aad3f8a9226a3eab597fae044d90695a4360ad53b",
+  "ledger_sha256": "c5dc32e21e22bec3ece9fe00beeb71f158b2ce46e63a2bae5acf4819c30970d1",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1796,6 +1796,10 @@
     "NATRO-031": {
       "line": 6505,
       "module": "modules/NATRO.md"
+    },
+    "FILES-005": {
+      "line": 9315,
+      "module": "modules/FILES.md"
     }
   },
   "sections": [
@@ -6183,12 +6187,52 @@
     {
       "key": "S432",
       "start": 9293,
-      "end": 9295,
+      "end": 9296,
       "level": 3,
       "title": "17.12.2026 · Итоги 3.9.7",
       "parents": [
         "S000",
         "S418"
+      ]
+    },
+    {
+      "key": "S433",
+      "start": 9297,
+      "end": 9300,
+      "level": 2,
+      "title": "17.12.2026 · Проверка после перехода с 3.9.5 на 3.9.7",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S434",
+      "start": 9301,
+      "end": 9304,
+      "level": 2,
+      "title": "17.12.2026 · Сравнение размеров HUD 95/60 и 90/75",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S435",
+      "start": 9305,
+      "end": 9308,
+      "level": 2,
+      "title": "17.12.2026 · Входящие файлы и «Недавние» в 3.9.7",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S436",
+      "start": 9309,
+      "end": 9317,
+      "level": 2,
+      "title": "17.12.2026 · Доработки по выезду 3.9.7 и входящим файлам",
+      "parents": [
+        "S000"
       ]
     }
   ]
