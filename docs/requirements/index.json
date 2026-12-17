@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "920f5db74c0446e2e649cf39d641f4f84ae885f11f19e7ab3cddb560f6af902f",
+  "ledger_sha256": "fe6d2ea9e33c22d437cd8890c968ad5578aacc4fa975bffd3647c6356c941710",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6122,9 +6122,19 @@
     {
       "key": "S427",
       "start": 9272,
-      "end": 9274,
+      "end": 9275,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, пустой список после запроса профиля",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S428",
+      "start": 9276,
+      "end": 9278,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, большой журнал SideStore",
       "parents": [
         "S000"
       ]

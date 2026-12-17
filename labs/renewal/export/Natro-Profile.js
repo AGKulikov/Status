@@ -219,13 +219,17 @@ async function run() {
   const log = fm.readString(path);
   if (!log || log.length > 16 * LIMIT)
     return dialog("Не удалось прочитать журнал", "Проверь выбранный файл на iPhone.");
+  return await inspectProfiles(log);
+}
+
+async function inspectProfiles(log) {
   let row;
   try { row = select(log); }
   catch (_) {
     return dialog("Экспорт остановлен", "Данные неполные, неоднозначные или формат отличается. Не отправляй журнал. Ничего не сохранено.");
   }
   if (!row) return dialog("Профиль не найден",
-    "В этом журнале нет доступного профиля Natro Test. Проверь время файла. Не отправляй журнал.");
+    "В журнале нет подходящего профиля Natro Test. Проверь время файла. Не отправляй журнал.");
   const now = Date.now();
   const dates = "Создан " + moscow(row.created) + ".\nДействует до " + moscow(row.expires) + ".";
   if (row.expires <= Math.max(BASELINE,now) || row.created > now + 300000)

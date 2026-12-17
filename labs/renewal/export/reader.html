@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Natro Profile XL</title>
+<style>
+:root { color-scheme:dark; font:17px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  background:#091424;color:#f4f7ff;--mint:#8ae3d6;--muted:#b8c9e0 }
+* {box-sizing:border-box}
+body {margin:0 auto;padding:clamp(20px,6vw,40px);max-width:600px}
+header {display:flex;align-items:center;justify-content:space-between;color:var(--mint);
+  font-size:.78rem;font-weight:700;letter-spacing:.08em;padding-top:8px}
+header span {color:var(--muted);letter-spacing:0;font-weight:500}
+h1 {font-size:clamp(1.6rem,7.6vw,2.15rem);line-height:1.15;letter-spacing:-.03em;margin:28px 0 12px}
+p {margin:0;color:var(--muted);overflow-wrap:anywhere}
+section {margin:24px 0;padding:20px;border-radius:22px;background:#172941}
+h2 {font-size:1.16rem;line-height:1.25;margin:0 0 10px}
+#hint {font-size:.95rem}
+label {position:relative;display:flex;align-items:center;justify-content:center;background:var(--mint);
+  color:#09223a;font-weight:700;border-radius:16px;min-height:56px;text-align:center;padding:10px}
+label:focus-within {outline:3px solid white;outline-offset:4px}
+input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+body[data-state=busy] label {opacity:.6}
+body[data-state=done] label {display:none}
+body[data-state=done] h2 {color:var(--mint)}
+body[data-state=error] h2 {color:#ffc7aa}
+#meter {margin-top:20px}
+.track {height:8px;background:#314762;border-radius:10px;overflow:hidden}
+#bar {height:100%;width:0;background:var(--mint)}
+#metric {margin-top:8px;font-variant-numeric:tabular-nums;color:var(--mint);font-size:.86rem}
+footer {margin-top:18px;font-size:.85rem;color:#9eb6ce}
+</style>
+</head>
+<body data-state="idle">
+<header>NATRO / TEST <span>Profile XL</span></header>
+<h1>Журнал SideStore</h1>
+<p>Отключи SideSign Verbose Logging и закрой SideStore. Уже созданный журнал можно проверить без интернета.</p>
+<section aria-live="polite">
+<h2 id="title">Выбери файл console…log</h2>
+<p id="hint">На iPhone → SideStore → ConsoleLogs. Начни с последнего журнала.</p>
+<div id="meter" hidden><div class="track"><div id="bar"></div></div><div id="metric"></div></div>
+</section>
+<label><input type="file" aria-label="Выбрать журнал"><span id="button">Выбрать журнал</span></label>
+<footer>До 2 ГБ. Чтение по частям на iPhone. Журнал не отправляется. Подтверждение сохранения профиля появится отдельно.</footer>
+<script>
+"use strict";
+(() => {
+  const BLOCK = 512 * 1024;
+  const MAX = 4 * Math.ceil(1024 * 1024 / 3);
+  const KEY = '"encodedProfile"';
+  const $ = id => document.getElementById(id);
+  const fileInput = document.querySelector("input");
+  let ready = null;
+  window.takeProfiles = () => {
+    if (document.body.dataset.state !== "done" || !ready) return "";
+    const json = JSON.stringify(ready);
+    ready = null;
+    return json;
+  };
+  const messages = {
+    type: ["Нужен журнал SideStore", "Выбери файл console…log из папки ConsoleLogs."],
+    size: ["Проверь размер файла", "Подходит непустой журнал размером до 2 ГБ."],
+    read: ["Чтение прервано", "Закрой SideStore, затем выбери тот же файл из папки «На iPhone»."],
+    missing: ["В журнале нет поля профиля", "Выбери другой уже созданный журнал. Если результат повторится, сообщи только об этом."],
+    broken: ["Неполная запись профиля", "Часть данных повреждена или имеет другой формат. Сохранение остановлено."],
+    limit: ["Слишком много данных профилей", "Сохранение остановлено. Выбери другой журнал меньшего размера."]
+  };
+  function status(state, title, hint) {
+    $("title").textContent = title;
+    $("hint").textContent = hint;
+    document.body.dataset.state = state;
+  }
+
+  // No line buffers. The only retained input between reads is a key prefix
+  // or a bounded fragment of the current candidate. All syntax is ASCII.
+  function collector() {
+    const unique = new Set();
+    let phase = "key", suffix = "", parts = [], length = 0, total = 0, gap = 0;
+    function feed(block) {
+      const s = suffix + block;
+      suffix = "";
+      let i = 0;
+      while (i < s.length) {
+        if (phase === "key") {
+          const k = s.indexOf(KEY, i);
+          if (k < 0) {
+            // Store only a literal prefix of KEY, never a view into an old block.
+            for (let n = Math.min(KEY.length-1, s.length-i); n > 0; n--) {
+              if (s.endsWith(KEY.slice(0,n))) { suffix = KEY.slice(0,n); break; }
+            }
+            return;
+          }
+          i = k + KEY.length;
+          phase = "colon";
+          gap = 0;
+        } else if (phase === "colon" || phase === "quote") {
+          const c = s[i++];
+          if (" \r\n\t".includes(c)) {
+            if (++gap > 256) throw "broken";
+          } else if (phase === "colon" && c === ":") phase = "quote";
+          else if (phase === "quote" && c === '"') phase = "value";
+          else throw "broken";
+        } else {
+          const q = s.indexOf('"', i), end = q < 0 ? s.length : q;
+          length += end - i;
+          if (length > MAX) throw "limit";
+          parts.push(s.slice(i,end));
+          if (q < 0) return;
+          const encoded = parts.join("");
+          if (!length || length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw "broken";
+          if (!unique.has(encoded)) {
+            total += length;
+            if (unique.size >= 48 || total > 6 * 1024 * 1024) throw "limit";
+            // Detach even a tiny matching substring from its input block.
+            let detached;
+            try { detached = btoa(atob(encoded)); } catch (_) { throw "broken"; }
+            if (encoded !== detached) throw "broken";
+            unique.add(detached);
+          }
+          parts = [];
+          length = 0;
+          phase = "key";
+          i = q+1;
+        }
+      }
+    }
+    return {feed, finish() {
+      if (phase !== "key") throw "broken";
+      if (!unique.size) throw "missing";
+      return Array.from(unique);
+    }};
+  }
+
+  async function scan(file) {
+    if (!/^console[^/]*\.log$/i.test(file.name)) throw "type";
+    const size = file.size;
+    if (!Number.isSafeInteger(size) || size <= 0 || size > 2**31) throw "size";
+    const reader = collector();
+    const decoder = new TextDecoder("windows-1252");
+    $("meter").hidden = false;
+    let last = -1;
+    for (let pos = 0; pos < size; pos += BLOCK) {
+      const end = Math.min(pos + BLOCK, size);
+      const bytes = await file.slice(pos, end).arrayBuffer();
+      if (bytes.byteLength !== end-pos) throw "read";
+      reader.feed(decoder.decode(bytes));
+      const percent = Math.floor(100 * end / size);
+      if (percent !== last) {
+        last = percent;
+        $("metric").textContent = percent + "% · " + Math.ceil(end/1048576) + " из " + Math.ceil(size/1048576) + " МБ";
+        $("bar").style.width = percent + "%";
+      }
+    }
+    return reader.finish();
+  }
+
+  fileInput.addEventListener("change", async () => {
+    if (fileInput.disabled) return;
+    const file = fileInput.files[0];
+    if (!file) return;
+    ready = null;
+    fileInput.disabled = true;
+    $("bar").style.width = "0";
+    $("metric").textContent = "";
+    $("button").textContent = "Идёт чтение…";
+    status("busy","Читаю журнал","Оставь этот экран открытым до конца проверки.");
+    try {
+      ready = await scan(file);
+      status("done", "Журнал прочитан", "Нажми «Готово» (Done) вверху окна. Скрипт проверит Natro Test и покажет срок, если найдёт подходящий профиль.");
+    } catch (e) {
+      ready = null;
+      $("meter").hidden = true;
+      fileInput.disabled = false;
+      $("button").textContent = "Выбрать другой журнал";
+      const code = typeof e === "string" && Object.hasOwn(messages, e) ? e : "read";
+      status("error", ...messages[code]);
+    } finally {
+      fileInput.value = "";
+    }
+  });
+})();
+</script>
+</body>
+</html>
