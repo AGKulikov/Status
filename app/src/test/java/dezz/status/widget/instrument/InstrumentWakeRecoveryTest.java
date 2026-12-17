@@ -26,6 +26,10 @@ public final class InstrumentWakeRecoveryTest {
         final List<Consumer<Boolean>> completions = new ArrayList<>();
         final List<String> journal = new ArrayList<>();
         boolean hold, accept = true, readyWindow = true, idleNavigation, busy;
+        long tabAt = -1, centerAt = -1;
+        @Override public void checkNavigationReturn() {
+            if (idleNavigation) wake.navigationReturned(tabAt, centerAt);
+        }
         int resumes;
         @Override public boolean launchBusy() { return busy; }
         @Override public void resumeLaunch() { resumes++; }
@@ -575,6 +579,104 @@ public final class InstrumentWakeRecoveryTest {
             s.advance(5000);
             assertEquals(1, s.count());
         }
+    }
+
+    @Test public void morningExitAfterDrawAndSevenHostRequestsDoNotAuthorizeReclaim() {
+        Stand s = new Stand();
+        s.advance(12372);
+        long command = s.wake.presentation.begin(s.time, "launch", () -> true);
+        s.advance(227);
+        s.wake.ignition(DRIVE);
+        s.advance(296);
+        s.wake.presentation.sent(command, true);
+        s.advance(39);
+        // 17 Dec, KX11: tab 5 (menu closed), no control-center observation.
+        s.wake.vendor(null, true, true);
+        s.advance(46);
+        s.wake.action(35, 12828);
+        s.advance(1603);
+        s.wake.presentation.drawn(s.wake.presentation.currentFrameTicket());
+        assertTrue(s.wake.presentation.matched());
+        s.advance(1850);
+        s.wake.action(33, 15581);
+        assertFalse(s.wake.presentation.matched());
+        for (long at : new long[]{19076, 25033, 31018, 64493, 87713, 185027, 290612}) {
+            s.advance(at - s.time);
+            s.wake.vendor(null, true, true);
+            assertFalse(s.wake.admit(true, true));
+            assertFalse(s.wake.permitsRepair());
+        }
+        assertEquals(0, s.count());
+        assertEquals(0, s.resumes);
+        assertTrue(s.journal.stream().anyMatch(e -> e.contains("callback_wait_ms=852 prior_match=true")));
+    }
+
+    @Test public void idlePairDeliveredBeforeDelayedExitUsesBothBinderReceiptsOnce() {
+        for (int signal : new int[]{33, 36, 1}) {
+            Stand s = new Stand();
+            s.wake.ignition(DRIVE);
+            s.advance(800);
+            s.idleNavigation = true;
+            s.tabAt = 650;
+            s.centerAt = 710;
+            s.wake.navigationReturned(s.tabAt, s.centerAt);
+            if (signal == 1) s.wake.mode(1, 500); else s.wake.action(signal, 500);
+            assertFalse(s.wake.admit(true, true));
+            s.advance(899);
+            assertEquals(0, s.count());
+            s.advance(1);
+            assertEquals(1, s.count());
+            s.wake.navigationReturned(s.tabAt, s.centerAt);
+            s.advance(5000);
+            assertEquals(1, s.count());
+            assertFalse(s.wake.presentation.matched());
+        }
+    }
+
+    @Test public void secondQueuedWithdrawalRequiresSignalsAfterTheLastExit() {
+        for (int later : new int[]{33, 36, 1, 2, 4}) {
+            Stand s = new Stand();
+            s.wake.ignition(DRIVE);
+            s.advance(800);
+            s.wake.action(33, 500);
+            s.idleNavigation = true;
+            s.tabAt = 650;
+            s.centerAt = 710;
+            s.wake.navigationReturned(s.tabAt, s.centerAt);
+            if (later >= 33) s.wake.action(later, 680); else s.wake.mode(later, 680);
+            s.wake.action(33, 510); // out-of-order older withdrawal cannot move the fence back
+            s.wake.action(35, 740);
+            s.advance(2000);
+            assertFalse(s.wake.permitsRepair());
+            assertFalse(s.wake.admit(true, true));
+            assertEquals(0, s.count());
+            s.wake.navigationReturned(680, 710);
+            assertFalse(s.wake.permitsRepair());
+            s.wake.navigationReturned(690, 710);
+            s.advance(1000);
+            assertEquals(1, s.count());
+        }
+    }
+
+    @Test public void replayCannotInterruptCurrentProbeOrCrossDriveBoundary() {
+        Stand s = new Stand();
+        s.wake.ignition(DRIVE);
+        s.advance(500);
+        s.wake.action(33, 500);
+        s.advance(200);
+        s.hold = true;
+        s.wake.navigationReturned(610, 640);
+        s.advance(900);
+        assertEquals(1, s.count());
+        s.wake.action(33, 500);
+        assertTrue(s.guards.get(0).getAsBoolean());
+        s.wake.ignition(OFF);
+        assertFalse(s.guards.get(0).getAsBoolean());
+        s.advance(100);
+        s.wake.ignition(DRIVE);
+        s.wake.mode(1, 680);
+        s.advance(1000);
+        assertEquals(2, s.count());
     }
 
     @Test public void delayedReturnNeverOverridesDriverOrLaterPriorityBoundary() {

@@ -23,7 +23,7 @@ final class FactoryTurnRenderer {
     private static final Class<?>[] EMPTY = new Class<?>[0];
     private final Context context;
     private final int variant;
-    private final FactoryTurnRenderer[] alternatives = new FactoryTurnRenderer[9];
+    private final FactoryTurnRenderer[] alternatives = new FactoryTurnRenderer[11];
     private final HashMap<String, Object> anchors = new HashMap<>();
     private Object factory, texture;
     private boolean combined, night;
@@ -70,8 +70,9 @@ final class FactoryTurnRenderer {
             // After 1/2/3/4 and 1.5/2.5/3.5 lengths, try the remaining tight
             // centre slot or a longer, unmodified native diagonal around a pin.
             float center = variant < 4 ? variant + 1f : variant == 7 ? .75f
-                    : variant == 8 ? .5f : variant == 9 ? 4.5f : variant - 2.5f;
-            float corner = variant >= 8 ? (variant - 4) * .5f
+                    : variant == 8 ? .5f : variant == 9 ? 4.5f
+                    : variant >= 10 ? variant - 4f : variant - 2.5f;
+            float corner = variant >= 10 ? 0f : variant >= 8 ? (variant - 4) * .5f
                     : variant >= 4 && variant <= 6 ? (variant - 3) * .5f : 0f;
             style.configureTurnFactory(candidate, center, corner);
             factory = candidate;
@@ -125,7 +126,7 @@ final class FactoryTurnRenderer {
 
     List<MapOverlayPlacementCoordinator.Footprint> prepareIntermediate(
             MapOverlayPlacementCoordinator coordinator, int index) throws Exception {
-        if (index < 4 || index > 9) return Collections.emptyList();
+        if (index < 4 || index > alternatives.length) return Collections.emptyList();
         return prepareOther(coordinator, index);
     }
 

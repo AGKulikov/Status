@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "3.9.4 raises the restore ceiling to 208021427. Current DIM requests, music preparation and Wi-Fi waiting state stay in memory. Music startup stages use existing bounded diagnostic storage. Preference keys, archive format, defaults and adapter rules are unchanged. KX11 restore remains open.",
+  "scope": "3.9.6 updates the compatible restore ceiling to 208021429. Timing of DIM recovery, music callbacks and GATT scanning uses session memory. No preference, enrollment, backup format or adapter changes. Restore on KX11 remains open.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -364,7 +364,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "b55bc65db8c331a99d346b5e81a5c58b2bc736f13246ce2688018a660869d4a9",
+      "sha256": "7dcf871604cbbec7f9f965ee1db58cd29fbda8a7939d7f9f371531e28570638c",
       "access_kinds": [
         "files"
       ]
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "4a984e0e8e4b902186e011240aaf91a508a9788e0fb258f57546d534edfa565f",
+      "sha256": "60f2f8e0b931314dfef5aacd154ee9674dd33bc674af08c1e9de51dce1a620ce",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "43bd44e9dbb427dc933300e3f0303239744ca1a72d551c484cde50d9bb285902",
+      "sha256": "4993093c3d237b9f91a164e41cff8b31410ee945761b618045fe18bfa8f8a9e3",
       "access_kinds": [
         "keystore"
       ]

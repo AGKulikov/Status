@@ -8,6 +8,8 @@
 
 Все проверки прошли без ошибок и пропусков (Android — 3113, Python — 708). [Проверки и обновление](docs/releases/3.9.5/README_RU.md) · [Рабочая ветка](https://github.com/AGKulikov/Status/tree/feature/natro-bluetooth-error-diagnostics) · [Исходники b72697c05e](https://github.com/AGKulikov/Status/tree/b72697c05e585736520bfa7ff63ae25239181c50) · [Сборка и тесты](https://github.com/AGKulikov/Status/actions/runs/49857128450) · [Публикация](https://github.com/AGKulikov/Status/actions/runs/49861006631)
 
+[Проверка в автомобиле 17 декабря](docs/diagnostics/FIELD_3_9_5_2026_12_17_RU.md). После обновления в этой поездке ANCS не восстановился, зафиксированы паузы подсказок HUD. [Подготовка 3.9.6](docs/tasks/2026-12-17-field-396.md).
+
 ## История выпуска 3.9.4
 
 [Обновления Natro и Навигатора 3.9.4](https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.4) опубликованы 16 декабря 2026 года. [Проверки пары](docs/releases/3.9.4/README_RU.md) · [Вечерняя проверка на KX11](docs/diagnostics/FIELD_3_9_4_2026_12_16_RU.md).

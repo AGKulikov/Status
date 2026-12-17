@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "c9ee2d6e5a8f258a7830fbfbbc088a9469d10a3613646f5333deaee052dd14f3",
+  "ledger_sha256": "78300078651345a6423538bfa5e184baefbc774600c087e2b95a329431109bdb",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6019,12 +6019,22 @@
     {
       "key": "S417",
       "start": 9231,
-      "end": 9233,
+      "end": 9234,
       "level": 3,
       "title": "Выпуск 3.9.5 · Результат REL-001–017, BASE и FIELD",
       "parents": [
         "S000",
         "S416"
+      ]
+    },
+    {
+      "key": "S418",
+      "start": 9235,
+      "end": 9237,
+      "level": 2,
+      "title": "17.12.2026 · Проверка 3.9.5 и условия 3.9.6",
+      "parents": [
+        "S000"
       ]
     }
   ]

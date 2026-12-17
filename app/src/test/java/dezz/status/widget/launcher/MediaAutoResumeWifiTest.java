@@ -58,6 +58,29 @@ public class MediaAutoResumeWifiTest {
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         shadow.getNetworkCallbacks().iterator().next().onAvailable(wifi);assertEquals(1,starts);
     }
+    @Test public void linkChangeRechecksConnectionWithoutSpendingTheFallbackPeriod(){
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,false);
+        MediaAutoResumeWifi.await(context,()->starts++);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
+        cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+        assertEquals(0,starts);
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+        assertEquals(1,starts);
+        cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
+        cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+        assertEquals(1,starts);
+        MediaAutoResumeWifi.stop();
+        shadow.clearAllNetworks();
+        MediaAutoResumeWifi.await(context,()->starts+=10);
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+        assertEquals(1,starts);
+        shadow.getNetworkCallbacks().iterator().next().onLinkPropertiesChanged(wifi,new LinkProperties());
+        assertEquals(11,starts);
+    }
     @Test public void callbackBurstIsOneShotAndTransientLossCanRearm(){
         MediaAutoResumeWifi.await(context,()->starts++);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();

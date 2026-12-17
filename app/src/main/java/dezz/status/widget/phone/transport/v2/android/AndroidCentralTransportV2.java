@@ -1133,6 +1133,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         : "scan_start mode=bootstrap_f201, filterCount=1");
         try {
             exactScanner.startScan(filters, settings, attempt);
+            if (owner != null && isCurrentScanAttempt(attempt)) {
+                owner.connectionAttempt.presenceScanStarted(token, SystemClock.elapsedRealtime());
+            }
         } catch (RuntimeException error) {
             if (scanAttempt == attempt) {
                 retireScanAttempt(attempt);
@@ -1963,6 +1966,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                             && enrolledRecovery.consumeShortReplacementScan(current.epoch)) {
                         diagnosticDecision("enrolled_presence_window", "package_replaced_slow_133",
                                 "delay_ms=" + presenceMs);
+                    } else if (enabled && current.phase == AndroidCentralRoute.Phase.RETRY_WAIT
+                            && !enrollmentRecordPending && !ingressFrozen && !closed && owner == null
+                            && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+                        long previous = presenceMs;
+                        presenceMs = enrolledRecovery.takeSeriesScan(current.epoch, enrollmentRecord,
+                                firedAt, previous);
+                        if (presenceMs < previous) diagnosticDecision("enrolled_presence_window",
+                                "verified_timeout_series", "delay_ms=" + presenceMs
+                                        + ", prior_delay_ms=" + previous);
                     }
                     apply(AndroidCentralRoute.acquisitionTimerElapsed(current, token, enabled, presenceMs));
                     break;
@@ -3908,8 +3920,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     diagnosticDecision("slow_series", "callback_already_received", "");
                     return;
                 }
-                apply(AndroidCentralRoute.systemConnectionAdvertisement(
-                        state, attempt.token));
+                BleRouteTransition<AndroidCentralRoute.State> wake =
+                        AndroidCentralRoute.systemConnectionAdvertisement(state, attempt.token);
+                if (wake.accepted && owner != null && !enrollmentRecordPending) {
+                    owner.connectionAttempt.presenceWake(attempt.token, wake.state.expected,
+                            observed / 1_000_000L);
+                }
+                apply(wake);
                 return;
             }
             matchedBootstrapDevice = device;
@@ -4112,7 +4129,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             if ((current.phase == AndroidCentralRoute.Phase.CONNECTING || waitingForPresence)
                     && newState == BluetoothProfile.STATE_DISCONNECTED
                     && exact.connectionAttempt.holdProbeFailure()) {
-                enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt, true);
+                enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt, true,
+                        exact.connectionAttempt, current.expected, scanRunning);
                 diagnosticDecision(exact.connectionAttempt.repeatedTimeoutSeries()
                                 ? "slow_series" : "single_call_probe",
                         "awaiting_deadline_after_133",
@@ -4131,7 +4149,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
                     enrolledRecovery.failed(enrollmentRecord, exact.ownerToken, receivedAt,
                             newState == BluetoothProfile.STATE_DISCONNECTED
-                                    && exact.connectionAttempt.firstResponseIsSlow133());
+                                    && exact.connectionAttempt.firstResponseIsSlow133(),
+                            newState == BluetoothProfile.STATE_DISCONNECTED
+                                    ? exact.connectionAttempt : null,
+                            current.expected, scanRunning);
                 }
                 apply(retained);
                 return;

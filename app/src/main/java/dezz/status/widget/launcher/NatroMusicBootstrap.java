@@ -19,7 +19,6 @@ import java.util.function.BooleanSupplier;
 final class NatroMusicBootstrap {
     static final String AUTHORITY="ru.yandex.music.natro.bootstrap";
     private static final Uri ENDPOINT=Uri.parse("content://"+AUTHORITY);
-    private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final ThreadPoolExecutor IPC=new ThreadPoolExecutor(0,1,30,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(1),r->new Thread(r,"natro-music-bootstrap"),new ThreadPoolExecutor.AbortPolicy());
     private static volatile Request current;
@@ -61,7 +60,6 @@ final class NatroMusicBootstrap {
         Request next=new Request(context.getApplicationContext(),permit,attempt);current=next;
         try { IPC.execute(next::prepare); }
         catch(RuntimeException busy){next.finish("worker_busy");return "schedule_rejected";}
-        MAIN.postDelayed(()->next.finish("deadline"),45000);
         return "bootstrap_scheduled";
     }
     private static final class Request {
@@ -71,11 +69,32 @@ final class NatroMusicBootstrap {
         final long deadline=started+45000;
         final int attempt;
         volatile boolean active=true, delivered;
+        private HandlerThread replies;
         Request(Context c,BooleanSupplier p,int attempt){context=c;permit=p;this.attempt=attempt;}
         boolean allowed(){return active && current==this && permit.getAsBoolean() && SystemClock.elapsedRealtime()<deadline;}
+        // A cold HOME can hold the main queue for hundreds of milliseconds after Music is
+        // already ready. Receive in order, outside both HOME and the potentially blocked
+        // provider IPC worker. Start only after the Wi-Fi and boot guards have opened.
+        private synchronized Handler startReplies(){
+            if(!active || current!=this)return null;
+            replies=new HandlerThread("natro-music-replies");
+            replies.start();
+            Handler handler=new Handler(replies.getLooper());
+            long remaining=deadline-SystemClock.elapsedRealtime();
+            if(remaining<=0 || !handler.postDelayed(()->finish("deadline"),remaining)){
+                finish("deadline");
+                return null;
+            }
+            return handler;
+        }
         void prepare(){
             if(!allowed()){finish("cancelled_before_prepare");return;}
-            ResultReceiver callback=new ResultReceiver(MAIN){
+            Handler receiver;
+            try { receiver=startReplies(); }
+            catch(RuntimeException error){finish("reply_queue_"+error.getClass().getSimpleName());return;}
+            if(receiver==null)return;
+            if(!allowed()){finish("cancelled_before_acquire");return;}
+            ResultReceiver callback=new ResultReceiver(receiver){
                 @Override protected void onReceiveResult(int code,Bundle data){
                     if(!allowed() || data==null || !id.equals(data.getString("id")))return;
                     if(code==34200){journal(remoteStage(data));return;}
@@ -137,6 +156,14 @@ final class NatroMusicBootstrap {
                     +", callback_delay_ms="+(now-source);
         }
         void journal(String stage){DiagnosticJournal.infoAsync("music-bootstrap","request_no="+number+", attempt="+attempt+", elapsed_ms="+(SystemClock.elapsedRealtime()-started)+", stage="+stage);}
-        synchronized void finish(String reason){if(!active)return;active=false;journal(reason);}
+        synchronized void finish(String reason){
+            if(!active)return;
+            active=false;
+            if(replies!=null){
+                replies.quitSafely();
+                replies=null;
+            }
+            journal(reason);
+        }
     }
 }

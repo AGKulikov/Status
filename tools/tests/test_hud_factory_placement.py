@@ -23,7 +23,7 @@ public final class HudFactoryPlacement {
         boolean oversized;
         int height=75;
         boolean extra=true;
-        boolean allowNewLegs;
+        boolean allowNewLegs, allowSideReach;
 
         List<MapOverlayPlacementCoordinator.Footprint> prepare(FactoryTurnArtwork input,
                 boolean lanes, boolean night, LaneGuidanceAppearance style, int scale,
@@ -53,6 +53,7 @@ public final class HudFactoryPlacement {
             intermediateMeasurements++;
             if (unavailable) throw new NoSuchMethodError("optional factory parameters");
             if (!extra || (variant>=8 && !allowNewLegs)) return java.util.Collections.emptyList();
+            if (variant >= 10 && !allowSideReach) return java.util.Collections.emptyList();
             return shapes(variant);
         }
 
@@ -62,7 +63,8 @@ public final class HudFactoryPlacement {
             for (String leg : MapOverlayPlacementCoordinator.placementLegNames()) {
                 int corner = variant>=8 ? 16 + 8*(variant-4)
                         : variant >= 4 && variant <= 6 ? 16 + 8 * (variant - 3) : 16;
-                int gap = !leg.endsWith("_CENTER") ? corner
+                int gap = variant>=10 && leg.endsWith("_CENTER") ? 16 * (variant-4) + 6
+                        : !leg.endsWith("_CENTER") ? corner
                         : variant < 4 ? 16 * (1 + variant) + 6 : variant == 7 ? 18
                         : variant==8 ? 14 : variant==9 ? 78 : 30 + 16 * (variant - 4);
                 TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : 136,height,gap,leg);
@@ -550,6 +552,93 @@ public final class HudFactoryPlacement {
         check(!candidate.visible && map.pins.isEmpty());
     }
 
+    // 17 Dec, 08:23. Only screen geometry was recorded. The factory body is a
+    // measured fixture, not a claim about the unknown scale or the road trace.
+    private void morningFrame(long at, int m, boolean retained) throws Exception {
+        android.os.SystemClock.now = at;
+        renderer.allowNewLegs=true;
+        renderer.height=72;
+        sample=RecordingMap.nativeInput(sample,m,at);
+        sample.texture.combined=true;
+        window.x=m==145?364.76645f:m==121?364.7822f:358.78235f;
+        window.y=m==145?111.268f:m==121?116.3786f:128.54114f;
+        float[] app={673.4f,58.9f,728,110.2f, 0,0,101.92f,38, 498.68002f,0,728,34.2f,
+                0,133,313.04f,165.3f, 0,157.7f,276.64f,186.2f, 0,108.299995f,112.840004f,138.7f,
+                2.2800064f,41.800003f,66.88f,106.399994f, 91,0,265,68.5f, 91,0,265,68.5f,
+                98,7,258,61.5f, 417,0,455,38};
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+                m==121?app:java.util.Arrays.copyOf(app,40));
+        c.beginLayout();
+        obstacle("cursor",344,124.399994f,40,40);
+        if(m==145){
+            obstacle("cameras",400.49796f,45.359657f,44,44);
+            obstacle("destination",498.39825f,-65.368f,56,74);
+            obstacle("route_events",457.7491f,3.7559776f,37,40);
+            if(retained) {
+                obstacle("traffic_lights",315.4967f,59.36022f,123,83);
+                obstacle("traffic_lights",477.82776f,17.464983f,123,83);
+            }
+        }else if(m==121) {
+            obstacle("cameras",401.11667f,49.4937f,44,44);
+            obstacle("destination",499.80402f,-62.558582f,56,74);
+            obstacle("route_events",458.83527f,7.25177f,37,40);
+            if(retained) {
+                obstacle("traffic_lights",407.11548f,63.494286f,123,83);
+                obstacle("traffic_lights",367.11548f,63.494286f,112,102);
+                obstacle("traffic_lights",479.04724f,20.764595f,110,83);
+                obstacle("traffic_lights",479.04724f,20.764595f,110,83);
+            }
+        }else{
+            obstacle("cameras",378.61243f,49.157135f,44,44);
+            obstacle("destination",445.28165f,-78.34183f,56,74);
+            obstacle("route_events",421.93692f,-2.2617874f,37,40);
+            if(retained){
+                obstacle("traffic_lights",384.61142f,63.15796f,123,83);
+                obstacle("traffic_lights",437.03082f,8.698414f,110,83);
+            }
+        }
+        p.show(map,sample,100,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    private void obstacle(String owner,float x,float y,int w,int h) {
+        // Log coordinates already include an 8 px guard on each edge.
+        c.reserveExact(owner,"test"+x+":"+y,55+(y+8-window.y)/1000d,37+(x+8-window.x)/1000d,
+                new MapOverlayPlacementCoordinator.Footprint("FIXED",w-16,h-16,0,0));
+    }
+
+    private void testMorning(int m, boolean extended) throws Exception {
+        renderer.allowSideReach=extended;
+        morningFrame(1000,m,true);
+        morningFrame(1500,m,true);
+        check(map.pins.isEmpty());
+        String reason=c.rejectedTurnGeometry();
+        if (extended) {
+            check(reason.contains("body_px=136.0,72.0"));
+            check(reason.contains("light_request=true"));
+        }
+        // Subsequent frames are counterfactual. A request can fail. A final
+        // pass with a live or pending signal must still veto the actual body.
+        morningFrame(1700,m,false);
+        morningFrame(2099,m,false);
+        check(map.pins.isEmpty());
+        morningFrame(2100,m,false);
+        if (!extended && m!=69) {
+            check(map.pins.isEmpty());
+            return;
+        }
+        RecordingMap.Pin candidate=map.pin;
+        check(candidate!=null && !candidate.visible);
+        candidate.loaded.onTaskFinished();
+        morningFrame(2300,m,false);
+        check(candidate.visible && p.replacesCard(sample,c));
+        check(candidate.point.x==55 && candidate.point.y==37 && candidate.style.scale==1f);
+        check(candidate.image.bitmap.getHeight()==72);
+        if (m!=69) check(candidate.image.bitmap.getWidth()==238);
+        morningFrame(2500,m,true);
+        check(map.pins.isEmpty() && !candidate.visible);
+    }
+
     private void testAdjacentTurn(String mode) throws Exception {
         // The log shows a 21 m transition and a 166 ms opportunity before late_entry.
         // A free successor must have its own projected history, not the old sign's age.
@@ -594,6 +683,13 @@ public final class HudFactoryPlacement {
     }
 
     public static void main(String[] args) throws Exception {
+        if(args.length>0 && args[0].equals("morning")) {
+            for(int m:new int[]{145,121,69}) {
+                new HudFactoryPlacement().testMorning(m,false);
+                new HudFactoryPlacement().testMorning(m,true);
+            }
+            return;
+        }
         if(args.length>0 && args[0].equals("adjacent")) {
             for(String m:new String[]{"yes","short","epoch","action","segment","gap","projection",
                     "obstacle","lost","late","blocked","coordinate","inactive","clip","overflow"})
@@ -655,6 +751,9 @@ public final class HudFactoryPlacement {
 
 
 class HudFactoryPlacementTest(unittest.TestCase):
+    def test_morning_hud_right_exit_respects_lights_and_available_space(self):
+        self.run_replay('morning')
+
     def test_adjacent_21m_turn_rechecks_actual_footprint_and_20m_deadline(self):
         self.run_replay('adjacent')
 

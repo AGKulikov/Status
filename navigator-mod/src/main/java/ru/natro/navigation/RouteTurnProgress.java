@@ -18,6 +18,9 @@ final class RouteTurnProgress {
     private static final long MAX_SAMPLE_GAP_MS = 250L;
     // The UI rounds distance to metres. Keep the cursor's finer resolution here.
     private static final double PROGRESS_STEP_METERS = 0.10d;
+    // Independent getNextManeuver().getDistance() can update between route cursor
+    // samples. Require a net half metre from the last accepted mark, not a label change.
+    private static final double TURN_STEP_METERS = 0.5d;
     private static final double NEAR_METERS = 30d;
     private static final double PROGRESS_NOISE_METERS = 5d;
     // 3.9.1 recorded a 28 m rewind, followed by 1.46 s of the previous U-turn.
@@ -33,6 +36,9 @@ final class RouteTurnProgress {
     private long jumpedAt, gapAt, progressAt;
     private double lastMeters, targetOffset, gapOffset, progressMark;
     private boolean correcting, matched, advancedOnTarget;
+    private double gapTurnMark;
+    private long turnProgressAt;
+    private boolean turnProgressUsed;
 
     RouteTurnProgress() {
         reset();
@@ -40,6 +46,8 @@ final class RouteTurnProgress {
 
     void reset() {
         sampledAt = active = retired = pending = jumpedAt = gapAt = progressAt = -1;
+        turnProgressAt = -1;
+        turnProgressUsed = false;
         action = retiredAction = pendingAction = diagnostic = "";
         correcting = matched = advancedOnTarget = false;
     }
@@ -88,7 +96,7 @@ final class RouteTurnProgress {
             if (!onRoute) {
                 // Only the fixed row can use a fresh explicit match in a brief status gap.
                 // Neither a retained cursor nor a nearest annotation is evidence by itself.
-                String rejection = gapRejection(status, now, continuous, remaining, separation,
+                String rejection = gapRejection(status, now, continuous, remainingMeters, separation,
                         raw, key, type);
                 if (rejection != null) {
                     boolean report = active >= 0 && "NOT_ON_ROUTE".equals(status);
@@ -101,6 +109,7 @@ final class RouteTurnProgress {
                 if (gapAt < 0) {
                     gapAt = now;
                     gapOffset = previousRemaining - lastMeters;
+                    gapTurnMark = Math.min(lastMeters, raw.meters);
                     note("status_gap_matched", raw, key, remaining, raw.meters);
                     diagnostic += gapEvidence(now, separation);
                 }
@@ -112,6 +121,8 @@ final class RouteTurnProgress {
                     diagnostic += ", gap_ms=" + (now - gapAt);
                 }
                 gapAt = -1;
+                turnProgressAt = -1;
+                turnProgressUsed = false;
             }
             if (!continuous) pending = -1;
             int step = remaining - previousRemaining;
@@ -215,7 +226,7 @@ final class RouteTurnProgress {
         }
     }
 
-    private String gapRejection(String status, long now, boolean continuous, int remaining,
+    private String gapRejection(String status, long now, boolean continuous, double remainingMeters,
                                 double separation, GuidanceTurn raw, long key, String type) {
         if (!"NOT_ON_ROUTE".equals(status) || !continuous || !matched || correcting
                 || pending >= 0 || !action.equals(type) || active != key
@@ -224,21 +235,42 @@ final class RouteTurnProgress {
                 || (raw.otherMeters >= 0 && raw.otherMeters < raw.meters)) return "junction";
         if (!(separation >= 0 && separation <= MAX_LIVE_SEPARATION_METERS)) return "position";
         if (gapAt >= 0 && now - gapAt >= PrimaryTurnSample.FRESH_MS) return "timeout";
+        int remaining = (int) Math.round(remainingMeters);
+        double offset = gapAt < 0 ? previousRemaining - lastMeters : gapOffset;
+        if (remaining > leastRemaining + PROGRESS_NOISE_METERS
+                || Math.abs(remaining - raw.meters - offset) > PROGRESS_NOISE_METERS + 1d) return "progress";
         // At entry require recent progress as before. Once a moving target has
         // passed every entry check, give its first NOT_ON_ROUTE sample one full
         // observation interval. Time already spent ON_ROUTE must not consume it.
         // A stationary source gets no extra interval. Repeats never re-arm it.
         long observedSince = advancedOnTarget ? Math.max(progressAt, gapAt) : progressAt;
-        if (now - observedSince > MAX_SAMPLE_GAP_MS) return "stalled";
-        double offset = gapAt < 0 ? previousRemaining - lastMeters : gapOffset;
-        if (remaining > leastRemaining + PROGRESS_NOISE_METERS
-                || Math.abs(remaining - raw.meters - offset) > PROGRESS_NOISE_METERS + 1d) return "progress";
+        // A separate live NaviKit measurement can corroborate travel only inside
+        // an already admitted gap. GuidanceTurn matched this exact annotation by
+        // directed distance AND point. Never extrapolate, refresh the route cursor,
+        // or reset the absolute deadline from this evidence.
+        boolean corroborated = gapAt >= 0 && advancedOnTarget
+                && remainingMeters <= progressMark + PROGRESS_STEP_METERS
+                && raw.meters <= gapTurnMark;
+        if (corroborated && raw.meters <= gapTurnMark - TURN_STEP_METERS) {
+            gapTurnMark = raw.meters;
+            turnProgressAt = now;
+        }
+        if (now - observedSince > MAX_SAMPLE_GAP_MS) {
+            if (!corroborated || turnProgressAt < 0 || now - turnProgressAt > MAX_SAMPLE_GAP_MS)
+                return "stalled";
+            if (!turnProgressUsed) {
+                turnProgressUsed = true;
+                note("status_gap_turn_progress", raw, key, remaining, raw.meters);
+                diagnostic += gapEvidence(now, separation);
+            }
+        }
         return null;
     }
 
     private String gapEvidence(long now, double separation) {
         return ", gap_ms=" + (gapAt < 0 ? -1 : now - gapAt)
                 + ", progress_age_ms=" + (now - progressAt)
+                + ", turn_progress_age_ms=" + (turnProgressAt < 0 ? -1 : now - turnProgressAt)
                 + ", advanced_on_target=" + advancedOnTarget
                 + ", separation_dm=" + (separation >= 0 && separation <= Integer.MAX_VALUE
                         ? Math.round(separation * 10d) : -1);

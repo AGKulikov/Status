@@ -19,6 +19,9 @@ public final class EnrolledConnectionRecoveryV2 {
     private int consecutiveSlowFailures;
     private BleRouteToken singleCallOwner;
     private boolean singleCallTimedOut;
+    // Sole-use, epoch-local allowance for a series already proven by the control attempt.
+    private long scannedBeforeFailureMs;
+    private boolean nearbyAdvertisement;
 
     // Ordinary 133 history may span adapter epochs. The replacement allowance never does.
     private boolean afterReplacement;
@@ -34,6 +37,7 @@ public final class EnrolledConnectionRecoveryV2 {
     public void activate(BleRouteEpoch epoch, IphoneAcquisitionModeV2 mode,
                          BooleanSupplier claimReplacement) {
         activeEpoch = epoch;
+        resetSeriesAllowance();
         resetReplacement();
         if (mode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
             clear();
@@ -96,15 +100,34 @@ public final class EnrolledConnectionRecoveryV2 {
 
     public void failed(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now,
                        boolean slowFirstResponse) {
+        failed(record, owner, now, slowFirstResponse, null, null, false);
+    }
+
+    public void failed(IphoneLeEnrollmentRecordV2 record, BleRouteToken owner, long now,
+                       boolean slowFirstResponse, AncsConnectionAttemptV2 attempt,
+                       BleRouteToken expected, boolean scanRunning) {
         if (record == null || owner == null || !owner.epoch.equals(activeEpoch) || now < 0) return;
         boolean recent = current(record, now);
         if (recent && failedOwner.sameOwner(owner)) return;
+        resetSeriesAllowance();
+        if (attempt != null && owner.sameOwner(expected) && attempt.repeatedTimeoutSeries()
+                && repeatedTimeouts(record, owner, now)) {
+            if (slowFirstResponse && scanRunning) {
+                scannedBeforeFailureMs = attempt.priorScanMillis(expected);
+            }
+            nearbyAdvertisement = attempt.failedNearAdvertisement(expected);
+        }
         observeReplacementFailure(recent, slowFirstResponse);
         if (!recent) clear();
         distinctFailures = recent ? Math.min(PERSISTENT_FAILURE_COUNT, distinctFailures + 1) : 1;
         consecutiveSlowFailures = slowFirstResponse
                 ? Math.min(REPEATED_TIMEOUT_COUNT, consecutiveSlowFailures + 1) : 0;
-        if (!slowFirstResponse) singleCallTimedOut = false;
+        if (!slowFirstResponse) {
+            // Otherwise a fast error permanently blocks the next control while owners
+            // continue failing less than HISTORY_TTL_MS apart, even across route epochs.
+            singleCallOwner = null;
+            singleCallTimedOut = false;
+        }
         else if (singleCallOwner != null && singleCallOwner.sameOwner(owner)) singleCallTimedOut = true;
         failedOwner = owner;
         enrollment = identity(record);
@@ -155,6 +178,23 @@ public final class EnrolledConnectionRecoveryV2 {
         return epoch.equals(activeEpoch) && shortScanPending && consecutiveSlowFailures >= 2;
     }
 
+    /**
+     * Used only at the existing post-drain retry boundary. No changes to active-call
+     * deadlines, admission, owner limits or the two package-replacement allowances.
+     */
+    public long takeSeriesScan(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record,
+                               long now, long remainingMs) {
+        if (!epoch.equals(activeEpoch) || !current(record, now)) return remainingMs;
+        long reduced = nearbyAdvertisement ? 0L : remainingMs - scannedBeforeFailureMs;
+        resetSeriesAllowance();
+        return Math.min(remainingMs, Math.max(AndroidCentralRoute.ENROLLED_SCAN_TIMEOUT_MS, reduced));
+    }
+
+    private void resetSeriesAllowance() {
+        scannedBeforeFailureMs = 0L;
+        nearbyAdvertisement = false;
+    }
+
     /** Do not grant the same window again after a null connectGatt or a different failure. */
     public boolean consumeShortReplacementScan(BleRouteEpoch epoch) {
         if (!shortReplacementScan(epoch)) return false;
@@ -171,6 +211,7 @@ public final class EnrolledConnectionRecoveryV2 {
     }
 
     private void clear() {
+        resetSeriesAllowance();
         failedOwner = null;
         enrollment = null;
         distinctFailures = 0;

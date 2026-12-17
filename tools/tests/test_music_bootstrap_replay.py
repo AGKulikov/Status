@@ -15,8 +15,34 @@ class MusicBootstrapReplayTest(unittest.TestCase):
      public static String snapshot(android.content.Context c){return "fixture_network_snapshot";}
     }''',
    'android/os/SystemClock.java':'package android.os; public class SystemClock {public static volatile long now; public static long elapsedRealtime(){return now;}}',
-   'android/os/Looper.java':'package android.os; public class Looper {public static Looper getMainLooper(){return new Looper();}}',
-   'android/os/Handler.java':'package android.os; public class Handler {public Handler(Looper l){} public boolean postDelayed(Runnable r,long d){return true;}}',
+   'android/os/Looper.java':'''package android.os; import java.util.concurrent.*;
+    public class Looper {
+     static final Looper MAIN=new Looper("main");
+     final ScheduledThreadPoolExecutor queue;
+     Looper(String name){
+      queue=new ScheduledThreadPoolExecutor(1,r->new Thread(r,name));
+      queue.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+     }
+     public static Looper getMainLooper(){return MAIN;}
+    }''',
+   'android/os/HandlerThread.java':'''package android.os;
+    public class HandlerThread {
+     private final Looper looper;
+     public HandlerThread(String name){looper=new Looper(name);}
+     public void start(){looper.queue.prestartCoreThread();}
+     public Looper getLooper(){return looper;}
+     public boolean quitSafely(){looper.queue.shutdown();return true;}
+    }''',
+   'android/os/Handler.java':'''package android.os; import java.util.concurrent.*;
+    public class Handler {
+     public final Looper looper;
+     public Handler(Looper l){looper=l;}
+     public boolean postDelayed(Runnable r,long d){
+      try{looper.queue.schedule(r,d,TimeUnit.MILLISECONDS);return true;}
+      catch(RejectedExecutionException closed){return false;}
+     }
+     public boolean stopped(){return looper.queue.isTerminated();}
+    }''',
    'android/os/RemoteException.java':'package android.os; public class RemoteException extends Exception {}',
    'android/os/Bundle.java':'''package android.os; public class Bundle extends java.util.HashMap<String,Object> {
     public void putLong(String k,long v){put(k,v);} public long getLong(String k){return (Long)get(k);}
@@ -25,7 +51,9 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     public String getString(String k){return (String)get(k);} public boolean getBoolean(String k){return Boolean.TRUE.equals(get(k));}}''',
    'android/os/Parcel.java':'package android.os; public class Parcel {Object value; public static Parcel obtain(){return new Parcel();} public void setDataPosition(int i){} public void recycle(){}}',
    'android/os/ResultReceiver.java':'''package android.os; public class ResultReceiver {
-    public ResultReceiver(Handler h){} protected void onReceiveResult(int c,Bundle b){} public void send(int c,Bundle b){onReceiveResult(c,b);}
+    public final Handler handler;
+    public ResultReceiver(Handler h){handler=h;} protected void onReceiveResult(int c,Bundle b){}
+    public void send(int c,Bundle b){handler.postDelayed(()->onReceiveResult(c,b),0);}
     public void writeToParcel(Parcel p,int f){p.value=this;} public static Creator CREATOR=new Creator();
     public static class Creator {public ResultReceiver createFromParcel(Parcel p){return (ResultReceiver)p.value;}}}''',
    'android/net/Uri.java':'package android.net; public class Uri {public static Uri parse(String s){return new Uri();}}',
@@ -45,8 +73,10 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     public void close(){closed=true;}}''',
    'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
    'dezz/status/widget/launcher/MediaResumeCommand.java':'''package dezz.status.widget.launcher; public class MediaResumeCommand {
-    static volatile int plays;static class DispatchTrace{String result="SESSION_COMMAND",detail="test";}
-    static DispatchTrace playBrowserSession(android.content.Context c,android.media.session.MediaSession.Token t,String p){plays++;return new DispatchTrace();}}''',
+    static volatile int plays;static volatile String playThread;
+    static class DispatchTrace{String result="SESSION_COMMAND",detail="test";}
+    static DispatchTrace playBrowserSession(android.content.Context c,android.media.session.MediaSession.Token t,String p){
+     playThread=Thread.currentThread().getName();plays++;return new DispatchTrace();}}''',
    'dezz/status/widget/launcher/MediaAutoResumeController.java':'''package dezz.status.widget.launcher;public class MediaAutoResumeController {
     static MediaResumeCommand.DispatchTrace guardedBrowserDispatch(android.content.Context c,java.util.function.BooleanSupplier p,java.util.function.Supplier<MediaResumeCommand.DispatchTrace>d){return p.getAsBoolean()?d.get():null;}}''',
    'dezz/status/widget/launcher/Replay.java':r'''package dezz.status.widget.launcher;
@@ -65,6 +95,11 @@ public class Replay {
  static void callback(ContentProviderClient c)throws Exception{
   Bundle b=new Bundle();b.put("id",c.id);b.putParcelable("token",new android.media.session.MediaSession.Token());
   ((ResultReceiver)c.args.getParcelable("callback")).send(34201,b);
+ }
+ static Handler replies(){return ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).handler;}
+ static void flushReplies()throws Exception{
+  CountDownLatch flushed=new CountDownLatch(1);
+  check(replies().postDelayed(flushed::countDown,0) && flushed.await(2,TimeUnit.SECONDS),"reply not processed");
  }
  static void await(java.util.function.BooleanSupplier p)throws Exception{long end=System.nanoTime()+2_000_000_000L;while(!p.getAsBoolean()&&System.nanoTime()<end)Thread.sleep(5);check(p.getAsBoolean(),"worker timeout");}
  public static void main(String[] a)throws Exception{
@@ -103,15 +138,41 @@ public class Replay {
      check(context.resolver.client.calls==0,"manual cancellation");break;
     case "late":
      req=request(1);invoke(req,"prepare");ContentProviderClient old=context.resolver.client;
-     request(2);callback(old);Thread.sleep(30);check(MediaResumeCommand.plays==0,"old callback cannot play");break;
+     request(2);callback(old);flushReplies();check(MediaResumeCommand.plays==0,"old callback cannot play");break;
     case "duplicate":
      req=request(1);invoke(req,"prepare");callback(context.resolver.client);callback(context.resolver.client);
+     await(()->replies().stopped());
      check(!NatroMusicBootstrap.blocksColdPlay(),"valid token releases preparation barrier");
-     await(()->MediaResumeCommand.plays==1);Thread.sleep(30);check(MediaResumeCommand.plays==1,"duplicate PLAY");break;
+     check(MediaResumeCommand.plays==1,"duplicate PLAY");break;
+    case "blocked_main":
+     CountDownLatch blocked=new CountDownLatch(1),unblock=new CountDownLatch(1);
+     new Handler(Looper.getMainLooper()).postDelayed(()->{
+      blocked.countDown();try{unblock.await();}catch(InterruptedException e){throw new RuntimeException(e);}
+     },0);
+     check(blocked.await(2,TimeUnit.SECONDS),"main queue was not stalled");
+     SystemClock.now=32851;
+     req=request(1);invoke(req,"prepare");
+     check(replies().looper!=Looper.getMainLooper(),"ready is not queued behind HOME");
+     SystemClock.now=33697;
+     callback(context.resolver.client);
+     await(()->replies().stopped());
+     check(MediaResumeCommand.plays==1 && "natro-music-bootstrap".equals(MediaResumeCommand.playThread),
+           "one guarded PLAY via IPC while main queue remains blocked");
+     unblock.countDown();break;
+    case "queued_cancel":
+    case "queued_expiry":
+     req=request(1);invoke(req,"prepare");
+     CountDownLatch resume=new CountDownLatch(1);
+     replies().postDelayed(()->{try{resume.await();}catch(InterruptedException e){throw new RuntimeException(e);}},0);
+     callback(context.resolver.client);
+     if("queued_cancel".equals(a[0]))permit.set(false);else SystemClock.now=45000;
+     resume.countDown();flushReplies();
+     check(MediaResumeCommand.plays==0,"late replies cannot dispatch");
+     finish(req);await(()->replies().stopped());break;
     case "progress":
      req=request(1);invoke(req,"prepare");Bundle progress=new Bundle();progress.put("id",context.resolver.client.id);progress.put("stage","native_bound");
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,progress);
-     check(NatroMusicBootstrap.blocksColdPlay(),"progress is not readiness");
+     flushReplies();check(NatroMusicBootstrap.blocksColdPlay(),"progress is not readiness");
      callback(context.resolver.client);await(()->MediaResumeCommand.plays==1);break;
     case "source_timing":
      req=request(1);context.resolver.acquire=()->SystemClock.now=2000;invoke(req,"prepare");
@@ -119,21 +180,22 @@ public class Replay {
      Bundle timing=new Bundle();timing.put("id",context.resolver.client.id);timing.put("stage","native_bound");
      timing.putLong("source_elapsed_ms",2500);timing.putLong("preparation_age_ms",500);timing.putLong("phase_ms",350);SystemClock.now=2800;
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,timing);
-     String timingLog=dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString();
+     flushReplies();String timingLog=dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString();
      check(timingLog.contains("callback_delay_ms=300") && timingLog.contains("phase_ms=350"),"source phase separate from delivery");
      check(MediaResumeCommand.plays==0 && NatroMusicBootstrap.blocksColdPlay(),"timing is not permission to play");
      timing.putLong("source_elapsed_ms",3000);
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,timing);
-     check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("remote_timing=invalid"),"future clock rejected");break;
+     flushReplies();check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("remote_timing=invalid"),"future clock rejected");break;
     case "partial_timing":
      req=request(1);invoke(req,"prepare");Bundle partial=new Bundle();partial.put("id",context.resolver.client.id);partial.put("stage","native_bound");
      partial.putLong("source_elapsed_ms",0);
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34200,partial);
-     check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("remote_timing=invalid"),"missing duration is not measured zero");
+     flushReplies();check(dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("remote_timing=invalid"),"missing duration is not measured zero");
      check(NatroMusicBootstrap.blocksColdPlay(),"partial diagnostics do not grant readiness");break;
     case "missing_token":
      req=request(1);invoke(req,"prepare");Bundle missing=new Bundle();missing.put("id",context.resolver.client.id);
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34201,missing);
+     await(()->replies().stopped());
      check(NatroMusicBootstrap.blocksColdPlay(),"missing token cannot release barrier");check(MediaResumeCommand.plays==0,"no token no play");break;
     case "retry":
      req=request(1);finish(req);check(NatroMusicBootstrap.request(context,permit::get).equals("bootstrap_scheduled"),"retry admitted");
@@ -163,3 +225,7 @@ public class Replay {
   for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)
+ def test_reply_lifecycle(self):
+  for case in ['blocked_main','queued_cancel','queued_expiry']:
+   with self.subTest(case=case):
+    subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,timeout=8)

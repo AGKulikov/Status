@@ -96,7 +96,7 @@ public class FactoryTurnCaptionProbe {
                             pixels++;
                         }
                         if (!"".equals(test[0]) || sign != null) continue;
-                        for (int i = 1; i <= 9; i++) {
+                        for (int i = 1; i <= 11; i++) {
                             var more = i == 1 ? renderer.prepareExtended(map) : i == 2 ? renderer.prepareFar(map)
                                     : i == 3 ? renderer.prepareOuter(map) : renderer.prepareIntermediate(map, i);
                             assertEquals(8, more.size());

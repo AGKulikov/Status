@@ -3,6 +3,7 @@ package dezz.status.widget.launcher;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
@@ -64,9 +65,9 @@ final class MediaAutoResumeWifi {
             if(cm==null)return false;
             for(Network network:cm.getAllNetworks()) {
                 NetworkCapabilities caps=cm.getNetworkCapabilities(network);
+                if(caps==null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
                 android.net.NetworkInfo info=cm.getNetworkInfo(network);
-                if(caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-                        && info!=null && info.isConnected())return true;
+                if(info!=null && info.isConnected())return true;
             }
         } catch(RuntimeException ignored) { }
         return false;
@@ -90,6 +91,9 @@ final class MediaAutoResumeWifi {
                     }
                     @Override public void onAvailable(Network network){changed();}
                     @Override public void onCapabilitiesChanged(Network network,NetworkCapabilities caps){changed();}
+                    // NetworkInfo can still be CONNECTING during the initial callbacks.
+                    // Check again when addresses/routes arrive instead of waiting for the poll.
+                    @Override public void onLinkPropertiesChanged(Network network,LinkProperties properties){changed();}
                 };
                 callback=next;
                 manager.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities()

@@ -115,13 +115,15 @@ final class MapOverlayPlacementCoordinator {
                 + ", clip=" + (viewportMask == null ? "unknown"
                 : viewportMask[2] <= viewportMask[0] || viewportMask[3] <= viewportMask[1] ? "empty" : "bounded");
     }
-    private float rejectedX, rejectedY;
+    private float rejectedX, rejectedY, rejectedWidth, rejectedHeight;
     String lastOptionalFailure() { return optionalFailure; }
     // Called only on entry to a rejected turn state. Reservation keys may contain
     // road or camera identifiers, so include only pixel geometry and layer names.
     String rejectedTurnGeometry() {
         StringBuilder out = new StringBuilder(512);
         out.append("; turn_px=").append(rejectedX).append(',').append(rejectedY)
+                .append("; body_px=").append(rejectedWidth).append(',').append(rejectedHeight)
+                .append("; light_request=").append(lightPreference != null)
                 .append("; mask_px=").append(java.util.Arrays.toString(viewportMask))
                 .append("; obstacles_px=");
         int count = 0;
@@ -313,7 +315,8 @@ final class MapOverlayPlacementCoordinator {
      * newly measured body at the actual pixel of the successor in each completed pass. */
     boolean hadFollowingRoom(long now, long requiredMs, long epoch, int segment, double fraction,
                              double lat, double lon, String action, Footprint f) {
-        if (!sameFollowing(epoch, segment, fraction, lat, lon, action)) return false;
+        // Historical samples predate the longer leader guard. Require a live window for it.
+        if (f == null || f.variant >= 10 || !sameFollowing(epoch, segment, fraction, lat, lon, action)) return false;
         long newer = now;
         for (int offset = 1; offset <= followingCount; offset++) {
             RoomFrame frame = following[(followingWrite + following.length - offset) % following.length];
@@ -368,6 +371,7 @@ final class MapOverlayPlacementCoordinator {
         TurnPlan(String owner, double latitude, double longitude, int segment, double position,
                  Footprint previous, long now) {
             this.owner = owner;
+            rejectedWidth = rejectedHeight = 0f;
             this.latitude = latitude;
             this.longitude = longitude;
             this.segment = segment;
@@ -453,8 +457,12 @@ final class MapOverlayPlacementCoordinator {
             RectF b = body(f);
             if (!promising(b) || (additionalSlot(f)
                     && routeOcclusion(b, screen, latitude, longitude, segment, position) > 0)) return false;
+            if (f.variant >= 10) {
+                RectF stem = leaderGuard(b, screen[0], screen[1]);
+                if (!shortEnough(stem) || !promising(stem)) return false;
+            }
             best = f;
-            bestBody = b;
+            bestBody = preferred(b, f);
             return true;
         }
 
@@ -472,7 +480,8 @@ final class MapOverlayPlacementCoordinator {
         // Only the exact remeasured bounds in consider() can authorize a slot.
         boolean mayFitIntermediate(List<Footprint> normal, List<Footprint> outer, int variant) {
             if (screen == null || outer == null || outer.isEmpty()) return false;
-            float fraction = variant == 7 ? -1f / 12f : variant == 8 ? -1f / 6f
+            float fraction = variant >= 10 ? (variant - 5f) / 3f
+                    : variant == 7 ? -1f / 12f : variant == 8 ? -1f / 6f
                     : variant == 9 ? 7f / 6f : (variant - 3.5f) / 3f;
             float unit = 0;
             for (Footprint a : normal) {
@@ -486,22 +495,45 @@ final class MapOverlayPlacementCoordinator {
                         x.top + (y.top - x.top) * fraction,
                         x.right + (y.right - x.right) * fraction,
                         x.bottom + (y.bottom - x.bottom) * fraction);
-                if (promising(estimate)) return true;
+                if (variant >= 10) {
+                    if (!lateral(a.legName)) continue;
+                    RectF stem = leaderGuard(estimate, screen[0], screen[1]);
+                    if (!shortEnough(stem) || !canNegotiate(stem)) continue;
+                }
+                if (canNegotiate(estimate)) return true;
             }
-            if (variant == 7 || unit <= 0f) return false;
+            if (variant >= 10 || variant == 7 || unit <= 0f) return false;
             float shift = unit * (variant >= 8 ? variant - 4 : variant - 3) * .5f;
             for (Footprint f : normal) {
                 if (!f.isUsable() || f.legName.endsWith("_CENTER")) continue;
                 RectF b = body(f);
                 float x = f.legName.endsWith("_LEFT") ? shift : -shift;
                 float y = f.legName.startsWith("TOP_") ? shift : -shift;
-                if (promising(new RectF(b.left + x, b.top + y, b.right + x, b.bottom + y))) return true;
+                if (canNegotiate(new RectF(b.left + x, b.top + y, b.right + x, b.bottom + y))) return true;
             }
             return false;
         }
 
+        // An estimate may ask for measurement if a movable signal is the only
+        // conflict. Only the real texture can request a different signal slot.
+        private boolean canNegotiate(RectF b) {
+            if (!insideSafeViewport(b)) return false;
+            for (Reservation r : reservations) {
+                if (!owner.equals(r.owner) && !OWNER_TRAFFIC_LIGHTS.equals(r.owner)
+                        && overlapArea(b, r.bounds) > 0) return false;
+            }
+            return !risk(b);
+        }
+
         private boolean promising(RectF b) {
             return insideSafeViewport(b) && overlappingOwner(b, owner) == null && !risk(b);
+        }
+
+        private RectF preferred(RectF b, Footprint f) {
+            if (f.variant < 10) return b;
+            // Include the arm in the hint during the 400 ms wait, before
+            // there is a real reservation for a pending or displayed icon.
+            return new RectF(Math.min(b.left, screen[0]), b.top, Math.max(b.right, screen[0]), b.bottom);
         }
 
         private boolean additionalSlot(Footprint f) {
@@ -511,27 +543,30 @@ final class MapOverlayPlacementCoordinator {
         void consider(List<Footprint> footprints) {
             if (screen == null) return;
             for (Footprint f : footprints) {
-                if (!f.isUsable() || (f.variant != 0 && !f.legName.endsWith("_CENTER")
+                if (!f.isUsable() || (f.variant >= 10 && !lateral(f.legName))
+                        || (f.variant != 0 && !f.legName.endsWith("_CENTER")
                         && (f.variant < 4 || f.variant == 7))) continue;
                 // A margin alone is not a reason to exchange sides. Keep the existing
                 // preference unless a projected or an actual collision requires a move.
                 if (f.variant != 0 && best != null && cursorEdge && !threatened
                         && !f.legName.equals(best.legName)) continue;
                 RectF b = body(f);
+                if (f.variant == 0 && lateral(f.legName)) {
+                    rejectedWidth = b.right - b.left;
+                    rejectedHeight = b.bottom - b.top;
+                }
                 if (!insideSafeViewport(b)) { clipped++; continue; }
+                RectF stem = f.variant >= 10 ? leaderGuard(b, screen[0], screen[1]) : null;
+                if (stem != null && (!shortEnough(stem) || !canNegotiate(stem))) continue;
                 String obstacle = overlappingOwner(b, owner);
+                if (obstacle == null && stem != null) obstacle = overlappingOwner(stem, owner);
                 if (obstacle != null) {
                     occupied++;
                     blocker = obstacle;
                     if (!OWNER_TRAFFIC_LIGHTS.equals(obstacle)) continue;
                     // Request cooperation only from movable light balloons. Fixed pins, cameras,
                     // cursor, app content and destination always veto this request.
-                    boolean fixed = false;
-                    for (Reservation r : reservations) {
-                        if (!owner.equals(r.owner) && !OWNER_TRAFFIC_LIGHTS.equals(r.owner)
-                                && overlapArea(b, r.bounds) > 0) { fixed = true; break; }
-                    }
-                    if (fixed) continue;
+                    if (!canNegotiate(b)) continue;
                 }
                 boolean same = previous != null && f.legName.equals(previous.legName)
                         && f.variant == previous.variant;
@@ -545,14 +580,14 @@ final class MapOverlayPlacementCoordinator {
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
                         requestCost = cost;
-                        requestedBody = b;
+                        requestedBody = preferred(b, f);
                     }
                 } else if (best == null || (threatened && !moving)
                         || (moving == threatened && cost < bestCost)) {
                     // A legal slot that will survive the upload always beats one
                     // about to close, independent of route cost or the leg length.
                     bestCost = cost;
-                    bestBody = b;
+                    bestBody = preferred(b, f);
                     best = f;
                     threatened = moving;
                     cursorEdge = edge;
@@ -582,11 +617,30 @@ final class MapOverlayPlacementCoordinator {
         }
     }
 
+    private static boolean lateral(String leg) {
+        return "LEFT_CENTER".equals(leg) || "RIGHT_CENTER".equals(leg);
+    }
+
+    // The two longer lengths must also clear the path between body and tip.
+    // Never permit an arbitrarily long arm on a scaled or cropped map.
+    private static RectF leaderGuard(RectF body, float x, float y) {
+        return new RectF(Math.min(body.right, x), y - ITEM_MARGIN_PX,
+                Math.max(body.left, x), y + ITEM_MARGIN_PX);
+    }
+
+    private boolean shortEnough(RectF stem) {
+        return stem.right - stem.left <= (safeRight() - safeLeft()) / 5f;
+    }
+
     /** Retain exactly the body used during selection, including while its texture is uploading. */
     void reserveExact(String owner, String key, double latitude, double longitude, Footprint footprint) {
         clearReservation(owner, key);
         RectF body = exactBody(latitude, longitude, footprint);
         if (body == null) return;
+        if (footprint.variant >= 10) {
+            float[] p = projectOrNull(latitude, longitude);
+            if (p != null) reservations.add(new Reservation(owner, key, leaderGuard(body, p[0], p[1])));
+        }
         body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, body));
     }
@@ -605,6 +659,13 @@ final class MapOverlayPlacementCoordinator {
         String obstacle = overlappingOwner(body, owner);
         optionalFailure = "occupied;owner:" + obstacle;
         if (obstacle != null) return false;
+        if (footprint.variant >= 10) {
+            RectF stem = leaderGuard(body, point[0], point[1]);
+            optionalFailure = "leader_obstructed";
+            if (!shortEnough(stem) || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
+                return false;
+            reservations.add(new Reservation(owner, key, stem));
+        }
         optionalFailure = "none";
         body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, body));
@@ -628,6 +689,12 @@ final class MapOverlayPlacementCoordinator {
         if (body == null || !insideSafeViewport(body) || overlappingOwner(body, owner) != null)
             return false;
         for (RectF area : protectedAreas) if (overlapArea(body, area) > 0d) return false;
+        if (footprint.variant >= 10) {
+            RectF stem = leaderGuard(body, p[0], p[1]);
+            if (!shortEnough(stem) || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
+                return false;
+            for (RectF area : protectedAreas) if (overlapArea(stem, area) > 0d) return false;
+        }
         return true;
     }
 

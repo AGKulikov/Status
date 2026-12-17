@@ -19,6 +19,9 @@ public final class AncsConnectionAttemptV2 {
     private boolean singleCallProbe;
     private boolean repeatedTimeoutSeries;
     private BleRouteToken presenceWindow;
+    private long scanStartedAt = -1L;
+    private BleRouteToken advertisedRetry;
+    private long advertisedAt = -1L;
     private boolean probeFailurePending;
     private BleRouteToken token;
     private long startedAt = -1L;
@@ -38,6 +41,8 @@ public final class AncsConnectionAttemptV2 {
         if (current == null || now < 0L) throw new IllegalArgumentException("attempt identity/time");
         singleCallProbe = false;
         presenceWindow = null;
+        scanStartedAt = -1L;
+        if (!current.equals(advertisedRetry)) advertisedRetry = null;
         replacementCheck = false;
         probeFailurePending = false;
         token = current;
@@ -117,6 +122,35 @@ public final class AncsConnectionAttemptV2 {
     }
 
     public boolean repeatedTimeoutSeries() { return repeatedTimeoutSeries; }
+
+    /** Count only the interval after startScan returned on the exact retained owner. */
+    public void presenceScanStarted(BleRouteToken scan, long now) {
+        if (waitingForPresence(scan) && scanStartedAt < 0L && !connectionReceived
+                && now >= firstStartedAt) scanStartedAt = now;
+    }
+
+    /** Called after the adapter checked timestamp, bond and identity, before issuing connect(). */
+    public void presenceWake(BleRouteToken scan, BleRouteToken retry, long observed) {
+        if (waitingForPresence(scan) && scan.sameOwner(retry) && retry.operationId > scan.operationId
+                && scanStartedAt >= 0L && observed >= scanStartedAt && !connectionReceived) {
+            advertisedRetry = retry;
+            advertisedAt = observed;
+        }
+    }
+
+    long priorScanMillis(BleRouteToken expected) {
+        if (!firstResponseIsSlow133() || !waitingForPresence(expected)
+                || scanStartedAt < 0L || lastReceivedAt <= scanStartedAt) return 0L;
+        return lastReceivedAt - scanStartedAt;
+    }
+
+    /** A recent signal is a scheduling hint. The callback still belongs to the wrapper. */
+    boolean failedNearAdvertisement(BleRouteToken expected) {
+        return advertisedRetry != null && advertisedRetry.equals(expected) && startedFor(expected)
+                && "accepted".equals(callResult) && callbackCount == 1 && lastStatus == 133
+                && advertisedAt <= startedAt && lastReceivedAt >= startedAt
+                && lastReceivedAt - advertisedAt <= 3_000L;
+    }
 
     /** This earlier observation may not itself expire a live connect or wake it via Classic. */
     public boolean takeReplacementCheck(BleRouteToken expected, long now) {

@@ -20,11 +20,29 @@ final class PrimaryTurnPlacemark {
     private long stableSince = -1L, uploadStarted;
     private boolean entered, followingRoom, requestedEarlyPass;
 
-    // One queued, complete layout after the upload, never direct publication
-    // from a callback. Ordinary updates retain the renderer's 200 ms throttle.
+    private boolean waitingForRelocation;
+    private long lastRelocationPass = -1L;
+
+    // A short following turn and a suddenly blocked sign can each need one early
+    // shared pass. Never publish from a callback or accelerate routine metre updates.
     boolean consumeFollowingReady() {
-        if (!followingRoom || entered || !loadingReady || requestedEarlyPass) return false;
-        requestedEarlyPass = true;
+        if (!loadingReady) return false;
+        if (followingRoom && !entered && !requestedEarlyPass) {
+            requestedEarlyPass = true;
+            return true;
+        }
+        if (!waitingForRelocation || !entered || displayed != null || !fromFactory(loadingSample))
+            return false;
+        waitingForRelocation = false;
+        long now = SystemClock.elapsedRealtime();
+        // Even a synchronous callback and repeatedly changing obstacles cannot
+        // generate a chain of zero-delay passes.
+        if ((lastRelocationPass >= 0 && now - lastRelocationPass < 200L)
+                || now - uploadStarted >= PrimaryTurnSample.FRESH_MS
+                || !isCurrent(loadingSample, loadingSample.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)
+                || ((FactoryTurnArtwork) loadingSample.texture.provider).meters < MIN_ENTRY_METERS)
+            return false;
+        lastRelocationPass = now;
         return true;
     }
     private Object placemark;
@@ -44,7 +62,7 @@ final class PrimaryTurnPlacemark {
     private boolean loadingReady;
     private String placementReason = "none";
     private String lastWithdrawal = "none";
-    private long lastUploadMs = -1;
+    private long loadingReadyAt, lastUploadMs = -1, lastCallbackMs = -1, lastLayoutWaitMs = -1;
 
     String placementReason() { return placementReason; }
 
@@ -111,7 +129,9 @@ final class PrimaryTurnPlacemark {
                 ? Math.round(((FactoryTurnArtwork) current.texture.provider).meters) : -1)
                 + "; image_age_ms=" + (displayed == null ? -1 : now - displayed.sampledAt)
                 + "; upload_age_ms=" + (loading == null ? -1 : now - uploadStarted)
-                + "; last_upload_ms=" + lastUploadMs;
+                + "; last_upload_ms=" + lastUploadMs
+                + "; last_icon_callback_ms=" + lastCallbackMs
+                + "; last_ready_to_publish_ms=" + lastLayoutWaitMs;
     }
 
     static int effectiveScale(PrimaryTurnSample sample, int requested,
@@ -213,6 +233,9 @@ final class PrimaryTurnPlacemark {
         }
         MapOverlayPlacementCoordinator.Footprint previous = loadingFootprint != null
                 ? loadingFootprint : displayedFootprint;
+        boolean wideLanes = sample.texture.combined
+                && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
+        if (!wideLanes && previous != null && previous.variant >= 10) previous = null;
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
@@ -245,6 +268,14 @@ final class PrimaryTurnPlacemark {
             if (variant != priorVariant && plan.mayFitIntermediate(candidates, outer, variant))
                 plan.consider(alternateLegs(coordinator, variant));
         }
+        // A nearby camera can stop just beyond the longest ordinary side leg.
+        // Only probe these lengths on a wide map for a combined lane sign.
+        if (wideLanes) {
+            for (int variant = 10; variant <= 11 && plan.needsOuterLeg(); variant++) {
+                if (variant != priorVariant && plan.mayFitIntermediate(candidates, outer, variant))
+                    plan.consider(alternateLegs(coordinator, variant));
+            }
+        }
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
@@ -257,7 +288,7 @@ final class PrimaryTurnPlacemark {
                 case 1: return factory.prepareExtended(coordinator);
                 case 2: return factory.prepareFar(coordinator);
                 case 3: return factory.prepareOuter(coordinator);
-                case 4: case 5: case 6: case 7: case 8: case 9:
+                case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11:
                     return factory.prepareIntermediate(coordinator, variant);
                 default: return java.util.Collections.emptyList();
             }
@@ -425,7 +456,10 @@ final class PrimaryTurnPlacemark {
                     if (conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
                     throw failed;
                 }
-                lastUploadMs = SystemClock.elapsedRealtime() - uploadStarted;
+                long publishedAt = SystemClock.elapsedRealtime();
+                lastUploadMs = publishedAt - uploadStarted;
+                lastCallbackMs = loadingReadyAt - uploadStarted;
+                lastLayoutWaitMs = publishedAt - loadingReadyAt;
                 clearDisplayed(collection, coordinator);
                 placemark = loading;
                 displayed = loadingSample;
@@ -500,7 +534,7 @@ final class PrimaryTurnPlacemark {
         loadingCallback = Proxy.newProxyInstance(callbackClass.getClassLoader(), new Class<?>[]{callbackClass},
                 (proxy, method, args) -> {
                     if (method.getName().equals("onTaskFinished")) {
-                        if (loading != candidate) return null;
+                        if (loading != candidate || loadingReady) return null;
                         if ((nativeFactory && SystemClock.elapsedRealtime() - uploadStarted >= PrimaryTurnSample.FRESH_MS)
                                 || !isCurrent(loadingSample, sample.routeEpoch, true,
                                 SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)) {
@@ -508,6 +542,7 @@ final class PrimaryTurnPlacemark {
                             ready.run();
                             return null;
                         }
+                        loadingReadyAt = SystemClock.elapsedRealtime();
                         loadingReady = true;
                         ready.run();
                         return null;
@@ -598,6 +633,7 @@ final class PrimaryTurnPlacemark {
     }
 
     private void clearDisplayed(Object collection, MapOverlayPlacementCoordinator coordinator) {
+        waitingForRelocation = false;
         remove(collection, placemark);
         if (displayedReservation != null) coordinator.clearReservation(OWNER, displayedReservation);
         placemark = null;
@@ -610,6 +646,9 @@ final class PrimaryTurnPlacemark {
     private void withdrawDisplayed(Object collection, MapOverlayPlacementCoordinator coordinator, String reason) {
         lastWithdrawal = reason;
         clearDisplayed(collection, coordinator);
+        // Only show() can reach this branch with a measured free replacement
+        // after the previous image has actually collided. No old pin is held.
+        waitingForRelocation = entered && "image_conflict".equals(reason);
     }
 
     void clear(Object collection, MapOverlayPlacementCoordinator coordinator) {

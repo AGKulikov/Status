@@ -35,6 +35,128 @@ public final class EnrolledConnectionRecoveryV2Test {
         recovery.failed(phone, owner(id), 40_000L * id, true);
     }
 
+    private BleRouteToken step(int operation) {
+        return new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL, epoch, 5, operation);
+    }
+
+    private AncsConnectionAttemptV2 silentOwner() {
+        recovery.clearFor(epoch);
+        start(true);
+        slow(1);
+        slow(2);
+        assertTrue(recovery.takeSingleCallProbe(phone, owner(3), 90_000L));
+        slow(3);
+        slow(4);
+        assertTrue(recovery.repeatedTimeouts(phone, owner(5), 220_000L));
+        AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
+        a.started(step(1), 220_000L, false);
+        a.returned(true, 220_002L);
+        assertTrue(a.beginPresenceWindow(step(2), 228_010L));
+        return a;
+    }
+
+    private long scanAfterDrain(long now) {
+        return recovery.takeSeriesScan(epoch, phone, now, recovery.remaining(epoch, phone, now));
+    }
+
+    @Test public void long133CountsOnlyRunningScanUntilReceiptAndOnlyOnce() {
+        AncsConnectionAttemptV2 a = silentOwner();
+        a.presenceScanStarted(step(2), 228_050);
+        a.callback(133, 250_013, 250_600);
+        assertTrue(a.holdProbeFailure());
+        recovery.failed(phone, owner(5), 250_013, true, a, step(2), true);
+        // A duplicate cannot erase the allowance, charge it twice or move its clock.
+        recovery.failed(phone, owner(5), 251_905, true);
+        assertEquals(1, a.timerDelayMillis(step(2), 251_999, 3_000));
+        assertEquals(0, a.timerDelayMillis(step(2), 252_000, 3_000));
+        assertEquals(55_013, recovery.remaining(epoch, phone, 255_000));
+        assertEquals(33_050, scanAfterDrain(255_000));
+        assertEquals(55_013, scanAfterDrain(255_000));
+    }
+
+    @Test public void failedOrUnavailableScannerAndOtherOperationCannotShortenScan() {
+        for (int mode = 0; mode < 4; mode++) {
+            AncsConnectionAttemptV2 a = silentOwner();
+            if (mode != 0) a.presenceScanStarted(step(2), mode == 3 ? 250_014 : 228_050);
+            a.callback(133, 250_013, 250_600);
+            recovery.failed(phone, owner(5), 250_013, true, a,
+                    step(mode == 2 ? 3 : 2), mode != 1);
+            assertEquals(55_013, scanAfterDrain(255_000));
+        }
+    }
+
+    @Test public void retainsMinimumScanButNeverExtendsShorterExistingWindow() {
+        for (long after : new long[] {50_000L, 58_000L, 61_000L}) {
+            AncsConnectionAttemptV2 a = silentOwner();
+            a.presenceScanStarted(step(2), 228_050);
+            a.callback(133, 250_013, 250_014);
+            recovery.failed(phone, owner(5), 250_013, true, a, step(2), true);
+            assertEquals(Math.max(0, Math.min(8_000, 60_000 - after)), scanAfterDrain(250_013 + after));
+        }
+    }
+
+    private AncsConnectionAttemptV2 advertisementWake(long seen, boolean accepted) {
+        AncsConnectionAttemptV2 a = silentOwner();
+        a.presenceScanStarted(step(2), 228_020);
+        a.presenceWake(step(2), step(3), seen);
+        a.started(step(3), 235_225, true);
+        a.returned(accepted, 235_226);
+        a.callback(133, 235_370, 235_372);
+        return a;
+    }
+
+    @Test public void morning395FreshAdvertisementAndFastFailureKeepLiveClientThenBoundNextScan() {
+        // Receipt at +15370 ms, +145 ms from connect(). The callback has no attempt ID.
+        AncsConnectionAttemptV2 a = advertisementWake(235_211, true);
+        assertFalse(a.holdProbeFailure());
+        recovery.failed(phone, owner(5), 235_370, false, a, step(3), false);
+        assertEquals(7_855, a.remainingMillis(step(3), 235_370, 8_000));
+        // The original 1 s reassert, full 8 s timeout, teardown and jitter have elapsed.
+        assertEquals(40_359, recovery.remaining(epoch, phone, 255_011));
+        assertEquals(8_000, scanAfterDrain(255_011));
+        assertEquals(40_359, scanAfterDrain(255_011));
+        // A fresh long series after that interruption still gets exactly one control.
+        recovery.failed(phone, owner(6), 291_000, true);
+        assertFalse(recovery.takeSingleCallProbe(phone, owner(7), 292_000));
+        recovery.failed(phone, owner(7), 376_000, true);
+        assertTrue(recovery.takeSingleCallProbe(phone, owner(8), 433_000));
+        recovery.failed(phone, owner(8), 463_001, true);
+        assertFalse(recovery.takeSingleCallProbe(phone, owner(9), 470_000));
+        assertFalse(recovery.repeatedTimeouts(phone, owner(9), 470_000));
+        recovery.failed(phone, owner(9), 550_000, true);
+        assertTrue(recovery.repeatedTimeouts(phone, owner(10), 551_000));
+    }
+
+    @Test public void staleSignalRejectedCallAndStaleOperationLeaveNormalWait() {
+        for (int mode = 0; mode < 4; mode++) {
+            long seen = mode == 0 ? 232_369 : mode == 1 ? 235_226 : 235_211;
+            AncsConnectionAttemptV2 a = advertisementWake(seen, mode != 2);
+            recovery.failed(phone, owner(5), 235_370, false, a, step(mode == 3 ? 4 : 3), false);
+            assertEquals(40_359, scanAfterDrain(255_011));
+        }
+    }
+
+    @Test public void allowanceDoesNotSurviveSuccessEpochChangeOtherOwnerOrReenrollment() {
+        for (int mode = 0; mode < 4; mode++) {
+            AncsConnectionAttemptV2 a = advertisementWake(235_211, true);
+            recovery.failed(phone, owner(5), 235_370, false, a, step(3), false);
+            if (mode == 0) {
+                recovery.clearFor(epoch);
+                assertEquals(0, scanAfterDrain(255_011));
+            } else if (mode == 1) {
+                BleRouteEpoch other = new BleRouteEpoch(1, 2);
+                recovery.activate(other, ENROLLED);
+                assertEquals(40_359, recovery.takeSeriesScan(other, phone, 255_011, 40_359));
+            } else if (mode == 2) {
+                recovery.failed(phone, owner(6), 245_370, true);
+                assertEquals(50_359, scanAfterDrain(255_011));
+            } else {
+                assertEquals(0, recovery.remaining(epoch, record(2), 255_011));
+                assertEquals(0, scanAfterDrain(255_011));
+            }
+        }
+    }
+
     @Test public void repeatedTimeoutsRequireFailedControlAndOrdinaryFollowUpForSameBinding() {
         start(true);
         slow(1);

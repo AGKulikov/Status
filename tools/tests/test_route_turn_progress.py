@@ -1,4 +1,4 @@
-"""Replay 3.8.9, 3.9.1 and 3.9.3 route transitions using live values, never view captures."""
+"""Replay 3.8.9 through 3.9.5 route transitions using live values, never view captures."""
 import os
 from pathlib import Path
 import subprocess
@@ -416,6 +416,115 @@ public final class RouteProgressReplay {
         check(!progress.fixedRowDuringGap(),"stale before first match");
     }
 
+    // The SDK's distance to the selected turn and RoutePosition.distanceToFinish()
+    // come from different calls. Simulate asynchronous progress in either source.
+    GuidanceTurn gap395(long now, double cursor, Turn live, double distance, double separation) {
+        At here=new At(0,cursor);
+        List<Turn> events=Collections.singletonList(live);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(distance),here,events);
+        return progress.select(epoch,now,false,15000d-cursor,here,events,raw,RouteProgressReplay::key,
+                               "NOT_ON_ROUTE",separation);
+    }
+
+    void approach395() {
+        progress.reset();
+        for(int m=100;m<108;m++) select((m-100)*110,m,right393,right393);
+        select(849,108,right393,right393);
+        off(900,108,right393,7.3,"NOT_ON_ROUTE",false);
+        check(progress.fixedRowDuringGap() && progress.diagnostic().contains("progress_age_ms=51")
+              && progress.diagnostic().contains("separation_dm=73"),"3.9.5 gap entry");
+    }
+
+    // 08:23:14.545 advanced to RIGHT in 927 m. At +900 ms the same turn
+    // was 919 m away. At +1159 ms progress age was 310 ms. Raw intermediate
+    // distances and all readings after the rejection are simulated.
+    void shortGap395() {
+        approach395();
+        off(1040,108,right393,8,"NOT_ON_ROUTE",false);
+        Turn live=new Turn(188,1027,Action.RIGHT);
+        GuidanceTurn current=gap395(1159,108,live,917,8.8);
+        check(progress.fixedRowDuringGap(),"independent turn progress at +259 ms: "+progress.diagnostic());
+        check(progress.diagnostic().contains("status_gap_turn_progress")
+              && progress.diagnostic().contains("progress_age_ms=310")
+              && progress.diagnostic().contains("gap_ms=259")
+              && progress.diagnostic().contains("separation_dm=88"),"independent proof diagnostic");
+        card(1159,current,live,917);
+        for(int dt=359;dt<1440;dt+=100){
+            int m=108+dt/120;
+            live=new Turn(188,1027,Action.RIGHT);
+            current=gap395(900+dt,m,live,1027-m,7);
+            check(progress.fixedRowDuringGap(),"same-turn loss after "+dt);
+            card(900+dt,current,live,1027-m);
+        }
+        card(2340,select(2340,120,right393,right393),right393,907);
+        check(progress.diagnostic().contains("status_gap_returned")
+              && progress.diagnostic().contains("gap_ms=1440"),"same-turn return");
+    }
+
+    void reject395(String reason, long at, int cursor, Turn turn, double distance, double separation) {
+        approach395();
+        off(1040,108,right393,8,"NOT_ON_ROUTE",false);
+        gap395(at,cursor,turn,distance,separation);
+        check(!progress.fixedRowDuringGap(),reason);
+    }
+
+    void gap395Guards() {
+        reject395("different segment",1159,108,new Turn(189,1027,Action.RIGHT),917,8.8);
+        reject395("different action",1159,108,new Turn(188,1027,Action.LEFT),917,8.8);
+        reject395("frozen",1159,108,right393,919,8.8);
+        reject395("jitter",1159,108,right393,918.99,8.8);
+        reject395("further away",1159,108,right393,920,8.8);
+        reject395("disagrees with cursor",1159,108,right393,912,8.8);
+        reject395("missed sample",1291,108,right393,917,8.8);
+        reject395("backtracking",1159,107,right393,917,8.8);
+        reject395("too far off route",1159,108,right393,917,10.01);
+        approach395();
+        gap395(1040,108,right393,918,8);
+        epoch++;
+        gap395(1159,108,right393,917,8.8);
+        check(!progress.fixedRowDuringGap(),"route changed");
+        progress.reset();
+        select(849,108,right393,right393);
+        gap395(900,108,right393,919,7.3);
+        gap395(1040,108,right393,918,8);
+        gap395(1159,108,right393,917,8.8);
+        check(!progress.fixedRowDuringGap(),"no confirmed travel before stall");
+        approach395();
+        gap395(1040,108,right393,917,8);
+        gap395(1159,108,right393,917,8.8);
+        check(progress.fixedRowDuringGap(),"recent turn progress");
+        gap395(1291,108,right393,917,8.8);
+        check(!progress.fixedRowDuringGap() && progress.diagnostic().contains("reason=stalled"),
+              "unchanged turn cannot renew progress");
+        approach395();
+        gap395(1040,108,right393,917,8);
+        gap395(1159,108,right393,918,8.8);
+        check(!progress.fixedRowDuringGap(),"turn distance reversed");
+        // Only distance advances. The 1.5 s absolute deadline remains decisive.
+        approach395();
+        for (int i=1;i<=8;i++) {
+            gap395(900+i*200,108,right393,919-i*0.6,8);
+            check(progress.fixedRowDuringGap()==(i<8),"independent proof absolute limit "+i);
+        }
+        check(progress.diagnostic().contains("reason=timeout"),"independent deadline diagnostic");
+
+        // 08:19:11.584. A match at a junction with a 9.8 m separation
+        // cannot justify an instruction after loss and route replacement.
+        progress.reset();
+        select(0,995,right393,right393);
+        select(100,996,right393,right393);
+        gap395(200,997,right393,29,9.8);
+        check(!progress.fixedRowDuringGap() && progress.diagnostic().contains("reason=junction"),
+              "do not cross a junction on a distance-only change");
+        off(2682,999,right393,0,"ROUTE_LOST",false);
+        check(!progress.fixedRowDuringGap(),"lost route must stay empty");
+        epoch++;
+        Turn rerouted=new Turn(81,1234,Action.UTURN_LEFT);
+        gap395(3072,1000,rerouted,234,2);
+        check(!progress.fixedRowDuringGap(),"wait for confirmed reroute");
+        check(select(3350,1001,rerouted,rerouted).manoeuvre==rerouted,"accept confirmed new route");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -445,6 +554,8 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().fractionalProgress();
         new RouteProgressReplay().lostRoute393();
         new RouteProgressReplay().movingGapGuards();
+        new RouteProgressReplay().shortGap395();
+        new RouteProgressReplay().gap395Guards();
         new RouteProgressReplay().drive();
     }
 }

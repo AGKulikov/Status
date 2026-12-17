@@ -1,0 +1,174 @@
+"""Moving a current native lane sign through a sudden collision on a 1920 x 720 cluster."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+if __package__:
+    from . import test_primary_turn_placemark as recording
+else:
+    import test_primary_turn_placemark as recording
+
+
+REPLAY = """
+import android.os.SystemClock;
+import java.util.List;
+
+public final class TurnRelocation {
+    // Replay the leg order and distances from 3.9.5. Obstacle bounds and the delay
+    // between setIcon and onTaskFinished were not logged, so both are test inputs.
+    private final MapOverlayPlacementCoordinator c = new MapOverlayPlacementCoordinator();
+    private final PrimaryTurnPlacemark p = new PrimaryTurnPlacemark();
+    private final LaneGuidanceAppearance style = new LaneGuidanceAppearance();
+    private final RecordingMap map = new RecordingMap();
+    private PrimaryTurnSample sample;
+    private String side = "TOP_RIGHT";
+    private int readyRequests, callbacks;
+
+    TurnRelocation() {
+        RecordingMap.Window window = new RecordingMap.Window();
+        window.x = 960;
+        window.y = 360;
+        c.attach(window,1920,720);
+        c.updateNavigationState(true,true,4,0,55.045,37,0);
+        p.setFactory(new FactoryTurnRenderer() {
+            @Override List<MapOverlayPlacementCoordinator.Footprint> prepare(
+                    FactoryTurnArtwork input, boolean lanes, boolean night, LaneGuidanceAppearance appearance,
+                    int scale, MapOverlayPlacementCoordinator coordinator) {
+                List<MapOverlayPlacementCoordinator.Footprint> result =
+                        super.prepare(input,lanes,night,appearance,scale,coordinator);
+                result.removeIf(f -> !side.equals(f.legName));
+                return result;
+            }
+        },false);
+        RecordingMap.Pin.immediate = false;
+    }
+
+    void pass(long now,int meters,boolean blocked) throws Exception {
+        if (sample == null || meters != ((FactoryTurnArtwork)sample.texture.provider).meters) {
+            sample = RecordingMap.nativeInput(sample,meters,now);
+            sample.texture.combined = true;
+        }
+        SystemClock.now = now;
+        c.beginLayout();
+        // A previously unoccupied slot becomes unavailable between two passes.
+        if ("LEFT_CENTER".equals(side)) c.reserveCentered("cameras","one",55.050,36.925,14,14);
+        if ("RIGHT_CENTER".equals(side)) c.reserveCentered("cameras","two",55,37.075,14,14);
+        if (blocked) c.reserveCentered("cameras","third",55,37,500,500);
+        p.show(map,sample,100,5f,c,style,()->{
+            callbacks++;
+            if (p.consumeFollowingReady()) readyRequests++;
+        });
+        p.reserve(c);
+    }
+
+    RecordingMap.Pin first() throws Exception {
+        pass(1000,89,false);
+        pass(1399,87,false);
+        check(map.pins.isEmpty());
+        pass(1400,85,false);
+        RecordingMap.Pin first=map.pin;
+        first.loaded.onTaskFinished();
+        check(!first.visible && readyRequests==0);
+        pass(1600,85,false);
+        check(first.visible && p.replacesCard(sample,c));
+        return first;
+    }
+
+    RecordingMap.Pin move() throws Exception {
+        RecordingMap.Pin first=first();
+        side="LEFT_CENTER";
+        pass(1814,84,false);
+        check(!first.visible && map.pins.size()==1 && !map.pin.visible);
+        check("loading".equals(p.presentation()) && p.transitionState(sample).contains("image_conflict"));
+        return map.pin;
+    }
+
+    void twoMoves(int callbackMs) throws Exception {
+        RecordingMap.Pin left=move();
+        SystemClock.now=1814+callbackMs;
+        left.loaded.onTaskFinished();
+        check(!left.visible && readyRequests==1);
+        left.loaded.onTaskFinished();
+        check(!left.visible && !p.consumeFollowingReady() && readyRequests==1 && callbacks==2);
+        // The callback requests a shared placement pass. It must never publish the pin itself.
+        pass(1814+callbackMs+2,84,false);
+        check(left.visible && p.replacesCard(sample,c));
+        check(p.progress(sample).contains("last_icon_callback_ms="+callbackMs+";"));
+        check(p.progress(sample).contains("last_ready_to_publish_ms=2"));
+        pass(2200,81,false);
+        RecordingMap.Pin refresh=map.pin;
+        refresh.loaded.onTaskFinished();
+        check(readyRequests==1 && left.visible); // ordinary distance update
+        pass(2400,81,false);
+        check(refresh.visible && !left.visible);
+        side="RIGHT_CENTER";
+        pass(3336,68,false);
+        RecordingMap.Pin right=map.pin;
+        check(!refresh.visible && !right.visible);
+        SystemClock.now=3336+callbackMs;
+        right.loaded.onTaskFinished();
+        check(!right.visible && readyRequests==2);
+        pass(3336+callbackMs+2,66,false);
+        check(right.visible && p.replacesCard(sample,c));
+        check(p.transitionState(sample).contains("leg=RIGHT_CENTER"));
+    }
+
+    void invalidation(int reason) throws Exception {
+        RecordingMap.Pin left=move();
+        if (reason==0) p.withdrawInvalid(map,null,c);
+        if (reason==1) {
+            PrimaryTurnSample changed=RecordingMap.nativeInput(null,83,1816);
+            changed.routeEpoch++;
+            p.withdrawInvalid(map,changed,c);
+        }
+        if (reason==2) SystemClock.now=3314; // 1500 ms from the start of this upload
+        left.loaded.onTaskFinished();
+        if (reason==3) pass(1817,84,true);  // replacement position no longer clear
+        if (reason==4) pass(1817,19,false); // already below first-entry cutoff
+        check(!left.visible && map.pins.isEmpty() && !p.replacesCard(sample,c));
+        check(readyRequests==(reason<3?0:1));
+    }
+
+    void bounded() throws Exception {
+        RecordingMap.Pin left=move();
+        left.loaded.onTaskFinished();
+        pass(1816,84,false);
+        check(left.visible && readyRequests==1);
+        side="RIGHT_CENTER";
+        RecordingMap.Pin.immediate=true;
+        pass(1817,83,false);
+        RecordingMap.Pin right=map.pin;
+        check(!left.visible && !right.visible && readyRequests==1);
+        pass(2017,83,false);
+        check(right.visible && readyRequests==1);
+    }
+
+    static void check(boolean value) { if (!value) throw new AssertionError(); }
+
+    public static void main(String[] args) throws Exception {
+        for (int ms : new int[]{0,8,16,80,195,196}) new TurnRelocation().twoMoves(ms);
+        for (int i=0;i<5;i++) new TurnRelocation().invalidation(i);
+        new TurnRelocation().bounded();
+    }
+}
+"""
+
+
+class TestTurnRelocation(unittest.TestCase):
+    def test_relocate_after_callback_once_and_revalidate_every_reservation(self):
+        fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()
+        fixtures['ru.natro.navigation.TurnRelocation'] = REPLAY
+        with tempfile.TemporaryDirectory() as working:
+            root = Path(working)
+            paths = []
+            for name, body in fixtures.items():
+                package, simple = name.rsplit('.', 1)
+                destination = root / (simple + '.java')
+                destination.write_text(f'package {package};\n{body}')
+                paths.append(str(destination))
+            sources = [str(recording.SOURCE / (name + '.java')) for name in (
+                'ReflectMethods', 'PrimaryTurnPlacemark', 'FactoryTurnArtwork',
+                'TurnBalloonLayout', 'MapOverlayPlacementCoordinator')]
+            subprocess.run(['java', 'com.sun.tools.javac.Main', '-d', str(root), *paths, *sources], check=True)
+            subprocess.run(['java', '-cp', str(root), 'ru.natro.navigation.TurnRelocation'], check=True)

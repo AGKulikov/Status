@@ -140,6 +140,15 @@ public final class InstrumentOemController {
                 if (InstrumentDisplayLauncher.interruptLaunch(reason)) wake.interruptedAutomatic();
             }
 
+            @Override public void checkNavigationReturn() {
+                if (!watchingPanel || priorityMonitor == null) return;
+                if (priorityMonitor.navigationIdleConfirmed()) {
+                    wake.navigationReturned(priorityMonitor.navigationTabAt(), priorityMonitor.controlCenterAt());
+                } else {
+                    trace("priority_return idle_unconfirmed " + priorityMonitor.navigationEvidence());
+                }
+            }
+
             @Override public void resumeLaunch() {
                 main.post(() -> {
                     if (watchingPanel && !InstrumentDisplayLauncher.launchPending())

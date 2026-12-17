@@ -20,6 +20,8 @@ final class InstrumentWakeRecovery {
         default boolean launchBusy() { return false; }
         default void interruptLaunch(String reason) {}
         default void resumeLaunch() {}
+        /** MAIN only. Re-read existing DIM menu observations without sending any command. */
+        default void checkNavigationReturn() {}
     }
 
     private final InstrumentPanelLaunchCoordinator.Scheduler scheduler;
@@ -32,7 +34,8 @@ final class InstrumentWakeRecovery {
     private boolean powerOff, conflict, withdrawn, deferred, probing;
     private long cycleAt = -1;
     // Callback receipt and processing can be hundreds of milliseconds apart at startup.
-    // This boundary is ONLY for the two independent OEM return signals.
+    // Order withdrawals and the two independent OEM return signals by receipt.
+    // Never lower the fence for action 35, a command, or a draw.
     private long returnAfter = -1;
     private int returnMask = -1;
     private String withdrawalReason = "none";
@@ -126,22 +129,26 @@ final class InstrumentWakeRecovery {
 
     void action(int action, long receivedAt) {
         if (display < 0) return;
-        if (receivedAt < cycleAt) {
-            if (action == 35) host.trace("sdk_action=35 unmatched=true reason=prior_cycle uptime="
-                    + receivedAt + " cycle_at=" + cycleAt);
-            return;
-        }
         if (action == 35) {
-            if (!blocked()) presentation.permission(receivedAt);
-        } else if (action == 33 || action == 36) {
+            if (receivedAt < cycleAt) host.trace("sdk_action=35 unmatched=true reason=prior_cycle uptime="
+                    + receivedAt + " cycle_at=" + cycleAt);
+            else if (!blocked()) presentation.permission(receivedAt);
+        } else if ((action == 33 || action == 36) && currentWithdrawal(receivedAt)) {
             yieldDisplay("sdk_action_" + action, receivedAt);
         }
     }
 
     void mode(int mode, long receivedAt) {
-        if (display < 0 || receivedAt < cycleAt) return;
+        if (display < 0 || !currentWithdrawal(receivedAt)) return;
         host.trace("navigation_mode_event=" + mode + " source=menu");
         if (mode == 1 || mode == 2 || mode == 4) yieldDisplay("navigation_mode_" + mode, receivedAt);
+    }
+
+    private boolean currentWithdrawal(long receivedAt) {
+        // A second exit may already be queued when MAIN processes the first.
+        // It cancels even a just-scheduled return based on the intervening pair.
+        // Any independent reset (power, priority, manual, display) clears returnAfter.
+        return returnAfter >= 0 ? receivedAt > returnAfter : receivedAt >= cycleAt;
     }
 
     void yieldDisplay(String reason) {
@@ -163,6 +170,9 @@ final class InstrumentWakeRecovery {
         host.trace("yield reason=" + reason + " exit_uptime_ms=" + returnAfter
                 + " callback_wait_ms=" + (cycleAt - returnAfter) + " prior_match=" + confirmed
                 + " in_probe=" + inProbe + " attempts=" + attempts + " driver_choice=" + driverChoice);
+        // Menu and navigation use different Binder callbacks. A later idle pair
+        // may have reached MAIN first. Apply the same two strict receipt checks.
+        if (!driverChoice) host.checkNavigationReturn();
     }
 
     void navigationReturned(long tabAt, long centerAt) {
@@ -238,6 +248,7 @@ final class InstrumentWakeRecovery {
         driving = true;
         began = scheduler.now();
         cycleAt = began;
+        returnAfter = -1;
         if (initial && !blocked()) presentation.initialDrive(began);
         else presentation.invalidate(began, "drive_boundary");
         host.trace("armed source=drive vendor_permitted=" + permitted);
