@@ -15,7 +15,8 @@ final class SizeTest {
     }
     static String layer;
     static Box reduce(Box b) {
-        if (!layer.equals(b.kind()) && !layer.equals("others"))
+        boolean marker = layer.equals("markers") && (b.kind().equals("event") || b.kind().equals("finish"));
+        if (!marker && !layer.equals(b.kind()) && !layer.equals("others"))
             return b;
         boolean main = b.kind().equals("app") && b.l() == 91 && b.t() == 0 && b.r() == 265 && b.b() == 68;
         if (main && layer.equals("app"))
@@ -56,7 +57,8 @@ final class SizeTest {
         half = parts[0].equals("edge") || tall || trim;
         boolean adapt = parts[0].equals("trial");
         boolean staged = adapt || parts[0].equals("full");
-        layer = Set.of("app", "cursor", "event", "finish", "others").contains(parts[0]) ? parts[0] : null;
+        layer = Set.of("app", "cursor", "event", "finish", "others", "markers").contains(parts[0])
+            ? parts[0] : null;
         if (layer == null && !half && !staged && !parts[0].equals("old"))
             throw new IllegalArgumentException(name);
         List<Frame> input = World.route(id, true);
