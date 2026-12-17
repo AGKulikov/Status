@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "c5dc32e21e22bec3ece9fe00beeb71f158b2ce46e63a2bae5acf4819c30970d1",
+  "ledger_sha256": "30e2169beb7e858c0efa278952bef22553fa2fbbfcb96a1bbd3910953d362124",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6228,11 +6228,22 @@
     {
       "key": "S436",
       "start": 9309,
-      "end": 9317,
+      "end": 9318,
       "level": 2,
       "title": "17.12.2026 · Доработки по выезду 3.9.7 и входящим файлам",
       "parents": [
         "S000"
+      ]
+    },
+    {
+      "key": "S437",
+      "start": 9319,
+      "end": 9323,
+      "level": 3,
+      "title": "17.12.2026 · Результаты 3.9.8",
+      "parents": [
+        "S000",
+        "S436"
       ]
     }
   ]
