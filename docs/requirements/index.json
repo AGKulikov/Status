@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "59fedb916523600b02ad84d0729331b7089606cab6596160ac7a3a288126f222",
+  "ledger_sha256": "b8e1d2d1e98ec49fc30d1d7aad3f8a9226a3eab597fae044d90695a4360ad53b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6172,9 +6172,20 @@
     {
       "key": "S431",
       "start": 9289,
-      "end": 9291,
+      "end": 9292,
       "level": 3,
       "title": "17.12.2026 · Подготовка пары 3.9.7",
+      "parents": [
+        "S000",
+        "S418"
+      ]
+    },
+    {
+      "key": "S432",
+      "start": 9293,
+      "end": 9295,
+      "level": 3,
+      "title": "17.12.2026 · Итоги 3.9.7",
       "parents": [
         "S000",
         "S418"
