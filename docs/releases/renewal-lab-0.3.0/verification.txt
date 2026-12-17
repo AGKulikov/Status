@@ -1,0 +1,22 @@
+zipalign OK
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: 6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75
+package: name='ru.natro.renewallab' versionCode='4' versionName='0.3.0' platformBuildVersionName='9' platformBuildVersionCode='28' compileSdkVersion='28' compileSdkVersionCodename='9'
+sdkVersion:'28'
+targetSdkVersion:'28'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.ACCESS_WIFI_STATE'
+uses-permission: name='android.permission.CHANGE_WIFI_MULTICAST_STATE'
+application-label:'Natro Renewal Lab'
+launchable-activity: name='ru.natro.renewallab.Lab'  label='' icon=''
+native-code: 'arm64-v8a'
+  Machine:                           AArch64
+    70: 00000000000a96fc  1204 FUNC    GLOBAL DEFAULT    13 Java_ru_natro_renewallab_Bridge_run
+ARM64 API 28: 69 dynamic imports resolved in libc.so, libdl.so, libm.so
+JNI: native entry point and 5 callback descriptors checked
+0.2.0 -> 0.3.0: matching package and signer, versionCode 3 -> 4
+14a6772951700188a6125da77d66c1e5f07440ad661db5f297f8212ed8258af1
+Identical signed and unsigned payloads, no private build path. ZIP entries 6

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f75f9c856b2616b660c45da6327ec6f32391580c34108af924a5c379da011b73",
+  "ledger_sha256": "990bf8b6d984ced5e2eaba9fa3a7efd3b32aed5bd2b058737c6271d0ee948b4c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6102,9 +6102,19 @@
     {
       "key": "S425",
       "start": 9264,
-      "end": 9266,
+      "end": 9267,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, испытание записи на отдельном пакете",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S426",
+      "start": 9268,
+      "end": 9270,
+      "level": 2,
+      "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.0",
       "parents": [
         "S000"
       ]
