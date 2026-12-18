@@ -15,7 +15,10 @@ def prepareRenewal = tasks.register('prepareNatroRenewal', Exec) {
 android.sourceSets.geely.jniLibs.srcDir(new File(packaged, 'jniLibs'))
 android.sourceSets.geely.assets.srcDir(new File(packaged, 'assets'))
 tasks.configureEach {
-    if (name ==~ /mergeGeely.*(JniLibFolders|Assets)/ || name ==~ /.*[Ll]int.*Geely.*/) {
+    // AGP uses both lintVital...GeelyRelease and generateGeelyReleaseLintVitalReportModel.
+    // Both read the generated assets directly, independently of mergeGeelyReleaseAssets.
+    def readsGeelyLintInputs = name.contains('Geely') && name.toLowerCase(Locale.ROOT).contains('lint')
+    if (name ==~ /mergeGeely.*(JniLibFolders|Assets)/ || readsGeelyLintInputs) {
         dependsOn prepareRenewal
     }
 }
