@@ -25,6 +25,8 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
+import dezz.status.widget.integration.ConnectorType;
+import dezz.status.widget.integration.ConnectorValue;
 import dezz.status.widget.phone.liveactivity.ApnsCredentialStore;
 import dezz.status.widget.phone.liveactivity.LiveActivityProvisioningStore;
 import dezz.status.widget.settings.SettingsBackNavigation;
@@ -40,7 +42,11 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
     private EditText keyId;
     private EditText topic;
     private MaterialSwitch production;
-    private TextView status;
+    private TextView keyStatus;
+    private TextView phoneStatus;
+    private TextView helperStatus;
+
+    @Override protected boolean usesEditorSections() { return false; }
 
     @Override protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -50,6 +56,26 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         setContentView(screen);
         SettingsBackNavigation.install(this, screen);
         refresh();
+        if (savedInstanceState != null) {
+            teamId.setText(savedInstanceState.getString("team", credentials.teamId()));
+            keyId.setText(savedInstanceState.getString("key", credentials.keyId()));
+            topic.setText(savedInstanceState.getString("topic", credentials.topic()));
+            production.setChecked(savedInstanceState.getBoolean("production", credentials.production()));
+        }
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        // Only the public identifiers survive a system document picker recreation.
+        state.putString("team", teamId.getText().toString());
+        state.putString("key", keyId.getText().toString());
+        state.putString("topic", topic.getText().toString());
+        state.putBoolean("production", production.isChecked());
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshPhoneStatus();
     }
 
     @NonNull private View buildScreen() {
@@ -61,25 +87,24 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         scroll.addView(page, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
-        page.addView(label("APNs для Live Activity", 30, Typeface.BOLD));
-        TextView explanation = label(
-                "Ключ импортируется после установки, шифруется Android Keystore и не входит "
-                        + "в APK или Git. Полная резервная копия защищает его вашим паролем. Используйте отдельный Topic Specific "
-                        + "ключ только для Helper.", 14, Typeface.NORMAL);
-        explanation.setTextColor(getColor(R.color.settings_secondary_text));
-        page.addView(explanation, margin(7));
+        keyStatus = label("", 17, Typeface.BOLD);
+        phoneStatus = label("", 17, Typeface.BOLD);
+        helperStatus = label("", 14, Typeface.NORMAL);
+        helperStatus.setTextColor(getColor(R.color.settings_secondary_text));
+        page.addView(keyStatus, margin(0));
+        page.addView(phoneStatus, margin(5));
+        page.addView(helperStatus, margin(5));
 
         teamId = field("Apple Team ID (10 символов)");
         keyId = field("APNs Key ID (10 символов)");
         topic = field("Live Activity topic");
-        topic.setText(credentials.topic());
-        page.addView(teamId, margin(22));
-        page.addView(keyId, margin(10));
-        page.addView(topic, margin(10));
+        page.addView(fieldRow("Team ID", teamId), margin(16));
+        page.addView(fieldRow("Key ID", keyId), margin(8));
+        page.addView(fieldRow("Тема APNs", topic), margin(8));
 
         production = new MaterialSwitch(this);
-        production.setText("Production APNs");
-        production.setTextColor(getColor(android.R.color.black));
+        production.setText("Рабочая среда APNs (Production)");
+        production.setTextColor(getColor(R.color.settings_primary_text));
         production.setTextSize(17);
         production.setPadding(dp(8), dp(12), dp(8), dp(12));
         page.addView(production, margin(8));
@@ -88,14 +113,21 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         importButton.setOnClickListener(view -> chooseP8());
         page.addView(importButton, margin(14));
 
-        MaterialButton removeButton = button("Удалить APNs-ключ с магнитолы");
-        removeButton.setOnClickListener(view -> confirmRemove());
-        page.addView(removeButton, margin(9));
+        TextView explanation = label("Используйте отдельный ключ для Helper. "
+                + "Natro шифрует его через Android Keystore. Полную резервную копию защищает ваш пароль.",
+                14, Typeface.NORMAL);
+        explanation.setTextColor(getColor(R.color.settings_secondary_text));
+        page.addView(explanation, margin(10));
 
-        status = label("", 14, Typeface.NORMAL);
-        status.setTextColor(getColor(R.color.settings_secondary_text));
-        status.setPadding(dp(8), dp(14), dp(8), dp(8));
-        page.addView(status);
+        View divider = new View(this);
+        divider.setBackgroundColor(getColor(R.color.settings_separator));
+        LinearLayout.LayoutParams line = margin(24);
+        line.height = dp(1);
+        page.addView(divider, line);
+        MaterialButton removeButton = button("Удалить ключ APNs с магнитолы");
+        removeButton.setTextColor(getColor(R.color.settings_destructive));
+        removeButton.setOnClickListener(view -> confirmRemove());
+        page.addView(removeButton, margin(16));
         return scroll;
     }
 
@@ -118,7 +150,7 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
             credentials.save(teamId.getText().toString(), keyId.getText().toString(),
                     topic.getText().toString(), production.isChecked(), pem);
             refresh();
-            Toast.makeText(this, "Ключ выбран. Сохраните изменения кнопкой «Применить».", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Ключ добавлен в черновик. Сохраните настройки, чтобы применить его.", Toast.LENGTH_LONG).show();
         } catch (Exception error) {
             new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Ключ не сохранён")
                     .setMessage(error.getMessage() == null ? "Проверьте .p8 и идентификаторы"
@@ -131,8 +163,7 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
 
     private void confirmRemove() {
         new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Удалить APNs-ключ?")
-                .setMessage("Push-to-start с магнитолы перестанет работать, пока ключ не будет "
-                        + "импортирован снова.")
+                .setMessage("Магнитола не сможет запустить Live Activity на iPhone, пока вы снова не добавите ключ.")
                 .setPositiveButton("Удалить", (dialog, which) -> {
                     try{credentials.clear();refresh();}
                     catch(Exception failure){Toast.makeText(this,"Не удалось подготовить удаление ключа",Toast.LENGTH_LONG).show();}
@@ -146,11 +177,36 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         topic.setText(credentials.topic());
         production.setChecked(credentials.production());
         boolean keyReady = credentials.isConfigured();
+        keyStatus.setText(keyReady ? "Ключ APNs готов" : "Ключ APNs не настроен");
+        keyStatus.setTextColor(getColor(keyReady ? R.color.settings_success : R.color.settings_warning));
+        refreshPhoneStatus();
+    }
+
+    private void refreshPhoneStatus() {
+        Boolean connected = null;
+        WidgetService service = WidgetService.getInstance();
+        if (service != null) {
+            for (ConnectorValue value : service.connectorValueSnapshot()) {
+                if (value.connectorType == ConnectorType.PHONE && "connected".equals(value.resourceId)
+                        && value.available && value.fresh && value.rawValue instanceof Boolean) {
+                    connected = (Boolean) value.rawValue;
+                    break;
+                }
+            }
+        }
+        phoneStatus.setText(connected == null ? "Связь с iPhone не подтверждена"
+                : connected ? "iPhone подключён" : "iPhone не подключён");
         boolean helperReady = provisioning.readyForStart();
-        status.setText("APNs-ключ: " + (keyReady ? "готов" : "не настроен")
-                + "\nТокен и конфигурация Helper: "
-                + (helperReady ? "получены" : "ожидаются при следующем Bluetooth-подключении")
-                + "\nPush-to-start: " + (keyReady && helperReady ? "готов" : "не готов"));
+        helperStatus.setText(helperReady ? "Токен и настройки Helper получены."
+                : "Подключите iPhone по Bluetooth, чтобы получить токен и настройки Helper.");
+    }
+
+    private View fieldRow(String title, EditText field) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(label(title, 16, Typeface.NORMAL), new LinearLayout.LayoutParams(dp(168), -2));
+        row.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
+        return row;
     }
 
     @Override protected void flushSettingsDraft() {
@@ -180,7 +236,7 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         EditText result = new EditText(this);
         result.setHint(hint);
         result.setSingleLine(true);
-        result.setTextColor(getColor(android.R.color.black));
+        result.setTextColor(getColor(R.color.settings_primary_text));
         result.setHintTextColor(getColor(R.color.settings_tertiary_text));
         result.setInputType(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -202,7 +258,7 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         label.setText(text);
         label.setTextSize(sp);
         label.setTypeface(Typeface.DEFAULT, style);
-        label.setTextColor(getColor(android.R.color.black));
+        label.setTextColor(getColor(R.color.settings_primary_text));
         return label;
     }
 

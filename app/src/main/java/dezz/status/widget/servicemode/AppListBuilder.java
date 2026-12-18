@@ -25,8 +25,8 @@ final class AppListBuilder {
     private AppListBuilder() {}
 
     /**
-     * Apps eligible for hiding: enabled, non-system, not the stealth app itself.
-     * Items are pre-checked unless the user previously marked them as "keep visible".
+     * Other eligible apps are pre-checked subject to exclusions. Hiding Natro's own entry
+     * points requires a separate explicit choice on each visit.
      */
     static List<AppInfo> hidableApps(Context context, ExcludeAppsStorage excludeStorage) {
         PackageManager pm = context.getPackageManager();
@@ -40,7 +40,7 @@ final class AppListBuilder {
         for (ApplicationInfo appInfo : packages) {
             if (appInfo.packageName.equals(currentPackageName)) {
                 result.add(new AppInfo(currentPackageName, NatroSelfVisibility.LABEL,
-                        appInfo.loadIcon(pm), !appsToKeep.contains(currentPackageName)));
+                        appInfo.loadIcon(pm), false));
                 continue;
             }
             if (AlwaysIgnoreAppResolver.alwaysIgnoreApp(appInfo, currentPackageName)) continue;

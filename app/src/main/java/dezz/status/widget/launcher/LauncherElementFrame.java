@@ -44,6 +44,7 @@ public final class LauncherElementFrame extends MaterialCardView {
     private boolean preserveAspectRatio;
     private boolean stayBehindSiblings;
     private int snapPx = 20;
+    private float editorViewportScale = 1f;
     private int minimumWidthPx;
     private int minimumHeightPx;
     private float downRawX;
@@ -159,6 +160,11 @@ public final class LauncherElementFrame extends MaterialCardView {
         minimumHeightPx = Math.max(1, height);
     }
 
+    /** Only scaled editor canvases opt in. Normal HOME frames always use screen pixels. */
+    public void setEditorViewportScale(float scale) {
+        editorViewportScale = Float.isFinite(scale) && scale > 0f ? scale : 1f;
+    }
+
     public void setPreserveAspectRatio(boolean preserve) {
         preserveAspectRatio = preserve;
     }
@@ -237,6 +243,11 @@ public final class LauncherElementFrame extends MaterialCardView {
     private void applyGeometry(@NonNull FrameLayout.LayoutParams lp,
                                int dx, int dy, int gridSnapPx) {
         View parent = (View) getParent();
+        if (editorViewportScale != 1f) {
+            // Raw screen deltas preserve the physical touch slop. Resize and snap use canvas pixels.
+            dx = Math.round(dx / editorViewportScale);
+            dy = Math.round(dy / editorViewportScale);
+        }
         if (resizeCorner != LauncherPanelResizeMath.Corner.NONE) {
             LauncherPanelResizeMath.Rect start =
                     new LauncherPanelResizeMath.Rect(

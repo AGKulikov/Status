@@ -864,7 +864,8 @@ public final class NavigationHudEndpointService extends Service {
             Bundle data = new Bundle();
             data.putString(NavigationBridgeContract.KEY_SESSION_ID, session);
             data.putString(NavigationBridgeContract.KEY_CONFIGURATION_JSON,
-                    normalized);
+                    NavigationConfigurationProvider.forNavigator(normalized,
+                            new Preferences(this).launcherHideTopBarsOnHome.get()));
             send(target, NavigationBridgeContract.MSG_APPLY_CONFIGURATION, data);
         } catch (JSONException failure) {
             replyError(target, "CONFIGURATION_ERROR", failure.getMessage());

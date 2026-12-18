@@ -17,7 +17,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
-import dezz.status.widget.mqtt.MqttController;
+import dezz.status.widget.settings.SettingsAppearance;
+import dezz.status.widget.settings.SettingsStyle;
 
 /** Human-facing MQTT connection editor. Brick appearance is deliberately kept elsewhere. */
 public final class MqttSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -36,13 +37,40 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
     private EditText keepAlive;
     private TextView status;
     private LinearLayout advanced;
+    private Button advancedButton;
+    private final Runnable statusTick = new Runnable() {
+        @Override public void run() {
+            refreshStatus();
+            status.postDelayed(this, 1000L);
+        }
+    };
+
+    @Override protected boolean usesEditorSections() { return false; }
+
+    @Override protected void onResume() {
+        super.onResume();
+        status.removeCallbacks(statusTick);
+        status.post(statusTick);
+    }
+
+    @Override protected void onPause() {
+        status.removeCallbacks(statusTick);
+        super.onPause();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("advanced", advanced.getVisibility() == View.VISIBLE);
+        super.onSaveInstanceState(state);
+    }
 
     @Override protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
         prefs = new Preferences(this);
         View screen = buildScreen();
+        String focus = getIntent().getStringExtra(SettingsAppearance.EXTRA_FOCUS);
+        setAdvanced(state != null && state.getBoolean("advanced") || focusesAdvanced(focus));
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     private View buildScreen() {
@@ -51,22 +79,11 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
 
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = new Button(this);
-        back.setText("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Подключение MQTT", 24), weighted());
-        page.addView(header, matchWrap());
-
-        status = label("");
-        page.addView(status, topMargin(8));
-        refreshStatus();
-
         enabled = check("Использовать MQTT", prefs.mqttEnabled.get());
-        page.addView(enabled, topMargin(12));
+        page.addView(enabled, matchWrap());
+        status = label("");
+        page.addView(status, topMargin(4));
+        refreshStatus();
         host = field(page, "Адрес брокера", prefs.mqttHost.get(), false);
         port = field(page, "Порт", String.valueOf(prefs.mqttPort.get()), true);
         tls = check("Защищённое соединение TLS", prefs.mqttTls.get());
@@ -74,31 +91,33 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
         username = field(page, "Имя пользователя", prefs.mqttUsername.get(), false);
         password = field(page, "Новый пароль (пусто — оставить текущий)", "", false);
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
 
-        Button advancedButton = new Button(this);
+        advancedButton = new Button(this);
         advancedButton.setText("Дополнительные параметры");
         page.addView(advancedButton, topMargin(16));
         advanced = column();
         advanced.setVisibility(View.GONE);
-        clientId = field(advanced, "Client ID (пусто — автоматически)",
+        clientId = field(advanced, "ID клиента (пусто — автоматически)",
                 prefs.mqttClientId.get(), false);
         deviceId = field(advanced, "Имя этой магнитолы", prefs.mqttDeviceId.get(), false);
-        baseTopic = field(advanced, "Базовый topic", prefs.mqttBaseTopic.get(), false);
+        baseTopic = field(advanced, "Базовая тема", prefs.mqttBaseTopic.get(), false);
         qos = field(advanced, "QoS (0 или 1)", String.valueOf(prefs.mqttQos.get()), true);
         keepAlive = field(advanced, "Проверка связи, секунд",
                 String.valueOf(prefs.mqttKeepAliveSeconds.get()), true);
         keepAwake = check("Поддерживать связь при погасшем экране", prefs.mqttKeepAwake.get());
         advanced.addView(keepAwake, topMargin(6));
         page.addView(advanced, matchWrap());
-        advancedButton.setOnClickListener(v -> advanced.setVisibility(
-                advanced.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        advancedButton.setOnClickListener(v -> setAdvanced(advanced.getVisibility() != View.VISIBLE));
 
-        TextView hint = label("После сохранения виджет переподключится сам. Старое состояние "
-                + "останется отмеченным как неактуальное до получения свежих retained-данных.");
+        TextView hint = label("После сохранения виджет подключится заново. Показания обновятся, когда сервер пришлёт данные.");
         page.addView(hint, topMargin(14));
 
         Button save = new Button(this);
-        save.setText("Применить и подключиться");
+        save.setText("Сохранить и подключиться");
+        dezz.status.widget.settings.SettingsEditSession session =
+                dezz.status.widget.settings.SettingsEditSession.find(this);
+        if (session != null && session.isNested()) save.setVisibility(View.GONE);
         save.setOnClickListener(v -> save());
         page.addView(save, topMargin(18));
         return scroll;
@@ -107,7 +126,7 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
     private void save() {
         dezz.status.widget.settings.SettingsEditSession session=dezz.status.widget.settings.SettingsEditSession.find(this);
         if(session!=null&&session.apply(this)){
-            Toast.makeText(this,session.isNested()?"Подключение выполнится после применения в основном редакторе":"Настройки MQTT сохранены",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,session.isNested()?"Подключение выполнится после сохранения в основном редакторе":"Настройки MQTT сохранены",Toast.LENGTH_SHORT).show();
             password.setText("");refreshStatus();
         }
     }
@@ -135,14 +154,32 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
     }
 
     private void refreshStatus() {
-        if (status == null) return;
-        status.setText("Состояние: " + (MqttController.isConnected()
-                ? "подключено" : MqttController.connectionDetail()));
+        status.setText(SmartHomeStatus.mqtt(prefs));
+    }
+
+    private void setAdvanced(boolean expanded) {
+        advanced.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        advancedButton.setText(expanded ? "Скрыть дополнительные параметры" : "Дополнительные параметры");
+    }
+
+    private boolean focusesAdvanced(String focus) {
+        if (focus == null || focus.trim().isEmpty()) return false;
+        for (int i = 0; i < advanced.getChildCount(); i++) {
+            View child = advanced.getChildAt(i);
+            if (child instanceof TextView && !(child instanceof EditText)
+                    && focus.equalsIgnoreCase(((TextView) child).getText().toString())) return true;
+        }
+        return false;
     }
 
     private EditText field(LinearLayout parent, String title, String value, boolean numeric) {
-        parent.addView(label(title), topMargin(9));
+        TextView caption = label(title);
+        parent.addView(caption, topMargin(9));
         EditText edit = new EditText(this);
+        edit.setId(View.generateViewId());
+        edit.setSaveEnabled(false);
+        caption.setLabelFor(edit.getId());
+        edit.setContentDescription(title);
         edit.setText(value == null ? "" : value);
         edit.setSingleLine(true);
         if (numeric) edit.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -169,7 +206,7 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
     private TextView label(String text) {
         TextView view = new TextView(this);
         view.setText(text);
-        view.setTextSize(14);
+        view.setTextSize(SettingsStyle.textSp(this));
         return view;
     }
 
@@ -186,9 +223,9 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private static String text(EditText value) { return value.getText() == null ? ""
             : value.getText().toString().trim(); }
-    private static int number(EditText field,String label,int min,int max) {
+    private int number(EditText field,String label,int min,int max) {
         try {int value=Integer.parseInt(text(field));if(value<min||value>max)throw new NumberFormatException();field.setError(null);return value;}
-        catch(NumberFormatException invalid){String message=label+": введите целое число от "+min+" до "+max;field.setError(message);throw new IllegalArgumentException(message);}
+        catch(NumberFormatException invalid){if(field.getParent()==advanced)setAdvanced(true); String message=label+": введите целое число от "+min+" до "+max;field.setError(message);throw new IllegalArgumentException(message);}
     }
     private static String safeMessage(Throwable error) { return error.getMessage() == null
             ? error.getClass().getSimpleName() : error.getMessage(); }

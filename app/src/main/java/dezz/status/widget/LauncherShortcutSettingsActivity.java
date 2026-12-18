@@ -70,6 +70,8 @@ import dezz.status.widget.integration.SourceBinding;
 import dezz.status.widget.scenario.IntentActionRule;
 import dezz.status.widget.scenario.IntentActionRuleStore;
 import dezz.status.widget.settings.AppleColorPickerDialog;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
 import dezz.status.widget.settings.VectorIconPickerDialog;
 import dezz.status.widget.performance.PerformanceExecutors;
 import dezz.status.widget.performance.PerformancePickerTask;
@@ -93,7 +95,8 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
     private PanelGridLayout previewGrid;
     private PanelContentEditOverlay previewOverlay;
     private FrameLayout previewHost;
-    @Override public View settingsPreview(){return previewHost;}
+    private ScrollView previewScroll;
+    @Override public View settingsPreview() { return previewScroll; }
     private GridSlider columnsSlider;
     private GridSlider rowsSlider;
     private GridSlider gapSlider;
@@ -129,10 +132,11 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         migrateRuleIcons();
         store.load();
         gridConfig = gridStore.load(store.all());
-        setTitle(systemShadeMode ? "Кнопки системной шторки" : "Иконки HOME");
+        setTitle(systemShadeMode ? "Кнопки системной шторки"
+                : isPassengerLauncherProfile() ? "Кнопки и действия пассажира" : "Кнопки и действия");
         View screen = systemShadeMode ? buildShadeScreen() : buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen, getTitle().toString(), this::finish);
         refresh();
         if (savedInstanceState != null) addHandled = savedInstanceState.getBoolean("addHandled");
         if (!addHandled && getIntent().getBooleanExtra(EXTRA_ADD_NEW, false)) {
@@ -165,40 +169,15 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
 
     @NonNull
     private View buildScreen() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(18));
-
         ScrollView settingsScroll = new ScrollView(this);
         settingsScroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(10), 0, dp(22), dp(30));
+        content.setPadding(dp(18), dp(8), dp(18), dp(28));
         settingsScroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
-        root.addView(settingsScroll, new LinearLayout.LayoutParams(0, match(), 1.04f));
 
-        MaterialButton back = new MaterialButton(this);
-        back.setText("←  Назад");
-        back.setAllCaps(false);
-        back.setOnClickListener(v -> finish());
-        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(dp(230), dp(52));
-        backLp.bottomMargin = dp(8);
-        content.addView(back, backLp);
-
-        TextView title = text(25, true);
-        title.setText("Кнопки и умный дом");
-        content.addView(title);
-        TextView hint = text(15, false);
-        hint.setText("Все настройки этого блока собраны здесь. Справа показана та же ячеистая "
-                + "компоновка, которую использует HOME: перетаскивайте плитки и тяните за угол, "
-                + "чтобы изменить их размер.");
-        hint.setAlpha(.75f);
-        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match(), wrap());
-        hintLp.bottomMargin = dp(12);
-        content.addView(hint, hintLp);
-
-        panelVisible = new MaterialSwitch(this);
-        panelVisible.setText("Показывать блок кнопок и умного дома на HOME");
+        panelVisible = SettingsEditorLayout.section(new MaterialSwitch(this), SettingsSection.MAIN);
+        panelVisible.setText("Показывать блок на рабочем столе");
         panelVisible.setTextSize(16);
         panelVisible.setMinHeight(dp(52));
         panelVisible.setChecked(preferences.launcherActionsVisible.get());
@@ -207,7 +186,18 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         });
         content.addView(panelVisible, new LinearLayout.LayoutParams(match(), wrap()));
 
-        tilesVisible = new MaterialSwitch(this);
+        TextView hint = text(15, false);
+        hint.setText("Нажмите плитку в предпросмотре, чтобы настроить её. Перетащите плитку, "
+                + "чтобы переместить её, или потяните за угол, чтобы изменить размер.");
+        hint.setAlpha(.75f);
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match(), wrap());
+        hintLp.bottomMargin = dp(12);
+        content.addView(hint, hintLp);
+
+        addPageButton(content, "Развернуть предпросмотр",
+                view -> SettingsEditorLayout.showExpandedPreview(this));
+
+        tilesVisible = SettingsEditorLayout.section(new MaterialSwitch(this), SettingsSection.CONTENT, "Плитки");
         tilesVisible.setText("Показывать кнопки и устройства в блоке");
         tilesVisible.setTextSize(16);
         tilesVisible.setMinHeight(dp(50));
@@ -235,31 +225,17 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         });
         content.addView(addTileVisible, new LinearLayout.LayoutParams(match(), wrap()));
 
-        labelsScaleSlider = addGridSlider(content, "Подписи",
-                PanelElementConfigStore.MIN_SCALE, PanelElementConfigStore.MAX_SCALE,
-                requirePanelElements().scale(PanelElementConfigStore.ACTION_TILES), "%",
-                selected -> changeActionElementScale(
-                        PanelElementConfigStore.ACTION_TILES, selected));
-        addScaleSlider = addGridSlider(content, "Плитка «+»",
-                PanelElementConfigStore.MIN_SCALE, PanelElementConfigStore.MAX_SCALE,
-                requirePanelElements().scale(PanelElementConfigStore.ACTION_ADD), "%",
-                selected -> changeActionElementScale(
-                        PanelElementConfigStore.ACTION_ADD, selected));
-
-        addPageButton(content, "Размер и положение всего блока на HOME…", view ->
+        TextView gridHint = SettingsEditorLayout.section(text(14, false), SettingsSection.POSITION, "Сетка");
+        gridHint.setText("Если плитки не поместятся, останется прежний размер сетки.");
+        gridHint.setAlpha(.72f);
+        content.addView(gridHint);
+        addPageButton(content, "Блок на рабочем столе", view ->
                 startActivity(new Intent(this, LauncherActivity.class)
                         .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
-        addPageButton(content, "Расположение плиток внутри блока на HOME…", view ->
+        addPageButton(content, "Плитки внутри блока", view ->
                 startActivity(new Intent(this, LauncherActivity.class)
                         .putExtra(LauncherActivity.EXTRA_EDIT_ACTIONS_CONTENT, true)));
 
-        addSectionTitle(content, "Сетка");
-        TextView gridHint = text(14, false);
-        gridHint.setText("Столбцы и строки задают точность размещения. Интервал меняет только "
-                + "расстояние между плитками. Если выбранный размер не вмещает все элементы, "
-                + "останется последняя корректная сетка.");
-        gridHint.setAlpha(.72f);
-        content.addView(gridHint);
         LauncherActionsGridConfig initial = requireGridConfig();
         columnsSlider = addGridSlider(content, "Столбцы",
                 LauncherActionsGridConfig.MIN_COLUMNS,
@@ -273,12 +249,33 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
                 LauncherActionsGridConfig.MAX_GAP_PX, initial.gapPx, " px",
                 this::changeGridGap);
 
-        addSectionTitle(content, "Плитки");
-        MaterialButton add = new MaterialButton(this);
+        MaterialButton add = SettingsEditorLayout.section(new MaterialButton(this), SettingsSection.CONTENT, "Плитки");
         add.setText("+  Добавить иконку");
         add.setAllCaps(false);
         add.setOnClickListener(v -> chooseKindForNew());
         content.addView(add, new LinearLayout.LayoutParams(match(), dp(56)));
+
+        labelsScaleSlider = addGridSlider(content, "Подписи",
+                PanelElementConfigStore.MIN_SCALE, PanelElementConfigStore.MAX_SCALE,
+                requirePanelElements().scale(PanelElementConfigStore.ACTION_TILES), "%",
+                selected -> changeActionElementScale(
+                        PanelElementConfigStore.ACTION_TILES, selected));
+        addScaleSlider = addGridSlider(content, "Плитка «+»",
+                PanelElementConfigStore.MIN_SCALE, PanelElementConfigStore.MAX_SCALE,
+                requirePanelElements().scale(PanelElementConfigStore.ACTION_ADD), "%",
+                selected -> changeActionElementScale(
+                        PanelElementConfigStore.ACTION_ADD, selected));
+
+        addPageButton(content, "Вернуть состав и размеры по умолчанию", view ->
+                new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                        .setTitle("Сбросить видимость и размеры плиток?")
+                        .setMessage("Кнопки и их расположение сохранятся.")
+                        .setPositiveButton("Сбросить", (dialog, which) -> {
+                            panelElementStore.reset(LauncherLayoutStore.ACTIONS);
+                            refresh();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show());
 
         itemsHost = new LinearLayout(this);
         itemsHost.setOrientation(LinearLayout.VERTICAL);
@@ -286,27 +283,10 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         hostLp.topMargin = dp(12);
         content.addView(itemsHost, hostLp);
 
-        ScrollView previewScroll = new ScrollView(this);
+        // A tall grid still needs to scroll when the preview moves to its own page.
+        previewScroll = new ScrollView(this);
         previewScroll.setFillViewport(true);
-        LinearLayout previewColumn = new LinearLayout(this);
-        previewColumn.setOrientation(LinearLayout.VERTICAL);
-        previewColumn.setPadding(dp(20), dp(2), dp(8), dp(24));
-        previewScroll.addView(previewColumn, new ScrollView.LayoutParams(match(), wrap()));
-        root.addView(previewScroll, new LinearLayout.LayoutParams(0, match(), .96f));
-
-        TextView previewTitle = text(23, true);
-        previewTitle.setText("Предпросмотр сетки");
-        previewTitle.setTextColor(Color.rgb(105, 165, 255));
-        previewColumn.addView(previewTitle);
-        TextView previewHint = text(14, false);
-        previewHint.setText("Это редактируемая схема реального блока. Нажмите плитку для её "
-                + "настройки. Плитку «Добавить» тоже можно перемещать и растягивать.");
-        previewHint.setAlpha(.72f);
-        LinearLayout.LayoutParams previewHintLp =
-                new LinearLayout.LayoutParams(match(), wrap());
-        previewHintLp.bottomMargin = dp(10);
-        previewColumn.addView(previewHint, previewHintLp);
-
+        previewScroll.setContentDescription("Предпросмотр сетки");
         previewHost = new FrameLayout(this);
         previewHost.setPadding(dp(7), dp(7), dp(7), dp(7));
         previewGrid = new PanelGridLayout(this);
@@ -315,9 +295,13 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         previewOverlay.setModel(previewModel(), previewListener());
         previewOverlay.setEditing(true);
         previewHost.addView(previewOverlay, new FrameLayout.LayoutParams(match(), match()));
+        LinearLayout previewColumn = new LinearLayout(this);
+        previewColumn.setOrientation(LinearLayout.VERTICAL);
         previewColumn.addView(previewHost,
                 new LinearLayout.LayoutParams(match(), previewHeight(initial.rows)));
-        return root;
+        previewScroll.addView(previewColumn, new ScrollView.LayoutParams(match(), wrap()));
+        content.addView(previewScroll);
+        return settingsScroll;
     }
 
     @NonNull
@@ -327,17 +311,9 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(28), dp(18), dp(28), dp(36));
         scroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
-        MaterialButton back = new MaterialButton(this);
-        back.setText("←  Назад");
-        back.setAllCaps(false);
-        back.setOnClickListener(view -> finish());
-        content.addView(back, new LinearLayout.LayoutParams(dp(230), dp(52)));
-        TextView title = text(25, true);
-        title.setText("Кнопки системной шторки");
-        content.addView(title);
         TextView hint = text(15, false);
-        hint.setText("Это отдельный набор: изменения не затрагивают кнопки HOME. Доступны "
-                + "приложения, системные действия, сценарии, умный дом и команды автомобиля.");
+        SettingsEditorLayout.section(hint, SettingsSection.MAIN);
+        hint.setText("Кнопки шторки настраиваются отдельно от кнопок на главном экране.");
         hint.setAlpha(.75f);
         hint.setPadding(0, dp(4), 0, dp(12));
         content.addView(hint);
@@ -414,20 +390,13 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
                 setShortcutVisible(shortcut.id, checked));
         MaterialButton edit = compactButton("✎");
         edit.setOnClickListener(v -> showItemMenu(shortcut));
-        row.addView(visible, new LinearLayout.LayoutParams(dp(124), dp(52)));
+        row.addView(visible, new LinearLayout.LayoutParams(wrap(), wrap()));
         row.addView(edit);
         block.addView(row, new LinearLayout.LayoutParams(match(), wrap()));
 
-        LinearLayout sizeHeading = new LinearLayout(this);
-        sizeHeading.setGravity(Gravity.CENTER_VERTICAL);
         TextView sizeTitle = text(14, false);
         sizeTitle.setText("Размер иконки");
-        TextView sizeValue = text(14, true);
-        sizeValue.setGravity(Gravity.END);
-        sizeValue.setText(shortcut.iconSizePx + " px");
-        sizeHeading.addView(sizeTitle, new LinearLayout.LayoutParams(0, wrap(), 1f));
-        sizeHeading.addView(sizeValue, new LinearLayout.LayoutParams(dp(90), wrap()));
-        block.addView(sizeHeading, new LinearLayout.LayoutParams(match(), wrap()));
+        block.addView(sizeTitle, new LinearLayout.LayoutParams(match(), wrap()));
         SeekBar iconSize = new dezz.status.widget.settings.SettingsSeekBar(this, LauncherShortcutStore.MIN_ICON_SIZE_PX, 1, " px");
         iconSize.setMax(LauncherShortcutStore.MAX_ICON_SIZE_PX
                 - LauncherShortcutStore.MIN_ICON_SIZE_PX);
@@ -439,7 +408,6 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
             private int selected = shortcut.iconSizePx;
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 selected = LauncherShortcutStore.MIN_ICON_SIZE_PX + progress;
-                sizeValue.setText(selected + " px");
                 if (fromUser) {
                     ViewGroup.LayoutParams params = icon.getLayoutParams();
                     params.width = Math.max(dp(36), Math.min(dp(72), selected));
@@ -825,51 +793,34 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         parent.addView(button, lp);
     }
 
-    private void addSectionTitle(@NonNull LinearLayout parent, @NonNull String value) {
-        TextView title = text(22, true);
-        title.setText(value);
-        title.setTextColor(Color.rgb(105, 165, 255));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
-        lp.topMargin = dp(20);
-        lp.bottomMargin = dp(6);
-        parent.addView(title, lp);
-    }
-
     @NonNull
     private GridSlider addGridSlider(@NonNull LinearLayout parent, @NonNull String title,
                                      int minimum, int maximum, int initial,
                                      @NonNull String suffix,
                                      @NonNull IntSelection selection) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
         TextView label = text(15, false);
         label.setText(title);
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
         seek.setMax(maximum - minimum);
-        TextView value = text(14, true);
-        value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        GridSlider result = new GridSlider(seek, value, minimum, maximum, suffix);
+        GridSlider result = new GridSlider(seek, minimum, maximum);
         seek.setProgress(Math.max(0, Math.min(maximum - minimum, initial - minimum)));
-        value.setText(initial + suffix);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 int selected = minimum + progress;
-                value.setText(selected + suffix);
+                label.setText(title);
                 if (!fromUser || syncingControls) return;
                 int actual = selection.select(selected);
                 if (actual != selected) {
                     result.setValue(actual);
-                    value.setText(actual + suffix + " · нет места");
+                    label.setText(title + " · плитки не помещаются");
                 }
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-        row.addView(label, new LinearLayout.LayoutParams(dp(105), dp(44)));
-        row.addView(seek, new LinearLayout.LayoutParams(0, dp(44), 1f));
-        row.addView(value, new LinearLayout.LayoutParams(dp(112), dp(44)));
-        parent.addView(row, new LinearLayout.LayoutParams(match(), dp(44)));
+        parent.addView(label, new LinearLayout.LayoutParams(match(), wrap()));
+        parent.addView(seek, new LinearLayout.LayoutParams(match(), dp(54)));
         return result;
     }
 
@@ -1851,7 +1802,7 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
     }
 
     private SeekValue seek(LinearLayout parent, String label, int min, int max, int current, String suffix) {
-        TextView title = formLabel(label + ": " + current + suffix);
+        TextView title = formLabel(label);
         parent.addView(title);
         SeekBar bar = new dezz.status.widget.settings.SettingsSeekBar(this, min, 1, suffix);
         bar.setMax(max - min);
@@ -1860,7 +1811,6 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 value.value = min + progress;
-                title.setText(label + ": " + value.value + suffix);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
@@ -1971,24 +1921,18 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
 
     private static final class GridSlider {
         @NonNull final SeekBar seek;
-        @NonNull final TextView value;
         final int minimum;
         final int maximum;
-        @NonNull final String suffix;
 
-        GridSlider(@NonNull SeekBar seek, @NonNull TextView value,
-                   int minimum, int maximum, @NonNull String suffix) {
+        GridSlider(@NonNull SeekBar seek, int minimum, int maximum) {
             this.seek = seek;
-            this.value = value;
             this.minimum = minimum;
             this.maximum = maximum;
-            this.suffix = suffix;
         }
 
         void setValue(int selected) {
             int actual = Math.max(minimum, Math.min(maximum, selected));
             seek.setProgress(actual - minimum);
-            value.setText(actual + suffix);
         }
     }
 

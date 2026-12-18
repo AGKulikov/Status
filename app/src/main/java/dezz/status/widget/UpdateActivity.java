@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import dezz.status.widget.settings.SettingsStyle;
 import android.widget.*;
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.update.NatroUpdater;
@@ -33,20 +34,27 @@ public final class UpdateActivity extends dezz.status.widget.settings.SettingsAc
             permissionWaiting=saved.getBoolean("permissionWaiting");
         }
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(24),dp(12),dp(24),dp(16));
-        content.addView(button("← Назад",this::finish));
-        check=button("Проверить обновления",this::checkAll);content.addView(check);
+        check=button("Проверить обновления",this::checkAll);SettingsStyle.button(check,true);content.addView(check);
+        boolean compact=getResources().getConfiguration().screenWidthDp<700;
         for(UpdateTarget target:UpdateTarget.values()){
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(12),0,dp(12));
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(12),dp(16),dp(12));
+            row.setBackground(SettingsStyle.rounded(this,SettingsStyle.surface(this),16));
+            if(compact) row.setOrientation(LinearLayout.VERTICAL);
             LinearLayout description=new LinearLayout(this);description.setOrientation(LinearLayout.VERTICAL);
             TextView title=new TextView(this);title.setText(target.title);title.setTextSize(24);title.setTypeface(null,android.graphics.Typeface.BOLD);description.addView(title);
             TextView state=new TextView(this);state.setTextSize(20);description.addView(state);states.put(target,state);
-            row.addView(description,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1));
+            row.addView(description,new LinearLayout.LayoutParams(compact?-1:0,-2,compact?0f:1f));
             Button update=button("Обновить",()->update(target));update.setContentDescription("Обновить "+target.title);update.setEnabled(false);updates.put(target,update);
-            LinearLayout.LayoutParams action=new LinearLayout.LayoutParams(dp(210),dp(64));action.leftMargin=dp(20);row.addView(update,action);content.addView(row);
+            LinearLayout.LayoutParams action=new LinearLayout.LayoutParams(compact?-1:dp(210),-2);
+            if(compact)action.topMargin=dp(8);else action.leftMargin=dp(20);
+            row.addView(update,action);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+            lp.topMargin=dp(8);
+            content.addView(row,lp);
         }
         TextView help=new TextView(this);help.setTextSize(18);help.setText("Кнопка «Обновить» скачает APK и откроет установку. Подтверждение Android появится на магнитоле. Настройки сохраняются.");content.addView(help);
         ScrollView scroll=new ScrollView(this);scroll.addView(content);setContentView(scroll);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, content);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, scroll);
     }
     @Override protected boolean usesEditorSections(){return false;}
     private void render(){

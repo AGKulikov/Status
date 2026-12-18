@@ -29,11 +29,12 @@ public final class LauncherSafeAreaResolver {
             int systemRightInset, int systemBottomInset,
             int launcherDisplayId) {
         WidgetService service = WidgetService.getInstance();
-        boolean running = launcherDisplayId == 0 && service != null && WidgetService.isRunning();
+        boolean hideTop = launcherDisplayId == 0 && preferences.launcherHideTopBarsOnHome.get();
+        boolean running = !hideTop && launcherDisplayId == 0 && service != null && WidgetService.isRunning();
         int measuredHeight = running ? service.getStatusBarOverlayHeight() : 0;
         String climateStatus = ClimatePanelService.getRuntimeStatus();
         return LauncherSafeAreaPolicy.insets(
-                systemLeftInset, systemTopInset, systemRightInset, systemBottomInset,
+                systemLeftInset, hideTop ? 0 : systemTopInset, systemRightInset, systemBottomInset,
                 preferences.widgetEnabled.get(),
                 preferences.widgetMode.get() == 1,
                 running,

@@ -6,6 +6,7 @@
 package dezz.status.widget;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.ComponentCallbacks2;
 import android.content.ComponentName;
@@ -77,6 +78,7 @@ import dezz.status.widget.launcher.AppDrawerTileView;
 import dezz.status.widget.launcher.AppDrawerUninstallPolicy;
 import dezz.status.widget.launcher.AppUninstallLauncher;
 import dezz.status.widget.launcher.HighResolutionAppIconLoader;
+import dezz.status.widget.launcher.HomeTopBarPolicy;
 import dezz.status.widget.launcher.InformationShortcutView;
 import dezz.status.widget.launcher.LauncherBackdropStore;
 import dezz.status.widget.launcher.LauncherBackdropView;
@@ -1041,14 +1043,21 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         launcherRoot.addView(widgetCatalogButton, catalogLp);
     }
 
-    private void applyConfiguredWindowMode() {
-        if (preferences.launcherImmersive.get()) {
-            applyImmersive();
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    private boolean isDriverHome() {
+        return HomeTopBarPolicy.driverHome(isPassengerLauncherProfile(),
+                getWindowManager().getDefaultDisplay().getDisplayId());
+    }
+
+    private void publishDriverHomeResumed(boolean resumed) {
+        if (isDriverHome() && host.context() instanceof Activity) {
+            StatusBarSurfaceContext.setDriverHomeResumed((Activity) host.context(), resumed);
         }
-        getWindow().getDecorView().requestApplyInsets();
+    }
+
+    private void applyConfiguredWindowMode() {
+        boolean driver = isDriverHome();
+        HomeTopBarPolicy.apply(getWindow(), driver, preferences.launcherImmersive.get(),
+                driver && preferences.launcherHideTopBarsOnHome.get());
     }
 
     private void scheduleRuntimeBindingProbe() {
@@ -1195,7 +1204,8 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         }
         childWindows.clear();
         // Defensive cleanup for vendor lifecycle teardown that omits a matching pause callback.
-        if (!isPassengerLauncherProfile()) StatusBarSurfaceContext.setLauncherHomeForeground(false);
+        publishDriverHomeResumed(false);
+        if (isDriverHome()) StatusBarSurfaceContext.setLauncherHomeForeground(false);
         dismissAllAppsDialog();
         launcherBootstrapGeneration++;
         panelInitializationGeneration++;
@@ -1243,16 +1253,12 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         }
         // ECARX can resume HOME under a still-visible freeform Navigator. Surface ownership is
         // therefore published only by onWindowFocusChanged (and cleared defensively on pause).
+        publishDriverHomeResumed(true);
         if (!launcherBootstrapReady) {
             getWindow().getDecorView().requestApplyInsets();
             return;
         }
-        if (preferences.launcherImmersive.get()) {
-            applyImmersive();
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        }
-        getWindow().getDecorView().requestApplyInsets();
+        applyConfiguredWindowMode();
         updateLauncherSafeArea();
         if (shortcutStore != null) shortcutStore.load();
         applyLauncherPreferences();
@@ -1266,7 +1272,8 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
     public void onPause() {
         if(homeDraft!=null){homeDraftRevisionOnPause=homeDraft.revision();homeDraftPaused=true;}
         // Any Activity which pauses HOME also removes it from the interactive top surface.
-        if (!isPassengerLauncherProfile()) StatusBarSurfaceContext.setLauncherHomeForeground(false);
+        publishDriverHomeResumed(false);
+        if (isDriverHome()) StatusBarSurfaceContext.setLauncherHomeForeground(false);
     }
 
     public void onWindowFocusChanged(boolean hasFocus) {
@@ -1278,7 +1285,10 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         }
         // Focus is the reliable close signal for the ECARX freeform task: HOME may be RESUMED
         // underneath Navigator, but it regains window focus only after that window is gone.
-        if (!isPassengerLauncherProfile()) StatusBarSurfaceContext.setLauncherHomeForeground(hasFocus);
+        if (isDriverHome()) {
+            if (hasFocus && launcherBootstrapReady) applyConfiguredWindowMode();
+            StatusBarSurfaceContext.setLauncherHomeForeground(hasFocus);
+        }
     }
 
     private void registerNavigationReceiver() {
@@ -1587,16 +1597,6 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-    }
-
-    private void applyImmersive() {
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
     @NonNull
@@ -4814,16 +4814,12 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
                 break;
             case EDIT_HOME: setEditMode(true); break;
             case HOME_SETTINGS:
-                if (isPassengerLauncherProfile()) {
-                    startActivity(new Intent(this, PassengerLauncherSettingsActivity.class));
-                    break;
-                }
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.HOME));
+                startActivity(new Intent(this, isPassengerLauncherProfile()
+                        ? PassengerLauncherSettingsActivity.class : LauncherSettingsActivity.class));
                 break;
             case WIDGET_SETTINGS:
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.STATUS));
+                startActivity(new Intent(this, SettingsHubActivity.class)
+                        .putExtra(SettingsHubActivity.EXTRA_SHOW_BACK, true));
                 break;
             case POPUP_SETTINGS:
                 startActivity(SettingsHubActivity.intent(this,
@@ -4834,9 +4830,10 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
                         dezz.status.widget.settings.SettingsDestinationCatalog.Group.SMART_HOME));
                 break;
             case SCENARIOS:
+                startActivity(new Intent(this, ScenarioSettingsActivity.class));
+                break;
             case INTENT_SCENARIOS:
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.AUTOMATION));
+                startActivity(new Intent(this, IntentScenarioSettingsActivity.class));
                 break;
             case NOTIFICATION_ACCESS:
                 startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));

@@ -66,6 +66,9 @@ import dezz.status.widget.scenario.RuleSet;
 import dezz.status.widget.scenario.ScenarioPresets;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.VectorIconPickerDialog;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 
 /** Visual, slider-based appearance editor shared by the main row and popup tiles. */
 public final class VisualBrickEditorActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -84,6 +87,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
     private LinearLayout preview;
     private FrameLayout previewIconBox;
     private LinearLayout previewTextGroup;
+    private TextView previewCaption;
     private TextView previewTitle;
     private TextView previewValue;
     private ImageView previewIcon;
@@ -153,7 +157,8 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         }
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen,
+                (popup == null ? "Индикатор" : "Плитка") + " · " + elementName(), this::finish);
         screenReady = true;
     }
 
@@ -189,39 +194,41 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         return false;
     }
 
+    private String elementName() {
+        String name = main == null ? popup.name : main.name;
+        return name == null || name.trim().isEmpty() ? "Без названия" : name;
+    }
+
     private View buildScreen() {
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading(popup == null ? "Оформление кирпичика" : "Оформление плитки", 24),
-                weighted());
-        page.addView(header, matchWrap());
-
         String source = sourceLabel(popup == null ? main.sourceBinding : popup.sourceBinding);
-        page.addView(label("Источник: " + source + "\nТехнический ID: " + id), topMargin(5));
-        TextView autoSave = label("Изменения видны в предпросмотре. «Применить» сохранит их, "
-                + "«Отмена» вернёт исходное оформление.");
-        autoSave.setTextColor(0xFF81C784);
-        page.addView(autoSave, topMargin(8));
+        page.addView(SettingsEditorLayout.section(label("Источник · " + source),
+                SettingsSection.MAIN, popup == null ? "Индикатор" : "Плитка"), topMargin(5));
+        page.addView(label("Изменения видны в предпросмотре. «Отмена» вернёт исходное оформление."), topMargin(8));
         liveStatus = label("Готово к настройке");
         page.addView(liveStatus, topMargin(3));
         if (phoneNotificationPreviewId != null) {
-            TextView liveOverlay = label("Настоящий тестовый оверлей остаётся на экране: "
-                    + "каждое изменение ниже сразу видно в нём.");
+            TextView liveOverlay = label("Пробное уведомление остаётся на экране. "
+                    + "Изменения сразу видны в нём.");
             liveOverlay.setTextColor(0xFF81C784);
             page.addView(liveOverlay, topMargin(4));
         }
 
         preview = column();
-        preview.setTag(dezz.status.widget.settings.SettingsEditorLayout.PREVIEW_TAG);
+        LinearLayout stage = column();
+        stage.setTag(SettingsEditorLayout.PREVIEW_TAG);
+        stage.setGravity(Gravity.CENTER);
+        stage.setPadding(dp(10), dp(10), dp(10), dp(10));
+        stage.setBackground(SettingsStyle.rounded(this, SettingsStyle.surface(this), 16));
+        previewCaption = label("");
+        previewCaption.setTextSize(Math.max(16, SettingsStyle.textSp(this) - 3));
+        previewCaption.setTextColor(SettingsStyle.ink(this));
+        previewCaption.setGravity(Gravity.CENTER);
+        stage.addView(previewCaption, matchWrap());
         preview.setGravity(Gravity.CENTER);
         preview.setMinimumHeight(dp(130));
         preview.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -239,14 +246,14 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         previewTextGroup.addView(previewValue, matchWrap());
         preview.addView(previewIconBox, new LinearLayout.LayoutParams(dp(52), dp(52)));
         preview.addView(previewTextGroup, matchWrap());
-        page.addView(preview, topMargin(14));
+        stage.addView(preview, topMargin(10));
+        page.addView(stage, topMargin(14));
 
         if (main != null) buildMainEditor(page); else buildPopupEditor(page);
+        page.addView(SettingsEditorLayout.section(label("Идентификатор элемента · " + id),
+                SettingsSection.ADVANCED, "Сведения"), topMargin(8));
         updatePreview();
 
-        Button done = button("Готово");
-        done.setOnClickListener(v -> dezz.status.widget.settings.SettingsEditSession.applyAndFinish(this));
-        page.addView(done, topMargin(24));
         return scroll;
     }
 
@@ -255,9 +262,9 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         page.addView(section("Текст"), topMargin(22));
         EditText name = field(page, "Название в настройках", c.name);
         watch(name, value -> { c.name = value; onConfigChanged(); });
-        EditText defaultText = field(page, "Текст, если источник ничего не прислал", c.defaultText);
+        EditText defaultText = field(page, "Текст при отсутствии данных", c.defaultText);
         watch(defaultText, value -> { c.defaultText = value; onConfigChanged(); });
-        CheckBox enabled = check("Показывать этот кирпичик", c.enabled);
+        CheckBox enabled = check("Показывать в строке состояния", c.enabled);
         enabled.setOnCheckedChangeListener((v, value) -> { c.enabled = value; onConfigChanged(); });
         page.addView(enabled);
         mainHideTargetsButton = button(mainHideTargetsLabel());
@@ -266,16 +273,16 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
             startActivity(new Intent(this, AppSelectionActivity.class)
                     .putExtra(AppSelectionActivity.EXTRA_MAIN_BRICK_ID, c.id)
                     .putExtra(AppSelectionActivity.EXTRA_TITLE,
-                            "Не показывать «" + c.name + "»"));
+                            "Где скрывать индикатор «" + elementName() + "»"));
         });
-        page.addView(mainHideTargetsButton, topMargin(7));
+        page.addView(SettingsEditorLayout.section(mainHideTargetsButton, SettingsSection.BEHAVIOR, "Условия показа"), topMargin(7));
         TextView surfaceHint = label("«Навигатор в окне» и обычный «Яндекс Навигатор» — "
                 + "независимые места показа.");
         surfaceHint.setTextColor(0xFFB0BEC5);
         page.addView(surfaceHint, topMargin(3));
         CheckBox bold = check("Жирный шрифт", c.bold);
         bold.setOnCheckedChangeListener((v, value) -> { c.bold = value; onConfigChanged(); });
-        page.addView(bold);
+        page.addView(SettingsEditorLayout.section(bold, SettingsSection.APPEARANCE));
         CheckBox italic = check("Курсив", c.italic);
         italic.setOnCheckedChangeListener((v, value) -> { c.italic = value; onConfigChanged(); });
         page.addView(italic);
@@ -286,10 +293,10 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         }));
         page.addView(font, topMargin(6));
         addSlider(page, "Размер шрифта", 10, 160, c.fontSize, value -> { c.fontSize = value; onConfigChanged(); }, " px");
-        addSlider(page, "Прозрачность текста", 0, 255, c.contentAlpha, value -> { c.contentAlpha = value; onConfigChanged(); }, " / 255");
+        addSlider(page, "Непрозрачность текста", 0, 255, c.contentAlpha, value -> { c.contentAlpha = value; onConfigChanged(); }, " / 255");
         addColor(page, "Обычный цвет", c.defaultColor, value -> { c.defaultColor = value; onConfigChanged(); });
 
-        page.addView(section("Правила текста и цвета"), topMargin(20));
+        page.addView(SettingsEditorLayout.section(section("Правила текста и цвета"), SettingsSection.CONTENT, "Правила"), topMargin(20));
         Button preset = button("Выбрать готовые правила отображения");
         preset.setOnClickListener(v -> chooseRulePreset());
         page.addView(preset, topMargin(6));
@@ -304,9 +311,9 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
                 value -> { c.staleAfterSeconds = value; onConfigChanged(); }, " сек (0 = никогда)");
         CheckBox collapse = check("Скрывать, если текст пустой", c.collapseWhenEmpty);
         collapse.setOnCheckedChangeListener((v, value) -> { c.collapseWhenEmpty = value; onConfigChanged(); });
-        page.addView(collapse);
+        page.addView(SettingsEditorLayout.section(collapse, SettingsSection.BEHAVIOR, "Условия показа"));
 
-        page.addView(section("Размер и положение"), topMargin(20));
+        page.addView(SettingsEditorLayout.section(section("Размер и положение"), SettingsSection.POSITION, "Положение"), topMargin(20));
         addSlider(page, "Максимальная ширина", 0, 1600, c.maxWidth,
                 value -> { c.maxWidth = value; onConfigChanged(); }, " px");
         addSlider(page, "Отступ слева", 0, 300, c.marginStart,
@@ -327,19 +334,19 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         marquee.setOnCheckedChangeListener((v, value) -> { c.marquee = value; onConfigChanged(); });
         page.addView(marquee);
 
-        page.addView(section("Обводка"), topMargin(20));
+        page.addView(SettingsEditorLayout.section(section("Обводка"), SettingsSection.APPEARANCE, "Оформление"), topMargin(20));
         addColor(page, "Цвет обводки", c.outlineColor,
                 value -> { c.outlineColor = value; onConfigChanged(); });
         addSlider(page, "Толщина", 0, 20, c.outlineWidth,
                 value -> { c.outlineWidth = value; onConfigChanged(); }, " px");
-        addSlider(page, "Прозрачность обводки", 0, 255, c.outlineAlpha,
+        addSlider(page, "Непрозрачность обводки", 0, 255, c.outlineAlpha,
                 value -> { c.outlineAlpha = value; onConfigChanged(); }, " / 255");
     }
 
     private void buildPopupEditor(LinearLayout page) {
         PopupItemConfig c = popup;
         PopupOverlayConfig overlay = popupOverlayConfig();
-        page.addView(section("Положение в сетке"), topMargin(22));
+        page.addView(SettingsEditorLayout.section(section("Положение в сетке"), SettingsSection.POSITION, "Положение"), topMargin(22));
         TextView cellInfo = label(cellInfo());
         page.addView(cellInfo, topMargin(5));
         Button position = button(positionText());
@@ -349,7 +356,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
                 value -> { c.columnSpan = value; cellInfo.setText(cellInfo()); onConfigChanged(); }, " яч.");
         addSlider(page, "Высота плитки", 1, Math.max(1, overlay.rows), c.rowSpan,
                 value -> { c.rowSpan = value; cellInfo.setText(cellInfo()); onConfigChanged(); }, " яч.");
-        CheckBox horizontal = check("Иконка и текст в один горизонтальный ряд",
+        CheckBox horizontal = check("Значок и текст в одну строку",
                 c.orientation == 1);
         horizontal.setOnCheckedChangeListener((v, value) -> {
             c.orientation = value ? 1 : 0;
@@ -357,40 +364,40 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         });
         page.addView(horizontal);
 
-        page.addView(section("Иконка"), topMargin(20));
-        Button icon = button("Выбрать иконку: " + c.icon);
+        page.addView(SettingsEditorLayout.section(section("Значок"), SettingsSection.APPEARANCE, "Оформление"), topMargin(20));
+        Button icon = button("Выбрать значок: " + c.icon);
         VectorIconPickerDialog.Option selectedIcon =
                 VectorIconPickerDialog.find(VectorIconPickerDialog.catalog(), c.icon);
         if (selectedIcon != null) VectorIconPickerDialog.decorate(icon, selectedIcon);
         icon.setOnClickListener(v -> chooseIcon(icon));
         page.addView(icon, topMargin(5));
-        addSlider(page, "Размер иконки", 0, 200, c.iconSize,
+        addSlider(page, "Размер значка", 0, 200, c.iconSize,
                 value -> { c.iconSize = value; onConfigChanged(); }, " px");
-        addSlider(page, "Прозрачность иконки", 0, 255, c.iconAlpha,
+        addSlider(page, "Непрозрачность значка", 0, 255, c.iconAlpha,
                 value -> { c.iconAlpha = value; onConfigChanged(); }, " / 255");
-        addColor(page, "Цвет иконки", c.iconColor,
+        addColor(page, "Цвет значка", c.iconColor,
                 value -> { c.iconColor = value; onConfigChanged(); });
-        addColor(page, "Цвет подложки иконки", c.iconBackgroundColor,
+        addColor(page, "Цвет подложки значка", c.iconBackgroundColor,
                 value -> { c.iconBackgroundColor = value; onConfigChanged(); });
-        addSlider(page, "Прозрачность подложки иконки", 0, 255,
+        addSlider(page, "Непрозрачность фона значка", 0, 255,
                 c.iconBackgroundAlpha,
                 value -> { c.iconBackgroundAlpha = value; onConfigChanged(); }, " / 255");
-        addSlider(page, "Внутренний отступ иконки", 0, 80, c.iconPadding,
+        addSlider(page, "Внутренний отступ значка", 0, 80, c.iconPadding,
                 value -> { c.iconPadding = value; onConfigChanged(); }, " px");
-        addSlider(page, "Скругление краёв иконки", 0, 100, c.iconCornerRadius,
+        addSlider(page, "Скругление краёв значка", 0, 100, c.iconCornerRadius,
                 value -> { c.iconCornerRadius = value; onConfigChanged(); }, " px");
-        Button iconAlignment = button("Выравнивание иконки: "
+        Button iconAlignment = button("Выравнивание значка: "
                 + iconAlignmentLabel(c.iconAlignment));
         iconAlignment.setOnClickListener(v -> chooseIconAlignment(iconAlignment));
         page.addView(iconAlignment, topMargin(6));
-        addSlider(page, "Сдвиг иконки по горизонтали", -200, 200, c.iconAdjustX,
+        addSlider(page, "Сдвиг значка по горизонтали", -200, 200, c.iconAdjustX,
                 value -> { c.iconAdjustX = value; onConfigChanged(); }, " px");
-        addSlider(page, "Сдвиг иконки по вертикали", -200, 200, c.iconAdjustY,
+        addSlider(page, "Сдвиг значка по вертикали", -200, 200, c.iconAdjustY,
                 value -> { c.iconAdjustY = value; onConfigChanged(); }, " px");
-        addSlider(page, "Поворот иконки", -180, 180, c.iconRotation,
+        addSlider(page, "Поворот значка", -180, 180, c.iconRotation,
                 value -> { c.iconRotation = value; onConfigChanged(); }, "°");
 
-        page.addView(section("Название и статус"), topMargin(20));
+        page.addView(SettingsEditorLayout.section(section("Название и статус"), SettingsSection.MAIN, "Плитка"), topMargin(20));
         CheckBox enabled = check("Показывать плитку", c.enabled);
         enabled.setOnCheckedChangeListener((v, value) -> { c.enabled = value; onConfigChanged(); });
         page.addView(enabled);
@@ -448,7 +455,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
                 value -> { c.textSize = value; onConfigChanged(); }, " px");
         addColor(page, "Обычный цвет статуса", c.defaultTextColor,
                 value -> { c.defaultTextColor = value; onConfigChanged(); });
-        page.addView(section("Правила текста и цвета"), topMargin(16));
+        page.addView(SettingsEditorLayout.section(section("Правила текста и цвета"), SettingsSection.CONTENT, "Правила"), topMargin(16));
         Button preset = button("Выбрать готовые правила отображения");
         preset.setOnClickListener(v -> chooseRulePreset());
         page.addView(preset, topMargin(7));
@@ -460,10 +467,10 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         addSlider(page, "Считать устаревшим через", 0, 3600, (int) c.staleAfterSeconds,
                 value -> { c.staleAfterSeconds = value; onConfigChanged(); }, " сек (0 = никогда)");
 
-        page.addView(section("Фон и форма"), topMargin(20));
+        page.addView(SettingsEditorLayout.section(section("Фон и форма"), SettingsSection.APPEARANCE, "Оформление"), topMargin(20));
         addColor(page, "Цвет фона", c.backgroundColor,
                 value -> { c.backgroundColor = value; onConfigChanged(); });
-        addSlider(page, "Прозрачность фона", 0, 255, c.backgroundAlpha,
+        addSlider(page, "Непрозрачность фона", 0, 255, c.backgroundAlpha,
                 value -> { c.backgroundAlpha = value; onConfigChanged(); }, " / 255");
         addColor(page, "Цвет рамки", c.borderColor,
                 value -> { c.borderColor = value; onConfigChanged(); });
@@ -478,7 +485,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         addSlider(page, "Сдвиг плитки по вертикали", -200, 200, c.adjustY,
                 value -> { c.adjustY = value; onConfigChanged(); }, " px");
 
-        page.addView(section("Нажатие"), topMargin(20));
+        page.addView(SettingsEditorLayout.section(section("Нажатие"), SettingsSection.BEHAVIOR, "Нажатие"), topMargin(20));
         TextView actionSummary = label(actionSummary());
         page.addView(actionSummary, topMargin(5));
         Button action = button("Настроить действие по нажатию");
@@ -487,7 +494,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         CheckBox confirm = check("Спрашивать подтверждение", c.confirmationRequired);
         confirm.setOnCheckedChangeListener((v, value) -> { c.confirmationRequired = value; onConfigChanged(); });
         page.addView(confirm);
-        CheckBox hide = check("Скрыть весь этот оверлей после команды", c.autoHideAfterAction);
+        CheckBox hide = check("Скрывать окно после команды", c.autoHideAfterAction);
         hide.setOnCheckedChangeListener((v, value) -> { c.autoHideAfterAction = value; onConfigChanged(); });
         page.addView(hide);
     }
@@ -543,14 +550,15 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         testRow.setGravity(Gravity.CENTER_VERTICAL);
         ruleTestInput = new EditText(this);
         ruleTestInput.setSingleLine(true);
-        ruleTestInput.setHint("Проверить, например: open или 41");
+        ruleTestInput.setHint("Пример значения · open или 41");
+        ruleTestInput.setMaxLines(1);
         testRow.addView(ruleTestInput, weighted());
         Button clear = button("×");
         clear.setContentDescription("Очистить проверочное значение");
         clear.setOnClickListener(v -> ruleTestInput.setText(""));
         testRow.addView(clear, new LinearLayout.LayoutParams(dp(52), dp(52)));
         page.addView(testRow, topMargin(7));
-        ruleTestStatus = label("Введите пример — результат появится в макете выше");
+        ruleTestStatus = label("Введите значение для проверки правила");
         ruleTestStatus.setTextColor(0xFFB0BEC5);
         page.addView(ruleTestStatus, topMargin(2));
         watchRaw(ruleTestInput, value -> updatePreview());
@@ -968,7 +976,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
     }
 
     private void chooseIcon(Button button) {
-        VectorIconPickerDialog.show(this, "Иконка", popup.icon, option -> {
+        VectorIconPickerDialog.show(this, "Значок", popup.icon, option -> {
             popup.icon = option.key;
             VectorIconPickerDialog.decorate(button, option);
             onConfigChanged();
@@ -1087,7 +1095,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
                 - overlay.paddingRight - overlay.cellGap * (columns - 1));
         int height = Math.max(1, overlay.height - overlay.paddingTop
                 - overlay.paddingBottom - overlay.cellGap * (rows - 1));
-        return "Оверлей «" + overlay.name + "» · " + overlay.width + "×" + overlay.height
+        return "Всплывающее окно «" + overlay.name + "» · " + overlay.width + "×" + overlay.height
                 + " px · сетка " + columns + "×" + rows + " · одна ячейка примерно "
                 + (width / columns) + "×" + (height / rows) + " px\nТекущая плитка: "
                 + popup.columnSpan + "×" + popup.rowSpan + " ячеек";
@@ -1105,12 +1113,23 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         PreviewPresentation tested = testedPresentation();
         if (ruleTestStatus != null) {
             ruleTestStatus.setText(tested == null
-                    ? "Введите пример — результат появится в макете выше"
+                    ? "Введите значение для проверки правила"
                     : tested.ruleIndex < 0 ? "Ни одно правило не совпало"
                     : "Сработало правило №" + (tested.ruleIndex + 1)
                     + (tested.hidden ? " — устройство скрыто полностью" : ""));
         }
         boolean hiddenByRule = tested != null && tested.hidden;
+        String raw = ruleTestInput == null ? "" : rawText(ruleTestInput);
+        String example = raw.isEmpty() ? "41" : raw;
+        String caption = "Предпросмотр · " + elementName();
+        if (hiddenByRule) caption += " · скрыто правилом";
+        else if (main != null && (main.contentAlpha == 0
+                || Color.alpha(parseColor(tested == null ? main.defaultColor : tested.color)) == 0)) {
+            caption += " · текст прозрачен";
+        }
+        // The separate caption stays visible even when a rule or alpha hides the example.
+        if (main != null) caption += " · пример " + example;
+        previewCaption.setText(caption);
         preview.setVisibility(hiddenByRule ? View.GONE : View.VISIBLE);
         if (hiddenByRule) return;
         if (main != null) {
@@ -1119,16 +1138,18 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
             previewTextGroup.setVisibility(View.VISIBLE);
             previewTitle.setVisibility(View.GONE);
             previewValue.setVisibility(View.VISIBLE);
-            String normalText = main.defaultText.isEmpty() ? main.name : main.defaultText;
+            String normalText = !raw.isEmpty() || main.defaultText.isEmpty() ? example : main.defaultText;
             previewValue.setText(tested == null ? normalText : tested.text);
-            previewValue.setTextSize(Math.min(72, main.fontSize));
+            previewValue.setTextSize(Math.max(10, Math.min(72, main.fontSize)));
             previewValue.setTextColor(parseColor(tested == null ? main.defaultColor : tested.color));
             previewValue.setAlpha(main.contentAlpha / 255f);
             previewValue.setTypeface(Typeface.DEFAULT, (main.bold ? Typeface.BOLD : 0)
                     | (main.italic ? Typeface.ITALIC : 0));
             previewValue.setTranslationY(main.adjustY);
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0x332196F3);
+            int textColor = previewValue.getCurrentTextColor();
+            bg.setColor(androidx.core.graphics.ColorUtils.calculateLuminance(textColor) > .45
+                    ? 0xff182231 : 0xffeef3f9);
             bg.setCornerRadius(dp(18));
             preview.setBackground(bg);
             return;
@@ -1189,7 +1210,7 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         previewTitle.setTypeface(Fonts.resolve(this, popup.titleFontFamily,
                 popup.titleBold, popup.titleItalic));
         String normalText = phoneNotificationPreviewId == null
-                ? (popup.defaultText.isEmpty() ? "Актуальный статус" : popup.defaultText)
+                ? (!raw.isEmpty() || popup.defaultText.isEmpty() ? example : popup.defaultText)
                 : PhoneNotificationAutomation.editorPreviewText(popup.automationId);
         previewValue.setText(tested == null ? normalText : tested.text);
         previewValue.setTextSize(Math.min(72, popup.textSize));
@@ -1249,19 +1270,19 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
 
     private String mainHideTargetsLabel() {
         int count = main == null ? 0 : main.hideInPackages.size();
-        return count == 0 ? "Где не показывать элемент"
-                : "Где не показывать элемент · " + count;
+        return count == 0 ? "Где скрывать индикатор"
+                : "Где скрывать индикатор · " + count;
     }
 
     private void chooseIconAlignment(@NonNull Button button) {
         if (popup == null) return;
         String[] labels = {"Слева / сверху", "По центру", "Справа / снизу"};
         new dezz.status.widget.settings.SettingsDialogBuilder(this)
-                .setTitle("Выравнивание иконки")
+                .setTitle("Выравнивание значка")
                 .setSingleChoiceItems(labels, Math.max(0, Math.min(2, popup.iconAlignment)),
                         (dialog, which) -> {
                             popup.iconAlignment = which;
-                            button.setText("Выравнивание иконки: "
+                            button.setText("Выравнивание значка: "
                                     + iconAlignmentLabel(which));
                             onConfigChanged();
                             dezz.status.widget.settings.SettingsDialogBuilder.commitAndDismiss(dialog);

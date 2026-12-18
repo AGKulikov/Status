@@ -47,7 +47,6 @@ import java.util.Locale;
  * choices instead of being flattened into an ARGB number.</p>
  */
 public final class AppleColorPickerDialog {
-    private static final int APPLE_BLUE = 0xFF0A84FF;
     private static final int[] SWATCHES = {
             0xFFFFFFFF, 0xFFC7C7CC, 0xFF8E8E93, 0xFF3A3A3C, 0xFF000000,
             0xFFFF453A, 0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF64D2FF,
@@ -139,7 +138,7 @@ public final class AppleColorPickerDialog {
         button.setAllCaps(false);
         button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         button.setText(title + "\n" + SettingsColorValue.displayValue(value));
-        button.setTextSize(15);
+        SettingsStyle.button(button, false);
         button.setIcon(new ColorSampleDrawable(value));
         button.setIconTint(null);
         button.setIconSize(dp(button.getContext(), 28));
@@ -212,10 +211,11 @@ public final class AppleColorPickerDialog {
                     .setNegativeButton("Отмена", (d, which) -> cancelPreview())
                     .setPositiveButton("Применить", null)
                     .create();
+            SettingsWindowOwner.attach(activity, dialog);
+            SettingsDialogBuilder.style(dialog);
             dialog.setOnCancelListener(d -> cancelPreview());
             dialog.setOnDismissListener(d -> { if (!accepted) cancelPreview(); });
             dialog.setOnShowListener(ignored -> {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(APPLE_BLUE);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                     SettingsColorValue typed = parseTypedValue();
                     if (typed == null) {
@@ -230,7 +230,6 @@ public final class AppleColorPickerDialog {
             });
             dialog.show();
             dialog.getWindow().setLayout(Math.min(dp(activity,1200),activity.getResources().getDisplayMetrics().widthPixels-dp(activity,48)),wrap());
-            SettingsAppearance.apply(activity, dialog.getWindow().getDecorView());
         }
 
         private void cancelPreview() {
@@ -248,7 +247,8 @@ public final class AppleColorPickerDialog {
             scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
 
             LinearLayout split=new LinearLayout(context);split.setOrientation(LinearLayout.HORIZONTAL);
-            split.setMinimumHeight(Math.max(dp(context,320),context.getResources().getDisplayMetrics().heightPixels-dp(context,190)));
+            int screen = context.getResources().getDisplayMetrics().heightPixels;
+            split.setMinimumHeight(Math.max(screen / 4, screen - dp(context, 240)));
             ScrollView samplesScroll=new ScrollView(context);
             LinearLayout samples=new LinearLayout(context);samples.setOrientation(LinearLayout.VERTICAL);
             samples.setPadding(dp(context,18),dp(context,8),dp(context,18),dp(context,16));samplesScroll.addView(samples);
@@ -265,7 +265,9 @@ public final class AppleColorPickerDialog {
             TextView paletteTitle = sectionLabel(context, "ЦВЕТА");
             samples.addView(paletteTitle, topMargin(context, 8));
             GridLayout palette = new GridLayout(context);
-            palette.setColumnCount(5);
+            int usableWidth = Math.min(dp(context, 1200), context.getResources().getDisplayMetrics().widthPixels - dp(context, 64));
+            int sampleWidth = (int) (usableWidth * .38f) - dp(context, 36);
+            palette.setColumnCount(Math.max(1, Math.min(5, sampleWidth / dp(context, 56))));
             palette.setUseDefaultMargins(false);
             for (int color : SWATCHES) palette.addView(swatch(context, color));
             samples.addView(palette, new LinearLayout.LayoutParams(match(), wrap()));
@@ -395,7 +397,7 @@ public final class AppleColorPickerDialog {
             value.setTextSize(14);
             value.setGravity(Gravity.END);
             labels.addView(name, weighted());
-            labels.addView(value, new LinearLayout.LayoutParams(dp(activity, 72), wrap()));
+            labels.addView(value, new LinearLayout.LayoutParams(wrap(), wrap()));
             root.addView(labels, topMargin(activity, 9));
 
             SeekBar bar = new dezz.status.widget.settings.SettingsSeekBar(activity, 0, 1, max == 360 ? "°" : "%");
@@ -573,7 +575,7 @@ public final class AppleColorPickerDialog {
         label.setText(value);
         label.setTextSize(12);
         label.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
-        label.setTextColor(APPLE_BLUE);
+        label.setTextColor(SettingsStyle.accent(context));
         label.setLetterSpacing(.06f);
         return label;
     }

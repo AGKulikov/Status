@@ -7,6 +7,7 @@ from pathlib import Path
 from subprocess import run
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from zipfile import ZipFile
+import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
@@ -66,10 +67,14 @@ def main():
                 continue  # only the sandbox loads SDK 28, Robolectric is compiled against a newer API
             jars.append(str(dep))
         cp = os.pathsep.join(jars)
+        # Exercise the actual Natro night colours without adding AppCompat to the isolated JVM.
+        colors = ET.parse(REPOSITORY / "app/src/main/res/values-night/colors.xml")
+        palette = ["-Dlab." + item.attrib["name"] + "=" + item.text.strip()
+                   for item in colors.findall("color") if item.attrib["name"].startswith("settings_")]
         run(["javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options",
              "-proc:none", "-cp", cp, "-d", str(classes), *sorted(SOURCES.glob("*.java")),
-             HERE / "LabSmokeTest.java", HERE / "TransactionTest.java", HERE / "AndroidProfilesTest.java", HERE / "VaultCycleTest.java"], cwd=tmp, check=True)
-        run(["java", "-Drobolectric.offline=true", "-Drobolectric.usePreinstrumentedJars=false",
+             HERE / "RenewalSettingsScreen.java", HERE / "LabSmokeTest.java", HERE / "TransactionTest.java", HERE / "AndroidProfilesTest.java", HERE / "VaultCycleTest.java"], cwd=tmp, check=True)
+        run(["java", *palette, "-Drobolectric.offline=true", "-Drobolectric.usePreinstrumentedJars=false",
              "-Drobolectric.dependency.dir=" + str(CACHE), "-Djava.io.tmpdir=" + tmp,
              "-Dlab.now="+now, "-Dlab.team="+TEAM, "-Dlab.device="+DEVICE, "-Dlab.other="+OTHER,
              "-cp", str(classes) + os.pathsep + cp, "org.junit.runner.JUnitCore",

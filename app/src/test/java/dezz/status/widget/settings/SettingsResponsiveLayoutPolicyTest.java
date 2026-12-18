@@ -67,4 +67,16 @@ public final class SettingsResponsiveLayoutPolicyTest {
                     >= SettingsResponsiveLayoutPolicy.MIN_CONTENT_WIDTH_DP);
         }
     }
+
+    @Test public void previewNeverAddsAThirdPaneOrSqueezesAForm() {
+        for (int width = 320; width <= 2400; width++) {
+            assertEquals(0, SettingsResponsiveLayoutPolicy.editorPreviewWidthDp(width, true));
+            int preview = SettingsResponsiveLayoutPolicy.editorPreviewWidthDp(width, false);
+            if (width < 920) assertEquals(0, preview);
+            else {
+                assertTrue(preview >= 280 && preview <= 560);
+                assertTrue(width - preview >= 640);
+            }
+        }
+    }
 }

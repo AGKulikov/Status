@@ -9,5 +9,6 @@ public @interface SettingsSearchForm {
     String choices() default "";
     String label() default "";
     String kind() default "";
+    boolean inline() default false;
     boolean index() default false;
 }

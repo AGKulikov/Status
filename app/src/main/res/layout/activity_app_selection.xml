@@ -23,31 +23,25 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/headerLayout"
+    <EditText
+        android:id="@+id/appSearch"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="@dimen/sectionSpacing">
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:hint="Поиск по названию или пакету"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:singleLine="true" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/backButton"
-            style="?attr/materialIconButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="Назад"
-            app:icon="@drawable/ic_arrow_back" />
-
-        <TextView
-            android:id="@+id/titleText"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/optionsMarginSmall"
-            android:layout_weight="1"
-            android:text="@string/hide_in_apps_title"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-    </LinearLayout>
+    <TextView
+        android:id="@+id/appSelectionCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="8dp"
+        android:text="Загрузка приложений…"
+        android:textColor="@color/settings_secondary_text" />
 
     <FrameLayout
         android:layout_width="match_parent"

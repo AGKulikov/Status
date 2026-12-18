@@ -293,6 +293,10 @@ public class StatusWidgetApplication extends Application {
             }
 
             @Override public void onActivityResumed(@NonNull Activity activity) {
+                if (!(activity instanceof LauncherActivity)
+                        && activity.getWindowManager().getDefaultDisplay().getDisplayId() == 0) {
+                    StatusBarSurfaceContext.onOtherApplication();
+                }
                 ActionRecorder.record(ActionRecorder.SOURCE_ACTIVITY, "RESUMED",
                         activityDetails(activity));
                 DiagnosticJournal.info("activity",
@@ -316,6 +320,9 @@ public class StatusWidgetApplication extends Application {
             }
 
             @Override public void onActivityDestroyed(@NonNull Activity activity) {
+                if (activity instanceof LauncherActivity) {
+                    StatusBarSurfaceContext.driverHomeDestroyed(activity);
+                }
                 ActionRecorder.record(ActionRecorder.SOURCE_ACTIVITY, "DESTROYED",
                         activityDetails(activity));
             }

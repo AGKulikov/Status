@@ -16,6 +16,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -35,6 +36,7 @@ import android.widget.Toast;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /** Activity-owned floating window with no resources or manifest additions. */
 final class FloatingWindowController {
@@ -49,6 +51,8 @@ final class FloatingWindowController {
     private static final int MODE_TOGGLE = 2;
     private static final long MODE_BUTTON_REBIND_MS = 5_000L;
     private static final long FLOATING_CONTRACT_CHECK_MS = 1_000L;
+    private static final int FLOATING_LAYOUT_UI = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
     /** Exact top margin of both direct upper children in car_guidance_controller-land. */
     private static final int STOCK_GUIDANCE_TOP_MARGIN_DP = 12;
     private static final String STOCK_RECT_CONTROL_CLASS =
@@ -83,6 +87,13 @@ final class FloatingWindowController {
     private final boolean originalClipToOutline;
 
     private FloatingWindowProfile profile = new FloatingWindowProfile();
+    private final HomeTopBarPolicy homeTopBar = new HomeTopBarPolicy();
+    private final ViewTreeObserver.OnWindowFocusChangeListener homeFocusListener =
+            this::refreshHomeWindow;
+    private ViewTreeObserver homeObserver;
+    private String homeOwner;
+    private boolean hostActive;
+    private boolean homeStatusHidden;
     private FrameLayout controlLayer;
     private ViewGroup modeButton;
     private ModeToggleIconView modeButtonIcon;
@@ -435,6 +446,7 @@ final class FloatingWindowController {
         // Same hand-off flags as the working 29.4.2 implementation. The replacement Activity
         // consumes ddnavwin at the end of onResumeFragments, not before Activity.onCreate.
         restart.addFlags(0x04008000);
+        onHostStopped();
         activity.finish();
         activity.startActivity(restart);
     }
@@ -449,6 +461,7 @@ final class FloatingWindowController {
         appliedConfigurationRaw = rawConfiguration;
         FloatingWindowProfile next = FloatingWindowProfile.fromConfiguration(rawConfiguration);
         boolean windowContractChanged = !profile.sameWindowContract(next);
+        boolean layoutChanged = !profile.sameWindowLayout(next);
         profile = next;
         // HUD-map, route and traffic settings share this wire document. They must not cause a
         // second type-2038 setAttributes transaction when the floating-window block itself did
@@ -458,9 +471,76 @@ final class FloatingWindowController {
             updateControls();
             return;
         }
-        if (!profile.enabled && floating) restartInMode(false, null);
-        else if (floating) applyFloatingAttributes(false);
+        if (!profile.enabled && floating) {
+            restartInMode(false, null);
+            return;
+        } else if (floating && layoutChanged) applyFloatingAttributes(false);
         else updateControls();
+        if (hostActive) refreshHomeWindow(window.getDecorView().hasWindowFocus());
+    }
+
+    void onHostResumed() {
+        if (destroyed || activity.isFinishing()) return;
+        hostActive = true;
+        refreshHomeWindow(window.getDecorView().hasWindowFocus());
+    }
+
+    void onHostStopped() {
+        hostActive = false;
+        refreshHomeWindow(false);
+    }
+
+    // The real bounded map is an overlay (2038). Neither that type nor the shared
+    // MapActivity package tells the host whether it is the focused floating map.
+    private void refreshHomeWindow(boolean focused) {
+        try {
+            boolean observe = hostActive && !destroyed && !activity.isFinishing()
+                    && profile.hideTopBarsOnHome;
+            if (!observe && homeObserver == null && homeOwner == null) return;
+            View decor = window.getDecorView();
+            ViewTreeObserver observer = observe ? decor.getViewTreeObserver() : null;
+            if (homeObserver != observer) {
+                if (homeObserver != null && homeObserver.isAlive()) {
+                    homeObserver.removeOnWindowFocusChangeListener(homeFocusListener);
+                }
+                homeObserver = observer;
+                if (observer != null) observer.addOnWindowFocusChangeListener(homeFocusListener);
+            }
+            android.view.Display display = decor.getDisplay();
+            int next = HomeTopBarPolicy.mode(profile.hideTopBarsOnHome, observe
+                    && decor.isAttachedToWindow() && decor.getWindowVisibility() == View.VISIBLE,
+                    focused, display == null ? -1 : display.getDisplayId(), floating);
+            HomeTopBarPolicy.Request request = homeTopBar.update(next, SystemClock.elapsedRealtime());
+            if (request != null) {
+                if (homeOwner == null) homeOwner = UUID.randomUUID().toString();
+                NavigationBridgeClient.reportHomeWindow(activity.getApplicationContext(), homeOwner,
+                        homeTopBar, request, mainHandler, this::applyHomeTopBarDecision);
+            }
+            applyHomeTopBarDecision();
+        } catch (Throwable failure) {
+            reportCallbackFailure("homeWindow", failure);
+        }
+    }
+
+    private void applyHomeTopBarDecision() {
+        if (!floating || destroyed || activity.isFinishing()) return;
+        try {
+            boolean hide = homeTopBar.hide(SystemClock.elapsedRealtime());
+            if (homeStatusHidden == hide) return;
+            // Touch only the top bar. Replaying the whole type-2038 geometry transaction
+            // on every renewal can cause the ECARX compositor to discard the surface.
+            WindowManager.LayoutParams params = window.getAttributes();
+            int flags = HomeTopBarPolicy.statusFlags(params.flags, hide);
+            if (params.flags != flags) {
+                params.flags = flags;
+                window.setAttributes(params);
+            }
+            window.getDecorView().setSystemUiVisibility(
+                    HomeTopBarPolicy.statusUi(FLOATING_LAYOUT_UI, hide));
+            homeStatusHidden = hide;
+        } catch (Throwable failure) {
+            reportCallbackFailure("homeTopBar", failure);
+        }
     }
 
     void setWindowMode(int mode) {
@@ -493,6 +573,10 @@ final class FloatingWindowController {
         @Override public void run() {
             if (destroyed) return;
             try {
+                // Renew independently of touch/drag; never renew a stopped Activity.
+                if (hostActive && profile.hideTopBarsOnHome) {
+                    refreshHomeWindow(window.getDecorView().hasWindowFocus());
+                }
                 // Never reparent either the Natro layer or the stock-rail child while Android is
                 // dispatching one gesture. The next poll is at most one second away in a window.
                 if (!mapGestureInProgress) {
@@ -542,6 +626,7 @@ final class FloatingWindowController {
     }
 
     void destroy() {
+        onHostStopped();
         destroyed = true;
         mainHandler.removeCallbacks(modeButtonPoller);
         window.getDecorView().removeCallbacks(floatingSurfaceCommitter);
@@ -586,11 +671,8 @@ final class FloatingWindowController {
         // onResumeFragments, after the Activity token and MapKit content are attached.
         attributes.type = floatingWindowType();
         attributes.gravity = Gravity.TOP | Gravity.START;
-        attributes.flags = (attributes.flags
-                | FLOATING_FLAGS
-                | WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN)
-                & ~(WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                        | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        homeStatusHidden = profile.hideTopBarsOnHome && homeTopBar.hide(SystemClock.elapsedRealtime());
+        attributes.flags = floatingFlags(attributes.flags, homeStatusHidden);
         attributes.format = PixelFormat.TRANSLUCENT;
         attributes.dimAmount = 0f;
         try {
@@ -632,6 +714,7 @@ final class FloatingWindowController {
         attributes.y = 0;
         try { window.setAttributes(attributes); } catch (RuntimeException ignored) {}
         floating = false;
+        homeStatusHidden = false;
         View decor = window.getDecorView();
         decor.setAlpha(1f);
         window.setBackgroundDrawable(originalBackground);
@@ -694,10 +777,8 @@ final class FloatingWindowController {
         decor.setClipToOutline(false);
         decor.setElevation(0f);
         decor.setAlpha(profile.opacityPercent / 100f);
-        // Lay this bounded surface through the global status-bar area. The real system bar remains
-        // outside the window; only Navigator's duplicated internal top reservation is removed.
-        decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        // Preserve edge-to-edge layout regardless of the separately leased status-bar state.
+        decor.setSystemUiVisibility(HomeTopBarPolicy.statusUi(FLOATING_LAYOUT_UI, homeStatusHidden));
     }
 
     /**
@@ -1384,6 +1465,11 @@ final class FloatingWindowController {
         if (!decor.getClipToOutline()) decor.setClipToOutline(true);
     }
 
+    private static int floatingFlags(int flags, boolean hide) {
+        return HomeTopBarPolicy.statusFlags(
+                (flags | FLOATING_FLAGS) & ~WindowManager.LayoutParams.FLAG_DIM_BEHIND, hide);
+    }
+
     /**
      * Navigator applies its own immersive flags again after late resume/layout callbacks. Keep
      * the floating contract alive without touching the remembered geometry or restarting the
@@ -1392,11 +1478,8 @@ final class FloatingWindowController {
     private void enforceFloatingWindowContract() {
         if (destroyed || !floating) return;
         WindowManager.LayoutParams attributes = window.getAttributes();
-        int expectedFlags = (attributes.flags
-                | FLOATING_FLAGS
-                | WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN)
-                & ~(WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                        | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        boolean hide = profile.hideTopBarsOnHome && homeTopBar.hide(SystemClock.elapsedRealtime());
+        int expectedFlags = floatingFlags(attributes.flags, hide);
         boolean changed = attributes.gravity != (Gravity.TOP | Gravity.START)
                 || attributes.flags != expectedFlags
                 || attributes.format != PixelFormat.TRANSLUCENT
@@ -1413,11 +1496,11 @@ final class FloatingWindowController {
             catch (RuntimeException ignored) { return; }
         }
         View decor = window.getDecorView();
-        int floatingSystemUi = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+        int floatingSystemUi = HomeTopBarPolicy.statusUi(FLOATING_LAYOUT_UI, hide);
         if (decor.getSystemUiVisibility() != floatingSystemUi) {
             decor.setSystemUiVisibility(floatingSystemUi);
         }
+        homeStatusHidden = hide;
         installModeAwareInsetDispatch();
         enforceTransparentLayers();
         requestNavigatorInsets();

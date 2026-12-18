@@ -7,6 +7,7 @@ import org.json.JSONObject;
 /** Defensive parser for the mainFloatingWindow block owned by Natro. */
 final class FloatingWindowProfile {
     boolean enabled = true;
+    boolean hideTopBarsOnHome;
     int leftPercent = 4;
     int topPercent = 6;
     int widthPercent = 75;
@@ -32,6 +33,11 @@ final class FloatingWindowProfile {
 
     /** True when applying the next full Natro document cannot change the floating window. */
     boolean sameWindowContract(FloatingWindowProfile other) {
+        return sameWindowLayout(other) && hideTopBarsOnHome == other.hideTopBarsOnHome;
+    }
+
+    /** A change in permission to ask HOME must not re-apply the type-2038 layout. */
+    boolean sameWindowLayout(FloatingWindowProfile other) {
         return other != null
                 && enabled == other.enabled
                 && leftPercent == other.leftPercent
@@ -65,6 +71,7 @@ final class FloatingWindowProfile {
             JSONObject source = root.optJSONObject("mainFloatingWindow");
             if (source == null) return result;
             result.enabled = source.optBoolean("enabled", result.enabled);
+            result.hideTopBarsOnHome = Boolean.TRUE.equals(source.opt("hideTopBarsOnHome"));
             result.leftPercent = source.optInt("leftPercent", result.leftPercent);
             result.topPercent = source.optInt("topPercent", result.topPercent);
             result.widthPercent = source.optInt("widthPercent", result.widthPercent);

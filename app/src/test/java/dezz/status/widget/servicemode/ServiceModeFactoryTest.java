@@ -83,6 +83,7 @@ public class ServiceModeFactoryTest {
         bootHidden();
         // Robolectric's own test APK has a different manifest. Inspect the actual packaged
         // application variant, including flavor and library declarations.
+        assertFalse(ServiceModeComponentFactory.recoveryActivity("dezz.status.widget.servicemode.AboutActivity"));
         String build = BuildConfig.BUILD_TYPE;
         String variant = BuildConfig.FLAVOR + Character.toUpperCase(build.charAt(0)) + build.substring(1);
         String task = "process" + Character.toUpperCase(variant.charAt(0)) + variant.substring(1)
@@ -109,7 +110,7 @@ public class ServiceModeFactoryTest {
             switch (item.getTagName()) {
                 case "activity":
                 case "activity-alias":
-                    if (name.equals(MainActivity.class.getName()) || name.equals(AboutActivity.class.getName())) {
+                    if (name.equals(MainActivity.class.getName())) {
                         assertEquals("false", item.getAttribute("android:exported"));
                         assertTrue(name, separate);
                         recovery++;
@@ -150,7 +151,8 @@ public class ServiceModeFactoryTest {
                     break;
             }
         }
-        assertEquals(5, recovery);
+        // Only the PIN/recovery form and three recovery receivers may bypass suspension.
+        assertEquals(4, recovery);
         assertTrue(activities > 30 && services > 10 && receivers > 6 && providers >= 2);
     }
 

@@ -19,9 +19,9 @@
 <resources>
     <style name="Theme.StatusWidget" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/settings_accent</item>
-        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorOnPrimary">@color/settings_on_accent</item>
         <item name="colorSurface">@color/settings_group_background</item>
-        <item name="colorOnSurface">#FF1C1C1E</item>
+        <item name="colorOnSurface">@color/settings_primary_text</item>
         <item name="colorSurfaceVariant">@color/settings_search_background</item>
         <item name="colorOnSurfaceVariant">@color/settings_secondary_text</item>
         <item name="colorOutline">@color/settings_separator</item>

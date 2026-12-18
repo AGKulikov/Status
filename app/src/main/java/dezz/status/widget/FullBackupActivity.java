@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
+import dezz.status.widget.settings.SettingsDialogBuilder;
+import dezz.status.widget.settings.SettingsStyle;
 import android.content.*;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.View;
 import android.widget.*;
 import dezz.status.widget.backup.*;
 import dezz.status.widget.settings.SettingsBackNavigation;
@@ -19,7 +22,10 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
     private static final int CREATE=701,OPEN=702,STORAGE_PERMISSION=703;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private TextView status;
-    private Button apply;
+    private Button apply, rollback, resume, playback, make, open, helper, recover;
+    private TextView last;
+    private volatile boolean maintenanceStarted;
+    @Override protected boolean usesEditorSections() { return false; }
     private boolean busy;
     private char[] password;
     private File checkedStage;
@@ -29,44 +35,96 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);setTitle("Полная резервная копия");
         ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(24,20,24,24);scroll.addView(root);
-        TextView title=new TextView(this);title.setText("Копии и восстановление");title.setTextSize(26);root.addView(title);
-        TextView detail=new TextView(this);detail.setText("Зашифрованная копия настроек, профилей, файлов, иконок, шрифтов и ключей доступа. Для геометрии окна откройте Навигатор из этой пары APK. Ручное создание и восстановление временно закроют экраны Natro. Проверка файла ничего не применяет. Пароль нужен и на другом устройстве.");detail.setTextSize(18);root.addView(detail);
-        TextView helper=new TextView(this);helper.setTextSize(18);
-        helper.setText("Helper на iPhone сохраняет до 10 ежедневных копий при подключении. Задайте пароль в Helper. Для восстановления отправьте выбранную копию на магнитолу и проверьте её здесь. Журналы и входящие файлы останутся на месте.");
-        root.addView(helper);
-        button(root,"Проверить копию из Helper",()->runOperation(()->{
+        last=note(root,"Проверяем сведения о последней копии…");
+        make=button(root,"Создать копию",()->askPassword(true));
+        SettingsStyle.button(make,true);
+        note(root,"Настройки, профили, файлы, значки, шрифты и ключи доступа будут зашифрованы. Сохраните пароль отдельно. Для копии геометрии окна откройте совместимый Навигатор. Создание и восстановление временно закроют экраны Natro.");
+        open=button(root,"Открыть и проверить копию",()->askPassword(false));
+        note(root,"Helper на iPhone сохраняет до 10 ежедневных копий при подключении. Задайте пароль в Helper. Для восстановления отправьте выбранную копию на магнитолу и проверьте её здесь в течение 10 минут. Журналы и входящие файлы останутся на месте.");
+        helper=button(root,"Проверить копию из Helper",()->runOperation(()->{
             clearChecked();
             try(HelperBackupInbox.Pending incoming=HelperBackupInbox.take()){
                 return check(incoming.verifiedUri(),incoming.password(),true);
             }
         }));
-        button(root,"Создать полную копию",()->askPassword(true));
-        button(root,"Открыть и проверить копию",()->askPassword(false));
-        apply=button(root,"Восстановить проверенную копию",this::confirmRestore);apply.setEnabled(false);
-        button(root,"Вернуть состояние до восстановления",()->confirmRollback());
-        button(root,"Продолжить работу Natro",()->{
+        status=note(root,"Проверка файла ничего не изменит. Системные разрешения, сопряжения Bluetooth и роль главного экрана проверяются отдельно.");
+        apply=button(root,"Восстановить проверенную копию",this::confirmRestore);
+        rollback=button(root,"Вернуть состояние до восстановления",this::confirmRollback);
+        playback=button(root,"Разрешить автовозобновление музыки",()->runOperation(()->{
+            BackupMaintenance.acknowledgePlayback(this);return "Автовозобновление разрешено для следующего запуска Natro.";
+        }));
+        resume=button(root,"Продолжить работу Natro",()->{
             if(busy)return;
             startActivity(new Intent(this,SettingsHubActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));finish();
         });
-        button(root,"Разрешить автовозобновление музыки",()->runOperation(()->{
-            BackupMaintenance.acknowledgePlayback(this);return "Автовозобновление разрешено для следующего запуска Natro.";
-        }));
-        status=new TextView(this);status.setTextSize(18);status.setPadding(0,16,0,16);
-        status.setText("Копия ещё не выбрана. Разрешения Android, сопряжение Bluetooth и главный экран проверяются отдельно.");
-        root.addView(status,1);
+        recover=button(root,"Завершить прерванное восстановление",this::recoverRestore);
+        make.setEnabled(false);
+        open.setEnabled(false);
+        helper.setEnabled(false);
+        for(Button conditional:new Button[]{apply,rollback,playback,resume,recover})conditional.setVisibility(View.GONE);
+        maintenanceStarted=getIntent().getBooleanExtra("recovery",false);
+        if(!maintenanceStarted)worker.execute(this::refreshAvailability);
         setContentView(scroll);SettingsBackNavigation.install(this,scroll);
-        if(getIntent().getBooleanExtra("recovery",false))runOperation(()->{
+        if(maintenanceStarted)recoverRestore();
+    }
+    private void recoverRestore(){
+        runOperation(()->{
+            maintenanceStarted=true;
             try(BackupMaintenance session=BackupMaintenance.begin(this)) {new BackupStorage(this).transaction().recover();}
+            clearChecked();
             return "Прерванное восстановление обработано. Можно продолжить работу.";
         });
     }
+    private TextView note(LinearLayout parent,String value){
+        TextView label=new TextView(this);
+        label.setText(value);
+        int gap=SettingsStyle.dp(this,12);
+        label.setPadding(0,gap,0,gap);
+        parent.addView(label);
+        return label;
+    }
+
+    // The receipt lives with the maintenance journal, outside archives. Never persist
+    // the document URI, path, password or archive content to display a last success.
+    private File receipt(){return new File(BackupMaintenance.control(this),"last-copy-verified");}
+    private void refreshAvailability(){
+        File directory=BackupMaintenance.control(this);
+        long verified=receipt().lastModified();
+        boolean paused=new File(directory,"restored-session").isFile();
+        BackupTransaction tx=new BackupStorage(this).transaction();
+        boolean recovered=!tx.hasUnfinishedRestore();
+        boolean hasRollback=tx.hasRollbackPoint();
+        String previous=verified>0?"Последняя созданная и проверенная ручная копия · "
+                +java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,
+                    java.text.DateFormat.SHORT).format(new Date(verified))
+                :"Дата последней копии неизвестна";
+        runOnUiThread(()->{
+            if(isDestroyed()||isFinishing())return;
+            last.setText(previous);
+            if(busy)return;
+            make.setEnabled(recovered);
+            open.setEnabled(recovered);
+            helper.setEnabled(recovered);
+            recover.setVisibility(recovered?View.GONE:View.VISIBLE);
+            if(!recovered){
+                status.setText("Есть незавершённое восстановление. Сначала завершите его.\n"+status.getText());
+            }
+            rollback.setVisibility(hasRollback&&recovered?View.VISIBLE:View.GONE);
+            playback.setVisibility(paused&&recovered?View.VISIBLE:View.GONE);
+            resume.setVisibility((maintenanceStarted||paused)&&recovered?View.VISIBLE:View.GONE);
+            boolean canRestore=recovered&&checkedStage!=null&&checkedMetadata!=null;
+            apply.setEnabled(canRestore);
+            apply.setVisibility(canRestore?View.VISIBLE:View.GONE);
+        });
+    }
+
     private Button button(LinearLayout parent,String label,Runnable action) {
         Button button=new Button(this);button.setText(label);button.setAllCaps(false);button.setTextSize(18);
         parent.addView(button,new LinearLayout.LayoutParams(-1,-2));button.setOnClickListener(v->{if(!busy)action.run();});return button;
     }
     private void askPassword(boolean create) {
-        EditText field=new EditText(this);field.setSingleLine();field.setHint("Минимум 8 символов");field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(create?"Пароль новой копии":"Пароль копии").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Далее",null).create();
+        EditText field=new EditText(this);field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);field.setSingleLine();field.setHint("Минимум 8 символов");field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AlertDialog dialog=new SettingsDialogBuilder(this).plainContent().setTitle(create?"Пароль новой копии":"Пароль копии").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Далее",null).create();
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
             char[] entered=field.getText().toString().toCharArray();
             if(entered.length<8){Arrays.fill(entered,'\0');field.setError("Не менее 8 символов");return;}
@@ -105,7 +163,15 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
         char[] key=password;password=null;
         if(key==null){status.setText("Введите пароль повторно.");return;}
         runOperation(()->{
-            try{return request==CREATE?create(uri,key):check(uri,key,false);}finally{Arrays.fill(key,'\0');}
+            try{
+                if(request!=CREATE)return check(uri,key,false);
+                clearChecked();
+                maintenanceStarted=true;
+                String report=create(uri,key);
+                try {BackupFiles.atomicWrite(receipt(),new byte[0]);}
+                catch(IOException unavailable){return report+" Дату последней копии записать не удалось.";}
+                return report;
+            }finally{Arrays.fill(key,'\0');}
         });
     }
     private File stage(String prefix)throws IOException {
@@ -177,24 +243,36 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
                     ?"Копия Helper за "+metadata.getString("helperDay")+". Журналы и входящие файлы сохранятся. ":"Полная ручная копия. ";
             String navigation=metadata.getJSONObject("navigator").getBoolean("installed")
                     ?"Настройки окна Навигатора есть. ":"На момент создания копии Навигатор не установлен, его настроек нет. ";
-            String report=kind+overview+navigation+"Архив проверен. Версия "+metadata.getString("sourceVersion")+", файлов: "+metadata.getJSONArray("files").length()+". Рабочие данные не изменены. После восстановления музыка не запустится автоматически; разрешения и подключения нужно проверить. Системные патчи не устанавливаются. "
+            JSONArray files=metadata.getJSONArray("files");
+            int preferences=0,databases=0;
+            for(int i=0;i<files.length();i++){
+                String path=files.getJSONObject(i).getString("path");
+                if(path.startsWith("ce_prefs/")||path.startsWith("de_prefs/"))preferences++;
+                if(path.startsWith("ce_databases/")||path.startsWith("de_databases/"))databases++;
+            }
+            String report=kind+"\n"+overview+navigation+"\nАрхив проверен · Natro "+metadata.getString("sourceVersion")+" · файлов "+files.length()
+                    +"\nФайлы настроек — "+preferences+", файлы баз данных — "+databases
+                    +", остальные файлы — "+(files.length()-preferences-databases)+"."
+                    +"\nРабочие данные не изменены. После восстановления музыка не запустится автоматически; разрешения и подключения нужно проверить. Системные патчи не устанавливаются. "
                     +(metadata.has("externalSystemFiles")?"Сведения о доступности и хешах системных файлов есть в копии; доступные оригиналы сохранены отдельно.":"В этой старой копии нет сведений о системных оригиналах.")
                     +" Отключение штатных действий кнопок нужно явно применить в их настройках; импорт не повторяет эти операции.";
-            checkedStage=stage;checkedMetadata=metadata;
+            checkedStage=stage;
+            checkedMetadata=metadata;
             return report;
         }catch(Exception failure){BackupFiles.removeTree(stage);throw failure;}
     }
     private void confirmRestore() {
-        if(checkedStage==null)return;
+        if(busy||checkedStage==null||checkedMetadata==null)return;
         String date=java.text.DateFormat.getDateTimeInstance().format(new Date(checkedMetadata.optLong("createdAt")));
         String subject=BackupArchive.SETTINGS_SCOPE.equals(checkedMetadata.optString("scope"))
                 ?"Будут заменены настройки и профили. Журналы и входящие файлы останутся на месте."
                 :"Будут заменены настройки, профили и файлы из полной копии, включая входящие файлы в хранилище Natro.";
-        new AlertDialog.Builder(this).setTitle("Восстановить копию от "+date+"?").setMessage(subject+
-                " Сначала Natro сохранит точку отката. Экраны Natro закроются. Для восстановления геометрии откройте Навигатор.")
+        new SettingsDialogBuilder(this).plainContent().setTitle("Восстановить копию от "+date+"?").setMessage(subject+
+                " Сначала Natro сохранит точку отката. Экраны Natro закроются. Для восстановления геометрии откройте Навигатор. На другом устройстве прежние разрешения и системные журналы не активируются.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Восстановить",(d,w)->runOperation(this::restore)).show();
     }
     private String restore()throws Exception {
+        maintenanceStarted=true;
         dezz.status.widget.diagnostics.CausalDiagnostics.current().stage("restore_prepare","");
         BackupStorage storage=new BackupStorage(this);NavigatorBackup bridge=new NavigatorBackup(this);JSONObject frozen=null;
         try(BackupMaintenance session=BackupMaintenance.begin(this)) {
@@ -214,8 +292,10 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
         }finally {if(frozen!=null&&!storage.transaction().hasUnfinishedRestore())bridge.release(frozen);}
     }
     private void confirmRollback() {
-        new AlertDialog.Builder(this).setTitle("Вернуть предыдущие настройки?").setMessage("Будет возвращена последняя сохранённая точка до восстановления.").setNegativeButton("Отмена",null)
+        new SettingsDialogBuilder(this).plainContent().setTitle("Вернуть предыдущие настройки?").setMessage("Будет возвращена последняя сохранённая точка до восстановления.").setNegativeButton("Отмена",null)
                 .setPositiveButton("Вернуть",(d,w)->runOperation(()->{
+                    clearChecked();
+                    maintenanceStarted=true;
                     File point=stage("undo");NavigatorBackup bridge=new NavigatorBackup(this);JSONObject frozen=null;
                     BackupStorage storage=new BackupStorage(this);
                     try(BackupMaintenance session=BackupMaintenance.begin(this)) {
@@ -236,13 +316,24 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
     }
     private interface Operation {String run()throws Exception;}
     private void runOperation(Operation operation) {
-        if(busy)return;busy=true;status.setText("Выполняется операция… Не закрывайте приложение.");apply.setEnabled(false);
+        if(busy)return;
+        busy=true;
+        status.setText("Выполняется операция… Не закрывайте приложение.");
+        for(Button action:new Button[]{make,open,helper,apply,rollback,playback,resume,recover})action.setEnabled(false);
+        apply.setVisibility(View.GONE);
         dezz.status.widget.diagnostics.CausalDiagnostics.Span trace=dezz.status.widget.diagnostics.CausalDiagnostics.begin("backup-operation","checked_snapshot="+(checkedStage!=null),60000);
         worker.execute(trace.wrap(()->{
             String message;trace.stage("worker_started","password_and_paths=not_logged");
             try{message=operation.run();trace.finish("operation_returned","archive_status=see_backup_report");}
             catch(Exception failure){trace.fail("operation",failure);message="Операция не завершена: "+failure.getMessage();}
-            String result=message;runOnUiThread(()->{busy=false;status.setText(result);apply.setEnabled(checkedStage!=null);});
+            String result=message;
+            runOnUiThread(()->{
+                busy=false;
+                if(isDestroyed()||isFinishing())return;
+                status.setText(result);
+                for(Button conditional:new Button[]{rollback,playback,resume,recover})conditional.setEnabled(true);
+            });
+            refreshAvailability();
         }));
     }
     private void clearPassword(){if(password!=null){Arrays.fill(password,'\0');password=null;}}

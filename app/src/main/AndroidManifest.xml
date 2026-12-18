@@ -116,13 +116,12 @@
         <!-- Separate process for the two native clients. No launcher, URL handler or external RPC. -->
         <activity android:name="ru.natro.renewallab.Lab" android:exported="false"
             android:launchMode="singleTop" android:process=":renewal"
-            android:screenOrientation="landscape" android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:screenOrientation="landscape" />
         <service android:name="ru.natro.renewallab.AutoService" android:exported="false"
             android:process=":renewal" />
         <!-- Explicit handoff only, after the normal process completes startup coordination. -->
         <receiver android:name="ru.natro.renewallab.AutoService$Boot" android:exported="false"
             android:process=":renewal" />
-        <activity android:name=".SettingsAppearanceActivity" android:exported="false" />
         <activity android:name=".FileManagerActivity" android:exported="false" />
         <activity android:name=".YandexDiskLoginActivity" android:exported="false" />
         <activity android:name=".YandexDiskConnectActivity" android:exported="false" />
@@ -140,8 +139,6 @@
             android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".drivemode.ui.MainActivity" android:exported="false"
             android:screenOrientation="landscape" android:theme="@style/drive_selector_Theme.MonjaroDriveModes" />
-        <activity android:name=".drivemode.ui.AboutActivity" android:exported="false"
-            android:theme="@style/drive_selector_Theme.MonjaroDriveModes" />
         <service android:name=".drivemode.service.DriveModeOverlayService" android:exported="false" />
         <!-- Recovery must survive shutdown of ordinary processes, including active binders. -->
         <receiver android:name=".servicemode.ResumeReceiver" android:exported="false" />
@@ -149,8 +146,6 @@
             android:name=".servicemode.MainActivity" android:process=":service_mode" android:exported="false"
             android:screenOrientation="landscape" android:launchMode="singleTask"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" />
-        <activity android:name=".servicemode.AboutActivity" android:process=":service_mode" android:exported="false"
-            android:theme="@style/service_mode_Theme.Stealth.About" />
         <activity android:name=".servicemode.LauncherTrampolineActivity" android:exported="true"
             android:enabled="true" android:noHistory="true" android:excludeFromRecents="true"
             android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay">
@@ -267,6 +262,8 @@
             android:exported="false"
             android:screenOrientation="landscape" />
 
+        <activity android:name=".PassengerHomeAllAppsSettingsActivity"
+            android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".PassengerAllAppsSettingsActivity"
             android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".PassengerFavoritesSettingsActivity"

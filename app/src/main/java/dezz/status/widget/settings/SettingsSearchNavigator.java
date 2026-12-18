@@ -16,9 +16,12 @@ public final class SettingsSearchNavigator {
     private static final Map<Activity,String> pending=new WeakHashMap<>();
     private SettingsSearchNavigator(){}
     public static void open(Activity activity,View root){
-        String query=activity.getIntent().getStringExtra(SettingsAppearance.EXTRA_FOCUS);
-        if(query==null||query.isEmpty())return;
+        String label=activity.getIntent().getStringExtra(SettingsAppearance.EXTRA_FOCUS);
+        if(label==null||label.isEmpty())return;
         String route=activity.getIntent().getStringExtra(EXTRA_ROUTE);
+        SettingsNestedSearch.Match hit = route == null ? null : SettingsNestedSearch.find(
+                activity, activity.getClass().getName(), label, route);
+        String query = hit == null ? label : hit.focusText(activity);
         activity.getIntent().removeExtra(SettingsAppearance.EXTRA_FOCUS);activity.getIntent().removeExtra(EXTRA_ROUTE);
         if((route==null||route.isEmpty())&&SettingsAppearance.focus(root,query))return;
         Method target=null;SettingsSearchForm form=null;
@@ -31,22 +34,26 @@ public final class SettingsSearchNavigator {
             if(!SettingsAppearance.focus(root,query))Toast.makeText(activity,"Параметр доступен после выбора элемента в этом редакторе: "+query,Toast.LENGTH_LONG).show();
             return;
         }
-        pending.put(activity,query);
         final Method selected=target;final SettingsSearchForm spec=form;
-        if(spec.choices().isEmpty()){invoke(activity,selected);return;}
+        if(spec.choices().isEmpty()){invoke(activity,selected,spec.inline(),query);return;}
         try{
             Object raw=readPath(activity,spec.choices());if(!(raw instanceof List))throw new IllegalArgumentException("Search choices are not a list");
             List<?> all=(List<?>)raw;List<Object> choices=new ArrayList<>();List<Integer> indices=new ArrayList<>();List<String> labels=new ArrayList<>();
             for(int i=0;i<all.size();i++){
-                Object item=all.get(i);if(!spec.kind().isEmpty()&&!spec.kind().equals(String.valueOf(readPath(item,"type"))))continue;
+                Object item=all.get(i);
+                if (!spec.kind().isEmpty() || hit != null && hit.filtersKinds()) {
+                    String kind = String.valueOf(readPath(item, "type"));
+                    if (!spec.kind().isEmpty() && !spec.kind().equals(kind)) continue;
+                    if (hit != null && !hit.accepts(kind)) continue;
+                }
                 choices.add(item);indices.add(i);labels.add(label(item,spec.label(),i));
             }
             if(choices.isEmpty()){
-                pending.remove(activity);new AlertDialog.Builder(activity).setTitle("Сначала добавьте элемент")
+                pending.remove(activity);new SettingsDialogBuilder(activity).setTitle("Сначала добавьте элемент")
                         .setMessage("Этот параметр относится к отдельному элементу. В редакторе пока нет подходящего элемента: "+query)
                         .setPositiveButton("Понятно",null).show();return;
             }
-            java.util.function.IntConsumer show=index->invoke(activity,selected,spec.index()?indices.get(index):choices.get(index));
+            java.util.function.IntConsumer show=index->invoke(activity,selected,spec.inline(),query,spec.index()?indices.get(index):choices.get(index));
             if(choices.size()==1){show.accept(0);return;}
             new SettingsDialogBuilder(activity).setTitle("Выберите элемент · "+query)
                     .setItems(labels.toArray(new String[0]),(dialog,which)->show.accept(which))
@@ -60,8 +67,20 @@ public final class SettingsSearchNavigator {
             SettingsAppearance.focus(dialog.getWindow().getDecorView(),query);
         });
     }
-    private static void invoke(Activity activity,Method method,Object... arguments){
-        try{method.setAccessible(true);method.invoke(activity,arguments);}
+    private static void invoke(Activity activity,Method method,boolean inline,String query,Object... arguments){
+        // The chooser uses the same dialog builder as the editor. Only the editor consumes focus.
+        if (inline) pending.remove(activity);
+        else pending.put(activity,query);
+        try {
+            method.setAccessible(true);
+            method.invoke(activity,arguments);
+            if (inline) {
+                View content = activity.getWindow().getDecorView();
+                content.post(() -> {
+                    if (!activity.isFinishing() && !activity.isDestroyed()) SettingsAppearance.focus(content, query);
+                });
+            }
+        }
         catch(ReflectiveOperationException|IllegalArgumentException error){failed(activity,error);}
     }
     private static void failed(Activity activity,Exception error){

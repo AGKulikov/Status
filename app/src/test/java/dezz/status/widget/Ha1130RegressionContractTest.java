@@ -63,7 +63,7 @@ public final class Ha1130RegressionContractTest {
 
         String settings = source("PhoneNotificationAutomationSettingsActivity.java");
         assertTrue(settings.contains("Показывать в строке состояния"));
-        assertTrue(settings.contains("Показывать во всплывающем оверлее"));
+        assertTrue(settings.contains("Показывать во всплывающем окне"));
         assertTrue(settings.contains("ScenarioSettingsActivity.intentForTarget(this,"));
         assertTrue(settings.contains("Условия · Приложение"));
         assertTrue(settings.contains("Условия · Тема"));

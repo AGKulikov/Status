@@ -37,6 +37,7 @@ public class NavigatorWindowEditorInteractionTest {
         try(ActivityController<NavigatorWindowSettingsActivity> c=Robolectric.buildActivity(NavigatorWindowSettingsActivity.class)){
             NavigatorWindowSettingsActivity a=c.setup().get();
             assertFalse(SettingsEditSession.find(a).dirty());
+            assertNull(ReflectionHelpers.getField(a, "mapEnabled"));
             CompoundButton enabled=ReflectionHelpers.getField(a,"enabled");enabled.setChecked(false);
             SettingsScreensInteractionTest.find(a.getWindow().getDecorView(),"Отмена").performClick();
             c.pause().stop();
@@ -77,6 +78,31 @@ public class NavigatorWindowEditorInteractionTest {
                 assertNull(ReflectionHelpers.getField(a,"enabled"));
                 SettingsScreensInteractionTest.find(a.getWindow().getDecorView(),"Сохранить").performClick();
                 c.pause().stop();assertEquals(raw,disk().getString(KEY,""));
+            }
+        }
+    }
+    @Test public void mainMapEditsKeepIndependentHandleLocksAndHud() throws Exception {
+        for (boolean move : new boolean[] {true, false}) {
+            NavigationIntegrationConfig before = new NavigationIntegrationConfig();
+            before.mainFloatingWindow.movementLocked = move;
+            before.mainFloatingWindow.resizeLocked = !move;
+            before.mainMap.enabled = false;
+            before.hudMap.enabled = false;
+            disk().edit().putString(KEY, before.toJson().toString()).commit();
+            android.content.Intent intent = new android.content.Intent(RuntimeEnvironment.getApplication(), NavigatorWindowSettingsActivity.class)
+                    .putExtra(NavigatorWindowSettingsActivity.EXTRA_MAP, true);
+            try (ActivityController<NavigatorWindowSettingsActivity> c = Robolectric.buildActivity(NavigatorWindowSettingsActivity.class, intent)) {
+                NavigatorWindowSettingsActivity page = c.setup().get();
+                assertNull(ReflectionHelpers.getField(page, "enabled"));
+                CompoundButton map = ReflectionHelpers.getField(page, "mapEnabled");
+                map.setChecked(true);
+                SettingsScreensInteractionTest.find(page.getWindow().getDecorView(), "Сохранить").performClick();
+                c.pause().stop();
+                NavigationIntegrationConfig current = NavigationIntegrationConfig.fromJson(disk().getString(KEY, ""));
+                assertTrue(current.mainMap.enabled);
+                assertFalse(current.hudMap.enabled);
+                assertEquals(move,current.mainFloatingWindow.movementLocked);
+                assertEquals(!move,current.mainFloatingWindow.resizeLocked);
             }
         }
     }

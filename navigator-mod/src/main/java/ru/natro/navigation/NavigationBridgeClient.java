@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
@@ -20,6 +21,8 @@ import android.os.RemoteException;
 import android.view.Surface;
 
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 /** Explicit, signature-pinned Navigator client for the Natro-owned HUD endpoint. */
 final class NavigationBridgeClient {
@@ -193,6 +196,44 @@ final class NavigationBridgeClient {
         } catch (RuntimeException unavailable) {
             return null;
         }
+    }
+
+    /** Serialize the old Activity's release and its successor's acquisition off the UI thread. */
+    private static final class HomeReports {
+        static final Executor WORKER = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "natro-home-window");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    static void reportHomeWindow(Context app, String owner, HomeTopBarPolicy policy,
+                                 HomeTopBarPolicy.Request request, Handler main, Runnable apply) {
+        HomeReports.WORKER.execute(() -> {
+            if (!policy.current(request)) return;
+            boolean granted = false;
+            try {
+                PackageManager pm = app.getPackageManager();
+                ProviderInfo host = pm.resolveContentProvider(
+                        CONFIGURATION_PROVIDER_URI.getAuthority(), 0);
+                if (host != null && NATRO_PACKAGE.equals(host.packageName)
+                        && pm.checkSignatures(app.getPackageName(), NATRO_PACKAGE)
+                        == PackageManager.SIGNATURE_MATCH && policy.current(request)) {
+                    Bundle data = new Bundle();
+                    data.putString("owner", owner);
+                    data.putInt("mode", request.mode);
+                    Bundle reply = app.getContentResolver().call(CONFIGURATION_PROVIDER_URI,
+                            "home_window_v1", null, data);
+                    granted = reply != null && reply.getBoolean("hideTopBarsOnHome", false);
+                }
+            } catch (RuntimeException | LinkageError unavailable) {
+                // A dead host or a rejected request restores the stock floating window policy.
+            }
+            boolean decision = granted;
+            main.post(() -> {
+                if (policy.complete(request, decision)) apply.run();
+            });
+        });
     }
 
     private NavigationBridgeClient(Context context) {

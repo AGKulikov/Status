@@ -42,6 +42,8 @@ import dezz.status.widget.phone.PhoneNotificationDeferralPolicy;
 import dezz.status.widget.phone.PhoneStatusBarPolicy;
 import dezz.status.widget.scenario.TargetScope;
 import dezz.status.widget.settings.AppleColorPickerDialog;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
 
 /** Presentation and conditions of live iPhone notifications, kept in the Automations section. */
 public final class PhoneNotificationAutomationSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -82,7 +84,7 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         reload();
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     @Override
@@ -120,39 +122,32 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
 
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Уведомления телефона", 24), weighted());
-        page.addView(header, matchWrap());
-
-        page.addView(label("Новейшее уведомление iPhone может независимо появляться в строке "
-                + "состояния и в отдельном плавающем оверлее. В серии промежуточные "
-                + "уведомления сменяются раз в секунду, а последнее остаётся на полный "
-                + "заданный срок."), topMargin(8));
-
         LinearLayout destinations = card();
         statusRow = switchView("Показывать в строке состояния",
                 prefs.phoneStatusBarNotificationsEnabled.get());
         destinations.addView(statusRow, matchWrap());
-        popup = switchView("Показывать во всплывающем оверлее",
+        popup = switchView("Показывать во всплывающем окне",
                 prefs.phonePopupNotificationsEnabled.get());
         destinations.addView(popup, topMargin(8));
-        onlyWhenLocked = switchView("Показывать только когда телефон заблокирован",
+        onlyWhenLocked = switchView("Показывать только при заблокированном телефоне",
                 prefs.phoneNotificationsOnlyWhenLocked.get());
         destinations.addView(onlyWhenLocked, topMargin(8));
-        destinations.addView(label("Состояние блокировки передаёт KX11 ANCS Helper v50."),
+        destinations.addView(label("Состояние блокировки передаёт приложение Helper."),
                 topMargin(4));
-        page.addView(destinations, topMargin(16));
+        page.addView(SettingsEditorLayout.section(destinations, SettingsSection.MAIN,
+                "Где показывать"), topMargin(4));
 
         statusRow.setOnCheckedChangeListener((button, checked) -> persist());
         popup.setOnCheckedChangeListener((button, checked) -> persist());
         onlyWhenLocked.setOnCheckedChangeListener((button, checked) -> persist());
 
-        Button icons = button("Иконки приложений телефона");
+        Button filters = button("Выбрать приложения iPhone");
+        filters.setOnClickListener(view -> startActivity(
+                new Intent(this, PhoneConnectorSettingsActivity.class)
+                        .putExtra(PhoneConnectorSettingsActivity.EXTRA_CHOOSE_APPS, true)));
+        page.addView(filters, topMargin(12));
+
+        Button icons = button("Значки приложений");
         icons.setOnClickListener(view -> startActivity(new Intent(this, PhoneAppIconsActivity.class)));
         page.addView(icons, topMargin(14));
 
@@ -172,8 +167,6 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         statusColor.setOnClickListener(view -> chooseStatusColor());
         page.addView(statusColor, topMargin(10));
 
-        page.addView(heading(getString(R.string.phone_notification_delay_section), 20),
-                topMargin(24));
         LinearLayout delayCard = card();
         delayInApps = switchView(getString(R.string.phone_notification_delay_enable),
                 prefs.phoneNotificationDelayInAppsEnabled.get());
@@ -183,9 +176,9 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
                 getString(R.string.phone_notification_delay_external_overlays),
                 prefs.phoneNotificationDelayForExternalOverlays.get());
         delayCard.addView(delayExternalOverlays, topMargin(10));
-        delayCard.addView(label(getString(
-                R.string.phone_notification_delay_external_overlays_hint)), topMargin(4));
-        page.addView(delayCard, topMargin(8));
+        delayCard.addView(label("Показ возобновится после закрытия камеры и окна парковки."), topMargin(4));
+        page.addView(SettingsEditorLayout.section(delayCard, SettingsSection.CONTENT,
+                "Когда отложить"), topMargin(4));
         delayInApps.setOnCheckedChangeListener((button, checked) -> {
             if (binding) return;
             if (checked && !delayPackages.isEmpty() && !foregroundTrackingAvailable()) {
@@ -214,20 +207,19 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         delayMaxWaitSummary = label("");
         page.addView(delayMaxWaitSummary, topMargin(4));
 
-        page.addView(heading("Всплывающий оверлей", 20), topMargin(24));
-        page.addView(label("Размер и положение окна, компоновка иконки и текста, шрифты, "
-                + "цвета, рамка, фон, прозрачность и внутренние отступы настраиваются "
-                + "в обычном визуальном редакторе."), topMargin(5));
-        Button firstAppearance = button("Настроить первое уведомление · без иконки");
+        page.addView(SettingsEditorLayout.section(heading("Всплывающее окно", 20),
+                SettingsSection.APPEARANCE), topMargin(4));
+        Button firstAppearance = button("Первое уведомление без значка");
         firstAppearance.setOnClickListener(view ->
                 openPopupEditor(PhoneNotificationAutomation.OVERLAY_ID));
         page.addView(firstAppearance, topMargin(10));
-        Button cachedAppearance = button("Настроить повторные · с иконкой");
+        Button cachedAppearance = button("Повторное уведомление со значком");
         cachedAppearance.setOnClickListener(view ->
                 openPopupEditor(PhoneNotificationAutomation.OVERLAY_WITH_ICON_ID));
         page.addView(cachedAppearance, topMargin(8));
 
-        page.addView(heading("Условия отдельных полей", 20), topMargin(20));
+        page.addView(SettingsEditorLayout.section(heading("Условия отдельных полей", 20),
+                SettingsSection.BEHAVIOR, "Условия"), topMargin(4));
         page.addView(label("Приложение, тема и текст проверяются независимо. Одно условие "
                 + "действует одновременно в строке состояния и во всплывающем окне — например, "
                 + "при пассажире можно оставить приложение, но скрыть тему и текст."),
@@ -250,13 +242,6 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         page.addView(label("Доступны время, присутствие пассажира, видимость элементов других "
                 + "автоматизаций и состояние любого устройства Home Assistant, MQTT или "
                 + "Sprut.hub."), topMargin(4));
-
-        Button filters = button("Категории и приложения iPhone");
-        filters.setOnClickListener(view -> startActivity(
-                new Intent(this, PhoneConnectorSettingsActivity.class)));
-        page.addView(filters, topMargin(16));
-        page.addView(label("Фильтры определяют, какие уведомления телефон передаёт. "
-                + "Оформление и условия задаются здесь."), topMargin(4));
 
         refreshSummaries();
         return scroll;

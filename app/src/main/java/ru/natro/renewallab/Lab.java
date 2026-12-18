@@ -1,6 +1,6 @@
 package ru.natro.renewallab;
 
-import android.app.Activity;
+import dezz.status.widget.settings.RenewalSettingsScreen;
 import android.app.AlertDialog;
 import android.content.*;
 import android.graphics.Typeface;
@@ -9,7 +9,6 @@ import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
 import android.os.*;
 import android.text.InputType;
-import android.util.TypedValue;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -19,10 +18,8 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** Manual test transactions and explicitly approved, team-scoped profile renewal. */
-public final class Lab extends Activity implements Attempt.Ui {
+public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
     private static final String VERSION="ТЕСТ";
-    private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
-        LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor(
         r -> new Thread(null,r,"RenewalLab",8L*1024*1024));
@@ -44,7 +41,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     private String target="";
     private String wifiKey=""; // OS route including the original gateway, before a manual override.
     private AlertDialog pending;
-    private float scale;
+    private ScrollView compactScroll;
     private boolean visible;
     private static final int PICK_PROFILE=741, READ_PROFILE=742;
     private static final String STORAGE=android.Manifest.permission.READ_EXTERNAL_STORAGE;
@@ -72,17 +69,14 @@ public final class Lab extends Activity implements Attempt.Ui {
         vault=new Vault(this);
         cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setNavigationBarColor(BG);
-        android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-        scale=Math.max(.35f,Math.min(dm.widthPixels/1640f,dm.heightPixels/690f));
         try { loadConsent(); }
         catch(Exception e) { storageFault=true; }
         makeUi();
         idle();
         log(automated?"Новый экран • фоновая служба":"Новый экран • автопроверка без записи");
     }
-    private int px(int v) { return Math.round(v*scale); }
+    private int px(int v) { return Math.round(v*getResources().getDisplayMetrics().density); }
     private GradientDrawable round(int color,int radius) {
         GradientDrawable g=new GradientDrawable();
         g.setColor(color); g.setCornerRadius(px(radius)); return g;
@@ -91,13 +85,13 @@ public final class Lab extends Activity implements Attempt.Ui {
         LinearLayout v=new LinearLayout(this);
         v.setOrientation(horiz?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         v.setGravity(Gravity.CENTER_VERTICAL);
-        if (background!=0) v.setBackground(round(background,24));
+        if (background!=0) v.setBackground(round(background,16));
         int n=px(pad); v.setPadding(n,n,n,n);
         return v;
     }
     private TextView text(String s, int size, int color, boolean bold) {
         TextView v=new TextView(this);
-        v.setText(s); v.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));
+        v.setText(s); v.setTextSize(size>=28?Math.max(labelSp,size):labelSp);
         v.setTextColor(color); v.setGravity(Gravity.CENTER_VERTICAL);
         v.setIncludeFontPadding(false);
         if (bold) v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -110,81 +104,117 @@ public final class Lab extends Activity implements Attempt.Ui {
         parent.addView(v,p);
     }
     private TextView button(String s, int bg, View.OnClickListener click) {
-        TextView v=text(s,26,bg==MINT?BG:LIGHT,true);
+        Button v=new Button(this);
+        v.setText(s);
+        styleAction(v,bg==MINT);
         v.setGravity(Gravity.CENTER); v.setFocusable(true); v.setOnClickListener(click);
-        v.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x3cffffff),round(bg,18),null));
         return v;
     }
     private void makeUi() {
-        LinearLayout screen=box(false,BG,28);
+        android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+        boolean compact=dm.widthPixels<px(1080) || dm.heightPixels<px(580)
+                || dm.widthPixels<dm.scaledDensity*labelSp*43;
+        LinearLayout screen=box(false,0,0);
         screen.setBackgroundColor(BG);
-        // Leave the ECARX music overlay clear of the title and every touch target.
-        screen.setPadding(px(28),px(70),px(28),px(12));
+        screen.setPadding(px(18),px(8),px(18),px(10));
+
+        // Fixed-size tap targets. A very narrow host can pan the action row without clipping text.
+        HorizontalScrollView ribbon=new HorizontalScrollView(this);
+        ribbon.setFillViewport(true);
+        ribbon.setScrollbarFadingEnabled(false);
         LinearLayout head=box(true,0,0);
-        ImageView icon=new ImageView(this);
-        icon.setImageResource(getResources().getIdentifier("renewal","drawable",getPackageName()));
-        add(head,icon,62,62,0,0);
-        add(head,text("Автопродление iPhone",32,LIGHT,true),0,-1,17,1);
-        scope=text(VERSION+"  •  АВТОЧТЕНИЕ",21,MINT,true);
-        add(head,scope,-2,-1,10,0);
-        autoButton=button("Авто",SUB,v -> autoMenu());
-        add(head,autoButton,112,62,12,0);
+        ribbon.addView(head);
+        scope=text("Проверка подключения",21,BLUE,true);
+        add(head,scope,-2,-2,0,1);
         allButton=button("Продлить все",MINT,v -> startBatch());
         allButton.setFilterTouchesWhenObscured(true);
-        add(head,allButton,226,62,12,0);
+        add(head,allButton,-2,-2,8,0);
+        autoButton=button("Настроить автопродление",SUB,v -> autoMenu());
+        add(head,autoButton,-2,-2,8,0);
         mode=button("Режим модема",SUB,v -> networkDialog());
-        add(head,mode,213,62,12,0);
-        add(head,button("Журнал",SUB,v -> logDialog()),136,62,12,0);
-        add(screen,head,-1,64,0,0);
-        LinearLayout body=box(true,0,0);
-        LinearLayout steps=box(false,CARD,24);
+        add(head,mode,-2,-2,8,0);
+        TextView detailsButton=button("Этапы проверки",SUB,null);
+        add(head,detailsButton,-2,-2,8,0);
+        add(head,button("Журнал",SUB,v -> logDialog()),-2,-2,8,0);
+        add(screen,ribbon,-1,-2,0,0);
+
+        LinearLayout steps=box(false,CARD,16);
         String[] names={"Сеть Wi-Fi","Обнаружение","Доверие и туннель","Профили iPhone"};
         for (int i=0;i<4;i++) {
-            LinearLayout row=box(true,0,0);
-            numbers[i]=text("0"+(i+1),25,BLUE,true);
+            LinearLayout row=box(true,0,6);
+            numbers[i]=text("0"+(i+1),21,BLUE,true);
             numbers[i].setGravity(Gravity.CENTER);
-            numbers[i].setBackground(round(SUB,18));
-            add(row,numbers[i],64,64,0,0);
+            numbers[i].setBackground(round(SUB,12));
+            add(row,numbers[i],52,52,0,0);
             LinearLayout details=box(false,0,0);
-            add(details,text(names[i],27,LIGHT,true),-1,35,0,0);
-            values[i]=text("Ожидание",23,DIM,false);
+            add(details,text(names[i],23,LIGHT,true),-1,-2,0,0);
+            values[i]=text("Ожидание",21,DIM,false);
             add(details,values[i],-1,-2,4,0);
-            add(row,details,0,-1,20,1);
-            add(steps,row,-1,0,0,1);
+            add(row,details,0,-2,14,1);
+            add(steps,row,-1,-2,0,compact?0:1);
             if (i!=3) { View line=new View(this); line.setBackgroundColor(SUB); add(steps,line,-1,1,0,0); }
         }
-        add(body,steps,0,-1,0,1.02f);
-        LinearLayout result=box(false,CARD,24);
+        LinearLayout result=box(false,CARD,18);
         state=text("ПРОВЕРКА",21,BLUE,true);
-        add(result,state,-1,34,0,0);
-        summary=text("",38,LIGHT,true);
+        add(result,state,-1,-2,0,0);
+        summary=text("",30,LIGHT,true);
         add(result,summary,-1,-2,6,0);
         ScrollView scroll=new ScrollView(this);
         scroll.setScrollbarFadingEnabled(false);
         scroll.setVerticalScrollBarEnabled(true);
-        message=text("",25,LIGHT,false);
-        message.setLineSpacing(px(6),1);
-        message.setPadding(0,0,px(16),px(4));
+        message=text("",22,LIGHT,false);
+        message.setLineSpacing(px(4),1);
+        message.setPadding(0,0,px(14),px(4));
         scroll.addView(message);
-        add(result,scroll,-1,0,11,1);
         LinearLayout actions=box(true,0,0);
         pair=button("Создать пару",SUB,v -> pairing());
         compare=button("Сверить метку",SUB,v -> compareDialog());
-        run=button("Проверить",MINT,null);
-        add(actions,pair,0,-1,0,1); add(actions,compare,0,-1,12,1); add(actions,run,0,-1,12,1);
-        add(result,actions,-1,74,12,0);
-        add(body,result,0,-1,22,1);
-        add(screen,body,-1,0,14,1);
-        footer=text("",22,DIM,false);
-        add(screen,footer,-1,34,7,0);
-        setContentView(screen);
+        run=button("Проверить",SUB,null);
+        add(actions,pair,0,-2,0,1); add(actions,compare,0,-2,8,1); add(actions,run,0,-2,8,1);
+        footer=text("",21,DIM,false);
+        final View stagesPane;
+        if (compact) {
+            stagesPane=steps;
+            // No extra side pane on small displays. A single vertical scroll owns the whole report.
+            compactScroll=new ScrollView(this);
+            LinearLayout page=box(false,0,0);
+            compactScroll.addView(page);
+            add(result,actions,-1,-2,12,0);
+            add(result,scroll,-1,-2,12,0);
+            add(page,result,-1,-2,0,0);
+            add(page,steps,-1,-2,12,0);
+            add(page,footer,-1,-2,10,0);
+            add(screen,compactScroll,-1,0,12,1);
+        } else {
+            LinearLayout body=box(true,0,0);
+            ScrollView stages=new ScrollView(this);
+            stagesPane=stages;
+            stages.setFillViewport(true);
+            stages.addView(steps);
+            add(body,stages,0,-1,0,1);
+            ((LinearLayout.LayoutParams)stages.getLayoutParams()).rightMargin=px(14);
+            add(result,scroll,-1,0,12,1);
+            add(result,actions,-1,-2,12,0);
+            add(body,result,0,-1,0,1.2f);
+            add(screen,body,-1,0,12,1);
+            add(screen,footer,-1,-2,10,0);
+        }
+        stagesPane.setVisibility(View.GONE);
+        detailsButton.setOnClickListener(v -> {
+            boolean open=stagesPane.getVisibility()!=View.VISIBLE;
+            stagesPane.setVisibility(open?View.VISIBLE:View.GONE);
+            detailsButton.setText(open?"Скрыть этапы":"Этапы проверки");
+            if (compactScroll!=null) compactScroll.post(() ->
+                    compactScroll.smoothScrollTo(0,open?stagesPane.getTop():0));
+        });
+        installScreen(screen,"Продление приложений iPhone");
     }
     private void status(String badge,String title,String body,int color) {
         state.setText(badge); state.setTextColor(color);
         summary.setText(title); summary.setTextColor(LIGHT);
         message.setText(body);
         ((ScrollView)message.getParent()).scrollTo(0,0);
+        if(compactScroll!=null) compactScroll.scrollTo(0,0);
     }
     private void buttons() {
         boolean preview=checking!=null;
@@ -192,7 +222,6 @@ public final class Lab extends Activity implements Attempt.Ui {
         boolean writing=running!=null && running.applying;
         allButton.setVisibility(automated && activeBatch==null?View.GONE:View.VISIBLE);
         allButton.setText(activeBatch==null?"Продлить все":"Продлить сейчас");
-        allButton.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(activeBatch==null?26:22));
         allButton.setEnabled(!active && !importing && !storageFault);
         allButton.setAlpha(allButton.isEnabled()?1f:.48f);
         autoButton.setVisibility(automated?View.GONE:View.VISIBLE);
@@ -201,8 +230,8 @@ public final class Lab extends Activity implements Attempt.Ui {
         footer.setText(automated?(activeBatch!=null?"Обновляются профили приложений выбранной команды. IPA не переустанавливаются.":
                 "Только Natro Test. Служба работает в фоне. Управляйте на стоянке."):
                 "Проверяйте на стоянке. Автопроверка только читает. Установка профиля требует подтверждения.");
-        scope.setText(VERSION+(automated?"  •  АВТО":writing?"  •  УСТАНОВКА":"  •  АВТОЧТЕНИЕ"));
-        scope.setTextColor(writing?AMBER:MINT);
+        scope.setText(automated?"Автопродление включено":writing?"Установка профиля":"Проверка подключения");
+        scope.setTextColor(writing?AMBER:automated?MINT:BLUE);
         run.setEnabled(!importing && !writing);
         run.setAlpha(run.isEnabled()?1f:.55f);
         compare.setVisibility(!importing && !active && fresh!=null ? View.VISIBLE : View.GONE);
@@ -252,7 +281,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         }
         if(AutoService.needsLogin) {
             status("АВТО ОТКЛЮЧЕНО","Нужен вход в Apple",
-                "Подключитесь к iPhone и нажмите «Продлить все». Для Natro Test можно выбрать «Авто». Пара сохранена.",AMBER);
+                "Подключитесь к iPhone и нажмите «Продлить все». Для Natro Test можно выбрать «Настроить автопродление». Пара сохранена.",AMBER);
             return;
         }
         if (route==null) status("НЕТ СЕТИ","Подключите магнитолу",
@@ -279,34 +308,30 @@ public final class Lab extends Activity implements Attempt.Ui {
         if (old!=null) old.dismiss();
     }
     private TextView dialogTitle(String title) {
-        TextView heading=text(title,29,LIGHT,true);
+        TextView heading=text(title,Math.max(23,labelSp),LIGHT,true);
         heading.setPadding(px(26),px(20),px(26),px(8));
         heading.setBackgroundColor(CARD);
         return heading;
     }
     private AlertDialog.Builder dialog(String title) {
-        return new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+        return new AlertDialog.Builder(this,alertTheme)
                 .setCustomTitle(dialogTitle(title));
     }
     private void showDialog(AlertDialog dialog,int width) {
-        dialog.getWindow().setBackgroundDrawable(round(CARD,22));
+        dialog.getWindow().setBackgroundDrawable(round(CARD,20));
         dialog.show();
-        dialog.getWindow().setLayout(px(width),WindowManager.LayoutParams.WRAP_CONTENT);
+        int available=getResources().getDisplayMetrics().widthPixels-px(32);
+        dialog.getWindow().setLayout(Math.min(px(width),available),WindowManager.LayoutParams.WRAP_CONTENT);
         TextView body=dialog.findViewById(android.R.id.message);
         if (body!=null) {
             body.setTextColor(LIGHT);
             body.setBackgroundColor(CARD);
-            body.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(24));
+            body.setTextSize(labelSp);
         }
         for (int id:new int[]{AlertDialog.BUTTON_NEUTRAL,AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_POSITIVE}) {
             Button control=dialog.getButton(id);
             if (control==null || control.getVisibility()!=View.VISIBLE) continue;
-            control.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x3cffffff),round(CARD,14),null));
-            control.setTextColor(id==AlertDialog.BUTTON_NEGATIVE?LIGHT:MINT);
-            control.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(23));
-            control.setMinHeight(px(64));
-            control.setPadding(px(22),0,px(22),0);
+            styleAction(control,id==AlertDialog.BUTTON_POSITIVE);
         }
     }
     private void present(AlertDialog dialog) {
@@ -593,7 +618,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         address.setHint("IPv4 iPhone в общей сети");
         address.setTextColor(LIGHT);
         address.setHintTextColor(DIM);
-        address.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(26));
+        address.setTextSize(labelSp);
         address.setText(target);
         address.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
         address.setSingleLine();
@@ -643,7 +668,7 @@ public final class Lab extends Activity implements Attempt.Ui {
                 return dest.subSequence(a,b);
             return null;
         }});
-        input.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(29));
+        input.setTextSize(Math.max(24,labelSp));
         input.setTextColor(LIGHT);
         input.setHintTextColor(DIM);
         AlertDialog d=dialog("Сверить метку Natro Test")
@@ -768,7 +793,7 @@ public final class Lab extends Activity implements Attempt.Ui {
                 new AppleLogin(null,"",key,snapshot,first).open();
             });
             go.setFilterTouchesWhenObscured(true);
-            add(panel,go,-1,66,14,0);
+            add(panel,go,-1,-2,14,0);
             StringBuilder names=new StringBuilder();
             for(Profiles.Entry entry:group) {
                 if(names.length()>0) names.append('\n');
@@ -787,7 +812,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         final Runnable expire=this::dismiss;
         boolean transferred;
         BatchChoice(Enable grant) {
-            super(Lab.this,android.R.style.Theme_Material_Dialog_Alert);
+            super(Lab.this,Lab.this.alertTheme);
             offer=grant;
             setCustomTitle(dialogTitle("Продление профилей"));
             setMessage(offer.summary()+"\n\n«Проверить без записи» запросит профили один раз. "
@@ -1016,7 +1041,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             v.setFilterTouchesWhenObscured(true);
             v.setTextColor(LIGHT); v.setHintTextColor(DIM);
-            v.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(26));
+            v.setTextSize(labelSp);
             v.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
             return v;
         }
@@ -1024,7 +1049,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             this(inv,anchor,route,null,null);
         }
         AppleLogin(Inventory inv,String anchor,String route,BatchInventory group,Profiles.Entry entry) {
-            super(Lab.this,android.R.style.Theme_Material_Dialog_Alert);
+            super(Lab.this,Lab.this.alertTheme);
             snapshot=inv; digest=anchor; key=route; batch=group; teamEntry=entry;
             if(batch!=null) hint.setText("Войдите в учётную запись, которой подписано «"+BatchInventory.label(entry)+"». "
                     +"Данные входа отправляются Apple. Для Anisette используется new.ani.sidestore.io. "
@@ -1284,7 +1309,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             String label=item.name+"\n"+item.location+"  •  "+stamp.format(new Date(item.modified))+" МСК  •  "+item.size+" Б";
             TextView select=button(label,SUB,v ->
                     checkLocal(dialog,item,digest,key,generation,"строка"));
-            select.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(23));
+            select.setTextSize(labelSp);
             select.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             select.setPadding(px(20),px(12),px(20),px(12));
             select.setMinHeight(px(90));
@@ -1294,9 +1319,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         present(dialog);
         if(single) {
             Button check=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            check.setTextColor(BG);
-            check.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x40ffffff),round(MINT,14),null));
+            styleAction(check,true);
             check.setOnClickListener(v -> checkLocal(dialog,result.items.get(0),digest,key,generation,"кнопка"));
             observePreviewTouch(check);
         }
@@ -1437,7 +1460,7 @@ public final class Lab extends Activity implements Attempt.Ui {
 
         ConsentDialog(Trial item,String key) { this(item,key,null); }
         ConsentDialog(Trial item,String key,Enable offer) {
-            super(Lab.this,android.R.style.Theme_Material_Dialog_Alert);
+            super(Lab.this,Lab.this.alertTheme);
             this.item=item; this.offer=offer;
             this.key=key;
             expected=String.valueOf(100000+new java.security.SecureRandom().nextInt(900000));
@@ -1460,7 +1483,7 @@ public final class Lab extends Activity implements Attempt.Ui {
             input.setFilterTouchesWhenObscured(true);
             input.setTextColor(LIGHT);
             input.setHintTextColor(DIM);
-            input.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(30));
+            input.setTextSize(Math.max(26,labelSp));
             input.setHint("6 цифр");
             input.setOnEditorActionListener((v,action,event) -> confirm(action,event));
             add(line,input,0,65,12,1);
@@ -1601,7 +1624,6 @@ public final class Lab extends Activity implements Attempt.Ui {
         // ECARX may override the system alert theme. Explicit paired foreground
         // and background colours keep both the transcript and controls legible.
         LinearLayout panel=box(false,CARD,22);
-        add(panel,text("Журнал текущего запуска",29,LIGHT,true),-1,44,0,0);
         ScrollView scroll=new ScrollView(this);
         scroll.setBackground(round(BG,14));
         scroll.setScrollbarFadingEnabled(false);
@@ -1610,8 +1632,8 @@ public final class Lab extends Activity implements Attempt.Ui {
         journalText.setPadding(px(19),px(12),px(24),px(12));
         journalText.setLineSpacing(px(6),1);
         scroll.addView(journalText);
-        add(panel,scroll,-1,330,12,0);
-        AlertDialog d=new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+        add(panel,scroll,-1,Math.min(330,Math.max(130,getResources().getConfiguration().screenHeightDp-245)),12,0);
+        AlertDialog d=dialog("Журнал текущего запуска")
             .setView(panel).setPositiveButton("Закрыть",null)
             .setNeutralButton("Скопировать",(dialog,w)->{
                 ClipboardManager c=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);

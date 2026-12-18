@@ -141,27 +141,37 @@ public final class LauncherAppCatalog {
         if ((passenger ? preferences.passengerSystemAppsDefaultApplied : preferences.launcherSystemAppsDefaultApplied).get()) return;
         synchronized (LauncherAppCatalog.class) {
             if ((passenger ? preferences.passengerSystemAppsDefaultApplied : preferences.launcherSystemAppsDefaultApplied).get()) return;
-            Set<String> hidden = (passenger ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).get();
-            String defaultDialer = "";
-            try {
-                TelecomManager telecom =
-                        (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
-                if (telecom != null && telecom.getDefaultDialerPackage() != null) {
-                    defaultDialer = telecom.getDefaultDialerPackage();
-                }
-            } catch (RuntimeException ignored) {
-            }
-            if (defaultDialer.isEmpty()) {
-                defaultDialer = fallbackPhonePackage(catalog);
-            }
-            for (App app : catalog) {
-                if (app.systemApp && !isUserFacingPhone(app, defaultDialer)) {
-                    hidden.add(app.component.flattenToString());
-                }
-            }
+            Set<String> hidden = hiddenForDisplay(context, preferences, catalog, passenger);
             (passenger ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).set(hidden);
             (passenger ? preferences.passengerSystemAppsDefaultApplied : preferences.launcherSystemAppsDefaultApplied).set(true);
         }
+    }
+
+    /** Compute the initial list without creating preference writes in an editor draft. */
+    @NonNull
+    public static Set<String> hiddenForDisplay(Context context, Preferences preferences,
+            List<App> catalog, boolean passenger) {
+        Set<String> hidden = (passenger ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).get();
+        if ((passenger ? preferences.passengerSystemAppsDefaultApplied
+                : preferences.launcherSystemAppsDefaultApplied).get()) return hidden;
+        String defaultDialer = "";
+        try {
+            TelecomManager telecom =
+                    (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
+            if (telecom != null && telecom.getDefaultDialerPackage() != null) {
+                defaultDialer = telecom.getDefaultDialerPackage();
+            }
+        } catch (RuntimeException ignored) {
+        }
+        if (defaultDialer.isEmpty()) {
+            defaultDialer = fallbackPhonePackage(catalog);
+        }
+        for (App app : catalog) {
+            if (app.systemApp && !isUserFacingPhone(app, defaultDialer)) {
+                hidden.add(app.component.flattenToString());
+            }
+        }
+        return hidden;
     }
 
     @NonNull

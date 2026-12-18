@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -11,6 +12,9 @@ import java.nio.file.Paths;
 
 import org.junit.Test;
 
+import dezz.status.widget.driver.DriverControlSpacingPolicy;
+import dezz.status.widget.settings.SettingsNumericRange;
+
 /** Retained driver-control and popup-rendering coverage. */
 public final class Ha1155SingleLinkTelemetryContractTest {
     @Test public void driverControlInsetsAreInsideNaturalHeightButtons() throws Exception {
@@ -20,9 +24,28 @@ public final class Ha1155SingleLinkTelemetryContractTest {
         assertTrue(overlay.contains("itemParams.setMargins(4, 0, 4, 0)"));
         assertTrue(overlay.contains("ViewGroup.LayoutParams.WRAP_CONTENT"));
         assertTrue(overlay.contains("DriverControlSpacingPolicy.resolve("));
-        assertTrue(settings.contains("Внутренний отступ сверху"));
-        assertTrue(settings.contains("Внутренний отступ снизу"));
-        assertTrue(settings.contains("авто (равномерный режим)"));
+        String slider = between(settings, "private void buttonGapSlider(", "private void spacingSlider(");
+        assertTrue(slider.contains("Внутренний отступ сверху"));
+        assertTrue(slider.contains("Внутренний отступ снизу"));
+        // The common value control now renders Auto instead of repeating it in both labels.
+        assertTrue(slider.contains("SettingsSeekBar(this, -1, 1, \" px\").firstValue(\"Авто\")"));
+        assertTrue(slider.contains("seek.setMax(81)"));
+        assertTrue(slider.contains("seek.setProgress(current + 1)"));
+        assertTrue(slider.contains("selected = progress - 1"));
+        assertTrue(slider.contains("shortcut.gapBeforePx = selected"));
+        assertTrue(slider.contains("shortcut.gapAfterPx = selected"));
+        SettingsNumericRange range = new SettingsNumericRange(-1, 1, 81);
+        int auto = (int) range.value(0);
+        int zero = (int) range.value(range.progress("0"));
+        assertEquals(-1, auto);
+        assertEquals(0, zero);
+        DriverControlSpacingPolicy.Layout layout = DriverControlSpacingPolicy.resolve(
+                120, new int[]{40}, new int[]{auto}, new int[]{auto});
+        assertEquals(40, layout.topPadding[0]);
+        assertEquals(40, layout.bottomPadding[0]);
+        layout = DriverControlSpacingPolicy.resolve(120, new int[]{40}, new int[]{zero}, new int[]{auto});
+        assertEquals(0, layout.topPadding[0]);
+        assertEquals(80, layout.bottomPadding[0]);
         assertTrue(settings.contains("DriverControlSpacingPolicy.resolve("));
         assertFalse(settings.contains("boolean compactSpacing"));
     }

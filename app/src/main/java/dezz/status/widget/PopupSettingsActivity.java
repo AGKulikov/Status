@@ -19,7 +19,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.button.MaterialButton;
@@ -44,6 +43,8 @@ import dezz.status.widget.popup.PopupOverlayConfig;
 import dezz.status.widget.popup.PopupOverlayConfigStore;
 import dezz.status.widget.scenario.ScenarioPresets;
 import dezz.status.widget.settings.AppleColorPickerDialog;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
 
 /** Human-facing catalog and editor for any number of independent floating overlays. */
 public final class PopupSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -119,11 +120,17 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
     private void showContent() {
         View screen = selectedOverlayId == null ? buildCatalogScreen() : buildEditorScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen,
+                selectedOverlayId == null ? "Всплывающие панели"
+                        : selectedOverlay == null ? "Окно не найдено" : selectedOverlay.name,
+                this::finish);
     }
 
     private void reload() {
         overlays = new ArrayList<>(overlayStore.load());
+        if (!getIntent().hasExtra(EXTRA_OVERLAY_ID)) {
+            selectedOverlayId = overlays.size() == 1 ? overlays.get(0).id : null;
+        }
         selectedOverlay = null;
         if (selectedOverlayId != null) {
             for (PopupOverlayConfig overlay : overlays) {
@@ -137,17 +144,27 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         }
     }
 
+    @dezz.status.widget.settings.SettingsSearchForm(value="buildEditorScreen", choices="overlays", inline=true)
+    private void openWindowSettings(PopupOverlayConfig overlay) {
+        if (selectedOverlay == overlay) return;
+        selectedOverlay = overlay;
+        selectedOverlayId = overlay.id;
+        getIntent().putExtra(EXTRA_OVERLAY_ID, selectedOverlayId);
+        items = new ArrayList<>(itemStore.load(overlay.id));
+        showContent();
+    }
+
+    private Button newWindowButton() {
+        Button add = button("Добавить окно");
+        add.setOnClickListener(v -> addOverlay());
+        return add;
+    }
+
     private View buildCatalogScreen() {
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = page(scroll);
-        page.addView(header("Всплывающие оверлеи", this::finish), matchWrap());
-        page.addView(label("Каждый оверлей — отдельное плавающее окно со своей сеткой, "
-                + "размером, положением и плитками. Сценарий показывает или скрывает окно "
-                + "целиком."), topMargin(8));
-
-        Button add = button("Добавить оверлей");
-        add.setOnClickListener(v -> addOverlay());
-        page.addView(add, topMargin(14));
+        page.addView(label("Выберите окно, чтобы изменить его плитки, размер и условия показа."), topMargin(8));
+        page.addView(newWindowButton(), topMargin(14));
 
         host = column();
         page.addView(host, topMargin(8));
@@ -159,25 +176,56 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = page(scroll);
         if (selectedOverlay == null) {
-            page.addView(header("Оверлей не найден", this::finish), matchWrap());
-            page.addView(label("Возможно, он был удалён в другом окне."), topMargin(12));
+            page.addView(label("Возможно, это окно уже удалено."), topMargin(12));
             return scroll;
         }
         PopupOverlayConfig overlay = selectedOverlay;
-        page.addView(header(overlay.name, this::finish), matchWrap());
-        page.addView(label("ID: " + overlay.id
-                + " · позиция сохраняется после перетаскивания окна"), topMargin(5));
+        LinearLayout actions = row();
+        if (phoneNotificationPreviewId == null) {
+            actions.addView(newWindowButton(), weighted());
+            actions.addView(windowMenu(overlay), weighted());
+        }
+        page.addView(SettingsEditorLayout.section(actions, SettingsSection.MAIN, "Плитки"), topMargin(6));
         if (phoneNotificationPreviewId != null) {
-            TextView liveHint = label("Живой тестовый оверлей уже показан поверх этого экрана. "
+            TextView liveHint = label("Тестовое окно уже показано поверх настроек. "
                     + "Перетаскивайте плитки по сетке, тяните выбранную плитку за угол, "
-                    + "а ручкой «Переместить окно» двигайте весь оверлей. Тап по плитке "
+                    + "а ручкой «Переместить окно» двигайте всё окно. Нажатие на плитку "
                     + "открывает её точные размеры и оформление.");
             liveHint.setTextColor(0xFF81C784);
             page.addView(liveHint, topMargin(8));
         }
 
+        page.addView(label("Выберите источник, затем настройте каждую плитку визуально."),
+                topMargin(5));
+        LinearLayout add = row();
+        Button ha = button("+ Home Assistant");
+        ha.setOnClickListener(v -> startActivity(new Intent(this,
+                HomeAssistantSettingsActivity.class).putExtra(EXTRA_OVERLAY_ID, overlay.id)));
+        add.addView(ha, weighted());
+        Button mqtt = button("+ MQTT");
+        mqtt.setOnClickListener(v -> addMqtt());
+        add.addView(mqtt, weighted());
+        Button sprut = button("+ Sprut.hub");
+        sprut.setOnClickListener(v -> startActivity(new Intent(this,
+                SprutHubSettingsActivity.class).putExtra(EXTRA_OVERLAY_ID, overlay.id)));
+        add.addView(sprut, weighted());
+        Button builtin = button("+ Штатный");
+        builtin.setOnClickListener(v -> addBuiltin());
+        add.addView(builtin, weighted());
+        page.addView(add, topMargin(10));
+
+        host = column();
+        page.addView(host, topMargin(8));
+        renderTileCards();
+        if (firstResume && !getIntent().hasExtra(dezz.status.widget.settings.SettingsAppearance.EXTRA_FOCUS)) {
+            add.post(() -> SettingsEditorLayout.showField(actions));
+        }
+
+        SettingsEditorLayout.section(pageHeading(page, "Показ окна"), SettingsSection.BEHAVIOR);
+        page.addView(label("ID: " + overlay.id
+                + " · позиция сохраняется после перетаскивания окна"), topMargin(5));
         LinearLayout toggles = row();
-        CheckBox enabled = check("Оверлей включён", overlay.enabled);
+        CheckBox enabled = check("Окно включено", overlay.enabled);
         enabled.setOnCheckedChangeListener((v, value) -> {
             overlay.enabled = value;
             persistOverlay();
@@ -190,13 +238,13 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         });
         toggles.addView(defaultVisible, weighted());
         page.addView(toggles, topMargin(8));
-        Button conditions = button("Условия показа этого оверлея");
+        Button conditions = button("Условия показа окна");
         conditions.setOnClickListener(v -> startActivity(
                 ScenarioSettingsActivity.intentForTarget(this,
                         dezz.status.widget.scenario.TargetScope.OVERLAY, overlay.id)));
         page.addView(conditions, topMargin(8));
         CheckBox positionLocked = check(
-                "Заблокировать перемещение оверлея", overlay.positionLocked);
+                "Закрепить положение окна", overlay.positionLocked);
         positionLocked.setOnCheckedChangeListener((v, value) -> {
             overlay.positionLocked = value;
             persistOverlay();
@@ -209,12 +257,12 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
                 + "пока автоматизация явно его не покажет. Потеря связи не меняет последнее "
                 + "определённое состояние."), topMargin(4));
 
-        page.addView(heading("Размер и сетка", 20), topMargin(20));
+        SettingsEditorLayout.section(pageHeading(page, "Размер и сетка"), SettingsSection.POSITION, "Сетка");
         geometryPreview = label(geometryText(overlay));
         page.addView(geometryPreview, topMargin(5));
-        addSlider(page, "Ширина оверлея", 200, 1600, overlay.width,
+        addSlider(page, "Ширина окна", 200, 1600, overlay.width,
                 value -> overlay.width = value, " px");
-        addSlider(page, "Высота оверлея", 160, 1200, overlay.height,
+        addSlider(page, "Высота окна", 160, 1200, overlay.height,
                 value -> overlay.height = value, " px");
         addSlider(page, "Столбцов в сетке", 1, 8, overlay.columns,
                 value -> overlay.columns = value, "");
@@ -230,6 +278,7 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
                 value -> overlay.paddingRight = value, " px");
         addSlider(page, "Отступ сетки снизу", 0, 100, overlay.paddingBottom,
                 value -> overlay.paddingBottom = value, " px");
+        SettingsEditorLayout.section(pageHeading(page, "Фон и углы"), SettingsSection.APPEARANCE);
         addSlider(page, "Прозрачность фона", 0, 255, overlay.backgroundAlpha,
                 value -> overlay.backgroundAlpha = value, " / 255");
         addSlider(page, "Скругление окна", 0, 120, overlay.cornerRadius,
@@ -259,37 +308,36 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         });
         page.addView(background, topMargin(8));
 
-        page.addView(heading("Плитки", 20), topMargin(24));
-        page.addView(label("Выберите источник, затем настройте каждую плитку визуально."),
-                topMargin(5));
-        LinearLayout add = row();
-        Button ha = button("+ HA");
-        ha.setOnClickListener(v -> startActivity(new Intent(this,
-                HomeAssistantSettingsActivity.class).putExtra(EXTRA_OVERLAY_ID, overlay.id)));
-        add.addView(ha, weighted());
-        Button mqtt = button("+ MQTT");
-        mqtt.setOnClickListener(v -> addMqtt());
-        add.addView(mqtt, weighted());
-        Button sprut = button("+ Sprut");
-        sprut.setOnClickListener(v -> startActivity(new Intent(this,
-                SprutHubSettingsActivity.class).putExtra(EXTRA_OVERLAY_ID, overlay.id)));
-        add.addView(sprut, weighted());
-        Button builtin = button("+ Штатный");
-        builtin.setOnClickListener(v -> addBuiltin());
-        add.addView(builtin, weighted());
-        page.addView(add, topMargin(10));
-
-        host = column();
-        page.addView(host, topMargin(8));
-        renderTileCards();
         return scroll;
+    }
+
+    private View pageHeading(LinearLayout page, String title) {
+        TextView value = heading(title, 20);
+        page.addView(value, topMargin(8));
+        return value;
+    }
+
+    private Button windowMenu(PopupOverlayConfig overlay) {
+        Button menu = button("Меню окна");
+        menu.setContentDescription("Меню окна «" + overlay.name + "»");
+        menu.setOnClickListener(view ->
+                new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                        .setTitle(overlay.name)
+                        .setItems(new String[]{"Переименовать", "Создать копию", "Удалить"},
+                                (dialog, which) -> {
+                                    if (which == 0) renameOverlay(overlay);
+                                    else if (which == 1) duplicateOverlay(overlay);
+                                    else deleteOverlay(overlay);
+                                })
+                        .setNegativeButton("Отмена", null).show());
+        return menu;
     }
 
     private void renderOverlayCards() {
         if (host == null) return;
         host.removeAllViews();
         if (overlays.isEmpty()) {
-            host.addView(label("Оверлеев пока нет. Нажмите «Добавить оверлей»."), topMargin(10));
+            host.addView(label("Окон пока нет. Нажмите «Добавить окно»."), topMargin(10));
             return;
         }
         for (int index = 0; index < overlays.size(); index++) {
@@ -297,7 +345,9 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
             LinearLayout card = card();
             LinearLayout title = row();
             LinearLayout text = column();
-            text.addView(heading(overlay.name, 18));
+            Button open = button(overlay.name);
+            open.setOnClickListener(v -> startActivity(editIntent(this, overlay.id)));
+            text.addView(open, matchWrap());
             int tileCount = itemStore.load(overlay.id).size();
             text.addView(label(overlay.width + "×" + overlay.height + " px · сетка "
                     + overlay.columns + "×" + overlay.rows + " · плиток: " + tileCount
@@ -320,18 +370,9 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
             down.setEnabled(position < overlays.size() - 1);
             down.setOnClickListener(v -> moveOverlay(overlay, 1));
             actions.addView(down);
-            Button open = button("Настроить");
-            open.setOnClickListener(v -> startActivity(editIntent(this, overlay.id)));
-            actions.addView(open, weighted());
-            Button rename = button("Название");
-            rename.setOnClickListener(v -> renameOverlay(overlay));
-            actions.addView(rename, weighted());
-            Button copy = button("Копия");
-            copy.setOnClickListener(v -> duplicateOverlay(overlay));
-            actions.addView(copy, weighted());
-            Button delete = button("Удалить");
-            delete.setOnClickListener(v -> deleteOverlay(overlay));
-            actions.addView(delete, weighted());
+            up.setContentDescription("Переместить выше «" + overlay.name + "»");
+            down.setContentDescription("Переместить ниже «" + overlay.name + "»");
+            actions.addView(windowMenu(overlay), weighted());
             card.addView(actions, topMargin(8));
             host.addView(card, topMargin(10));
         }
@@ -341,7 +382,7 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         if (host == null) return;
         host.removeAllViews();
         if (items.isEmpty()) {
-            host.addView(label("Плиток в этом оверлее пока нет."), topMargin(10));
+            host.addView(label("В этом окне пока нет плиток."), topMargin(10));
             return;
         }
         for (PopupItemConfig item : items) host.addView(tileCard(item), topMargin(10));
@@ -387,17 +428,22 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         EditText name = new EditText(this);
         name.setSingleLine(true);
         name.setHint("Например: Подъезд к дому");
-        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Новый всплывающий оверлей")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Новое окно")
                 .setView(name).setNegativeButton("Отмена", null)
                 .setPositiveButton("Создать", (d, w) -> {
                     try {
                         String id = uniqueOverlayId();
                         PopupOverlayConfig overlay = PopupOverlayConfig.create(id,
-                                value(name).isEmpty() ? "Оверлей " + (overlays.size() + 1)
+                                value(name).isEmpty() ? "Окно " + (overlays.size() + 1)
                                         : value(name), overlays.size());
                         overlays.add(overlay);
                         persistOverlays();
-                        startActivity(editIntent(this, overlay.id));
+                        if (overlays.size() == 1) {
+                            reload();
+                            showContent();
+                        } else {
+                            startActivity(editIntent(this, overlay.id));
+                        }
                     } catch (Exception error) {
                         showError(error);
                     }
@@ -408,7 +454,7 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         EditText name = new EditText(this);
         name.setSingleLine(true);
         name.setText(overlay.name);
-        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Название оверлея")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Название окна")
                 .setView(name).setNegativeButton("Отмена", null)
                 .setPositiveButton("Сохранить", (d, w) -> {
                     try {
@@ -416,7 +462,8 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
                         if (next.isEmpty()) return;
                         overlay.setName(next);
                         persistOverlays();
-                        renderOverlayCards();
+                        if (selectedOverlay == overlay) showContent();
+                        else renderOverlayCards();
                     } catch (Exception error) {
                         showError(error);
                     }
@@ -449,16 +496,21 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
             overlayStore.save(overlays);
             itemStore.save(all);
             apply();
-            renderOverlayCards();
+            if (getIntent().hasExtra(EXTRA_OVERLAY_ID)) {
+                startActivity(editIntent(this, copy.id));
+            } else {
+                reload();
+                showContent();
+            }
         } catch (Exception error) {
             showError(error);
         }
     }
 
     private void deleteOverlay(PopupOverlayConfig overlay) {
-        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Удалить оверлей?")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Удалить окно?")
                 .setMessage(overlay.name + "\n\nБудут удалены все его плитки. Сценарии, "
-                        + "которые ссылались на этот оверлей, потребуется перенастроить.")
+                        + "которые ссылались на это окно, потребуется перенастроить.")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Удалить", (d, w) -> {
                     try {
@@ -466,7 +518,11 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
                         overlayStore.save(overlays);
                         itemStore.deleteOverlay(overlay.id);
                         apply();
-                        renderOverlayCards();
+                        if (getIntent().hasExtra(EXTRA_OVERLAY_ID)) finish();
+                        else {
+                            reload();
+                            showContent();
+                        }
                     } catch (Exception error) {
                         showError(error);
                     }
@@ -481,19 +537,37 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         renderOverlayCards();
     }
 
+    // Search may open the form, but creation remains an explicit, validated action.
+    @dezz.status.widget.settings.SettingsSearchForm(value="addMqtt", choices="overlays", label="name")
+    private void chooseMqttWindow(PopupOverlayConfig overlay) {
+        openWindowSettings(overlay);
+        addMqtt();
+    }
+
+    @dezz.status.widget.settings.SettingsSearchForm(value="tileCard", choices="overlays", label="name", inline=true)
+    private void chooseTileWindow(PopupOverlayConfig overlay) {
+        openWindowSettings(overlay);
+        if (items.isEmpty()) {
+            Toast.makeText(this, "Сначала добавьте плитку в выбранное окно.", Toast.LENGTH_LONG).show();
+        } else {
+            // Keep the list of tiles visible for the user's explicit choice.
+            host.post(() -> SettingsEditorLayout.showField(host));
+        }
+    }
+
     private void addMqtt() {
         if (selectedOverlay == null) return;
         LinearLayout form = column();
         form.setPadding(dp(18), dp(4), dp(18), 0);
         EditText name = field(form, "Название плитки", "MQTT");
-        EditText topic = field(form, "Topic состояния", "");
+        EditText topic = field(form, "Тема MQTT для состояния", "");
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Новая MQTT-плитка")
                 .setView(form).setNegativeButton("Отмена", null)
                 .setPositiveButton("Далее", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
                     if (value(topic).isEmpty()) {
-                        Toast.makeText(this, "Укажите topic состояния", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Укажите тему MQTT для состояния", Toast.LENGTH_LONG).show();
                         return;
                     }
                     try {
@@ -653,7 +727,7 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
                 - overlay.cellGap * (columns - 1));
         int usableHeight = Math.max(1, overlay.height - overlay.paddingTop - overlay.paddingBottom
                 - overlay.cellGap * (rows - 1));
-        return "Оверлей: " + overlay.width + "×" + overlay.height + " px · сетка: "
+        return "Окно: " + overlay.width + "×" + overlay.height + " px · сетка: "
                 + columns + "×" + rows + "\nРазмер одной ячейки: примерно "
                 + (usableWidth / columns) + "×" + (usableHeight / rows) + " px";
     }
@@ -704,17 +778,6 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         page.setPadding(dp(20), dp(20), dp(20), dp(44));
         scroll.addView(page, matchWrap());
         return page;
-    }
-
-    private LinearLayout header(String title, Runnable backAction) {
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> backAction.run());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading(title, 24), weighted());
-        return header;
     }
 
     private LinearLayout card() {

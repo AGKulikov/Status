@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "4.0.0 workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
+  "scope": "4.0.1 workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -252,32 +252,32 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/FullBackupActivity.java": {
-      "sha256": "99cffdf7e31c3d3021e3a1f5e098f18cabb11c8eb5e44320b6fadfcdf8c9e17c",
+      "sha256": "8fc171cf64a89a1d06f4b0108f152655aa13440439cd8efe7dd17d4f3a5e7b31",
       "access_kinds": [
         "external_resource",
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/HudLcaPatchActivity.java": {
-      "sha256": "49efcd9cf1abb02cafdb62224ae8e8bdb96d78058a7a640647cb09da6fe642ec",
+      "sha256": "afbe93285962cd01d16177758662ce6842df89c4ba0a32fc927963d1c7b69b4a",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java": {
-      "sha256": "9c37a918bc15aff83979ec6f4444b3f3b0b085cbffae33c61fc66221f5143b75",
+      "sha256": "bd7a4c4e40e505f6ef9ae17f7e580e8ebbdcd34d2e7fc295b3c413fa97f90dc3",
       "access_kinds": [
         "external_resource"
       ]
     },
     "app/src/main/java/dezz/status/widget/LiveActivityApnsSettingsActivity.java": {
-      "sha256": "ba67d7cb758664bab0568169bf979b16243437c9ef8d6f493db108c61185833b",
+      "sha256": "c2d229aa3c1862c4144c73bcbc49b05d5b2f50c19f78d6b1e381d07216eaa5b8",
       "access_kinds": [
         "external_resource"
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "2ecc9f388f87c76861cdb4b1d0e77dc8b07b9d176003eda34b4d7017dcbed5b7",
+      "sha256": "8631224b9dcb819fc85dd7e50354d30ced50ff1d07f30cae0402baba9cbdbfe4",
       "access_kinds": [
         "files"
       ]
@@ -295,14 +295,14 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/Preferences.java": {
-      "sha256": "d107b778dfcd10bc3b1f7e8e0611b90075c196326ecf8f3e361882e38a0f03b9",
+      "sha256": "5754079051140c78c14d02f6c44cff38d0ff0807483a6955b25e679f67b3f434",
       "access_kinds": [
         "keystore",
         "preferences"
       ]
     },
     "app/src/main/java/dezz/status/widget/PresetsActivity.java": {
-      "sha256": "6ef4d22dab08a2c1accd53ec78348e09e47749c32f0ba1cfe1b444ac1efac7bf",
+      "sha256": "15419df3226c2a55b981dc555e326823b075fb5f89e2d7627a929b1700a3886e",
       "access_kinds": [
         "external_resource",
         "files"
@@ -321,7 +321,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/SettingsHubActivity.java": {
-      "sha256": "a5f450ed09d6f4786c0a846b8f0484f3c0d9744468326a170e3dd8bdb95e5896",
+      "sha256": "6effee0a91be1cad4276c3377b833bfa04d3fc1091c4edb6ac18798ccb835513",
       "access_kinds": [
         "external_resource",
         "files"
@@ -334,7 +334,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/StatusWidgetApplication.java": {
-      "sha256": "ae87641ae6b517a27d55384328b8bdc158a521a9d31200b35fc0936b529312a6",
+      "sha256": "d398d262dabc20c8c93e05b8800f27c6e8cdd93f9bd0120beba6a1ebf4070913",
       "access_kinds": [
         "files"
       ]
@@ -450,7 +450,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/DiagnosticsActivity.java": {
-      "sha256": "835aaecfcdfc8818c39930f05f3642b0a337d2109d9f4ebee174a9051e231f67",
+      "sha256": "e6be9d22c9b0adc97a37bab0f0f9e0cac3d9b6fbf321101752cdf4541c29172e",
       "access_kinds": [
         "files"
       ]
@@ -681,7 +681,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/settings/SettingsAppearance.java": {
-      "sha256": "ec4a747d293e9a3e043a141fd0b486777978545b6a881c0231c17dffcaa356e4",
+      "sha256": "d7f517644c876134a2b293707e6c3b965ac7a01ad2fdc42d2e7eece462b69216",
       "access_kinds": [
         "preferences"
       ]
@@ -736,7 +736,7 @@
       ]
     },
     "navigator-mod/src/main/java/ru/natro/navigation/FloatingWindowController.java": {
-      "sha256": "cc012650e6e0a7db7d76f72da5e02dc7e9131e8b9f84db502ef6ad4c249efc4d",
+      "sha256": "a0e5261421801c6e6f853bc9569123e8fa89b47426e60f7f14d67db19b788567",
       "access_kinds": [
         "preferences"
       ]
@@ -804,7 +804,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/FileManagerActivity.java": {
-      "sha256": "2f1d0006cdb2201d65c2cabc90cb3cda60ba056fadea810375d51625a9d548e9",
+      "sha256": "33cd0218650b0780c643526f916caacb6c70f3d024eef5b72053ebc5944fa472",
       "access_kinds": [
         "external_resource",
         "files",
@@ -849,7 +849,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/Lab.java": {
-      "sha256": "f46c02ea5ee88f5de66d77b9b27fef7ca156e78b0513c04d9f38d6538e39421e",
+      "sha256": "152d073e2590a8255e929ae43b561e1b76672d60ebc7ac187c0ebfca0cf30ea2",
       "access_kinds": [
         "external_resource",
         "files"

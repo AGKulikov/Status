@@ -51,6 +51,7 @@ public final class NatroEntryPoint {
             startupMark("configuration_read_return", activity);
             controller.install();
             controller.consumeIntent(activity.getIntent());
+            controller.onHostResumed();
             NavigationBridgeClient.attachActivity(activity);
             NavigatorAliceReceiver.attach(activity);
         } catch (Throwable failure) {
@@ -72,6 +73,8 @@ public final class NatroEntryPoint {
     public static void onActivityStopped(Activity activity) {
         if (activity == null) return;
         try {
+            FloatingWindowController controller = CONTROLLERS.get(activity);
+            if (controller != null) controller.onHostStopped();
             NavigationBridgeClient.onActivityStopped();
         } catch (Throwable failure) {
             reportFailure("onActivityStopped", failure);

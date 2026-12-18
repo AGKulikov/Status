@@ -73,9 +73,11 @@ public final class NavigationPanelEditorContractTest {
         assertTrue(launcher.contains("navigationUiHandler.post(safeAreaRefresh)"));
     }
 
-    @Test public void preciseSettingsLeadWithRealHomeEditor() throws IOException {
+    @Test public void gridSeparatesPanelAndElementPlacement() throws IOException {
         String settings = source("dezz/status/widget/NavigationPanelSettingsActivity.java");
-        assertTrue(settings.contains("Редактировать прямо на HOME"));
+        assertTrue(settings.contains("Расставить элементы на главном экране"));
+        assertTrue(settings.contains("Размер и положение блока на главном экране"));
+        assertTrue(settings.indexOf("Показывать навигацию") < settings.indexOf("Избранные маршруты"));
         assertTrue(settings.contains("EXTRA_EDIT_NAVIGATION_CONTENT"));
         assertTrue(settings.contains("previewGrid = new PanelGridLayout(this)"));
         assertTrue(settings.contains("previewOverlay = new PanelContentEditOverlay(this)"));

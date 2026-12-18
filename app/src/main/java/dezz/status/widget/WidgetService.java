@@ -131,6 +131,7 @@ import dezz.status.widget.driver.DriverPanelService;
 import dezz.status.widget.dim.DimMenuPanelService;
 import dezz.status.widget.hud.HudPresentationService;
 import dezz.status.widget.instrument.InstrumentDisplayLauncher;
+import dezz.status.widget.launcher.HomeTopBarPolicy;
 import dezz.status.widget.launcher.LauncherShortcutStore;
 import dezz.status.widget.launcher.MediaPlaybackHistoryStore;
 import dezz.status.widget.launcher.information.StatusBarInformationCatalog;
@@ -2653,6 +2654,7 @@ public class WidgetService extends Service {
         binding = OverlayStatusWidgetBinding.inflate(layoutInflater);
         final int attachmentGeneration = ++overlayAttachGeneration;
         final View attachmentRoot = binding.getRoot();
+        overlayHiddenByApp = false;
         // Start invisible — the addView() below makes the window appear instantly; we then
         // fade the content in to match the symmetric fade-out the overlay does elsewhere.
         binding.getRoot().setAlpha(0f);
@@ -2781,14 +2783,18 @@ public class WidgetService extends Service {
         updateWifiStatus();
         updateGnssStatus();
 
-        // Fade in the geometry-only shell. Controller construction and system listener
-        // registration begin only after the row is fully visible.
-        attachmentRoot.animate()
-                .alpha(1f)
-                .setDuration(INITIAL_OVERLAY_FADE_DURATION_MS)
-                .withEndAction(() -> completeInitialOverlayVisibility(
-                        attachmentGeneration, attachmentRoot, false))
-                .start();
+        // HOME may already own the screen at cold start or after a QuickBoot reattach.
+        // Never flash the row before the first accessibility or UsageStats sample.
+        if (hideStatusRowOnHome()) {
+            hideHomeRow(attachmentRoot);
+        } else {
+            attachmentRoot.animate()
+                    .alpha(1f)
+                    .setDuration(INITIAL_OVERLAY_FADE_DURATION_MS)
+                    .withEndAction(() -> completeInitialOverlayVisibility(
+                            attachmentGeneration, attachmentRoot, false))
+                    .start();
+        }
         if (integrationsStarted && !automaticRuntimeParked && !automaticLifecycleQuiet) {
             // Dynamic headless -> status-row attach reuses the already-running connectors, but
             // popup windows still need to be recreated for the newly enabled status surface.
@@ -7147,6 +7153,9 @@ public class WidgetService extends Service {
     }
 
     private void updateForegroundAppTracking() {
+        // A newly applied HOME switch must take effect even if a package tracker has no
+        // current sample. The independent per-app hide list still applies on every screen.
+        if (binding != null) applyOverlayVisibility(matchesForegroundContext(hiddenInPackages));
         boolean phoneTrackingNeeded = phoneNotificationForegroundTrackingNeeded();
         boolean vehicleOverlayTrackingNeeded = prefs != null
                 && prefs.phoneNotificationDelayInAppsEnabled.get()
@@ -7620,12 +7629,35 @@ public class WidgetService extends Service {
         return latest;
     }
 
+    private boolean hideStatusRowOnHome() {
+        return prefs != null && HomeTopBarPolicy.hideRow(
+                prefs.launcherHideTopBarsOnHome.get(), currentOverlayDisplayId(),
+                prefs.widgetMode.get() == WIDGET_MODE_STATUS_BAR,
+                StatusBarSurfaceContext.isLauncherHomeForeground(),
+                StatusBarSurfaceContext.isNavigatorOverHomeForeground());
+    }
+
+    private void hideHomeRow(@NonNull View root) {
+        if (overlayHiddenByApp && root.getVisibility() == View.GONE) return;
+        overlayHiddenByApp = true;
+        root.animate().cancel();
+        root.setVisibility(View.GONE);
+        // Visibility, rather than a permanent zero alpha, hides the row. This leaves the
+        // attached shell ready for the normal frame gate and its independent integrations.
+        root.setAlpha(1f);
+        completeInitialOverlayVisibility(overlayAttachGeneration, root, false);
+    }
+
     private void applyOverlayVisibility(boolean hide) {
+        if (binding == null) return;
+        if (hideStatusRowOnHome()) {
+            hideHomeRow(binding.getRoot());
+            return;
+        }
         if (overlayHiddenByApp == hide) {
             return;
         }
         overlayHiddenByApp = hide;
-        if (binding == null) return;
         View root = binding.getRoot();
         root.animate().cancel();
         if (hide) {

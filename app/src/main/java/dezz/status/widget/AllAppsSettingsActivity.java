@@ -5,7 +5,7 @@
 
 package dezz.status.widget;
 
-import android.graphics.Color;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -18,8 +18,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -29,18 +29,29 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import dezz.status.widget.launcher.LauncherAppCatalog;
+import dezz.status.widget.settings.SettingsAppearance;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsStyle;
 
-/** One shared editor for the HOME and driver-panel all-applications catalogs. */
+/** One editor for three independent catalogs. Driver HOME and its side panel share a list. */
 public class AllAppsSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
     private interface IntSetter { void set(int value); }
 
     protected boolean passengerPanel() { return false; }
+    protected boolean passengerHome() { return false; }
+    private String profileTitle() {
+        if (passengerPanel()) return "Приложения боковой панели пассажира";
+        if (passengerHome()) return "Приложения рабочего стола пассажира";
+        return "Все приложения водителя";
+    }
     // A single catalog is not a multi-section form. Keep the list full width.
     @Override protected boolean usesEditorSections() { return false; }
     private Preferences preferences;
     private LinearLayout applications;
     private TextView visibleCount;
+    private static final String STATE_GRID_EXPANDED = "allAppsGridExpanded";
+    private LinearLayout grid;
+    private MaterialButton gridButton;
     private final ExecutorService loader = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "all-apps-settings-catalog");
         thread.setDaemon(true);
@@ -50,12 +61,22 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        preferences = new Preferences(this);
-        setTitle("Все приложения");
+        preferences = Preferences.forLauncher(this, passengerHome(), true);
+        setTitle(profileTitle());
         View content = buildContent();
+        if (savedInstanceState != null && savedInstanceState.containsKey(STATE_GRID_EXPANDED)) {
+            grid.setVisibility(savedInstanceState.getBoolean(STATE_GRID_EXPANDED) ? View.VISIBLE : View.GONE);
+            updateGridSummary();
+        }
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
         loadApplications();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(STATE_GRID_EXPANDED, grid.getVisibility() == View.VISIBLE);
     }
 
     @Override
@@ -71,40 +92,55 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(26), dp(18), dp(26), dp(32));
-        root.setBackgroundColor(0xFF0B0E13);
+        root.setBackgroundColor(SettingsStyle.background(this));
         scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
 
-        TextView title = text("Меню «Все приложения»", 25, Color.WHITE);
-        root.addView(title);
-        TextView hint = text(passengerPanel() ? "Сетка и видимость приложений только для пассажирской панели." : "Эти параметры одновременно применяются в лаунчере и в панели "
-                + "водителя. По умолчанию системные приложения скрыты, кроме «Телефона»; "
-                + "любой системный экран можно включить ниже.", 14, 0xFF9A9AA0);
-        LinearLayout.LayoutParams hintParams = rowParams();
-        hintParams.bottomMargin = dp(12);
-        root.addView(hint, hintParams);
-        root.addView(text("Выберите приложения, затем нажмите кнопку внизу экрана. "
-                + "Если написано «В общий черновик», после возврата сохраните изменения "
-                + "на основном экране настроек. «Отмена» отменяет выбор.", 17, 0xFFB8C0CC), rowParams());
+        String scope = passengerPanel() ? "Здесь меняются только приложения боковой панели пассажира."
+                : passengerHome() ? "Здесь меняются только приложения рабочего стола пассажира."
+                : "Список и сетка общие для рабочего стола и боковой панели водителя.";
+        root.addView(text(scope, SettingsStyle.textSp(this), SettingsStyle.muted(this)), rowParams());
+        if (passengerHome()) {
+            MaterialButton other = new MaterialButton(this);
+            other.setText("Приложения боковой панели пассажира");
+            other.setIconResource(R.drawable.ic_fluent_arrow_right);
+            other.setIconGravity(MaterialButton.ICON_GRAVITY_END);
+            other.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            other.setOnClickListener(v -> startActivity(new Intent(this, PassengerAllAppsSettingsActivity.class)));
+            root.addView(other, rowParams());
+        }
 
-        slider(root, "Столбцы", 3, 8,
+        gridButton = new MaterialButton(this);
+        gridButton.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        gridButton.setIconGravity(MaterialButton.ICON_GRAVITY_END);
+        root.addView(gridButton, rowParams());
+        grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        root.addView(grid, rowParams());
+        String focus = getIntent().getStringExtra(SettingsAppearance.EXTRA_FOCUS);
+        grid.setVisibility("Столбцы".equals(focus) || "Масштаб иконок".equals(focus)
+                || "Расстояние между иконками".equals(focus) ? View.VISIBLE : View.GONE);
+        gridButton.setOnClickListener(v -> {
+            grid.setVisibility(grid.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            updateGridSummary();
+        });
+
+        slider(grid, "Столбцы", 3, 8,
                 clamp((passengerPanel() ? preferences.passengerAllAppsColumns : preferences.launcherAllAppsColumns).get(), 3, 8), "", value -> {
                     (passengerPanel() ? preferences.passengerAllAppsColumns : preferences.launcherAllAppsColumns).set(value);
                 });
-        slider(root, "Масштаб иконок", 60, 180,
+        slider(grid, "Масштаб иконок", 60, 180,
                 clamp((passengerPanel() ? preferences.passengerAllAppsIconScalePercent : preferences.launcherAllAppsIconScalePercent).get(), 60, 180), "%",
                 value -> {
                     (passengerPanel() ? preferences.passengerAllAppsIconScalePercent : preferences.launcherAllAppsIconScalePercent).set(value);
                 });
-        slider(root, "Расстояние между иконками", 0, 40,
+        slider(grid, "Расстояние между иконками", 0, 40,
                 clamp((passengerPanel() ? preferences.passengerAllAppsGapPx : preferences.launcherAllAppsGapPx).get(), 0, 40), " px", value -> {
                     (passengerPanel() ? preferences.passengerAllAppsGapPx : preferences.launcherAllAppsGapPx).set(value);
                 });
 
-        TextView section = text("Показывать приложения", 21, Color.WHITE);
-        LinearLayout.LayoutParams sectionParams = rowParams();
-        sectionParams.topMargin = dp(20);
-        root.addView(section, sectionParams);
-        visibleCount = text("Загрузка…", 13, 0xFF8E8E93);
+        updateGridSummary();
+        root.addView(text("Показывать приложения", 21, SettingsStyle.ink(this)), rowParams());
+        visibleCount = text("Загрузка…", 16, SettingsStyle.muted(this));
         root.addView(visibleCount, rowParams());
         applications = new LinearLayout(this);
         applications.setOrientation(LinearLayout.VERTICAL);
@@ -112,11 +148,21 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
         return scroll;
     }
 
+    private void updateGridSummary() {
+        int columns = (passengerPanel() ? preferences.passengerAllAppsColumns : preferences.launcherAllAppsColumns).get();
+        int scale = (passengerPanel() ? preferences.passengerAllAppsIconScalePercent : preferences.launcherAllAppsIconScalePercent).get();
+        int gap = (passengerPanel() ? preferences.passengerAllAppsGapPx : preferences.launcherAllAppsGapPx).get();
+        gridButton.setText("Сетка   ·   Столбцы " + clamp(columns, 3, 8)
+                + "   ·   Значки " + clamp(scale, 60, 180) + "%   ·   Интервал " + clamp(gap, 0, 40) + " px");
+        boolean expanded = grid.getVisibility() == View.VISIBLE;
+        gridButton.setIconResource(expanded ? R.drawable.ic_expand_less : R.drawable.ic_expand_more);
+        gridButton.setContentDescription((expanded ? "Свернуть. " : "Развернуть. ") + gridButton.getText());
+    }
+
     private void loadApplications() {
         loader.execute(() -> {
             List<LauncherAppCatalog.App> values =
                     LauncherAppCatalog.loadIncludingSystem(this);
-            LauncherAppCatalog.ensureDefaultSystemVisibility(this, preferences, values, passengerPanel());
             runOnUiThread(() -> renderApplications(values));
         });
     }
@@ -124,7 +170,7 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
     private void renderApplications(@NonNull List<LauncherAppCatalog.App> values) {
         if (isFinishing() || isDestroyed()) return;
         applications.removeAllViews();
-        Set<String> hidden = (passengerPanel() ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).get();
+        Set<String> hidden = LauncherAppCatalog.hiddenForDisplay(this, preferences, values, passengerPanel());
         for (LauncherAppCatalog.App app : values) {
             MaterialCardView card = new MaterialCardView(this);
             card.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(this,
@@ -157,27 +203,33 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
             visible.setText(hidden.contains(key) ? "Скрыто" : "В меню");
             visible.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.text_primary));
             visible.setChecked(!hidden.contains(key));
+            visible.setContentDescription(app.label);
             visible.setOnCheckedChangeListener((button, checked) -> {
-                Set<String> current = (passengerPanel() ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).get();
-                if (checked) current.remove(key);
-                else current.add(key);
-                (passengerPanel() ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).set(current);
+                if (checked) hidden.remove(key);
+                else hidden.add(key);
+                // The runtime seeds the same policy on its first use. Here it must be
+                // persisted only together with an explicit edit to this particular list.
+                (passengerPanel() ? preferences.passengerAllAppsHiddenComponents
+                        : preferences.launcherAllAppsHiddenComponents).set(hidden);
+                (passengerPanel() ? preferences.passengerSystemAppsDefaultApplied
+                        : preferences.launcherSystemAppsDefaultApplied).set(true);
                 visible.setText(checked ? "В меню" : "Скрыто");
-                updateCount(values);
+                updateCount(values, hidden);
             });
             visible.setMinimumHeight(dp(52));
-            row.addView(visible, new LinearLayout.LayoutParams(dp(150), wrap()));
+            row.addView(visible, new LinearLayout.LayoutParams(wrap(), wrap()));
+            row.setBackground(SettingsStyle.row(this, false));
+            row.setOnClickListener(view -> visible.toggle());
             card.addView(row);
             // The catalog arrives asynchronously, possibly after the last global-layout style
             // pass. Apply the settings font/colours before this new card can become visible.
             dezz.status.widget.settings.SettingsAppearance.apply(this, card);
             applications.addView(card, rowParams());
         }
-        updateCount(values);
+        updateCount(values, hidden);
     }
 
-    private void updateCount(@NonNull List<LauncherAppCatalog.App> values) {
-        Set<String> hidden = (passengerPanel() ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).get();
+    private void updateCount(@NonNull List<LauncherAppCatalog.App> values, Set<String> hidden) {
         int hiddenCurrent = 0;
         for (LauncherAppCatalog.App app : values) {
             if (hidden.contains(app.component.flattenToString())) hiddenCurrent++;
@@ -191,7 +243,7 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
                         @NonNull IntSetter setter) {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-        TextView heading = text(label + ": " + current + suffix, 15, 0xFFC7C7CC);
+        TextView heading = text(label, SettingsStyle.textSp(this), SettingsStyle.ink(this));
         block.addView(heading);
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
         seek.setMax(maximum - minimum);
@@ -200,8 +252,10 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 int value = minimum + progress;
-                heading.setText(label + ": " + value + suffix);
-                if (fromUser) setter.set(value);
+                if (fromUser) {
+                    setter.set(value);
+                    updateGridSummary();
+                }
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}

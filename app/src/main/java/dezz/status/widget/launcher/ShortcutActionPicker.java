@@ -57,6 +57,11 @@ public final class ShortcutActionPicker {
     private final Runnable changed;
     @Nullable private java.util.function.Consumer<LauncherShortcutStore.Shortcut> selection;
     private boolean longPress;
+    @Nullable private java.util.function.Consumer<LinearLayout> phoneOptions;
+
+    public void setPhoneOptions(@NonNull java.util.function.Consumer<LinearLayout> options) {
+        phoneOptions = options;
+    }
 
     public ShortcutActionPicker(@NonNull AppCompatActivity activity,
                                 @NonNull Preferences preferences,
@@ -77,6 +82,12 @@ public final class ShortcutActionPicker {
         this.store = null;
         this.changed = () -> {};
         this.selection = selection;
+    }
+
+    /** Open the same phone form from a search result, without adding an action until Save. */
+    public void showNewPhone() {
+        longPress = false;
+        editPhone(null);
     }
 
     public void showNew() {
@@ -756,6 +767,7 @@ public final class ShortcutActionPicker {
         number.setInputType(InputType.TYPE_CLASS_PHONE);
         form.addView(title);
         form.addView(number);
+        if (phoneOptions != null) phoneOptions.accept(form);
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(activity).setTitle("Телефонный звонок")
                 .setView(form).setPositiveButton("Сохранить", null)
                 .setNegativeButton("Отмена", null).create();

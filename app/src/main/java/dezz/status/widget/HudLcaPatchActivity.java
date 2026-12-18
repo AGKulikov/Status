@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget;
-import android.app.AlertDialog;
 import android.os.Bundle;
 import android.widget.*;
 import dezz.status.widget.adb.*;
@@ -17,14 +16,29 @@ public final class HudLcaPatchActivity extends SettingsActivity {
     private static final java.util.concurrent.atomic.AtomicLong OPERATION_SEQUENCE = new java.util.concurrent.atomic.AtomicLong();
     private volatile String operationId = "none", shellDiagnostics = "shell_stage=unobserved";
     private long submittedAt;
+    @Override protected boolean usesEditorSections(){return false;}
+    private void heading(LinearLayout page,String name) {
+        TextView label=new TextView(this);
+        label.setText(name);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        label.setAccessibilityHeading(true);
+        label.setPadding(0,SettingsStyle.dp(this,16),0,SettingsStyle.dp(this,8));
+        page.addView(label);
+    }
     @Override protected void onCreate(Bundle state){super.onCreate(state);session=new AdbConsoleSession(this);setTitle("HUD/LCA");
         ScrollView scroll=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(24,20,24,24);scroll.addView(page);
-        TextView title=new TextView(this);title.setText("Системный патч HUD/LCA");title.setTextSize(26);page.addView(title);
+        heading(page,"Совместимость и оригинал");
+        status=new TextView(this);
+        status.setText("Модуль и наличие резервного оригинала ещё не проверены.");
+        status.setTextIsSelectable(true);
+        page.addView(status);
+        SettingsStyle.button(add(page,"Проверить модуль",()->execute(null)),true);
         TextView hint=new TextView(this);hint.setText("Только известный модуль Android 9 / ARM64. Проверка сверяет размер, SHA-256 и исходный блок. Запись требует root и доступного remount. Оригинал хранится вне Natro и рядом с модулем. Применяйте на стоящем автомобиле. Физический эффект зависит от прошивки.");page.addView(hint);
-        add(page,"Проверить модуль",()->execute(null));
-        for(HudLcaPatch.Mode mode:HudLcaPatch.Mode.values())patchButtons.add(add(page,mode==HudLcaPatch.Mode.ORIGINAL?"Восстановить оригинал":"Применить "+mode.label,()->new AlertDialog.Builder(this).setTitle(mode.label).setMessage("Проверить совместимость, сохранить оригинал и заменить системный модуль? При разрыве связи не повторяйте операцию автоматически: сначала проверьте установленный файл.").setNegativeButton("Отмена",null).setPositiveButton("Применить",(d,w)->execute(mode)).show()));
-        add(page,"Перезагрузить головное устройство",()->new AlertDialog.Builder(this).setTitle("Перезагрузить ГУ?").setMessage("Перезагрузка выполняется отдельно от установки патча.").setNegativeButton("Отмена",null).setPositiveButton("Перезагрузить",(d,w)->submit("Перезагрузка",s->{s.connect();AdbShellResult.Result result=s.command("reboot");if(!result.success()||result.truncated)throw new IOException(result.describe());},"Запрос перезагрузки отправлен; завершение проверяется на ГУ.")).show());
-        status=new TextView(this);status.setText("Проверка ещё не выполнена.");status.setTextIsSelectable(true);page.addView(status);setContentView(scroll);SettingsBackNavigation.install(this,scroll);setOperationBusy(false);
+        heading(page,"Восстановление и варианты модуля");
+        for(HudLcaPatch.Mode mode:HudLcaPatch.Mode.values())patchButtons.add(add(page,mode==HudLcaPatch.Mode.ORIGINAL?"Восстановить оригинал":"Применить "+mode.label,()->new SettingsDialogBuilder(this).plainContent().setTitle(mode.label).setMessage("Проверить совместимость, сохранить оригинал и заменить системный модуль? При разрыве связи не повторяйте операцию автоматически: сначала проверьте установленный файл.").setNegativeButton("Отмена",null).setPositiveButton(mode==HudLcaPatch.Mode.ORIGINAL?"Восстановить":"Применить",(d,w)->execute(mode)).show()));
+        heading(page,"Перезагрузка");
+        add(page,"Перезагрузить головное устройство",()->new SettingsDialogBuilder(this).plainContent().setTitle("Перезагрузить ГУ?").setMessage("Перезагрузка выполняется отдельно от установки патча.").setNegativeButton("Отмена",null).setPositiveButton("Перезагрузить",(d,w)->submit("Перезагрузка",s->{s.connect();AdbShellResult.Result result=s.command("reboot");if(!result.success()||result.truncated)throw new IOException(result.describe());},"Запрос перезагрузки отправлен; завершение проверяется на ГУ.")).show());
+        setContentView(scroll);SettingsBackNavigation.install(this,scroll);setOperationBusy(false);
     }
     private Button add(LinearLayout page,String text,Runnable action){Button button=new Button(this);button.setText(text);button.setAllCaps(false);page.addView(button);operationButtons.add(button);button.setOnClickListener(v->{if(!session.busy())action.run();else Toast.makeText(this,"Дождитесь завершения текущей операции",Toast.LENGTH_SHORT).show();});return button;}
     private void execute(HudLcaPatch.Mode mode){

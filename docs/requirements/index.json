@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "904372f831f38653f2600c55357afaf0744d33667d0fa88fdeffec94a6496b5c",
+  "ledger_sha256": "81aa22e3212b3267cc904aeb2683783dd9ff99237257de612197771dc3370969",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1801,25 +1801,37 @@
       "line": 9315,
       "module": "modules/FILES.md"
     },
+    "SETUI-010": {
+      "line": 9385,
+      "module": "modules/SETUI.md"
+    },
     "RENEW-001": {
-      "line": 9379,
+      "line": 9391,
       "module": "modules/RENEW.md"
     },
     "RENEW-002": {
-      "line": 9380,
+      "line": 9392,
       "module": "modules/RENEW.md"
     },
     "FILES-006": {
-      "line": 9402,
+      "line": 9414,
       "module": "modules/FILES.md"
     },
     "FILES-007": {
-      "line": 9403,
+      "line": 9415,
       "module": "modules/FILES.md"
     },
     "FILES-008": {
-      "line": 9415,
+      "line": 9427,
       "module": "modules/FILES.md"
+    },
+    "SETUI-011": {
+      "line": 9455,
+      "module": "modules/SETUI.md"
+    },
+    "NATRO-032": {
+      "line": 9471,
+      "module": "modules/NATRO.md"
     }
   },
   "sections": [
@@ -6370,7 +6382,27 @@
     {
       "key": "S448",
       "start": 9375,
-      "end": 9383,
+      "end": 9378,
+      "level": 2,
+      "title": "18.12.2026 · Возврат и структура настроек Natro",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S449",
+      "start": 9379,
+      "end": 9386,
+      "level": 2,
+      "title": "18.12.2026 · Документ структуры настроек",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S450",
+      "start": 9387,
+      "end": 9395,
       "level": 2,
       "title": "18.12.2026 · Отдельная ветка интеграции продления iPhone",
       "parents": [
@@ -6378,9 +6410,9 @@
       ]
     },
     {
-      "key": "S449",
-      "start": 9384,
-      "end": 9395,
+      "key": "S451",
+      "start": 9396,
+      "end": 9407,
       "level": 2,
       "title": "18.12.2026 · Продлить все совместимые приложения iPhone",
       "parents": [
@@ -6388,9 +6420,9 @@
       ]
     },
     {
-      "key": "S450",
-      "start": 9396,
-      "end": 9408,
+      "key": "S452",
+      "start": 9408,
+      "end": 9420,
       "level": 2,
       "title": "18.12.2026 · Хранилище в «Файлах» и две группы локального обмена для 4.0.0",
       "parents": [
@@ -6398,9 +6430,9 @@
       ]
     },
     {
-      "key": "S451",
-      "start": 9409,
-      "end": 9420,
+      "key": "S453",
+      "start": 9421,
+      "end": 9432,
       "level": 2,
       "title": "18.12.2026 — Автоматические резервные копии Natro в Helper",
       "parents": [
@@ -6408,11 +6440,41 @@
       ]
     },
     {
-      "key": "S452",
-      "start": 9421,
-      "end": 9435,
+      "key": "S454",
+      "start": 9433,
+      "end": 9448,
       "level": 2,
       "title": "18.12.2026 · Сервисный режим охватывает функции Natro по умолчанию",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S455",
+      "start": 9449,
+      "end": 9458,
+      "level": 2,
+      "title": "18.12.2026 · Интерактивный просмотр настроек до APK",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S456",
+      "start": 9459,
+      "end": 9466,
+      "level": 2,
+      "title": "18.12.2026 · Формы настроек после ревизии",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S457",
+      "start": 9467,
+      "end": 9473,
+      "level": 2,
+      "title": "18.12.2026 · Верхняя строка на главном экране и объединение меню",
       "parents": [
         "S000"
       ]

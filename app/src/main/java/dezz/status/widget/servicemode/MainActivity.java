@@ -32,7 +32,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -80,6 +79,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
 
         excludeAppsStorage = new ExcludeAppsStorage(this);
@@ -91,10 +91,8 @@ public class MainActivity extends AppCompatActivity {
         // Do not replace the user's global Natro theme when opening this one section.
         binding = ServiceModeActivityMainBinding.inflate(this.getLayoutInflater());
         setContentView(binding.getRoot());
-        android.widget.Button back = new android.widget.Button(this);
-        back.setText("← Назад"); back.setContentDescription("Назад"); back.setOnClickListener(v -> finish());
-        ((android.widget.LinearLayout) binding.headerText.getParent()).addView(back, 0);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, binding.getRoot());
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot());
+        dezz.status.widget.settings.SettingsAppearance.attach(this);
 
         ensureMainActivityEnabled();
         initializeViews();
@@ -179,17 +177,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initializeViews() {
-        final String appVersion = VersionGetter.getAppVersionName(this);
-        if (appVersion != null) {
-            binding.headerText.setText(String.format("%s %s", getString(R.string.service_mode_app_name), appVersion));
-        }
         binding.recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
         binding.hideAppsButton.setOnClickListener(v -> disableApps());
         binding.restoreAppsButton.setOnClickListener(v -> restoreSelectedApps());
         binding.settingsButton.setOnClickListener(v -> pinDialogs.showSetOrChange());
-        binding.aboutButton.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
-        binding.pinHintRow.setOnClickListener(v -> pinDialogs.showSetOrChange());
         binding.connectionStatusText.setOnClickListener(v -> showConnectionDetailsIfAny());
 
         binding.tabHide.setOnClickListener(v -> {
@@ -217,7 +209,7 @@ public class MainActivity extends AppCompatActivity {
 
         renderConnectionDetailsBody();
 
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.service_mode_connection_details_title)
                 .setView(scrollView)
                 .setPositiveButton(android.R.string.ok, null)
@@ -463,12 +455,8 @@ public class MainActivity extends AppCompatActivity {
     // ── PIN state ──────────────────────────────────────────────────────
 
     private void updatePinState() {
-        if (pinStorage.hasPin()) {
-            binding.pinHintRow.setVisibility(View.GONE);
-        } else {
-            binding.pinHintRow.setVisibility(View.VISIBLE);
-            binding.pinHintText.setText(getString(R.string.service_mode_default_pin_hint, PinStorage.DEFAULT_PIN));
-        }
+        binding.settingsButton.setText(pinStorage.hasPin()
+                ? R.string.service_mode_change_pin : R.string.service_mode_set_pin);
     }
 
     // ── Launcher icon visibility ──────────────────────────────────────
@@ -503,7 +491,6 @@ public class MainActivity extends AppCompatActivity {
         binding.restoreAppsButton.setAlpha(dimAlpha);
         binding.settingsButton.setEnabled(enabled);
         binding.settingsButton.setAlpha(dimAlpha);
-        binding.pinHintRow.setEnabled(enabled);
 
         // Tabs
         binding.tabHide.setEnabled(enabled);
@@ -554,7 +541,7 @@ public class MainActivity extends AppCompatActivity {
         boolean includesSelf = packagesToDisable.contains(getPackageName());
         if (!includesSelf && !batteryPromptShown && !BatteryOptimization.isIgnoring(this)) {
             batteryPromptShown = true;
-            new AlertDialog.Builder(this)
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                     .setTitle(R.string.service_mode_battery_opt_title)
                     .setMessage(R.string.service_mode_battery_opt_message)
                     .setPositiveButton(R.string.service_mode_battery_opt_grant, (dialog, which) -> BatteryOptimization.request(this))
@@ -568,24 +555,17 @@ public class MainActivity extends AppCompatActivity {
             if (appNames.length() > 0) appNames.append("\n");
             appNames.append("• ").append(app.getAppName());
         }
-        if (includesSelf) {
-            appNames.append("\n\nNatro приостановит работу на всех экранах. Исчезнут значок и HOME, "
-                    + "строка состояния, панели, уведомления и интерфейс Natro на HUD, "
-                    + "приборке и пассажирском экране. Настройки сохранятся."
-                    + "\n\nДля возврата наберите PIN в штатной звонилке. Если магнитола принудительно "
-                    + "остановит приложение, PIN может не сработать. Резервный вход в системных "
-                    + "настройках — Приложения → Natro → Дополнительные настройки.");
-            if (packagesToDisable.size() > 1) {
-                appNames.append("\n\nNatro приостановит работу даже при ошибке ADB. "
-                        + "Для остальных приложений нужен доступ по ADB.");
-            }
+        appNames.insert(0, getString(includesSelf
+                ? R.string.service_mode_natro_selected : R.string.service_mode_natro_visible) + "\n\n");
+        if (includesSelf && packagesToDisable.size() > 1) {
+            appNames.append("\n\n").append(getString(R.string.service_mode_mixed_adb_warning));
         }
 
         final int confirmedList = listGeneration;
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.service_mode_hide_confirm_title)
                 .setMessage(getString(R.string.service_mode_hide_confirm_message, appNames.toString()))
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                .setPositiveButton(R.string.service_mode_tab_hide, (dialog, which) -> {
                     if (confirmedList == listGeneration && !isRestoreMode && !adbOperationInProgress)
                         submitSelection(packagesToDisable, true);
                 })
@@ -650,7 +630,7 @@ public class MainActivity extends AppCompatActivity {
                 : "Не удалось подтвердить изменения";
         String summary = selfHidden ? "Работа Natro приостановлена.\n\n"
                 : succeeded.contains(getPackageName()) ? "Natro восстановлен.\n\n" : "";
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(title)
                 .setMessage(summary + String.join("\n", result.getErrors()))
                 .setPositiveButton("К списку", null)

@@ -43,13 +43,14 @@ public class SettingsScreensInteractionTest {
                 InformationPanelSettingsActivity.class,DriverPanelSettingsActivity.class,PassengerPanelSettingsActivity.class,
                 LauncherShortcutSettingsActivity.class,PanelElementSettingsActivity.class,SystemShadeSettingsActivity.class,
                 NavigatorWindowSettingsActivity.class,DriverFavoritesSettingsActivity.class,PassengerFavoritesSettingsActivity.class,
-                AllAppsSettingsActivity.class,PassengerAllAppsSettingsActivity.class,FavoriteAppsSettingsActivity.class,
+                AllAppsSettingsActivity.class,PassengerAllAppsSettingsActivity.class,PassengerHomeAllAppsSettingsActivity.class,
+                FavoriteAppsSettingsActivity.class,
                 FavoriteRoutesSettingsActivity.class,DimMenuPanelSettingsActivity.class,VisualBrickEditorActivity.class,
                 PopupSettingsActivity.class,PhoneNotificationLayoutEditorActivity.class,dezz.status.widget.shade.SystemShadeEditorActivity.class,
                 MqttSettingsActivity.class,HomeAssistantSettingsActivity.class,SprutHubSettingsActivity.class,
                 PhoneConnectorSettingsActivity.class,LiveActivityApnsSettingsActivity.class,MediaButtonsSettingsActivity.class,
                 ScenarioSettingsActivity.class,IntentScenarioSettingsActivity.class,PhoneNotificationAutomationSettingsActivity.class,
-                AutomationSettingsActivity.class))
+                AutomationSettingsActivity.class,AppSelectionActivity.class))
             for(int theme:new int[]{1,2})result.add(new Object[]{type,theme});
         return result;
     }
@@ -81,16 +82,19 @@ public class SettingsScreensInteractionTest {
             Map<String,?> before=disk.getAll();
             snapshot(decor,type.getSimpleName()+"-"+(theme==1?"light":"dark"));
             Button apply=find(decor,"Сохранить");assertNotNull("Reachable Save",apply);assertTrue(apply.isShown());
-            if(type==PhoneConnectorSettingsActivity.class)for(String section:new String[]{"Состав","Поведение","Дополнительно"}){
+            if(type==PhoneConnectorSettingsActivity.class)for(String section:new String[]{"Подключение","Что получать","Заряд и передача данных","Диагностика и APNs"}){
                 Button tab=find(decor,section);assertNotNull(section,tab);assertTrue(section,tab.isShown());
             }
             assertNotNull("Reachable Cancel",find(decor,"Отмена"));
             View back=activity.findViewById(dezz.status.widget.R.id.settings_back_button);
-            if(back==null)back=find(decor,"‹ Назад");
-            if(back==null)back=find(decor,"‹");
-            for(SettingsSection section:SettingsSection.values()){
-                Button tab=find(decor,section.title);if(tab==null||!tab.isShown())continue;
-                assertEquals("Section label must fit on one line: "+section.title,1,tab.getLineCount());
+            assertNotNull("Shared back affordance", back);
+            assertEquals("One header", 1, countBack(decor));
+            assertTrue("Back is visible", back.isShown() && back.getWidth() >= 48);
+            assertTrue("Back at top left", back.getLeft() <= 24 && back.getTop() <= 20);
+            List<Button> visibleTabs=new ArrayList<>();
+            tabs(decor,visibleTabs);
+            for(Button tab:visibleTabs){
+                assertEquals("Section label must fit on one line: "+tab.getText(),1,tab.getLineCount());
                 if(back!=null){
                     android.graphics.Rect backBounds=new android.graphics.Rect(),tabBounds=new android.graphics.Rect();
                     back.getGlobalVisibleRect(backBounds);tab.getGlobalVisibleRect(tabBounds);
@@ -103,6 +107,27 @@ public class SettingsScreensInteractionTest {
             assertTrue("Destroyed editor must leave only a closed, view-free marker",SettingsEditSession.find(activity).isClosed());
             assertEquals("Cancellation and late callbacks keep working settings",before,disk.getAll());
         }
+    }
+    private static void tabs(View view, List<Button> tabs) {
+        if (!view.isShown()) return;
+        if (view instanceof Button && view.getParent() instanceof View &&
+                ((View)view.getParent()).getParent() instanceof android.widget.HorizontalScrollView &&
+                ((View)((View)view.getParent()).getParent()).getParent() instanceof View &&
+                SettingsEditorLayout.isNavigation((View)((View)((View)view.getParent()).getParent()).getParent())) {
+            tabs.add((Button)view);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++) tabs(group.getChildAt(i),tabs);
+        }
+    }
+    private static int countBack(View view) {
+        int count = view.getId() == R.id.settings_back_button ? 1 : 0;
+        if (view instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) view;
+            for (int i=0; i<parent.getChildCount(); i++) count += countBack(parent.getChildAt(i));
+        }
+        return count;
     }
     static void idle(){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32));}
     static void assertReadableSwitches(View view){

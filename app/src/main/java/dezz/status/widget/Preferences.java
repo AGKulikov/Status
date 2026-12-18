@@ -665,6 +665,8 @@ public class Preferences {
     public final Bool launcherShowGrid = new Bool(this, "launcherShowGrid", true);
     public final Int launcherSnapPx = new Int(this, "launcherSnapPx", 20);
     public final Bool launcherImmersive = new Bool(this, "launcherImmersive", true);
+    /** Driver HOME only. Never inherit the obsolete global status-bar policy. */
+    public final Bool launcherHideTopBarsOnHome = new Bool(this, "launcherHideTopBarsOnHome", false);
     /** Process-start opt-in, shared storage key visible only in passenger HOME settings. */
     public final Bool passengerLauncherAutoStart = new Bool(this, "passengerLauncherAutoStart", false);
     /** Legacy key retained: now hides only TIME and BLUETOOTH views while our HOME is resumed. */

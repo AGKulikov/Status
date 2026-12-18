@@ -73,6 +73,8 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
     private TextView savedStatus;
     private final List<AppChoice> catalog = new ArrayList<>();
     private boolean catalogLoaded;
+    private boolean openPickerWhenReady;
+    private TextView selectionCount;
     private boolean destroyed;
     private boolean changeNotificationPending;
     @Nullable private PanelEditScheduler appearanceEditScheduler;
@@ -82,10 +84,10 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         super.onCreate(savedInstanceState);
         preferences = createLauncherPreferences(true);
         store = new FavoriteAppsConfigStore(preferences);
-        setTitle("Избранные приложения HOME");
+        setTitle(isPassengerLauncherProfile() ? "Избранные приложения пассажира" : "Избранные приложения");
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen, getTitle().toString(), this::finish);
         refreshRows();
         loadCatalog();
     }
@@ -115,31 +117,27 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         content.setPadding(dp(24), dp(18), dp(24), dp(34));
         scroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
 
-        TextView title = text("Избранные приложения", 26, true);
-        content.addView(title);
-        TextView hint = text("Добавляйте приложения из установленного списка, меняйте их порядок и настраивайте каждую иконку отдельно. Кнопки «Сохранить» нет — изменения применяются автоматически.", 15, false);
-        hint.setAlpha(.78f);
-        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match(), wrap());
-        hintLp.bottomMargin = dp(10);
-        content.addView(hint, hintLp);
-
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         addButton = new MaterialButton(this);
-        addButton.setText("+  Добавить приложение");
+        addButton.setText("Добавить приложение");
+        addButton.setSingleLine(true);
+        dezz.status.widget.settings.SettingsStyle.button(addButton, true);
         addButton.setAllCaps(false);
         addButton.setEnabled(false);
         addButton.setOnClickListener(v -> showApplicationPicker());
-        toolbar.addView(addButton, new LinearLayout.LayoutParams(dp(310), dp(54)));
-        savedStatus = text("✓ Настройки сохраняются автоматически", 14, false);
-        savedStatus.setAlpha(.72f);
-        savedStatus.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        toolbar.addView(savedStatus, new LinearLayout.LayoutParams(0, dp(54), 1f));
-        content.addView(toolbar, new LinearLayout.LayoutParams(match(), dp(58)));
+        toolbar.addView(addButton, new LinearLayout.LayoutParams(wrap(), wrap()));
+        selectionCount = text("", 16, true);
+        selectionCount.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        toolbar.addView(selectionCount, new LinearLayout.LayoutParams(0, wrap(), 1f));
+        content.addView(toolbar, new LinearLayout.LayoutParams(match(), wrap()));
 
         catalogStatus = text("Загружаю список установленных приложений…", 14, false);
         catalogStatus.setAlpha(.7f);
-        content.addView(catalogStatus, new LinearLayout.LayoutParams(match(), dp(34)));
+        content.addView(catalogStatus, new LinearLayout.LayoutParams(match(), wrap()));
+        savedStatus = text("", 14, false);
+        savedStatus.setVisibility(View.GONE);
+        content.addView(savedStatus, new LinearLayout.LayoutParams(match(), wrap()));
 
         itemsHost = new LinearLayout(this);
         itemsHost.setOrientation(LinearLayout.VERTICAL);
@@ -160,6 +158,10 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
                         ? "Установленные приложения не найдены"
                         : "Доступно приложений: " + loaded.size());
                 refreshRows();
+                if (openPickerWhenReady) {
+                    openPickerWhenReady = false;
+                    showApplicationPicker();
+                }
             });
         });
     }
@@ -195,17 +197,8 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         if (itemsHost == null) return;
         itemsHost.removeAllViews();
         List<FavoriteAppConfig> selected = store.load();
-        if (selected.isEmpty()) {
-            MaterialCardView emptyCard = new MaterialCardView(this);
-            emptyCard.setRadius(dp(18));
-            TextView empty = text("Избранных приложений пока нет. Нажмите «Добавить приложение».",
-                    17, false);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(dp(20), dp(24), dp(20), dp(24));
-            emptyCard.addView(empty, new MaterialCardView.LayoutParams(match(), wrap()));
-            itemsHost.addView(emptyCard, new LinearLayout.LayoutParams(match(), wrap()));
-            return;
-        }
+        selectionCount.setText("В виджете " + selected.size());
+        if (selected.isEmpty()) return;
         Map<String, AppChoice> choices = new HashMap<>();
         for (AppChoice value : catalog) choices.put(value.packageName, value);
         for (int index = 0; index < selected.size(); index++) {
@@ -222,7 +215,8 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         card.setRadius(dp(18));
         card.setCardElevation(dp(2));
         card.setClickable(true);
-        card.setOnClickListener(v -> editAppearance(config.packageName, app));
+        card.setContentDescription("Оформление приложения " + (app == null ? config.packageName : app.label));
+        card.setOnClickListener(v -> editAppearance(config));
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -266,15 +260,11 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         down.setEnabled(index + 1 < count);
         down.setOnClickListener(v -> mutate(() -> store.move(config.packageName, 1),
                 "Порядок изменён"));
-        MaterialButton edit = compactButton("⚙");
-        edit.setContentDescription("Настроить " + (app == null ? config.packageName : app.label));
-        edit.setOnClickListener(v -> editAppearance(config.packageName, app));
         MaterialButton remove = compactButton("×");
         remove.setContentDescription("Убрать из избранного");
         remove.setOnClickListener(v -> confirmRemove(config.packageName, app));
         row.addView(up);
         row.addView(down);
-        row.addView(edit);
         row.addView(remove);
         card.addView(row, new MaterialCardView.LayoutParams(match(), wrap()));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
@@ -307,9 +297,10 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
                 .show();
     }
 
+    @dezz.status.widget.settings.SettingsSearchForm
     private void showApplicationPicker() {
         if (!catalogLoaded) {
-            Toast.makeText(this, "Список приложений ещё загружается", Toast.LENGTH_SHORT).show();
+            openPickerWhenReady = true;
             return;
         }
         Set<String> selected = new HashSet<>();
@@ -363,13 +354,23 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         dialog.show();
     }
 
-    private void editAppearance(@NonNull String packageName, @Nullable AppChoice app) {
+    @dezz.status.widget.settings.SettingsSearchForm(choices="store.load()", label="packageName")
+    private void editAppearance(@NonNull FavoriteAppConfig selected) {
+        String packageName = selected.packageName;
+        AppChoice app = null;
+        for (AppChoice item : catalog) {
+            if (item.packageName.equals(packageName)) {
+                app = item;
+                break;
+            }
+        }
         FavoriteAppConfig config = store.appearance(packageName);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(18), dp(10), dp(18), dp(16));
 
         MaterialCardView previewCard = new MaterialCardView(this);
+        previewCard.setTag(dezz.status.widget.settings.SettingsEditorLayout.PREVIEW_TAG);
         previewCard.setRadius(dp(20));
         previewCard.setCardBackgroundColor(Color.rgb(31, 39, 53));
         LinearLayout preview = new LinearLayout(this);
@@ -386,7 +387,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         previewCard.addView(preview, new MaterialCardView.LayoutParams(match(), match()));
         body.addView(previewCard, new LinearLayout.LayoutParams(match(), dp(180)));
 
-        TextView saved = text("✓ Все изменения сохраняются сразу", 13, false);
+        TextView saved = text("Предпросмотр иконки", 13, false);
         saved.setGravity(Gravity.END);
         saved.setAlpha(.72f);
         body.addView(saved, new LinearLayout.LayoutParams(match(), dp(34)));
@@ -429,10 +430,11 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
                 .setTitle(app == null ? packageName : app.label)
                 .setView(scroll)
-                .setPositiveButton("Готово", null)
+                .setPositiveButton("В общий черновик", (d, which) -> dialogScheduler.flush())
+                .setNegativeButton("Отмена", null)
                 .create();
         dialog.setOnDismissListener(ignored -> {
-            dialogScheduler.flush();
+            // A pending write after a cancelled dialog would undo the restored checkpoint.
             dialogScheduler.cancel();
             if (appearanceEditScheduler == dialogScheduler) appearanceEditScheduler = null;
             refreshRows();
@@ -443,7 +445,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
     private void saveAppearanceNow(@NonNull FavoriteAppConfig config,
                                    @NonNull TextView status) {
         store.updateAppearance(config);
-        status.setText("✓ Сохранено автоматически");
+        status.setText("Предпросмотр обновлён");
         markSaved("Оформление обновлено");
         scheduleChangeNotification();
     }
@@ -453,26 +455,18 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
                            @NonNull String suffix) {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout heading = new LinearLayout(this);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = text(title, 16, false);
-        TextView value = text(initial + suffix, 15, true);
-        value.setGravity(Gravity.END);
-        heading.addView(name, new LinearLayout.LayoutParams(0, wrap(), 1f));
-        heading.addView(value, new LinearLayout.LayoutParams(dp(100), wrap()));
+        block.addView(text(title, 16, false));
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
         seek.setMax(maximum - minimum);
         seek.setProgress(Math.max(0, Math.min(maximum - minimum, initial - minimum)));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
                 int selected = progress + minimum;
-                value.setText(selected + suffix);
                 if (user) listener.set(selected);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-        block.addView(heading);
         block.addView(seek, new LinearLayout.LayoutParams(match(), dp(42)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(6);
@@ -480,7 +474,10 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
     }
 
     private void markSaved(@NonNull String value) {
-        if (savedStatus != null) savedStatus.setText("✓ " + value + " · сохранено");
+        if (savedStatus != null) {
+            savedStatus.setText(value + " · в черновике");
+            savedStatus.setVisibility(View.VISIBLE);
+        }
     }
 
     private void scheduleChangeNotification() {

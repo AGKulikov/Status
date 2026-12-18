@@ -5,6 +5,10 @@
 
 package dezz.status.widget;
 
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
+
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
@@ -61,7 +65,9 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
     private ClimatePanelConfigStore store;
     private ClimatePanelConfig config;
     private ClimatePanelView preview;
-    @Override public View settingsPreview(){return preview;}
+    private FrameLayout previewHost;
+    private MaterialButton chooseElements;
+    @Override public View settingsPreview(){return previewHost;}
     private LinearLayout elementHost;
     private LinearLayout compactModeSettings;
     private LinearLayout reservedModeSettings;
@@ -101,10 +107,11 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
             store.save(config);
             applyClimatePanel();
         });
-        setTitle(launcherOnly ? "Климат на лаунчере" : "Плавающая панель климата");
+        setTitle(dezz.status.widget.settings.SettingsDestinationCatalog.byId(
+                launcherOnly ? "home_climate" : "panel_floating_climate").title);
         View content = buildContent();
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
     }
 
     @Override
@@ -157,135 +164,21 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
 
     @NonNull
     private View buildContent() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(14));
-
         ScrollView settingsScroll = new ScrollView(this);
         settingsScroll.setFillViewport(true);
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setPadding(dp(10), 0, dp(22), dp(28));
+        settings.setPadding(dp(18), dp(8), dp(18), dp(28));
         settingsScroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
 
-        addTitle(settings, launcherOnly
-                ? "Климатические виджеты HOME" : "Плавающая панель климата");
-        addHint(settings, launcherOnly
-                ? "Этот документ относится только к виджетам на лаунчере. Плавающая панель "
-                + "хранит отдельное оформление в разделе «Панели»."
-                : "Эта панель работает независимо от HOME. Изменения видны в предпросмотре; "
-                + "справа показан живой вид с текущими значениями автомобиля.");
+        SettingsEditorLayout.section(addHint(settings, launcherOnly
+                ? "Эти настройки меняют только виджеты климата на главном экране."
+                : "Кнопка открывает панель по нажатию. Закреплённая панель всегда видна и занимает часть экрана."),
+                SettingsSection.MAIN);
+        if (launcherOnly) addLauncherSettings(settings);
+        else addOverlaySettings(settings);
 
-        if (!launcherOnly) {
-        addTitle(settings, "Постоянная панель в приложениях");
-        addHint(settings, "Работает независимо от основного виджета и HOME. Выберите маленькую плавающую кнопку или постоянно занятую полосу экрана.");
-        permanentPanelSwitch = addSwitch(settings, "Включить постоянную климатическую панель",
-                preferences.climatePanelEnabled.get(), value -> {
-                    preferences.climatePanelEnabled.set(value);
-                    if (value && !Settings.canDrawOverlays(this)) {
-                        requestOverlayPermission();
-                    } else {
-                        applyClimatePanel();
-                    }
-                });
-        runtimeStatusInfo = new TextView(this);
-        runtimeStatusInfo.setTextSize(14);
-        runtimeStatusInfo.setAlpha(.82f);
-        settings.addView(runtimeStatusInfo, new LinearLayout.LayoutParams(match(), dp(34)));
-
-        TextView modeTitle = settingLabel("Режим отображения");
-        settings.addView(modeTitle, new LinearLayout.LayoutParams(match(), wrap()));
-        RadioGroup mode = new RadioGroup(this);
-        mode.setOrientation(RadioGroup.VERTICAL);
-        RadioButton compact = modeButton("Оверлей с маленькой кнопкой");
-        RadioButton reserved = modeButton("Закреплённая панель с резервированием места");
-        compact.setId(View.generateViewId());
-        reserved.setId(View.generateViewId());
-        mode.addView(compact, new RadioGroup.LayoutParams(match(), dp(44)));
-        mode.addView(reserved, new RadioGroup.LayoutParams(match(), dp(44)));
-        mode.check(preferences.climatePanelMode.get() == 1 ? reserved.getId() : compact.getId());
-        mode.setOnCheckedChangeListener((group, checkedId) -> {
-            int selected = checkedId == reserved.getId() ? 1 : 0;
-            preferences.climatePanelMode.set(selected);
-            updateModeSettings(selected);
-            applyClimatePanel();
-        });
-        settings.addView(mode, new LinearLayout.LayoutParams(match(), wrap()));
-
-        addSlider(settings, "Экран (Display ID)", preferences.climatePanelDisplayId.get(), 0, 7,
-                value -> preferences.climatePanelDisplayId.set(value),
-                value -> Integer.toString(value));
-        addHint(settings, "Обычно основной дисплей — 0. На некоторых магнитолах центральный экран может иметь другой ID.");
-
-        compactModeSettings = new LinearLayout(this);
-        compactModeSettings.setOrientation(LinearLayout.VERTICAL);
-        addTitle(compactModeSettings, "Оверлей с маленькой кнопкой");
-        addHint(compactModeSettings, "Кнопка остаётся поверх приложений. Нажмите её, чтобы открыть климатическую панель заданного размера.");
-        addSlider(compactModeSettings, "Ширина раскрытой панели",
-                preferences.climateOverlayWidth.get(), 320, 2560,
-                value -> preferences.climateOverlayWidth.set(value), value -> value + " px");
-        addSlider(compactModeSettings, "Высота раскрытой панели",
-                preferences.climateOverlayHeight.get(), 160, 1200,
-                value -> preferences.climateOverlayHeight.set(value), value -> value + " px");
-        addSlider(compactModeSettings, "Размер маленькой кнопки",
-                preferences.climateButtonSize.get(), 48, 180,
-                value -> preferences.climateButtonSize.set(value), value -> value + " px");
-        addSwitch(compactModeSettings, "Заблокировать перемещение кнопки",
-                preferences.climateButtonLocked.get(), value -> {
-                    preferences.climateButtonLocked.set(value);
-                    updateCompactPositionInfo();
-                    applyClimatePanel();
-                });
-        compactPositionInfo = new TextView(this);
-        compactPositionInfo.setTextSize(14);
-        compactPositionInfo.setAlpha(.8f);
-        compactModeSettings.addView(compactPositionInfo,
-                new LinearLayout.LayoutParams(match(), dp(38)));
-        addButton(compactModeSettings, "Вернуть кнопку в исходное положение", v -> {
-            preferences.climateButtonX.set(40);
-            preferences.climateButtonY.set(300);
-            updateCompactPositionInfo();
-            applyClimatePanel();
-        });
-        settings.addView(compactModeSettings, new LinearLayout.LayoutParams(match(), wrap()));
-
-        reservedModeSettings = new LinearLayout(this);
-        reservedModeSettings.setOrientation(LinearLayout.VERTICAL);
-        addTitle(reservedModeSettings, "Панель с резервированием места");
-        addHint(reservedModeSettings, "Другие приложения получают уменьшенную рабочую область и не рисуют содержимое под климатической панелью.");
-        addEdgeSelector(reservedModeSettings);
-        addSlider(reservedModeSettings, "Размер занятой полосы",
-                preferences.climatePanelExtent.get(), 80, 600,
-                value -> preferences.climatePanelExtent.set(value), value -> value + " px");
-        addHint(reservedModeSettings, "Если прошивка не поддерживает системное резервирование, сервис безопасно вернёт полную область экрана.");
-        settings.addView(reservedModeSettings, new LinearLayout.LayoutParams(match(), wrap()));
-        addButton(settings, "Отключить постоянную панель и вернуть полный экран", v -> {
-            if (permanentPanelSwitch != null && permanentPanelSwitch.isChecked()) {
-                permanentPanelSwitch.setChecked(false);
-            } else {
-                preferences.climatePanelEnabled.set(false);
-                ClimatePanelService.stopAndRestore(this);
-            }
-        });
-        addHint(settings, "Перед удалением приложения сначала используйте эту кнопку: сохранённые системные отступы будут восстановлены точно.");
-        updateCompactPositionInfo();
-        updateModeSettings(preferences.climatePanelMode.get());
-        }
-
-        if (launcherOnly) {
-        addTitle(settings, "Блок внутри HOME");
-        MaterialSwitch visible = addSwitch(settings, "Показывать блок на HOME",
-                preferences.launcherClimateVisible.get(),
-                value -> preferences.launcherClimateVisible.set(value));
-        visible.setChecked(preferences.launcherClimateVisible.get());
-
-        addButton(settings, "Размер и положение на HOME…", v ->
-                startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
-        addHint(settings, "В редакторе HOME блок перемещается целиком. Маркер в правом нижнем углу меняет его ширину и высоту в пикселях.");
-        }
-
-        addTitle(settings, "Оформление");
+        SettingsEditorLayout.section(addTitle(settings, "Фон и плитки"), SettingsSection.APPEARANCE);
         addColor(settings, "Фон", () -> config.backgroundColor,
                 value -> config.backgroundColor = value);
         addSlider(settings, "Непрозрачность фона", config.backgroundAlpha, 0, 255,
@@ -317,8 +210,9 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                 value -> { config.useVehicleStateColors = value; persistAndPreview(); });
         addHint(settings, "При включённом цвете уровня подогревы и вентиляция меняют оттенок вместе с реальным уровнем.");
 
-        addTitle(settings, "Что показывать");
-        addHint(settings, "Зажмите ручку ≡ или саму плитку в предпросмотре и перетащите. Ширина, высота и размер содержимого настраиваются независимо. Неподдерживаемые функции скрываются автоматически.");
+        SettingsEditorLayout.section(addHint(settings,
+                "Чтобы переместить плитку, удерживайте её в предпросмотре или перетащите за ручку ≡."),
+                SettingsSection.CONTENT);
         elementHost = new LinearLayout(this);
         elementHost.setOrientation(LinearLayout.VERTICAL);
         settings.addView(elementHost, new LinearLayout.LayoutParams(match(), wrap()));
@@ -342,18 +236,8 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                         .setNegativeButton(android.R.string.cancel, null)
                         .show());
 
-        LinearLayout previewColumn = new LinearLayout(this);
-        previewColumn.setOrientation(LinearLayout.VERTICAL);
-        previewColumn.setPadding(dp(10), 0, 0, 0);
-        TextView previewTitle = new TextView(this);
-        previewTitle.setText("ЖИВОЙ ПРЕДПРОСМОТР");
-        previewTitle.setTextSize(14);
-        previewTitle.setTextColor(Color.rgb(105, 165, 255));
-        previewTitle.setTypeface(android.graphics.Typeface.DEFAULT,
-                android.graphics.Typeface.BOLD);
-        previewColumn.addView(previewTitle, new LinearLayout.LayoutParams(match(), dp(38)));
-
-        FrameLayout previewHost = new FrameLayout(this);
+        previewHost = new FrameLayout(this);
+        previewHost.setContentDescription("Предпросмотр климата");
         GradientDrawable hostBackground = new GradientDrawable();
         hostBackground.setColor(Color.rgb(8, 12, 18));
         hostBackground.setCornerRadius(dp(22));
@@ -365,24 +249,136 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
         // drag listener instead of rebuilding the complete preview three times during onCreate.
         preview.setEditorPreviewMode(true);
         previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
-        previewColumn.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
-        TextView saved = new TextView(this);
-        saved.setText("Предпросмотр · сохранение по «Применить»");
-        saved.setTextSize(13);
-        saved.setGravity(Gravity.CENTER);
-        saved.setAlpha(.72f);
-        previewColumn.addView(saved, new LinearLayout.LayoutParams(match(), dp(42)));
+        chooseElements = new MaterialButton(this);
+        chooseElements.setText("Выбрать элементы");
+        chooseElements.setOnClickListener(view -> SettingsEditorLayout.showField(elementHost));
+        previewHost.addView(chooseElements, new FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER));
+        updateEmptyPreview();
+        settings.addView(previewHost);
+        return settingsScroll;
+    }
 
-        root.addView(settingsScroll, new LinearLayout.LayoutParams(0, match(), .48f));
-        root.addView(previewColumn, new LinearLayout.LayoutParams(0, match(), .52f));
-        return root;
+    private void addOverlaySettings(LinearLayout settings) {
+        permanentPanelSwitch = addSwitch(settings, "Показывать климат поверх приложений",
+                preferences.climatePanelEnabled.get(), value -> {
+                    preferences.climatePanelEnabled.set(value);
+                    if (value && !Settings.canDrawOverlays(this)) {
+                        requestOverlayPermission();
+                    } else {
+                        applyClimatePanel();
+                    }
+                });
+        runtimeStatusInfo = new TextView(this);
+        runtimeStatusInfo.setTextSize(14);
+        runtimeStatusInfo.setAlpha(.82f);
+        settings.addView(runtimeStatusInfo, new LinearLayout.LayoutParams(match(), dp(34)));
+
+        TextView modeTitle = settingLabel("Режим отображения");
+        settings.addView(modeTitle, new LinearLayout.LayoutParams(match(), wrap()));
+        RadioGroup mode = new RadioGroup(this);
+        mode.setOrientation(RadioGroup.VERTICAL);
+        RadioButton compact = modeButton("Плавающая кнопка");
+        RadioButton reserved = modeButton("Закреплённая панель");
+        compact.setId(View.generateViewId());
+        reserved.setId(View.generateViewId());
+        mode.addView(compact, new RadioGroup.LayoutParams(match(), dp(44)));
+        mode.addView(reserved, new RadioGroup.LayoutParams(match(), dp(44)));
+        mode.check(preferences.climatePanelMode.get() == 1 ? reserved.getId() : compact.getId());
+        mode.setOnCheckedChangeListener((group, checkedId) -> {
+            int selected = checkedId == reserved.getId() ? 1 : 0;
+            preferences.climatePanelMode.set(selected);
+            updateModeSettings(selected);
+            applyClimatePanel();
+        });
+        settings.addView(mode, new LinearLayout.LayoutParams(match(), wrap()));
+
+        addSlider(settings, "Экран (Display ID)", preferences.climatePanelDisplayId.get(), 0, 7,
+                value -> preferences.climatePanelDisplayId.set(value),
+                value -> Integer.toString(value));
+        addHint(settings, "Обычно основной дисплей — 0. На некоторых магнитолах центральный экран может иметь другой ID.");
+
+        compactModeSettings = new LinearLayout(this);
+        compactModeSettings.setOrientation(LinearLayout.VERTICAL);
+        addTitle(compactModeSettings, "Плавающая кнопка");
+        addHint(compactModeSettings, "Кнопка остаётся поверх приложений. Нажмите её, чтобы открыть климатическую панель заданного размера.");
+        addSlider(compactModeSettings, "Ширина раскрытой панели",
+                preferences.climateOverlayWidth.get(), 320, 2560,
+                value -> preferences.climateOverlayWidth.set(value), value -> value + " px");
+        addSlider(compactModeSettings, "Высота раскрытой панели",
+                preferences.climateOverlayHeight.get(), 160, 1200,
+                value -> preferences.climateOverlayHeight.set(value), value -> value + " px");
+        addSlider(compactModeSettings, "Размер маленькой кнопки",
+                preferences.climateButtonSize.get(), 48, 180,
+                value -> preferences.climateButtonSize.set(value), value -> value + " px");
+        addSwitch(compactModeSettings, "Заблокировать перемещение кнопки",
+                preferences.climateButtonLocked.get(), value -> {
+                    preferences.climateButtonLocked.set(value);
+                    updateCompactPositionInfo();
+                    applyClimatePanel();
+                });
+        compactPositionInfo = new TextView(this);
+        compactPositionInfo.setTextSize(14);
+        compactPositionInfo.setAlpha(.8f);
+        compactModeSettings.addView(compactPositionInfo,
+                new LinearLayout.LayoutParams(match(), dp(38)));
+        addButton(compactModeSettings, "Вернуть кнопку в исходное положение", v -> {
+            preferences.climateButtonX.set(40);
+            preferences.climateButtonY.set(300);
+            updateCompactPositionInfo();
+            applyClimatePanel();
+        });
+        settings.addView(SettingsEditorLayout.section(compactModeSettings, SettingsSection.POSITION),
+                new LinearLayout.LayoutParams(match(), wrap()));
+
+        reservedModeSettings = new LinearLayout(this);
+        reservedModeSettings.setOrientation(LinearLayout.VERTICAL);
+        addTitle(reservedModeSettings, "Панель с резервированием места");
+        addHint(reservedModeSettings, "Другие приложения получают уменьшенную рабочую область и не рисуют содержимое под климатической панелью.");
+        addEdgeSelector(reservedModeSettings);
+        addSlider(reservedModeSettings, "Размер занятой полосы",
+                preferences.climatePanelExtent.get(), 80, 600,
+                value -> preferences.climatePanelExtent.set(value), value -> value + " px");
+        addHint(reservedModeSettings, "Если прошивка не поддерживает системное резервирование, сервис безопасно вернёт полную область экрана.");
+        settings.addView(reservedModeSettings, new LinearLayout.LayoutParams(match(), wrap()));
+        addButton(settings, "Отключить постоянную панель и вернуть полный экран", v -> {
+            if (permanentPanelSwitch != null && permanentPanelSwitch.isChecked()) {
+                permanentPanelSwitch.setChecked(false);
+            } else {
+                preferences.climatePanelEnabled.set(false);
+                ClimatePanelService.stopAndRestore(this);
+            }
+        });
+        addHint(settings, "Перед удалением Natro отключите панель, чтобы вернуть системные отступы.");
+        updateCompactPositionInfo();
+        updateModeSettings(preferences.climatePanelMode.get());
+    }
+
+    private void addLauncherSettings(LinearLayout settings) {
+        MaterialSwitch visible = addSwitch(settings, "Показывать блок на HOME",
+                preferences.launcherClimateVisible.get(),
+                value -> preferences.launcherClimateVisible.set(value));
+        visible.setChecked(preferences.launcherClimateVisible.get());
+
+        addButton(settings, "Размер и положение на HOME…", v ->
+                startActivity(new Intent(this, LauncherActivity.class)
+                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
+        addHint(settings, "В редакторе HOME блок перемещается целиком. Маркер в правом нижнем углу меняет его ширину и высоту в пикселях.");
+    }
+
+    private void updateEmptyPreview() {
+        boolean empty = !config.hasEnabledElements();
+        preview.setVisibility(empty ? View.GONE : View.VISIBLE);
+        chooseElements.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
     private void persistAndPreview() {
         if (editScheduler != null) editScheduler.cancel();
         config.normalize();
         store.save(config);
-        if (preview != null) preview.setConfig(config);
+        if (preview != null) {
+            preview.setConfig(config);
+            updateEmptyPreview();
+        }
         applyClimatePanel();
     }
 
@@ -787,7 +783,7 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                         }
                     });
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(62));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(6);
         parent.addView(button, lp);
     }
@@ -798,30 +794,32 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
         button.setText(label);
         button.setAllCaps(false);
         button.setOnClickListener(listener);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(52));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(7);
         parent.addView(button, lp);
     }
 
-    private void addTitle(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView addTitle(@NonNull LinearLayout parent, @NonNull String value) {
         TextView title = new TextView(this);
         title.setText(value);
         title.setTextSize(22);
-        title.setTextColor(Color.rgb(105, 165, 255));
+        title.setTextColor(SettingsStyle.accent(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(18);
         lp.bottomMargin = dp(5);
         parent.addView(title, lp);
+        return title;
     }
 
-    private void addHint(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView addHint(@NonNull LinearLayout parent, @NonNull String value) {
         TextView hint = new TextView(this);
         hint.setText(value);
         hint.setTextSize(14);
-        hint.setAlpha(.75f);
+        hint.setTextColor(SettingsStyle.muted(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.bottomMargin = dp(7);
         parent.addView(hint, lp);
+        return hint;
     }
 
     private static int match() { return ViewGroup.LayoutParams.MATCH_PARENT; }

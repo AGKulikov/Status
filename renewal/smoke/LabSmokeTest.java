@@ -118,7 +118,10 @@ public class LabSmokeTest {
     @Test public void offlineControlsAndLifecycle() {
         assertEquals(1760, content.getWidth());
         assertEquals(720, content.getHeight());
-        for (String s : new String[]{"Автопродление iPhone","АВТОЧТЕНИЕ","Сеть Wi-Fi","Обнаружение",
+        assertFalse(find(content,"Профили iPhone").isShown());
+        tap("Этапы проверки");
+        main.idleFor(150, TimeUnit.MILLISECONDS);
+        for (String s : new String[]{"Продление приложений iPhone","Проверка подключения","Сеть Wi-Fi","Обнаружение",
                 "Доверие и туннель","Профили iPhone","Продлить все","Подключите магнитолу","Проверяйте на стоянке"}) shown(s);
         tap("Проверить");
         tap("Создать пару");
@@ -370,6 +373,8 @@ public class LabSmokeTest {
         main.idleFor(3,TimeUnit.SECONDS);
         c.get().finish(r.tasks.get(0),0,"UTC sample");
         main.idleFor(100,TimeUnit.MILLISECONDS);
+        tap("Этапы проверки");
+        main.idleFor(150, TimeUnit.MILLISECONDS);
         shown("Профили iPhone");
         net(108,"192.168.1");
         main.idleFor(20,TimeUnit.SECONDS);
@@ -429,7 +434,7 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Автопродление iPhone","ТЕСТ","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Продление приложений iPhone","Проверка подключения","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
@@ -438,15 +443,15 @@ public class LabSmokeTest {
         AlertDialog d=dialog("Журнал текущего запуска");
         TextView transcript=find(d.getWindow().getDecorView(),"ТЕСТ • API 28");
         assertNotNull(transcript);
-        assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
+        assertEquals(0xffedf3fa,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();
-        assertEquals(0xff09121f,((android.graphics.drawable.GradientDrawable)scroll.getBackground())
+        assertEquals(0xff10151d,((android.graphics.drawable.GradientDrawable)scroll.getBackground())
                 .getColor().getDefaultColor());
         assertTrue("readable width "+scroll.getWidth(),scroll.getWidth()>880);
         assertTrue("readable height "+scroll.getHeight(),scroll.getHeight()>250);
         for (int id:new int[]{AlertDialog.BUTTON_NEUTRAL,AlertDialog.BUTTON_POSITIVE}) {
             TextView control=d.getButton(id);
-            assertEquals(0xff68e3cb,control.getCurrentTextColor());
+            assertEquals(id == AlertDialog.BUTTON_POSITIVE ? 0xff071e39 : 0xff84bcff, control.getCurrentTextColor());
             assertTrue(control.isShown() && control.getHeight()>=48);
         }
         d.dismiss();
@@ -492,7 +497,7 @@ public class LabSmokeTest {
         assertEquals(37,inv.result());
         shown("Natro Test");
         TextView badge=shown("ПРОФИЛИ ПРОЧИТАНЫ");
-        assertEquals(0xffffcf87,badge.getCurrentTextColor());
+        assertEquals(0xffffbe68,badge.getCurrentTextColor());
         shown("КОД 37");
         assertNotNull(find(content,MARK));
         assertNull(find(content,"ОТВЕТ IPHONE"));
@@ -515,6 +520,8 @@ public class LabSmokeTest {
         finish(r,empty);
         assertEquals(0,empty.result());
         shown("ОТВЕТ IPHONE");
+        tap("Этапы проверки");
+        main.idleFor(150, TimeUnit.MILLISECONDS);
         shown("Профили iPhone");
         shown("Устанавливать Natro Test не требуется");
         assertTrue(shown("Продлить все",true).isEnabled());
@@ -1254,8 +1261,8 @@ public class LabSmokeTest {
         AlertDialog result=dialog("Сверка метки Natro Test");
         TextView answer=find(result.getWindow().getDecorView(),inv.compare(MARK));
         assertNotNull(answer);
-        assertEquals(0xfff2f8ff,answer.getCurrentTextColor());
-        assertEquals(0xff102137,((android.graphics.drawable.ColorDrawable)answer.getBackground()).getColor());
+        assertEquals(0xffedf3fa,answer.getCurrentTextColor());
+        assertEquals(0xff19212d,((android.graphics.drawable.ColorDrawable)answer.getBackground()).getColor());
         network.clearAllNetworks();
         main.idleFor(2,TimeUnit.SECONDS);
         assertFalse(result.isShowing());
@@ -1332,7 +1339,7 @@ public class LabSmokeTest {
         testKeys.setup();
         new Vault(c.get()).save(new byte[]{7,8,9});
         Recorder r=inboxSetup(true,false);
-        tap("Авто");
+        tap("Настроить автопродление");
         AlertDialog d=dialog("Сверить метку Natro Test");
         input(d.getWindow().getDecorView()).setText(MARK);
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();

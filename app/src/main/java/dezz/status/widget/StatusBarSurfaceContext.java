@@ -24,6 +24,50 @@ public final class StatusBarSurfaceContext {
     public static final String NAVIGATOR_WINDOW = "@surface/navigator_window";
 
     private static volatile boolean launcherHomeForeground;
+    private static final DriverHomeWindow driverWindow = new DriverHomeWindow();
+    private static final class Main {
+        static final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        static final Runnable expire = () -> {
+            synchronized (driverWindow) {
+                if (driverWindow.expire(android.os.SystemClock.elapsedRealtime())) notifySurfaceChanged();
+            }
+        };
+    }
+
+    // A separate short-lived confirmation is needed for our type-2038 MapActivity. Never
+    // classify arbitrary overlay windows or reuse package hide-list decisions as proof.
+    public static boolean isNavigatorOverHomeForeground() {
+        return driverWindow.visible(android.os.SystemClock.elapsedRealtime());
+    }
+
+    static void setDriverHomeResumed(android.app.Activity activity, boolean resumed) {
+        driverWindow.home(activity, resumed, android.os.SystemClock.elapsedRealtime());
+    }
+
+    static void driverHomeDestroyed(android.app.Activity activity) {
+        if (driverWindow.destroy(activity)) notifySurfaceChanged();
+    }
+
+    static void onOtherApplication() {
+        if (driverWindow.leave()) notifySurfaceChanged();
+    }
+
+    /** Called on Binder workers only after the provider has verified Navigator's UID and signer. */
+    public static boolean reportNavigatorFocus(@Nullable String owner, int mode, boolean enabled) {
+        synchronized (driverWindow) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            boolean expired = driverWindow.expire(now);
+            boolean before = driverWindow.visible(now);
+            boolean allowed = driverWindow.report(owner, mode, enabled, now);
+            boolean after = driverWindow.visible(now);
+            if (expired || before != after) Main.handler.post(StatusBarSurfaceContext::notifySurfaceChanged);
+            if (allowed) {
+                Main.handler.removeCallbacks(Main.expire);
+                Main.handler.postDelayed(Main.expire, DriverHomeWindow.LEASE_MS);
+            }
+            return allowed;
+        }
+    }
     private static volatile boolean navigatorWindowForeground;
     /** True only between a successful startActivity handoff and real a11y/vendor confirmation. */
     private static volatile boolean navigatorWindowOptimistic;

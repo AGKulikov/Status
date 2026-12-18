@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item type="id" name="settings_editor_section" />
+    <item type="id" name="settings_editor_preview_available" />
     <item name="settings_back_button" type="id" />
-    <item name="settings_back_base_padding" type="id" />
+    <item name="settings_header" type="id" />
     <item name="launcher_global_element_id" type="id" />
     <item name="driver_panel_press_token" type="id" />
 </resources>

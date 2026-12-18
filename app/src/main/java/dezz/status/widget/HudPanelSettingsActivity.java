@@ -101,7 +101,9 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         boolean driverOnRight = preferences.driverPanelSide.get() == 1;
         root.setPadding(dp(12) + (driverOnRight ? 0 : driverInset), dp(10),
                 dp(12) + (driverOnRight ? driverInset : 0), dp(10));
-        root.addView(toolbar(), new LinearLayout.LayoutParams(
+        android.widget.HorizontalScrollView tools = new android.widget.HorizontalScrollView(this);
+        tools.addView(toolbar());
+        root.addView(tools, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         status = text("HUD не запущен", 13, 0xFFB7C2D2);
@@ -135,12 +137,11 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         root.addView(preview, previewParams);
 
         root.addView(selectionBar(), marginTop(8));
-        TextView hint = text("Коснитесь элемента, перетащите его по сетке; синий маркер "
-                + "в правом нижнем углу меняет размер. Изменения сразу видны на HUD.",
+        TextView hint = text("Перетащите элемент за центр, чтобы переместить его, или за синий угол, чтобы изменить размер.",
                 12, 0xFF8F9AA9);
         root.addView(hint, marginTop(6));
         setContentView(root);
-        SettingsBackNavigation.applySafeTopInset(this, root);
+        SettingsBackNavigation.install(this, root);
         enabled.setChecked(preferences.hudPanelEnabled.get());
     }
 
@@ -162,16 +163,6 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
     private View toolbar() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("←");
-        back.setOnClickListener(view -> finish());
-        row.addView(back, fixed(54));
-
-        TextView title = text("HUD-дисплей", 20, Color.WHITE);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        titleParams.leftMargin = dp(8);
-        row.addView(title, titleParams);
 
         enabled = switchView("HUD", preferences != null && preferences.hudPanelEnabled.get());
         enabled.setOnCheckedChangeListener((button, checked) -> {
@@ -193,18 +184,27 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Button backdrop = button("+ Подложка");
         backdrop.setOnClickListener(view -> addBackdrop());
         row.addView(backdrop);
-        Button navigator = button("Навигатор 30.3");
-        navigator.setOnClickListener(view -> editNavigatorIntegration());
-        row.addView(navigator);
+        Button hudMap = button("Карта HUD");
+        hudMap.setOnClickListener(view -> openHudMap());
+        row.addView(hudMap);
         Button options = button("Параметры");
         options.setOnClickListener(view -> editGlobalOptions());
         row.addView(options);
+        Button navigator = button("Карта на центральном экране");
+        navigator.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_settings_forward, 0);
+        navigator.setCompoundDrawablePadding(dp(10));
+        navigator.setOnClickListener(view -> editNavigatorIntegration());
+        LinearLayout.LayoutParams link = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        link.setMarginStart(dp(24));
+        row.addView(navigator, link);
         return row;
     }
 
     private View selectionBar() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setVisibility(View.GONE);
         selection = text("Элемент не выбран", 13, 0xFFD5DCE6);
         row.addView(selection, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -217,10 +217,10 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Button duplicate = button("Копия");
         duplicate.setOnClickListener(view -> duplicateSelected());
         row.addView(duplicate);
-        Button down = button("↓ слой");
+        Button down = button("Слой ниже");
         down.setOnClickListener(view -> changeLayer(-1));
         row.addView(down);
-        Button up = button("↑ слой");
+        Button up = button("Слой выше");
         up.setOnClickListener(view -> changeLayer(1));
         row.addView(up);
         Button delete = button("Удалить");
@@ -278,27 +278,42 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
             labels[index] = types.get(index).category + " · " + types.get(index).label;
         }
         new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Добавить на HUD")
-                .setItems(labels, (dialog, which) -> {
-                    HudElementType type = types.get(which);
-                    if (type == HudElementType.NAV_MAP && findMapElement() != null) {
-                        Toast.makeText(this,
-                                "На HUD может быть только одна независимая карта",
-                                Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    int ordinal = 1;
-                    HudElementConfig item;
-                    do {
-                        item = HudElementConfig.create(type, ordinal++,
-                                config.gridColumns, config.gridRows);
-                    } while (containsId(item.id));
-                    item.zIndex = nextLayer();
-                    config.elements.add(item);
-                    canvas.select(item.id);
-                    canvas.updateConfig(config);
-                    persist(false);
-                    editElement(item);
-                }).setNegativeButton("Отмена", null).show();
+                .setItems(labels, (dialog, which) -> addHudElement(types.get(which)))
+                .setNegativeButton("Отмена", null).show();
+    }
+
+    private void openHudMap() {
+        HudElementConfig item = findMapElement();
+        if (item != null) {
+            canvas.select(item.id);
+            editMapSurface(item);
+            return;
+        }
+        new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                .setTitle("Добавить карту HUD?")
+                .setPositiveButton("Добавить", (dialog, which) -> addHudElement(HudElementType.NAV_MAP))
+                .setNegativeButton("Отмена", null).show();
+    }
+
+    private void addHudElement(@NonNull HudElementType type) {
+        if (type == HudElementType.NAV_MAP && findMapElement() != null) {
+            Toast.makeText(this,
+                    "На HUD может быть только одна независимая карта",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int ordinal = 1;
+        HudElementConfig item;
+        do {
+            item = HudElementConfig.create(type, ordinal++,
+                    config.gridColumns, config.gridRows);
+        } while (containsId(item.id));
+        item.zIndex = nextLayer();
+        config.elements.add(item);
+        canvas.select(item.id);
+        canvas.updateConfig(config);
+        persist(false);
+        editElement(item);
     }
 
     private void addBackdrop() {
@@ -1097,163 +1112,10 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         }
     }
 
-    /** Main-map and floating-window profile; HUD map stays independent in its own element dialog. */
-    @dezz.status.widget.settings.SettingsSearchForm
+    /** A shortcut to the same main-screen profile used by the hub. Keep the HUD map separate. */
     private void editNavigatorIntegration() {
-        NavigationIntegrationConfig navigation = loadNavigationIntegrationConfig();
-        NavigationIntegrationConfig.MapProfile map = navigation.mainMap;
-        NavigationIntegrationConfig.FloatingWindowProfile window =
-                navigation.mainFloatingWindow;
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout form = column();
-        form.setPadding(dp(18), dp(8), dp(18), dp(24));
-        scroll.addView(form);
-
-        form.addView(text("Основной экран использует штатные маршрут, стрелку и ведение камеры "
-                + "Навигатора — это исключает вторую стрелку и прыжки. Здесь меняется только "
-                + "безопасное оформление. Полностью отдельные маршрут, курсор и камера "
-                + "настраиваются в элементе «Карта HUD».", 12, 0xFF95A0AF));
-        Switch mapEnabled = switchView("Изменять оформление основной карты", map.enabled);
-        form.addView(mapEnabled, marginTop(8));
-        SliderField focusX = slider(form, "Точка фокуса по горизонтали",
-                map.focusXPercent, 0, 100, 1, " %");
-        SliderField focusY = slider(form, "Точка фокуса по вертикали",
-                map.focusYPercent, 0, 100, 1, " %");
-        SliderField mapScale = slider(form, "Размер подписей и объектов карты",
-                map.mapScalePercent, 50, 300, 5, " %");
-        SliderField maximumFps = slider(form, "Плавность основной карты",
-                map.maximumFps, 5, 60, 1, " кадр/с");
-        Spinner dayNight = dayNightSpinner(map.automaticDayNight, map.nightMode);
-        form.addView(label("Оформление день / ночь"), marginTop(8));
-        form.addView(dayNight);
-        Switch showLabels = switchView("Подписи", map.showLabels);
-        Switch showPois = switchView("Полезные места", map.showPois);
-        Switch showBuildings = switchView("Здания", map.showBuildings);
-        Switch showParks = switchView("Парки", map.showParks);
-        Switch showWater = switchView("Вода", map.showWater);
-        Switch showModels = switchView("3D-модели", map.showModels);
-        for (Switch control : new Switch[]{showLabels,
-                showPois, showBuildings, showParks, showWater, showModels}) {
-            form.addView(control, marginTop(4));
-        }
-        form.addView(text("Маршрут, пробки и стрелка основной карты остаются штатными. Их "
-                + "отдельное оформление доступно только для карты HUD.",
-                12, 0xFF95A0AF), marginTop(12));
-
-        form.addView(section("Плавающее окно Навигатора"), marginTop(18));
-        Switch windowEnabled = switchView("Разрешить оконный режим", window.enabled);
-        Switch windowLocked = switchView("Зафиксировать окно и скрыть обе ручки",
-                window.movementLocked && window.resizeLocked);
-        Switch aspectLocked = switchView("Зафиксировать пропорции",
-                window.aspectRatioLocked);
-        Switch rememberGeometry = switchView("Запоминать позицию и размер",
-                window.rememberGeometry);
-        for (Switch control : new Switch[]{windowEnabled, windowLocked,
-                aspectLocked, rememberGeometry}) {
-            form.addView(control, marginTop(4));
-        }
-        SliderField left = slider(form, "Позиция слева",
-                window.leftPercent, 0, 100, 1, " %");
-        SliderField top = slider(form, "Позиция сверху",
-                window.topPercent, 0, 100, 1, " %");
-        SliderField width = slider(form, "Ширина окна",
-                window.widthPercent, 20, 100, 1, " %");
-        SliderField height = slider(form, "Высота окна",
-                window.heightPercent, 20, 100, 1, " %");
-        SliderField corner = slider(form, "Скругление окна",
-                window.cornerRadiusDp, 0, 160, 1, " dp");
-        SliderField opacity = slider(form, "Непрозрачность окна",
-                window.opacityPercent, 20, 100, 1, " %");
-        form.addView(text("Фон снаружи карты всегда прозрачный — элементы главного экрана и "
-                + "системные панели остаются видимыми вокруг окна.",
-                12, 0xFF95A0AF), marginTop(8));
-        SliderField borderWidth = slider(form, "Толщина рамки",
-                window.borderWidthDp, 0, 24, 1, " dp");
-        ColorField borderColor = colorField(form, "Цвет рамки", window.borderColor);
-        SliderField shadowRadius = slider(form, "Радиус тени",
-                window.shadowRadiusDp, 0, 96, 1, " dp");
-        ColorField shadowColor = colorField(form, "Цвет тени", window.shadowColor);
-
-        form.addView(section("Кнопки окна"), marginTop(16));
-        Switch modeButtonVisible = switchView("Кнопка окно / полный экран",
-                window.modeButtonVisible);
-        Switch dragHandleVisible = switchView("Ручка перемещения",
-                window.dragHandleVisible);
-        Switch resizeHandleVisible = switchView("Ручка размера",
-                window.resizeHandleVisible);
-        Switch closeButtonVisible = switchView("Кнопка закрытия",
-                window.closeButtonVisible);
-        for (Switch control : new Switch[]{modeButtonVisible, dragHandleVisible,
-                resizeHandleVisible, closeButtonVisible}) {
-            form.addView(control, marginTop(4));
-        }
-        form.addView(text("Кнопка режима находится слева под штатными кнопками дорожного "
-                + "события и голосового помощника. Она появляется по касанию карты и "
-                + "скрывается вместе с ними в оконном и полноэкранном режимах. Размер, фон "
-                + "и прозрачность наследуются от штатного блока Навигатора.",
-                12, 0xFFB8C0CC), marginTop(8));
-
-        AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
-                .setTitle("Основная карта и окно Навигатора")
-                .setView(scroll)
-                .setPositiveButton("Применить", null)
-                .setNegativeButton("Отмена", null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(view -> {
-                    try {
-                        map.enabled = mapEnabled.isChecked();
-                        map.focusXPercent = focusX.intValue();
-                        map.focusYPercent = focusY.intValue();
-                        map.mapScalePercent = mapScale.intValue();
-                        map.maximumFps = maximumFps.intValue();
-                        applyDayNight(dayNight, map);
-                        map.showLabels = showLabels.isChecked();
-                        map.showPois = showPois.isChecked();
-                        map.showBuildings = showBuildings.isChecked();
-                        map.showParks = showParks.isChecked();
-                        map.showWater = showWater.isChecked();
-                        map.showModels = showModels.isChecked();
-                        window.enabled = windowEnabled.isChecked();
-                        window.movementLocked = windowLocked.isChecked();
-                        window.resizeLocked = windowLocked.isChecked();
-                        window.aspectRatioLocked = aspectLocked.isChecked();
-                        window.rememberGeometry = rememberGeometry.isChecked();
-                        window.leftPercent = left.intValue();
-                        window.topPercent = top.intValue();
-                        window.widthPercent = width.intValue();
-                        window.heightPercent = height.intValue();
-                        window.cornerRadiusDp = corner.intValue();
-                        window.opacityPercent = opacity.intValue();
-                        window.borderWidthDp = borderWidth.intValue();
-                        window.borderColor = borderColor.value;
-                        window.shadowRadiusDp = shadowRadius.intValue();
-                        window.shadowColor = shadowColor.value;
-                        window.modeButtonVisible = modeButtonVisible.isChecked();
-                        window.dragHandleVisible = dragHandleVisible.isChecked();
-                        window.resizeHandleVisible = resizeHandleVisible.isChecked();
-                        window.closeButtonVisible = closeButtonVisible.isChecked();
-
-                        navigation.normalize();
-                        String encodedNavigation = navigation.toJson().toString();
-                        if (!preferences.navigationIntegrationConfigJson.commit(
-                                encodedNavigation)
-                                || !encodedNavigation.equals(
-                                preferences.navigationIntegrationConfigJson.get())) {
-                            throw new IllegalStateException(
-                                    "не удалось проверить сохранённые настройки Навигатора");
-                        }
-                        NavigationHudEndpointService.requestConfigurationRefresh(this);
-                        dezz.status.widget.settings.SettingsDialogBuilder.commitAndDismiss(dialog);
-                        Toast.makeText(this, "Настройки Навигатора сохранены",
-                                Toast.LENGTH_SHORT).show();
-                    } catch (Exception error) {
-                        Toast.makeText(this, "Проверьте параметры: " + error.getMessage(),
-                                Toast.LENGTH_LONG).show();
-                    }
-                }));
-        showSafeDialog(dialog);
+        startActivity(new Intent(this, NavigatorWindowSettingsActivity.class)
+                .putExtra(NavigatorWindowSettingsActivity.EXTRA_MAP, true));
     }
 
     @NonNull
@@ -2138,6 +2000,9 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Button stockHud = button("Штатные режимы и разделы HUD");
         stockHud.setOnClickListener(view -> editStockHudControls());
         form.addView(stockHud, marginTop(10));
+        Button patch = button("Системный патч HUD/LCA");
+        patch.setOnClickListener(view -> startActivity(new Intent(this, HudLcaPatchActivity.class)));
+        form.addView(patch, marginTop(8));
         form.addView(snow);
         form.addView(driveModeNotice);
         form.addView(text("Название нового режима на белой плашке сверху HUD на 3 секунды.",
@@ -2214,7 +2079,7 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         scroll.addView(form);
 
         form.addView(section("ProfileTransfer · CB33278"));
-        form.addView(text("Команды отправляются только по «Применить» внизу основного редактора. До этого «Отмена» отбрасывает выбор.",20,0xFFB8C0CC));
+        form.addView(text("Команды отправятся после нажатия «Сохранить» в основном редакторе. До этого выбор можно отменить.",20,0xFFB8C0CC));
         form.addView(text(
                 "Четыре штатных режима, найденные в ECARX: 0 Guide, 1 Drive, 2 AR, "
                         + "3 Simple. Команда меняет только выбранный режим и не передаёт "
@@ -2432,7 +2297,7 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         if (runtime != null) runtime.updateConfig(config);
         if (canvas != null) canvas.updateConfig(config);
         HudPresentationService.notifyConfigChanged(this);
-        if (toast) Toast.makeText(this, "Предпросмотр обновлён · сохранение по «Применить»", Toast.LENGTH_SHORT).show();
+        if (toast) Toast.makeText(this, "Предпросмотр обновлён", Toast.LENGTH_SHORT).show();
     }
 
     @Override protected void flushSettingsDraft() { persist(false); }
@@ -2452,6 +2317,7 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
 
     private void updateSelection(@Nullable HudElementConfig item) {
         if (selection == null) return;
+        ((View) selection.getParent()).setVisibility(item == null ? View.GONE : View.VISIBLE);
         selection.setText(item == null ? "Элемент не выбран"
                 : item.title + " · " + item.type.label + " · "
                 + item.x + ":" + item.y + " · " + item.width + "×" + item.height
@@ -2529,9 +2395,6 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Switch view = new Switch(this);
         view.setText(label);
         view.setTextColor(Color.WHITE);
-        view.setShowText(true);
-        view.setTextOn("Вкл");
-        view.setTextOff("Выкл");
         view.setChecked(checked);
         view.setPadding(dp(6), dp(5), dp(6), dp(5));
         return view;

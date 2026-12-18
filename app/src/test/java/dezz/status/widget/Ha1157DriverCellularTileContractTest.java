@@ -46,7 +46,7 @@ public final class Ha1157DriverCellularTileContractTest {
         assertTrue(runtime.contains(
                 "DriverInformationTileLayoutPolicy.naturalWidth(context, shortcut, 1f)"));
         assertTrue(settings.contains(
-                "DriverInformationTileLayoutPolicy.naturalWidth(this, value, .62f)"));
+                "DriverInformationTileLayoutPolicy.naturalWidth(this, value, PREVIEW_SCALE)"));
         assertTrue(settings.contains("new InformationShortcutView("));
     }
 

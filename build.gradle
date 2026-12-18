@@ -41,6 +41,7 @@ int getVersionCode() {
     if (version == '3.9.8') { return 208021431 }
     if (version == '3.9.9') { return 208021432 }
     if (version == '4.0.0') { return 208021433 }
+    if (version == '4.0.1') { return 208021434 }
     if (version == '3.9.3') { return 208021426 }
     if (version == '3.9.2') { return 208021425 }
     if (version == '3.9.1') { return 208021424 }

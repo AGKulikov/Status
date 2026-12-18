@@ -27,10 +27,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import dezz.status.widget.car.CarIntegration;
@@ -43,6 +41,9 @@ import dezz.status.widget.launcher.information.InformationPanelView;
 import dezz.status.widget.launcher.information.InformationSourcePicker;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.settings.VectorIconPickerDialog;
 
 /** Visual editor for the read-only HOME “Information” grid. */
@@ -52,8 +53,12 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
     private InformationPanelConfig config;
     private CarIntegration carIntegration;
     private InformationPanelView preview;
-    @Override public View settingsPreview(){return preview;}
+    private FrameLayout previewHost;
     private LinearLayout itemHost;
+    private LinearLayout grid;
+    private LinearLayout appearance;
+
+    @Override public View settingsPreview() { return previewHost; }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -62,10 +67,10 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         store = new InformationPanelConfigStore(preferences);
         config = store.load();
         carIntegration = CarIntegrations.get(this);
-        setTitle("Блок «Информация»");
+        setTitle(isPassengerLauncherProfile() ? "Статусы устройств пассажира" : "Статусы устройств");
         View screen = buildScreen();
         setContentView(screen);
-        SettingsBackNavigation.install(this, screen);
+        SettingsBackNavigation.install(this, screen, getTitle().toString(), this::finish);
         refreshItems();
         applyPreview();
     }
@@ -79,124 +84,109 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
     @Override
     protected void onStop() {
         if (preview != null) preview.stop();
-        persist();
         super.onStop();
     }
 
-    @Override protected void flushSettingsDraft() { if (config != null) persist(); }
-
     @NonNull
     private View buildScreen() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(14));
-
-        ScrollView controlsScroll = new ScrollView(this);
+        ScrollView screen = new ScrollView(this);
         LinearLayout controls = column();
-        controls.setPadding(0, 0, dp(16), dp(24));
-        controlsScroll.addView(controls, new ScrollView.LayoutParams(match(), wrap()));
-        TextView title = text("Блок «Информация»", 25, true);
-        controls.addView(title);
-        TextView hint = text("Объединяет внутренние датчики автомобиля/магнитолы и статусы "
-                + "Home Assistant, MQTT, Sprut.hub и выбранного iPhone. "
-                + "Нажатие ничего не выполняет.", 14, false);
-        hint.setAlpha(.7f);
-        controls.addView(hint, lp(match(), wrap(), 0, 0, 0, dp(12)));
+        controls.setPadding(dp(16), dp(8), dp(16), dp(12));
+        screen.addView(controls, new ScrollView.LayoutParams(match(), wrap()));
 
         MaterialSwitch visible = new MaterialSwitch(this);
-        visible.setText("Показывать блок на HOME");
-        visible.setTextSize(16);
+        visible.setText("Показывать блок на главном экране");
         visible.setChecked(preferences.launcherInformationVisible.get());
         visible.setOnCheckedChangeListener((button, checked) ->
                 preferences.launcherInformationVisible.set(checked));
-        controls.addView(visible, new LinearLayout.LayoutParams(match(), dp(54)));
+        controls.addView(SettingsEditorLayout.section(visible, SettingsSection.MAIN, "Статусы"),
+                new LinearLayout.LayoutParams(match(), wrap()));
 
-        addSeek(controls, "Столбцы", 1, 8, config.columns, value -> {
+        MaterialButton add = button("Добавить статус");
+        SettingsStyle.button(add, true);
+        add.setOnClickListener(v -> new InformationSourcePicker(this, carIntegration,
+                this::addSource).show());
+        controls.addView(add, new LinearLayout.LayoutParams(match(), wrap()));
+        TextView sources = text("Источники — строка состояния, автомобиль и магнитола, Home Assistant, MQTT, Sprut.hub и телефон.", 16, false);
+        sources.setTextColor(SettingsStyle.muted(this));
+        controls.addView(sources, new LinearLayout.LayoutParams(match(), wrap()));
+        itemHost = column();
+        controls.addView(itemHost, new LinearLayout.LayoutParams(match(), wrap()));
+
+        grid = column();
+        controls.addView(SettingsEditorLayout.section(grid, SettingsSection.CONTENT, "Сетка"),
+                new LinearLayout.LayoutParams(match(), wrap()));
+        appearance = column();
+        controls.addView(SettingsEditorLayout.section(appearance, SettingsSection.APPEARANCE),
+                new LinearLayout.LayoutParams(match(), wrap()));
+        bindControls();
+
+        MaterialButton reset = button("Сбросить блок");
+        reset.setTextColor(getColor(R.color.settings_destructive));
+        reset.setOnClickListener(v -> confirmReset());
+        controls.addView(SettingsEditorLayout.section(reset, SettingsSection.APPEARANCE),
+                new LinearLayout.LayoutParams(wrap(), wrap()));
+
+        previewHost = new FrameLayout(this);
+        previewHost.setContentDescription("Предпросмотр информационного блока");
+        previewHost.setBackground(SettingsStyle.rounded(this, Color.rgb(8, 13, 21), 16));
+        previewHost.setPadding(dp(10), dp(10), dp(10), dp(10));
+        preview = new InformationPanelView(this, carIntegration, store);
+        previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
+        controls.addView(previewHost);
+        return screen;
+    }
+
+    private void bindControls() {
+        grid.removeAllViews();
+        appearance.removeAllViews();
+        addSeek(grid, "Столбцы", 1, 8, config.columns, value -> {
             config.columns = value;
             changed(true);
         });
-        addSeek(controls, "Строки", 1, 12, config.rows, value -> {
+        addSeek(grid, "Строки", 1, 12, config.rows, value -> {
             config.rows = value;
             changed(true);
         });
-        addSeek(controls, "Отступ внутри, px", 0, 80, config.contentPaddingPx, value -> {
+        addSeek(grid, "Отступ внутри, px", 0, 80, config.contentPaddingPx, value -> {
             config.contentPaddingPx = value;
             changed(false);
         });
-        addSeek(controls, "Промежуток, px", 0, 48, config.gapPx, value -> {
+        addSeek(grid, "Промежуток, px", 0, 48, config.gapPx, value -> {
             config.gapPx = value;
-            changed(false);
-        });
-        addSeek(controls, "Скругление, px", 0, 120, config.cornerRadiusPx, value -> {
-            config.cornerRadiusPx = value;
-            changed(false);
-        });
-        addSeek(controls, "Прозрачность фона", 0, 255, config.backgroundAlpha, value -> {
-            config.backgroundAlpha = value;
             changed(false);
         });
 
         MaterialButton background = button("");
         AppleColorPickerDialog.decorateButton(background, "Цвет фона", config.backgroundColor);
         background.setOnClickListener(v -> editBackgroundColor(background));
-        controls.addView(background, new LinearLayout.LayoutParams(match(), dp(62)));
-        MaterialButton add = button("+  Добавить статус из каталога");
-        add.setOnClickListener(v -> new InformationSourcePicker(this, carIntegration,
-                this::addSource).show());
-        controls.addView(add, lp(match(), dp(56), 0, dp(10), 0, 0));
-        MaterialButton reset = button("Сбросить блок");
-        reset.setOnClickListener(v -> confirmReset());
-        controls.addView(reset, lp(match(), dp(50), 0, dp(8), 0, 0));
-
-        ScrollView itemsScroll = new ScrollView(this);
-        itemHost = column();
-        itemHost.setPadding(dp(8), 0, dp(14), dp(24));
-        itemsScroll.addView(itemHost, new ScrollView.LayoutParams(match(), wrap()));
-
-        LinearLayout previewColumn = column();
-        previewColumn.setPadding(dp(12), 0, 0, 0);
-        TextView previewTitle = text("ЖИВОЙ ПРЕДПРОСМОТР", 14, true);
-        previewTitle.setTextColor(Color.rgb(105, 165, 255));
-        previewColumn.addView(previewTitle, new LinearLayout.LayoutParams(match(), dp(38)));
-        FrameLayout previewHost = new FrameLayout(this);
-        previewHost.setBackgroundColor(Color.rgb(8, 13, 21));
-        previewHost.setPadding(dp(10), dp(10), dp(10), dp(10));
-        preview = new InformationPanelView(this, carIntegration, store);
-        previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
-        previewColumn.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
-        TextView saved = text("Предпросмотр · сохранение по «Применить» · устаревший кэш не показывается",
-                12, false);
-        saved.setGravity(Gravity.CENTER);
-        saved.setAlpha(.68f);
-        previewColumn.addView(saved, new LinearLayout.LayoutParams(match(), dp(42)));
-
-        root.addView(controlsScroll, new LinearLayout.LayoutParams(0, match(), .28f));
-        root.addView(itemsScroll, new LinearLayout.LayoutParams(0, match(), .37f));
-        root.addView(previewColumn, new LinearLayout.LayoutParams(0, match(), .35f));
-        return root;
+        appearance.addView(background, new LinearLayout.LayoutParams(match(), wrap()));
+        addSeek(appearance, "Прозрачность фона", 0, 255, config.backgroundAlpha, value -> {
+            config.backgroundAlpha = value;
+            changed(false);
+        });
+        addSeek(appearance, "Скругление, px", 0, 120, config.cornerRadiusPx, value -> {
+            config.cornerRadiusPx = value;
+            changed(false);
+        });
     }
 
     private void addSource(@NonNull InformationPanelConfig.Item source) {
-        config.add(source);
-        persist();
-        refreshItems();
-        applyPreview();
-        InformationPanelConfig.Item added = config.find(source.id);
+        // Pick an available cell without changing the draft until the dialog is accepted.
+        InformationPanelConfig candidate = config.copy();
+        candidate.add(source);
+        InformationPanelConfig.Item added = candidate.find(source.id);
         if (added != null) editItem(added);
     }
 
     private void refreshItems() {
         if (itemHost == null) return;
         itemHost.removeAllViews();
-        TextView heading = text("СТАТУСЫ В СЕТКЕ", 14, true);
-        heading.setTextColor(Color.rgb(105, 165, 255));
-        itemHost.addView(heading, new LinearLayout.LayoutParams(match(), dp(38)));
         List<InformationPanelConfig.Item> items = config.mutableItems();
         if (items.isEmpty()) {
-            TextView empty = text("Пока ничего нет. Выберите источник в полном каталоге слева.",
-                    16, false);
-            empty.setAlpha(.72f);
-            empty.setPadding(dp(8), dp(18), dp(8), 0);
+            TextView empty = text("Пока нет статусов.", 16, false);
+            empty.setTextColor(SettingsStyle.muted(this));
+            empty.setPadding(dp(8), dp(8), dp(8), dp(8));
             itemHost.addView(empty);
             return;
         }
@@ -205,13 +195,10 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
 
     @NonNull
     private View buildItemCard(@NonNull InformationPanelConfig.Item item) {
-        MaterialCardView card = new MaterialCardView(this);
-        card.setRadius(dp(18));
-        card.setCardElevation(dp(2));
-        card.setClickable(true);
-        card.setOnClickListener(v -> editItem(item));
-
         LinearLayout row = new LinearLayout(this);
+        row.setBackground(SettingsStyle.row(this, false));
+        row.setFocusable(true);
+        row.setOnClickListener(v -> editItem(item));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12), dp(9), dp(8), dp(9));
         ImageView icon = new ImageView(this);
@@ -223,45 +210,45 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         labels.setPadding(dp(12), 0, dp(8), 0);
         TextView name = text(item.displayLabel(), 17, true);
         TextView source = text(sourceSummary(item), 12, false);
-        source.setAlpha(.68f);
+        source.setTextColor(SettingsStyle.muted(this));
         source.setMaxLines(3);
         labels.addView(name);
         labels.addView(source);
         row.addView(labels, new LinearLayout.LayoutParams(0, wrap(), 1f));
 
-        MaterialButton edit = compactButton("✎");
+        MaterialButton edit = SettingsStyle.iconButton(this, R.drawable.ic_fluent_edit, "Изменить " + item.displayLabel());
         edit.setOnClickListener(v -> editItem(item));
-        MaterialButton delete = compactButton("×");
+        MaterialButton delete = SettingsStyle.iconButton(this, R.drawable.ic_fluent_delete, "Удалить " + item.displayLabel());
         delete.setOnClickListener(v -> confirmDelete(item));
         row.addView(edit);
         row.addView(delete);
-        card.addView(row);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
-        lp.bottomMargin = dp(9);
-        card.setLayoutParams(lp);
-        return card;
+        row.setLayoutParams(lp(match(), wrap(), 0, 0, 0, dp(6)));
+        return row;
     }
 
-    @dezz.status.widget.settings.SettingsSearchForm(choices="config.items()")
+    @dezz.status.widget.settings.SettingsSearchForm(choices="config.mutableItems()", label="displayLabel()")
     private void editItem(@NonNull InformationPanelConfig.Item item) {
         ScrollView scroll = new ScrollView(this);
         LinearLayout form = column();
         form.setPadding(dp(22), dp(4), dp(22), dp(12));
         scroll.addView(form, new ScrollView.LayoutParams(match(), wrap()));
 
-        EditText label = field(form, "Своя подпись (пусто = из каталога)",
-                item.labelOverride, false);
-        EditText unit = field(form, "Своя единица измерения (пусто = из источника)",
-                item.unitOverride, false);
+        LinearLayout names = column();
+        EditText label = field(names, "Своя подпись", item.labelOverride);
+        EditText unit = field(names, "Единица измерения", item.unitOverride);
+        names.addView(text("Оставьте поля пустыми, чтобы использовать данные источника.", 14, false));
+        form.addView(SettingsEditorLayout.section(names, SettingsSection.MAIN));
         String[] valueColor = {item.valueColor};
         String[] labelColor = {item.labelColor};
         String[] iconColor = {item.iconColor};
-        addColorField(form, "Цвет значения", valueColor);
-        addColorField(form, "Цвет подписи", labelColor);
-        addColorField(form, "Цвет иконки", iconColor);
+        LinearLayout colors = column();
+        form.addView(SettingsEditorLayout.section(colors, SettingsSection.APPEARANCE));
+        addColorField(colors, "Цвет значения", valueColor);
+        addColorField(colors, "Цвет подписи", labelColor);
+        addColorField(colors, "Цвет иконки", iconColor);
 
         TextView iconLabel = text("Иконка", 13, false);
-        form.addView(iconLabel);
+        form.addView(SettingsEditorLayout.section(iconLabel, SettingsSection.APPEARANCE));
         VectorIconPickerDialog.Option automaticIcon = VectorIconPickerDialog.option("auto",
                 "Автоматически по типу", R.drawable.ic_section_content);
         List<VectorIconPickerDialog.Option> iconOptions =
@@ -283,7 +270,7 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         form.addView(icon, new LinearLayout.LayoutParams(match(), dp(52)));
 
         TextView visibilityLabel = text("Видимость", 13, false);
-        form.addView(visibilityLabel);
+        form.addView(SettingsEditorLayout.section(visibilityLabel, SettingsSection.CONTENT));
         Spinner visibility = new Spinner(this);
         String[] visibilityLabels = {
                 "Всегда — неизвестное значение показывать как «—»",
@@ -297,25 +284,24 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         form.addView(visibility, new LinearLayout.LayoutParams(match(), dp(52)));
 
         LinearLayout coordinates = new LinearLayout(this);
-        coordinates.setOrientation(LinearLayout.HORIZONTAL);
         EditText column = numericField(coordinates, "Столбец", item.column + 1);
         EditText row = numericField(coordinates, "Строка", item.row + 1);
-        EditText columnSpan = numericField(coordinates, "Ширина", item.columnSpan);
-        EditText rowSpan = numericField(coordinates, "Высота", item.rowSpan);
-        form.addView(coordinates, new LinearLayout.LayoutParams(match(), dp(70)));
+        form.addView(SettingsEditorLayout.section(coordinates, SettingsSection.POSITION),
+                new LinearLayout.LayoutParams(match(), wrap()));
+        LinearLayout spans = new LinearLayout(this);
+        EditText columnSpan = numericField(spans, "Ширина", item.columnSpan);
+        EditText rowSpan = numericField(spans, "Высота", item.rowSpan);
+        form.addView(spans, new LinearLayout.LayoutParams(match(), wrap()));
 
-        TextView scaleValue = text("Масштаб: " + item.scalePercent + "%", 14, false);
-        form.addView(scaleValue);
+        form.addView(text("Масштаб", 14, false));
         SeekBar scale = new dezz.status.widget.settings.SettingsSeekBar(this, InformationPanelConfig.MIN_SCALE, 1, "%");
         scale.setMax(InformationPanelConfig.MAX_SCALE - InformationPanelConfig.MIN_SCALE);
         scale.setProgress(item.scalePercent - InformationPanelConfig.MIN_SCALE);
-        scale.setOnSeekBarChangeListener(new SimpleSeekListener(progress ->
-                scaleValue.setText("Масштаб: "
-                        + (InformationPanelConfig.MIN_SCALE + progress) + "%")));
         form.addView(scale, new LinearLayout.LayoutParams(match(), dp(48)));
 
         TextView typography = text("Размер текста", 14, true);
-        form.addView(typography, lp(match(), wrap(), 0, dp(8), 0, 0));
+        form.addView(SettingsEditorLayout.section(typography, SettingsSection.APPEARANCE),
+                lp(match(), wrap(), 0, dp(8), 0, 0));
         SeekBar labelTextSize = dialogSeek(form, "Подпись", 8, 72,
                 item.labelTextSizeSp, " sp");
         SeekBar valueTextSize = dialogSeek(form, "Значение", 8, 96,
@@ -328,13 +314,14 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         toggles.addView(enabled);
         toggles.addView(showIcon);
         toggles.addView(showLabel);
-        form.addView(toggles);
+        form.addView(SettingsEditorLayout.section(toggles, SettingsSection.CONTENT));
 
         LinearLayout actions = new LinearLayout(this);
         actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         actions.setPadding(dp(8), dp(8), dp(8), dp(8));
         MaterialButton cancel = button("Отмена");
         MaterialButton save = button("Сохранить");
+        SettingsStyle.button(save, true);
         LinearLayout.LayoutParams cancelParams =
                 new LinearLayout.LayoutParams(wrap(), dp(52));
         cancelParams.leftMargin = dp(8);
@@ -346,20 +333,25 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
 
         LinearLayout dialogBody = column();
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        int formHeight = Math.max(dp(180), Math.min(dp(620), screenHeight - dp(240)));
+        // The dialog's height limit includes the fixed action row. Only the form shrinks.
+        int formHeight = Math.max(dp(120), Math.min(dp(620), screenHeight - dp(240) - dp(68)));
         scroll.setFillViewport(true);
-        dialogBody.addView(scroll, new LinearLayout.LayoutParams(match(), formHeight));
+        dialogBody.addView(scroll, new LinearLayout.LayoutParams(match(), formHeight, 1f));
         dialogBody.addView(actions, new LinearLayout.LayoutParams(match(), dp(68)));
 
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
                 .setTitle(item.sourceLabel)
-                .setMessage("Источник доступен только для чтения: нажатие на статус не отправляет "
-                        + "команду.")
                 .setView(dialogBody)
                 .create();
         cancel.setOnClickListener(v -> dialog.dismiss());
         save.setOnClickListener(v -> {
             try {
+                // Validate the whole form before mutating the live draft. Cancel after a
+                // numeric error must leave the original status intact.
+                int x = positive(column, "Столбец") - 1;
+                int y = positive(row, "Строка") - 1;
+                int width = positive(columnSpan, "Ширина");
+                int height = positive(rowSpan, "Высота");
                 item.labelOverride = label.getText().toString().trim();
                 item.unitOverride = unit.getText().toString().trim();
                 item.valueColor = valueColor[0];
@@ -368,10 +360,10 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
                 item.iconKey = selectedIconKey[0];
                 item.visibility = InformationPanelConfig.Visibility.values()[
                         visibility.getSelectedItemPosition()];
-                item.column = positive(column, "Столбец") - 1;
-                item.row = positive(row, "Строка") - 1;
-                item.columnSpan = positive(columnSpan, "Ширина");
-                item.rowSpan = positive(rowSpan, "Высота");
+                item.column = x;
+                item.row = y;
+                item.columnSpan = width;
+                item.rowSpan = height;
                 item.scalePercent = InformationPanelConfig.MIN_SCALE
                         + scale.getProgress();
                 item.labelTextSizeSp = 8 + labelTextSize.getProgress();
@@ -379,7 +371,12 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
                 item.enabled = enabled.isChecked();
                 item.showIcon = showIcon.isChecked();
                 item.showLabel = showLabel.isChecked();
+                if (config.find(item.id) == null) {
+                    config.rows = Math.min(12, Math.max(config.rows, item.row + item.rowSpan));
+                    config.mutableItems().add(item);
+                }
                 changed(true);
+                bindControls();
                 dezz.status.widget.settings.SettingsDialogBuilder.commitAndDismiss(dialog);
             } catch (IllegalArgumentException error) {
                 Toast.makeText(this, error.getMessage(), Toast.LENGTH_SHORT).show();
@@ -400,7 +397,9 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
     }
 
     private void applyPreview() {
-        if (preview != null) preview.setConfig(config);
+        if (preview == null) return;
+        preview.setConfig(config);
+        SettingsEditorLayout.setPreviewAvailable(previewHost, config.hasEnabledItems());
     }
 
     private void editBackgroundColor(@NonNull MaterialButton button) {
@@ -475,6 +474,7 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
                 .setPositiveButton("Сбросить", (dialog, which) -> {
                     store.reset();
                     config = store.load();
+                    bindControls();
                     refreshItems();
                     applyPreview();
                 })
@@ -485,60 +485,39 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
     private void addSeek(@NonNull LinearLayout parent, @NonNull String label,
                          int minimum, int maximum, int initial,
                          @NonNull IntConsumer changed) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(label, 14, false);
-        TextView value = text(String.valueOf(initial), 14, false);
-        value.setGravity(Gravity.END);
-        value.setMinWidth(dp(52));
-        SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, "");
-        seek.setMax(maximum - minimum);
-        seek.setProgress(Math.max(0, Math.min(maximum - minimum, initial - minimum)));
+        SeekBar seek = dialogSeek(parent, label, minimum, maximum, initial, "");
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                int selected = minimum + progress;
-                value.setText(String.valueOf(selected));
-                if (fromUser) changed.accept(selected);
+                if (fromUser) changed.accept(minimum + progress);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-        row.addView(title, new LinearLayout.LayoutParams(0, wrap(), .38f));
-        row.addView(seek, new LinearLayout.LayoutParams(0, wrap(), .62f));
-        row.addView(value);
-        parent.addView(row, new LinearLayout.LayoutParams(match(), dp(54)));
     }
 
     @NonNull
     private SeekBar dialogSeek(@NonNull LinearLayout parent, @NonNull String label,
                                int minimum, int maximum, int initial,
                                @NonNull String suffix) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(label, 14, false);
-        TextView value = text(initial + suffix, 14, false);
-        value.setGravity(Gravity.END);
-        value.setMinWidth(dp(72));
+        LinearLayout block = column();
+        block.addView(text(label, 16, false), new LinearLayout.LayoutParams(match(), wrap()));
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
+        seek.setContentDescription(label);
         seek.setMax(maximum - minimum);
         seek.setProgress(Math.max(0, Math.min(maximum - minimum, initial - minimum)));
-        seek.setOnSeekBarChangeListener(new SimpleSeekListener(progress ->
-                value.setText((minimum + progress) + suffix)));
-        row.addView(title, new LinearLayout.LayoutParams(0, wrap(), .30f));
-        row.addView(seek, new LinearLayout.LayoutParams(0, wrap(), .70f));
-        row.addView(value);
-        parent.addView(row, new LinearLayout.LayoutParams(match(), dp(54)));
+        block.addView(seek, new LinearLayout.LayoutParams(match(), wrap()));
+        parent.addView(block, lp(match(), wrap(), 0, dp(6), 0, dp(4)));
         return seek;
     }
 
     @NonNull
     private EditText field(@NonNull LinearLayout parent, @NonNull String hint,
-                           @NonNull String value, boolean numeric) {
+                           @NonNull String value) {
+        parent.addView(text(hint, 16, false));
         EditText field = new EditText(this);
-        field.setHint(hint);
+        field.setContentDescription(hint);
         field.setText(value);
         field.setSingleLine(true);
-        if (numeric) field.setInputType(InputType.TYPE_CLASS_NUMBER);
         parent.addView(field, new LinearLayout.LayoutParams(match(), dp(58)));
         return field;
     }
@@ -551,7 +530,13 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         field.setSelectAllOnFocus(true);
         field.setGravity(Gravity.CENTER);
         field.setInputType(InputType.TYPE_CLASS_NUMBER);
-        parent.addView(field, new LinearLayout.LayoutParams(0, match(), 1f));
+        LinearLayout cell = column();
+        TextView caption = text(hint, 16, false);
+        caption.setGravity(Gravity.CENTER);
+        field.setContentDescription(hint);
+        cell.addView(caption, new LinearLayout.LayoutParams(match(), wrap()));
+        cell.addView(field, new LinearLayout.LayoutParams(match(), wrap()));
+        parent.addView(cell, new LinearLayout.LayoutParams(0, wrap(), 1f));
         return field;
     }
 
@@ -579,16 +564,6 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         MaterialButton value = new MaterialButton(this);
         value.setText(label);
         value.setAllCaps(false);
-        return value;
-    }
-
-    @NonNull
-    private MaterialButton compactButton(@NonNull String label) {
-        MaterialButton value = button(label);
-        value.setMinWidth(0);
-        value.setMinimumWidth(0);
-        value.setPadding(dp(12), 0, dp(12), 0);
-        value.setLayoutParams(new LinearLayout.LayoutParams(dp(50), dp(48)));
         return value;
     }
 
@@ -641,14 +616,4 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
     private static int wrap() { return ViewGroup.LayoutParams.WRAP_CONTENT; }
 
     private interface IntConsumer { void accept(int value); }
-
-    private static final class SimpleSeekListener implements SeekBar.OnSeekBarChangeListener {
-        private final IntConsumer listener;
-        SimpleSeekListener(@NonNull IntConsumer listener) { this.listener = listener; }
-        @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-            listener.accept(progress);
-        }
-        @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-        @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-    }
 }

@@ -28,6 +28,7 @@ public final class SettingsPreviewView extends View {
             if(owner!=null&&owner.windowOwnerDestroyed())return;
             androidx.appcompat.app.AlertDialog dialog=SettingsWindowOwner.attach(context,new androidx.appcompat.app.AlertDialog.Builder(context)
                     .setTitle("Предпросмотр").setView(large).setPositiveButton("Закрыть",null).create());
+            SettingsDialogBuilder.style(dialog);
             dialog.show();dialog.getWindow().setLayout(Math.max(320,getResources().getDisplayMetrics().widthPixels-80),-2);
             SettingsAppearance.apply(context,dialog.getWindow().getDecorView());
         });

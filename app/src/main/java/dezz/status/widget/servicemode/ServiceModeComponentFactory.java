@@ -24,14 +24,13 @@ import dezz.status.widget.SettingsHubActivity;
  */
 public final class ServiceModeComponentFactory extends CoreComponentFactory {
     static boolean recoveryActivity(String name) {
-        return MainActivity.class.getName().equals(name) || AboutActivity.class.getName().equals(name)
+        return MainActivity.class.getName().equals(name)
                 || SettingsHubActivity.class.getName().equals(name);
     }
 
     @Override public Activity instantiateActivity(ClassLoader loader, String name, Intent intent)
             throws InstantiationException, IllegalAccessException, ClassNotFoundException {
-        if (ServiceModeRuntime.isHidden() && !MainActivity.class.getName().equals(name)
-                && !AboutActivity.class.getName().equals(name)) {
+        if (ServiceModeRuntime.isHidden() && !MainActivity.class.getName().equals(name)) {
             return new ClosedActivity(SettingsHubActivity.class.getName().equals(name));
         }
         return super.instantiateActivity(loader, name, intent);

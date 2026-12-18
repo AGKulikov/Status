@@ -315,7 +315,8 @@ public final class MediaPanelInteractionContractTest {
         assertTrue(settings.contains("LauncherActivity.EXTRA_EDIT_MODE"));
         assertTrue(settings.contains("LauncherActivity.EXTRA_EDIT_MEDIA_CONTENT"));
         assertTrue(settings.contains("Расположение элементов внутри блока на HOME"));
-        assertTrue(settings.contains("ЖИВОЙ РЕДАКТОР · ТАЩИТЕ ЭЛЕМЕНТЫ"));
+        assertTrue(settings.contains("Перетаскивайте элементы в предпросмотре"));
+        assertTrue(settings.contains("settings.addView(previewHost)"));
         assertTrue(settings.contains("preview.setInPlaceEditMode(true"));
         assertTrue(launcher.contains("private void setMediaContentEditMode(boolean enabled)"));
         assertTrue(launcher.contains("mediaPanel.setInPlaceEditMode(enabled)"));

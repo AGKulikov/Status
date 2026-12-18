@@ -30,13 +30,34 @@ public final class Ha1144RegressionContractTest {
         String store = source("launcher/LauncherShortcutStore.java");
         String runtime = source("driver/DriverPanelOverlayController.java");
 
-        assertTrue(settings.contains("spacingSlider(form, \"Слева\", 96"));
+        String form = settings.replaceAll("\\s+", " ");
+        String[] sides = {"слева", "сверху", "справа", "снизу"};
+        String[] fields = {"LeftPx", "TopPx", "RightPx", "BottomPx"};
+        for (int i = 0; i < sides.length; i++) {
+            String field = "shortcut.informationPadding" + fields[i];
+            assertTrue(field, form.contains("spacingSlider(form, \"Отступ " + sides[i]
+                    + "\", 96, " + field + ", value -> { " + field + " = value; "
+                    + "persistInformationAppearance(shortcut);"));
+            assertGroupInset(form, "Внутренний отступ " + sides[i], "informationGroupPadding" + fields[i]);
+            assertGroupInset(form, "Внешний отступ " + sides[i], "informationGroupMargin" + fields[i]);
+        }
         assertTrue(settings.contains("spacingSlider(form, label, 120, current"));
-        assertTrue(settings.contains("seek.setProgress(0)"));
+        int start = form.indexOf("private void spacingSlider(");
+        int end = form.indexOf("private void title(", start);
+        assertTrue(start >= 0 && end > start);
+        String slider = form.substring(start, end);
+        assertTrue(slider.contains("SettingsSeekBar(this, 0, 1, \" px\")"));
+        assertTrue(slider.contains("zero.setOnClickListener(view -> seek.setProgress(0))"));
+        assertTrue(slider.contains("setter.set(progress)"));
         assertFalse(settings.contains("int rowHeight = dp(42)"));
         assertTrue(store.contains("return Math.max(0, Math.min(96, value))"));
         assertTrue(store.contains("return Math.max(0, Math.min(120, value))"));
         assertTrue(runtime.contains("row.setPadding(groupPaddingLeft, groupPaddingTop"));
+    }
+
+    private static void assertGroupInset(String form, String label, String field) {
+        assertTrue(field, form.contains("groupSlider(form, shortcut, \"" + label
+                + "\", shortcut." + field + ", (value, selected) -> value." + field + " = selected)"));
     }
 
     private static String source(String relative) throws Exception {

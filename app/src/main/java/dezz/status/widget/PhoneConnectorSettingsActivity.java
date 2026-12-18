@@ -92,6 +92,7 @@ import dezz.status.widget.sprut.SprutProtocolAdapter;
  * because vendor Android 9 Bluetooth stacks frequently throw while starting up.</p>
  */
 public final class PhoneConnectorSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
+    static final String EXTRA_CHOOSE_APPS = "dezz.status.widget.extra.CHOOSE_IPHONE_APPS";
     private static final String PHONE_MIRROR_CHANNEL_ID = "phone_mirror";
     private static final int REQUEST_ICON_STORAGE = 11135;
     /** Deliberate diagnostics-only escape hatch; normal settings expose production Route A. */
@@ -210,7 +211,15 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         refreshDeviceSummary();
         refreshSprutSummary();
         refreshDiagnostics();
-        ensureIconStoragePermission();
+        if (getIntent().getBooleanExtra(EXTRA_CHOOSE_APPS, false)) {
+            selectedNotificationAppsValue.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                dezz.status.widget.settings.SettingsEditorLayout.showField(selectedNotificationAppsValue);
+                if (savedInstanceState == null) chooseNotificationApps();
+            });
+        } else {
+            ensureIconStoragePermission();
+        }
     }
 
     @Override
@@ -253,13 +262,6 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         page.setPadding(dp(24), dp(22), dp(24), dp(56));
         scroll.addView(page, matchWrap());
 
-        page.addView(text(getString(R.string.phone_connector_title), 30, Typeface.BOLD),
-                matchWrap());
-        page.addView(secondary(getString(R.string.phone_connector_subtitle), 15),
-                topMargin(5));
-
-        page.addView(sectionTitle(getString(R.string.phone_section_connection), dezz.status.widget.settings.SettingsSection.MAIN),
-                topMargin(24));
         LinearLayout connectionRows = column();
         connectorEnabled = new MaterialSwitch(this);
         connectorEnabled.setChecked(preferences.phoneConnectorEnabled.get());
@@ -289,14 +291,11 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         deviceRow.addView(disclosure, wrapWrap());
         connectionRows.addView(separator(), separatorParams());
         connectionRows.addView(deviceRow, matchWrap());
-        page.addView(card(connectionRows), topMargin(7));
+        page.addView(dezz.status.widget.settings.SettingsEditorLayout.section(card(connectionRows),
+                dezz.status.widget.settings.SettingsSection.MAIN), topMargin(4));
 
-        LinearLayout bluetoothActions = row();
-        bluetoothActions.addView(actionButton(
-                getString(R.string.phone_choose_device), this::chooseBondedDevice), weighted());
-        bluetoothActions.addView(actionButton(
-                getString(R.string.phone_open_bluetooth), this::openBluetoothSettings), weighted());
-        page.addView(bluetoothActions, topMargin(10));
+        page.addView(actionButton(getString(R.string.phone_open_bluetooth),
+                this::openBluetoothSettings), topMargin(10));
 
         leEnrollmentStatus = secondary(leEnrollmentSummary(), 13);
         leEnrollmentStatus.setPadding(dp(16), dp(12), dp(16), dp(12));
@@ -319,7 +318,6 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                 startActivity(new Intent(this, LiveActivityApnsSettingsActivity.class))),
                 topMargin(9));
 
-        page.addView(sectionTitle(getString(R.string.phone_section_data), dezz.status.widget.settings.SettingsSection.CONTENT), topMargin(24));
         LinearLayout dataRows = column();
         notificationsEnabled = new MaterialSwitch(this);
         notificationsEnabled.setChecked(preferences.phoneNotificationsEnabled.get());
@@ -344,7 +342,8 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         selectedNotificationAppsValue = addDisclosureRow(dataRows,
                 R.string.phone_filter_apps_title, this::chooseNotificationApps,
                 true);
-        page.addView(card(dataRows), topMargin(7));
+        page.addView(dezz.status.widget.settings.SettingsEditorLayout.section(card(dataRows),
+                dezz.status.widget.settings.SettingsSection.CONTENT, "Что получать"), topMargin(4));
         refreshFilterSummaries();
 
         messagesEnabled.setOnCheckedChangeListener((button, checked) ->
@@ -352,8 +351,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         notificationsEnabled.setOnCheckedChangeListener((button, checked) ->
                 refreshDiagnostics());
 
-        page.addView(sectionTitle(getString(R.string.phone_section_status_bar), dezz.status.widget.settings.SettingsSection.CONTENT),
-                topMargin(24));
+        page.addView(text("Строка состояния", 17, Typeface.BOLD), topMargin(20));
         LinearLayout statusBarRows = column();
         LinearLayout statusItemsRow = clickableRow(this::chooseStatusItems);
         LinearLayout statusItemsLabels = column();
@@ -371,7 +369,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                 secondary(getString(R.string.phone_status_items_hint), 13);
         statusItemsHint.setPadding(dp(8), 0, dp(8), 0);
         page.addView(statusItemsHint, topMargin(8));
-        page.addView(actionButton("Показ уведомлений — в разделе «Автоматизации»",
+        page.addView(actionButton("Показ уведомлений",
                 () -> startActivity(new Intent(this,
                         PhoneNotificationAutomationSettingsActivity.class))), topMargin(10));
         refreshStatusBarSummaries();
@@ -701,24 +699,45 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
 
     private void chooseNotificationApps() {
         List<AppFilterChoice> apps = availableAppFilters();
-        String[] labels = new String[apps.size()];
-        boolean[] checked = new boolean[apps.size()];
         Set<String> working = new LinkedHashSet<>(selectedNotificationApps);
-        for (int index = 0; index < apps.size(); index++) {
-            AppFilterChoice app = apps.get(index);
-            labels[index] = app.label;
-            checked[index] = working.contains(app.key);
-        }
-        new dezz.status.widget.settings.SettingsDialogBuilder(this)
+        android.widget.ListView list = new android.widget.ListView(this);
+        list.setAdapter(new android.widget.BaseAdapter() {
+            @Override public int getCount() { return apps.size(); }
+            @Override public AppFilterChoice getItem(int position) { return apps.get(position); }
+            @Override public long getItemId(int position) { return position; }
+            @Override public View getView(int position, View recycled, ViewGroup parent) {
+                AppFilterChoice app = getItem(position);
+                LinearLayout item = (LinearLayout) recycled;
+                if (item == null) {
+                    item = row();
+                    item.setGravity(Gravity.CENTER_VERTICAL);
+                    item.setPadding(dp(12), dp(4), dp(12), dp(4));
+                    android.widget.CheckBox box = new android.widget.CheckBox(PhoneConnectorSettingsActivity.this);
+                    box.setMinHeight(dp(56));
+                    item.addView(box, weighted());
+                    MaterialButton icon = new MaterialButton(PhoneConnectorSettingsActivity.this);
+                    icon.setText("Значок");
+                    item.addView(icon, wrapWrap());
+                }
+                android.widget.CheckBox include = (android.widget.CheckBox) item.getChildAt(0);
+                include.setOnCheckedChangeListener(null);
+                include.setText(app.label);
+                include.setChecked(working.contains(app.key));
+                include.setOnCheckedChangeListener((view, checked) -> {
+                    if (checked) working.add(app.key);
+                    else working.remove(app.key);
+                });
+                MaterialButton icon = (MaterialButton) item.getChildAt(1);
+                icon.setOnClickListener(view -> startActivity(
+                        new Intent(PhoneConnectorSettingsActivity.this, PhoneAppIconsActivity.class)
+                                .putExtra(PhoneAppIconsActivity.EXTRA_APP_ID, app.identifier)));
+                icon.setContentDescription("Значок приложения " + app.label);
+                return item;
+            }
+        });
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.phone_filter_apps_choose)
-                .setMultiChoiceItems(labels, checked, (dialog, which, selected) -> {
-                    String key = apps.get(which).key;
-                    if (selected) {
-                        working.add(key);
-                    } else {
-                        working.remove(key);
-                    }
-                })
+                .setView(list)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     selectedNotificationApps.clear();
                     selectedNotificationApps.addAll(PhoneNotificationFilter.parseAppKeys(
@@ -739,7 +758,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
             String key = PhoneAppCatalog.filterKey(app.identifier);
             if (!key.isEmpty()) {
                 result.put(key, new AppFilterChoice(
-                        key, app.name + " · " + app.identifier));
+                        key, app.name + " · " + app.identifier, app.identifier));
             }
         }
         WidgetService service = WidgetService.getInstance();
@@ -823,7 +842,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         }
         destination.put(key, new AppFilterChoice(key,
                 name + (key.equals(PhoneNotificationFilter.normalizeAppKey(identifier))
-                        ? " · " + identifier : "")));
+                        ? " · " + identifier : ""), identifier));
     }
 
     @Nullable
@@ -1058,7 +1077,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     private void refreshDeviceSummary() {
         if (selectedDeviceValue == null) return;
         if (selectedDeviceAddress.isEmpty()) {
-            selectedDeviceValue.setText(R.string.phone_no_device);
+            selectedDeviceValue.setText(R.string.phone_choose_device);
             return;
         }
         BondedPhone selected = selectedBondedPhone();
@@ -2489,9 +2508,16 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         @NonNull final String key;
         @NonNull final String label;
 
+        @NonNull final String identifier;
+
         AppFilterChoice(@NonNull String key, @NonNull String label) {
+            this(key, label, key);
+        }
+
+        AppFilterChoice(@NonNull String key, @NonNull String label, @NonNull String identifier) {
             this.key = key;
             this.label = label;
+            this.identifier = identifier;
         }
     }
 

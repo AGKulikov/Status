@@ -29,7 +29,7 @@ public final class MediaPanelSettingsLifecycleContractTest {
         assertTrue("Store must be reloaded on repeat resume", reload > resume);
         assertTrue("Controls must be rebuilt from the reloaded config", rebuild > reload);
         assertTrue("Rebuilt content must reinstall visible back navigation",
-                source.contains("SettingsBackNavigation.install(this, content);"));
+                source.contains("SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);"));
         assertTrue("Opening the real HOME editor must remain available",
                 source.contains("EXTRA_EDIT_MEDIA_CONTENT"));
     }
@@ -50,7 +50,8 @@ public final class MediaPanelSettingsLifecycleContractTest {
         assertTrue(source.contains("preview.setInPlaceEditMode(true"));
         assertTrue(source.contains("config = updated.copy();"));
         assertTrue(source.contains("store.save(config);"));
-        assertTrue(source.contains("ЖИВОЙ РЕДАКТОР"));
+        assertTrue(source.contains("Перетаскивайте элементы в предпросмотре"));
+        assertTrue(source.contains("settingsPreview(){return previewHost;}"));
     }
 
     private static String source(String relative) throws IOException {
