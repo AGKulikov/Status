@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "16edcb3a3ca1cfbd583c6c7c65dd1fa4f06e14603aea74463fd4b3606d23c69a",
+  "ledger_sha256": "69e1cab80202bd19cdfbb20284aeb32c00b9e3e66d4e5e0621cc3c2443d7a244",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6486,9 +6486,19 @@
     {
       "key": "S458",
       "start": 9479,
-      "end": 9487,
+      "end": 9488,
       "level": 2,
       "title": "18.12.2026 · Перспектива объектов карты HUD",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S459",
+      "start": 9489,
+      "end": 9493,
+      "level": 2,
+      "title": "18.12.2026 · Публикация готовой пары 4.0.1",
       "parents": [
         "S000"
       ]

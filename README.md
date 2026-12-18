@@ -1,8 +1,8 @@
 # Natro
 
-## Natro 4.0.1 · подписанная пара для проверки на магнитоле
+## [Natro и Навигатор 4.0.1](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.1) · стабильный выпуск
 
-[Исходная ветка сборки 4.0.1](https://github.com/AGKulikov/Status/tree/release/natro-4.0.1) объединяет новое [меню](docs/settings/SETTINGS_RU.md) с копиями через Helper и сервисным режимом из 4.0.0. В разделе «Центральный экран → Рабочий стол водителя» появился переключатель «Скрывать строку состояния только на главном экране». По умолчанию выключен. Для работы поверх рабочего стола требуется обновить также оконный Навигатор. Helper 76 без изменений. [Проверки и ограничения](docs/releases/4.0.1/README_RU.md). Канал обновлений не изменён. [Проверка пары](https://github.com/AGKulikov/Status/tree/work/natro-401-pair-review) содержит результаты [сборки 50357967528](https://github.com/AGKulikov/Status/actions/runs/50357967528) и [сравнение углов карты HUD](docs/diagnostics/hud-tilt-2026-12-18/README_RU.md).
+[Исходная ветка сборки 4.0.1](https://github.com/AGKulikov/Status/tree/release/natro-4.0.1) объединяет новое [меню](docs/settings/SETTINGS_RU.md) с копиями через Helper и сервисным режимом из 4.0.0. В разделе «Центральный экран → Рабочий стол водителя» появился переключатель «Скрывать строку состояния только на главном экране». По умолчанию выключен. Для работы поверх рабочего стола требуется обновить также оконный Навигатор. Helper 76 без изменений. [Проверки и ограничения](docs/releases/4.0.1/README_RU.md). [Проверка стабильного канала](docs/releases/4.0.1/CHANNEL_RU.md) · [ветка сопровождения](https://github.com/AGKulikov/Status/tree/work/natro-401-publication). [Проверка пары](https://github.com/AGKulikov/Status/tree/work/natro-401-pair-review) содержит результаты [сборки 50357967528](https://github.com/AGKulikov/Status/actions/runs/50357967528) и [сравнение углов карты HUD](docs/diagnostics/hud-tilt-2026-12-18/README_RU.md).
 
 ## Настройки Natro · просмотр без установки
 
@@ -23,7 +23,7 @@ python3 tools/settings_preview/export.py /tmp/Natro-Settings.html
 - [Helper 76](ios/KX11-iPhone-ANCS-Helper-v76-personal/INSTALL_RU.txt) устанавливается отдельно с расширениями NatroFiles и Live Activity. После подключения по коду можно открыть память и USB через «Файлы», затем отдельно включить зашифрованные копии настроек. Для них нужны свой пароль, связь с магнитолой и возможность запуска Helper в iOS.
 - При выборе самого Natro в сервисном режиме приостанавливаются обычные экраны, службы и обмен. PIN и запасной способ возврата сохраняются. Архив не меняет действующий журнал скрытия и выданные на месте права доступа.
 
-[Состав обновления](docs/releases/4.0.0/README_RU.md) · [Подключение iPhone](docs/ADB_AND_IPHONE_TRANSFER_RU.md). До отдельной публикации в стабильном канале остаётся 3.9.9.
+[Состав обновления](docs/releases/4.0.0/README_RU.md) · [Подключение iPhone](docs/ADB_AND_IPHONE_TRANSFER_RU.md). Версию 4.0.0 распространяли для проверки. В стабильном канале за 3.9.9 следует 4.0.1.
 
 ## Автопродление iPhone
 
@@ -37,7 +37,7 @@ python3 tools/settings_preview/export.py /tmp/Natro-Settings.html
 
 [Рабочая ветка исправлений](https://github.com/AGKulikov/Status/tree/work/natro-4.0.0-stability) и [результаты стенда](docs/tasks/2026-12-18-stability-400.md). Изменены запуск приборки, BLE, передача манёвра, компоновка HUD и автозапуск Музыки. Добавлена диагностика полосы. В Helper 75 сохранены исправления Helper 74. Проверки пакетов и поездки оцениваются отдельно.
 
-## Стабильная версия 3.9.9
+## Предыдущая стабильная версия 3.9.9
 
 [Natro и Навигатор 3.9.9](https://github.com/AGKulikov/Status/releases/tag/natro-v3.9.9) опубликованы в стабильном канале 18 декабря 2026 года в 16:35:31 МСК. [Проверки и ограничения](docs/releases/3.9.9/README_RU.md). Исходники сборки закреплены в `release/natro-3.9.9`. Отчёты и дальнейшая разработка доступны в `work/hud-layout-75`. На стоянке установите оба приложения поверх 3.9.8. Музыка 8 и Helper 73 остаются прежними.
 

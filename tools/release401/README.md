@@ -1,4 +1,4 @@
-# Natro 4.0.1 paired candidate
+# Natro 4.0.1 paired release
 
 The [build template](template/.github/workflows/build-natro-4.0.1.yml) only builds and tests.
 It has no publication step. Helper 76 and Music 8 remain unchanged.
@@ -24,3 +24,9 @@ It has no publication step. Helper 76 and Music 8 remain unchanged.
    still requires a matching signature. The new evidence also checks both HOME
    policy implementations, the two IPC keys and ten settings categories in DEX.
    These checks leave physical acceptance on the KX11 open.
+
+## Stable publication
+
+[Publisher run 50371741518](https://github.com/AGKulikov/Status/actions/runs/50371741518) used commit `75ef235b2b40cbeab88d8e71605bd99aef474d9f` on `ci/natro-4.0.1`. The [publisher](template/.github/workflows/publish-natro-4.0.1.yml) runs only on changes to the publication input on that branch. It verifies the approved signed files against the build archives, checks the 3.9.9 upgrade path and reads every draft asset back before publishing. On an interrupted upload, the publisher reuses the verified files in the same draft. The final check downloads both APKs anonymously through the updater endpoints.
+
+[Release evidence](../../docs/releases/4.0.1/CHANNEL_RU.md) covers the publisher archives, endpoint checks and source tree comparison. Physical KX11 acceptance remains open.
