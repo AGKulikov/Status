@@ -8,7 +8,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Metadata only until the user selects a single file. Called off the UI thread. */
+/** Metadata only. The manual picker and the opt-in inbox reader run off the UI thread. */
 final class ProfileInbox {
     private ProfileInbox() {}
     private static final String[] FOLDERS = {
@@ -59,6 +59,11 @@ final class ProfileInbox {
                     !Objects.equals(key, attrs.fileKey())) throw new IOException();
         }
 
+        boolean sameFile(Item other) {
+            return file.equals(other.file) && size == other.size && modified == other.modified
+                    && Objects.equals(key, other.key);
+        }
+
         // Metadata is only a stale-selection check. Trial still caps the actual
         // stream and verifies the signed payload and the phone independently.
         InputStream open() throws IOException {
@@ -89,11 +94,21 @@ final class ProfileInbox {
     }
 
     static Result scan(File storageRoot) {
+        return scan(storageRoot, false);
+    }
+
+    // The automatic path must never fall back to a download folder or pick
+    // from the remaining entries after a partial scan.
+    static Result scanIncoming(File storageRoot) {
+        return scan(storageRoot, true);
+    }
+
+    private static Result scan(File storageRoot, boolean incomingOnly) {
         List<Item> items = new ArrayList<>();
         boolean readable = false, limited = false;
         if (storageRoot == null) return new Result(items, false, false);
         Path root = storageRoot.toPath().toAbsolutePath().normalize();
-        for (int i = 0; i < FOLDERS.length; i++) {
+        for (int i = 0; i < (incomingOnly ? 1 : FOLDERS.length); i++) {
             Path folder = root.resolve(FOLDERS[i]);
             try {
                 if (!directory(root, folder)) continue;
@@ -104,14 +119,19 @@ final class ProfileInbox {
                         String name = file.getFileName().toString();
                         if (i == 0) name = PREFIX.matcher(name).replaceFirst("");
                         if (name.trim().startsWith(".") || name.length() <= SUFFIX.length() ||
-                                !name.toLowerCase(Locale.ROOT).endsWith(SUFFIX) ||
-                                UNSAFE.matcher(name).find()) continue;
+                                !name.toLowerCase(Locale.ROOT).endsWith(SUFFIX)) continue;
+                        if (UNSAFE.matcher(name).find()) {
+                            if (incomingOnly) limited = true;
+                            continue;
+                        }
                         try {
                             BasicFileAttributes attrs = attributes(file);
                             if (attrs.isRegularFile() && attrs.size() >= 2 && attrs.size() <= Trial.MAX)
                                 items.add(new Item(root, file, name, LABELS[i], attrs));
+                            else if (incomingOnly) limited = true;
                         } catch (IOException | SecurityException ignored) {
-                            // One inaccessible or disappearing entry must not hide the others.
+                            // The manual chooser can still show other entries.
+                            if (incomingOnly) limited = true;
                         }
                     }
                 }

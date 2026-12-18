@@ -1,15 +1,24 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ru.natro.renewallab" android:versionCode="8" android:versionName="0.3.4">
+    package="ru.natro.renewallab" android:versionCode="9" android:versionName="0.4.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Optional local picker, only on the Android 9 head unit. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <application android:label="Natro Renewal Lab" android:icon="@drawable/renewal"
         android:allowBackup="false" android:debuggable="false" android:extractNativeLibs="true"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <service android:name=".AutoService" android:exported="false"/>
+        <receiver android:name=".AutoService$Boot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <activity android:name=".Lab" android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="landscape" android:excludeFromRecents="true">
             <intent-filter>

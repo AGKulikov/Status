@@ -11,6 +11,17 @@ import java.util.List;
  * A second connection requires fresh evidence and explicit user consent.
  */
 final class Trial {
+    interface Guard {
+        boolean reserve(Inventory current, String anchor, Profiles.Entry next) throws Exception;
+    }
+    private Guard guard;
+    synchronized void guard(Guard guard) {
+        if(this.guard!=null || guard==null || sent) throw new IllegalStateException();
+        this.guard=guard;
+    }
+
+    synchronized boolean guarded() { return guard!=null; }
+
     static long tick() { return System.nanoTime()/1000000L; }
     static final int MAX=1024*1024;
     private enum State { DRAFT, REVIEW, ARMED, HANDED_OFF, SENDING, ACK, FOUND, CLOSED }
@@ -105,6 +116,10 @@ final class Trial {
                 state=State.REVIEW; deadline=tick+120000;
                 return null;
             }
+            // The write-ahead record is committed only AFTER the final fresh
+            // lookup, CMS and compatibility checks, BEFORE bytes cross JNI.
+            if(guard!=null && !guard.reserve(inv,anchor,next))
+                return reject("Условия изменились или запись уже ожидалась. Повтор запрещён.");
             byte[] pass=file.clone();
             erase();
             state=State.HANDED_OFF;

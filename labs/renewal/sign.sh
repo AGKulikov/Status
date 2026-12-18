@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${BUILD_TOOLS:?build-tools}" "${NATRO_STORE:?private key path}" "${NATRO_PASS_FILE:?password file}"
-apk=build/Natro-Renewal-Lab-0.3.4-signed.apk
+apk=build/Natro-Renewal-Lab-0.4.0-signed.apk
 "$BUILD_TOOLS/apksigner" sign --ks "$NATRO_STORE" --ks-key-alias status-widget-ha \
   --ks-pass "file:$NATRO_PASS_FILE" \
   --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \

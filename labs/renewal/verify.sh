@@ -17,7 +17,7 @@ grep -Fxq 'Signer #1 certificate SHA-256 digest: 6e9855aedc008bbdd8a7fbf3f490be0
 apksigner verify --min-sdk-version 28 --max-sdk-version 28 "$apk"
 aapt dump badging "$apk" > "$tmp/info"
 grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|native-code:|launchable-activity:|uses-permission:)' "$tmp/info"
-grep -Fq "package: name='ru.natro.renewallab' versionCode='8' versionName='0.3.4'" "$tmp/info"
+grep -Fq "package: name='ru.natro.renewallab' versionCode='9' versionName='0.4.0'" "$tmp/info"
 grep -Fxq "application-label:'Natro Renewal Lab'" "$tmp/info"
 grep -Fq "launchable-activity: name='ru.natro.renewallab.Lab'" "$tmp/info"
 grep -Fxq "sdkVersion:'28'" "$tmp/info"
@@ -34,7 +34,7 @@ with zipfile.ZipFile(sys.argv[1]) as f:
     (base/'lib.so').write_bytes(f.read('lib/arm64-v8a/librenewal.so'))
     (base/'classes.dex').write_bytes(f.read('classes.dex'))
 perms=set(re.findall(r"uses-permission: name='android\.permission\.([^']+)'",(base/'info').read_text()))
-assert perms=={'INTERNET','ACCESS_NETWORK_STATE','ACCESS_WIFI_STATE','CHANGE_WIFI_MULTICAST_STATE','READ_EXTERNAL_STORAGE'}
+assert perms=={'INTERNET','ACCESS_NETWORK_STATE','ACCESS_WIFI_STATE','CHANGE_WIFI_MULTICAST_STATE','READ_EXTERNAL_STORAGE','FOREGROUND_SERVICE','RECEIVE_BOOT_COMPLETED'}
 PY
 llvm-readelf -h "$tmp/lib.so" | grep 'Machine:.*AArch64'
 llvm-readelf --dyn-syms -W "$tmp/lib.so" | grep 'Java_ru_natro_renewallab_Bridge_run$'
@@ -42,6 +42,9 @@ dexdump -f "$tmp/classes.dex" > "$tmp/dex"
 grep -Fq 'Lru/natro/renewallab/Lab;' "$tmp/dex"
 grep -Fq 'Lru/natro/renewallab/ProfileInbox;' "$tmp/dex"
 grep -Fq 'Lru/natro/renewallab/Bridge;' "$tmp/dex"
+for cls in AutoService Cycle AutoInbox ProfileSource; do
+    grep -Fq "Lru/natro/renewallab/$cls;" "$tmp/dex"
+done
 python3 "$(dirname "$0")/check_native.py" "$tmp/lib.so" "$tmp/dex"
 if [ -n "${2:-}" ]; then
     apksigner verify --min-sdk-version 28 --max-sdk-version 28 --print-certs "$2" > "$tmp/old"
@@ -49,17 +52,19 @@ if [ -n "${2:-}" ]; then
     grep -F 'Signer #1 certificate SHA-256 digest:' "$tmp/sign" > "$tmp/new-key"
     cmp "$tmp/old-key" "$tmp/new-key"
     aapt dump badging "$2" > "$tmp/prior"
-    if grep -Fq "package: name='ru.natro.renewallab' versionCode='7' versionName='0.3.3'" "$tmp/prior"; then
-        echo '0.3.3 -> 0.3.4: matching package and signer, versionCode 7 -> 8'
+    if grep -Fq "package: name='ru.natro.renewallab' versionCode='8' versionName='0.3.4'" "$tmp/prior"; then
+        echo '0.3.4 -> 0.4.0: matching package and signer, versionCode 8 -> 9'
+    elif grep -Fq "package: name='ru.natro.renewallab' versionCode='7' versionName='0.3.3'" "$tmp/prior"; then
+        echo '0.3.3 -> 0.4.0: matching package and signer, versionCode 7 -> 9'
     elif grep -Fq "package: name='ru.natro.renewallab' versionCode='6' versionName='0.3.2'" "$tmp/prior"; then
-        echo '0.3.2 -> 0.3.4: matching package and signer, versionCode 6 -> 8'
+        echo '0.3.2 -> 0.4.0: matching package and signer, versionCode 6 -> 9'
     elif grep -Fq "package: name='ru.natro.renewallab' versionCode='5' versionName='0.3.1'" "$tmp/prior"; then
-        echo '0.3.1 -> 0.3.4: matching package and signer, versionCode 5 -> 8'
+        echo '0.3.1 -> 0.4.0: matching package and signer, versionCode 5 -> 9'
     elif grep -Fq "package: name='ru.natro.renewallab' versionCode='4' versionName='0.3.0'" "$tmp/prior"; then
-        echo '0.3.0 -> 0.3.4: matching package and signer, versionCode 4 -> 8'
+        echo '0.3.0 -> 0.4.0: matching package and signer, versionCode 4 -> 9'
     else
         grep -Fq "package: name='ru.natro.renewallab' versionCode='3' versionName='0.2.0'" "$tmp/prior"
-        echo '0.2.0 -> 0.3.4: matching package and signer, versionCode 3 -> 8'
+        echo '0.2.0 -> 0.4.0: matching package and signer, versionCode 3 -> 9'
     fi
 fi
 sha256sum "$apk" | cut -d' ' -f1

@@ -163,11 +163,13 @@ def main():
     with TemporaryDirectory(prefix="renewal-trial-") as directory:
         tmp = Path(directory)
         now = fixtures(tmp, repeat=True)
-        sources = ["Session", "Profiles", "Inventory", "ProfileSignature", "ProfilePolicy", "ProfileDer", "Trial"]
+        sources = ["Session", "Profiles", "Inventory", "ProfileSignature", "ProfilePolicy", "ProfileDer",
+                   "Trial", "Cycle", "ProfileSource"]
+        suites = ("TransactionTest", "RepeatTest", "CycleTest")
         run(["javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options",
              "-proc:none", "-d", directory, *["src/" + s + ".java" for s in sources],
-             "smoke/TransactionTest.java", "smoke/RepeatTest.java"], cwd=ROOT, check=True)
-        for suite in ("TransactionTest", "RepeatTest"):
+             *["smoke/" + s + ".java" for s in suites]], cwd=ROOT, check=True)
+        for suite in suites:
             run(["java", "-cp", directory, "ru.natro.renewallab." + suite, now, TEAM, DEVICE, OTHER],
                 cwd=tmp, check=True, timeout=60)
 

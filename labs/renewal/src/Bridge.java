@@ -60,7 +60,10 @@ final class Bridge {
         if (trial==null || stopped() || parsed==null || lookup==null) return null;
         try {
             byte[] bytes=trial.decide(inventory(),profiles,device,System.currentTimeMillis(),Trial.tick());
-            if (bytes!=null && stopped()) { Arrays.fill(bytes,(byte)0); return null; }
+            if (bytes!=null && (!trial.guarded() || stopped() || !ui.routeValid())) {
+                Arrays.fill(bytes,(byte)0);
+                return null;
+            }
             return bytes;
         } finally { wipe(profiles); }
     }

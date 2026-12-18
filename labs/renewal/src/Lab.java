@@ -18,9 +18,9 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Automatic sessions only read. One foreground confirmation permits one Natro Test profile. */
+/** Manual mode and optional, explicitly scoped background renewal of Natro Test. */
 public final class Lab extends Activity implements Attempt.Ui {
-    private static final String VERSION="0.3.4";
+    private static final String VERSION="0.4.0";
     private static final int BG=0xff09121f, CARD=0xff102137, SUB=0xff1a304a,
         LIGHT=0xfff2f8ff, DIM=0xffadbed4, MINT=0xff68e3cb, BLUE=0xff93c7ff, AMBER=0xffffcf87;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -53,7 +53,11 @@ public final class Lab extends Activity implements Attempt.Ui {
     private int fileGeneration;
     private boolean importing;
     private Trial review;
-    private TextView scope;
+    private TextView scope,autoButton,footer;
+    private boolean automated, storageFault;
+    private String lastEvent;
+    private Enable permissionRequest;
+    private static final int AUTO_STORAGE=743;
     private Attempt running;
     private int stage;
     private TextView state,summary,message,pair,run,mode,compare;
@@ -69,9 +73,11 @@ public final class Lab extends Activity implements Attempt.Ui {
         getWindow().setNavigationBarColor(BG);
         android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
         scale=Math.max(.35f,Math.min(dm.widthPixels/1640f,dm.heightPixels/690f));
+        try { automated=AutoService.enabled(vault); }
+        catch(Exception e) { storageFault=true; }
         makeUi();
         idle();
-        log("Новый экран • автопроверка без записи");
+        log(automated?"Новый экран • фоновая служба Natro Test":"Новый экран • автопроверка без записи");
     }
     private int px(int v) { return Math.round(v*scale); }
     private GradientDrawable round(int color,int radius) {
@@ -119,8 +125,10 @@ public final class Lab extends Activity implements Attempt.Ui {
         add(head,text("Natro  /  Renewal Lab",36,LIGHT,true),0,-1,17,1);
         scope=text(VERSION+"  •  АВТОЧТЕНИЕ",21,MINT,true);
         add(head,scope,-2,-1,10,0);
+        autoButton=button("Авто",SUB,v -> autoMenu());
+        add(head,autoButton,208,62,18,0);
         mode=button("Режим модема",SUB,v -> networkDialog());
-        add(head,mode,245,62,36,0);
+        add(head,mode,245,62,12,0);
         add(head,button("Журнал",SUB,v -> logDialog()),156,62,14,0);
         add(screen,head,-1,64,0,0);
         LinearLayout body=box(true,0,0);
@@ -157,12 +165,13 @@ public final class Lab extends Activity implements Attempt.Ui {
         LinearLayout actions=box(true,0,0);
         pair=button("Создать пару",SUB,v -> pairing());
         compare=button("Сверить метку",SUB,v -> compareDialog());
-        run=button("Проверить",MINT,v -> { if(running==null) begin(false,"ручная"); else cancel("Остановлено", false); });
+        run=button("Проверить",MINT,null);
         add(actions,pair,0,-1,0,1); add(actions,compare,0,-1,12,1); add(actions,run,0,-1,12,1);
         add(result,actions,-1,74,12,0);
         add(body,result,0,-1,22,1);
         add(screen,body,-1,0,14,1);
-        add(screen,text("Проверяйте на стоянке. Автопроверка только читает. Установка профиля требует подтверждения.",22,DIM,false),-1,34,7,0);
+        footer=text("",22,DIM,false);
+        add(screen,footer,-1,34,7,0);
         setContentView(screen);
     }
     private void status(String badge,String title,String body,int color) {
@@ -174,7 +183,12 @@ public final class Lab extends Activity implements Attempt.Ui {
     private void buttons() {
         boolean active=running!=null;
         boolean writing=active && running.applying;
-        scope.setText(VERSION+(writing?"  •  УСТАНОВКА":"  •  АВТОЧТЕНИЕ"));
+        autoButton.setVisibility(automated?View.GONE:View.VISIBLE);
+        autoButton.setEnabled(!active && !importing);
+        autoButton.setAlpha(autoButton.isEnabled()?1f:.48f);
+        footer.setText(automated?"Только Natro Test. Служба работает при свёрнутом Lab. Управляйте на стоянке.":
+                "Проверяйте на стоянке. Автопроверка только читает. Установка профиля требует подтверждения.");
+        scope.setText(VERSION+(automated?"  •  АВТО":writing?"  •  УСТАНОВКА":"  •  АВТОЧТЕНИЕ"));
         scope.setTextColor(writing?AMBER:MINT);
         run.setEnabled(!importing && !writing);
         run.setAlpha(run.isEnabled()?1f:.55f);
@@ -185,6 +199,17 @@ public final class Lab extends Activity implements Attempt.Ui {
         boolean allow=!importing && (!active || (stage==1 && !vault.exists() && !enrolling && running.trial==null));
         pair.setEnabled(allow); pair.setAlpha(allow?1f:.48f);
         mode.setEnabled(!importing && (!active || (!enrolling && running.trial==null)));
+        if(automated) {
+            mode.setEnabled(false);
+            pair.setVisibility(View.GONE);
+            compare.setVisibility(View.GONE);
+            run.setEnabled(true);
+            run.setText("Отключить авто");
+            run.setOnClickListener(v -> autoMenu());
+        } else {
+            pair.setVisibility(View.VISIBLE);
+            run.setOnClickListener(v -> { if(running==null) begin(false,"ручная"); else cancel("Остановлено",false); });
+        }
         mode.setText(target.isEmpty()?"Режим модема":"Общая сеть");
     }
     private boolean enrolling;
@@ -202,6 +227,11 @@ public final class Lab extends Activity implements Attempt.Ui {
     private void idle() {
         fresh=null;
         resetRows(); buttons();
+        if(automated) { lastEvent=null; showAuto(); return; }
+        if(storageFault) {
+            status("ХРАНИЛИЩЕ","Запись согласия недоступна","Установка заблокирована. Проверьте хранилище и пару.",AMBER);
+            return;
+        }
         if (route==null) status("НЕТ СЕТИ","Подключите магнитолу",
             "Включите на iPhone режим модема и подключите магнитолу к его Wi-Fi. Нужен частный адрес IPv4 и шлюз.",AMBER);
         else status("WI-FI ПОДКЛЮЧЁН","Готово к проверке",
@@ -279,6 +309,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         boolean changed=!wifiKey.equals(key);
         if (changed) {
             boolean replaced=route!=null && next!=null;
+            permissionRequest=null;
             dropFile();
             dismissPending();
             cancel("Сеть сменилась", true);
@@ -303,7 +334,8 @@ public final class Lab extends Activity implements Attempt.Ui {
         public void run() {
             if (!visible) return;
             refreshRoute();
-            if (!importing && fileAnchor==null && pending==null && running==null && sessions.due(SystemClock.elapsedRealtime()))
+            if(automated) showAuto();
+            else if (!storageFault && !importing && fileAnchor==null && pending==null && running==null && sessions.due(SystemClock.elapsedRealtime()))
                 begin(false,"авто");
             handler.postDelayed(this,1000);
         }
@@ -311,6 +343,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     @Override protected void onStart() {
         super.onStart();
         visible=true;
+        if(automated && !AutoService.alive) startAuto();
         if (pausedAt>=0) {
             long seconds=(SystemClock.elapsedRealtime()-pausedAt)/1000;
             log("Возврат через "+seconds+" с • сверяю маршрут");
@@ -323,7 +356,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         handler.postDelayed(watch,1000);
     }
     @Override protected void onPause() {
-        if (review!=null) { dismissPending(); dropReview(); }
+        if (review!=null || pending instanceof ConsentDialog) { dismissPending(); dropReview(); }
         if (running!=null && running.trial!=null) cancel("Экран неактивен",false);
         super.onPause();
     }
@@ -332,7 +365,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         if(importing) dropFile();
         dropReview();
         pausedAt=SystemClock.elapsedRealtime();
-        log("Экран скрыт • наблюдение приостановлено");
+        log(automated?"Экран скрыт • авторежим включён":"Экран скрыт • наблюдение приостановлено");
         if (journal!=null) journal.dismiss();
         dismissPending();
         previous=null;
@@ -360,7 +393,7 @@ public final class Lab extends Activity implements Attempt.Ui {
     }
     private void begin(boolean enroll,String reason) { begin(enroll,reason,null,false); }
     private void begin(boolean enroll,String reason,Trial trial,boolean applying) {
-        if (!visible || importing || running!=null || refreshRoute() || route==null) {
+        if (automated || !visible || importing || running!=null || refreshRoute() || route==null) {
             if(trial!=null) trial.close();
             if (visible && route==null) idle();
             return;
@@ -375,6 +408,11 @@ public final class Lab extends Activity implements Attempt.Ui {
             running.network=cm;
             running.initialKey=wifiKey;
             running.applying=applying;
+            if(applying) {
+                Attempt owner=running;
+                trial.guard((inv,anchor,next)->!owner.stopped() && owner.routeValid() &&
+                    Cycle.manual(vault,inv,anchor,next) && !owner.stopped() && owner.routeValid());
+            }
         }
         log((enroll?"Сопряжение":"Проверка")+" • "+reason+" • "+(target.isEmpty()?"шлюз":"общая сеть")+" • №"+(++attemptNumber));
         buttons();
@@ -477,7 +515,7 @@ public final class Lab extends Activity implements Attempt.Ui {
                 else {
                     fresh=previous=null;
                     buttons();
-                    try { vault.forget(); log("Локальная запись удалена"); idle(); }
+                    try { vault.forget(); storageFault=false; stopService(new Intent(this,AutoService.class)); log("Локальная запись удалена"); idle(); }
                     catch (Exception e) { status("ХРАНИЛИЩЕ","Ошибка удаления","Проверьте хранилище Android.",AMBER); }
                 }
             }).create();
@@ -520,7 +558,8 @@ public final class Lab extends Activity implements Attempt.Ui {
         observeRoute();
         begin(false,"после выбора сети"); return true;
     }
-    private void compareDialog() {
+    private void compareDialog() { compareDialog(false); }
+    private void compareDialog(boolean forAuto) {
         if (!visible || fresh==null || importing || running!=null || refreshRoute()) return;
         final Inventory source=fresh;
         final String offered=routeKey();
@@ -560,6 +599,14 @@ public final class Lab extends Activity implements Attempt.Ui {
             String answer=source.compare(tag.replace(" ","").replace("-",""));
             input.getText().clear();
             Profiles.Entry ref=source.reference(tag.replace(" ","").replace("-",""));
+            if(forAuto && ref!=null && source.latest(ref.digest)!=null) {
+                sourceDialog(source,ref.digest,offered);
+                return;
+            }
+            if(forAuto) {
+                input.setError("Нужны точная метка, одна установка 1.1 (2) и однозначные сроки");
+                return;
+            }
             if(ref!=null) answer+="\n\nНа магнитоле нажмите «Выбрать профиль». При запросе разрешите чтение памяти.";
             AlertDialog.Builder builder=dialog("Сверка метки Natro Test").setMessage(answer)
                 .setPositiveButton("Закрыть",null);
@@ -583,6 +630,132 @@ public final class Lab extends Activity implements Attempt.Ui {
             return true;
         });
     }
+    private void showAuto() {
+        String event=AutoService.alive?AutoService.last:("Запускаю службу".equals(AutoService.last)?
+                "Запускаю службу":"Служба не запущена. Откройте Lab снова или отключите авторежим.");
+        if(event.equals(lastEvent)) return;
+        lastEvent=event;
+        boolean ok=AutoService.alive;
+        row(3,ok?"Служба Natro Test включена":"Служба недоступна",ok?MINT:AMBER);
+        status("АВТОРЕЖИМ","Natro Test 1.1 (2)",event,ok?BLUE:AMBER);
+        // Do not copy the report, dates, endpoint or token into the journal.
+        if(event.startsWith("Профиль установлен")) log("Авто • код 56 • полный хеш совпал");
+        else if(event.startsWith("Профиль подтверждён до") || event.startsWith("Срок не увеличился"))
+            log("Авто • профиль проверен • без повтора");
+        else if(event.startsWith("Запись не подтверждена") || event.startsWith("Не подтверждены"))
+            log("Авто • нужна сверка записи");
+    }
+    private void startAuto() {
+        try { AutoService.start(this); }
+        catch(RuntimeException denied) { log("Android отклонил фоновый запуск"); }
+    }
+    private void autoMenu() {
+        if(!visible || running!=null || importing || pending!=null) return;
+        if(automated) {
+            try {
+                Cycle.disable(vault);
+                automated=false;
+                stopService(new Intent(this,AutoService.class));
+                log("Авторежим отключён • ключ источника удалён");
+                sessions.interrupted();
+                idle();
+                status("ТОЛЬКО ЧТЕНИЕ","Авторежим выключен",
+                    "Новых отправок не будет. Если запись уже началась, результат проверьте чтением.",MINT);
+            } catch(Exception e) {
+                stopService(new Intent(this,AutoService.class));
+                status("ХРАНИЛИЩЕ","Отключение не сохранено","Проверьте состояние после перезапуска.",AMBER);
+            }
+            return;
+        }
+        if(refreshRoute() || !target.isEmpty() || route==null || fresh==null || !vault.exists() || storageFault) {
+            status("НАСТРОЙКА","Сначала проверьте iPhone",
+               "Подключитесь к точке доступа сохранённого iPhone и нажмите «Проверить». Нужен Natro Test 1.1 (2).",AMBER);
+            return;
+        }
+        compareDialog(true);
+    }
+    private final class Enable {
+        final Inventory snapshot;
+        final String digest,key,host,token;
+        Enable(Inventory inv,String digest,String key,String host,String token) {
+            snapshot=inv; this.digest=digest; this.key=key; this.host=host; this.token=token;
+        }
+        boolean valid() {
+            return visible && !automated && !refreshRoute() && target.isEmpty() && key.equals(routeKey())
+                    && fresh==snapshot && running==null && !importing && vault.exists()
+                    && (!host.isEmpty() || checkSelfPermission(STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED);
+        }
+        String summary() {
+            return "Сейчас и при подключении этого iPhone, включая после перезагрузки. Только более свежий профиль Natro Test 1.1 (2).\n"+
+                (host.isEmpty()?"Локальный обмен Natro":"HTTPS • "+host)+"\nНа iPhone до "+Inventory.date(snapshot.latest(digest));
+        }
+        void open() {
+            if(valid()) new ConsentDialog(null,key,this).open();
+        }
+        void enable() {
+            try {
+                if(!valid() || !Cycle.enable(vault,snapshot,digest,host,token)) {
+                    status("АВТО","Согласие не сохранено","Изменились условия или отсутствует ожидаемый профиль. Проверьте iPhone.",AMBER);
+                    return;
+                }
+                automated=true;
+                fresh=previous=null;
+                log("Разрешён авторежим для Natro Test");
+                AutoService.last="Запускаю службу";
+                startAuto();
+                idle();
+            } catch(Exception ex) {
+                status("АВТО","Ошибка хранилища","Проверьте пару и состояние авторежима при следующем запуске.",AMBER);
+            }
+        }
+    }
+    private void sourceDialog(Inventory inv,String digest,String key) {
+        AlertDialog choice=dialog("Источник для Natro Test")
+            .setMessage("«Локальный обмен» ищет уже переданный файл. «Сервер» запрашивает профиль при подключении. Нужен свой настроенный HTTPS-сервер. Пароль Apple сюда не вводите.")
+            .setPositiveButton("Сервер",(d,w)->{
+                if(currentDialog(d,key)) privateServer(inv,digest,key);
+            })
+            .setNeutralButton("Локальный обмен",(d,w)-> {
+                if(!currentDialog(d,key)) return;
+                Enable offer=new Enable(inv,digest,key,"","");
+                if(checkSelfPermission(STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED) offer.open();
+                else {
+                    permissionRequest=offer;
+                    try { requestPermissions(new String[]{STORAGE},AUTO_STORAGE); }
+                    catch(RuntimeException e) { permissionRequest=null; deniedStorage(); }
+                }
+            }).setNegativeButton("Отмена",null).create();
+        present(choice);
+    }
+    private void privateServer(Inventory inv,String digest,String key) {
+        LinearLayout fields=box(false,0,20);
+        EditText domain=new EditText(this), secret=new EditText(this);
+        for(EditText input:new EditText[]{domain,secret}) {
+            input.setSingleLine();
+            input.setSaveEnabled(false);
+            input.setSaveFromParentEnabled(false);
+            input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            input.setTextColor(LIGHT); input.setHintTextColor(DIM);
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS |
+                    (input==domain?InputType.TYPE_TEXT_VARIATION_URI:InputType.TYPE_TEXT_VARIATION_PASSWORD));
+            add(fields,input,-1,68,0,0);
+        }
+        domain.setHint("Имя сервера без https://");
+        secret.setHint("Ключ сервера из 32 знаков, не пароль Apple");
+        AlertDialog d=dialog("Личный сервер • HTTPS").setView(fields)
+            .setPositiveButton("Далее",null).setNegativeButton("Отмена",null).create();
+        d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        present(d,secret);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!currentDialog(d,key) || fresh!=inv) return;
+            String host=domain.getText().toString(), token=secret.getText().toString();
+            try { ProfileSource.validate(host,token); }
+            catch(IOException e) { secret.setError("Проверьте имя сервера и ключ из 32 знаков 0–9, a–f"); return; }
+            new Enable(inv,digest,key,host,token).open();
+        });
+    }
+
     private void dropReview() {
         if (review!=null) { review.close(); review=null; }
     }
@@ -621,6 +794,14 @@ public final class Lab extends Activity implements Attempt.Ui {
 
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants) {
         super.onRequestPermissionsResult(request,permissions,grants);
+        if(request==AUTO_STORAGE) {
+            Enable offer=permissionRequest;
+            permissionRequest=null;
+            if(offer!=null && grants.length==1 && grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                handler.post(()->offer.open());
+            else status("АВТО","Нет доступа к папке","Авторежим выключен.",AMBER);
+            return;
+        }
         if(request!=READ_PROFILE || !requestingRead || fileAnchor==null) return;
         String digest=fileAnchor, key=fileRoute;
         requestingRead=false;
@@ -831,6 +1012,7 @@ public final class Lab extends Activity implements Attempt.Ui {
      * and a separate action in the trusted keyboard can complete this review. */
     private final class ConsentDialog extends AlertDialog {
         private final Trial item;
+        private final Enable offer;
         private final String key;
         private final long expires=SystemClock.elapsedRealtime()+120000L;
         private final EditText input=new EditText(Lab.this) {
@@ -847,16 +1029,17 @@ public final class Lab extends Activity implements Attempt.Ui {
             if(ime!=null) ime.showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
         };
 
-        ConsentDialog(Trial item,String key) {
+        ConsentDialog(Trial item,String key) { this(item,key,null); }
+        ConsentDialog(Trial item,String key,Enable offer) {
             super(Lab.this,android.R.style.Theme_Material_Dialog_Alert);
-            this.item=item;
+            this.item=item; this.offer=offer;
             this.key=key;
             expected=String.valueOf(100000+new java.security.SecureRandom().nextInt(900000));
-            setCustomTitle(dialogTitle("Установить профиль Natro Test?"));
+            setCustomTitle(dialogTitle(offer==null?"Установить профиль Natro Test?":"Разрешить фоновую установку?"));
             LinearLayout panel=box(false,0,0);
             panel.setPadding(px(26),0,px(26),0);
-            add(panel,text(item.summary(),23,LIGHT,false),-1,-2,0,0);
-            add(panel,text("Для одной отправки на iPhone введите код и нажмите «Готово» на клавиатуре.",22,LIGHT,false),-1,-2,7,0);
+            add(panel,text(offer==null?item.summary():offer.summary(),23,LIGHT,false),-1,-2,0,0);
+            add(panel,text(offer==null?"Для одной отправки на iPhone введите код и нажмите «Готово» на клавиатуре.":"Для включения введите код и нажмите «Готово». Отключить можно в Lab.",22,LIGHT,false),-1,-2,7,0);
             LinearLayout line=box(true,0,0);
             prompt=text("Код "+expected,34,MINT,true);
             prompt.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -946,6 +1129,11 @@ public final class Lab extends Activity implements Attempt.Ui {
                 if(!complete) return true;
             }
             if(!expected.contentEquals(input.getText())) { reject("Неверный код"); return true; }
+            if(offer!=null) {
+                dismiss();
+                offer.enable();
+                return true;
+            }
             review=null; // Transfer ownership to the one-shot attempt before dismissing.
             dismiss();
             if(!item.authorize(Trial.tick())) {
@@ -992,7 +1180,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         StringBuilder data=new StringBuilder("Natro Renewal Lab "+VERSION+" • API "+Build.VERSION.SDK_INT
             +" • текущий экран Э"+screenId+"\n");
         for (String event:events) data.append("\n").append(event);
-        return data.toString();
+        return data.append(AutoService.journal()).toString();
     }
     private void refreshJournal(boolean first) {
         ScrollView scroll=(ScrollView)journalText.getParent();

@@ -58,7 +58,8 @@ public class LabSmokeTest {
         content = c.get().findViewById(android.R.id.content);
     }
 
-    @After public void close() {
+    @After public void close() throws Exception {
+        if(testKeys!=null) testKeys.reset();
         if (c == null) return;
         c.pause().stop().destroy();
         main.idleFor(4, TimeUnit.SECONDS);
@@ -426,14 +427,14 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Renewal Lab","0.3.4","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Renewal Lab","0.4.0","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
         tap("Журнал");
         main.idleFor(150,TimeUnit.MILLISECONDS);
         AlertDialog d=dialog("Журнал текущего запуска");
-        TextView transcript=find(d.getWindow().getDecorView(),"0.3.4 • API 28");
+        TextView transcript=find(d.getWindow().getDecorView(),"0.4.0 • API 28");
         assertNotNull(transcript);
         assertEquals(0xfff2f8ff,transcript.getCurrentTextColor());
         ScrollView scroll=(ScrollView)transcript.getParent();
@@ -1319,5 +1320,108 @@ public class LabSmokeTest {
         assertTrue(data.indexOf("Итог 0",attempt)>attempt);
         noReportData(data);
         log.dismiss();
+    }
+
+    private VaultCycleTest testKeys;
+    private Recorder setupAutoMode() throws Exception {
+        testKeys=new VaultCycleTest();
+        testKeys.setup();
+        new Vault(c.get()).save(new byte[]{7,8,9});
+        Recorder r=inboxSetup(true,false);
+        tap("Авто");
+        AlertDialog d=dialog("Сверить метку Natro Test");
+        input(d.getWindow().getDecorView()).setText(MARK);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idleFor(200,TimeUnit.MILLISECONDS);
+        dialog("Источник для Natro Test");
+        return r;
+    }
+    private Consent localGrant() throws Exception {
+        Recorder r=setupAutoMode();
+        AlertDialog source=dialog("Источник для Natro Test");
+        source.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+        main.idleFor(200,TimeUnit.MILLISECONDS);
+        AlertDialog d=dialog("Разрешить фоновую установку?");
+        assertNotNull(find(d.getWindow().getDecorView(),"Локальный обмен Natro"));
+        assertNotNull(find(d.getWindow().getDecorView(),"после перезагрузки"));
+        assertTrue((d.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+        d.onWindowFocusChanged(true);
+        return new Consent(r,d,null);
+    }
+    @Test public void localConsentAndRevocation() throws Exception {
+        Consent consent=localGrant();
+        Vault vault=new Vault(c.get());
+        consent.type(consent.code);
+        assertFalse(vault.hasCycle());
+        consent.done();
+        main.idleFor(300,TimeUnit.MILLISECONDS);
+        assertTrue(AutoService.enabled(vault));
+        assertTrue(Cycle.decode(vault.cycle()).host.isEmpty());
+        assertEquals(1,consent.recorder.tasks.size());
+        assertFalse(consent.dialog.isShowing());
+        tap("Отключить авто");
+        assertFalse(AutoService.enabled(vault));
+        assertTrue(vault.hasCycle());
+        main.idleFor(300,TimeUnit.MILLISECONDS);
+        shown("Авторежим выключен");
+        consent.assertPrivate();
+    }
+    @Test public void autoRefusesObscuredConsent() throws Exception {
+        Consent consent=localGrant();
+        consent.type(consent.code);
+        touch(consent.dialog,consent.edit,SystemClock.uptimeMillis(),MotionEvent.ACTION_DOWN,
+                MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        consent.done();
+        main.idleFor(300,TimeUnit.MILLISECONDS);
+        assertFalse(consent.dialog.isShowing());
+        assertFalse(new Vault(c.get()).hasCycle());
+        assertEquals(1,consent.recorder.tasks.size());
+    }
+    @Test public void autoCannotCrossNetworks() throws Exception {
+        Consent consent=localGrant();
+        consent.type(consent.code);
+        routeNow(187,"192.168.20");
+        consent.done();
+        main.idleFor(300,TimeUnit.MILLISECONDS);
+        assertFalse(consent.dialog.isShowing());
+        assertFalse(new Vault(c.get()).hasCycle());
+    }
+    @Test public void autoRequiresRealServerSettings() throws Exception {
+        setupAutoMode();
+        dialog("Источник для Natro Test").getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idleFor(200,TimeUnit.MILLISECONDS);
+        AlertDialog settings=dialog("Личный сервер");
+        View root=settings.getWindow().getDecorView();
+        EditText host=input(root);
+        EditText token=(EditText)((ViewGroup)host.getParent()).getChildAt(1);
+        String name="private.example.test", credential="cdef0123456789abcdef0123456789ab";
+        host.setText("http://bad");
+        token.setText(credential);
+        settings.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idle();
+        assertTrue(settings.isShowing());
+        assertFalse(new Vault(c.get()).hasCycle());
+        host.setText(name);
+        settings.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        main.idleFor(200,TimeUnit.MILLISECONDS);
+        assertEquals(0,token.length());
+        AlertDialog offer=dialog("Разрешить фоновую установку?");
+        assertNotNull(find(offer.getWindow().getDecorView(),name));
+        assertNull(find(offer.getWindow().getDecorView(),credential));
+        offer.onWindowFocusChanged(true);
+        EditText pin=input(offer.getWindow().getDecorView());
+        pin.setText(find(offer.getWindow().getDecorView(),"Код ").getText().toString().substring(4));
+        pin.onEditorAction(EditorInfo.IME_ACTION_DONE);
+        main.idleFor(200,TimeUnit.MILLISECONDS);
+        Cycle scope=Cycle.decode(new Vault(c.get()).cycle());
+        assertTrue(scope.enabled);
+        assertEquals(name,scope.host);
+        assertEquals(credential,scope.token);
+        tap("Отключить авто");
+        assertFalse(new Vault(c.get()).cycle().contains(credential));
+        tap("Журнал");
+        View transcript=dialog("Журнал текущего запуска").getWindow().getDecorView();
+        assertNull(find(transcript,name));
+        assertNull(find(transcript,credential));
     }
 }

@@ -170,6 +170,22 @@ final class Inventory {
         return match;
     }
 
+    // Require an exact installation and a unique highest expiry. A profile
+    // with the same bundle and a different identity makes this view unsafe.
+    Profiles.Entry latest(String digest) {
+        if(digest==null || !digest.matches("[A-F0-9]{64}")) return null;
+        Profiles.Entry anchor=reference(digest.substring(0,12));
+        if(anchor==null || !digest.equals(anchor.digest)) return null;
+        Profiles.Entry found=anchor;
+        Set<LocalDateTime> dates=new HashSet<>();
+        for(Profiles.Entry entry:tests) {
+            if(!entry.bundle().equals(anchor.bundle())) continue;
+            if(!one().exact(entry) || !dates.add(entry.expiry)) return null;
+            if(entry.expiry.isAfter(found.expiry)) found=entry;
+        }
+        return found;
+    }
+
     boolean newerThanAll(Profiles.Entry candidate) {
         App app=one();
         if (app==null || !app.exact(candidate)) return false;
