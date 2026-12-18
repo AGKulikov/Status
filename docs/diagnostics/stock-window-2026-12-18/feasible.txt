@@ -1,0 +1,4 @@
+0 valid, overlapping all, inverted only, mixed: [151464, 0, 25030, 0]
+1 valid, overlapping all, inverted only, mixed: [143654, 8639, 24059, 0]
+2 valid, overlapping all, inverted only, mixed: [45591, 97646, 7311, 0]
+3 valid, overlapping all, inverted only, mixed: [112724, 36948, 14613, 0]

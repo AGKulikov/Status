@@ -1,0 +1,4 @@
+0 {'both': 151464, 'gateSensitive': 25030, 'lostSecond': 25030, 'steps': 176494}
+1 {'both': 143654, 'gateSensitive': 32698, 'lostSecond': 32698, 'steps': 176352}
+2 {'both': 45591, 'gateSensitive': 104957, 'lostSecond': 104957, 'steps': 150548}
+3 {'both': 112724, 'gateSensitive': 51561, 'lostSecond': 51561, 'steps': 164285}
