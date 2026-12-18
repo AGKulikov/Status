@@ -111,9 +111,13 @@ public final class SprutConnectionRegressionContractTest {
 
     @Test public void settingsExposeOneTapReturnToAutomaticHubSelection() throws Exception {
         String settings = widgetSource("SprutHubSettingsActivity.java");
-        assertTrue(settings.contains(
-                "Автовыбор живого хаба (очистить сохранённый serial)"));
-        assertTrue(settings.contains("serial.setText(\"\")"));
+        assertTrue(settings.contains("serial.setHint(\"Выбрать автоматически\")"));
+        assertTrue(settings.contains("Button autoHub = smallButton(\"Выбрать хаб автоматически\")"));
+        int handler = settings.indexOf("autoHub.setOnClickListener(");
+        int end = settings.indexOf("});", handler);
+        assertTrue(handler >= 0 && end > handler);
+        assertTrue(settings.substring(handler, end).contains("serial.setText(\"\")"));
+        assertTrue(settings.contains("connectionActions.addView(autoHub,"));
     }
 
     private static String source(String file) throws Exception {
