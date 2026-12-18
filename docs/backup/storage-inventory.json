@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "3.9.8 extends backup restore through 208021431. HUD defaults 95/60 for absent fields. Existing profile values retained. The phone inbox is a read-only view of existing transfer files. Backup content, trust, schemas and adapters do not change.",
+  "scope": "3.9.9 supports restores through 208021432. HUD defaults 95/60 for absent fields. Existing profile values retained. The phone inbox is a read-only view of existing transfer files. The RENEW integration isolates the local iPhone trust record. Existing portable settings, archive schema and incoming transfer policy are unchanged.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -334,7 +334,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/StatusWidgetApplication.java": {
-      "sha256": "7bee5274e37db2732b745708306a91ec0ce28db756eeb8b3811ab57a26f46f5f",
+      "sha256": "00ed77be5be87bc15f6c6ebd41a2b2b5ad571bacaccbd022394c7bff8cdc7746",
       "access_kinds": [
         "files"
       ]
@@ -407,7 +407,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupStorage.java": {
-      "sha256": "90bd01bdc629de10927ec8f221b07f3e86105b767ecaf77c003b8e395da94e08",
+      "sha256": "1b9cedb2087705d6bfda76d9373af0e6761538766213fee317e4cbd6ee9666b0",
       "access_kinds": [
         "external_resource",
         "files"
@@ -841,6 +841,26 @@
       "access_kinds": [
         "files"
       ]
+    },
+    "app/src/main/java/ru/natro/renewallab/AutoService.java": {
+      "sha256": "9c88ae502930eb7700ccbc725594939d9a25716d9f495ae4b6993b837f46a014",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    "app/src/main/java/ru/natro/renewallab/Lab.java": {
+      "sha256": "94bb217453f4fdbab42c9db0856e30591c5aae0fb94e3c0f4488afe344fafea5",
+      "access_kinds": [
+        "external_resource",
+        "files"
+      ]
+    },
+    "app/src/main/java/ru/natro/renewallab/Vault.java": {
+      "sha256": "a100b3b8f5b642497df320323472ce0501af92235ea0f444b5155aaf71984042",
+      "access_kinds": [
+        "files",
+        "keystore"
+      ]
     }
   },
   "user_icon_resources": {
@@ -851,5 +871,14 @@
     "restore": "Read activated catalog and enqueue missing automatic images; no network during isolated verification",
     "status": "Recursive file/URI adapter implemented; Android archive round-trip tested, physical KX11 acceptance pending."
   },
-  "reviewed_continuation_parent": "a7c21968ab7ae39889c5ef4e47d09826c47d8754"
+  "reviewed_continuation_parent": "48bc6c1b0766b82ec2be46a3a050b6bb6fa206de",
+  "iphone_renewal": {
+    "directory": "ce_no_backup/natro-renewal",
+    "schema": 1,
+    "source": "app/src/main/java/ru/natro/renewallab/Vault.java",
+    "contents": "Encrypted pairing, opt-in grant, cycle state and optional Apple session. An authenticated B1 extension keeps team-scoped batch consent and up to 512 hashed per-target checkpoints. Earlier single-mode records remain valid without B1. No login password or verification code. Default is unpaired with automatic renewal disabled.",
+    "restore_policy": "Exclude this entire directory, including atomic siblings and failure marker, from snapshots and rollback points. Reject restore targets inside it. Preserve existing local trust. New installations must pair and authorize separately.",
+    "profile_import": "AutoService reads Natro-Incoming. Lab also reads user-selected downloads and transient content URIs. No persisted URI grant. Existing transfer files keep their own backup policy.",
+    "physical_restore": "OPEN"
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d462a8f39725279529f9f22fbe814ea7ad16cf0f9fb649b57a5184d997c01a67",
+  "ledger_sha256": "a942ab793b91baca24ab984dc9bb7a9b6dcaa8cb9ccdc64a38aa92e9b94a958d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1800,6 +1800,14 @@
     "FILES-005": {
       "line": 9315,
       "module": "modules/FILES.md"
+    },
+    "RENEW-001": {
+      "line": 9347,
+      "module": "modules/RENEW.md"
+    },
+    "RENEW-002": {
+      "line": 9348,
+      "module": "modules/RENEW.md"
     }
   },
   "sections": [
@@ -6279,9 +6287,29 @@
     {
       "key": "S441",
       "start": 9339,
-      "end": 9341,
+      "end": 9342,
       "level": 2,
       "title": "18.12.2026 · Подготовка выпуска 3.9.9",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S442",
+      "start": 9343,
+      "end": 9351,
+      "level": 2,
+      "title": "18.12.2026 · Отдельная ветка интеграции продления iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S443",
+      "start": 9352,
+      "end": 9356,
+      "level": 2,
+      "title": "18.12.2026 · Продлить все совместимые приложения iPhone",
       "parents": [
         "S000"
       ]

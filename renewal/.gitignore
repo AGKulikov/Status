@@ -1,0 +1,7 @@
+/build/
+/native/target/
+/portal/build/
+/portal/target/
+__pycache__/
+*.mobileprovision
+*.p12
