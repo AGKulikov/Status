@@ -23,6 +23,7 @@ import dezz.status.widget.AppRuntimeBootstrap;
 import dezz.status.widget.Preferences;
 import dezz.status.widget.StatusWidgetApplication;
 import dezz.status.widget.navigation.NavigationHudEndpointService;
+import dezz.status.widget.servicemode.ServiceModeRuntime;
 
 /** Touch-free 1920x720 activity projected to the driver's instrument display. */
 public final class InstrumentPanelActivity extends Activity {
@@ -129,6 +130,7 @@ public final class InstrumentPanelActivity extends Activity {
 
     @Override protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (ServiceModeRuntime.isHidden()) { finishPanel("service-mode"); return; }
         store = new InstrumentPanelStore(this);
         InstrumentDisplayLauncher.trace("activity create task=" + getTaskId()
                 + " restored=" + (savedInstanceState != null) + " display=" + actualDisplayId());
@@ -174,6 +176,7 @@ public final class InstrumentPanelActivity extends Activity {
     }
 
     private void initializePanel() {
+        if (ServiceModeRuntime.isHidden()) { finishPanel("service-mode"); return; }
         if (actualDisplayId() != store.load().displayId) {
             finishPanel("wrong-display actual=" + actualDisplayId()
                     + " expected=" + store.load().displayId);
@@ -266,7 +269,7 @@ public final class InstrumentPanelActivity extends Activity {
 
     private void reload() {
         if (store == null || !authorized) return;
-        if (!store.isEnabled()) { finishPanel("disabled-on-reload"); return; }
+        if (ServiceModeRuntime.isHidden() || !store.isEnabled()) { finishPanel("disabled-on-reload"); return; }
         if (panel != null) panel.updateConfig(store.load());
     }
 

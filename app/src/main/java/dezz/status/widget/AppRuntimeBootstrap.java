@@ -51,6 +51,7 @@ public final class AppRuntimeBootstrap {
 
     public static void run(@NonNull AppCompatActivity activity,
                            @NonNull Preferences preferences) {
+        if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) return;
         reconcileServices(activity, preferences);
         maybeShowCrashReport(activity);
         tryAutoGrant(activity.getApplicationContext(), preferences);
@@ -65,6 +66,7 @@ public final class AppRuntimeBootstrap {
      */
     public static void reconcileServices(@NonNull Context context,
                                          @NonNull Preferences preferences) {
+        if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) return;
         Context appContext = context.getApplicationContext();
         boolean integrationHostRequired =
                 WidgetServiceStarter.requiresIntegrationHost(preferences);

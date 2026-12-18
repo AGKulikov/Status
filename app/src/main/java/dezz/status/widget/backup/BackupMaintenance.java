@@ -56,30 +56,7 @@ public final class BackupMaintenance implements AutoCloseable {
                     }
                 } finally {test.release();}
             }
-            BroadcastReceiver freeze=new BroadcastReceiver() {
-                @Override public void onReceive(Context receiverContext,Intent intent) {
-                    if(intent.getIntExtra("pid",-1)!=android.os.Process.myPid())return;
-                    PendingResult result=goAsync();
-                    new Thread(()->{
-                        try {
-                            JSONObject leaseState=new JSONObject(new String(BackupFiles.read(lease,4096),StandardCharsets.UTF_8));
-                            if(!leaseState.getString("token").equals(intent.getStringExtra("token")))throw new IOException("Invalid maintenance token");
-                            try(dezz.status.widget.sprut.SprutHubCatalogStore.BackupFreeze sprut=dezz.status.widget.sprut.SprutHubCatalogStore.freezeForBackup();
-                                AutoCloseable runtime=dezz.status.widget.media.RuntimePreferenceWriter.freezeForBackup()){
-                              dezz.status.widget.RuntimeSnapshotPreferences.flushForBackup();
-                              try(AutoCloseable writes=BackupPreferences.freezeAndFlush()){
-                                flushPreferences(receiverContext);
-                                sprut.sealForProcessExit();
-                                result.setResultCode(android.app.Activity.RESULT_OK);result.finish();
-                                android.os.Process.killProcess(android.os.Process.myPid());
-                              }
-                            }
-                        } catch(Exception error) {result.setResultCode(android.app.Activity.RESULT_CANCELED);result.finish();}
-                    },"backup-flush").start();
-                }
-            };
-            String permission=context.getPackageName()+".permission.BACKUP_INTERNAL";
-            context.registerReceiver(freeze,new IntentFilter(ACTION),permission,new Handler(Looper.getMainLooper()));
+            registerFreezeReceiver(context);
             return true;
         } catch(Exception failure) {
             // A damaged transaction cannot fall through to services reading a mixed generation.
@@ -88,6 +65,58 @@ public final class BackupMaintenance implements AutoCloseable {
             context.startActivity(recovery);
             android.os.Process.killProcess(android.os.Process.myPid());return false;
         }
+    }
+
+    /** Also installed in the recovery process, which must never initialize ordinary features. */
+    public static void registerFreezeReceiver(Context context) {
+        File lease=new File(control(context),"lease.json");
+        BroadcastReceiver freeze=new BroadcastReceiver() {
+            @Override public void onReceive(Context receiverContext,Intent intent) {
+                if(intent.getIntExtra("pid",-1)!=android.os.Process.myPid())return;
+                PendingResult result=goAsync();
+                new Thread(()->{
+                    try {
+                        JSONObject leaseState=new JSONObject(new String(BackupFiles.read(lease,4096),StandardCharsets.UTF_8));
+                        if(!leaseState.getString("token").equals(intent.getStringExtra("token")))throw new IOException("Invalid maintenance token");
+                        exitAfterFlush(receiverContext, () -> {
+                            result.setResultCode(android.app.Activity.RESULT_OK);result.finish();
+                        });
+                    } catch(Exception error) {result.setResultCode(android.app.Activity.RESULT_CANCELED);result.finish();}
+                },"backup-flush").start();
+            }
+        };
+        String permission=context.getPackageName()+".permission.BACKUP_INTERNAL";
+        context.registerReceiver(freeze,new IntentFilter(ACTION),permission,new Handler(Looper.getMainLooper()));
+    }
+
+    /** Same write barriers for a backup and for a user-requested runtime suspension. */
+    public static void exitAfterFlush(Context context, Runnable acknowledge) throws Exception {
+        try(dezz.status.widget.sprut.SprutHubCatalogStore.BackupFreeze sprut=dezz.status.widget.sprut.SprutHubCatalogStore.freezeForBackup();
+            AutoCloseable runtime=dezz.status.widget.media.RuntimePreferenceWriter.freezeForBackup()){
+            dezz.status.widget.RuntimeSnapshotPreferences.flushForBackup();
+            try(AutoCloseable writes=BackupPreferences.freezeAndFlush()){
+                flushPreferences(context);
+                sprut.sealForProcessExit();
+                acknowledge.run();
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
+        }
+    }
+
+    /** Hold the same lock across both the journal mutation and shutdown of existing writers.
+     * Release before waking the ordinary app, which takes this lock in prepareApplication. */
+    public static Closeable lockForServiceMode(Context context) throws IOException {
+        File root=control(context);
+        BackupFiles.directory(root);
+        RandomAccessFile file=new RandomAccessFile(new File(root,"maintenance.lock"),"rw");
+        try {
+            FileLock lock=file.getChannel().tryLock();
+            if(lock!=null) return file; // Closing this channel releases its lock.
+        } catch (OverlappingFileLockException busy) {
+            // Another thread already holds the same maintenance lease.
+        } catch (IOException failure) { file.close();throw failure; }
+        file.close();
+        throw new IOException("Идёт работа с резервной копией. Повторите после её завершения.");
     }
 
     public static BackupMaintenance begin(Context context) throws Exception {

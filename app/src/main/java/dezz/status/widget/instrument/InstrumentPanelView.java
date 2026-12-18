@@ -22,6 +22,7 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.navigation.NavigationHudEndpointService;
 import dezz.status.widget.navigation.NavigationIntegrationConfig;
 import dezz.status.widget.navigation.MapStartupDiagnostics;
+import dezz.status.widget.servicemode.ServiceModeRuntime;
 
 /**
  * Native-size instrument composition. Navigator renders only into the map element's real pixel
@@ -315,6 +316,11 @@ public final class InstrumentPanelView extends FrameLayout
     }
 
     private void publishLeaseIfReady(boolean replace) {
+        if (ServiceModeRuntime.isHidden()) {
+            revokeLease();
+            removeCallbacks(coldLeaseRetry);
+            return;
+        }
         if (mapTexture == null || !attached
                 || mapView.getVisibility() != VISIBLE || !clusterMapEnabled) return;
         // Settings persists enabled=false before calling the launcher off boundary. Reject every
@@ -389,7 +395,7 @@ public final class InstrumentPanelView extends FrameLayout
      * after six seconds the cadence drops to one check per second and stops immediately on success.
      */
     private void scheduleColdLeaseRetry() {
-        if (!attached || (hasLiveLease() && !awaitingFirstMapFrame) || mapTexture == null || !clusterMapEnabled
+        if (ServiceModeRuntime.isHidden() || !attached || (hasLiveLease() && !awaitingFirstMapFrame) || mapTexture == null || !clusterMapEnabled
                 || mapView.getVisibility() != VISIBLE) return;
         removeCallbacks(coldLeaseRetry);
         long delay = !leasePublished && coldLeaseRetryCount < COLD_LEASE_FAST_RETRY_COUNT
@@ -400,7 +406,7 @@ public final class InstrumentPanelView extends FrameLayout
     private void retryColdLease() {
         if (!attached || (hasLiveLease() && !awaitingFirstMapFrame) || mapTexture == null || !clusterMapEnabled
                 || mapView.getVisibility() != VISIBLE) return;
-        if (!panelStore.isEnabled()) { revokeLease(); return; }
+        if (ServiceModeRuntime.isHidden() || !panelStore.isEnabled()) { revokeLease(); return; }
         coldLeaseRetryCount++;
         if (!hasLiveLease()) recoverColdGeometry();
         publishLeaseIfReady(false);

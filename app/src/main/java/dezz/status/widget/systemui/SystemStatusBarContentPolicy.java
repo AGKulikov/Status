@@ -1,10 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.systemui;
 
+import android.content.Context;
+import java.util.ArrayDeque;
+import java.util.function.Consumer;
+import dezz.status.widget.servicemode.ServiceModeRuntime;
+
 public final class SystemStatusBarContentPolicy {
     private static final java.lang.String CLOCK_SLOT = "clock";
     private static final java.lang.String ICON_BLACKLIST = "icon_blacklist";
-    private static final java.lang.String INVALID_SHELL_OUTPUT = " invalid-shell-output";
+    // Printable vendor tokens may contain spaces. The failure marker must fail isSafeExplicitRaw.
+    private static final java.lang.String INVALID_SHELL_OUTPUT = "\ninvalid-shell-output";
     private static final int PER_USER_UID_RANGE = 100000;
     private static final java.lang.Object REQUEST_LOCK = new java.lang.Object();
     private static final java.util.ArrayDeque<dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest> REQUEST_QUEUE = new java.util.ArrayDeque<>();
@@ -39,83 +45,54 @@ public final class SystemStatusBarContentPolicy {
         });
     }
 
-    public static void apply(android.content.Context context, boolean z, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
-        boolean z2;
-        dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequestRemoveFirst;
-        dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequest = new dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest(context.getApplicationContext(), z, false, callback);
+    public static void apply(Context context, boolean enabled, Callback callback) {
+        enqueue(new PendingRequest(context, enabled, Operation.APPLY, callback));
+    }
+
+    public static void restoreBeforeReset(Context context, Callback callback) {
+        enqueue(new PendingRequest(context, false, Operation.RESET, callback));
+    }
+
+    /**
+     * Release only the slots we added. Wait for earlier writes and leave the user's selection
+     * and ownership intact so the next ordinary process can reapply them through applyStored.
+     */
+    public static void suspendForServiceMode(Context context, Consumer<Boolean> completion) {
+        enqueue(new PendingRequest(context, false, Operation.SUSPEND,
+                (success, detail) -> completion.accept(success)));
+    }
+
+    private static void enqueue(PendingRequest request) {
+        ArrayDeque<PendingRequest> cancelled = new ArrayDeque<>();
+        PendingRequest next = null;
+        String rejection = null;
         synchronized (REQUEST_LOCK) {
-            z2 = true;
-            pendingRequestRemoveFirst = null;
-            if (!resetBarrier) {
-                java.util.ArrayDeque<dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest> arrayDeque = REQUEST_QUEUE;
-                arrayDeque.addLast(pendingRequest);
+            if (request.operation != Operation.SUSPEND && ServiceModeRuntime.isHidden()) {
+                rejection = "SystemUI change rejected during service mode";
+            } else if (request.operation != Operation.SUSPEND && resetBarrier) {
+                rejection = "SystemUI change rejected while settings reset is running";
+            } else {
+                if (request.operation == Operation.RESET) {
+                    resetBarrier = true;
+                    cancelled.addAll(REQUEST_QUEUE);
+                    REQUEST_QUEUE.clear();
+                }
+                REQUEST_QUEUE.addLast(request);
                 if (!requestActive) {
                     requestActive = true;
-                    pendingRequestRemoveFirst = arrayDeque.removeFirst();
+                    next = REQUEST_QUEUE.removeFirst();
                 }
-                z2 = false;
             }
         }
-        if (z2) {
-            deliver(callback, false, "SystemUI change rejected while settings reset is running");
-        } else if (pendingRequestRemoveFirst != null) {
-            startRequest(pendingRequestRemoveFirst);
+        for (PendingRequest previous : cancelled) {
+            deliver(previous.callback, false, "SystemUI change cancelled by settings reset");
         }
+        if (rejection != null) deliver(request.callback, false, rejection);
+        if (next != null) startRequest(next);
     }
 
-    public static void restoreBeforeReset(android.content.Context context, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
-        dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequestRemoveFirst;
-        java.util.ArrayDeque<dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest> arrayDeque;
-        boolean z = true;
-        dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequest = new dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest(context.getApplicationContext(), false, true, callback);
-        java.util.ArrayDeque arrayDeque2 = new java.util.ArrayDeque();
-        synchronized (REQUEST_LOCK) {
-            pendingRequestRemoveFirst = null;
-            if (!resetBarrier) {
-                resetBarrier = true;
-                while (true) {
-                    arrayDeque = REQUEST_QUEUE;
-                    if (arrayDeque.isEmpty()) {
-                        break;
-                    } else {
-                        arrayDeque2.addLast(arrayDeque.removeFirst());
-                    }
-                }
-                arrayDeque.addLast(pendingRequest);
-                if (!requestActive) {
-                    requestActive = true;
-                    pendingRequestRemoveFirst = arrayDeque.removeFirst();
-                }
-                z = false;
-            }
-        }
-        while (!arrayDeque2.isEmpty()) {
-            deliver(((dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest) arrayDeque2.removeFirst()).callback, false, "SystemUI change cancelled by settings reset");
-        }
-        if (z) {
-            deliver(callback, false, "Settings reset is already restoring SystemUI");
-        } else if (pendingRequestRemoveFirst != null) {
-            startRequest(pendingRequestRemoveFirst);
-        }
-    }
-
-    private static void startRequest(final dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequest) {
-        runOnMain(new java.lang.Runnable() { // from class: dezz.status.widget.systemui.SystemStatusBarContentPolicy$$ExternalSyntheticLambda8
-            @Override // java.lang.Runnable
-            public final void run() {
-                dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequest2 = pendingRequest;
-                dezz.status.widget.systemui.SystemStatusBarContentPolicy.applyNow(pendingRequest2.context, pendingRequest2.enabled, new dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback() { // from class: dezz.status.widget.systemui.SystemStatusBarContentPolicy$$ExternalSyntheticLambda12
-                    @Override // dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback
-                    public final void onComplete(boolean z, java.lang.String str) {
-                        dezz.status.widget.systemui.SystemStatusBarContentPolicy.completeRequest(pendingRequest2, z, str);
-                    }
-                });
-            }
-        });
-    }
-
-    public static void completeRequest(final dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest pendingRequest, final boolean z, final java.lang.String str) {
-        runOnMain(() -> finishRequestOnMain(pendingRequest, z, str));
+    private static void startRequest(PendingRequest request) {
+        runOnMain(() -> applyNow(request));
     }
 
     private static void finishRequestOnMain(
@@ -129,7 +106,7 @@ public final class SystemStatusBarContentPolicy {
         } finally {
             dezz.status.widget.systemui.SystemStatusBarContentPolicy.PendingRequest next = null;
             synchronized (REQUEST_LOCK) {
-                if (pendingRequest.resetRequest) {
+                if (pendingRequest.operation == Operation.RESET) {
                     resetBarrier = false;
                 }
                 if (REQUEST_QUEUE.isEmpty()) {
@@ -146,20 +123,23 @@ public final class SystemStatusBarContentPolicy {
         }
     }
 
-    public static void applyNow(android.content.Context context, final boolean z, final dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
-        dezz.status.widget.systemui.SystemStatusBarContentPolicy.SlotResolution slotResolutionSuccess;
-        final android.content.Context applicationContext = context.getApplicationContext();
+    private static void applyNow(PendingRequest callback) {
+        final Context applicationContext = callback.context;
+        final boolean z = callback.enabled;
+        SlotResolution slotResolutionSuccess;
         dezz.status.widget.Preferences preferences = new dezz.status.widget.Preferences(applicationContext);
         if (preferences.pendingSystemStatusBarContentState() != null) {
-            recoverPendingTransaction(applicationContext, preferences, new dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback() { // from class: dezz.status.widget.systemui.SystemStatusBarContentPolicy$$ExternalSyntheticLambda11
-                @Override // dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback
-                public final void onComplete(boolean z2, java.lang.String str) {
-                    dezz.status.widget.systemui.SystemStatusBarContentPolicy.lambda$applyNow$4(applicationContext, z, callback, z2, str);
-                }
+            recoverPendingTransaction(applicationContext, preferences, (success, detail) -> {
+                if (success) applyNow(callback);
+                else deliver(callback, false, detail);
             });
             return;
         }
         if (!z && preferences.systemUiOwnedHiddenSlots.get().isEmpty()) {
+            if (callback.operation == Operation.SUSPEND) {
+                deliver(callback, true, "No Natro-owned SystemUI slots");
+                return;
+            }
             boolean z2 = preferences.systemUiHideStockContentGlobally.get();
             java.util.Set<java.lang.String> set = preferences.systemUiOwnedHiddenSlots.get();
             if (preferences.saveVerifiedSystemStatusBarContentState(false, new java.util.LinkedHashSet())) {
@@ -190,6 +170,10 @@ public final class SystemStatusBarContentPolicy {
             deliver(callback, false, "Existing SystemUI icon_blacklist has unsupported exact syntax; unchanged; source=direct, " + dezz.status.widget.systemui.SystemStatusBarContentState.rawDiagnostic(direct.value));
             return;
         }
+        if (callback.operation == Operation.SUSPEND && direct.value == null) {
+            deliver(callback, true, "SystemUI already using firmware defaults");
+            return;
+        }
         dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan = dezz.status.widget.systemui.SystemStatusBarContentState.plan(direct.value, setAndroidPDefaults, slotResolution.slots, preferences.systemUiOwnedHiddenSlots.get(), z);
         if (!dezz.status.widget.systemui.SystemStatusBarContentState.isSafeExplicitRaw(plan.desiredRaw)) {
             deliver(callback, false, "Planned SystemUI icon_blacklist is unsupported or too long; unchanged");
@@ -211,14 +195,6 @@ public final class SystemStatusBarContentPolicy {
             }
         }
         applyWithShell(applicationContext, preferences, slotResolution.slots, setAndroidPDefaults, z, direct.value, plan, true, callback);
-    }
-
-    static /* synthetic */ void lambda$applyNow$4(android.content.Context context, boolean z, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback, boolean z2, java.lang.String str) {
-        if (z2) {
-            applyNow(context, z, callback);
-        } else {
-            deliver(callback, false, str);
-        }
     }
 
     private static dezz.status.widget.systemui.SystemStatusBarContentPolicy.SlotResolution resolveStockSystemSlots(android.content.Context context) {
@@ -264,7 +240,7 @@ public final class SystemStatusBarContentPolicy {
         }
     }
 
-    private static void applyWithShell(final android.content.Context context, final dezz.status.widget.Preferences preferences, final java.util.Set<java.lang.String> set, final java.util.Set<java.lang.String> set2, final boolean z, final java.lang.String str, final dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, final boolean z2, final dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
+    private static void applyWithShell(final android.content.Context context, final dezz.status.widget.Preferences preferences, final java.util.Set<java.lang.String> set, final java.util.Set<java.lang.String> set2, final boolean z, final java.lang.String str, final dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, final boolean z2, final PendingRequest callback) {
         final java.lang.String str2 = "settings --user " + processUserId() + " ";
         final dezz.status.widget.shell.PrivilegedShell privilegedShell = dezz.status.widget.shell.PrivilegedShell.get(context);
         if (plan != null) {
@@ -320,7 +296,7 @@ public final class SystemStatusBarContentPolicy {
         }
     }
 
-    static /* synthetic */ void lambda$applyWithShell$5(android.content.Context context, dezz.status.widget.Preferences preferences, boolean z, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback, dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z2, java.lang.String str, java.util.Set set, java.util.Set set2, java.lang.String str2, dezz.status.widget.shell.PrivilegedShell privilegedShell, java.lang.String str3, java.lang.String str4) {
+    static /* synthetic */ void lambda$applyWithShell$5(android.content.Context context, dezz.status.widget.Preferences preferences, boolean z, PendingRequest callback, dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z2, java.lang.String str, java.util.Set set, java.util.Set set2, java.lang.String str2, dezz.status.widget.shell.PrivilegedShell privilegedShell, java.lang.String str3, java.lang.String str4) {
         if (str4 != null) {
             failPossiblyPending(context, preferences, z, "Cannot read per-user SystemUI icon_blacklist: " + safeDetail(str4), callback);
             return;
@@ -340,12 +316,16 @@ public final class SystemStatusBarContentPolicy {
                 return;
             }
         } else {
+            if (callback.operation == Operation.SUSPEND && strNormalizeShellRead == null) {
+                deliver(callback, true, "SystemUI already using firmware defaults");
+                return;
+            }
             plan = dezz.status.widget.systemui.SystemStatusBarContentState.plan(strNormalizeShellRead, set, set2, preferences.systemUiOwnedHiddenSlots.get(), z2);
         }
         writePlanWithShell(context, preferences, z2, strNormalizeShellRead, plan, z, str2, privilegedShell, callback);
     }
 
-    private static void writePlanWithShell(final android.content.Context context, final dezz.status.widget.Preferences preferences, final boolean z, java.lang.String str, final dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z2, final java.lang.String str2, final dezz.status.widget.shell.PrivilegedShell privilegedShell, final dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
+    private static void writePlanWithShell(final android.content.Context context, final dezz.status.widget.Preferences preferences, final boolean z, java.lang.String str, final dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z2, final java.lang.String str2, final dezz.status.widget.shell.PrivilegedShell privilegedShell, final PendingRequest callback) {
         java.lang.String str3;
         if (!dezz.status.widget.systemui.SystemStatusBarContentState.isSafeExplicitRaw(plan.desiredRaw)) {
             failPossiblyPending(context, preferences, z2, "Planned SystemUI icon_blacklist is unsupported or too long; unchanged; " + dezz.status.widget.systemui.SystemStatusBarContentState.rawDiagnostic(plan.desiredRaw), callback);
@@ -376,7 +356,7 @@ public final class SystemStatusBarContentPolicy {
         });
     }
 
-    static /* synthetic */ void lambda$writePlanWithShell$7(final android.content.Context context, final dezz.status.widget.Preferences preferences, final dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback, final dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, final boolean z, dezz.status.widget.shell.PrivilegedShell privilegedShell, java.lang.String str, java.lang.String str2, java.lang.String str3) {
+    static /* synthetic */ void lambda$writePlanWithShell$7(final android.content.Context context, final dezz.status.widget.Preferences preferences, final PendingRequest callback, final dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, final boolean z, dezz.status.widget.shell.PrivilegedShell privilegedShell, java.lang.String str, java.lang.String str2, java.lang.String str3) {
         if (str3 != null) {
             failPossiblyPending(context, preferences, true, "Cannot write per-user SystemUI icon_blacklist: " + safeDetail(str3), callback);
             return;
@@ -399,7 +379,7 @@ public final class SystemStatusBarContentPolicy {
         });
     }
 
-    static /* synthetic */ void lambda$writePlanWithShell$6(android.content.Context context, dezz.status.widget.Preferences preferences, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback, dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z, java.lang.String str, java.lang.String str2) {
+    static /* synthetic */ void lambda$writePlanWithShell$6(android.content.Context context, dezz.status.widget.Preferences preferences, PendingRequest callback, dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z, java.lang.String str, java.lang.String str2) {
         java.lang.String strRawDiagnostic;
         if (str2 != null) {
             failPossiblyPending(context, preferences, true, "Cannot verify SystemUI icon_blacklist: " + safeDetail(str2), callback);
@@ -418,12 +398,15 @@ public final class SystemStatusBarContentPolicy {
         finishVerified(context, preferences, z, plan, true, callback);
     }
 
-    private static void finishVerified(android.content.Context context, dezz.status.widget.Preferences preferences, boolean z, dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z2, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
+    private static void finishVerified(android.content.Context context, dezz.status.widget.Preferences preferences, boolean z, dezz.status.widget.systemui.SystemStatusBarContentState.Plan plan, boolean z2, PendingRequest callback) {
         boolean zSaveVerifiedSystemStatusBarContentState;
         boolean z3 = preferences.systemUiHideStockContentGlobally.get();
         java.util.Set<java.lang.String> set = preferences.systemUiOwnedHiddenSlots.get();
         dezz.status.widget.Preferences.PendingSystemStatusBarContentState pendingSystemStatusBarContentState = z2 ? preferences.pendingSystemStatusBarContentState() : null;
-        if (z2) {
+        if (callback.operation == Operation.SUSPEND) {
+            // Only retire our write-ahead record. Never persist an OFF selection for a pause.
+            zSaveVerifiedSystemStatusBarContentState = !z2 || preferences.clearPendingSystemStatusBarContentState();
+        } else if (z2) {
             zSaveVerifiedSystemStatusBarContentState = preferences.completePendingSystemStatusBarContentState(z, plan.storedOwnership);
         } else {
             zSaveVerifiedSystemStatusBarContentState = preferences.saveVerifiedSystemStatusBarContentState(z, plan.storedOwnership);
@@ -705,17 +688,23 @@ public final class SystemStatusBarContentPolicy {
         return strSubstring.isEmpty() ? "unknown error" : strSubstring;
     }
 
-    static final class PendingRequest {
-        final dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback;
-        final android.content.Context context;
-        final boolean enabled;
-        final boolean resetRequest;
+    private enum Operation { APPLY, RESET, SUSPEND }
 
-        PendingRequest(android.content.Context context, boolean z, boolean z2, dezz.status.widget.systemui.SystemStatusBarContentPolicy.Callback callback) {
-            this.context = context;
-            this.enabled = z;
-            this.resetRequest = z2;
+    private static final class PendingRequest implements Callback {
+        final Callback callback;
+        final Context context;
+        final boolean enabled;
+        final Operation operation;
+
+        PendingRequest(Context context, boolean enabled, Operation operation, Callback callback) {
+            this.context = context.getApplicationContext();
+            this.enabled = enabled;
+            this.operation = operation;
             this.callback = callback;
+        }
+
+        @Override public void onComplete(boolean success, String detail) {
+            runOnMain(() -> finishRequestOnMain(this, success, detail));
         }
     }
 

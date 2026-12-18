@@ -13,6 +13,13 @@ public final class SystemStatusBarContentStateTest {
                 "clock,bluetooth,ecarx:vehicle status,vendor/icon@right"));
     }
 
+    @Test public void malformedShellResponseCannotBeUsedAsAnIconListDuringRelease() {
+        for (String response : new String[]{null, "clock,wifi", ""}) {
+            assertFalse(SystemStatusBarContentState.isSafeExplicitRaw(
+                    SystemStatusBarContentPolicy.normalizeShellRead(response)));
+        }
+    }
+
     @Test public void shellBreakingAndControlCharactersRemainRejected() {
         assertFalse(SystemStatusBarContentState.isSafeExplicitRaw("clock,'bluetooth"));
         assertFalse(SystemStatusBarContentState.isSafeExplicitRaw("clock,bluetooth\n"));

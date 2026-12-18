@@ -88,7 +88,7 @@
     },
     {
       "name": "natro_service_mode_self",
-      "contents": "Исходная видимость входов Natro и история скрытия.",
+      "contents": "Исходные состояния входов Natro и история скрытия. Временный prepared до подтверждения списка восстановления, recorded без prepared означает выбранный Natro. Записи прежних версий поддерживаются.",
       "source": "app/src/main/java/dezz/status/widget/servicemode/NatroSelfVisibility.java",
       "historical_restore_policy_to_implement": "Нет. Локальный журнал возврата, не команда скрыть приложение.",
       "restore_policy": "На том же устройстве сохраняется целиком; на другом импортированная история архивируется отдельно, действующий локальный журнал сохраняется."
@@ -246,7 +246,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/AppRuntimeBootstrap.java": {
-      "sha256": "b9cef7a3f1d826c352e2d93c61fe7702696bd5e8ba19e8db6391095cdee05840",
+      "sha256": "0e6caaaf7807a8c45d05ae73e4b1a73a64cbd61e81e24e7ae0257ad46f0901d4",
       "access_kinds": [
         "files"
       ]
@@ -334,7 +334,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/StatusWidgetApplication.java": {
-      "sha256": "00ed77be5be87bc15f6c6ebd41a2b2b5ad571bacaccbd022394c7bff8cdc7746",
+      "sha256": "ae87641ae6b517a27d55384328b8bdc158a521a9d31200b35fc0936b529312a6",
       "access_kinds": [
         "files"
       ]
@@ -394,7 +394,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupMaintenance.java": {
-      "sha256": "1415e696a515c4330c03eae0be54d94133592eaa7bca8269411c3ed361b31d5d",
+      "sha256": "0fe7bb167004ad03fcf4a6351b82ec79b6db464905fa4700d90d6a5cf95cc98c",
       "access_kinds": [
         "files",
         "preferences"
@@ -663,7 +663,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/servicemode/NatroSelfVisibility.java": {
-      "sha256": "68d2b63a8084434046a9293f8acc96ce912b6614b49999ab87c13b8d23100627",
+      "sha256": "819ec49ca300fc2fa65959b777655153ba4c46218841a8bd3131812e0d580162",
       "access_kinds": [
         "preferences"
       ]
@@ -843,7 +843,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/AutoService.java": {
-      "sha256": "e6b06a9fb0154216f4560733f382e6dca0e9f3b10ae275150e90ae9993d1437e",
+      "sha256": "91074b9916c98cbcac5a26147661979f463c14a30d16a9cf6f52746720301dfd",
       "access_kinds": [
         "files"
       ]

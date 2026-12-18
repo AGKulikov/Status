@@ -91,6 +91,10 @@ public final class AutoService extends Service {
             if(!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                     && !Intent.ACTION_USER_UNLOCKED.equals(action)
                     && !"android.intent.action.QUICKBOOT_POWERON".equals(action)) return;
+            resumeIfEnabled(c);
+        }
+        /** Called on a worker after normal startup or explicit exit from service mode. */
+        public static void resumeIfEnabled(Context c) {
             try {
                 if(unlocked(c) && new Vault(c).exists())
                     c.sendBroadcast(new Intent(c,Boot.class).setAction(WAKE));

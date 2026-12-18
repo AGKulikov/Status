@@ -42,6 +42,7 @@ public final class ClimatePanelService extends Service {
 
     @Nullable private ClimatePanelOverlayController controller;
     @Nullable private Preferences preferences;
+    private static ClimatePanelService active;
     private boolean explicitRestore;
     private boolean runtimeInitialized;
 
@@ -85,6 +86,7 @@ public final class ClimatePanelService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        active = this;
         createNotificationChannel();
         // Android allows only a few seconds after startForegroundService(). Do this before
         // constructing the ECARX integration or attempting privileged shell discovery.
@@ -106,6 +108,10 @@ public final class ClimatePanelService extends Service {
 
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         String action = intent == null ? ACTION_APPLY : intent.getAction();
         dezz.status.widget.diagnostics.ActionRecorder.recordServiceIntent(
                 getClass().getName(), action, startId);
@@ -144,6 +150,21 @@ public final class ClimatePanelService extends Service {
         }
     }
 
+    /** Main thread. Use the existing serialized reservation controller if one is alive. */
+    public static void suspendForServiceMode(Context context, java.util.function.Consumer<Boolean> done) {
+        ClimatePanelService service = active;
+        if (service != null && service.controller != null) {
+            service.explicitRestore = true;
+            ClimatePanelOverlayController current = service.controller;
+            service.controller = null;
+            current.suspendForServiceMode(done);
+        } else if (new ScreenReservationStateStore(context).hasManagedReservation()) {
+            new ScreenReservationController(context).restore(result -> done.accept(result.success));
+        } else {
+            done.accept(true);
+        }
+    }
+
     private void finishStop() {
         updateRuntimeStatus("stopped", "Панель выключена, область экрана восстановлена");
         stopForeground(true);
@@ -152,6 +173,7 @@ public final class ClimatePanelService extends Service {
 
     @Override
     public void onDestroy() {
+        if (active == this) active = null;
         ClimatePanelOverlayController current = controller;
         controller = null;
         if (current != null) {

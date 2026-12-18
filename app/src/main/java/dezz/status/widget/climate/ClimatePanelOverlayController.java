@@ -233,6 +233,11 @@ public final class ClimatePanelOverlayController {
         if (restoreReservation) reservationController.restore(result -> { });
     }
 
+    void suspendForServiceMode(java.util.function.Consumer<Boolean> done) {
+        destroy(false);
+        reservationController.restore(result -> done.accept(result.success));
+    }
+
     private void requestCompactMode() {
         main.removeCallbacks(reservationApply);
         boolean shouldRestore = reservationBackend == ReservationBackend.OVERSCAN

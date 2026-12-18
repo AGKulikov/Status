@@ -71,7 +71,7 @@
 
     <string name="service_mode_permissions_required_title">Требуются разрешения</string>
     <string name="service_mode_permissions_required_message">Разрешения на телефонные вызовы необходимы для разблокировки по PIN-коду. Без них вы не сможете открыть приложение, набрав PIN.</string>
-    <string name="service_mode_permissions_required_to_hide_message">Для скрытия приложений необходимы разрешения на телефонные вызовы. Без них после скрытия вы не сможете отобразить приложение, набрав PIN-код — иконка останется скрытой без возможности восстановления.\n\nВыдать разрешения?</string>
+    <string name="service_mode_permissions_required_to_hide_message">Для возврата Natro по PIN через звонилку нужен доступ к телефонным вызовам. Резервный вход находится в системных настройках приложения Natro.\n\nВыдать разрешения?</string>
     <string name="service_mode_grant_permissions">Выдать</string>
     <string name="service_mode_permissions_open_settings_message">Разрешения на телефонные вызовы были ранее отклонены. Чтобы их выдать, перейдите в настройки приложения и включите их вручную. Без этих разрешений после скрытия вы не сможете отобразить приложение, набрав PIN-код.</string>
     <string name="service_mode_open_settings">Открыть настройки</string>

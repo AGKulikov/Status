@@ -59,6 +59,12 @@ public class KeepAliveService extends Service {
      * starting a foreground service from the background.
      */
     static void start(Context context) {
+        // A foreground service must display a notification. In self mode recovery instead
+        // relies on the manifest PIN receiver and the operating system's preferences entry.
+        if (new NatroSelfVisibility(context).hasBaseline()) {
+            stop(context);
+            return;
+        }
         // minSdk 28 (> O), so startForegroundService is always available.
         context.startForegroundService(new Intent(context, KeepAliveService.class));
     }
