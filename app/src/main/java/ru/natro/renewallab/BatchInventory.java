@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
  */
 final class BatchInventory {
     private static final int LIMIT = 128;
+    // Reserved parent field for a host whose declared extensions could not be
+    // verified. The native side never discloses out-of-scope extension IDs.
+    private static final String UNRESOLVED = "!plugins";
     private static final Pattern CODE = Pattern.compile("[A-Z0-9]{10}");
     private static final Pattern VERSION = Pattern.compile("[A-Za-z0-9.+_-]{0,32}");
     private static final Pattern HASH = Pattern.compile("[A-F0-9]{64}");
@@ -54,14 +57,15 @@ final class BatchInventory {
 
     private static final class App {
         final String wire, bundle, id, team, parent;
-        final boolean full;
+        final boolean full, unresolved;
 
         App(String wire, String[] fields) {
             this.wire = wire;
             bundle = fields[0];
             id = fields[1];
             team = fields[2];
-            parent = fields[5];
+            unresolved = UNRESOLVED.equals(fields[5]);
+            parent = unresolved ? "" : fields[5];
             full = !id.isEmpty() && !team.isEmpty() && !fields[3].isEmpty() && !fields[4].isEmpty();
         }
 
@@ -71,7 +75,8 @@ final class BatchInventory {
                     || (!f[1].isEmpty() && !validIdentity(f[1], f[0]))
                     || (!f[2].isEmpty() && !CODE.matcher(f[2]).matches())
                     || !VERSION.matcher(f[3]).matches() || !VERSION.matcher(f[4]).matches()
-                    || (!f[5].isEmpty() && (!validBundle(f[5]) || f[0].equals(f[5])))) return null;
+                    || (!f[5].isEmpty() && !UNRESOLVED.equals(f[5])
+                        && (!validBundle(f[5]) || f[0].equals(f[5])))) return null;
             return new App(wire, f);
         }
     }
@@ -161,6 +166,7 @@ final class BatchInventory {
         List<Profiles.Entry> extensions = new ArrayList<>(), hosts = new ArrayList<>();
         selected = new HashMap<>();
         unresolved = new HashSet<>();
+        for (App app : apps.values()) if (app.unresolved) unresolved.add(app.bundle);
         for (Map.Entry<String, Group> item : groups.entrySet()) {
             String id = item.getKey();
             Group group = item.getValue();
@@ -168,7 +174,7 @@ final class BatchInventory {
             App app = apps.get(id);
             if (!app.parent.isEmpty()) {
                 App host = apps.get(app.parent);
-                if (host == null || !host.parent.isEmpty() || groups.get(app.parent).reason != null
+                if (host == null || host.unresolved || !host.parent.isEmpty() || groups.get(app.parent).reason != null
                         || !app.team.equals(host.team) || !possibleChild(app.parent, id, app.team)) {
                     group.reason = "не подтверждена связь с основным приложением";
                     continue;
@@ -178,6 +184,12 @@ final class BatchInventory {
                 hosts.add(group.newest);
             }
             selected.put(id, group.newest);
+        }
+        // An explicit relationship is stronger evidence than an ID prefix.
+        // A mismatching CopyAll team must also block the declared parent.
+        for (App app : apps.values()) {
+            if (!app.parent.isEmpty() && !selected.containsKey(app.bundle))
+                unresolved.add(app.parent);
         }
         for (Profiles.Entry host : hosts) {
             for (Profiles.Entry child : entries) {
@@ -198,7 +210,7 @@ final class BatchInventory {
             Profiles.Entry entry = group.newest;
             text.append('\n').append(label(entry)).append(" · ").append(Inventory.date(entry));
             if (group.reason != null) text.append(" · пропуск, ").append(group.reason);
-            else if (unresolved.contains(entry.bundle())) text.append(" · расширение не подтверждено");
+            else if (unresolved.contains(entry.bundle())) text.append(" · пропуск, не удалось подтвердить все расширения");
             else if (!apps.get(entry.bundle()).parent.isEmpty()) text.append(" · расширение");
         }
         summary = text.toString();

@@ -843,7 +843,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/AutoService.java": {
-      "sha256": "23284b23f1f1acfa6f6a3e8a596fced55adf7c655be79a25e136c65c3346f962",
+      "sha256": "e6b06a9fb0154216f4560733f382e6dca0e9f3b10ae275150e90ae9993d1437e",
       "access_kinds": [
         "files"
       ]
@@ -856,7 +856,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/Vault.java": {
-      "sha256": "a100b3b8f5b642497df320323472ce0501af92235ea0f444b5155aaf71984042",
+      "sha256": "8dc823e4c2099036159ae2e93f0f9b9aaed48a3bd86385c7c398f123bdbd5419",
       "access_kinds": [
         "files",
         "keystore"

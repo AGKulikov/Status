@@ -21,7 +21,9 @@ final class BatchState {
         byte[] batchSession(BatchState grant) throws Exception;
         boolean enableBatch(String team,byte[] session) throws Exception;
         boolean disableBatch(BatchState grant) throws Exception;
-        boolean reserve(BatchState grant,String bundle,Profiles.Entry next) throws Exception;
+        // Return the exact snapshot replaced under the store lock, or null on refusal.
+        BatchState reserveForWrite(BatchState grant,Profiles.Entry source,Profiles.Entry next) throws Exception;
+        boolean notInstalled(BatchState before,String bundle,Profiles.Entry attempted) throws Exception;
         boolean confirm(BatchState grant,String bundle,Profiles.Entry installed) throws Exception;
     }
 
@@ -112,6 +114,17 @@ final class BatchState {
     BatchState confirm(String bundle,Profiles.Entry installed) {
         if(!enabled || !pending(bundle) || !matches(bundle,installed)) return null;
         return update(bundle,installed,false);
+    }
+    // Only the synchronous owner of a definitely unsent/rejected request may
+    // restore its previous checkpoint. Preserve writes to every other target.
+    BatchState notInstalled(BatchState before,String bundle,Profiles.Entry attempted) {
+        if(!sameGrant(before) || !pending(bundle) || !matches(bundle,attempted)
+                || before.pending(bundle) || before.reserve(bundle,attempted)==null) return null;
+        Map<String,Checkpoint> copy=new TreeMap<>(history);
+        Checkpoint prior=before.checkpoint(bundle);
+        if(prior==null) copy.remove(key(bundle));
+        else copy.put(key(bundle),prior);
+        return new BatchState(team,enabled,generation,copy);
     }
     // Legacy Cycle does not carry a Team ID. Fail closed for Natro Test across
     // identities, without preventing the rest of a batch from progressing.

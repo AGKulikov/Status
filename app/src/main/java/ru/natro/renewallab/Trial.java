@@ -15,6 +15,7 @@ final class Trial {
         boolean reserve(Inventory current, String anchor, Profiles.Entry next) throws Exception;
     }
     private Guard guard;
+    private Inventory finalInventory;
     synchronized void guard(Guard guard) {
         if(this.guard!=null || guard==null || sent) throw new IllegalStateException();
         this.guard=guard;
@@ -86,7 +87,7 @@ final class Trial {
         if (file!=null) Arrays.fill(file,(byte)0);
         file=null;
     }
-    synchronized void close() { erase(); reviewedDevice=null; state=State.CLOSED; }
+    synchronized void close() { erase(); reviewedDevice=null; finalInventory=null; state=State.CLOSED; }
     private byte[] reject(String cause) { reason=cause; close(); return null; }
     synchronized boolean preview() { return state==State.REVIEW; }
     synchronized boolean submitted() { return sent; }
@@ -153,10 +154,11 @@ final class Trial {
                 state=State.REVIEW; deadline=tick+120000;
                 return null;
             }
-            // The write-ahead record is committed only AFTER the final fresh
-            // lookup, CMS and compatibility checks, BEFORE bytes cross JNI.
-            if(guard!=null && !guard.reserve(inv,anchor,next))
-                return reject("Условия изменились или запись уже ожидалась. Повтор запрещён.");
+            // Transfer checked bytes only to the local encoder. Commit the guard
+            // on the same worker when the authenticated socket is ready (event 11).
+            // The single-app guard uses this exact snapshot, never a cached lookup.
+            if(all() && guard==null) return reject("Нет разрешения на передачу профиля.");
+            finalInventory=inv;
             byte[] pass=file.clone();
             erase();
             state=State.HANDED_OFF;
@@ -180,6 +182,17 @@ final class Trial {
     }
     synchronized boolean sending() {
         if(state!=State.HANDED_OFF) return false;
+        if(guard!=null) {
+            try {
+                if(tick()>deadline || !guard.reserve(finalInventory,anchor,candidate)) {
+                    reject("Срок проверки истёк или разрешение изменилось.");
+                    return false;
+                }
+            } catch(Exception failed) {
+                reject("Не удалось сохранить попытку. Передача отменена.");
+                return false;
+            } finally { finalInventory=null; }
+        }
         state=State.SENDING;
         return sent=true;
     }

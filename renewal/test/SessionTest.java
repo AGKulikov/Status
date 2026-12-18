@@ -4,6 +4,78 @@ import java.io.IOException;
 public final class SessionTest {
     static int count;
     static void ok(boolean value) { if (!value) throw new AssertionError(count); count++; }
+    private static Session failedVisit() {
+        Session s=new Session();
+        s.observe("1/A","A",0);
+        ok(s.due(2000));
+        s.handled(2000);
+        ok(s.retryLater("1/A",3000)==10);
+        return s;
+    }
+    private static void retryChecks() {
+        Session s=new Session();
+        ok(s.retryLater("1/A",0)==0);
+        s.observe("1/A","A",100);
+        ok(s.retryLater("1/A",110)==0); // not yet handled
+        s.handled(2100);
+        ok(s.retryLater("2/A",2200)==0); // stale callback
+        long now=3000;
+        for(int seconds:new int[]{10,30,90,180}) {
+            ok(s.retryLater("1/A",now)==seconds);
+            ok(s.retryPending());
+            ok(s.retryLater("1/A",now+1)==0); // two failed families share a deadline
+            now+=seconds*1000L;
+            s.observe("1/A","A",now-1);
+            ok(!s.due(now-1));
+            ok(s.due(now));
+            s.handled(now);
+            ok(!s.retryPending() && !s.due(now));
+            now+=7500; // delay starts after the last attempt finishes
+        }
+        ok(s.retryLater("1/A",now)==0 && !s.retryPending());
+        ok(!s.due(now+3600000));
+        for(int gap:new int[]{0,1,1000,5000,9999}) {
+            Session reconnect=failedVisit();
+            if(gap>0) reconnect.observe(null,null,4000);
+            long back=4000+gap;
+            reconnect.observe("2/A","A",back);
+            ok(!reconnect.retryPending() && !reconnect.due(back+1999));
+            ok(reconnect.due(back+2000));
+            reconnect.handled(back+2000);
+            ok(!reconnect.due(back+300000));
+        }
+        s.interrupted(); // manual or fresh start
+        s.observe("1/A","A",now);
+        ok(s.due(now+2000));
+        s.handled(now+2000);
+        ok(s.retryLater("1/A",now+3000)==10);
+        s.interrupted();
+        ok(!s.retryPending() && !s.due(now+13000));
+        s=failedVisit();
+        s.observe(null,null,4000);
+        ok(!s.retryPending() && !s.due(13000));
+        s.observe("2/A","A",14000);
+        ok(!s.due(15999) && s.due(16000));
+        s.handled(16000);
+        ok(s.retryLater("2/A",16001)==10);
+        s.observe("3/B","B",17000);
+        ok(!s.retryPending() && !s.due(18999) && s.due(19000));
+        s.handled(19000);
+        ok(!s.due(26001)); // no old retry for a different phone
+        s=failedVisit();
+        ok(!s.resumed(500));
+        ok(s.resumed(10500) && !s.retryPending());
+        s.requireReadBack("A");
+        s.observe("1/A","A",13000);
+        ok(!s.due(14999) && s.due(15000));
+        s.handled(15000);
+        ok(s.retryLater("1/A",15100)==0); // wake readback has no Apple request
+        s.completedReadBack("A");
+        ok(!s.due(40000));
+        s=failedVisit();
+        s.suppressCurrent();
+        ok(!s.retryPending() && !s.due(13000));
+    }
     private static void wakeChecks() {
         Session s = new Session();
         ok(!s.resumed(123000)); // baseline after process creation
@@ -42,6 +114,7 @@ public final class SessionTest {
     }
     public static void main(String[] args) throws Exception {
         wakeChecks();
+        retryChecks();
         Session s = new Session();
         s.observe(null, null, 100);
         ok(!s.due(100));

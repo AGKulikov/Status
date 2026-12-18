@@ -76,7 +76,7 @@ public final class CycleTest {
 
     private enum Fault {
         NONE, READ, SOURCE, CHALLENGE_REQUIRED, EXPIRED, OFFLINE, LATE_AUTH, CANCEL, DISABLE, REGRANT, RESET, DEVICE, LOST_B, TIMEOUT,
-        BEFORE_ACK, AFTER_ACK, WRONG_READBACK, FALSE_SUCCESS
+        CONNECT_FAIL, REFUSED, BEFORE_ACK, AFTER_ACK, WRONG_READBACK, FALSE_SUCCESS
     }
     private final class Phone implements Cycle.Link {
         final Memory store;
@@ -148,9 +148,12 @@ public final class CycleTest {
             byte[] out = trial.decide(inventory(current), Arrays.asList(current),
                     fault == Fault.DEVICE ? other : device, clock + 1000, tick);
             if (out == null) return 55;
-            recorded(store, file, true); // Must already be durable before returning bytes to JNI.
-            check(Arrays.equals(out, file) && trial.sending() && !trial.sending(), "one exact handoff");
+            if(fault==Fault.CONNECT_FAIL) return 50;
+            if(!trial.sending()) return 55;
+            recorded(store, file, true); // Durable before the first socket write.
+            check(Arrays.equals(out, file) && trial.submitted() && !trial.sending(), "one exact handoff");
             sends++;
+            if(fault==Fault.REFUSED) return 51;
             if (fault == Fault.BEFORE_ACK) throw new IOException("private error");
             check(trial.accepted(), "acknowledgement");
             if (fault == Fault.AFTER_ACK) return 53;
@@ -291,6 +294,12 @@ public final class CycleTest {
         recorded(manual,b,false);
     }
     private void failures() throws Exception {
+        for(Fault fault:new Fault[]{Fault.CONNECT_FAIL,Fault.REFUSED}) {
+            Memory prior=enabled(a);
+            check(cycle(prior,fault,now,b,a).sends==(fault==Fault.REFUSED?1:0),"known install refusal");
+            recorded(prior,a,false);
+            check(cycle(prior.restart(),Fault.NONE,now,b,a).sends==1,"later single renewal still works");
+        }
         for (Fault fault : new Fault[]{Fault.READ, Fault.SOURCE, Fault.CANCEL, Fault.DISABLE, Fault.REGRANT,
                 Fault.RESET, Fault.DEVICE, Fault.TIMEOUT, Fault.NONE}) {
             Memory store = enabled(a);

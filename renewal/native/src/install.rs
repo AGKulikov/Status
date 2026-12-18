@@ -139,11 +139,16 @@ fn encode(mut profile: Vec<u8>) -> Result<Buffer> {
 fn check_status(bytes: &[u8]) -> Result<()> {
     let value = lookup::decode(bytes).map_err(|_| 52)?;
     let response = value.as_dictionary().ok_or(52)?;
-    if lookup::has_error(response) {
-        return Err(51);
-    }
     match response.get("Status") {
-        Some(Value::Integer(status)) if status.as_unsigned() == Some(0) => Ok(()),
+        // Only an explicit nonzero status permits releasing a reservation.
+        // Conflicting success/error fields are an uncertain result.
+        Some(Value::Integer(status)) if status.as_unsigned() == Some(0) => {
+            if lookup::has_error(response) {
+                Err(52)
+            } else {
+                Ok(())
+            }
+        }
         Some(Value::Integer(_)) => Err(51),
         _ => Err(52),
     }
@@ -169,11 +174,13 @@ pub(super) async fn run(
     if stopped() {
         return Err(98);
     }
-    stage.set(Stage::Sending);
-    event(11).map_err(|_| 52)?;
+    // The batch reservation is written synchronously by event 11. No await
+    // separates this final check from the first potentially partial write.
+    event(11).map_err(|_| 50)?;
     if stopped() {
-        return Err(52);
+        return Err(50);
     }
+    stage.set(Stage::Sending);
     stream
         .write_u32(packet.0.len() as u32)
         .await

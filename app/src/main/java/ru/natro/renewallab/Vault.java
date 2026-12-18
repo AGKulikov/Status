@@ -325,29 +325,49 @@ final class Vault implements Cycle.Store, BatchState.Store {
             }
         }
     }
-    @Override public boolean reserve(BatchState grant,String bundle,Profiles.Entry next) throws Exception {
-        return checkpoint(grant,bundle,next,false);
+    @Override public BatchState reserveForWrite(BatchState grant,Profiles.Entry source,Profiles.Entry next) throws Exception {
+        if(source==null || next==null || !source.appId.equals(next.appId)
+                || !next.expiry.isAfter(source.expiry)) return null;
+        return checkpoint(grant,source.bundle(),next,false,source);
+    }
+    boolean reserve(BatchState grant,String bundle,Profiles.Entry next) throws Exception {
+        return checkpoint(grant,bundle,next,false,null)!=null;
     }
     @Override public boolean confirm(BatchState grant,String bundle,Profiles.Entry installed) throws Exception {
-        return checkpoint(grant,bundle,installed,true);
+        return checkpoint(grant,bundle,installed,true,null)!=null;
     }
-    private boolean checkpoint(BatchState grant,String bundle,Profiles.Entry entry,boolean confirm)
-            throws Exception {
+    @Override public boolean notInstalled(BatchState before,String bundle,Profiles.Entry attempted) throws Exception {
         synchronized (LOCK) {
-            if (grant==null || !exists()) return false;
-            try (Record r=load()) {
-                if (!grant.sameGrant(r.batch)) return false;
-                // Compare the current on-disk history, never a visit's older snapshot.
-                BatchState next=confirm?r.batch.confirm(bundle,entry):r.batch.reserve(bundle,entry);
-                if (next==null) return false;
-                if (!confirm && Profiles.isTest(bundle)) {
-                    Cycle single=r.single();
-                    if (single!=null && (single.pending || single.digest.equals(entry.digest)
-                            || !entry.expiry.isAfter(single.expiry))) return false;
-                }
+            if(before==null || !exists()) return false;
+            try(Record r=load()) {
+                if(!before.sameGrant(r.batch)) return false;
+                BatchState next=r.batch.notInstalled(before,bundle,attempted);
+                if(next==null) return false;
                 r.batch=next;
                 commit(r,false);
                 return true;
+            }
+        }
+    }
+    private BatchState checkpoint(BatchState grant,String bundle,Profiles.Entry entry,boolean confirm,
+                                  Profiles.Entry source)
+            throws Exception {
+        synchronized (LOCK) {
+            if (grant==null || !exists()) return null;
+            try (Record r=load()) {
+                BatchState prior=r.batch;
+                if (!grant.sameGrant(prior) || (source!=null && !prior.canContinue(bundle,source))) return null;
+                // Compare the current on-disk history, never a visit's older snapshot.
+                BatchState next=confirm?r.batch.confirm(bundle,entry):r.batch.reserve(bundle,entry);
+                if (next==null) return null;
+                if (!confirm && Profiles.isTest(bundle)) {
+                    Cycle single=r.single();
+                    if (single!=null && (single.pending || single.digest.equals(entry.digest)
+                            || !entry.expiry.isAfter(single.expiry))) return null;
+                }
+                r.batch=next;
+                commit(r,false);
+                return prior;
             }
         }
     }

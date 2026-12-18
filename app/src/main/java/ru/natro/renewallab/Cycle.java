@@ -186,7 +186,7 @@ final class Cycle {
                 if(!current.anchor.equals(anchor) || !current.matches(fresh.latest(anchor)) ||
                     !waiting.matches(candidate) || !candidate.expiry.isAfter(current.expiry)) return false;
                 reserved[0]=swap(store,current,waiting,link);
-                return reserved[0] && link.current();
+                return reserved[0];
             });
             if(!link.current() || link.execute(item,false)!=54 || !item.preview()) {
                 link.report("Проверка файла остановлена. "+item.error()); return;
@@ -196,6 +196,10 @@ final class Cycle {
             if(code==56 && reserved[0] && item.verified() && swap(store,waiting,current.track(next,false),link)) {
                 link.report("Профиль установлен до "+Inventory.date(next)+
                     ". Полный хеш совпал. Запуск после прежнего срока не проверен.");
+            } else if(reserved[0] && (code==50 || code==51) && !item.acknowledged()
+                    && swap(store,waiting,current,link)) {
+                link.report(code==50?"Установка не началась. Проверю при следующем подключении.":
+                        "iPhone отклонил установку. Старый профиль сохранён.");
             } else if(reserved[0]) {
                 link.report("Запись не подтверждена • код "+code+". При подключении сначала проверю результат.");
             } else link.report("Установка отменена до передачи • код "+code+".");

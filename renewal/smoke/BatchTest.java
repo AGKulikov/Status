@@ -63,15 +63,20 @@ public final class BatchTest {
         public boolean disableBatch(BatchState grant) throws Exception {
             return grant.sameGrant(batch()) && save(batch().disable());
         }
-        public boolean reserve(BatchState grant,String bundle,Profiles.Entry next) throws Exception {
-            if(refuseReserve || !grant.sameGrant(batch()) || !save(batch().reserve(bundle,next))) return false;
+        public BatchState reserveForWrite(BatchState grant,Profiles.Entry source,Profiles.Entry next) throws Exception {
+            BatchState before=batch();
+            if(refuseReserve || !grant.sameGrant(before) || !before.canContinue(source.bundle(),source)
+                    || !save(before.reserve(source.bundle(),next))) return null;
             reserves++;
-            return true;
+            return before;
         }
         public boolean confirm(BatchState grant,String bundle,Profiles.Entry installed) throws Exception {
             if(!grant.sameGrant(batch()) || !save(batch().confirm(bundle,installed))) return false;
             confirms++;
             return true;
+        }
+        public boolean notInstalled(BatchState before,String bundle,Profiles.Entry attempted) throws Exception {
+            return save(batch().notInstalled(before,bundle,attempted));
         }
     }
     private Memory enabled() throws Exception {
@@ -86,7 +91,13 @@ public final class BatchTest {
         final List<String> requests=new ArrayList<>(), sent=new ArrayList<>();
         final List<byte[]> borrowed=new ArrayList<>();
         String failId="", lostReply="", missing="", faultDevice="";
-        boolean wakeReadOnly;
+        boolean wakeReadOnly,continuation;
+        final Set<String> done=new HashSet<>();
+        int retries,installFault;
+        String interruptedId="", unresolvedHost="";
+        public void retryLater() { retries++; }
+        public boolean alreadyRenewed(Profiles.Entry e) { return done.contains(e.digest); }
+        public void renewed(Profiles.Entry e) { done.add(e.digest); }
         int failure, previews, applies, logins;
         Phone(Memory store,String... ids) throws Exception {
             this.store=store;
@@ -104,7 +115,8 @@ public final class BatchTest {
                 if(bundle.equals(missing)) continue;
                 String t=bundle.equals(FOREIGN)?OTHER_TEAM:team;
                 wire.append('\n').append(bundle).append('\t').append(t).append('.').append(bundle)
-                    .append('\t').append(t).append("\t2.4\t9\t").append(bundle.equals(CHILD)?HOST:"");
+                    .append('\t').append(t).append("\t2.4\t9\t")
+                    .append(bundle.equals(unresolvedHost)?"!plugins":bundle.equals(CHILD)?HOST:"");
             }
             return BatchInventory.from(Profiles.inspectAll(raw()),wire.toString());
         }
@@ -138,16 +150,24 @@ public final class BatchTest {
             if(outgoing==null) return 55;
             Profiles.Entry next=entry(outgoing);
             String id=next.bundle();
+            check(!store.batch().pending(id),"preparing the local packet does not claim a write");
+            boolean fault=id.equals(interruptedId);
+            if(fault && installFault==50) return 50;
+            if(!item.sending()) return 55;
             check(store.batch().pending(id) && store.batch().matches(id,next),"durable per-ID reservation first");
             check(Arrays.equals(outgoing,candidates.get(id)) && !sent.contains(id),"exact bytes once");
-            check(item.sending() && !item.sending(),"one JNI handoff");
+            check(item.submitted() && !item.sending(),"one JNI handoff");
+            if(fault && installFault==98) return 50; // cancelled between event 11 and write
             sent.add(id);
+            if(fault && (installFault==51 || installFault==52)) return installFault;
             check(item.accepted(),"phone acknowledged");
             if(id.equals(lostReply)) return 53;
             installed.put(id,outgoing.clone());
             return item.checkReadback(Profiles.inspectAll(raw()))?56:53;
         }
         void visit() {
+            if(!continuation) done.clear();
+            retries=0;
             requests.clear(); sent.clear(); borrowed.clear(); previews=applies=logins=0;
             Batch.run(store,this,team,store==null);
             for(byte[] buffer:borrowed) check(Arrays.equals(buffer,new byte[buffer.length]),"wipe provider response");
@@ -212,6 +232,15 @@ public final class BatchTest {
         absent.missing=CHILD;
         absent.visit();
         check(absent.sent.equals(Collections.singletonList(TASKS)),"unresolved extension blocks host");
+        Phone unprofiled=new Phone(enabled(),HOST,TASKS);
+        unprofiled.unresolvedHost=HOST;
+        unprofiled.visit();
+        check(unprofiled.sent.equals(Collections.singletonList(TASKS))
+                && !unprofiled.requests.contains(HOST),"extension not in CopyAll blocks only its host");
+        unprofiled.unresolvedHost="";
+        unprofiled.add(CHILD);
+        unprofiled.visit();
+        check(unprofiled.sent.equals(Arrays.asList(CHILD,HOST)),"complete family proceeds on fresh lookup");
         Phone denied=new Phone(enabled(),HOST,CHILD,TASKS);
         denied.failId=CHILD; denied.failure=5;
         denied.visit();
@@ -267,12 +296,87 @@ public final class BatchTest {
             check(rejected.logins==(failure==3?1:0),"request sign-in only after refused session");
         }
     }
+    private void recovery() throws Exception {
+        for(int code:new int[]{50,98,51,52}) {
+            Phone p=new Phone(enabled(),HOST,CHILD,TASKS);
+            p.interruptedId=CHILD;
+            p.installFault=code;
+            p.visit();
+            check(p.sent.contains(TASKS) && !p.sent.contains(HOST),"fault affects only this family");
+            check(p.store.batch().pending(CHILD)==(code==52),"only uncertain transmission must stay pending");
+            check(p.retries==((code==50 || code==98)?1:0),"schedule only a known pre-write failure");
+            check(p.store.batch().matches(TASKS,entry(fixture("tasks-new"))),"other confirmation retained");
+            p.interruptedId="";
+            p.continuation=p.retries>0;
+            p.candidates.put(TASKS,fixture("tasks-next"));
+            p.visit();
+            if(code==52) {
+                check(!p.requests.contains(CHILD) && !p.requests.contains(HOST),"lost reply blocks repeat");
+                check(p.store.disableBatch(p.store.batch()) && p.store.enableBatch(team,SESSION),"new grant");
+                p.visit();
+                check(p.store.batch().pending(CHILD) && !p.requests.contains(CHILD),"uncertainty survives re-enable");
+            } else {
+                check(p.sent.contains(CHILD) && p.sent.contains(HOST) && !p.store.batch().pending(CHILD),
+                    "a successful reconnect cannot be blocked by a known non-install");
+                if(p.continuation) check(!p.requests.contains(TASKS),"retry avoids second independent renewal");
+            }
+        }
+        for(int code:new int[]{2,8,3,4,5,6,7}) {
+            Phone p=new Phone(enabled(),TASKS);
+            p.failId=TASKS; p.failure=code; p.visit();
+            boolean transientError=code==2 || code==8;
+            check(p.retries==(transientError?1:0),"bounded retry only for network or timeout");
+            if(transientError) {
+                p.continuation=true;
+                p.failId="";
+                p.visit();
+                check(p.sent.equals(Collections.singletonList(TASKS)) && p.retries==0,"retry after delayed internet");
+            }
+        }
+        Phone dry=new Phone(null,TASKS);
+        dry.failId=TASKS; dry.failure=2; dry.visit();
+        check(dry.retries==0 && dry.sent.isEmpty(),"preview cannot create a retry");
+    }
+    private void delayedInternet() throws Exception {
+        // One stable route. First group succeeded before the network outage.
+        // An automatic continuation must not ask for those profiles again.
+        for(int restored:new int[]{1,12,13,43,133,5000}) {
+            Memory state=enabled();
+            Phone p=new Phone(state,HOST,CHILD,TASKS);
+            Session s=new Session();
+            List<Integer> attempts=new ArrayList<>();
+            for(int sec=0;sec<=3600;sec++) {
+                long tick=1000L*sec;
+                s.observe("wifi/1","hotspot",tick);
+                if(!s.due(tick)) continue;
+                s.handled(tick);
+                p.continuation=!attempts.isEmpty();
+                attempts.add(sec);
+                p.failId=sec>=restored?"":TASKS;
+                p.failure=2;
+                p.visit();
+                if(p.continuation) check(p.requests.equals(Collections.singletonList(TASKS)),
+                    "only unfinished application is fetched on the same route");
+                if(p.retries>0) s.retryLater("wifi/1",tick);
+            }
+            List<Integer> expected=new ArrayList<>();
+            for(int due:new int[]{2,12,42,132,312}) {
+                expected.add(due);
+                if(due>=restored) break;
+            }
+            check(attempts.equals(expected),"retry starts once at each due time and stops after success or limit");
+            check(state.confirms==(restored<=312?3:2) && state.reserves==state.confirms,
+                  "no duplicate writes during one simulated hour");
+        }
+    }
     public static void main(String[] args) throws Exception {
         BatchTest suite=new BatchTest(args);
         suite.changedFamily();
         suite.firstUse();
         suite.families();
         suite.interrupted();
+        suite.recovery();
+        suite.delayedInternet();
         System.out.println("BatchTest: "+suite.checks+" checks, synthetic CMS and simulated phone only");
     }
 }

@@ -377,6 +377,39 @@ public class VaultTest {
         assertFalse(second.disableBatch(current));
     }
 
+    @Test public void failedWriteRestoresOnlyTheAffectedCheckpointAndOnlyForTheSameGrant() throws Exception {
+        setupRecord();
+        Cycle.disable(first);
+        assertTrue(first.enableBatch(TEAM,SESSION));
+        BatchState grant=first.batch();
+        Profiles.Entry initial=profile(APP,1), proposed=profile(APP,2), later=profile(APP,3);
+        String widget=APP+".widget";
+        BatchState before=second.reserveForWrite(grant,initial,proposed);
+        assertNotNull(before);
+        assertNull(first.reserveForWrite(grant,initial,proposed));
+        assertTrue(first.reserve(grant,widget,profile(widget,3)));
+        assertFalse(second.notInstalled(before,APP,later));
+        assertTrue(second.notInstalled(before,APP,proposed));
+        assertFalse(second.notInstalled(before,APP,proposed));
+        assertFalse(first.batch().tracked(APP));
+        assertTrue(first.batch().pending(widget));
+        assertNotNull(second.reserveForWrite(grant,initial,proposed));
+        assertTrue(first.confirm(grant,APP,proposed));
+        assertFalse(second.notInstalled(before,APP,proposed));
+        assertNull(first.reserveForWrite(grant,initial,later));
+        BatchState confirmed=second.reserveForWrite(grant,proposed,later);
+        assertTrue(confirmed.matches(APP,proposed));
+        assertTrue(first.notInstalled(confirmed,APP,later));
+        assertTrue(second.batch().matches(APP,proposed));
+        assertFalse(second.batch().pending(APP));
+        assertNotNull(first.reserveForWrite(grant,proposed,later));
+        assertTrue(second.disableBatch(grant));
+        assertTrue(second.enableBatch(TEAM,SESSION));
+        assertFalse(first.notInstalled(confirmed,APP,later));
+        assertTrue(second.batch().pending(APP));
+        assertTrue(second.batch().matches(APP,later));
+    }
+
     @Test public void switchingModesCannotRepeatPendingNatroTest() throws Exception {
         setupRecord();
         first.saveCycle(CYCLE.replace("|V|","|P|"));

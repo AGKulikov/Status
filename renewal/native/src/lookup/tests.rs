@@ -349,7 +349,7 @@ const MAIN: &str = "org.examples.Third-Party.ABCDE12345";
 const CHILD: &str = "org.examples.Third-Party.Widget.ABCDE12345.ABCDE12345";
 
 fn signed(bundle: &str, team: &str) -> Value {
-    plist!({"CFBundleIdentifier":bundle,"Entitlements":{
+    plist!({"CFBundleIdentifier":bundle,"CFBundleShortVersionString":"1.2","CFBundleVersion":"7","Entitlements":{
         "application-identifier":format!("XYZ9876543.{bundle}"),
         "com.apple.developer.team-identifier":team,
         "private":"not returned"
@@ -362,10 +362,10 @@ fn all_uses_only_explicit_plugin_relationships_and_exact_original_ids() {
     let parent = signed(MAIN, TEAM);
     let extension = signed(CHILD, TEAM);
     let unlinked = plist!({"Status":"Complete","LookupResult":{MAIN:parent.clone()}});
-    let root = format!("ALL\n{MAIN}\tXYZ9876543.{MAIN}\t{TEAM}\t\t\t");
+    let root = format!("ALL\n{MAIN}\tXYZ9876543.{MAIN}\t{TEAM}\t1.2\t7\t");
     assert_eq!(requested.report(&unlinked).unwrap(), root);
     for plugins in [
-        plist!({CHILD:extension.clone(),"com.other.NotRequested":signed("com.other.NotRequested",TEAM)}),
+        plist!({CHILD:extension.clone()}),
         plist!([extension.clone()]),
     ] {
         let mut app = parent.clone();
@@ -376,11 +376,13 @@ fn all_uses_only_explicit_plugin_relationships_and_exact_original_ids() {
         let report = requested.report(&response).unwrap();
         assert_eq!(
             report,
-            format!("{root}\n{CHILD}\tXYZ9876543.{CHILD}\t{TEAM}\t\t\t{MAIN}")
+            format!("{root}\n{CHILD}\tXYZ9876543.{CHILD}\t{TEAM}\t1.2\t7\t{MAIN}")
         );
         assert!(confirmed_app(&report));
         let scoped = Targets::parse(&format!("@all\n{MAIN}")).unwrap();
-        assert_eq!(scoped.report(&response).unwrap(), root);
+        let missing = scoped.report(&response).unwrap();
+        assert_eq!(missing, format!("{root}!plugins"));
+        assert!(!confirmed_app(&missing));
     }
     for plugins in [
         plist!({CHILD:signed(CHILD,"A1B2C3D4E5")}),
@@ -395,7 +397,65 @@ fn all_uses_only_explicit_plugin_relationships_and_exact_original_ids() {
             .insert("PlugIns".into(), plugins);
         let response = plist!({"Status":"Complete","LookupResult":{MAIN:app}});
         let scoped = Targets::parse(&format!("@all\n{CHILD}\n{MAIN}\norg.unrelated.App")).unwrap();
-        assert_eq!(scoped.report(&response).unwrap(), root);
+        let invalid = scoped.report(&response).unwrap();
+        assert_eq!(invalid, format!("{root}!plugins"));
+        assert!(!confirmed_app(&invalid));
+    }
+}
+
+#[test]
+fn undeclared_or_malformed_extension_only_blocks_its_host() {
+    const OTHER: &str = "io.example.Tasks";
+    const HIDDEN: &str = "org.examples.Third-Party.Hidden";
+    let scope = Targets::parse(&format!("@all\n{MAIN}\n{CHILD}\n{OTHER}")).unwrap();
+    let mut incomplete = signed(CHILD, TEAM);
+    incomplete
+        .as_dictionary_mut()
+        .unwrap()
+        .remove("CFBundleVersion");
+    for plugins in [
+        plist!({CHILD:signed(CHILD,TEAM),HIDDEN:signed(HIDDEN,TEAM)}),
+        plist!([signed(CHILD, TEAM), signed(HIDDEN, TEAM)]),
+        plist!({OTHER:signed(OTHER,TEAM)}),
+        plist!([signed(CHILD, TEAM), false]),
+        plist!({CHILD:incomplete}),
+        plist!([{}]),
+        plist!("malformed"),
+    ] {
+        let mut app = signed(MAIN, TEAM);
+        app.as_dictionary_mut()
+            .unwrap()
+            .insert("PlugIns".into(), plugins);
+        let response =
+            plist!({"Status":"Complete","LookupResult":{MAIN:app,OTHER:signed(OTHER,TEAM)}});
+        let report = scope.report(&response).unwrap();
+        assert_eq!(report.lines().count(), 3);
+        assert!(report.contains(&format!(
+            "\n{MAIN}\tXYZ9876543.{MAIN}\t{TEAM}\t1.2\t7\t!plugins"
+        )));
+        assert!(report.contains(&format!("\n{OTHER}\tXYZ9876543.{OTHER}\t{TEAM}\t1.2\t7\t")));
+        assert!(!report.contains(HIDDEN) && !report.contains(CHILD));
+        assert!(confirmed_app(&report));
+    }
+}
+
+#[test]
+fn extension_with_conflicting_top_level_build_never_becomes_a_standalone_app() {
+    let scope = Targets::parse(&format!("@all\n{MAIN}\n{CHILD}")).unwrap();
+    let mut app = signed(MAIN, TEAM);
+    app.as_dictionary_mut()
+        .unwrap()
+        .insert("PlugIns".into(), plist!([signed(CHILD, TEAM)]));
+    for version in ["7", "8"] {
+        let mut top = signed(CHILD, TEAM);
+        top.as_dictionary_mut()
+            .unwrap()
+            .insert("CFBundleVersion".into(), Value::from(version));
+        let response = plist!({"Status":"Complete","LookupResult":{MAIN:app.clone(), CHILD:top}});
+        let report = scope.report(&response).unwrap();
+        assert_eq!(report.contains(CHILD), version == "7");
+        assert_eq!(report.ends_with("!plugins"), version == "8");
+        assert_eq!(confirmed_app(&report), version == "7");
     }
 }
 
@@ -422,7 +482,7 @@ fn all_handles_partial_metadata_without_approving_incomplete_apps() {
     assert_eq!(
         report,
         format!(
-            "ALL\norg.example.A\tXYZ9876543.org.example.A\t{TEAM}\t\t\t\norg.example.B\t\t\t\t987\t"
+            "ALL\norg.example.A\tXYZ9876543.org.example.A\t{TEAM}\t1.2\t\t\norg.example.B\t\t\t\t987\t"
         )
     );
     assert!(confirmed_app(&report));

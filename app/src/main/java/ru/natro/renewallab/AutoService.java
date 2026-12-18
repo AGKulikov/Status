@@ -61,6 +61,7 @@ public final class AutoService extends Service {
     private WifiManager wifi;
     private Vault vault;
     private volatile Visit visit;
+    private RetryScope pendingRetry;
     private volatile boolean stopped;
     private boolean started;
 
@@ -135,6 +136,7 @@ public final class AutoService extends Service {
                     if(state!=null && state.enabled && (lastManual<0 || now-lastManual>=10000)) {
                         lastManual=now;
                         sessions.interrupted();
+                        pendingRetry=null;
                         last="Жду устойчивое подключение к iPhone.";
                         event("Ручная проверка всех профилей");
                     }
@@ -151,6 +153,8 @@ public final class AutoService extends Service {
         started=false;
         alive=false;
         handler.removeCallbacks(watch);
+        sessions.interrupted();
+        pendingRetry=null;
         if(visit!=null) visit.cancel();
         visit=null;
     }
@@ -177,20 +181,33 @@ public final class AutoService extends Service {
             WifiRoute route=WifiRoute.find(cm);
             long now=SystemClock.elapsedRealtime();
             sessions.observe(route==null?null:route.key(),route==null?null:route.group(),now);
+            if(pendingRetry!=null && !sessions.retryPending()) {
+                pendingRetry=null;
+                if(route==null) last="Сеть отключена. Жду подключения к iPhone.";
+            }
             if(visit!=null && (route==null || !route.key().equals(visit.key))) {
-                if(!visit.startedSource) sessions.interrupted();
+                if(!visit.startedSource || visit.retry!=null) sessions.interrupted();
                 visit.cancel();
                 last="Сеть сменилась. При следующем подключении сначала проверю запись.";
                 visit=null;
             }
             if(route!=null && visit==null && sessions.due(now)) {
                 sessions.handled(now);
-                visit=new Visit(route);
+                visit=new Visit(route,pendingRetry);
+                pendingRetry=null;
                 visit.task=queue.submit(visit);
             }
             handler.postDelayed(this,1000);
         }
     };
+    // Transferred between the single worker and main handler only at completion
+    // and dispatch. Never retain profile bytes, a portal session or a live link.
+    private static final class RetryScope {
+        final BatchState grant;
+        final java.util.Set<String> renewed=new java.util.HashSet<>();
+        boolean requested;
+        RetryScope(BatchState grant) { this.grant=grant; }
+    }
     private final class Visit implements Runnable,Attempt.Ui,Cycle.Link {
         final WifiRoute route;
         final String key;
@@ -200,7 +217,11 @@ public final class AutoService extends Service {
         volatile boolean cancelled,startedSource;
         Future<?> task;
         int result;
-        Visit(WifiRoute r) { route=r; key=r.key(); readOnly=sessions.readBackOnly(r.group()); }
+        volatile RetryScope retry;
+        Visit(WifiRoute r,RetryScope retry) {
+            route=r; key=r.key(); readOnly=sessions.readBackOnly(r.group());
+            this.retry=retry;
+        }
         private boolean slept() { return Session.deepSleep(sleepAtStart,sleepTime()); }
         void cancel() {
             cancelled=true;
@@ -218,11 +239,15 @@ public final class AutoService extends Service {
         @Override public void run() {
             try {
                 if(current()) {
-                    event("Проверка при подключении");
+                    event(retry==null?"Проверка при подключении":"Повтор после временной ошибки");
                     BatchState state=vault.batch();
+                    // A delayed attempt must never run under another authorization
+                    // or fall back to the single-application mode.
+                    if(retry!=null && !retry.grant.sameGrant(state)) return;
                     if(state!=null && state.enabled) {
+                        if(retry==null && !readOnly) retry=new RetryScope(state);
                         new BatchPhone(AutoService.this,route,vault,state,null,this::current,this::report,
-                            ()->startedSource=true,this::loginRequired,readOnly).run(state.team);
+                            ()->startedSource=true,this::loginRequired,readOnly,retry).run(state.team);
                     } else Cycle.run(vault,this);
                 }
             } catch(Exception inaccessible) {
@@ -236,6 +261,21 @@ public final class AutoService extends Service {
                     if(slept()) {
                         if(startedSource) sessions.requireReadBack(route.group());
                     } else if(readOnly) sessions.completedReadBack(route.group());
+                    else if(retry!=null && !current()) {
+                        // The worker can observe a dropped route before the next watcher tick.
+                        sessions.interrupted();
+                    } else if(retry!=null && retry.requested) {
+                        int delay=sessions.retryLater(key,SystemClock.elapsedRealtime());
+                        if(delay>0) {
+                            retry.requested=false;
+                            pendingRetry=retry;
+                            event("Повтор через "+delay+" с");
+                            last+="\nПовтор через "+delay+" с, если подключение сохранится.";
+                        } else {
+                            event("Лимит повторов исчерпан");
+                            last+="\nПовторы закончились. Используйте «Продлить сейчас» или подключитесь заново.";
+                        }
+                    }
                     visit=null;
                 });
             }
@@ -318,7 +358,7 @@ public final class AutoService extends Service {
             if(auth==null || !valid.getAsBoolean() || route==null || !route.key().equals(key)) {
                 status.accept("Маршрут изменился. Повторите проверку."); return;
             }
-            new BatchPhone(context,route,new Vault(context),null,auth,valid,status,()->{},()->{},false).run(team);
+            new BatchPhone(context,route,new Vault(context),null,auth,valid,status,()->{},()->{},false,null).run(team);
         } finally { ApplePortal.wipe(auth); }
     }
 
@@ -335,12 +375,15 @@ public final class AutoService extends Service {
         final Consumer<String> status;
         final Runnable started,expired;
         final boolean readback;
+        final RetryScope retry;
         final long sleep=sleepTime();
         int result;
         BatchPhone(Context context,WifiRoute route,Vault vault,BatchState grant,byte[] session,
-                   BooleanSupplier valid,Consumer<String> status,Runnable started,Runnable expired,boolean readback) {
+                   BooleanSupplier valid,Consumer<String> status,Runnable started,Runnable expired,boolean readback,
+                   RetryScope retry) {
             this.route=route; this.vault=vault; this.grant=grant; this.previewSession=session;
             this.valid=valid; this.status=status; this.started=started; this.expired=expired; this.readback=readback;
+            this.retry=retry;
             cm=context.getSystemService(ConnectivityManager.class);
             wifi=(WifiManager)context.getApplicationContext().getSystemService(WIFI_SERVICE);
         }
@@ -355,6 +398,15 @@ public final class AutoService extends Service {
             catch(Exception unavailable) { return false; }
         }
         public boolean readOnly() { return readback; }
+        @Override public void retryLater() {
+            if(retry!=null && !readback && grant!=null && authorized()) retry.requested=true;
+        }
+        @Override public boolean alreadyRenewed(Profiles.Entry installed) {
+            return retry!=null && retry.renewed.contains(installed.digest);
+        }
+        @Override public void renewed(Profiles.Entry installed) {
+            if(retry!=null) retry.renewed.add(installed.digest);
+        }
         public void report(String safe) { if(current()) status.accept(safe); }
         public void loginRequired() { expired.run(); }
         public void show(Attempt owner,int stage,String text) { }
@@ -377,6 +429,7 @@ public final class AutoService extends Service {
             if((result==43 || result==47) && current()) {
                 Thread.sleep(3000);
                 a=attempt(null,false);
+                if(result==43 || result==47) retryLater();
             }
             return current()?a.batchInventory:null;
         }
@@ -395,6 +448,8 @@ public final class AutoService extends Service {
         public int execute(Trial trial,boolean applying) {
             if(!trial.all() || readback || (applying && grant==null)) return 55;
             attempt(trial,applying);
+            // Only discovery failures that precede any installation handoff.
+            if((result==43 || result==47) && !trial.submitted()) retryLater();
             return result;
         }
     }

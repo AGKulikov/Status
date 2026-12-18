@@ -8,8 +8,11 @@ import java.nio.ByteBuffer;
 /** One observer per screen or service. Use monotonic clocks only. */
 final class Session {
     private static final long STABLE_MS=2000, DEBOUNCE_MS=10000;
+    private static final int[] RETRY_SECONDS={10,30,90,180};
     private String currentKey, currentGroup, handledGroup;
     private long changed, handledAt, gone=-1;
+    private long retryAt=-1;
+    private int retryStep;
     private boolean consumed;
     private long previousSleep=-1;
     private String readBackGroup;
@@ -34,13 +37,18 @@ final class Session {
     // A network handle can change even when the iPhone hands out exactly the same
     // addresses. Only a completed or explicitly stopped check can suppress a duplicate.
     void observe(String key, String group, long now) {
+        // A short drop cancels the old route's retry. Do not then debounce
+        // the returning hotspot as if the previous attempt had succeeded.
+        if(retryPending() && !currentKey.equals(key)) interrupted();
         if (key==null) {
+            clearRetries();
             if (currentKey!=null) gone=now;
             currentKey=null;
             currentGroup=null;
             return;
         }
         if (key.equals(currentKey)) return;
+        clearRetries();
         currentKey=key;
         currentGroup=group;
         changed=now;
@@ -49,18 +57,34 @@ final class Session {
         gone=-1;
     }
 
-    boolean due(long now) { return currentKey!=null && !consumed && now-changed>=STABLE_MS; }
+    // A retry is a continuation of a handled visit. It uses the same observer
+    // tick, so a timer cannot race a manual start, a wake or a route change.
+    private void clearRetries() { retryAt=-1; retryStep=0; }
+    boolean retryPending() { return retryAt>=0; }
+    int retryLater(String key,long now) {
+        if(currentKey==null || !currentKey.equals(key) || !consumed || retryPending()
+                || readBackOnly(currentGroup) || retryStep>=RETRY_SECONDS.length) return 0;
+        int delay=RETRY_SECONDS[retryStep++];
+        retryAt=now+delay*1000L;
+        return delay;
+    }
+    boolean due(long now) {
+        return currentKey!=null && now-changed>=STABLE_MS
+                && (!consumed || (retryPending() && now>=retryAt));
+    }
 
     // A dismissed dialog must not consume the next real network's check.
-    void suppressCurrent() { consumed=true; }
+    void suppressCurrent() { consumed=true; clearRetries(); }
 
     void handled(long now) {
+        retryAt=-1;
         consumed=true;
         handledGroup=currentGroup;
         handledAt=now;
     }
 
     void interrupted() {
+        clearRetries();
         currentKey=null;
         currentGroup=null;
         handledGroup=null;

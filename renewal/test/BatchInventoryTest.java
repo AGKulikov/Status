@@ -82,6 +82,18 @@ public final class BatchInventoryTest {
 
         BatchInventory missing = join("ALL" + hostRow, host, child);
         check(missing.complete && missing.hasUnresolvedChildren(HOST) && missing.latest(PLUGIN) == null);
+        BatchInventory unknown = join("ALL" + hostRow + "!plugins" + otherRow, host, other);
+        check(unknown.complete && unknown.eligible.size() == 2);
+        check(unknown.latest(HOST) != null && unknown.parent(HOST).isEmpty());
+        check(unknown.hasUnresolvedChildren(HOST) && !unknown.hasUnresolvedChildren(STANDALONE));
+        check(!unknown.identity(HOST).equals(good.identity(HOST)));
+        check(unknown.identity(STANDALONE).equals(good.identity(STANDALONE)));
+        check(unknown.display().contains("не удалось подтвердить все расширения")
+                && !unknown.display().contains("!plugins") && !unknown.display().contains(TEAM));
+        BatchInventory incomplete = join("ALL" + hostRow + "!plugins" + childRow, host, child);
+        check(incomplete.hasUnresolvedChildren(HOST) && incomplete.latest(PLUGIN) == null);
+        check(join("ALL" + hostRow + childRow, host, blob(PLUGIN, OTHER, OTHER, DAY, "a"))
+                .hasUnresolvedChildren(HOST));
         check(!join("ALL" + hostRow, host, blob(PLUGIN, OTHER, OTHER, DAY, "a")).hasUnresolvedChildren(HOST));
         check(join("ALL" + childRow, host, child).eligible.isEmpty());
         check(join("ALL" + childRow + otherRow, host, child, other).eligible.size() == 1);
@@ -106,7 +118,7 @@ public final class BatchInventoryTest {
 
         for (String bad : new String[]{null, "", "OK", "BAD", "DENIED", "TIMEOUT", "UNAVAILABLE", "ALL\n",
                 "ALL" + hostRow + hostRow, "ALL" + hostRow + otherRow, "ALL" + row(HOST, HOST),
-                "ALL" + hostRow + "\t", "ALL" + hostRow.replace("56", "56\r"),
+                "ALL" + hostRow + "\t", "ALL" + hostRow + "!plugins!", "ALL" + hostRow.replace("56", "56\r"),
                 "ALL" + hostRow.replace("1.4.1", chars(33)), "ALL" + row("com.apple.x", ""),
                 "ALL" + hostRow.replace("\t" + TEAM + ".", "\tBAD."), chars(131073)}) {
             BatchInventory rejected = join(bad, host);

@@ -99,6 +99,9 @@ fn bounded_profile_and_bad_status_never_become_success() {
         plist!({}),
         plist!({"Status":false}),
         plist!({"Status":"0"}),
+        plist!({"Status":0,"Error":"Denied"}),
+        plist!({"Status":0,"ErrorCode":1}),
+        plist!({"Error":"Denied"}),
         plist!([]),
     ] {
         assert_eq!(check_status(&serialize(value, false)), Err(52));
@@ -106,8 +109,7 @@ fn bounded_profile_and_bad_status_never_become_success() {
     for value in [
         plist!({"Status":-1}),
         plist!({"Status":1}),
-        plist!({"Status":0,"Error":"Denied"}),
-        plist!({"Status":0,"ErrorCode":1}),
+        plist!({"Status":1,"Error":"DeviceLocked"}),
     ] {
         assert_eq!(check_status(&serialize(value, true)), Err(51));
     }
@@ -245,7 +247,7 @@ async fn refusal_eof_truncation_and_oversize_never_retry() {
                 0 => {
                     send(
                         &mut phone,
-                        plist!({"Status":0,"Error":"DeviceLocked"}),
+                        plist!({"Status":1,"Error":"DeviceLocked"}),
                         true,
                     )
                     .await
@@ -364,5 +366,37 @@ fn all_requires_an_identified_main_app_and_separate_java_approval() {
             approved(&invalid, &rsd, |_| panic!("unconfirmed ALL result")),
             Ok(None)
         );
+    }
+}
+
+#[tokio::test]
+async fn reservation_refusal_or_late_cancellation_writes_nothing() {
+    for refuse in [true, false] {
+        let (link, mut phone) = duplex(8192);
+        let mut peer = Peer([link].into());
+        let mut rsd = services();
+        let stage = Cell::new(Stage::Read);
+        let stopped = Cell::new(false);
+        let client = run(
+            PROFILE.to_vec(),
+            &mut peer,
+            &mut rsd,
+            &stage,
+            || stopped.get(),
+            |kind| {
+                assert_eq!(kind, 11);
+                if refuse {
+                    return Err(99);
+                }
+                stopped.set(true);
+                Ok(())
+            },
+        );
+        let server = async {
+            handshake(&mut phone).await;
+            assert_eq!(phone.read(&mut [0; 1]).await.unwrap(), 0);
+        };
+        assert_eq!(tokio::join!(client, server).0, Err(50));
+        assert_eq!(stage.get().interrupted(97), 50);
     }
 }

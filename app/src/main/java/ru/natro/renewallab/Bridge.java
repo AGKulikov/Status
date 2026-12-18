@@ -74,7 +74,9 @@ final class Bridge {
         items.clear();
     }
     private void event(int kind, String data) {
-        if (stopped()) return;
+        // Native checks stopped() after event 11 and before the first write.
+        // Latch a refusal even if the Wi-Fi route is restored between callbacks.
+        if (stopped()) { if(kind==11) aborted=true; return; }
         switch (kind) {
             case 1:
                 try {
@@ -100,7 +102,7 @@ final class Bridge {
             case 9: ui.phase(3, "Читаю профили • CopyAll"); break;
             case 10: ui.phase(3,all?"Проверяю установки и расширения • Lookup":"Проверяю установку Natro Test • Lookup"); break;
             case 11:
-                if (trial==null || !trial.sending()) { aborted=true; break; }
+                if (trial==null || !ui.routeValid() || !trial.sending()) { aborted=true; break; }
                 ui.phase(3,all?"Отправляю один проверенный профиль":"Отправляю один профиль Natro Test"); break;
             case 12:
                 if (trial==null || !trial.accepted()) { aborted=true; break; }

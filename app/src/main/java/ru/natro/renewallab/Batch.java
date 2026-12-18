@@ -14,6 +14,9 @@ final class Batch {
         int execute(Trial item, boolean applying) throws Exception;
         void report(String text);
         void loginRequired();
+        default void retryLater() {}
+        default boolean alreadyRenewed(Profiles.Entry installed) { return false; }
+        default void renewed(Profiles.Entry installed) {}
         default boolean readOnly() { return false; }
     }
 
@@ -96,12 +99,28 @@ final class Batch {
                     return;
                 }
                 note(root,e.getMessage());
+                if(!preview && (e.code==2 || e.code==8)) link.retryLater();
                 if(e.code!=5 && e.code!=6) { finish("Ошибка источника. Остальные запросы остановлены."); return; }
             }
         }
         if(current()) finish(link.readOnly()?"После сна выполнено только чтение.":
             preview?"Проверка завершена. На iPhone ничего не записано.":
             "Сверка завершена. Запуск приложений проверяется отдельно.");
+    }
+
+    private final class Submission implements Trial.Guard {
+        final Profiles.Entry source;
+        BatchState prior;
+        Profiles.Entry sent;
+        Submission(Profiles.Entry source) { this.source=source; }
+        @Override public boolean reserve(Inventory unused,String anchor,Profiles.Entry next) throws Exception {
+            if(sent!=null || !link.current() || !anchor.equals(source.digest) || !team.equals(next.team)
+                    || !source.appId.equals(next.appId) || !next.expiry.isAfter(source.expiry)) return false;
+            prior=store.reserveForWrite(grant,source,next);
+            if(prior==null) return false;
+            sent=next;
+            return true;
+        }
     }
 
     private boolean process(List<Profiles.Entry> family) throws Exception {
@@ -118,12 +137,17 @@ final class Batch {
                 }
                 if(state.pending(id)) {
                     if(!state.matches(id,e) || !store.confirm(grant,id,e)) return false;
+                    link.renewed(e);
                     note(e,"подтверждена прежняя запись");
                 }
             }
             if(link.readOnly()) return true;
             for(Profiles.Entry e:family) {
                 if(!current()) return false;
+                if(!preview && link.alreadyRenewed(e)) {
+                    note(e,"уже подтверждено до "+Inventory.date(e));
+                    continue;
+                }
                 byte[] source=null;
                 try {
                     source=link.request(e);
@@ -154,24 +178,29 @@ final class Batch {
                 Profiles.Entry e=pair.getKey();
                 Trial trial=pair.getValue();
                 if(!current()) return false;
-                final Profiles.Entry[] sent={null};
-                trial.guard((unused,anchor,next)->{
-                    if(!current() || !anchor.equals(e.digest) || !team.equals(next.team) ||
-                        !e.appId.equals(next.appId) || !next.expiry.isAfter(e.expiry) ||
-                        !store.reserve(grant,e.bundle(),next)) return false;
-                    sent[0]=next;
-                    return current();
-                });
+                Submission attempt=new Submission(e);
+                trial.guard(attempt);
                 if(!trial.authorize(Trial.tick())) { note(e,"истекло время проверки"); return false; }
                 int result=link.execute(trial,true);
-                if(!current()) return false;
-                if(result!=56 || sent[0]==null || !trial.verified()
-                        || !store.confirm(grant,e.bundle(),sent[0])) {
-                    note(e,(sent[0]==null?"отправка отменена":"запись не подтверждена")+" • код "+result);
+                // 50 is a definite failure before write, 51 an explicit rejection.
+                // Never roll back on a partial write, timeout or readback failure.
+                if((result==50 || result==51) && !trial.acknowledged()) {
+                    if(attempt.sent!=null && !store.notInstalled(attempt.prior,e.bundle(),attempt.sent)) {
+                        note(e,"нужна сверка записи"); return false;
+                    }
+                    if(result==50 && current()) link.retryLater();
+                    note(e,result==50?"передача не началась":"iPhone отклонил профиль");
                     return false;
                 }
+                if(!current()) return false;
+                if(result!=56 || attempt.sent==null || !trial.verified()
+                        || !store.confirm(grant,e.bundle(),attempt.sent)) {
+                    note(e,(attempt.sent==null?"отправка отменена":"запись не подтверждена")+" • код "+result);
+                    return false;
+                }
+                link.renewed(attempt.sent);
                 verified++;
-                note(e,"подтверждено до "+Inventory.date(sent[0]));
+                note(e,"подтверждено до "+Inventory.date(attempt.sent));
             }
             return true;
         } finally { for(Trial t:work.values()) t.close(); }

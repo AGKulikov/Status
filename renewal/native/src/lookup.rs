@@ -7,7 +7,12 @@ use plist::{
     Dictionary, Value, plist,
     stream::{Event, Reader},
 };
-use std::{borrow::Cow, collections::BTreeMap, io::Cursor, time::Duration};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+    io::Cursor,
+    time::Duration,
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     time::timeout,
@@ -18,6 +23,9 @@ const MAX_FRAME: usize = 256 * 1024;
 const MAX_ALL_FRAME: usize = 2 * 1024 * 1024;
 pub(super) const MAX_REPORT: usize = 128 * 1024;
 const MAX_TARGETS: usize = 128;
+// This cannot be a Bundle ID. Report an incomplete family without disclosing
+// identifiers outside the original CopyAll-derived allowlist.
+const UNRESOLVED: &str = "!plugins";
 const UNAVAILABLE: &str = "UNAVAILABLE";
 const DENIED: &str = "DENIED";
 pub(super) const BAD: &str = "BAD";
@@ -185,7 +193,8 @@ impl Targets {
     // A plug-in claimed twice or with conflicting metadata never becomes a standalone app.
     fn all_report<'a>(&'a self, found: &'a Dictionary) -> Reply<String> {
         let mut apps = BTreeMap::new();
-        let mut plugins = BTreeMap::new();
+        let mut plugins: BTreeMap<&str, Option<Installed<'a>>> = BTreeMap::new();
+        let mut blocked = BTreeSet::new();
         for target in &self.ids {
             let id = target.as_str();
             let Some(info) = found.get(id).and_then(Value::as_dictionary) else {
@@ -200,8 +209,15 @@ impl Targets {
                 let named = details
                     .and_then(|d| d.get("CFBundleIdentifier"))
                     .and_then(Value::as_string);
-                let Some(child) = key.or(named) else { return };
-                if !self.ids.iter().any(|request| request == child) || child == id {
+                let Some(child) = key.or(named) else {
+                    blocked.insert(id);
+                    return;
+                };
+                if !self.ids.iter().any(|request| request == child)
+                    || child == id
+                    || app.is_some_and(|host| host.confirmed() && !related(id, child, host.team))
+                {
+                    blocked.insert(id);
                     return;
                 }
                 let row = (|| {
@@ -209,16 +225,41 @@ impl Targets {
                     let extension = Installed::parse(child, details?, id)?;
                     if !parent.confirmed()
                         || !extension.confirmed()
+                        || extension.version.is_empty()
+                        || extension.build.is_empty()
                         || extension.team != parent.team
                         || !related(id, child, parent.team)
+                        || !without_plugins(details?)
                     {
                         return None;
                     }
+                    // A second entry for the same extension must agree with its
+                    // parent-supplied metadata, including version and build.
+                    if let Some(top) = found.get(child) {
+                        let info = top.as_dictionary()?;
+                        let duplicate = Installed::parse(child, info, id)?;
+                        if !without_plugins(info)
+                            || duplicate.identity != extension.identity
+                            || duplicate.team != extension.team
+                            || duplicate.version != extension.version
+                            || duplicate.build != extension.build
+                        {
+                            return None;
+                        }
+                    }
                     Some(extension)
                 })();
+                if row.is_none() {
+                    blocked.insert(id);
+                }
                 plugins
-                    .entry(child.to_owned())
-                    .and_modify(|previous| *previous = None)
+                    .entry(child)
+                    .and_modify(|previous| {
+                        if let Some(other) = previous.take() {
+                            blocked.insert(other.parent);
+                        }
+                        blocked.insert(id);
+                    })
                     .or_insert(row);
             };
             match info.get("PlugIns") {
@@ -232,28 +273,42 @@ impl Targets {
                         plugin(None, item);
                     }
                 }
-                _ => {} // Never derive extension membership from names alone.
+                Some(_) => {
+                    blocked.insert(id);
+                }
+                None => {} // Never derive extension membership from names alone.
             }
         }
         let mut output = "ALL".to_owned();
         for (bundle, app) in &apps {
             if !plugins.contains_key(*bundle) {
-                app.append(&mut output)?;
+                if blocked.contains(*bundle) {
+                    Installed {
+                        parent: UNRESOLVED,
+                        ..*app
+                    }
+                    .append(&mut output)?;
+                } else {
+                    app.append(&mut output)?;
+                }
             }
         }
-        for (bundle, plugin) in &plugins {
-            let Some(child) = plugin else { continue };
-            if plugins.contains_key(child.parent) {
+        for child in plugins.values().flatten() {
+            if plugins.contains_key(child.parent) || blocked.contains(child.parent) {
                 continue;
-            }
-            if let Some(top) = apps.get(bundle.as_str()) {
-                if top.identity != child.identity || top.team != child.team {
-                    continue;
-                }
             }
             child.append(&mut output)?;
         }
         Ok(output)
+    }
+}
+
+fn without_plugins(app: &Dictionary) -> bool {
+    match app.get("PlugIns") {
+        None => true,
+        Some(Value::Dictionary(items)) => items.is_empty(),
+        Some(Value::Array(items)) => items.is_empty(),
+        Some(_) => false,
     }
 }
 
@@ -389,6 +444,10 @@ pub(super) fn confirmed_app(report: &str) -> bool {
             || (!team.is_empty() && !valid_code(team))
         {
             return false;
+        }
+        if parent == UNRESOLVED {
+            // A skipped group can never enable the approval callback by itself.
+            continue;
         }
         if parent.is_empty() {
             if !identity.is_empty() && !team.is_empty() && apps.insert(bundle, team).is_some() {
