@@ -1,0 +1,38 @@
+[Unit]
+Description=Natro Test single profile source (loopback)
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/mnt/natro-private
+ConditionPathIsMountPoint=/mnt/natro-private
+ConditionPathExists=/mnt/natro-private/source.key
+ConditionPathExists=/mnt/natro-private/state/anisette_state
+ConditionPathExists=/mnt/natro-private/state/anisette-effective-url
+ConditionPathExists=/etc/credstore.encrypted/natro.cred
+
+[Service]
+Type=simple
+User=natro-lab
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/mnt/natro-private/state
+RuntimeDirectory=natro-lab
+RuntimeDirectoryMode=0700
+LoadCredentialEncrypted=account.json:/etc/credstore.encrypted/natro.cred
+BindPaths=/mnt/natro-private/state:/run/natro-lab/state
+EnvironmentFile=/etc/natro-lab/target.conf
+ExecStartPre=/usr/bin/install -m 0600 %d/account.json /run/natro-lab/account.json
+ExecStart=/usr/bin/python3 -B /opt/natro/provider/serve.py serve \
+    --key-file /mnt/natro-private/source.key --port 8765 --team ${TEAM} --bundle ${BUNDLE} -- \
+    /usr/bin/python3 -B /opt/natro/provider/altkeeper/export.py --binary /opt/natro/natro-profile \
+    --account-dir /run/natro-lab --team ${TEAM} --bundle ${BUNDLE}
+Restart=on-failure
+RestartSec=30s
+TimeoutStopSec=6s
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,105 @@
+Natro Renewal Lab 0.4.0 (9) · 973469e178f5a0af5465f5353f51333e804e4d86
+Отрывки локальных журналов. Без подключения к ECARX, iPhone или Apple.
+
+[test]
+test install::tests::bounded_profile_and_bad_status_never_become_success ... ok
+test lookup::tests::bounded_plist_rejects_duplicates_truncation_and_excessive_depth ... ok
+test install::tests::only_one_identified_test_build_can_request_approval ... ok
+test install::tests::service_unavailable_and_failed_readback_are_distinct ... ok
+test install::tests::one_data_install_and_one_separate_copy_all_for_xml_and_binary ... ok
+test install::tests::rsd_id_is_scoped_and_conflicts_cannot_be_treated_as_absent ... ok
+test install::tests::refusal_eof_truncation_and_oversize_never_retry ... ok
+test lookup::tests::frame_size_and_truncation_are_checked ... ok
+test lookup::tests::conflicting_identifiers_and_unsafe_versions_are_rejected ... ok
+test lookup::tests::filter_is_required_exact_and_bounded ... ok
+test lookup::tests::malformed_or_partial_reply_never_becomes_an_empty_or_partial_success ... ok
+test install::tests::stop_after_checkin_does_not_send_an_install ... ok
+test lookup::tests::only_validated_fields_reach_java ... ok
+test tests::advertisement_tag_bound_to_record ... ok
+test lookup::tests::no_service_or_locked_peer_does_not_claim_absence ... ok
+test tests::address_order ... ok
+test tests::enrollment_requires_both_keys_and_peer_irk ... ok
+test lookup::tests::paired_memory_service_receives_only_targeted_lookup_xml_and_binary ... ok
+test lookup::tests::stalled_checkin_returns_only_timeout ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.02s
+test empty_or_nonempty_success ... ok
+test error_and_malformed_payload_are_not_success ... ok
+test payload_cannot_mask_bad_status ... ok
+test large_plist_rejected_from_length_header_only ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+BonjourTest OK: 48 checks, all truncations, 3000 mutations
+HostAdTest OK (157 assertions)
+ProfilesTest OK (47)
+Inventory: 92 checks
+Session: 32 checks
+ProfilePolicy: 87 checks
+TrialTest 30 checks
+ProfileInboxTest: 21 checks
+AutoInboxTest: 29 checks
+ProfileSourceTest: 193 checks, simulated HTTPS only
+JNI: 11 checks
+
+[pairing]
+test simulated_phone_correct_code ... ok
+test simulated_phone_wrong_code ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+[marks]
+MarkVectors: 128/128 Java, Mark.h and Python SHA-256 (synthetic XML/DER/BER)
+
+[signatures]
+ProfileSignature: 7 valid, 34 refused
+
+[transaction]
+RepeatTest иллюстрирует повторную доступность кандидата для предварительной проверки по одному снимку. Решение о записи с учётом истории проверяет CycleTest.
+TransactionTest: 271 checks, synthetic CMS only
+B absent on next visit, same B eligible for manual review: true
+RepeatTest: 38 checks, synthetic snapshots only, no iOS
+CycleTest: 347 checks, synthetic snapshots and CMS only, no iOS
+
+[android]
+Robolectric API 28. Первый запуск во время сборки прерван лимитом процесса 120 с. Повторный запуск того же набора без изменений приведён ниже.
+JUnit version 4.13.2
+...........................................................TransactionTest: 271 checks, synthetic CMS only
+......
+Time: 58.295
+OK (65 tests)
+
+[serve]
+test_bad_requests_do_not_invoke_exporter (__main__.ProviderTest.test_bad_requests_do_not_invoke_exporter) ... ok
+test_failed_export (__main__.ProviderTest.test_failed_export) ... ok
+test_header_deadline (__main__.ProviderTest.test_header_deadline) ... ok
+test_key_init (__main__.ProviderTest.test_key_init) ... ok
+test_metadata (__main__.ProviderTest.test_metadata) ... ok
+test_parallel_requests_one_export (__main__.ProviderTest.test_parallel_requests_one_export) ... ok
+test_reject_bad_configuration (__main__.ProviderTest.test_reject_bad_configuration) ... ok
+test_reject_corrupt_envelope (__main__.ProviderTest.test_reject_corrupt_envelope) ... ok
+test_success_then_cooldown (__main__.ProviderTest.test_success_then_cooldown) ... ok
+test_timeouts_include_exit_after_eof (__main__.ProviderTest.test_timeouts_include_exit_after_eof) ... ok
+test_unrelated_profile_not_returned (__main__.ProviderTest.test_unrelated_profile_not_returned) ... ok
+Ran 11 tests in 1.635s
+OK
+
+[export]
+test_build_rejects_unpinned_input (__main__.AdapterTests.test_build_rejects_unpinned_input) ... ok
+test_deadline (__main__.AdapterTests.test_deadline) ... ok
+test_exporter_stdout_is_only_raw_cms (__main__.AdapterTests.test_exporter_stdout_is_only_raw_cms) ... ok
+test_invalid_command_fails_before_execution (__main__.AdapterTests.test_invalid_command_fails_before_execution) ... ok
+test_no_partial_result_on_child_error (__main__.AdapterTests.test_no_partial_result_on_child_error) ... ok
+test_other_target_or_malformed_profile (__main__.AdapterTests.test_other_target_or_malformed_profile) ... ok
+test_private_state_and_regular_files_required (__main__.AdapterTests.test_private_state_and_regular_files_required) ... ok
+test_unsuffixed_target (__main__.AdapterTests.test_unsuffixed_target) ... ok
+Ran 8 tests in 5.575s
+OK
+
+[provider]
+ProviderTest: loopback TLS, hostname rejection, 401/200/429, one export, no token forwarded, dual CMS verified, tampering rejected
+
+[AltKeeper export-only adapter, native Linux x86_64, dev]
+test natro_tests::unique_team_or_app_only ... ok
+test natro_tests::targets_are_exact ... ok
+test natro_tests::no_default_team_or_anisette_fallback ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 34 filtered out; finished in 0.00s
+
+[systemd-analyze verify, systemd 257]
+natro-source.service OK (syntax only)
