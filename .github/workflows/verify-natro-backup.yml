@@ -1,4 +1,4 @@
-name: Verify Natro Helper backup
+name: Verify Natro Helper backup on Intel
 on:
   push:
     branches: [ci/natro-backup-helper]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   helper:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
