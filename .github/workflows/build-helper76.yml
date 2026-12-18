@@ -1,0 +1,27 @@
+name: Verify combined Natro Helper 76
+on:
+  push:
+    branches: [ci/natro-helper-76-integrated]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test backup and Bluetooth, compile all three components, verify the IPA
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          cd ios/KX11-iPhone-ANCS-Helper-v76-personal
+          bash verify-v76-personal-contract.sh
+          bash package-sidestore.sh "$GITHUB_WORKSPACE/Natro-Helper-76-SideStore.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Natro-Helper-76-SideStore
+          path: Natro-Helper-76-SideStore.ipa
+          if-no-files-found: error
+          retention-days: 14
