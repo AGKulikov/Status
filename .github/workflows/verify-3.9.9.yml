@@ -1,0 +1,168 @@
+name: Independently read back Natro and Navigator 3.9.9
+on:
+  push:
+    branches: ['ci/natro-3.9.9']
+    paths: ['.github/workflows/verify-3.9.9.yml']
+
+permissions: {}
+
+jobs:
+  public-readback:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: '48bc6c1b0766b82ec2be46a3a050b6bb6fa206de'
+      SOURCE_TREE: '3f7d0a6d9f105923a7394b2ad2c2c17f56e3bacc'
+      GIT_TERMINAL_PROMPT: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Fetch the frozen Git tree anonymously and prepare Android verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN
+          git -c credential.helper= clone --quiet --depth=1 --single-branch --no-tags \
+            --branch release/natro-3.9.9 https://github.com/AGKulikov/Status.git source
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          if [[ ! -x "$sdk/apksigner" || ! -x "$sdk/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          fi
+          test -x "$sdk/apksigner" && test -x "$sdk/aapt"
+          "$sdk/apksigner" version
+          "$sdk/aapt" version
+
+      - name: Compare every source blob and independently run the updater against both public APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN
+          python3 - <<'PY'
+          import hashlib, json, os, re, shutil, subprocess, sys, time
+          from pathlib import Path
+
+          if not __debug__:
+              raise RuntimeError('Verification requires enabled assertions')
+          repo = 'AGKulikov/Status'
+          version, tag, branch = '3.9.9', 'natro-v3.9.9', 'release/natro-3.9.9'
+          source, tree = os.environ['SOURCE_SHA'], os.environ['SOURCE_TREE']
+          ci = os.environ['GITHUB_SHA']
+          assert re.fullmatch('[0-9a-f]{40}', ci)
+          checkout = Path('source').resolve()
+          tools = checkout / 'tools/release399'
+          verification = tools / 'verification'
+          sys.path.insert(0, str(tools / 'template/.github/scripts'))
+          import read_back_public_351 as public
+
+          tmp = Path(os.environ['RUNNER_TEMP']) / 'independent-399'
+          inputs, output = tmp / 'inputs', tmp / 'results'
+          inputs.mkdir(parents=True)
+          output.mkdir()
+          api = 'https://api.github.com/repos/' + repo
+          web = 'https://github.com/' + repo + '/releases/download/' + tag + '/'
+          def metadata(endpoint):
+              return public.retry(lambda: json.loads(public.small(api + endpoint, 524288)), attempts=6)
+
+          def ref(name):
+              value = metadata('/git/ref/' + name)
+              assert value['ref'] == 'refs/' + name
+              obj = value['object']
+              assert obj['type'] == 'commit' and obj['sha'] == source
+              return dict(type='commit', sha=source)
+
+          latest, _, _ = public.retry(lambda: public.release_list(source, version), attempts=7)
+          release = metadata('/releases/tags/' + tag)
+          assert release['id'] == latest['id'] and release['tag_name'] == tag
+          assert release['target_commitish'] == source
+          assert not release['draft'] and not release['prerelease'] and release['published_at']
+          expected = {'Natro-3.9.9-signed.apk', 'Navigator-30.3.0-Natro-3.9.9-signed.apk',
+                      'Natro-3.9.9-source.tar.gz', 'README_RU.md', 'navigator-release-notes.md',
+                      'natro-update.json', 'navigator-update.json', 'release-report.json',
+                      'navigator-release-report.json', 'signature-verification.txt',
+                      'navigator-signature-verification.txt', 'verification-summary.json',
+                      'map-protected-pair-verification.json', 'SHA256SUMS.txt'}
+          def inventory(item):
+              assets = item['assets']
+              assert len(assets) == len(expected) and {a['name'] for a in assets} == expected
+              for a in assets:
+                  assert a['browser_download_url'] == web + a['name'] and a['state'] == 'uploaded'
+                  assert a['size'] > 0 and re.fullmatch('sha256:[0-9a-f]{64}', a['digest'])
+              return {a['name']: (a['id'], a['size'], a['digest']) for a in assets}
+          baseline = inventory(latest)
+          assert inventory(release) == baseline
+          assets = {a['name']: a for a in release['assets']}
+          checksums = public.retry(lambda: public.small(web + 'SHA256SUMS.txt'))
+          public.verify_asset(assets['SHA256SUMS.txt'], 'SHA256SUMS.txt', tag,
+                              len(checksums), public.digest(checksums))
+          sums = {}
+          for line in checksums.decode('utf-8').splitlines():
+              match = re.fullmatch(r'([0-9a-f]{64})  ([^/]+)', line)
+              assert match and match[2] not in sums
+              sums[match[2]] = match[1]
+          assert set(sums) == expected - {'SHA256SUMS.txt'}
+          assert all(assets[n]['digest'] == 'sha256:' + d for n, d in sums.items())
+
+          # These are public inputs from the reviewed CI commit, separate from release assets.
+          raw = f'https://raw.githubusercontent.com/{repo}/{ci}/docs/releases/{version}/'
+          for name in ('natro-update.json', 'navigator-update.json', 'release-report.json',
+                       'navigator-release-report.json', 'verification-summary.json'):
+              data = public.retry(lambda: public.small(raw + name))
+              assert hashlib.sha256(data).hexdigest() == sums[name]
+              if not name.endswith('-update.json'):
+                  report = json.loads(data)
+                  assert (report['sourceCommit'], report['sourceTree']) == (source, tree)
+              (inputs / name).write_bytes(data)
+
+          def run(script, *args):
+              subprocess.run([sys.executable, str(script), *map(str, args)], check=True)
+
+          name = 'Natro-3.9.9-source.tar.gz'
+          asset = assets[name]
+          receipt = tmp / 'receipt.json'
+          for attempt in range(3):
+              try:
+                  run(verification / 'download_public_source.py', '--url', web + name,
+                      '--size', asset['size'], '--sha256', sums[name],
+                      '--output', tmp / name, '--receipt', receipt)
+                  break
+              except subprocess.CalledProcessError:
+                  if attempt == 2 or (tmp / name).exists():
+                      raise
+                  time.sleep(5 * (attempt + 1))
+          meta = dict(releaseId=release['id'], tag=tag, target=release['target_commitish'],
+                      draft=release['draft'], prerelease=release['prerelease'], publishedAt=release['published_at'],
+                      tagObject=ref('tags/' + tag), branch=branch, branchObject=ref('heads/' + branch),
+                      asset=dict(id=asset['id'], name=name, url=web + name, digest=asset['digest'], size=asset['size']),
+                      anonymousDownload=json.loads(receipt.read_bytes()))
+          (tmp / 'public-source-metadata.json').write_text(json.dumps(meta))
+          run(verification / 'check_public_source.py', '--checkout', checkout,
+              '--output-directory', tmp, '--source', source, '--tree', tree, '--version', version,
+              '--expected-release-id', latest['id'], '--expected-asset-id', baseline[name][0],
+              '--expected-sha256', sums[name])
+          source_result = tmp / 'source-publication-verification.json'
+          assert json.loads(source_result.read_bytes())['status'] == 'PASS'
+          channel = output / 'independent-public-channel-verification.json'
+          sdk = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.0.0'
+          run(Path(public.__file__), '--sdk', sdk, '--verified', inputs, '--source', source,
+              '--version', version, '--output', channel)
+          result = json.loads(channel.read_bytes())
+          assert result['releaseId'] == latest['id'] and result['sourceCommit'] == source
+          assert set(result['targets']) == {'natro', 'navigator'}
+          assert all(x['signatureV2'] and x['signatureV3'] and x['exactApi28'] for x in result['targets'].values())
+          final = metadata('/releases/latest')
+          assert final['id'] == latest['id'] and inventory(final) == baseline
+          assert ref('heads/' + branch) == meta['branchObject'] and ref('tags/' + tag) == meta['tagObject']
+          shutil.copyfile(source_result, output / source_result.name)
+          PY
+
+      - name: Retain only public verification results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-3.9.9-independent-verification
+          path: |
+            ${{ runner.temp }}/independent-399/results/source-publication-verification.json
+            ${{ runner.temp }}/independent-399/results/independent-public-channel-verification.json
+          if-no-files-found: error
+          retention-days: 14
