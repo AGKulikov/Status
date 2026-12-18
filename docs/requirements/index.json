@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "3a389e3c8de71ee6f1b25316c08524e452df1eae23e899d8721ff9d790980c50",
+  "ledger_sha256": "16edcb3a3ca1cfbd583c6c7c65dd1fa4f06e14603aea74463fd4b3606d23c69a",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1832,6 +1832,10 @@
     "NATRO-032": {
       "line": 9471,
       "module": "modules/NATRO.md"
+    },
+    "MAP-073": {
+      "line": 9485,
+      "module": "modules/MAP.md"
     }
   },
   "sections": [
@@ -6472,9 +6476,19 @@
     {
       "key": "S457",
       "start": 9467,
-      "end": 9477,
+      "end": 9478,
       "level": 2,
       "title": "18.12.2026 · Верхняя строка на главном экране и объединение меню",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S458",
+      "start": 9479,
+      "end": 9487,
+      "level": 2,
+      "title": "18.12.2026 · Перспектива объектов карты HUD",
       "parents": [
         "S000"
       ]
