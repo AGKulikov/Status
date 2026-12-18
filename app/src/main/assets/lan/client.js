@@ -5,7 +5,10 @@ function savedToken(){try{return localStorage.getItem('natroToken')||sessionStor
 function clearToken(){token='';try{localStorage.removeItem('natroToken');}catch(error){}try{sessionStorage.removeItem('natroToken');}catch(error){}}
 let token=savedToken(),busy=false,upload=null,cancelled=false;
 const tell=message=>{$('message').textContent=message;};
-function showPaired(value){$('pairing').hidden=value;$('workspace').hidden=!value;}
+function showPaired(value){
+ $('pairing').hidden=value;$('workspace').hidden=!value;
+ if(!value){incoming.reset();folder.reset();}
+}
 async function api(path,body){
  const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'Authorization':'Bearer '+token,'X-Natro-Client':'1',...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
  const result=await response.json();
@@ -24,11 +27,73 @@ function uid(){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);byte
 async function poll(id){busy=true;$('execute').disabled=true;$('resumeJob').hidden=false;try{for(let i=0;i<150;i++){const result=await api('/api/job/'+id);$('output').textContent=result.output||'Выполнение…';if(result.done){sessionStorage.removeItem('natroJob');$('resumeJob').hidden=true;return;}await new Promise(resolve=>setTimeout(resolve,700));}throw Error('Ожидание прервано. Проверьте результат кнопкой ниже; команда автоматически не повторяется.');}finally{busy=false;await status().catch(()=>{});}}
 action('execute',async()=>{const command=$('text').value.trim();if(!command)throw Error('Сначала введите команду в поле текста.');if(!confirm('Выполнить на магнитоле?\n\n'+command.slice(0,500)))return;const id=uid();sessionStorage.setItem('natroJob',id);busy=true;$('execute').disabled=true;$('output').textContent='Отправка…';try{await api('/api/command',{id,command});await poll(id);}catch(error){$('resumeJob').hidden=false;tell(error.message+' Команда не отправляется повторно автоматически.');}finally{busy=false;await status().catch(()=>{});}});
 action('resumeJob',async()=>{const id=sessionStorage.getItem('natroJob');if(id)await poll(id);});
-async function renderFiles(endpoint,listId,downloadPath){const result=await api(endpoint);$(listId).replaceChildren();for(const file of result.files){const li=document.createElement('li'),label=document.createElement('span'),small=document.createElement('small'),button=document.createElement('button');label.textContent=file.name;small.textContent=(file.size/1024/1024).toFixed(2)+' МиБ';label.append(small);button.textContent='Скачать';button.className='secondary';button.disabled=file.size>256*1024*1024;if(button.disabled)button.textContent='Больше 256 МиБ';button.onclick=async()=>{button.disabled=true;try{const response=await fetch(downloadPath+encodeURIComponent(file.id),{headers:{Authorization:'Bearer '+token}});if(!response.ok)throw Error('Не удалось скачать файл; проверьте сопряжение');const blob=await response.blob();if(blob.size!==Number(response.headers.get('Content-Length')))throw Error('Файл скачан не полностью');const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(error){tell(error.message);}finally{button.disabled=false;}};li.append(label,button);$(listId).append(li);}}
-async function natroFiles(){try{$('natroFolderState').textContent='Чтение папки…';await renderFiles('/api/natro-files','natroFileList','/api/natro-file/');$('natroFolderState').textContent=$('natroFileList').children.length?'':'Папка пуста. Сохраните файлы в Download/Natro на магнитоле.';}catch(error){$('natroFileList').replaceChildren();$('natroFolderState').textContent=error.message;}}
-async function files(){await renderFiles('/api/files','fileList','/api/file/');await natroFiles();}
-action('refreshNatroFiles',natroFiles);
-action('refreshFiles',files);
+function fileRow(file,downloadPath){
+ const li=document.createElement('li'),label=document.createElement('span');
+ const small=document.createElement('small'),button=document.createElement('button');
+ label.textContent=file.name;
+ small.textContent=(file.size/1024/1024).toFixed(2)+' МиБ';label.append(small);
+ button.className='secondary';
+ button.disabled=file.size>256*1024*1024;
+ button.textContent=button.disabled?'Больше 256 МиБ':'Скачать';
+ button.onclick=async()=>{
+  button.disabled=true;
+  try{
+   const response=await fetch(downloadPath+encodeURIComponent(file.id),{headers:{Authorization:'Bearer '+token}});
+   if(!response.ok)throw Error('Не удалось скачать файл. Проверьте сопряжение.');
+   const blob=await response.blob();
+   if(blob.size!==Number(response.headers.get('Content-Length')))throw Error('Файл скачан не полностью');
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(error){tell(error.message);}finally{button.disabled=false;}
+ };
+ li.append(label,button);
+ return li;
+}
+
+// Keep the native disclosure in place across refreshes. A closed folder can
+// contain 1,000 files without creating a button for every one on page load.
+function fileGroup(listId,stateId,refreshId,endpoint,downloadPath){
+ const list=$(listId),group=list.closest('details'),empty=group.querySelector('p');
+ const count=$(listId+'Count'),state=$(stateId),refresh=$(refreshId);
+ let pending=null,revision=0;
+ function populate(){
+  if(!group.open||!pending)return;
+  list.replaceChildren(...pending.map(file=>fileRow(file,downloadPath)));
+  pending=null;
+ }
+ group.addEventListener('toggle',populate);
+ function clear(){
+  pending=null;list.replaceChildren();empty.hidden=true;count.textContent='—';
+ }
+ function reset(){
+  ++revision;clear();group.open=false;state.textContent='';refresh.disabled=false;
+ }
+ async function load(){
+  if(!token)return;
+  const request=++revision;
+  refresh.disabled=true;state.textContent='Загрузка списка…';
+  try{
+   const result=await api(endpoint);
+   if(request!==revision)return;
+   clear();
+   count.textContent=String(result.files.length);
+   empty.hidden=result.files.length!==0;
+   pending=result.files;
+   populate();state.textContent='';
+  }catch(error){
+   if(request!==revision)return;
+   clear();state.textContent=error.message;
+  }finally{
+   if(request===revision)refresh.disabled=false;
+  }
+ }
+ action(refreshId,load);
+ return {load,reset};
+}
+const incoming=fileGroup('fileList','fileListState','refreshFiles','/api/files','/api/file/');
+const folder=fileGroup('natroFileList','natroFolderState','refreshNatroFiles','/api/natro-files','/api/natro-file/');
+async function files(){await incoming.load();await folder.load();}
 let logPolling=false;
 async function exportLogs(format){
  if(logPolling)return;

@@ -2,17 +2,23 @@
 package dezz.status.widget.settings;
 
 import android.app.Application;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import dezz.status.widget.SettingsHubActivity;
 import dezz.status.widget.car.CarIntegrations;
 import dezz.status.widget.car.NoCarIntegration;
+import java.util.ArrayList;
 import java.util.Map;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
@@ -23,6 +29,42 @@ import static org.junit.Assert.*;
 @Config(sdk=28,application=Application.class,qualifiers="w1760dp-h656dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class SettingsHubLayoutRegressionTest {
+    @Test public void renewalOnlyOpensOnTapAndNeverForwardsIncomingExtras() throws Exception {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        ReflectionHelpers.setStaticField(CarIntegrations.class, "instance", new NoCarIntegration());
+        Application app = RuntimeEnvironment.getApplication();
+        Intent incoming = SettingsHubActivity.intent(app, SettingsDestinationCatalog.Group.PHONE)
+                .putExtra("destination", "iphone_renewal").putExtra("install", true);
+        try (ActivityController<SettingsHubActivity> controller =
+                     Robolectric.buildActivity(SettingsHubActivity.class, incoming)) {
+            SettingsHubActivity activity = controller.setup().visible().get();
+            ComponentName target = new ComponentName(activity, "ru.natro.renewallab.Lab");
+            ActivityInfo info = activity.getPackageManager().getActivityInfo(target, 0);
+            assertFalse(info.exported);
+            assertTrue(info.launchMode == ActivityInfo.LAUNCH_SINGLE_TOP
+                    || info.launchMode == ActivityInfo.LAUNCH_SINGLE_TASK);
+            EditText search = ReflectionHelpers.getField(activity, "search");
+            for (String query : new String[]{"", "mobileprovision"}) {
+                search.setText(query);
+                View decor = activity.getWindow().getDecorView();
+                SettingsScreensInteractionTest.measure(decor);
+                ArrayList<View> rows = new ArrayList<>();
+                decor.findViewsWithText(rows, "Автопродление на iPhone", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                assertEquals(1, rows.size());
+                assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+                assertTrue(rows.get(0).performClick());
+                Intent launched = Shadows.shadowOf(activity).getNextStartedActivity();
+                assertNotNull(launched);
+                assertEquals(target, launched.getComponent());
+                assertNull(launched.getExtras());
+                assertNull(launched.getData());
+                controller.pause().resume();
+                assertEquals(query, search.getText().toString());
+                assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+            }
+        }
+    }
+
     @Test public void hubKeepsItsOwnCategoriesAndNeverAddsEditorRails() throws Exception {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
         ReflectionHelpers.setStaticField(CarIntegrations.class,"instance",new NoCarIntegration());

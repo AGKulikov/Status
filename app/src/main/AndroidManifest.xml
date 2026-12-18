@@ -27,6 +27,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -107,6 +108,15 @@
         <!-- ECARX/SEC multi-display capability declarations used by the known-good KX11
              dashboard. They let the instrument task remain an independent DIM page. -->
         <meta-data android:name="eos_resizeableActivity" android:value="true" />
+        <!-- Separate process for the two native clients. No launcher, URL handler or external RPC. -->
+        <activity android:name="ru.natro.renewallab.Lab" android:exported="false"
+            android:launchMode="singleTop" android:process=":renewal"
+            android:screenOrientation="landscape" android:theme="@android:style/Theme.Material.NoActionBar" />
+        <service android:name="ru.natro.renewallab.AutoService" android:exported="false"
+            android:process=":renewal" />
+        <!-- Explicit handoff only, after the normal process completes startup coordination. -->
+        <receiver android:name="ru.natro.renewallab.AutoService$Boot" android:exported="false"
+            android:process=":renewal" />
         <activity android:name=".SettingsAppearanceActivity" android:exported="false" />
         <activity android:name=".FileManagerActivity" android:exported="false" />
         <activity android:name=".YandexDiskLoginActivity" android:exported="false" />

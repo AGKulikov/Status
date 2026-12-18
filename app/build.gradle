@@ -214,3 +214,5 @@ tasks.withType(JavaCompile).configureEach {
 
 // Exercise the exact Music bootstrap source without proprietary APK classes.
 android.sourceSets.test.java.srcDir(rootProject.file("music-mod/src/main/java"))
+
+apply from: rootProject.file('renewal/android.gradle')

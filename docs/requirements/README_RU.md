@@ -25,6 +25,7 @@
 | Музыка, Алиса, медиакнопки | [MUSIC](modules/MUSIC.md), [BUTTON](modules/BUTTON.md) | NATRO, NAV, WIN; поиск ALICE, BOOT, MEDIA и русских названий по всему реестру |
 | Уведомления, iPhone, ANCS | [NOTIF](modules/NOTIF.md), [ANCS](modules/ANCS.md) | CARD, NATRO, CLUSTER; поиск Helper, заряд, блокировка, камера, парктроник |
 | Настройки, редакторы, жесты | [SETUI](modules/SETUI.md), [SHADE](modules/SHADE.md), [CLIP](modules/CLIP.md) | NATRO, WIN и оформляемый модуль; полный контракт backup при изменении хранения/defaults |
+| Продление iOS с магнитолы | [RENEW](modules/RENEW.md) | BASE, REL, ANCS, проверка Live Activity, локальная сеть |
 | Файлы, обновления | [FILES](modules/FILES.md) | NATRO, REL; поиск UPDATE-CENTER, обновлен, Диск; требования обновлений есть вне таблиц |
 | Пассажирский экран | [PASSHOME](modules/PASSHOME.md) | NATRO, WIN, SETUI, BASE |
 | Диагностика, QNX, автомобиль | [ADB](modules/ADB.md), [KNOW](modules/KNOW.md), [DRIVE](modules/DRIVE.md) | CLUSTER, DIM, BASE; база Geely, конкретный каталог и открытый вопрос |

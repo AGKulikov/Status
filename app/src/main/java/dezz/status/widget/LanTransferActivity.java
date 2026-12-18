@@ -17,6 +17,9 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private TextView status, address, code;
+    private static final int DRIVE_PERMISSION = 8767;
+    private TextView driveStatus;
+    private Button connectDrive, revokeDrive;
     private Button toggle;
     private Switch commands, autoStart;
     private EditText text;
@@ -29,6 +32,10 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
             binding=true;autoStart.setChecked(new LanTrustStore(LanTransferActivity.this).autoStart());binding=false;
             status.setText(service == null ? "Сервер выключен" : service.status());
             code.setText(service == null ? "" : "Код: " + service.pin() + "  ·  " + service.pinRemainingSeconds() + " с");
+            boolean ready = service != null && service.driveReady();
+            connectDrive.setEnabled(ready);
+            revokeDrive.setEnabled(ready);
+            driveStatus.setText(service == null ? "Включите сервер для подключения" : service.driveStatus());
             main.postDelayed(this, 1000);
         }
     };
@@ -53,15 +60,25 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
         autoStart=new Switch(this);autoStart.setText("Автозапуск сервера для сохранённых телефонов");
         autoStart.setOnCheckedChangeListener((view,value)->{if(!binding)change(()->{
             LanTrustStore store=new LanTrustStore(this);
-            if(value&&store.hashes().isEmpty())throw new IllegalStateException("Сначала добавьте телефон с сохранением сопряжения");
+            if(value&&!store.hasPeer())throw new IllegalStateException("Сначала добавьте телефон с сохранением сопряжения");
             if(!store.setAutoStart(value))throw new IllegalStateException("Автозапуск не сохранён");
             if(value)startForegroundService(new Intent(this,LanTransferService.class));
         });});root.addView(autoStart);
+        root.addView(label("Natro в приложении «Файлы»", 22));
+        root.addView(label("В Helper укажите IP магнитолы без порта. Сверьте символы на двух экранах и введите отдельный код. В «Файлах» откройте «Обзор» → Natro.", 17));
+        driveStatus = label("", 21); root.addView(driveStatus);
+        LinearLayout driveActions = new LinearLayout(this);
+        connectDrive = button("Подключить „Файлы“ iPhone", this::confirmDrive);
+        revokeDrive = button("Отозвать доступ к файлам", () -> change(() -> {
+            LanTransferService host = LanTransferService.instance;
+            if (host != null) host.revokeDrive();
+        }));
+        driveActions.addView(connectDrive); driveActions.addView(revokeDrive); root.addView(driveActions);
         commands = new Switch(this); commands.setText("Разрешить ADB-команды, включая root · сохранять для доверенных телефонов");
         commands.setOnCheckedChangeListener((view, value) -> { if (!binding)change(()->{
             LanTransferService service=LanTransferService.instance;if(service!=null)service.allowCommands(value);
         }); }); root.addView(commands);
-        root.addView(label("Только доверенная сеть: HTTP не шифруется. Сохранённое сопряжение и разрешение ADB действуют после перезагрузки; старые команды не повторяются. Новый код отзывает все телефоны и разрешение ADB. Выключение сервера отключает автозапуск, но сохраняет телефоны. При смене адреса Safari может потребовать сопряжение заново. Код действует 5 минут.", 15));
+        root.addView(label("Используйте доверенную сеть. Обмен через Safari по HTTP не шифруется. Для «Файлов» используется отдельное соединение с шифрованием. Сохранённое сопряжение и разрешение ADB действуют после перезагрузки; старые команды не повторяются. Новый код отзывает все телефоны и разрешение ADB. Выключение сервера отключает автозапуск, но сохраняет телефоны. При смене адреса Safari может потребовать сопряжение заново. Код действует 5 минут.", 15));
         text = new EditText(this); text.setHint("Текст или команда — ничего не запускается при вставке"); text.setMinLines(3); text.setMaxLines(8); root.addView(text);
         LinearLayout clipboard = new LinearLayout(this);
         clipboard.addView(button("Из буфера Android", () -> {
@@ -94,6 +111,35 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
         }));
         ScrollView scroll = new ScrollView(this); scroll.addView(root); setContentView(scroll); SettingsBackNavigation.applySafeTopInset(this, root);
         if (saved != null) text.setText(saved.getString("text", "")); addresses();
+    }
+    private void confirmDrive() {
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Открыть хранилище для iPhone?")
+                .setMessage("Разрешите Helper просматривать, создавать, изменять и удалять файлы в общей памяти и на доступных USB-накопителях, включая подключённые позднее. Действуют права Android.\n\nПри успешной привязке другой iPhone потеряет доступ к «Файлам», включится автозапуск сервера. Разрешения Safari и ADB останутся прежними. Код действует 5 минут.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Показать код", (dialog, which) -> {
+                    String read = android.Manifest.permission.READ_EXTERNAL_STORAGE;
+                    String write = android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
+                    if (checkSelfPermission(read) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            || checkSelfPermission(write) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{read, write}, DRIVE_PERMISSION);
+                    else startDrive();
+                }).show();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != DRIVE_PERMISSION || results.length == 0) return;
+        if (checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this,"Нужен доступ к памяти магнитолы",Toast.LENGTH_LONG).show(); return;
+        }
+        startDrive();
+    }
+    private void startDrive() {
+        addresses();
+        change(() -> {
+            LanTransferService host = LanTransferService.instance;
+            if (host != null) host.beginDrive();
+        });
     }
     private void addresses() { network.execute(() -> {
         String value = String.join("\n", LanTransferService.addresses());

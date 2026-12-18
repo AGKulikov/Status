@@ -227,6 +227,12 @@ public final class SettingsDestinationCatalog {
                 "iphone", "айфон", "телефон", "bluetooth", "ancs", "уведомления",
                 "сообщения", "sms", "присутствие"));
 
+        values.add(activity("iphone_renewal", Group.PHONE, "Автопродление на iPhone",
+                "Продлить все приложения с подходящим профилем разработки через режим модема",
+                "phone", "ru.natro.renewallab.Lab",
+                "айфон", "продлить", "подпись", "срок действия", "профиль", "профили",
+                "автообновление", "renewal", "mobileprovision", "wi-fi", "refresh all", "Natro Test", "расширения"));
+
         values.add(activity("file_manager", Group.PHONE, "Файловый менеджер",
                 "Память устройства, USB / SD, Яндекс Диск и публичные ссылки",
                 "apps", "dezz.status.widget.FileManagerActivity",
