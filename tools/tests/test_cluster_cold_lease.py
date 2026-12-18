@@ -39,6 +39,7 @@ class ClusterColdLeaseTest(unittest.TestCase):
   android.view.ViewGroup.LayoutParams getLayoutParams(){return params;}
   void setLayoutParams(LayoutParams p){params=p;}
  }
+ static class ServiceModeRuntime {static boolean hidden; static boolean isHidden(){return hidden;}}
  static class Store {boolean enabled=true;boolean isEnabled(){return enabled;}}
  static class InstrumentElementConfig {boolean enabled=true;}
  static class Resources {Metrics getDisplayMetrics(){return new Metrics();}}
@@ -103,6 +104,15 @@ class ClusterColdLeaseTest(unittest.TestCase):
   check(p.geometryInvalidations==0);
   check(NavigationHudEndpointService.publications==pubs&&NavigationHudEndpointService.revocations==revokes);
  }
+ static void serviceModeRejectsEveryColdRetryUntilExit(){
+  Panel p=new Panel();p.publishLeaseIfReady();check(p.hasLiveLease());
+  ServiceModeRuntime.hidden=true;
+  p.retryColdLease();check(!p.leasePublished&&NavigationHudEndpointService.live==null);
+  int posts=p.posts,pubs=NavigationHudEndpointService.publications;
+  for(int i=0;i<20;i++){p.retryColdLease();p.publishLeaseIfReady();p.scheduleColdLeaseRetry();}
+  check(!p.leasePublished&&posts==p.posts&&pubs==NavigationHudEndpointService.publications);
+  ServiceModeRuntime.hidden=false;p.publishLeaseIfReady();check(p.hasLiveLease());
+ }
  static void disabledOrDetachedPanelDoesNotResurrect(){
   Panel p=new Panel();p.publishLeaseIfReady();p.panelStore.enabled=false;p.retryColdLease();
   check(!p.leasePublished);int pubs=NavigationHudEndpointService.publications;
@@ -135,3 +145,4 @@ class ClusterColdLeaseTest(unittest.TestCase):
     def test_stale_callbacks_cannot_destroy_replacement(self): self.replay("replacementRejectsStaleCallbacksAndReleasesOnlyOldLease")
     def test_disabled_and_detached(self): self.replay("disabledOrDetachedPanelDoesNotResurrect")
     def test_resize_and_admission_rejection(self): self.replay("resizeKeepsVisibleFrameAndRejectedAdmissionRetries")
+    def test_hidden_panel_cannot_republish(self): self.replay("serviceModeRejectsEveryColdRetryUntilExit")

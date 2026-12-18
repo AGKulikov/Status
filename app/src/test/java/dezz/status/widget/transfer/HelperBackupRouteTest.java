@@ -19,6 +19,25 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28, application=Application.class)
 public class HelperBackupRouteTest {
+    @Test public void serviceModeDrainsAbandonedStagingWithoutRevokingHelper() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        LanTrustStore trust = new LanTrustStore(app);
+        DrivePairing pair = new DrivePairing("", "", trust::setDriveGrants);
+        pair.start(0);
+        DrivePairing.Credentials issued = pair.pairWithBackup(pair.pin(1), 2);
+        File work = new File(app.getCacheDir(), "helper-daily/snapshot");
+        BackupFiles.directory(work);
+        BackupFiles.atomicWrite(new File(work, "partial"), new byte[]{1,2,3});
+        pair.stop();
+        assertFalse(pair.backupAuthorized(issued.backupToken));
+        assertTrue(HelperBackupRoute.drain(app, 100));
+        assertFalse(work.exists());
+        assertTrue(HelperBackupRoute.drain(app, 100));
+        DrivePairing restored = new DrivePairing(trust.driveHash(), trust.backupHash(), trust::setDriveGrants);
+        assertTrue(restored.backupAuthorized(issued.backupToken));
+        assertTrue(restored.authorized(issued.token));
+    }
+
     @Test public void unicodeAndDateAgreeWithHelper() throws Exception {
         String secret="1234567🚙";
         assertArrayEquals(secret.toCharArray(),HelperBackupRoute.password(encode(secret)));
@@ -73,6 +92,11 @@ public class HelperBackupRouteTest {
             assertArrayEquals(key.toCharArray(),incoming.password());
             assertEquals(sha,BackupFiles.sha256(new File(incoming.verifiedUri().getPath())));
         }
+        out.reset();
+        route.handle(new LanHttpServer.Request("POST","/v1/backup-return","host",headers,file.length,new ByteArrayInputStream(file)),out);
+        assertTrue(out.toString("UTF-8").startsWith("HTTP/1.1 200 "));
+        HelperBackupInbox.clearPending();
+        assertThrows(IOException.class,HelperBackupInbox::take);
         file[100]^=1;
         out.reset();
         route.handle(new LanHttpServer.Request("POST","/v1/backup-return","host",headers,file.length,new ByteArrayInputStream(file)),out);

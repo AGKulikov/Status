@@ -13,6 +13,19 @@ import java.util.function.Consumer;
 /** One foreground observer per process. Only the authenticated hotspot gateway
  * is eligible. The Activity may disappear without cancelling an opted-in visit. */
 public final class AutoService extends Service {
+    // A process-local fence. Service mode restarts :renewal in a fresh
+    // process only after the owner has explicitly resumed Natro.
+    private static volatile boolean suspending;
+    private static AutoService running;
+    public static void suspendForServiceMode(Consumer<Boolean> done) {
+        suspending = true;
+        if (running != null) running.halt();
+        new Thread(() -> {
+            Vault.awaitActiveWrite();
+            done.accept(true);
+        }, "renewal-service-drain").start();
+    }
+
     private static final String CHANNEL="renewal";
     private static final int NOTICE=0x524e57;
     private static final ExecutorService queue=Executors.newSingleThreadExecutor(
@@ -68,7 +81,7 @@ public final class AutoService extends Service {
     private static final String NOW="ru.natro.renewallab.REFRESH_NOW";
     private long lastManual=-1;
     static void refreshNow(Context context) {
-        context.startForegroundService(new Intent(context,AutoService.class).setAction(NOW));
+        if (!suspending) context.startForegroundService(new Intent(context,AutoService.class).setAction(NOW));
     }
     static boolean enabled(Vault vault) throws Exception {
         BatchState all=vault.batch();
@@ -77,7 +90,7 @@ public final class AutoService extends Service {
         return cycle!=null && cycle.enabled;
     }
     static void start(Context c) {
-        c.startForegroundService(new Intent(c,AutoService.class));
+        if (!suspending) c.startForegroundService(new Intent(c,AutoService.class));
     }
     public static final class Boot extends BroadcastReceiver {
         static final String WAKE="ru.natro.renewallab.RESUME_IF_ENABLED";
@@ -91,6 +104,10 @@ public final class AutoService extends Service {
             if(!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
                     && !Intent.ACTION_USER_UNLOCKED.equals(action)
                     && !"android.intent.action.QUICKBOOT_POWERON".equals(action)) return;
+            resumeIfEnabled(c);
+        }
+        /** Called on a worker after normal startup or explicit exit from service mode. */
+        public static void resumeIfEnabled(Context c) {
             try {
                 if(unlocked(c) && new Vault(c).exists())
                     c.sendBroadcast(new Intent(c,Boot.class).setAction(WAKE));
@@ -100,7 +117,7 @@ public final class AutoService extends Service {
             }
         }
         @Override public void onReceive(Context c,Intent intent) {
-            if(intent==null || !WAKE.equals(intent.getAction())) return;
+            if(suspending || intent==null || !WAKE.equals(intent.getAction())) return;
             try { if(!alive && unlocked(c) && enabled(new Vault(c))) start(c); }
             catch(Exception e) { last="Фоновый запуск не удался. Откройте автопродление."; }
         }
@@ -108,6 +125,8 @@ public final class AutoService extends Service {
     @Override public IBinder onBind(Intent intent) { return null; }
     @Override public void onCreate() {
         super.onCreate();
+        if (suspending) { stopSelf(); return; }
+        running = this;
         vault=new Vault(this);
         cm=getSystemService(ConnectivityManager.class);
         wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
@@ -121,6 +140,7 @@ public final class AutoService extends Service {
             .setContentIntent(show).setOngoing(true).build());
     }
     @Override public int onStartCommand(Intent intent,int flags,int id) {
+        if (suspending) { stopSelf(); return START_NOT_STICKY; }
         try {
             if(enabled(vault)) {
                 clearLoginReminder(this);
@@ -159,6 +179,7 @@ public final class AutoService extends Service {
         visit=null;
     }
     @Override public void onDestroy() {
+        if (running == this) running = null;
         halt();
         stopForeground(true);
         super.onDestroy();
@@ -230,7 +251,7 @@ public final class AutoService extends Service {
             if(task!=null) task.cancel(true);
         }
         public boolean current() {
-            if(stopped || cancelled || visit!=this || slept()) return false;
+            if(suspending || stopped || cancelled || visit!=this || slept()) return false;
             WifiRoute now=WifiRoute.find(cm);
             return now!=null && now.key().equals(key);
         }
@@ -389,7 +410,7 @@ public final class AutoService extends Service {
         }
         void run(String team) { Batch.run(grant==null?null:vault,this,team,grant==null); }
         public boolean current() {
-            if(!valid.getAsBoolean() || Thread.currentThread().isInterrupted() || Session.deepSleep(sleep,sleepTime())) return false;
+            if(suspending || !valid.getAsBoolean() || Thread.currentThread().isInterrupted() || Session.deepSleep(sleep,sleepTime())) return false;
             WifiRoute live=WifiRoute.find(cm);
             return live!=null && live.key().equals(route.key());
         }

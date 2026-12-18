@@ -96,8 +96,13 @@
     <permission android:name="${applicationId}.permission.CALL_NAVIGATOR_ALICE" android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.permission.CALL_NAVIGATOR_ALICE" />
 
+    <permission android:name="${applicationId}.permission.SERVICE_MODE_INTERNAL" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.SERVICE_MODE_INTERNAL" />
+
     <application
         android:name=".StatusWidgetApplication"
+        android:appComponentFactory="dezz.status.widget.servicemode.ServiceModeComponentFactory"
+        tools:replace="android:appComponentFactory"
         android:allowBackup="true"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
@@ -138,10 +143,13 @@
         <activity android:name=".drivemode.ui.AboutActivity" android:exported="false"
             android:theme="@style/drive_selector_Theme.MonjaroDriveModes" />
         <service android:name=".drivemode.service.DriveModeOverlayService" android:exported="false" />
-        <activity android:name=".servicemode.MainActivity" android:exported="false"
+        <!-- Recovery must survive shutdown of ordinary processes, including active binders. -->
+        <receiver android:name=".servicemode.ResumeReceiver" android:exported="false" />
+        <activity android:taskAffinity="${applicationId}.service_mode" android:excludeFromRecents="true"
+            android:name=".servicemode.MainActivity" android:process=":service_mode" android:exported="false"
             android:screenOrientation="landscape" android:launchMode="singleTask"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" />
-        <activity android:name=".servicemode.AboutActivity" android:exported="false"
+        <activity android:name=".servicemode.AboutActivity" android:process=":service_mode" android:exported="false"
             android:theme="@style/service_mode_Theme.Stealth.About" />
         <activity android:name=".servicemode.LauncherTrampolineActivity" android:exported="true"
             android:enabled="true" android:noHistory="true" android:excludeFromRecents="true"
@@ -151,15 +159,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <receiver android:name=".servicemode.DialerCodeReceiver" android:exported="true">
+        <receiver android:name=".servicemode.DialerCodeReceiver" android:process=":service_mode" android:exported="true">
             <intent-filter android:priority="999">
                 <action android:name="android.intent.action.NEW_OUTGOING_CALL" />
             </intent-filter>
         </receiver>
-        <service android:name=".servicemode.KeepAliveService" android:exported="false"
+        <service android:name=".servicemode.KeepAliveService" android:process=":service_mode" android:exported="false"
             android:directBootAware="true" />
-        <receiver android:name=".servicemode.BootReceiver" android:exported="true" android:directBootAware="true">
+        <receiver android:name=".servicemode.BootReceiver" android:process=":service_mode" android:exported="false" android:directBootAware="true">
             <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             </intent-filter>

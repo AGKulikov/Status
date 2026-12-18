@@ -54,7 +54,11 @@ class LanCoreReplay(unittest.TestCase):
         self.assertNotIn('daemonRoot(', startup)
         self.assertNotIn('session.command(', startup)
         backup = (base / 'backup/BackupStorage.java').read_text()
-        bound = backup.split('Set<String> boundStores=', 1)[1].split('Set<String> identityKeys=', 1)[0]
+        self.assertIn('Set<String> boundStores=localRecords()', backup)
+        self.assertIn('.preserveLocalRecords(localRecords())', backup)
+        bound = backup.split('private Set<String> localRecords()', 1)[1].split('public BackupTransaction transaction()', 1)[0]
+        for local in ('natro_service_mode_self.xml', 'natro_service_mode_original.xml', '_apps_to_hide.xml'):
+            self.assertIn(local, bound)
         self.assertIn('natro_lan_trust_v1.xml', bound)
 
     def test_browser_file_groups(self):

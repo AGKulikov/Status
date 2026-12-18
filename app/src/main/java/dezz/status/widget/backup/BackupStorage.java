@@ -37,8 +37,15 @@ public final class BackupStorage {
         roots.put(name+"_no_backup",storage.getNoBackupFilesDir());
         roots.put(name+"_databases",new File(storage.getDataDir(),"databases"));
     }
+    // Android package/component states and permission revocations live outside the archive.
+    // They can change even on a device whose ANDROID_ID has not changed.
+    private Set<String> localRecords() {
+        return new HashSet<>(Arrays.asList(context.getPackageName()+"_apps_to_hide.xml",
+                "natro_service_mode_original.xml","natro_service_mode_self.xml","natro_lan_trust_v1.xml"));
+    }
     public BackupTransaction transaction() {
-        return new BackupTransaction(new File(BackupMaintenance.control(context),"restore"),roots,excluded,null).withParticipant(new NavigatorBackup(context));
+        return new BackupTransaction(new File(BackupMaintenance.control(context),"restore"),roots,excluded,null)
+                .preserveLocalRecords(localRecords()).withParticipant(new NavigatorBackup(context));
     }
     public String installation()throws Exception {
         String androidId=Settings.Secure.getString(context.getContentResolver(),Settings.Secure.ANDROID_ID);
@@ -371,9 +378,7 @@ public final class BackupStorage {
     private void preserveLocalOwnership(File snapshot,JSONObject metadata)throws Exception {
         String source=metadata.getString("installation");
         if(!source.matches("[a-f0-9]{64}"))throw new IOException("Invalid source installation");
-        Set<String> boundStores=new HashSet<>(Arrays.asList(
-                context.getPackageName()+"_apps_to_hide.xml",context.getPackageName()+"_screen_reservation_state_v1.xml",
-                "natro_service_mode_original.xml","natro_service_mode_self.xml","natro_lan_trust_v1.xml"));
+        Set<String> boundStores=localRecords();
         Set<String> identityKeys=new HashSet<>(Arrays.asList(
                 "phoneDeviceAddress","phoneAncsDeviceAddress","phoneBleExperimentalRouteBEnabled","sprutClientId",
                 "phoneBleV2SwitchSnapshot","phoneBleV2HelperInstallationId","phoneBleV2AndroidInstallationId",
@@ -383,7 +388,7 @@ public final class BackupStorage {
                 "systemUiPendingDesiredNull","systemUiPendingDesiredRaw","systemUiPendingOwnedSlots",
                 "launcherSystemStatusBarOriginalPolicy"));
         boolean different=!installation().equals(source);
-        if(!different)boundStores.retainAll(Collections.singleton("natro_lan_trust_v1.xml"));
+        if(different)boundStores.add(context.getPackageName()+"_screen_reservation_state_v1.xml");
         if(isDaily(metadata))boundStores.remove("natro_lan_trust_v1.xml");
         for(String owner:new String[]{"ce_prefs","de_prefs"}) {
             // An old archive need not have a trust file. Never erase a new local grant or

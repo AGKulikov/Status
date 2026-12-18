@@ -26,7 +26,6 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.method.LinkMovementMethod;
 import android.view.View;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -35,13 +34,11 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
 
     ServiceModeActivityMainBinding binding;
     private AppsAdapter adapter;
+    private boolean started;
     private boolean isRestoreMode = false;
     private boolean adbOperationInProgress = false;
 
@@ -105,6 +103,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        started = false;
         ++scanGeneration;
         if (connectionScan != null) { connectionScan.cancel(true); connectionScan = null; }
         super.onStop();
@@ -123,12 +122,27 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (started) DialerCodeReceiver.consumeRecovery(this, this::reloadServiceMode);
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
+        started = true;
+        if (DialerCodeReceiver.consumeRecovery(this, this::reloadServiceMode)) return;
+        reloadServiceMode();
+    }
 
+    private void reloadServiceMode() {
+        if (isFinishing() || isDestroyed() || !started) return;
         updatePinState();
         checkAdbStatus();
 
+        if (adbOperationInProgress) return;
+        final int generation = beginListLoad();
         // Run orphan detection on background thread, then update UI
         backgroundExecutor.execute(() -> {
             Map<String, String> orphans = AppListBuilder.findOrphanedApps(this, appsToHideStorage);
@@ -136,10 +150,15 @@ public class MainActivity extends AppCompatActivity {
                 appsToHideStorage.save(orphans);
             }
             postIfAlive(() -> {
+                if (generation != listGeneration || adbOperationInProgress) return;
                 if (appsToHideStorage.hasHiddenApps()) {
-                    // Opened while hidden (e.g. relaunched after a kill) — re-arm the
-                    // keep-alive service so it survives the next idle period.
-                    KeepAliveService.start(getApplicationContext());
+                    // KeepAliveService only runs when Natro itself stays visible.
+                    // A rejected foreground service must not block the fallback recovery UI.
+                    try { KeepAliveService.start(getApplicationContext()); }
+                    catch (RuntimeException failure) {
+                        Toast.makeText(this, "Не удалось запустить фоновую службу восстановления",
+                                Toast.LENGTH_LONG).show();
+                    }
                     switchToRestoreMode();
                 } else {
                     // Nothing hidden (possibly restored externally, e.g. via adb) — make
@@ -336,13 +355,13 @@ public class MainActivity extends AppCompatActivity {
     private void switchToHideMode() {
         isRestoreMode = false;
         updateTabAppearance();
-        setupHideMode();
+        setupHideMode(null);
     }
 
     private void switchToRestoreMode() {
         isRestoreMode = true;
         updateTabAppearance();
-        setupRestoreMode();
+        setupRestoreMode(null);
     }
 
     private void updateTabAppearance() {
@@ -374,7 +393,14 @@ public class MainActivity extends AppCompatActivity {
         binding.tabRestore.setEnabled(hasHiddenApps);
     }
 
-    private void setupHideMode() {
+    private int beginListLoad() {
+        // A tab changes immediately, its data arrives later. Never submit the previous tab's list.
+        adapter = null;
+        binding.recyclerView.setAdapter(null);
+        return ++listGeneration;
+    }
+
+    private void setupHideMode(Set<String> retry) {
         binding.modeHeaderText.setText(R.string.service_mode_hide_mode_header);
         binding.hideAppsButton.setVisibility(View.VISIBLE);
         binding.restoreAppsButton.setVisibility(View.GONE);
@@ -383,11 +409,14 @@ public class MainActivity extends AppCompatActivity {
         // Building the list does N PackageManager IPC calls — run off the UI thread.
         // Generation counter prevents stale results from overwriting newer ones when
         // the user switches modes rapidly.
-        final int gen = ++listGeneration;
+        final int gen = beginListLoad();
         backgroundExecutor.execute(() -> {
             List<AppInfo> appsList = AppListBuilder.hidableApps(this, excludeAppsStorage);
             postIfAlive(() -> {
                 if (gen != listGeneration) return;
+                if (retry != null) {
+                    for (AppInfo app : appsList) app.setChecked(retry.contains(app.getPackageName()));
+                }
                 adapter = new AppsAdapter(appsList, excludeAppsStorage);
                 binding.recyclerView.setAdapter(adapter);
                 updateEmptyState(appsList.isEmpty(), R.string.service_mode_empty_hide_list);
@@ -395,14 +424,14 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void setupRestoreMode() {
+    private void setupRestoreMode(Set<String> retry) {
         binding.modeHeaderText.setText(R.string.service_mode_restore_mode_header);
         binding.hideAppsButton.setVisibility(View.GONE);
         binding.restoreAppsButton.setVisibility(View.VISIBLE);
         updatePinState();
 
         // hiddenApps() may also clean up stale storage entries.
-        final int gen = ++listGeneration;
+        final int gen = beginListLoad();
         backgroundExecutor.execute(() -> {
             List<AppInfo> hiddenApps = AppListBuilder.hiddenApps(this, appsToHideStorage);
             postIfAlive(() -> {
@@ -411,6 +440,9 @@ public class MainActivity extends AppCompatActivity {
                     // Nothing actually disabled — fall back to hide mode
                     switchToHideMode();
                     return;
+                }
+                if (retry != null) {
+                    for (AppInfo app : hiddenApps) app.setChecked(retry.contains(app.getPackageName()));
                 }
                 adapter = new AppsAdapter(hiddenApps, null);
                 binding.recyclerView.setAdapter(adapter);
@@ -485,42 +517,42 @@ public class MainActivity extends AppCompatActivity {
 
     // ── Hide flow ──────────────────────────────────────────────────────
 
-    private void disableApps() {
-        if (adbOperationInProgress) return;
+    private Set<String> checkedPackages() {
         if (adapter == null) {
             Toast.makeText(this, R.string.service_mode_list_loading, Toast.LENGTH_SHORT).show();
-            return;
+            return null;
         }
-
-        // Step 1: Check ADB connection — fail fast, before showing any other dialogs
-        if (selectionNeedsTransport() && !ShellExecutor.getInstance(this).hasWorkingTransport()) {
+        Set<String> selected = new LinkedHashSet<>();
+        for (AppInfo app : adapter.getCheckedApps()) selected.add(app.getPackageName());
+        if (selected.isEmpty()) {
+            Toast.makeText(this, R.string.service_mode_no_apps_selected, Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        if (ShellExecutor.requiresConnectionAtStart(selected, getPackageName())
+                && !ShellExecutor.getInstance(this).hasWorkingTransport()) {
             Toast.makeText(this, R.string.service_mode_no_connection_detected, Toast.LENGTH_LONG).show();
-            return;
+            return null;
         }
+        return selected;
+    }
 
-        // Step 2: Check PIN
+    private void disableApps() {
+        if (adbOperationInProgress || isRestoreMode) return;
+        Set<String> packagesToDisable = checkedPackages();
+        if (packagesToDisable == null) return;
         if (!pinStorage.hasPin()) {
             pinDialogs.showRequired();
             return;
         }
 
-        // Step 3: Check permissions
         if (!permissionGate.hasAll()) {
             permissionGate.showRequiredToHide();
             return;
         }
 
-        // Step 4: Check selection
-        List<AppInfo> checkedApps = adapter.getCheckedApps();
-        if (checkedApps.isEmpty()) {
-            Toast.makeText(this, R.string.service_mode_no_apps_selected, Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // Step 5: Nudge the user to whitelist us from battery optimization so the keep-alive
-        // service survives longer between openings. Best-effort and non-blocking — shown at
-        // most once per session; on "Later" we just fall through and hide anyway.
-        if (!batteryPromptShown && !BatteryOptimization.isIgnoring(this)) {
+        // The foreground keep-alive is used only while Natro itself remains visible.
+        boolean includesSelf = packagesToDisable.contains(getPackageName());
+        if (!includesSelf && !batteryPromptShown && !BatteryOptimization.isIgnoring(this)) {
             batteryPromptShown = true;
             new AlertDialog.Builder(this)
                     .setTitle(R.string.service_mode_battery_opt_title)
@@ -531,160 +563,98 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        Map<String, String> packagesToDisable = new HashMap<>();
         StringBuilder appNames = new StringBuilder();
-        for (AppInfo app : checkedApps) {
-            packagesToDisable.put(app.getPackageName(), app.getAppName());
+        for (AppInfo app : adapter.getCheckedApps()) {
             if (appNames.length() > 0) appNames.append("\n");
             appNames.append("• ").append(app.getAppName());
         }
-        if (packagesToDisable.containsKey(getPackageName())) appNames.append(
-                "\n\nУ Natro будут скрыты значок и вход HOME. Восстановление — через PIN в звонилке "
-                + "или системные настройки приложений → Natro → дополнительные настройки. "
-                + "Службы восстановления остаются включены.");
+        if (includesSelf) {
+            appNames.append("\n\nNatro приостановит работу на всех экранах. Исчезнут значок и HOME, "
+                    + "строка состояния, панели, уведомления и интерфейс Natro на HUD, "
+                    + "приборке и пассажирском экране. Настройки сохранятся."
+                    + "\n\nДля возврата наберите PIN в штатной звонилке. Если магнитола принудительно "
+                    + "остановит приложение, PIN может не сработать. Резервный вход в системных "
+                    + "настройках — Приложения → Natro → Дополнительные настройки.");
+            if (packagesToDisable.size() > 1) {
+                appNames.append("\n\nNatro приостановит работу даже при ошибке ADB. "
+                        + "Для остальных приложений нужен доступ по ADB.");
+            }
+        }
 
+        final int confirmedList = listGeneration;
         new AlertDialog.Builder(this)
                 .setTitle(R.string.service_mode_hide_confirm_title)
                 .setMessage(getString(R.string.service_mode_hide_confirm_message, appNames.toString()))
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> performDisableApps(packagesToDisable))
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    if (confirmedList == listGeneration && !isRestoreMode && !adbOperationInProgress)
+                        submitSelection(packagesToDisable, true);
+                })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
-    }
-
-    private void performDisableApps(Map<String, String> packagesToDisable) {
-        setAdbOperationInProgress(true);
-        List<String> packageNames = new ArrayList<>(packagesToDisable.keySet());
-
-        ShellExecutor shell = ShellExecutor.getInstance(this);
-        shell.disableApps(packageNames, new ShellExecutor.BatchCallback() {
-            @Override
-            public void onResult(ShellExecutor.BatchResult result) {
-                postIfAlive(() -> {
-                    // Save successfully hidden apps to storage (even if some failed)
-                    if (result.hasAnySuccess()) {
-                        Map<String, String> succeeded = new HashMap<>();
-                        for (String pkg : result.getSucceededPackages()) {
-                            succeeded.put(pkg, packagesToDisable.get(pkg));
-                        }
-                        appsToHideStorage.save(succeeded);
-                    }
-
-                    showBatchResultToast(result, R.string.service_mode_apps_hidden_successfully,
-                            R.string.service_mode_apps_hide_partial, R.string.service_mode_apps_hide_error);
-
-                    if (result.hasAnySuccess()) {
-                        // Self is now an explicit selection handled on the durable batch worker.
-                        // Hiding some other app must not hide Natro against the user's selection.
-                        // Start the keep-alive service so the OEM is less likely to
-                        // force-stop us and kill the dialer-PIN reveal path.
-                        KeepAliveService.start(getApplicationContext());
-                        finish();
-                    } else {
-                        // Nothing succeeded — let the user try again
-                        setAdbOperationInProgress(false);
-                        updateTabAppearance();
-                    }
-                });
-            }
-
-            @Override
-            public void onConnectionError(String error) {
-                postIfAlive(() -> {
-                    setAdbOperationInProgress(false);
-                    Toast.makeText(MainActivity.this,
-                            getString(R.string.service_mode_apps_hide_error, error),
-                            Toast.LENGTH_LONG).show();
-                });
-            }
-        });
     }
 
     // ── Restore flow ───────────────────────────────────────────────────
 
     private void restoreSelectedApps() {
-        if (adbOperationInProgress) return;
-        if (adapter == null) {
-            Toast.makeText(this, R.string.service_mode_list_loading, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (selectionNeedsTransport() && !ShellExecutor.getInstance(this).hasWorkingTransport()) {
-            Toast.makeText(this, R.string.service_mode_no_connection_detected, Toast.LENGTH_LONG).show();
-            return;
-        }
+        if (adbOperationInProgress || !isRestoreMode) return;
+        Set<String> packagesToEnable = checkedPackages();
+        if (packagesToEnable != null) submitSelection(packagesToEnable, false);
+    }
 
-        List<AppInfo> checkedApps = adapter.getCheckedApps();
-        if (checkedApps.isEmpty()) {
-            Toast.makeText(this, R.string.service_mode_no_apps_selected, Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        Set<String> packagesToEnable = new HashSet<>();
-        for (AppInfo app : checkedApps) {
-            packagesToEnable.add(app.getPackageName());
-        }
-
+    private void submitSelection(Set<String> selected, boolean hide) {
         setAdbOperationInProgress(true);
-
         ShellExecutor shell = ShellExecutor.getInstance(this);
-        shell.enableApps(packagesToEnable, new ShellExecutor.BatchCallback() {
-            @Override
-            public void onResult(ShellExecutor.BatchResult result) {
-                postIfAlive(() -> {
-                    setAdbOperationInProgress(false);
-
-                    if (result.hasAnySuccess()) {
-                        appsToHideStorage.removeAll(result.getSucceededPackages());
-                    }
-
-                    showBatchResultToast(result, R.string.service_mode_apps_restored_successfully,
-                            R.string.service_mode_apps_restore_partial, R.string.service_mode_apps_restore_error);
-
-                    if (appsToHideStorage.hasHiddenApps()) {
-                        switchToRestoreMode();
-                    } else {
-                        // Nothing hidden any more — no need to keep the process pinned.
-                        KeepAliveService.stop(getApplicationContext());
-                        switchToHideMode();
-                    }
-                });
+        ShellExecutor.BatchCallback callback = new ShellExecutor.BatchCallback() {
+            @Override public void onResult(ShellExecutor.BatchResult result) {
+                // The worker already committed each confirmed change. A late callback must never
+                // re-add a record that the owner has since restored with the dialer PIN.
+                postIfAlive(() -> showResult(selected, hide, result));
             }
 
-            @Override
-            public void onConnectionError(String error) {
+            @Override public void onConnectionError(String error) {
                 postIfAlive(() -> {
                     setAdbOperationInProgress(false);
-                    Toast.makeText(MainActivity.this,
-                            getString(R.string.service_mode_apps_restore_error, error),
-                            Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, error, Toast.LENGTH_LONG).show();
                 });
             }
-        });
+        };
+        if (hide) shell.disableApps(new ArrayList<>(selected), callback);
+        else shell.enableApps(selected, callback);
     }
 
-    private boolean selectionNeedsTransport() {
-        if (adapter == null) return true;
-        for (AppInfo app : adapter.getCheckedApps())
-            if (!app.getPackageName().equals(getPackageName())) return true;
-        return false;
-    }
-
-    private void showBatchResultToast(ShellExecutor.BatchResult result,
-                                      int fullSuccessRes, int partialRes, int errorRes) {
+    private void showResult(Set<String> selected, boolean hide, ShellExecutor.BatchResult result) {
+        setAdbOperationInProgress(false);
+        Set<String> succeeded = result.getSucceededPackages();
+        boolean selfHidden = hide && succeeded.contains(getPackageName());
         if (result.isFullSuccess()) {
-            // LENGTH_LONG so the restore "reboot recommended" hint stays on screen long
-            // enough to read. Hide success message is short but a slightly longer toast
-            // there is harmless (and the activity finishes right after anyway).
-            Toast.makeText(this, fullSuccessRes, Toast.LENGTH_LONG).show();
-        } else if (result.hasAnySuccess()) {
-            Toast.makeText(this,
-                    getString(partialRes,
-                            result.getSucceededPackages().size(),
-                            result.getErrors().size()),
-                    Toast.LENGTH_LONG).show();
-        } else {
-            Toast.makeText(this,
-                    getString(errorRes, String.join("\n", result.getErrors())),
-                    Toast.LENGTH_LONG).show();
+            if (selfHidden) {
+                finishAndRemoveTask();
+                return;
+            }
+            Toast.makeText(this, hide ? R.string.service_mode_apps_hidden_successfully
+                    : R.string.service_mode_apps_restored_successfully, Toast.LENGTH_LONG).show();
+            if (hide) finish();
+            else if (appsToHideStorage.hasHiddenApps()) switchToRestoreMode();
+            else switchToHideMode();
+            return;
         }
+
+        // Keep the recovery screen open until the owner has seen any unconfirmed targets.
+        // Preselect only those targets on retry, without rewriting saved exclusions.
+        Set<String> remaining = new LinkedHashSet<>(selected);
+        remaining.removeAll(succeeded);
+        updateTabAppearance();
+        if (hide) setupHideMode(remaining);
+        else setupRestoreMode(remaining);
+        String title = result.hasAnySuccess() ? "Операция выполнена частично"
+                : "Не удалось подтвердить изменения";
+        String summary = selfHidden ? "Работа Natro приостановлена.\n\n"
+                : succeeded.contains(getPackageName()) ? "Natro восстановлен.\n\n" : "";
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(summary + String.join("\n", result.getErrors()))
+                .setPositiveButton("К списку", null)
+                .setNegativeButton("Закрыть", (dialog, which) -> finishAndRemoveTask())
+                .show();
     }
 }

@@ -136,9 +136,50 @@ public class SnapshotBarrierTest {
         SnapshotBarrier.checkWriters(pkg, peers);
         peer.processName = pkg + ":renewal";
         SnapshotBarrier.checkWriters(pkg, peers);
+        peer.processName = pkg + ":service_mode";
+        SnapshotBarrier.checkWriters(pkg, peers);
         peer.processName = pkg + ":new-writer";
         assertThrows(IOException.class, () -> SnapshotBarrier.checkWriters(pkg, peers));
         assertThrows(IOException.class, () -> SnapshotBarrier.checkWriters(pkg, null));
+    }
+
+    @Test public void serviceTransitionAndSnapshotNeverInterleaveAndBothCanRetry() throws Exception {
+        try (Closeable transition = BackupMaintenance.lockForServiceMode(app)) {
+            assertThrows(IOException.class, () -> SnapshotBarrier.start(app, 1000));
+            assertThrows(IOException.class, () -> BackupMaintenance.reserveOperation(app));
+        }
+        try (SnapshotBarrier snapshot = SnapshotBarrier.start(app, 1000)) {
+            assertThrows(IOException.class, () -> BackupMaintenance.lockForServiceMode(app));
+        }
+        try (Closeable resumed = BackupMaintenance.lockForServiceMode(app)) {
+            assertThrows(IOException.class, () -> BackupMaintenance.lockForServiceMode(app));
+        }
+        try (SnapshotBarrier next = SnapshotBarrier.start(app, 1000)) { assertNotNull(next); }
+    }
+
+    @Test public void busyMaintenanceReleasesServiceReservation() throws Exception {
+        File root = BackupMaintenance.control(app);
+        BackupFiles.directory(root);
+        try (RandomAccessFile file = new RandomAccessFile(new File(root, "maintenance.lock"), "rw");
+             FileLock lock = file.getChannel().tryLock()) {
+            assertNotNull(lock);
+            assertThrows(IOException.class, () -> BackupMaintenance.lockForServiceMode(app));
+            try (Closeable free = BackupMaintenance.reserveOperation(app)) { assertNotNull(free); }
+        }
+    }
+
+    @Test public void changingRecoverySettingsAndUnfinishedTransitionsRejectSnapshot() throws Exception {
+        File prefs = new File(app.createDeviceProtectedStorageContext().getDataDir(), "shared_prefs");
+        File pin = new File(prefs, app.getPackageName() + "_pin.xml");
+        BackupPreferencesXml.write(pin, Collections.singletonMap("pin_hash", "first"));
+        SnapshotBarrier active = SnapshotBarrier.start(app, 2000);
+        BackupPreferencesXml.write(pin, Collections.singletonMap("pin_hash", "second"));
+        assertThrows(IOException.class, active::close);
+        File self = new File(prefs, "natro_service_mode_self.xml");
+        BackupPreferencesXml.write(self, Collections.singletonMap("recorded", true));
+        assertThrows(IOException.class, () -> SnapshotBarrier.start(app, 1000));
+        BackupPreferencesXml.write(self, Collections.singletonMap("explicit_history", true));
+        try (SnapshotBarrier resumed = SnapshotBarrier.start(app, 1000)) { assertNotNull(resumed); }
     }
 
     @Test public void installedNavigatorRequiresTypedReadbackAndNeverExportsTheLease() throws Exception {

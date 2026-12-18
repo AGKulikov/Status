@@ -14,7 +14,6 @@ python3 "$ROOT/verify_car_remote_v1.py"
 python3 "$ROOT/verify_helper_switch_runtime.py"
 python3 "$ROOT/verify_live_activity_v75_personal.py"
 python3 "$ROOT/verify_files.py"
-python3 "$ROOT/verify_backup.py"
 
 if command -v swift >/dev/null 2>&1; then
     PROBE_DIR=$(mktemp -d)
@@ -23,9 +22,6 @@ if command -v swift >/dev/null 2>&1; then
         "$ROOT/HelperPeripheralRoute.swift" > "$PROBE_DIR/replay.swift"
     cat "$ROOT/tests/PublicationRecoveryTests.swift" >> "$PROBE_DIR/replay.swift"
     swift "$PROBE_DIR/replay.swift"
-    swiftc -parse-as-library "$ROOT/KX11ANCSHelper/BackupHistory.swift" \
-        "$ROOT/tests/BackupHistoryTests.swift" -o "$PROBE_DIR/history"
-    "$PROBE_DIR/history"
     if [ "$(uname -s)" = "Darwin" ]; then
         xcrun --sdk iphoneos --show-sdk-version
         xcodebuild -quiet -project "$ROOT/KX11ANCSHelper.xcodeproj" \
@@ -39,7 +35,7 @@ elif [ "$(uname -s)" = "Darwin" ]; then
     echo 'Swift required for Helper 75 publication recovery tests on macOS' >&2
     exit 1
 else
-    echo 'SKIP: Swift unavailable. Run Helper 75 publication recovery and backup tests on macOS.'
+    echo 'SKIP: Swift unavailable. Run Helper 75 publication recovery tests on macOS.'
 fi
 
 PROJECT="$ROOT/KX11ANCSHelper.xcodeproj/project.pbxproj"

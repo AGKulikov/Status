@@ -22,6 +22,21 @@ public final class BackupTransaction {
     private final Map<String, File> roots;
     private final Map<String, Set<String>> exclusions;
     private final FaultProbe probe;
+    private Set<String> localRecords = Collections.emptySet();
+
+    // A full export still documents these records. Neither replacement nor user-initiated
+    // undo may write or delete either generation, even for points created before this policy.
+    BackupTransaction preserveLocalRecords(Set<String> names) {
+        Set<String> paths = new HashSet<>();
+        for (String owner : Arrays.asList("ce_prefs", "de_prefs")) {
+            for (String name : names) {
+                paths.add(owner + "/" + name);
+                paths.add(owner + "/" + name + ".bak");
+            }
+        }
+        localRecords = Collections.unmodifiableSet(paths);
+        return this;
+    }
     private int step;
 
     public BackupTransaction(File journalDirectory, Map<String, File> roots,
@@ -56,6 +71,7 @@ public final class BackupTransaction {
         if (selected.isEmpty()) throw new IOException("No available backup namespaces");
         BackupTransaction scoped = new BackupTransaction(journalDirectory, selected, exclusions, probe)
                 .withParticipant(participant);
+        scoped.localRecords = localRecords;
         for (String name : selected.keySet()) {
             for (String path : additionalExclusions.getOrDefault(name, Collections.emptySet()))
                 scoped.exclusions.get(name).add(BackupFiles.safePath(path));
@@ -268,6 +284,7 @@ public final class BackupTransaction {
         Map<String,File> originals = checkedRollback(id);
         requireEmpty(destination);
         for (Map.Entry<String,File> file : originals.entrySet()) {
+            if (localRecords.contains(file.getKey())) continue;
             target(file.getKey());
             File copy = BackupFiles.child(destination, file.getKey());
             BackupFiles.atomicCopy(file.getValue(), copy);
@@ -281,6 +298,7 @@ public final class BackupTransaction {
         if (!checkedSnapshot.isDirectory()) throw new IOException("Restore stage is missing");
         // Invalid input must not replace the user's previous undo point or leave an unrecoverable journal.
         Map<String, File> replacement = BackupFiles.inventory(checkedSnapshot);
+        replacement.keySet().removeAll(localRecords);
         for (String path : replacement.keySet()) {
             File destination = target(path);
             if (destination.exists() && !destination.isFile()) throw new IOException("Restore target is not a file");
@@ -299,6 +317,7 @@ public final class BackupTransaction {
                 participantBefore==null?new JSONObject():participantBefore);
         LinkedHashSet<String> affected = new LinkedHashSet<>(checkedRollback(rollbackId).keySet());
         affected.addAll(replacement.keySet());
+        affected.removeAll(localRecords);
         for (String path : affected) target(path);
         JSONObject journal = new JSONObject().put("schema", 1).put("phase", "PREPARED")
                 .put("affected", new JSONArray(affected)).put("replacement", metadata).put("rollbackId", rollbackId)
@@ -313,6 +332,7 @@ public final class BackupTransaction {
             probe.afterStep(++step);
         }
         Map<String, File> written = currentFiles();
+        written.keySet().removeAll(localRecords);
         if (!written.keySet().equals(replacement.keySet())) throw new IOException("Restore inventory read-back differs");
         for (String path : replacement.keySet()) if (!BackupFiles.sha256(replacement.get(path)).equals(BackupFiles.sha256(target(path))))
             throw new IOException("Restore read-back differs");
@@ -343,6 +363,7 @@ public final class BackupTransaction {
         BackupTransaction scoped = forRollback();
         LinkedHashSet<String> affected = new LinkedHashSet<>(scoped.currentFiles().keySet());
         affected.addAll(checkedRollback(rollbackId).keySet());
+        affected.removeAll(localRecords);
         for (String path : affected) scoped.target(path);
         JSONObject journal = new JSONObject().put("schema", 1).put("phase", "ROLLBACK")
                 .put("affected", new JSONArray(affected)).put("rollbackId", rollbackId)
@@ -382,9 +403,13 @@ public final class BackupTransaction {
     private void restoreRollback(JSONArray affected, String rawId) throws Exception {
         String id = rollbackId(rawId);
         Map<String, File> originals = checkedRollback(id);
+        // Validate the complete original first. A retained historical permission is
+        // evidence only, never authority to overwrite the current device decision.
+        originals.keySet().removeAll(localRecords);
         Set<String> paths = new LinkedHashSet<>();
         for (int index = 0; index < affected.length(); index++) {
             String path = affected.getString(index);
+            if (localRecords.contains(path)) continue;
             if (!paths.add(path)) throw new IOException("Duplicate rollback target");
             target(path);
         }

@@ -19,7 +19,11 @@ final class InstrumentPanelCloseCoordinator {
     }
     private final Host host;
     private final InstrumentPanelLaunchCoordinator.Scheduler scheduler;
-    private static final class Request { int ownerReads; }
+    private static final class Request {
+        final Consumer<Boolean> completion;
+        int ownerReads;
+        Request(Consumer<Boolean> completion) { this.completion = completion; }
+    }
     private volatile Request pending;
 
     InstrumentPanelCloseCoordinator(Host host, InstrumentPanelLaunchCoordinator.Scheduler scheduler) {
@@ -27,17 +31,28 @@ final class InstrumentPanelCloseCoordinator {
         this.scheduler = scheduler;
     }
 
-    void cancel() { pending = null; }
+    boolean isPending() { return pending != null; }
+
+    void cancel() {
+        Request previous = pending;
+        pending = null;
+        if (previous != null && previous.completion != null) previous.completion.accept(false);
+    }
 
     void close() {
-        Request request = new Request();
+        close(null);
+    }
+
+    /** The caller may tear down the runtime only after we release our display or yield to its owner. */
+    void close(Consumer<Boolean> completion) {
+        cancel();
+        Request request = new Request(completion);
         pending = request;
         BooleanSupplier current = () -> pending == request;
-        host.finishPanel();
-        scheduler.after(DEADLINE_MS, () -> finish(request, "close-timeout; DIM state unconfirmed"));
-        host.revokeToken(current, () -> {
-            if (!current.getAsBoolean()) return;
-            readOwner(request);
+        runStage(request, () -> {
+            host.finishPanel();
+            scheduler.after(DEADLINE_MS, () -> finish(request, false, "close-timeout; DIM state unconfirmed"));
+            host.revokeToken(current, () -> readOwner(request));
         });
     }
 
@@ -45,7 +60,7 @@ final class InstrumentPanelCloseCoordinator {
         if (pending != request) return;
         BooleanSupplier current = () -> pending == request;
         int attempt = ++request.ownerReads;
-        host.readOwner(current, owner -> {
+        runStage(request, () -> host.readOwner(current, owner -> {
             if (!current.getAsBoolean()) return;
             // WindowManager removes a finishing task asynchronously. A transitional or
             // unreadable snapshot is never FREE, but must not permanently abandon OFF.
@@ -56,19 +71,29 @@ final class InstrumentPanelCloseCoordinator {
                 return;
             }
             if (owner != Owner.FREE) {
-                finish(request, "close preserved DIM owner=" + owner + " reads=" + attempt);
+                finish(request, owner == Owner.OTHER,
+                        "close preserved DIM owner=" + owner + " reads=" + attempt);
                 return;
             }
-            host.restoreDim(current, verified -> {
-                if (current.getAsBoolean()) finish(request,
+            runStage(request, () -> host.restoreDim(current, verified -> {
+                if (current.getAsBoolean()) finish(request, verified,
                         "close DIM stock readback=" + verified);
-            });
-        });
+            }));
+        }));
     }
 
-    private void finish(Request request, String result) {
+    private void runStage(Request request, Runnable work) {
+        try { work.run(); }
+        catch (RuntimeException failure) {
+            if (pending != request) throw failure;
+            finish(request, false, "close failed=" + failure.getClass().getSimpleName());
+        }
+    }
+
+    private void finish(Request request, boolean success, String result) {
         if (pending != request) return;
         pending = null;
         host.trace(result);
+        if (request.completion != null) request.completion.accept(success);
     }
 }

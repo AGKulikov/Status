@@ -10,7 +10,10 @@ class DimUartRecordingTest(unittest.TestCase):
     def test_capture_owner_and_cancellation(self):
         with tempfile.TemporaryDirectory() as directory:
             source = ROOT / 'app/src/main/java/dezz/status/widget'
-            sources = list((ROOT / 'tools/tests/runtime_stubs').rglob('*.java'))
+            # ServiceModeRuntime exercises a real NatroSelfVisibility in the
+            # service-mode replay. The UART owner has no recovery dependency.
+            sources = [p for p in (ROOT / 'tools/tests/runtime_stubs').rglob('*.java')
+                       if p.name != 'ServiceModeRuntime.java']
             sources += [source / (name + '.java') for name in (
                 'diagnostics/DimUartCapture', 'diagnostics/DimUartRecording',
                 'diagnostics/SystemFileDump', 'diagnostics/GraphicsEvidence', 'diagnostics/QnxFileReader',

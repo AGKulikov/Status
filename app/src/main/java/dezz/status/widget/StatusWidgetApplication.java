@@ -18,6 +18,7 @@
 package dezz.status.widget;
 
 import android.app.Activity;
+import dezz.status.widget.servicemode.ServiceModeRuntime;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
@@ -60,8 +61,19 @@ public class StatusWidgetApplication extends Application {
     private final PassengerHomeStartup passengerHomeStartup = new PassengerHomeStartup();
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        // Android creates providers before Application.onCreate, including on a locked boot.
+        ServiceModeRuntime.attach(this);
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
+        if (ServiceModeRuntime.isRecoveryProcess() || ServiceModeRuntime.isHidden()) {
+            dezz.status.widget.backup.BackupMaintenance.registerFreezeReceiver(this);
+            return;
+        }
         final long applicationEnteredAt = android.os.SystemClock.elapsedRealtime();
         if (!dezz.status.widget.backup.BackupMaintenance.prepareApplication(this)) return;
         // Keep backup coordination, but never start another owner for BLE, HUD or vehicle input.
@@ -81,7 +93,9 @@ public class StatusWidgetApplication extends Application {
         // The main process is the sole coordinator writer. MODE_MULTI_PROCESS is read-through
         // compatibility for :hud, not a transactional cross-process state machine.
         if (!hudProcess) StartupWorkCoordinator.clearLegacyStartupDeferrals(this);
-        main.post(() -> passengerHomeStartup.onUnlockedStart(this, hudProcess));
+        main.post(() -> {
+            if (!ServiceModeRuntime.isHidden()) passengerHomeStartup.onUnlockedStart(this, hudProcess);
+        });
         if (!StartupWorkCoordinator.isUserUnlocked(this)) return;
         if (!hudProcess) {
             // Input subscription must not wait for the launcher, maps or connector stages.
@@ -93,7 +107,8 @@ public class StatusWidgetApplication extends Application {
     }
 
     public synchronized void ensureUnlockedRuntimeInitialized() {
-        if (runtimeStartupAllowed) passengerHomeStartup.onUnlockedStart(this, hudProcess);
+        if (!runtimeStartupAllowed || ServiceModeRuntime.isHidden()) return;
+        passengerHomeStartup.onUnlockedStart(this, hudProcess);
         if (unlockedRuntimeInitialized || !firstUsefulSurfaceSeen
                 || !StartupWorkCoordinator.isUserUnlocked(this)) return;
         unlockedRuntimeInitialized = true;
@@ -135,8 +150,10 @@ public class StatusWidgetApplication extends Application {
         if (app instanceof StatusWidgetApplication) {
             StatusWidgetApplication application = (StatusWidgetApplication) app;
             if (application.runtimeStartupAllowed)
-                application.main.post(() -> application.passengerHomeStartup.onUnlockedStart(
-                        application, application.hudProcess));
+                application.main.post(() -> {
+                    if (!ServiceModeRuntime.isHidden()) application.passengerHomeStartup.onUnlockedStart(
+                            application, application.hudProcess);
+                });
         }
     }
 
@@ -164,6 +181,7 @@ public class StatusWidgetApplication extends Application {
     }
 
     private void attemptSurfaceOwnedInitialization() {
+        if (!runtimeStartupAllowed || ServiceModeRuntime.isHidden()) return;
         if (!firstUsefulSurfaceSeen || unlockedRuntimeInitialized) return;
         WidgetService host = WidgetService.getInstance();
         if (host != null && !host.isIntegrationRuntimeReadyForApplication()) {

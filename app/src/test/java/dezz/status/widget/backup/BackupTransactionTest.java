@@ -77,6 +77,54 @@ public class BackupTransactionTest {
         assertEquals("new volume",read(usb,"later"));
     }
 
+    @Test public void oldFullUndoPointCannotRestoreRevokedTrustOrEraseLaterServiceState() throws Exception {
+        String trust = "natro_lan_trust_v1.xml", service = "natro_service_mode_self.xml";
+        Set<String> protectedNames = new HashSet<>(Arrays.asList(trust, service));
+        put(prefs,trust,"old-grant");
+        put(prefs,trust+".bak","old-recovery-grant");
+        put(prefs,"other.xml","before");
+        File stage = tmp.newFolder("old-archive");
+        put(stage,"ce_prefs/other.xml","after");
+        transaction().apply(stage,new JSONObject()); // An old build saved both generations.
+        String id = new JSONObject(read(journal,"last-rollback.json")).getString("id");
+        put(journal,"last-rollback.json",new JSONObject().put("id",id).toString());
+        put(prefs,service,"latest");
+        put(prefs,service+".bak","latest-baseline");
+
+        BackupTransaction guarded = transaction().preserveLocalRecords(protectedNames);
+        File preview = tmp.newFolder("undo-preview");
+        guarded.forRollback().copyRollbackPoint(preview);
+        assertEquals(Collections.singleton("ce_prefs/other.xml"),BackupFiles.inventory(preview).keySet());
+        guarded.rollback();
+        assertEquals("before",read(prefs,"other.xml"));
+        assertFalse(new File(prefs,trust).exists());
+        assertFalse(new File(prefs,trust+".bak").exists());
+        assertEquals("latest",read(prefs,service));
+        assertEquals("latest-baseline",read(prefs,service+".bak"));
+    }
+
+    @Test public void recoveryOfInterruptedApplyPreservesNewLocalDecisions() throws Exception {
+        String trust = "natro_lan_trust_v1.xml";
+        Set<String> protectedNames = Collections.singleton(trust);
+        put(prefs,trust,"existing");
+        put(prefs,"settings.xml","old");
+        File stage = tmp.newFolder("interrupted");
+        put(stage,"ce_prefs/"+trust,"historical");
+        put(stage,"ce_prefs/"+trust+".bak","historical-bak");
+        put(stage,"ce_prefs/settings.xml","new");
+        BackupTransaction broken = new BackupTransaction(journal,roots,Collections.emptyMap(),step -> {
+            if (step == 3) throw new IOException("power loss");
+        }).preserveLocalRecords(protectedNames);
+        assertThrows(IOException.class,()->broken.apply(stage,new JSONObject()));
+        assertEquals("existing",read(prefs,trust));
+        assertFalse(new File(prefs,trust+".bak").exists());
+        put(prefs,trust,"new-owner");
+        transaction().preserveLocalRecords(protectedNames).recover();
+        assertEquals("new-owner",read(prefs,trust));
+        assertFalse(new File(prefs,trust+".bak").exists());
+        assertEquals("old",read(prefs,"settings.xml"));
+    }
+
     @Test public void liveCaptureUsesFlushedValuesAndReleasesBeforeComparingLargeAssets() throws Exception {
         put(live,"future/profile.json","profile");
         put(prefs,"old.xml","before flush");

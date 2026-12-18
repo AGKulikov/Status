@@ -272,7 +272,7 @@ def verify_app_and_single_owner() -> None:
 
     with (ROOT / "KX11ANCSHelper/Info.plist").open("rb") as handle:
         plist = plistlib.load(handle)
-    assert set(plist["UIBackgroundModes"]) == {"bluetooth-central", "bluetooth-peripheral", "fetch"}
+    assert set(plist["UIBackgroundModes"]) == {"bluetooth-central", "bluetooth-peripheral"}
     assert "NSBluetoothAlwaysUsageDescription" in plist
     scene_manifest = plist["UIApplicationSceneManifest"]
     assert scene_manifest["UIApplicationSupportsMultipleScenes"] is False
@@ -353,18 +353,12 @@ def verify_app_and_single_owner() -> None:
         "verify_wire_protocol.py",
         "tests/LateStopRecoveryTests.swift",
         "tests/PublicationRecoveryTests.swift",
-        "tests/BackupHistoryTests.swift",
-        "KX11ANCSHelper/BackupHistory.swift",
-        "KX11ANCSHelper/DailyBackupStore.swift",
-        "KX11ANCSHelper/DailyBackup.swift",
-        "KX11ANCSHelper/BackupViewController.swift",
         "KX11ANCSHelper/DriveSettingsViewController.swift",
         "NatroFiles/DriveClient.swift",
         "NatroFiles/DriveProvider.swift",
         "NatroFiles/NatroFiles.entitlements",
         "NatroFiles/Info.plist",
         "verify_files.py",
-        "verify_backup.py",
         "package-sidestore.sh",
     }
     actual_files = {

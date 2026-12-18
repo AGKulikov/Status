@@ -39,6 +39,7 @@ public final class HelperBackupInbox {
         if (args == null) return result;
         char[] key = args.getCharArray("password");
         try {
+            if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) return result;
             String name=args.getString("archive",""), hash=args.getString("sha","");
             if (!name.matches("[a-f0-9-]{36}[.]natrobackup") || !hash.matches("[0-9a-f]{64}")
                     || key == null || key.length < 8 || key.length > 128) return result;
@@ -62,6 +63,10 @@ public final class HelperBackupInbox {
             pending = null;
             item.close();
         }
+    }
+
+    public static synchronized void clearPending() {
+        if (pending != null) expire(pending);
     }
 
     public static synchronized Pending take() throws IOException {

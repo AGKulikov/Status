@@ -106,7 +106,7 @@ jobs:
           python3 tools/release400/template/.github/scripts/test_release_summary_400.py
           python3 -m unittest discover -s tools/release400/verification -p test_check_public_source.py
           node --check app/src/main/assets/lan/client.js
-          bash ios/KX11-iPhone-ANCS-Helper-v75-personal/verify-v75-personal-contract.sh
+          bash ios/KX11-iPhone-ANCS-Helper-v76-personal/verify-v76-personal-contract.sh
 
           # Historical Android and Python tests both read these files at their former paths.
           test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219

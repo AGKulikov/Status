@@ -218,7 +218,7 @@ public class ShellExecutor {
     // ── Internals ─────────────────────────────────────────────────────
 
     @FunctionalInterface
-    private interface TransportFactory {
+    interface TransportFactory {
         ShellTransport open() throws Exception;
     }
 
@@ -953,6 +953,11 @@ public class ShellExecutor {
 
     // ── Batch commands ────────────────────────────────────────────────
 
+    /** Only an entirely remote selection must wait for discovery before it can do useful work. */
+    static boolean requiresConnectionAtStart(Set<String> selected, String ownPackage) {
+        return !selected.isEmpty() && !selected.contains(ownPackage);
+    }
+
     public void disableApps(List<String> packageNames, BatchCallback callback) {
         submitBatch(new ArrayList<>(packageNames), true, callback);
     }
@@ -975,71 +980,91 @@ public class ShellExecutor {
         if (android.os.Process.myUid() / 100000 != 0) {
             callback.onConnectionError("Сервисный режим поддерживает только пользователя 0"); return;
         }
-        // Snapshot the factory once: discovery runs on a separate executor and may
-        // null/swap activeFactory while this batch runs. A local copy keeps the operation
-        // consistent even if the field changes mid-flight.
-        TransportFactory factory = activeFactory;
-        boolean needsTransport = false;
-        for (String pkg : packageNames) if (!pkg.equals(appContext.getPackageName())) needsTransport = true;
-        if (factory == null && needsTransport) {
-            callback.onConnectionError("No connection detected");
-            return;
+        // The recovery operation runs locally, even if the ADB session never opens or drops.
+        BatchResult result = runSelection(packageNames, appContext.getPackageName(), disable,
+                () -> new NatroSelfVisibility(appContext).apply(disable), activeFactory,
+                (transport, pkg) -> applyExternal(transport, pkg, disable));
+        // Do not depend on the Activity surviving the batch. Only the worker owns journal writes.
+        if (disable && new AppsToHideStorage(appContext).hasHiddenApps()) {
+            try { KeepAliveService.start(appContext); }
+            catch (RuntimeException failure) {
+                result.errors.add("Не удалось запустить службу восстановления Natro. "
+                        + "Вход через системные настройки остаётся доступным.");
+            }
         }
+        callback.onResult(result);
+    }
 
+    @FunctionalInterface
+    interface PackageOperation {
+        void apply(ShellTransport transport, String packageName) throws Exception;
+    }
+
+    /** The local selection is never sent to the shell. Hide it last and restore it first. */
+    static BatchResult runSelection(List<String> selection, String ownPackage, boolean disable,
+            java.util.concurrent.Callable<Boolean> applySelf, TransportFactory factory,
+            PackageOperation applyExternal) {
+        List<String> packages = new ArrayList<>(new LinkedHashSet<>(selection));
+        if (packages.remove(ownPackage)) packages.add(disable ? packages.size() : 0, ownPackage);
+        Set<String> succeeded = new LinkedHashSet<>();
+        List<String> errors = new ArrayList<>();
         ShellTransport transport = null;
+        String unavailable = factory == null ? "нет доступа по ADB" : null;
         try {
-            if (needsTransport) transport = factory.open();
-
-            // Hide our entry points last; restore them first. Deduplicate a caller's list.
-            packageNames = new ArrayList<>(new LinkedHashSet<>(packageNames));
-            if (packageNames.remove(appContext.getPackageName()))
-                packageNames.add(disable ? packageNames.size() : 0, appContext.getPackageName());
-
-            Set<String> succeeded = new java.util.LinkedHashSet<>();
-            List<String> errors = new ArrayList<>();
-
-            for (int i = 0; i < packageNames.size(); i++) {
-                String packageName = packageNames.get(i);
-                if (packageName.equals(appContext.getPackageName())) {
+            for (String pkg : packages) {
+                if (ownPackage.equals(pkg)) {
                     try {
-                        if (new NatroSelfVisibility(appContext).apply(disable)) succeeded.add(packageName);
+                        if (Boolean.TRUE.equals(applySelf.call())) succeeded.add(pkg);
+                        else errors.add("Natro — изменение не подтверждено");
                     } catch (Exception failure) {
-                        errors.add(NatroSelfVisibility.LABEL + ": " + failure.getMessage());
+                        errors.add("Natro — " + failure.getMessage());
                     }
                     continue;
                 }
+                if (transport == null && unavailable == null) {
+                    try { transport = factory.open(); }
+                    catch (Exception failure) { unavailable = "ошибка подключения ADB — " + failure.getMessage(); }
+                }
+                if (unavailable != null || transport == null) {
+                    errors.add(pkg + " — " + (unavailable == null ? "нет доступа по ADB" : unavailable));
+                    continue;
+                }
                 try {
-                    ServiceModeJournal journal = new ServiceModeJournal(appContext);
-                    journal.validateTarget(packageName, disable);
-                    if (disable) journal.beforeDisable(packageName);
-                    String command = journal.command(packageName, disable);
-                    String responseText = transport.exec(command);
-
-                    String lower = responseText.toLowerCase(Locale.ROOT);
-                    if (lower.contains("exception") || lower.contains("error")
-                            || lower.contains("failure") || lower.contains("unknown package")) {
-                        errors.add(packageName + ": " + responseText);
-                    } else if (journal.confirm(packageName, disable)) {
-                        succeeded.add(packageName);
-                    } else {
-                        errors.add(packageName + ": состояние приложения не подтверждено");
-                    }
-                } catch (IOException e) {
-                    errors.add(packageName + ": connection lost (" + e.getMessage() + ")");
-                    for (int j = i + 1; j < packageNames.size(); j++) {
-                        errors.add(packageNames.get(j) + ": connection lost");
-                    }
-                    break;
-                } catch (Exception e) {
-                    errors.add(packageName + ": " + e.getMessage());
+                    applyExternal.apply(transport, pkg);
+                    succeeded.add(pkg);
+                } catch (IOException connectionLost) {
+                    errors.add(pkg + " — " + connectionLost.getMessage());
+                    unavailable = "операция пропущена после ошибки ADB";
+                } catch (Exception failure) {
+                    errors.add(pkg + " — " + failure.getMessage());
                 }
             }
-
-            callback.onResult(new BatchResult(succeeded, errors));
-        } catch (Exception e) {
-            callback.onConnectionError("Failed to open transport: " + e.getMessage());
         } finally {
-            if (transport != null) transport.close();
+            if (transport != null) {
+                try { transport.close(); }
+                catch (RuntimeException failure) { errors.add("Не удалось закрыть соединение ADB"); }
+            }
+        }
+        return new BatchResult(succeeded, errors);
+    }
+
+    private void applyExternal(ShellTransport transport, String pkg, boolean disable) throws Exception {
+        ServiceModeJournal journal = new ServiceModeJournal(appContext);
+        try {
+            journal.validateTarget(pkg, disable);
+            if (disable) journal.beforeDisable(pkg);
+        } catch (IOException rejected) {
+            // Local validation or journal errors concern this target, not the ADB connection.
+            throw new IllegalStateException(rejected.getMessage(), rejected);
+        }
+        String response = transport.exec(journal.command(pkg, disable));
+        String lower = response.toLowerCase(Locale.ROOT);
+        if (lower.contains("exception") || lower.contains("error")
+                || lower.contains("failure") || lower.contains("unknown package")) {
+            throw new IllegalStateException(response);
+        }
+        if (!journal.confirm(pkg, disable)) {
+            throw new IllegalStateException("состояние приложения не подтверждено");
         }
     }
 }

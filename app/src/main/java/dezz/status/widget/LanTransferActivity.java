@@ -69,7 +69,7 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
         driveStatus = label("", 21); root.addView(driveStatus);
         LinearLayout driveActions = new LinearLayout(this);
         connectDrive = button("Подключить „Файлы“ iPhone", this::confirmDrive);
-        revokeDrive = button("Отозвать доступ к файлам", () -> change(() -> {
+        revokeDrive = button("Отозвать доступ к файлам и копиям", () -> change(() -> {
             LanTransferService host = LanTransferService.instance;
             if (host != null) host.revokeDrive();
         }));
@@ -113,8 +113,8 @@ public final class LanTransferActivity extends dezz.status.widget.settings.Setti
         if (saved != null) text.setText(saved.getString("text", "")); addresses();
     }
     private void confirmDrive() {
-        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Открыть хранилище для iPhone?")
-                .setMessage("Разрешите Helper просматривать, создавать, изменять и удалять файлы в общей памяти и на доступных USB-накопителях, включая подключённые позднее. Действуют права Android.\n\nПри успешной привязке другой iPhone потеряет доступ к «Файлам», включится автозапуск сервера. Разрешения Safari и ADB останутся прежними. Код действует 5 минут.")
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Разрешить Helper доступ к файлам и резервным копиям?")
+                .setMessage("Разрешите Helper просматривать, создавать, изменять и удалять файлы в общей памяти и на доступных USB-накопителях, включая подключённые позднее. Действуют права Android.\n\nHelper также получит отдельное разрешение на зашифрованные копии настроек, включая ключи интеграций. Копирование включается на iPhone с паролем. Восстановление нужно подтвердить на магнитоле.\n\nНовая привязка отзовёт оба разрешения прежнего iPhone и включит автозапуск сервера. Разрешения Safari и ADB останутся прежними. Код действует 5 минут.")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Показать код", (dialog, which) -> {
                     String read = android.Manifest.permission.READ_EXTERNAL_STORAGE;

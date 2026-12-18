@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 
 import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.navigation.NavigationHudEndpointService;
+import dezz.status.widget.servicemode.ServiceModeRuntime;
 
 /** Restores only the dedicated instrument task; the Natro process remains alive. */
 public final class InstrumentDisplayLauncher {
@@ -80,6 +81,7 @@ public final class InstrumentDisplayLauncher {
 
     private static void request(Context app, boolean automatic, boolean reassertDim,
                                 String reason) {
+        if (ServiceModeRuntime.isHidden()) return;
         owner = app;
         updateDisplayWatch(app);
         boolean powerCycle = reason.contains("QUICKBOOT_POWERON");
@@ -134,28 +136,58 @@ public final class InstrumentDisplayLauncher {
     public static void close(@NonNull Context context) {
         Context app = applicationContext(context);
         onMain(() -> {
-            owner = app;
-            panelEpoch++;
-            if (coordinator != null) coordinator.cancel("closed");
-            stopDisplayWatch();
-            InstrumentOemController.get(app).watchPanel(-1, false);
-            if (closing == null) {
-                closing = new InstrumentPanelCloseCoordinator(new CloseHost(app),
-                        new InstrumentPanelLaunchCoordinator.Scheduler() {
-                    @Override public long now() { return SystemClock.uptimeMillis(); }
-                    @Override public void after(long delay, Runnable task) {
-                        MAIN.postDelayed(task, delay);
-                    }
-                });
-            }
-            closing.close();
+            if (!ServiceModeRuntime.isHidden()) closeOnMain(app, null);
         });
+    }
+
+    /** Temporarily release the Natro panel without changing its saved enable or autostart bits. */
+    public static void suspendForServiceMode(@NonNull Context context, @NonNull Consumer<Boolean> done) {
+        Context app = applicationContext(context);
+        onMain(() -> {
+            if (!ServiceModeRuntime.isHidden()) { done.accept(false); return; }
+            closeOnMain(app, done);
+        });
+    }
+
+    private static void closeOnMain(Context app, Consumer<Boolean> completion) {
+        boolean suspending = completion != null;
+        boolean active = InstrumentPanelActivity.isActive() || launchPending()
+                || (closing != null && closing.isPending());
+        owner = app;
+        panelEpoch++;
+        if (coordinator != null) coordinator.cancel(suspending ? "service-mode" : "closed");
+        stopDisplayWatch();
+        if (suspending) InstrumentOemController.displayInvalidated();
+        else InstrumentOemController.get(app).watchPanel(-1, false);
+        if (closing != null) closing.cancel();
+        if (suspending && !active) {
+            // A saved preference alone does not establish ownership of the driver display.
+            NavigationHudEndpointService.disableClusterProjection();
+            completion.accept(true);
+            return;
+        }
+        CloseHost host = new CloseHost(app, suspending);
+        closing = new InstrumentPanelCloseCoordinator(host,
+                new InstrumentPanelLaunchCoordinator.Scheduler() {
+            @Override public long now() { return SystemClock.uptimeMillis(); }
+            @Override public void after(long delay, Runnable task) { MAIN.postDelayed(task, delay); }
+        });
+        closing.close(suspending ? ok -> completion.accept(ok && host.tokenRevoked) : null);
     }
 
     private static final class CloseHost implements InstrumentPanelCloseCoordinator.Host {
         private final Context app;
+        private final boolean suspending;
+        private volatile boolean tokenRevoked;
         private volatile long ownerObservedAt;
-        CloseHost(Context app) { this.app = app; }
+        CloseHost(Context app, boolean suspending) {
+            this.app = app;
+            this.suspending = suspending;
+        }
+
+        private boolean stillOff() {
+            return suspending ? ServiceModeRuntime.isHidden() : !new InstrumentPanelStore(app).isEnabled();
+        }
 
         @Override public void finishPanel() {
             NavigationHudEndpointService.disableClusterProjection();
@@ -168,7 +200,10 @@ public final class InstrumentDisplayLauncher {
         @Override public void revokeToken(BooleanSupplier current, Runnable done) {
             execute(() -> {
                 if (!current.getAsBoolean()) return;
-                try { new InstrumentPanelStore(app).revokeLaunchToken(); }
+                try {
+                    new InstrumentPanelStore(app).revokeLaunchToken();
+                    tokenRevoked = true;
+                }
                 catch (RuntimeException failure) {
                     trace("token revoke failed=" + failure.getClass().getSimpleName());
                 }
@@ -198,7 +233,17 @@ public final class InstrumentDisplayLauncher {
 
         @Override public void restoreDim(BooleanSupplier current, Consumer<Boolean> done) {
             execute(() -> {
-                if (!current.getAsBoolean() || new InstrumentPanelStore(app).isEnabled()) return;
+                if (!current.getAsBoolean() || !stillOff()) return;
+                if (suspending) {
+                    Integer mode = readDimMode(app);
+                    if (callActive(app) || !(Integer.valueOf(DIM_NAVIGATION_MODE).equals(mode)
+                            || Integer.valueOf(DIM_STOCK_MODE).equals(mode))) {
+                        trace("service mode preserved DIM due to priority or unknown mode=" + mode);
+                        MAIN.post(() -> done.accept(false));
+                        return;
+                    }
+                    if (!current.getAsBoolean() || !stillOff()) return;
+                }
                 if (SystemClock.uptimeMillis() - ownerObservedAt > InstrumentOwnerQuery.MAX_AGE_MS) {
                     MAIN.post(() -> done.accept(false));
                     trace("close preserved DIM: owner snapshot expired in worker queue");
@@ -206,7 +251,7 @@ public final class InstrumentDisplayLauncher {
                 }
                 boolean switched = switchDimMode(app, DIM_STOCK_MODE);
                 Integer actual = readDimMode(app);
-                if (!current.getAsBoolean() || new InstrumentPanelStore(app).isEnabled()) return;
+                if (!current.getAsBoolean() || !stillOff()) return;
                 // mNavi's matching release for DIM(2,8,8,[1]); keep it on the same serial lane
                 // as wake so a superseded OFF can never run after the next generation's wake.
                 boolean released = Integer.valueOf(DIM_STOCK_MODE).equals(actual)
@@ -221,6 +266,7 @@ public final class InstrumentDisplayLauncher {
 
         @Override public void trace(String message) {
             InstrumentDisplayLauncher.trace(message);
+            if (suspending) return; // The service-mode caller reports any partial result.
             if (message.startsWith("close preserved DIM owner=UNKNOWN") || message.contains("timeout")
                     || message.equals("close DIM stock readback=false")) {
                 dezz.status.widget.diagnostics.CausalDiagnostics.capture("instrument_close_unconfirmed", false);
@@ -393,6 +439,7 @@ public final class InstrumentDisplayLauncher {
     }
 
     private static boolean autoEnabled(Context app, int display) {
+        if (ServiceModeRuntime.isHidden()) return false;
         InstrumentPanelStore store = new InstrumentPanelStore(app);
         return store.isEnabled() && store.isAutostart() && store.load().displayId == display;
     }
@@ -435,7 +482,7 @@ public final class InstrumentDisplayLauncher {
         @Override public InstrumentPanelLaunchCoordinator.Settings settings() {
             InstrumentPanelStore store = new InstrumentPanelStore(app);
             return new InstrumentPanelLaunchCoordinator.Settings(
-                    store.isEnabled(), store.isAutostart(), store.load().displayId);
+                    !ServiceModeRuntime.isHidden() && store.isEnabled(), store.isAutostart(), store.load().displayId);
         }
 
         @Override public boolean displayAvailable(int id) { return usableDisplay(app, id); }
@@ -623,6 +670,7 @@ public final class InstrumentDisplayLauncher {
     }
 
     private static boolean switchDimMode(Context app, int mode) {
+        if (mode == DIM_NAVIGATION_MODE && ServiceModeRuntime.isHidden()) return false;
         try {
             Object menu = dimMenu(app);
             if (menu == null) return false;
@@ -649,6 +697,7 @@ public final class InstrumentDisplayLauncher {
     }
 
     private static boolean sendDimPresentation(Context app, boolean enabled) {
+        if (enabled && ServiceModeRuntime.isHidden()) return false;
         try {
             Class<?> type = Class.forName("ecarx.dimprotocol.DIMProtocolManager");
             Object manager = type.getMethod("getInstance", Context.class).invoke(null, app);

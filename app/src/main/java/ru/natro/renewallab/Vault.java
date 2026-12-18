@@ -23,6 +23,9 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 final class Vault implements Cycle.Store, BatchState.Store {
     private static final Object LOCK = new Object();
+    static void awaitActiveWrite() {
+        synchronized (LOCK) { /* leave any in-flight AtomicFile commit before shutdown */ }
+    }
     private static final String KEY = "natro_lab_rp_v1";
     private static final byte[] RECORD = "natro.renewal.record.v1".getBytes(StandardCharsets.US_ASCII);
     private static final int PAIR_MAX=8192, CYCLE_MAX=512, PORTAL_MAX=65536;

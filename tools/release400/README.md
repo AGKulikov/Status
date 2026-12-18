@@ -4,7 +4,7 @@ This release includes the iPhone profile renewal service, instrument startup,
 ANCS recovery and HUD alignment changes. It retains the user's map scale.
 Natro 4.0.0 uses version code 208021433 and Navigator 30.3.0 Natro 4.0.0 uses 739564677.
 The Android pair contains two collapsible browser lists and the dedicated TLS listener for Files.
-Helper 75 with Live Activity and the NatroFiles provider is a separate iPhone installation.
+Helper 76 with encrypted backups, Live Activity and the NatroFiles provider is a separate iPhone installation.
 The helperChanged flag refers only to the contents of the standalone Android update.
 Music 8 remains unchanged.
 Use signed 3.9.9 as the previous pair and the immutable Navigator 3.5.8

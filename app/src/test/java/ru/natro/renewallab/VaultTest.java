@@ -24,6 +24,19 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28, application=Application.class)
 public class VaultTest {
+    @Test public void suspensionBlocksRestartWithoutChangingStoredConsent() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        Vault vault = new Vault(app);
+        boolean before = vault.exists();
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        AutoService.suspendForServiceMode(done::complete);
+        assertTrue(done.get(2, TimeUnit.SECONDS));
+        AutoService.refreshNow(app);
+        AutoService.start(app);
+        assertNull(org.robolectric.Shadows.shadowOf((Application) app).getNextStartedService());
+        assertEquals(before, vault.exists());
+    }
+
     private static final String ID="0123456789abcdef0123456789abcdef";
     private static final byte[] PAIR="synthetic-apple-pairing".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] SESSION="synthetic-apple-session".getBytes(StandardCharsets.US_ASCII);

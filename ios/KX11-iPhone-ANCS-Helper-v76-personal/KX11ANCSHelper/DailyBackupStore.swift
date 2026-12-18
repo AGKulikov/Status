@@ -194,16 +194,21 @@ actor DailyBackupStore {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    private func recovered() throws -> BackupHistory {
+    private func recovered(confirming expected: Record? = nil) throws -> BackupHistory {
         var index = try readIndex()
+        var committed: Record?
         if let pending = index.pending {
             let path = try file(pending)
             let old = index.records.first { $0.slot == pending.slot }
-            try index.recover(hashOnDisk: files.fileExists(atPath: path.path) ? try digest(path) : nil)
+            let onDisk: String?
+            do { onDisk = files.fileExists(atPath: path.path) ? try digest(path) : nil }
+            catch Problem.invalidCopy where index.repairing { onDisk = nil }
+            if try index.recover(hashOnDisk: onDisk) { committed = pending }
             try writeIndex(index)
             try discardIfUnused(old?.key)
             try discardIfUnused(pending.key)
         }
+        if let expected = expected, committed != expected { throw Problem.invalidCopy }
         return index
     }
 
@@ -235,7 +240,9 @@ actor DailyBackupStore {
         var index = try recovered()
         let incoming = try directory().appendingPathComponent("incoming.part")
         if files.fileExists(atPath: incoming.path) { try files.removeItem(at: incoming) }
-        let today = index.records.first { $0.day == day }
+        let today = try index.record(day: day, certificate: active.grant.certificate) {
+            try secret($0).certificate
+        }
         if let today = today {
             let url = try file(today)
             if files.fileExists(atPath: url.path) {
@@ -243,7 +250,6 @@ actor DailyBackupStore {
                 do { present = try digest(url) }
                 catch Problem.invalidCopy { present = nil }
                 if present == today.hash {
-                    _ = try secret(today.key)
                     return day
                 }
             }
@@ -261,7 +267,9 @@ actor DailyBackupStore {
             try finished.synchronize()
         }
         guard try digest(incoming) == hash else { throw Problem.invalidCopy }
-        let copy = try index.prepare(day: day, hash: hash, key: key, repair: today != nil)
+        let copy = try index.prepare(day: day, hash: hash, key: key, repair: today != nil) {
+            try secret($0).certificate
+        }
         let destination = try file(copy)
         try Task.checkCancellation()
         try writeIndex(index)
@@ -270,7 +278,7 @@ actor DailyBackupStore {
             try writeIndex(index)
             throw Problem.unavailable
         }
-        _ = try recovered()
+        _ = try recovered(confirming: copy)
         return day
     }
 

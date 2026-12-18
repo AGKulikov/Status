@@ -43,7 +43,19 @@ public class BootReceiver extends BroadcastReceiver {
         if (intent == null) return;
         String action = intent.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
-                && !Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) {
+                && !Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
+                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            return;
+        }
+        NatroSelfVisibility self = new NatroSelfVisibility(context);
+        if (self.hasBaseline()) {
+            // A package update may add launcher aliases. Reconcile the existing journal only.
+            PendingResult pending = goAsync();
+            new Thread(() -> {
+                try { self.reconcileHiddenEntries(); }
+                catch (Exception error) { android.util.Log.w("NatroServiceMode", "Recovery journal retained", error); }
+                finally { pending.finish(); }
+            }, "service-mode-entries").start();
             return;
         }
         if (new AppsToHideStorage(context).hasHiddenApps()) {

@@ -36,6 +36,7 @@ public final class ServiceModeRecoveryReplay {
         c.getSharedPreferences(c.getPackageName()+"_pin",0).failCommits=1;
         check(!pin.save("456789")&&pin.verify("987654"),"failed PIN save does not erase recovery PIN");
         selfRecovery();
+        addedComponents();
         System.out.println("Service recovery: PASS");
     }
     static void selfRecovery() throws Exception {
@@ -48,7 +49,7 @@ public final class ServiceModeRecoveryReplay {
             NatroSelfVisibility self=new NatroSelfVisibility(c);
             check(self.apply(true)&&self.hasBaseline(),"self-only without transport");
             check(pm.states.get("ru.natro.statuswidget")==0,"own package never disabled");
-            check(pm.components.size()==2&&pm.components.get(home)==2,"only two entry points hidden");
+            check(pm.components.size()==2&&pm.components.get(home)==2,"original manifest entry points hidden");
             self=new NatroSelfVisibility(c);check(self.apply(true),"repeat after process restart");
             ServiceModeJournal other=new ServiceModeJournal(c);
             other.beforeDisable("third.app");pm.state("third.app",3);
@@ -63,6 +64,8 @@ public final class ServiceModeRecoveryReplay {
         reject(()->self.apply(true));check(c.packages.componentWrites==0,"journal failure prevents all writes");
         c.getSharedPreferences(c.getPackageName()+"_apps_to_hide",0).failCommits=1;
         reject(()->self.apply(true));check(c.packages.componentWrites==0&&self.hasBaseline(),"tracked write refusal retains baseline");
+        self.reconcileHiddenEntries();
+        check(!NatroSelfVisibility.recorded(c)&&c.packages.componentWrites==0,"failed preflight cannot hide on boot");
         c.packages.failComponentWrite=2;
         try {self.apply(true);throw new AssertionError("PM failure ignored");} catch(IllegalStateException good){}
         check(self.hasBaseline()&&new AppsToHideStorage(c).hasHiddenApps(),"partial hide remains recoverable");
@@ -71,5 +74,46 @@ public final class ServiceModeRecoveryReplay {
         reject(()->self.apply(false));check(self.hasBaseline()&&new AppsToHideStorage(c).hasHiddenApps(),"restore commit failure retains records");
         check(new NatroSelfVisibility(c).apply(false),"retry restores after failed cleanup");
         check(c.packages.components.get(launcher)==0&&c.packages.components.get(home)==0,"DEFAULT survives partial failure");
+    }
+
+    static void addedComponents() throws Exception {
+        Context c=new Context();
+        String pkg=c.getPackageName();
+        String future="dezz.status.widget.NewLauncherAlias";
+        String reserve="dezz.status.widget.SettingsHubActivity";
+        PackageManager pm=c.packages;
+        pm.add(pkg,0,0);
+        pm.entries.put(reserve,"home");
+        NatroSelfVisibility self = new NatroSelfVisibility(c);
+        self.reconcileHiddenEntries();
+        check(pm.componentWrites==0,"boot before selection");
+        ServiceModeRuntime.busy=true;
+        reject(()->self.apply(true));
+        check(!self.hasBaseline()&&pm.componentWrites==0,"concurrent backup blocks changes");
+        ServiceModeRuntime.busy=false;
+        new AppsToHideStorage(c).save(java.util.Collections.singletonMap("other.app","Other"));
+        check(!NatroSelfVisibility.recorded(c),"other selection does not silence Natro");
+        self.apply(true);
+        check(ServiceModeRuntime.hidden && !pm.components.containsKey(reserve),"backup entry protected");
+        pm.entries.put(future,"leanback");
+        pm.components.put(future,1);
+        new NatroSelfVisibility(c).reconcileHiddenEntries();
+        check(pm.components.get(future)==2,"new alias suppressed on update");
+        self.apply(true);
+        ServiceModeRuntime.failDrain=true;
+        reject(()->self.apply(false));
+        check(self.hasBaseline() && pm.components.get(future)==2,"keep journal until processes exit");
+        ServiceModeRuntime.failDrain=false;
+        ServiceModeRuntime.failWake=true;
+        reject(()->self.apply(false));
+        check(self.hasBaseline() && pm.components.get(future)==2,"failed exit is retryable");
+        ServiceModeRuntime.failWake=false;
+        self.apply(false);
+        check(!ServiceModeRuntime.hidden && pm.components.get(future)==1,"new alias initial state restored");
+        check(new AppsToHideStorage(c).load().size()==1,"other package still tracked");
+        self.apply(true);
+        pm.entries.remove(future);
+        self.apply(false);
+        check(!self.hasBaseline(),"alias removed by update does not block recovery");
     }
 }

@@ -36,10 +36,6 @@
 		1D0000030000000000000003 /* DriveClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0000020000000000000002 /* DriveClient.swift */; };
 		1D0000040000000000000004 /* NatroFiles.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 2D0000050000000000000005 /* NatroFiles.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1D0000050000000000000005 /* DriveSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0000060000000000000006 /* DriveSettingsViewController.swift */; };
-		1E0000000000000000000004 /* BackupViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0000000000000000000004 /* BackupViewController.swift */; };
-		1E0000000000000000000003 /* DailyBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0000000000000000000003 /* DailyBackup.swift */; };
-		1E0000000000000000000002 /* DailyBackupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0000000000000000000002 /* DailyBackupStore.swift */; };
-		1E0000000000000000000001 /* BackupHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E0000000000000000000001 /* BackupHistory.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -108,10 +104,6 @@
 		2D0000040000000000000004 /* NatroFiles.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NatroFiles.entitlements; sourceTree = "<group>"; };
 		2D0000050000000000000005 /* NatroFiles.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NatroFiles.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D0000060000000000000006 /* DriveSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveSettingsViewController.swift; sourceTree = "<group>"; };
-		2E0000000000000000000004 /* BackupViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupViewController.swift; sourceTree = "<group>"; };
-		2E0000000000000000000003 /* DailyBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBackup.swift; sourceTree = "<group>"; };
-		2E0000000000000000000002 /* DailyBackupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBackupStore.swift; sourceTree = "<group>"; };
-		2E0000000000000000000001 /* BackupHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupHistory.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -157,10 +149,6 @@
 				2B00000C000000000000000C /* SceneDelegate.swift */,
 				2B0000020000000000000002 /* ViewController.swift */,
 				2D0000060000000000000006 /* DriveSettingsViewController.swift */,
-				2E0000000000000000000004 /* BackupViewController.swift */,
-				2E0000000000000000000003 /* DailyBackup.swift */,
-				2E0000000000000000000002 /* DailyBackupStore.swift */,
-				2E0000000000000000000001 /* BackupHistory.swift */,
 				2B00000F000000000000000F /* CarControlUI.swift */,
 				2B0000110000000000000011 /* NatroLiveActivityManager.swift */,
 				2B0000120000000000000012 /* LiveActivitySettingsViewController.swift */,
@@ -363,10 +351,6 @@
 				1B0000020000000000000002 /* ViewController.swift in Sources */,
 				1D0000030000000000000003 /* DriveClient.swift in Sources */,
 				1D0000050000000000000005 /* DriveSettingsViewController.swift in Sources */,
-				1E0000000000000000000004 /* BackupViewController.swift in Sources */,
-				1E0000000000000000000003 /* DailyBackup.swift in Sources */,
-				1E0000000000000000000002 /* DailyBackupStore.swift in Sources */,
-				1E0000000000000000000001 /* BackupHistory.swift in Sources */,
 				1B00000D000000000000000D /* CarControlUI.swift in Sources */,
 				1B00000F000000000000000F /* NatroLiveActivityManager.swift in Sources */,
 				1B0000100000000000000010 /* LiveActivitySettingsViewController.swift in Sources */,

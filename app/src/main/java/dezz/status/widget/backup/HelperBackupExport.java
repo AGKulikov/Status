@@ -20,6 +20,10 @@ public final class HelperBackupExport implements AutoCloseable {
         catch (RuntimeException invalid) { throw new IOException("Invalid day"); }
     }
 
+    public static void discardStaging(Context context) throws IOException {
+        BackupFiles.removeTree(new File(context.getCacheDir(), "helper-daily"));
+    }
+
     // Invoked by the serialized Files transport, never the main thread.
     public static HelperBackupExport create(Context context, String day, char[] password) throws Exception {
         File work = new File(context.getCacheDir(), "helper-daily");

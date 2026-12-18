@@ -73,7 +73,7 @@
 
     <string name="service_mode_permissions_required_title">Permissions required</string>
     <string name="service_mode_permissions_required_message">Phone call permissions are required for the PIN unlock feature. Without them, you won\'t be able to reveal the app by dialing your PIN.</string>
-    <string name="service_mode_permissions_required_to_hide_message">To hide apps, the application needs phone call permissions. Without them, after hiding you will not be able to reveal the app by dialing PIN — the app icon will remain hidden with no way to restore it.\n\nGrant the permissions?</string>
+    <string name="service_mode_permissions_required_to_hide_message">Phone permissions allow the dialer to restore Natro using your PIN. You can also use the app preferences entry in Android Settings.\n\nGrant the permissions?</string>
     <string name="service_mode_grant_permissions">Grant</string>
     <string name="service_mode_permissions_open_settings_message">Phone call permissions were previously denied. To grant them, go to the app settings and enable them manually. Without these permissions, after hiding you will not be able to reveal the app by dialing PIN.</string>
     <string name="service_mode_open_settings">Open settings</string>

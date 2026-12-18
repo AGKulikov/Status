@@ -25,6 +25,7 @@ public final class NavigatorBackupProvider extends ContentProvider {
         if (context != null && Binder.getCallingUid() == android.os.Process.myUid()) {
             if ("helperReturn".equals(method)) return HelperBackupInbox.accept(context, extras);
             if ("dailySnapshot".equals(method)) {
+                if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) return new Bundle();
                 long caller = Binder.clearCallingIdentity();
                 try { return dailySnapshot(context); }
                 finally { Binder.restoreCallingIdentity(caller); }

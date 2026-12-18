@@ -131,7 +131,8 @@ public final class NavigationHudEndpointService extends Service {
         // Every normal caller runs on MAIN, just like the explicit off boundary. Re-read the
         // durable admission bit here as well as in InstrumentPanelView so a layout/retry already
         // queued by the retiring Activity cannot turn projection back on after the user switch.
-        if (!new InstrumentPanelStore(target).isEnabled()) {
+        if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()
+                || !new InstrumentPanelStore(target).isEnabled()) {
             clusterProjectionEnabled = false;
             return;
         }

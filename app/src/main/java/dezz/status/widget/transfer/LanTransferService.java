@@ -61,7 +61,9 @@ public final class LanTransferService extends Service {
         Job(String token, String id, String command) { this.token = token; this.id = id; this.command = command; }
     }
     @Override public void onCreate() {
-        super.onCreate(); instance = this;
+        super.onCreate();
+        if (dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) { stopSelf(); return; }
+        instance = this;
         NotificationManager notifications = getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel("natro_lan", "Локальный обмен", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, LanTransferActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -89,6 +91,10 @@ public final class LanTransferService extends Service {
         }, "natro-lan-start").start();
     }
     @Override public int onStartCommand(Intent intent, int flags, int id) {
+        if (destroyed || dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         boolean restart=new LanTrustStore(this).autoStart();
         if(intent==null&&!restart)stopSelf();
         return restart?START_STICKY:START_NOT_STICKY;
@@ -145,6 +151,10 @@ public final class LanTransferService extends Service {
         return result;
     }
     private void request(LanHttpServer.Request request, OutputStream output) throws Exception {
+        if (destroyed || dezz.status.widget.servicemode.ServiceModeRuntime.isHidden()) {
+            LanHttpServer.respond(output, 503, "application/json", "{}");
+            return;
+        }
         try {
             if (request.method.equals("GET") && (request.path.equals("/") || request.path.equals("/client.js") || request.path.equals("/client.css"))) {
                 String asset = request.path.equals("/") ? "index.html" : request.path.substring(1);
@@ -423,10 +433,37 @@ public final class LanTransferService extends Service {
         if (request.method.equals(method)) return true; json(output, 405, new JSONObject().put("error", "Метод запрещён")); return false;
     }
     private static void json(OutputStream output, int code, JSONObject body) throws IOException { LanHttpServer.respond(output, code, "application/json", body.toString()); }
-    @Override public void onDestroy() {
-        synchronized (this) { destroyed = true; if (server != null) server.close(); if (drive != null) drive.close(); }
-        remoteCommands = false; if (adb != null) adb.close(); instance = null; main.removeCallbacksAndMessages(null); super.onDestroy();
+    public static void suspendForServiceMode(Context app, java.util.function.Consumer<Boolean> done) {
+        LanTransferService service = instance;
+        if (service != null) service.closeHost();
+        new Thread(() -> {
+            boolean drained = false;
+            try { drained = HelperBackupRoute.drain(app, 10_000); }
+            catch (Exception failure) {
+                android.util.Log.w("NatroServiceMode", "Could not finish backup shutdown");
+            } finally { done.accept(drained); }
+        }, "natro-lan-drain").start();
+    }
+
+    private void closeHost() {
+        synchronized (this) {
+            if (destroyed) return;
+            destroyed = true;
+            if (server != null) server.close();
+            if (drive != null) drive.close();
+        }
+        remoteCommands = false;
+        if (instance == this) instance = null;
+        main.removeCallbacksAndMessages(null);
+        Export job = export;
+        if (job != null) job.cancelled = true;
         exportWorker.shutdownNow();
-        if(dumpSession!=null)dumpSession.close();
+        if (adb != null) adb.close();
+        if (dumpSession != null) dumpSession.close();
+    }
+
+    @Override public void onDestroy() {
+        closeHost();
+        super.onDestroy();
     }
 }

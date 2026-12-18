@@ -179,6 +179,53 @@ public class BackupStorageIntegrationTest {
         assertFalse(new File(withTrust,"ce_prefs/"+live.getName()).exists());
     }
 
+    @Test public void restoreBeforeServiceEntryAndUndoAfterExitDoNotReplayLocalRecords() throws Exception {
+        Context app=fixture();
+        BackupStorage storage=new BackupStorage(app);
+        File snapshot=new File(app.getCacheDir(),"before-entry");
+        File de=new File(app.createDeviceProtectedStorageContext().getDataDir(),"shared_prefs");
+        File ce=new File(app.getDataDir(),"shared_prefs");
+        File trust=new File(ce,"natro_lan_trust_v1.xml");
+        String[] journals={"natro_service_mode_self.xml","natro_service_mode_original.xml",
+                app.getPackageName()+"_apps_to_hide.xml"};
+        Map<String,Object> active=Collections.singletonMap("recorded",true);
+        Map<String,Object> cancelled=Collections.singletonMap("recorded",false);
+        Map<String,Object> grant=Collections.singletonMap("helper_backup_v1","previous");
+        File ordinary=new File(de,"other.xml");
+        BackupPreferencesXml.write(ordinary,cancelled);
+        JSONObject before=capture(storage,snapshot);
+        // Enter service mode after the archive was made on this very device.
+        for(String name:journals) {
+            BackupPreferencesXml.write(new File(de,name),cancelled);
+            BackupPreferencesXml.write(new File(de,name+".bak"),active);
+        }
+        BackupPreferencesXml.write(trust,grant);
+        BackupPreferencesXml.write(ordinary,active);
+        storage.prepareRestore(snapshot,before);
+        for(String name:journals)
+            assertEquals(active,BackupPreferencesXml.read(new File(snapshot,"de_prefs/"+name)));
+        storage.restoreTransaction(before).apply(snapshot,new JSONObject());
+        assertEquals(cancelled,BackupPreferencesXml.read(ordinary));
+        for(String name:journals) {
+            assertEquals(cancelled,BackupPreferencesXml.read(new File(de,name)));
+            assertEquals(active,BackupPreferencesXml.read(new File(de,name+".bak")));
+            // The user exits service mode and revokes the iPhone before choosing Undo.
+            BackupFiles.delete(new File(de,name));
+            BackupFiles.delete(new File(de,name+".bak"));
+        }
+        BackupFiles.delete(trust);
+        BackupTransaction undo=new BackupStorage(app).transaction().forRollback();
+        File staged=new File(app.getCacheDir(),"undo-after-exit");
+        undo.copyRollbackPoint(staged);
+        undo.apply(staged,new JSONObject());
+        for(String name:journals) {
+            assertFalse(new File(de,name).exists());
+            assertFalse(new File(de,name+".bak").exists());
+        }
+        assertFalse(trust.exists());
+        assertEquals(active,BackupPreferencesXml.read(ordinary));
+    }
+
     @Test public void rejectMissingCoreAndNonemptyUnavailableVolumeOnly()throws Exception {
         Context app=fixture();
         BackupStorage storage=new BackupStorage(app);

@@ -80,7 +80,7 @@ final class BackupViewController: UITableViewController {
             cell.isUserInteractionEnabled = state?.paired == true
         } else if let copy = state?.copies[indexPath.row] {
             content.image = UIImage(systemName: "lock.doc")
-            content.text = copy.day
+            content.text = copy.day + " · " + String(copy.hash.prefix(8))
             cell.accessoryType = .disclosureIndicator
         }
         cell.contentConfiguration = content
@@ -160,7 +160,7 @@ final class BackupViewController: UITableViewController {
     }
 
     private func options(_ copy: Copy, at indexPath: IndexPath) {
-        let menu = UIAlertController(title: copy.day, message: nil, preferredStyle: .actionSheet)
+        let menu = UIAlertController(title: copy.day, message: "Архив " + String(copy.hash.prefix(8)), preferredStyle: .actionSheet)
         if state?.paired == true {
             menu.addAction(UIAlertAction(title: "Отправить на магнитолу", style: .default) { [weak self] _ in
                 self?.review(copy)

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f9a0c9ef25fd72a59c600e17eca53883677872adcc338d8c64cfb590d165610d",
+  "ledger_sha256": "8b01092fff311633e5e6ebd43d8e6e6083b64840da16b4614f570d77c8a682f6",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6400,9 +6400,19 @@
     {
       "key": "S451",
       "start": 9409,
-      "end": 9419,
+      "end": 9420,
       "level": 2,
       "title": "18.12.2026 — Автоматические резервные копии Natro в Helper",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S452",
+      "start": 9421,
+      "end": 9429,
+      "level": 2,
+      "title": "18.12.2026 · Сервисный режим охватывает функции Natro по умолчанию",
       "parents": [
         "S000"
       ]

@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 
 COUNTS = ("tests", "failures", "errors", "skipped")
 REQUIRED_REGRESSION_TESTS = (
+    'test_cluster_cold_lease.ClusterColdLeaseTest.test_hidden_panel_cannot_republish',
+    'test_dim_uart_recording.DimUartRecordingTest.test_capture_owner_and_cancellation',
     'test_lan_core_replay.LanCoreReplay.test_browser_file_groups',
     'test_ancs_attempt_recovery.AncsAttemptRecoveryReplay.test_slow_133_after_two_calls_is_bounded_and_revocable',
     'test_boot_dispatch.BootDispatch.test_locked_boot_marks_dim_before_the_worker_can_start',
@@ -114,6 +116,20 @@ REQUIRED_REGRESSION_TESTS = (
     'test_route_factory_visibility.RouteFactoryVisibilityTest.test_map_readiness_never_suppresses_either_current_card',
 )
 REQUIRED_ANDROID_TESTS = (
+    ('dezz.status.widget.backup.SnapshotBarrierTest', 'serviceTransitionAndSnapshotNeverInterleaveAndBothCanRetry'),
+    ('dezz.status.widget.backup.SnapshotBarrierTest', 'busyMaintenanceReleasesServiceReservation'),
+    ('dezz.status.widget.backup.SnapshotBarrierTest', 'changingRecoverySettingsAndUnfinishedTransitionsRejectSnapshot'),
+    ('dezz.status.widget.backup.BackupStorageIntegrationTest', 'restoreBeforeServiceEntryAndUndoAfterExitDoNotReplayLocalRecords'),
+    ('dezz.status.widget.backup.BackupTransactionTest', 'oldFullUndoPointCannotRestoreRevokedTrustOrEraseLaterServiceState'),
+    ('dezz.status.widget.backup.BackupTransactionTest', 'recoveryOfInterruptedApplyPreservesNewLocalDecisions'),
+    ('dezz.status.widget.backup.HelperBackupExportTest', 'automaticArchiveRoundTripAndUndoKeepCurrentFilesAndGrants'),
+    ('dezz.status.widget.transfer.HelperBackupRouteTest', 'serviceModeDrainsAbandonedStagingWithoutRevokingHelper'),
+    ('dezz.status.widget.transfer.HelperBackupRouteTest', 'realResponseCanBeDecryptedAndTruncationNeverEnqueuesRestore'),
+    ('dezz.status.widget.servicemode.ServiceModeFactoryTest', 'mergedGeelyManifestHasNoOrdinaryEntryOutsideFactory'),
+    ('dezz.status.widget.servicemode.ServiceModeFactoryTest', 'futureComponentsAreDeniedWithoutLoadingTheirClasses'),
+    ('dezz.status.widget.servicemode.ServiceModeBatchTest', 'unselectedNatroNeverChangesOnSuccessOrFailure'),
+    ('dezz.status.widget.servicemode.ServiceResumeTest', 'optionalFailureNeverPreventsRecoveryOfOtherServices'),
+    ('ru.natro.renewallab.VaultTest', 'suspensionBlocksRestartWithoutChangingStoredConsent'),
     ('dezz.status.widget.transfer.DriveHostTest', 'actualTlsPairBrowseUploadDownloadAndRevoke'),
     ('dezz.status.widget.transfer.DriveHostTest', 'oneUseExpiryAndIndependentGrant'),
     ('dezz.status.widget.transfer.DriveStoreTest', 'streamingRoundTripEditsAndMovesKeepConflictingFiles'),

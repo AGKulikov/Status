@@ -56,7 +56,7 @@
       "contents": "Отслеживаемые скрытые приложения и подписи.",
       "source": "app/src/main/java/dezz/status/widget/servicemode/AppsToHideStorage.java",
       "historical_restore_policy_to_implement": "Нет. Включить в привязанный к устройству блок восстановления.",
-      "restore_policy": "На том же устройстве сохраняется целиком; на другом импортированная история архивируется отдельно, действующий локальный журнал сохраняется."
+      "restore_policy": "Действует местный журнал при восстановлении, откате и возобновлении операции, в том числе на той же установке. Записи другой установки архивируются отдельно."
     },
     {
       "name": "{package}_exclude",
@@ -84,14 +84,14 @@
       "contents": "Исходные состояния пакетов перед скрытием.",
       "source": "app/src/main/java/dezz/status/widget/servicemode/ServiceModeJournal.java",
       "historical_restore_policy_to_implement": "Нет. Для отката той же установки критично; чужой машине не применять.",
-      "restore_policy": "На том же устройстве сохраняется целиком; на другом импортированная история архивируется отдельно, действующий локальный журнал сохраняется."
+      "restore_policy": "Действует местный журнал при восстановлении, откате и возобновлении операции, в том числе на той же установке. Записи другой установки архивируются отдельно."
     },
     {
       "name": "natro_service_mode_self",
-      "contents": "Исходная видимость входов Natro и история скрытия.",
+      "contents": "Исходные состояния входов Natro и история скрытия. Временный prepared до подтверждения списка восстановления, recorded без prepared означает выбранный Natro. Записи прежних версий поддерживаются.",
       "source": "app/src/main/java/dezz/status/widget/servicemode/NatroSelfVisibility.java",
       "historical_restore_policy_to_implement": "Нет. Локальный журнал возврата, не команда скрыть приложение.",
-      "restore_policy": "На том же устройстве сохраняется целиком; на другом импортированная история архивируется отдельно, действующий локальный журнал сохраняется."
+      "restore_policy": "Действует местный журнал при восстановлении, откате и возобновлении операции, в том числе на той же установке. Записи другой установки архивируются отдельно."
     },
     {
       "name": "{package}_privileged_shell",
@@ -246,7 +246,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/AppRuntimeBootstrap.java": {
-      "sha256": "b9cef7a3f1d826c352e2d93c61fe7702696bd5e8ba19e8db6391095cdee05840",
+      "sha256": "0e6caaaf7807a8c45d05ae73e4b1a73a64cbd61e81e24e7ae0257ad46f0901d4",
       "access_kinds": [
         "files"
       ]
@@ -334,7 +334,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/StatusWidgetApplication.java": {
-      "sha256": "00ed77be5be87bc15f6c6ebd41a2b2b5ad571bacaccbd022394c7bff8cdc7746",
+      "sha256": "ae87641ae6b517a27d55384328b8bdc158a521a9d31200b35fc0936b529312a6",
       "access_kinds": [
         "files"
       ]
@@ -394,7 +394,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupMaintenance.java": {
-      "sha256": "320eb5b1fa23447e7e5bac2ae27210dbaeabd4b9fb45bc332d3c0007677cbe4d",
+      "sha256": "cfe8e5656cb8c00e401fe6cea9bcfb3730c7aafaabfde264861da04a478db464",
       "access_kinds": [
         "files",
         "preferences"
@@ -407,20 +407,20 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupStorage.java": {
-      "sha256": "5ba284219915d705e2d6360c2c739ab617a1e32cc1f04972259f0786d6484e6a",
+      "sha256": "3cefa6afe2b9b07f9ba9ffd6c7a7344056efc651636baf04ce18335915714500",
       "access_kinds": [
         "external_resource",
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupTransaction.java": {
-      "sha256": "2520fa920bbdfe7ab6827b9be427294d2cfa3ab29519d7914519590067c9433f",
+      "sha256": "7191d6e19a1f036868a38ccaf2614df3f30baacadd83013148797be1962a9eb1",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/NavigatorBackupProvider.java": {
-      "sha256": "a1fa58088ab81bd3cb945313a939cf4487b944b1de67f9c49dad0d65c6c4055a",
+      "sha256": "21e7481c2d32ee800466e01f9ac73fd5fb5011dbe2133819717899cd20d813cc",
       "access_kinds": [
         "files"
       ]
@@ -663,7 +663,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/servicemode/NatroSelfVisibility.java": {
-      "sha256": "68d2b63a8084434046a9293f8acc96ce912b6614b49999ab87c13b8d23100627",
+      "sha256": "819ec49ca300fc2fa65959b777655153ba4c46218841a8bd3131812e0d580162",
       "access_kinds": [
         "preferences"
       ]
@@ -730,7 +730,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/transfer/LanTransferService.java": {
-      "sha256": "46f569dcaba5b8d15c37a59e46d4f63c9baae4210e063b09b6cab23fc960cfeb",
+      "sha256": "1e5194d6d0f4ee181112d12e3d054107e7ed1b5a306316bb3806c3033c3dbbde",
       "access_kinds": [
         "files"
       ]
@@ -843,7 +843,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/AutoService.java": {
-      "sha256": "e6b06a9fb0154216f4560733f382e6dca0e9f3b10ae275150e90ae9993d1437e",
+      "sha256": "34604ff8d543ca6b9cb86a52eb2e527620af90d8a84a405fb6314f0c09235876",
       "access_kinds": [
         "files"
       ]
@@ -856,7 +856,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/Vault.java": {
-      "sha256": "8dc823e4c2099036159ae2e93f0f9b9aaed48a3bd86385c7c398f123bdbd5419",
+      "sha256": "bb23506785c01324bb87d3e87aa23e05f3998e304f833b0c32fd26d77ccebce9",
       "access_kinds": [
         "files",
         "keystore"
@@ -875,19 +875,25 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/HelperBackupExport.java": {
-      "sha256": "9a4491da0ef3714117925a8e4bb7fb7df1e912db2a7217438f236be7319e59fa",
+      "sha256": "673ffa87efd1841e80bf3245a0c594611dfd724dada9f254fad7fe99d69ee754",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/HelperBackupInbox.java": {
-      "sha256": "fff758ed99500087004df8d2d82abcb8fbf535c6ad54f067bfa22a5b733e7b39",
+      "sha256": "c98a455765c3cb0c1e7a3c7feba1c0fd34ca68864208a388c1d3d5606a314fef",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/transfer/HelperBackupRoute.java": {
-      "sha256": "7f645343e4f6859b883fd6da73578f9f507af1be129a7fc17cf539173e239e3d",
+      "sha256": "54dd3ef3906147f1e633ec02f4f54050adcdb3c85878360075c9a5e119faea03",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    "app/src/main/java/dezz/status/widget/backup/SnapshotBarrier.java": {
+      "sha256": "fe1de7a8267dc585e7781d8845eeccdc9489e5ae0c30c45d81fd335a1b0865eb",
       "access_kinds": [
         "files"
       ]

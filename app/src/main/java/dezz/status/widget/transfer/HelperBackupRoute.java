@@ -28,6 +28,20 @@ final class HelperBackupRoute implements LanHttpServer.Handler {
         this.context = context;
         this.access = access;
     }
+    // Caller closes the listeners and stops their in-memory grants before
+    // waiting. The persistent hashes must survive a service-mode round trip.
+    static boolean drain(Context context, long timeoutMillis) throws IOException, InterruptedException {
+        long end = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        while (!busy.compareAndSet(false, true)) {
+            if (System.nanoTime() >= end) return false;
+            Thread.sleep(25);
+        }
+        try {
+            HelperBackupExport.discardStaging(context);
+            return true;
+        } finally { busy.set(false); }
+    }
+
     static char[] password(String value) throws IOException {
         if (value == null || value.length() > 172) throw new IOException("Invalid password");
         byte[] bytes;
@@ -54,6 +68,7 @@ final class HelperBackupRoute implements LanHttpServer.Handler {
         char[] key = null;
         boolean streaming = false;
         try {
+            if (!access.backupAuthorized(r.token())) { reply(out,401); return; }
             boolean send = "/v1/backup".equals(r.path);
             String day = null;
             try {
@@ -67,6 +82,7 @@ final class HelperBackupRoute implements LanHttpServer.Handler {
                     key = password(r.headers.get("x-natro-password"));
                 }
             } catch (Exception invalid) { reply(out,400); return; }
+            if (!access.backupAuthorized(r.token())) { reply(out,401); return; }
             if (!send) {
                 reply(out, receive(r,key));
                 return;

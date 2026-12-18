@@ -2,6 +2,25 @@ package android.content.pm;
 import android.content.ComponentName;
 import java.util.*;
 public class PackageManager {
+    public static final int MATCH_DIRECT_BOOT_AWARE=1, MATCH_DIRECT_BOOT_UNAWARE=2;
+    public static class NameNotFoundException extends Exception {}
+    public final Map<String,String> entries=new LinkedHashMap<>();
+    public PackageManager() {
+        entries.put("dezz.status.widget.servicemode.LauncherTrampolineActivity","launcher");
+        entries.put("dezz.status.widget.LauncherActivity","home");
+    }
+    public List<ResolveInfo> queryIntentActivities(android.content.Intent query,int flags) {
+        if((flags & MATCH_DISABLED_COMPONENTS)==0) throw new AssertionError("needs disabled aliases");
+        List<ResolveInfo> result=new ArrayList<>();
+        entries.forEach((name,category)->{
+            if(category.equals(query.category))result.add(new ResolveInfo(query.pkg,name));
+        });
+        return result;
+    }
+    public ResolveInfo.ActivityInfo getActivityInfo(ComponentName component, int flags) throws NameNotFoundException {
+        if (!entries.containsKey(component.name)) throw new NameNotFoundException();
+        return new ResolveInfo("ru.natro.statuswidget",component.name).activityInfo;
+    }
     public static final int MATCH_DISABLED_COMPONENTS=512, DONT_KILL_APP=1,
         COMPONENT_ENABLED_STATE_DEFAULT=0, COMPONENT_ENABLED_STATE_ENABLED=1,
         COMPONENT_ENABLED_STATE_DISABLED=2, COMPONENT_ENABLED_STATE_DISABLED_USER=3;
