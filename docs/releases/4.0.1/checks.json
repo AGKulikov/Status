@@ -1,0 +1,148 @@
+{
+  "repository": "AGKulikov/Status",
+  "sourceCommit": "0b7e87670572afd575a157365007deb04445f35d",
+  "sourceTree": "b754523e55bb82b219174eab9630d043b2afb79c",
+  "orchestratorCommit": "fef5060279cd1fffbb956b48269d4a005ae775d1",
+  "ciRun": 50357967528,
+  "ciAttempt": 1,
+  "conclusion": "success",
+  "evidence": "Independent offline checks of APKs and CI test reports",
+  "android": {
+    "tests": 3334,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "python": {
+    "tests": 763,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "androidXMLCopiesIdentical": true,
+  "signatureHandoffsReconstructed": true,
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "pairVerified": true,
+  "archives": [
+    {
+      "id": 17255788953,
+      "name": "Natro-4.0.1-signing-tools-3",
+      "digest": "sha256:3ef7fb64c578c5de417c332ae4273e9d0d22d9f7a205427276a969c9b3733e1b",
+      "sizeBytes": 27727471
+    },
+    {
+      "id": 17255422958,
+      "name": "Natro-4.0.1-packaging-reference-3",
+      "digest": "sha256:3608742c420995bac4facb81d270a7b20e872e2ef3e2f05bd474fdb389da02e5",
+      "sizeBytes": 156509994
+    },
+    {
+      "id": 17255288285,
+      "name": "Natro-4.0.1-offline-signing-3",
+      "digest": "sha256:ea9706a42490015b06fe08760370ba6e9d33b0a95302a8bdd9905e1c6daf47c9",
+      "sizeBytes": 178702641
+    },
+    {
+      "id": 17254873942,
+      "name": "Natro-4.0.1-test-reports-3",
+      "digest": "sha256:0e98ea9c8316ab7b8b6f48ce82318c93895558516bd27952e4be2ad5b8052ae3",
+      "sizeBytes": 1375992
+    }
+  ],
+  "apks": [
+    {
+      "file": "Natro-4.0.1-signed.apk",
+      "sha256": "ae87d7adab151641a0a7c84dd17948cfbf53780dcf4bf6ce1666335eda12e471",
+      "size": 37473175,
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021434,
+      "versionName": "4.0.1",
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 1521,
+      "previousSha256": "f2e233e8bae8ae0bcb37e4ef0d91423ca0c7120a529e401e88333071d7640057",
+      "homeAndSettingsDeclarations": {
+        "Ldezz/status/widget/DriverHomeWindow;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "report",
+            "visible"
+          ]
+        },
+        "Ldezz/status/widget/launcher/HomeTopBarPolicy;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "apply",
+            "hideRow"
+          ]
+        },
+        "Ldezz/status/widget/navigation/NavigationConfigurationProvider;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "call"
+          ]
+        },
+        "Ldezz/status/widget/settings/SettingsDestinationCatalog$Group;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "fromId"
+          ],
+          "groups": [
+            "APP",
+            "DRIVER",
+            "HOME",
+            "HUD",
+            "NAVIGATION_MEDIA",
+            "PANELS",
+            "PASSENGER",
+            "PHONE",
+            "SMART_HOME",
+            "VEHICLE"
+          ]
+        }
+      }
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-4.0.1-signed.apk",
+      "sha256": "e7b9ff6600192b7fcbc8e1d4f2237de1d8afc59d86adc3e7108013c84bdf2f50",
+      "size": 156534378,
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564678,
+      "versionName": "30.3.0 Natro 4.0.1",
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "permissionsUnchangedFromPrevious": true,
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 17227,
+      "previousSha256": "f67e59fd1394edd3dc09974e2607c749d702581fa1d51412127cb9615a1314cb",
+      "homeAndSettingsDeclarations": {
+        "Lru/natro/navigation/FloatingWindowController;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "applyHomeTopBarDecision"
+          ]
+        },
+        "Lru/natro/navigation/HomeTopBarPolicy;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "hide",
+            "statusFlags",
+            "statusUi"
+          ]
+        },
+        "Lru/natro/navigation/NavigationBridgeClient;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "reportHomeWindow"
+          ]
+        }
+      }
+    }
+  ],
+  "publish": "not requested",
+  "physicalKx11Verification": "pending"
+}
