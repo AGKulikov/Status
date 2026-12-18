@@ -11,5 +11,6 @@
     "Natro-4.0.1-test-reports-3": "sha256:0e98ea9c8316ab7b8b6f48ce82318c93895558516bd27952e4be2ad5b8052ae3"
   },
   "natroSignedSha256": "ae87d7adab151641a0a7c84dd17948cfbf53780dcf4bf6ce1666335eda12e471",
-  "navigatorSignedSha256": "e7b9ff6600192b7fcbc8e1d4f2237de1d8afc59d86adc3e7108013c84bdf2f50"
+  "navigatorSignedSha256": "e7b9ff6600192b7fcbc8e1d4f2237de1d8afc59d86adc3e7108013c84bdf2f50",
+  "publicationAttempt": 2
 }

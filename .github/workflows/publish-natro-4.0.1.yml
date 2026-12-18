@@ -194,13 +194,23 @@ jobs:
           jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" \
             '.tag_name == $tag and .target_commitish == $sha and .prerelease == false' "$RUNNER_TEMP/existing-release.json"
           gh api "$release" > "$RUNNER_TEMP/draft.json"
+          export GODEBUG=http2client=0
           for file in "$out"/*; do
             name=$(basename "$file")
-            if ! jq -e --arg name "$name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/draft.json" > /dev/null; then
+            sha=$(sha256sum "$file" | cut -d' ' -f1)
+            for attempt in 1 2 3 4 5; do
+              if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/draft.json" > /dev/null; then
+                jq -e --arg n "$name" --arg d "sha256:$sha" 'any(.assets[]; .name == $n and .digest == $d and .state == "uploaded")' "$RUNNER_TEMP/draft.json" > /dev/null
+                break
+              fi
               jq -e '.draft == true' "$RUNNER_TEMP/draft.json" > /dev/null
-              gh api --method POST -H 'Content-Type: application/octet-stream' --input "$file" \
-                "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$name" > /dev/null
-            fi
+              if gh api --method POST -H 'Content-Type: application/octet-stream' --input "$file" \
+                "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$name" > /dev/null; then
+                break
+              fi
+              sleep $((attempt * 3))
+              gh api "$release" > "$RUNNER_TEMP/draft.json"
+            done
           done
           gh api "$release" > "$RUNNER_TEMP/assets.json"
           (cd "$out" && ls -1 | LC_ALL=C sort) > "$RUNNER_TEMP/names"
@@ -209,7 +219,12 @@ jobs:
             name=$(basename "$file")
             sha=$(sha256sum "$file" | cut -d' ' -f1)
             asset=$(jq -er --arg n "$name" --arg d "sha256:$sha" '[.assets[] | select(.name == $n and .digest == $d and .state == "uploaded")] | select(length == 1) | .[0].id' "$RUNNER_TEMP/assets.json")
-            gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$asset" > "$readback/$name"
+            for attempt in 1 2 3 4; do
+              if gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$asset" > "$readback/$name"; then
+                break
+              fi
+              sleep $((attempt * 2))
+            done
             cmp "$file" "$readback/$name"
           done
           verify_tag
