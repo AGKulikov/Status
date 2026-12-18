@@ -18,6 +18,7 @@ python3 -B verify_files.py --built "$app"
 python3 -B - "$app" "$work" <<'PY'
 from pathlib import Path
 import plistlib,sys,subprocess
+from verify_files import signed_rights
 app, work = map(Path,sys.argv[1:])
 # SideSign uses the destination team's prefix from its own provisioning profiles.
 # This placeholder is deliberately not a team identifier or an Apple credential.
@@ -38,7 +39,7 @@ for sub in ['PlugIns/NatroLiveActivityExtension.appex','PlugIns/NatroFiles.appex
                     '--entitlements',str(ent),str(bundle)],check=True)
     subprocess.run(['codesign','--verify','--strict',str(bundle)],check=True)
     if key in rights:
-        actual=plistlib.loads(subprocess.check_output(['codesign','-d','--entitlements','-',str(bundle)]))
+        actual=signed_rights(bundle,info)
         assert actual[key]==rights[key]
     print(name,info['CFBundleIdentifier'],info['CFBundleVersion'])
 PY

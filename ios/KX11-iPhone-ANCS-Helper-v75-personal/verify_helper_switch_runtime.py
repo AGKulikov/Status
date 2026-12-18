@@ -364,6 +364,7 @@ def verify_app_and_single_owner() -> None:
         "NatroFiles/NatroFiles.entitlements",
         "NatroFiles/Info.plist",
         "verify_files.py",
+        "verify_backup.py",
         "package-sidestore.sh",
     }
     actual_files = {

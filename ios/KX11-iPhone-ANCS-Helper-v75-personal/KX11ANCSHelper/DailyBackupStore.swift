@@ -3,6 +3,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import Security
+import UIKit
 
 /// The Files extension has neither this code nor access to this Keychain group.
 /// A separate credential can only request a copy and return it for local review.
@@ -104,10 +105,12 @@ actor DailyBackupStore {
         try discardIfUnused(old?.key)
     }
 
-    func changeHost(_ host: String, certificate: String) throws {
-        guard var saved = try config() else { return }
-        guard saved.grant.certificate == certificate else { throw Problem.changed }
-        saved.grant = Grant(host: host, certificate: certificate, token: saved.grant.token)
+    func synchronizeHost() throws {
+        guard var saved = try config() else { throw Problem.notPaired }
+        let host = try DriveClient.confirmPairing(saved.grant)
+        guard saved.grant.host != host else { return }
+        saved.grant = Grant(host: host, certificate: saved.grant.certificate,
+                            token: saved.grant.token, filesDomain: saved.grant.filesDomain)
         try save(saved, as: "active")
     }
 
@@ -220,6 +223,12 @@ actor DailyBackupStore {
         guard !inFlight, let active = try config(), let key = active.key else { return nil }
         inFlight = true
         defer { inFlight = false }
+        // Files uses WhenUnlocked. The separately pinned backup credential remains
+        // usable after first unlock, including on a BLE wake with the display locked.
+        if await MainActor.run(body: { UIApplication.shared.isProtectedDataAvailable }) {
+            guard try DriveClient.confirmPairing(active.grant) == active.grant.host else { throw Problem.changed }
+        }
+        guard try config() == active else { throw Problem.changed }
         let password = try secret(key)
         guard password.certificate == active.grant.certificate else { throw Problem.changed }
         let day = BackupHistory.day(Date())
@@ -281,6 +290,7 @@ actor DailyBackupStore {
     func reviewTarget(_ copy: Record) throws -> Grant {
         guard let current = try config() else { throw Problem.notPaired }
         guard try recovered().records.contains(copy) else { throw Problem.changed }
+        guard try DriveClient.confirmPairing(current.grant) == current.grant.host else { throw Problem.changed }
         return current.grant
     }
 

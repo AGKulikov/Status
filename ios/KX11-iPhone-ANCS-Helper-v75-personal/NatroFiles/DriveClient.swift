@@ -29,7 +29,7 @@ enum DriveClient {
         }
     }
     struct BackupGrant: Codable, Equatable {
-        let host, certificate, token: String
+        let host, certificate, token, filesDomain: String
     }
     private struct PairResult: Decodable {
         let token: String
@@ -102,7 +102,18 @@ enum DriveClient {
         }
         // An older head unit can still serve Files. Never reuse its file grant for backups.
         guard let token = result.backupToken, hex(token, 64), token != grant.token else { return nil }
-        return BackupGrant(host: address, certificate: digest, token: token)
+        return BackupGrant(host: address, certificate: digest, token: token, filesDomain: grant.domain)
+    }
+
+    // Detect an older Helper having replaced or removed the Files pairing.
+    // Never expose the shared bearer to the private history or change its protection class.
+    static func confirmPairing(_ grant: BackupGrant) throws -> String {
+        let saved = try requiredGrant()
+        guard !isExtension, expectedDomain == nil,
+              saved.domain == grant.filesDomain, saved.certificate == grant.certificate else {
+            throw failure(401, "backup")
+        }
+        return saved.host
     }
 
     static func changeHost(_ host: String) async throws -> String {
@@ -422,6 +433,12 @@ enum DriveClient {
 
     private static func failure(_ status: Int, _ operation: String) -> NSError {
         switch status {
+        case 424 where operation == "backup":
+            return error(.serverUnreachable, "Нет ответа модуля Навигатора. Копия не создана. Откройте Навигатор на магнитоле и повторите проверку.", status)
+        case 422 where operation == "backup":
+            return error(.cannotSynchronize, "Natro не смог прочитать файл настроек или связанный ресурс. Проверьте доступ к файлам на магнитоле.", status)
+        case 503 where operation == "backup":
+            return error(.serverUnreachable, "Natro не завершил проверку копии. Прежние архивы сохранены. Повторю при следующем подключении.", status)
         case 404 where operation.hasPrefix("backup"):
             return error(.cannotSynchronize, "Обновите Natro на магнитоле и подключите «Файлы» заново.", status)
         case 409 where operation.hasPrefix("backup"):

@@ -14,6 +14,7 @@ python3 "$ROOT/verify_car_remote_v1.py"
 python3 "$ROOT/verify_helper_switch_runtime.py"
 python3 "$ROOT/verify_live_activity_v75_personal.py"
 python3 "$ROOT/verify_files.py"
+python3 "$ROOT/verify_backup.py"
 
 if command -v swift >/dev/null 2>&1; then
     PROBE_DIR=$(mktemp -d)

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "30dd8d2ac9e80e9eb7d421da7a021d31fecee6ed7aa938b2231ca694d5a47ac1",
+  "ledger_sha256": "26ba86740e4d5341b1696c3c7d749ec8718442c91a149695a59803a521ec93f0",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6386,7 +6386,7 @@
     {
       "key": "S450",
       "start": 9396,
-      "end": 9405,
+      "end": 9407,
       "level": 2,
       "title": "18.12.2026 · Хранилище в «Файлах» и две группы локального обмена для 4.0.0",
       "parents": [
