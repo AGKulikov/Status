@@ -28,7 +28,13 @@ enum DriveClient {
             "natro-" + SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
         }
     }
-    private struct PairResult: Decodable { let token: String }
+    struct BackupGrant: Codable, Equatable {
+        let host, certificate, token, filesDomain: String
+    }
+    private struct PairResult: Decodable {
+        let token: String
+        let backupToken: String?
+    }
     private struct Empty: Decodable {}
     private static let maxBytes: Int64 = 4_294_967_296
     private static let port = 8766
@@ -63,7 +69,7 @@ enum DriveClient {
         throw invalidResponse
     }
 
-    static func pair(host: String, fingerprint: String, pin: String) async throws {
+    static func pair(host: String, fingerprint: String, pin: String) async throws -> BackupGrant? {
         guard !isExtension else { throw failure(403, "pair") }
         let address = try localIP(host)
         let short = fingerprint.filter { !$0.isWhitespace && $0 != "-" }.lowercased()
@@ -94,15 +100,30 @@ enum DriveClient {
             }
             throw error
         }
+        // An older head unit can still serve Files. Never reuse its file grant for backups.
+        guard let token = result.backupToken, hex(token, 64), token != grant.token else { return nil }
+        return BackupGrant(host: address, certificate: digest, token: token, filesDomain: grant.domain)
     }
 
-    static func changeHost(_ host: String) async throws {
+    // Detect an older Helper having replaced or removed the Files pairing.
+    // Never expose the shared bearer to the private history or change its protection class.
+    static func confirmPairing(_ grant: BackupGrant) throws -> String {
+        let saved = try requiredGrant()
+        guard !isExtension, expectedDomain == nil,
+              saved.domain == grant.filesDomain, saved.certificate == grant.certificate else {
+            throw failure(401, "backup")
+        }
+        return saved.host
+    }
+
+    static func changeHost(_ host: String) async throws -> String {
         guard !isExtension else { throw failure(403, "list") }
         let old = try requiredGrant()
         let new = Grant(host: try localIP(host), certificate: old.certificate, token: old.token)
         let _: DrivePage = try decode(await request("list", grant: new, headers: ["Id": "root", "Offset": "0"]))
         try Task.checkCancellation()
         try Vault.save(new, replacing: old)
+        return new.certificate
     }
 
     static func unpair() async throws {
@@ -111,6 +132,31 @@ enum DriveClient {
         // Invalidate access from Files immediately, including when the car is offline.
         try Vault.remove(saved)
         let _: Empty = try decode(await request("unpair", grant: saved))
+    }
+
+    // The main app supplies its own private, backup-only credential. Neither
+    // these requests nor their credentials are available to the Files extension.
+    private static func backupVerifier(_ grant: BackupGrant, password: String) throws -> Verifier {
+        guard !isExtension, expectedDomain == nil, hex(grant.token, 64),
+              hex(grant.certificate, 64), password.unicodeScalars.count >= 8,
+              password.utf8.count <= 128 else { throw invalidResponse }
+        return Verifier(host: try localIP(grant.host), expected: grant.certificate)
+    }
+
+    static func backup(_ grant: BackupGrant, day: String, password: String, to target: URL) async throws -> String {
+        let verifier = try backupVerifier(grant, password: password)
+        let body = try JSONEncoder().encode(["day": day, "password": Data(password.utf8).base64EncodedString()])
+        let hash = try await perform("backup", verifier: verifier, token: grant.token,
+                                     body: body, destination: target)
+        return String(decoding: hash, as: UTF8.self)
+    }
+
+    static func returnForReview(_ grant: BackupGrant, file: URL, password: String, sha256: String) async throws {
+        let verifier = try backupVerifier(grant, password: password)
+        guard hex(sha256, 64) else { throw invalidResponse }
+        let response = try await perform("backup-return", verifier: verifier, token: grant.token,
+                                         headers: ["Password": Data(password.utf8).base64EncodedString(), "SHA256": sha256], file: file)
+        let _: Empty = try decode(response)
     }
 
     static func list(id: String, offset: Int) async throws -> DrivePage {
@@ -175,7 +221,12 @@ enum DriveClient {
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         if let token = token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         for (key, value) in headers {
-            guard header(value, version: key == "Version") else { throw invalidResponse }
+            if key == "Password" {
+                guard operation == "backup-return", let decoded = Data(base64Encoded: value),
+                      value == decoded.base64EncodedString(), decoded.count <= 128 else { throw invalidResponse }
+            } else {
+                guard header(value, version: key == "Version") else { throw invalidResponse }
+            }
             request.setValue(value, forHTTPHeaderField: "X-Natro-" + key)
         }
         if request.httpMethod == "POST" {
@@ -186,7 +237,9 @@ enum DriveClient {
             if file == nil { request.httpBody = body ?? Data() }
         }
         // A fresh, non-persistent session binds one TLS challenge to one operation.
-        let session = makeSession(verifier)
+        let backup = operation == "backup" || operation == "backup-return"
+        if backup { request.timeoutInterval = 180 }
+        let session = makeSession(verifier, backup: backup)
         defer { session.invalidateAndCancel() }
         do {
             if let destination = destination {
@@ -195,10 +248,17 @@ enum DriveClient {
                 try validate(response, verifier: verifier, url: url, operation: operation)
                 let size = try fileSize(temporary)
                 guard size <= maxBytes, size == response.expectedContentLength else { throw invalidResponse }
+                var digest = Data()
+                if operation == "backup" {
+                    guard let http = response as? HTTPURLResponse, size > 56,
+                          let hash = http.value(forHTTPHeaderField: "X-Natro-SHA256"),
+                          hex(hash, 64) else { throw invalidResponse }
+                    digest = Data(hash.utf8)
+                }
                 try Task.checkCancellation()
                 // Foundation's move fails on a collision. Never replace a previous download.
                 try FileManager.default.moveItem(at: temporary, to: destination)
-                return Data()
+                return digest
             }
             let data: Data
             let response: URLResponse
@@ -220,7 +280,7 @@ enum DriveClient {
         }
     }
 
-    private static func makeSession(_ verifier: Verifier) -> URLSession {
+    private static func makeSession(_ verifier: Verifier, backup: Bool = false) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.urlCredentialStorage = nil
@@ -228,8 +288,8 @@ enum DriveClient {
         config.httpShouldSetCookies = false
         config.connectionProxyDictionary = [:]
         config.waitsForConnectivity = false
-        config.timeoutIntervalForRequest = 30
-        config.timeoutIntervalForResource = 7200
+        config.timeoutIntervalForRequest = backup ? 180 : 30
+        config.timeoutIntervalForResource = backup ? 180 : 7200
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
         return URLSession(configuration: config, delegate: verifier, delegateQueue: nil)
     }
@@ -373,6 +433,16 @@ enum DriveClient {
 
     private static func failure(_ status: Int, _ operation: String) -> NSError {
         switch status {
+        case 424 where operation == "backup":
+            return error(.serverUnreachable, "Нет ответа модуля Навигатора. Копия не создана. Откройте Навигатор на магнитоле и повторите проверку.", status)
+        case 422 where operation == "backup":
+            return error(.cannotSynchronize, "Natro не смог прочитать файл настроек или связанный ресурс. Проверьте доступ к файлам на магнитоле.", status)
+        case 503 where operation == "backup":
+            return error(.serverUnreachable, "Natro не завершил проверку копии. Прежние архивы сохранены. Повторю при следующем подключении.", status)
+        case 404 where operation.hasPrefix("backup"):
+            return error(.cannotSynchronize, "Обновите Natro на магнитоле и подключите «Файлы» заново.", status)
+        case 409 where operation.hasPrefix("backup"):
+            return error(.cannotSynchronize, "Магнитола занята проверкой или копированием. Повторите позже.", status)
         case 401: return error(.notAuthenticated, operation == "pair" ? "PIN неверен или устарел." : "Подключите магнитолу в Natro заново.", status)
         case 403: return error(.cannotSynchronize, "Нет прав на это действие.", status)
         case 404: return error(.noSuchItem, "Файл или папка не найдены.", status)

@@ -53,12 +53,12 @@ import com.google.android.material.card.MaterialCardView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -675,26 +675,67 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         }
     }
 
-    private void importSettings(@NonNull Uri uri) {
-        StringBuilder json = new StringBuilder();
-        try (InputStream input = getContentResolver().openInputStream(uri)) {
-            if (input == null) throw new IOException("open");
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(input, StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) json.append(line).append('\n');
-            }
-            preferences.importFromJson(json.toString());
-        } catch (Preferences.InvalidSettingsFileException invalid) {
-            Log.w(TAG, "Invalid settings file", invalid);
-            Toast.makeText(this, R.string.import_invalid_file_toast, Toast.LENGTH_LONG).show();
-            return;
-        } catch (Exception error) {
-            Log.e(TAG, "Import failed", error);
-            Toast.makeText(this, R.string.import_failed_toast, Toast.LENGTH_LONG).show();
-            return;
-        }
+    private boolean importingSettings;
 
+    private void importSettings(@NonNull Uri uri) {
+        if (importingSettings) return;
+        importingSettings = true;
+        new Thread(() -> {
+            try {
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                try (InputStream input = getContentResolver().openInputStream(uri)) {
+                    if (input == null) throw new IOException("open");
+                    dezz.status.widget.backup.BackupFiles.copy(input, bytes, 16L * 1024 * 1024);
+                }
+                String json = StandardCharsets.UTF_8.newDecoder()
+                        .decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
+                LegacySettingsImport plan = preferences.previewLegacyImport(json);
+                runOnUiThread(() -> confirmLegacyImport(plan));
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    importingSettings = false;
+                    if (isDestroyed() || isFinishing()) return;
+                    Toast.makeText(this, "Не удалось проверить старый JSON. Настройки не изменены. "
+                            + "Для файла .natrobackup откройте полную копию.", Toast.LENGTH_LONG).show();
+                });
+            }
+        }, "natro-import-preview").start();
+    }
+
+    private void confirmLegacyImport(LegacySettingsImport plan) {
+        importingSettings = false;
+        if (isDestroyed() || isFinishing()) return;
+        AlertDialog.Builder prompt = new AlertDialog.Builder(this)
+                .setTitle("Импорт старого JSON")
+                .setMessage("Новых параметров — " + plan.added + ", изменятся — " + plan.changed
+                        + ", без изменений — " + plan.unchanged + ", защищённых пропущено — " + plan.excluded
+                        + ".\n\nНастройки, которых нет в файле, останутся на месте. "
+                        + "Секреты и привязки устройств не изменятся. "
+                        + "Старый JSON не содержит пользовательских файлов.");
+        if (plan.hasChanges()) {
+            prompt.setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton("Применить", (dialog, which) -> applyLegacyImport(plan));
+        } else {
+            prompt.setPositiveButton(android.R.string.ok, null);
+        }
+        prompt.show();
+    }
+
+    private void applyLegacyImport(LegacySettingsImport plan) {
+        importingSettings = true;
+        new Thread(() -> {
+            boolean applied = plan.apply();
+            runOnUiThread(() -> {
+                importingSettings = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (applied) refreshImportedSettings();
+                else Toast.makeText(this, "Импорт не завершён. Проверьте настройки и откройте файл заново.",
+                        Toast.LENGTH_LONG).show();
+            });
+        }, "natro-import-apply").start();
+    }
+
+    private void refreshImportedSettings() {
         WidgetService running = WidgetService.getInstance();
         if (running != null) {
             running.applyPreferences();

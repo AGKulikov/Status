@@ -279,6 +279,9 @@ public final class SettingsDestinationCatalog {
                 "Оверлей, уведомления, местоположение, статистика и спецвозможности",
                 "permissions", ACTION_PERMISSIONS,
                 "разрешения", "notification listener", "usage access", "accessibility"));
+        values.add(activity("full_backup", Group.BACKUP, "Полная личная копия",
+                "Ежедневные копии в Helper, ручной архив и восстановление", "export",
+                "dezz.status.widget.FullBackupActivity", "backup", "резервная копия", "пароли", "helper", "iphone", "восстановить", "архив"));
         values.add(action("app_export", Group.BACKUP, "Экспорт старого JSON (неполная копия)",
                 "Сохранить интерфейс, панели и сценарии в JSON; секреты останутся на устройстве",
                 "export", ACTION_EXPORT, "backup", "резервная копия", "json"));
@@ -301,9 +304,6 @@ public final class SettingsDestinationCatalog {
                 "Вернуть исходные значения после явного подтверждения",
                 "reset", ACTION_RESET, "удалить", "очистить", "по умолчанию"));
 
-        values.add(activity("full_backup", Group.BACKUP, "Полная личная копия",
-                "Пароль, проверка файла, восстановление и точка отката", "export",
-                "dezz.status.widget.FullBackupActivity", "backup", "резервная копия", "пароли", "восстановить", "архив"));
         values.add(activity("settings_appearance", Group.APP, "Оформление настроек",
                 "Светлая и тёмная темы, размер текста и образцы элементов", "layout",
                 "dezz.status.widget.SettingsAppearanceActivity", "шрифт", "тема", "mconfig", "крупный текст"));

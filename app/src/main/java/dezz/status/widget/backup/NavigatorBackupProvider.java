@@ -18,9 +18,18 @@ public final class NavigatorBackupProvider extends ContentProvider {
     private static final Object LOCK=new Object();
     private static Bundle pending,result;
     private static CountDownLatch reply;
+    private static volatile String dailyToken;
     @Override public boolean onCreate(){return true;}
     @Override public Bundle call(String method,String argument,Bundle extras) {
         Context context=getContext();
+        if (context != null && Binder.getCallingUid() == android.os.Process.myUid()) {
+            if ("helperReturn".equals(method)) return HelperBackupInbox.accept(context, extras);
+            if ("dailySnapshot".equals(method)) {
+                long caller = Binder.clearCallingIdentity();
+                try { return dailySnapshot(context); }
+                finally { Binder.restoreCallingIdentity(caller); }
+            }
+        }
         if(context==null||!NavigationBridgeCallerVerifier.isTrustedNavigator(context,Binder.getCallingUid()))throw new SecurityException("Navigator identity mismatch");
         synchronized(LOCK) {
             if("request".equals(method))return pending==null?new Bundle():new Bundle(pending);
@@ -33,8 +42,30 @@ public final class NavigatorBackupProvider extends ContentProvider {
         }
         return new Bundle();
     }
+    /** Only a same-UID caller may initiate this fixed read operation. No supplied
+     * method/token/values are forwarded to Navigator. The old protocol uses a
+     * journal for freeze; commit drops it without re-applying geometry. */
+    private static Bundle dailySnapshot(Context context) {
+        try (Closeable operation = BackupMaintenance.reserveOperation(context)) {
+            BackupMaintenance.checkSnapshotState(context);
+            String token = UUID.randomUUID().toString();
+            dailyToken = token;
+            try {
+                Bundle snapshot = request(context, "freeze", token, null);
+                request(context, "commit", token, null);
+                Bundle result = new Bundle();
+                result.putString("values", snapshot.getString("values"));
+                return result;
+            } finally { dailyToken = null; }
+        } catch (Exception unavailable) {
+            // No empty substitute. Navigator's journal recovers a lost IPC reply.
+            return new Bundle();
+        }
+    }
+
     private static String decision(Context context,String token) {
         if(token==null||!token.matches("[a-f0-9-]{36}"))return "rollback";
+        if(token.equals(dailyToken))return "pending";
         try {
             File control=BackupMaintenance.control(context),journal=new File(control,"restore/journal.json");
             if(journal.isFile()) {

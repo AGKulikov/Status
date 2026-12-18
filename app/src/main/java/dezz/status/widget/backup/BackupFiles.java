@@ -2,6 +2,9 @@
 package dezz.status.widget.backup;
 
 import java.io.*;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
@@ -25,6 +28,7 @@ public final class BackupFiles {
     }
 
     public static File child(File root, String path) throws IOException {
+        if (Files.isSymbolicLink(root.toPath())) throw new IOException("Symbolic root is not supported");
         File result = new File(root, safePath(path));
         String base = root.getCanonicalPath() + File.separator;
         if (!result.getCanonicalPath().startsWith(base)) throw new IOException("Path leaves archive root");
@@ -71,28 +75,47 @@ public final class BackupFiles {
     }
 
     public static void atomicWrite(File target, byte[] bytes) throws IOException {
-        directory(target.getParentFile());
-        File temporary = new File(target.getParentFile(), target.getName() + ".natro-writing");
-        if (Files.isSymbolicLink(temporary.toPath())) throw new IOException("Unsafe temporary file");
-        try (FileOutputStream output = new FileOutputStream(temporary)) {
-            output.write(bytes); output.getFD().sync();
-        }
-        move(temporary, target);
+        atomicReplace(new ByteArrayInputStream(bytes), target, null);
     }
 
     public static void atomicCopy(File source, File target) throws IOException {
-        atomicCopy(source, target, ".natro-writing");
+        atomicCopy(source, target, null);
     }
 
     public static void atomicCopy(File source, File target, String suffix) throws IOException {
         if (!source.isFile() || Files.isSymbolicLink(source.toPath())) throw new IOException("Missing snapshot file");
-        directory(target.getParentFile());
-        File temporary = new File(target.getParentFile(), target.getName() + suffix);
-        if (Files.isSymbolicLink(temporary.toPath())) throw new IOException("Unsafe temporary file");
-        try (InputStream input = new FileInputStream(source); FileOutputStream output = new FileOutputStream(temporary)) {
-            copy(input, output, MAX_FILE_BYTES); output.getFD().sync();
+        try (InputStream input = new FileInputStream(source)) {
+            atomicReplace(input, target, suffix);
         }
-        move(temporary, target);
+    }
+
+    // An arbitrary user file can be named "foo.natro-writing". Never use it as scratch space.
+    // Journalled replacements instead have a generation-specific name for deterministic recovery.
+    static File temporary(File target, String suffix) throws IOException {
+        String name = suffix == null ? ".natro-writing-" + UUID.randomUUID() : target.getName() + suffix;
+        if (name.getBytes(StandardCharsets.UTF_8).length > 255) name = suffix;
+        if (name == null || name.contains("/") || name.contains("\\") || name.isEmpty())
+            throw new IOException("Unsafe temporary name");
+        return new File(target.getParentFile(), name);
+    }
+
+    private static void atomicReplace(InputStream input, File target, String suffix) throws IOException {
+        directory(target.getParentFile());
+        File temporary = temporary(target, suffix);
+        boolean created = false;
+        try {
+            try (FileChannel channel = FileChannel.open(temporary.toPath(), StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE)) {
+                created = true;
+                copy(input, Channels.newOutputStream(channel), MAX_FILE_BYTES);
+                channel.force(true);
+            }
+            move(temporary, target);
+        } catch (IOException failure) {
+            if (created) try { Files.deleteIfExists(temporary.toPath()); }
+            catch (IOException cleanup) { failure.addSuppressed(cleanup); }
+            throw failure;
+        }
     }
 
     private static void move(File source, File target) throws IOException {
@@ -112,20 +135,21 @@ public final class BackupFiles {
 
     public static Map<String, File> inventory(File root) throws IOException {
         LinkedHashMap<String, File> result = new LinkedHashMap<>();
-        if (!root.exists()) return result;
+        if (Files.notExists(root.toPath(), LinkOption.NOFOLLOW_LINKS)) return result;
         walk(root, root, result, new long[]{0}); return result;
     }
 
     private static void walk(File root, File file, Map<String, File> out, long[] total) throws IOException {
         if (Files.isSymbolicLink(file.toPath())) throw new IOException("Symbolic links are not supported");
+        String relative = root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/');
+        if (!file.equals(root)) safePath(relative);
         if (file.isDirectory()) {
             File[] children = file.listFiles();
             if (children == null) throw new IOException("Unreadable directory");
             Arrays.sort(children, Comparator.comparing(File::getName));
             for (File child : children) walk(root, child, out, total);
         } else if (file.isFile()) {
-            String relative = root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/');
-            safePath(relative);
+            if (relative.isEmpty()) throw new IOException("Inventory requires a directory");
             if (file.length() > MAX_FILE_BYTES || (total[0] += file.length()) > MAX_TOTAL_BYTES
                     || out.size() >= MAX_FILES) throw new IOException("Snapshot size limit exceeded");
             out.put(relative, file);

@@ -26,6 +26,27 @@ exception does not authenticate a server. The code requires a pin before sending
 See [Apple's ATS guidance](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking)
 and [Keychain access groups](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps).
 
+### Daily settings backups in the backup branch
+
+After pairing, open **Резервные копии на iPhone** and choose a dedicated password.
+An older Files pairing needs one new PIN exchange. On iOS 16+, the main app keeps a
+separate backup grant and password in its private Keychain group after first unlock.
+The extension can still read only the original Files grant while unlocked. Neither
+grant is valid as the other. New head-unit certificates require a new password choice.
+
+A BLE peer-ready transition, launch, foreground, network availability, calendar change
+or optional iOS background refresh can start a check. A pinned POST to /v1/backup
+carries the local day and the password for encryption by Natro. No app wake or daily
+transfer is guaranteed when offline, force-quit, suspended or denied background time.
+The app retains ten private slots in Application Support, excluded from iCloud backup.
+It verifies the downloaded file against the peer's SHA-256 and keeps an atomic pending
+record around the rename. An interrupted operation is resolved by rereading the slot.
+
+An encrypted export never includes the password. Direct return via /v1/backup-return
+requires confirmation of the current recipient and iPhone owner authentication. The
+head unit still requires separate local review and approval. See [steps](INSTALL_RU.txt).
+The Apple SDK build, signing, background execution and full restore on KX11 remain open.
+
 Version 74 separates the lifetime of the local F201 database from the authenticated connection.
 On a verified routine CONTROL unsubscribe, Helper revokes all peer access immediately. After
 250 ms it may keep the same published service if the same manager is advertising and both local

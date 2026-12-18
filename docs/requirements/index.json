@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "26ba86740e4d5341b1696c3c7d749ec8718442c91a149695a59803a521ec93f0",
+  "ledger_sha256": "f9a0c9ef25fd72a59c600e17eca53883677872adcc338d8c64cfb590d165610d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1815,6 +1815,10 @@
     },
     "FILES-007": {
       "line": 9403,
+      "module": "modules/FILES.md"
+    },
+    "FILES-008": {
+      "line": 9415,
       "module": "modules/FILES.md"
     }
   },
@@ -6386,9 +6390,19 @@
     {
       "key": "S450",
       "start": 9396,
-      "end": 9407,
+      "end": 9408,
       "level": 2,
       "title": "18.12.2026 · Хранилище в «Файлах» и две группы локального обмена для 4.0.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S451",
+      "start": 9409,
+      "end": 9419,
+      "level": 2,
+      "title": "18.12.2026 — Автоматические резервные копии Natro в Helper",
       "parents": [
         "S000"
       ]

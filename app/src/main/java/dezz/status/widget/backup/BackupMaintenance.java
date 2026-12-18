@@ -21,6 +21,8 @@ public final class BackupMaintenance implements AutoCloseable {
     private final FileChannel channel;
     private final FileLock lock;
     private boolean closed;
+    private Closeable operation;
+    private static final java.util.concurrent.atomic.AtomicBoolean reserved = new java.util.concurrent.atomic.AtomicBoolean();
 
     private BackupMaintenance(Context context, RandomAccessFile lockFile, FileLock lock) {
         this.context=context.getApplicationContext();this.lockFile=lockFile;this.channel=lockFile.getChannel();this.lock=lock;
@@ -90,8 +92,68 @@ public final class BackupMaintenance implements AutoCloseable {
         }
     }
 
+    /**
+     * Serialize live capture, Navigator IPC and manual maintenance across processes.
+     * Do not use maintenance.lock here: an ordinary app launch treats that lock as a
+     * file replacement in progress and exits. Reserve in-process before opening the
+     * descriptor: closing a second descriptor can release a process' native lock.
+     */
+    static Closeable reserveOperation(Context context) throws IOException {
+        File root = control(context);
+        BackupFiles.directory(root);
+        if (!reserved.compareAndSet(false, true)) throw new IOException("Копирование уже выполняется");
+        RandomAccessFile file = null;
+        try {
+            file = new RandomAccessFile(new File(root, "operation.lock"), "rw");
+            FileLock lock = file.getChannel().tryLock();
+            if (lock == null) throw new IOException("Другая операция с копией ещё выполняется");
+            RandomAccessFile owner = file;
+            return new Closeable() {
+                private boolean released;
+                @Override public synchronized void close() throws IOException {
+                    if (released) return;
+                    released = true;
+                    try { lock.release(); }
+                    finally { try { owner.close(); } finally { reserved.set(false); } }
+                }
+            };
+        } catch (IOException | RuntimeException failure) {
+            try { if (file != null) file.close(); } finally { reserved.set(false); }
+            throw failure;
+        }
+    }
+
+    /**
+     * For a short, worker-thread settings snapshot only. Closing verifies that
+     * the writer fence covered the whole copy; propagate close errors and discard
+     * the snapshot. Never hold this across encryption, Binder or a network call.
+     */
+    public static AutoCloseable freezeForSnapshot(Context context) throws Exception {
+        if (Looper.myLooper() == Looper.getMainLooper() || isMaintenanceProcess())
+            throw new IOException("Live backup requires an application worker");
+        return SnapshotBarrier.start(context.getApplicationContext(), 1800);
+    }
+
+    static void checkSnapshotState(Context context) throws IOException {
+        File root = control(context);
+        if (new File(root, "restore/journal.json").exists() || new File(root, "settings-apply-v1.json").exists())
+            throw new IOException("Требуется завершить восстановление настроек");
+    }
+
     public static BackupMaintenance begin(Context context) throws Exception {
         if(!isMaintenanceProcess())throw new IOException("Backup requires the maintenance process");
+        Closeable operation = reserveOperation(context);
+        try {
+            BackupMaintenance session = beginExclusive(context);
+            session.operation = operation;
+            return session;
+        } catch (Exception | Error failure) {
+            operation.close();
+            throw failure;
+        }
+    }
+
+    private static BackupMaintenance beginExclusive(Context context) throws Exception {
         File root=control(context);BackupFiles.directory(root);
         RandomAccessFile file=new RandomAccessFile(new File(root,"maintenance.lock"),"rw");
         FileLock lock;
@@ -179,6 +241,9 @@ public final class BackupMaintenance implements AutoCloseable {
             if(transaction.hasUnfinishedRestore())transaction.recover();
             BackupFiles.delete(new File(control(context),"lease.json"));
         }catch(Exception failure){throw new IOException("Recovery must finish before application startup",failure);}
-        finally {try{lock.release();}finally{channel.close();lockFile.close();}}
+        finally {
+            try { try { lock.release(); } finally { channel.close(); lockFile.close(); } }
+            finally { if (operation != null) operation.close(); }
+        }
     }
 }

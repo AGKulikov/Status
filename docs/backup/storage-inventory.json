@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "4.0.0, schema 208021433. Compatible restore through 3.9.9. Storage access for Files and iPhone renewal remain independent installation-bound grants. Preserve previous HUD, DIM, media, Bluetooth and browser defaults.",
+  "scope": "4.0.0 workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -12,9 +12,9 @@
     },
     {
       "name": "natro_lan_trust_v1",
-      "contents": "CE hashes StringSet (empty), drive_v1 StringSet (empty or one SHA-256 digest), auto_start/remote_commands Boolean (false). No plaintext bearer. Only browser grants can authorize remote commands.",
+      "contents": "CE hashes StringSet, drive_v1 StringSet with one SHA-256 digest or empty, helper_backup_v1 String digest or absent, auto_start and remote_commands Boolean default false. Distinct Files and backup grants rotate together. Only browser grants can authorize remote commands.",
       "source": "app/src/main/java/dezz/status/widget/transfer/LanTrustStore.java",
-      "restore_policy": "Archive all imported keys in restored-device-records; keep current local store or remove imported active XML. Never activate foreign trust/ADB flags."
+      "restore_policy": "Daily export omits local trust and preserves the live files on restore and undo. Manual restore keeps current trust, archives imported records and never activates a foreign grant."
     },
     {
       "name": "{package}_preferences",
@@ -216,7 +216,7 @@
   ],
   "source_owners": {
     "app/src/main/java/dezz/status/widget/transfer/LanTrustStore.java": {
-      "sha256": "b01ad73581e78de699851791311800d869b962dd1f5816a8a206ac000c818d51",
+      "sha256": "416d9b5c6f9cff647f90f4fedae6c2f0ea154a8b57da6777011417a37de6c677",
       "access_kinds": [
         "preferences"
       ]
@@ -252,7 +252,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/FullBackupActivity.java": {
-      "sha256": "e98093d0c016826eaef84304700242c6f04c3ea30be59b9bdd33e6a7f15592e4",
+      "sha256": "99cffdf7e31c3d3021e3a1f5e098f18cabb11c8eb5e44320b6fadfcdf8c9e17c",
       "access_kinds": [
         "external_resource",
         "files"
@@ -295,7 +295,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/Preferences.java": {
-      "sha256": "b143e1539cddb94c4214a14e66fdb8d3aa292b772356fe9d82c737c2458cbe13",
+      "sha256": "d107b778dfcd10bc3b1f7e8e0611b90075c196326ecf8f3e361882e38a0f03b9",
       "access_kinds": [
         "keystore",
         "preferences"
@@ -321,7 +321,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/SettingsHubActivity.java": {
-      "sha256": "5e5b801e4c0ca6bab990766b1e4e7d466758bad539136a2bbdd3bc4ad025ff41",
+      "sha256": "a5f450ed09d6f4786c0a846b8f0484f3c0d9744468326a170e3dd8bdb95e5896",
       "access_kinds": [
         "external_resource",
         "files"
@@ -358,13 +358,13 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupArchive.java": {
-      "sha256": "0ea6976b01ead18d8ec02dba875ca05473dbbfdf0d075f1990609bafd70894d5",
+      "sha256": "c2cc5f8b59f4dac12d4f5b58f91656a936ff97c9837aab2008b8aadf41ab0583",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupDefaultsMigration.java": {
-      "sha256": "d70060958c03f70aace76e09412ac4a971d2d3cdc73437e86d273d74ea97e8b8",
+      "sha256": "0063f1890d9cd1043f5fb99cb94863056dfa1e9612838704b74d6f2cdc1e4075",
       "access_kinds": [
         "files"
       ]
@@ -382,7 +382,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupFiles.java": {
-      "sha256": "677399e87e7e689a7cbb39d3296ed597e8ee8a0f5187b8f53ee5c954dada9f3e",
+      "sha256": "39a4a01bc0a595208bcb5212a17e916159c8eebc804d00df549d3dad4ec12f63",
       "access_kinds": [
         "files"
       ]
@@ -394,7 +394,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupMaintenance.java": {
-      "sha256": "1415e696a515c4330c03eae0be54d94133592eaa7bca8269411c3ed361b31d5d",
+      "sha256": "320eb5b1fa23447e7e5bac2ae27210dbaeabd4b9fb45bc332d3c0007677cbe4d",
       "access_kinds": [
         "files",
         "preferences"
@@ -407,20 +407,20 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupStorage.java": {
-      "sha256": "1b9cedb2087705d6bfda76d9373af0e6761538766213fee317e4cbd6ee9666b0",
+      "sha256": "5ba284219915d705e2d6360c2c739ab617a1e32cc1f04972259f0786d6484e6a",
       "access_kinds": [
         "external_resource",
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupTransaction.java": {
-      "sha256": "81af57b54f1d6adfb8ee465eb9f8a00adbb1e537515e84ec8933858c057b8ae1",
+      "sha256": "2520fa920bbdfe7ab6827b9be427294d2cfa3ab29519d7914519590067c9433f",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/NavigatorBackupProvider.java": {
-      "sha256": "a84cac64c2079a5363028dc5305278699a751f49eeb2c97894abae346b2122d3",
+      "sha256": "a1fa58088ab81bd3cb945313a939cf4487b944b1de67f9c49dad0d65c6c4055a",
       "access_kinds": [
         "files"
       ]
@@ -873,6 +873,24 @@
       "access_kinds": [
         "files"
       ]
+    },
+    "app/src/main/java/dezz/status/widget/backup/HelperBackupExport.java": {
+      "sha256": "9a4491da0ef3714117925a8e4bb7fb7df1e912db2a7217438f236be7319e59fa",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    "app/src/main/java/dezz/status/widget/backup/HelperBackupInbox.java": {
+      "sha256": "fff758ed99500087004df8d2d82abcb8fbf535c6ad54f067bfa22a5b733e7b39",
+      "access_kinds": [
+        "files"
+      ]
+    },
+    "app/src/main/java/dezz/status/widget/transfer/HelperBackupRoute.java": {
+      "sha256": "7f645343e4f6859b883fd6da73578f9f507af1be129a7fc17cf539173e239e3d",
+      "access_kinds": [
+        "files"
+      ]
     }
   },
   "user_icon_resources": {
@@ -883,7 +901,7 @@
     "restore": "Read activated catalog and enqueue missing automatic images; no network during isolated verification",
     "status": "Recursive file/URI adapter implemented; Android archive round-trip tested, physical KX11 acceptance pending."
   },
-  "reviewed_continuation_parent": "a7c21968ab7ae39889c5ef4e47d09826c47d8754",
+  "reviewed_continuation_parent": "e6a38f500a7875eea5656d14e4e97646b325e576",
   "iphone_renewal": {
     "directory": "ce_no_backup/natro-renewal",
     "schema": 1,
@@ -896,5 +914,11 @@
   "iphone_files": {
     "identity": "natro.files.local.v1 in AndroidKeyStore, non-exportable TLS private key. iPhone stores the pinned grant in the Keychain of the app and file provider only.",
     "restore_policy": "Never activate imported LAN trust. PIN and sessions in memory only. Shared and removable files stay outside settings backups. No browser or ADB permissions derived from Files."
+  },
+  "helper_daily_backup": {
+    "identity": "Private iOS application Keychain after first unlock, device only. Separate backup token linked to Files domain and pinned certificate. No password in the shared Files grant.",
+    "data": "All CE/DE settings, profiles, managed file roots and external resource references. Installation secrets rewrapped where portable. Natro Navigator window via signed cooperation. Exclude diagnostics, incoming files, runtime graphics and installation-bound trust.",
+    "temporary": "Export in private cache/helper-daily. Returning an encrypted archive requires a same-UID, one-use review ticket for at most ten minutes. Restoration needs a separate local action.",
+    "retention": "One verified archive per local day on an available connection. Ten slots. Recover pending swap from disk before rotation. Do not delete previous data on a failed transfer."
   }
 }

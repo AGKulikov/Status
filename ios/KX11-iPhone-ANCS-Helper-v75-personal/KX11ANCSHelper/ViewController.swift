@@ -88,6 +88,9 @@ final class HelperSettingsViewController: UIViewController {
                     self?.recordJournalSnapshot(snapshot)
                     self?.render(snapshot)
                     self?.carRemoteClient.setTransportReady(snapshot.phase == .active && snapshot.peerReady)
+                    if #available(iOS 16.0, *) {
+                        DailyBackup.shared.connection(snapshot.phase == .active && snapshot.peerReady)
+                    }
                 }
             }
             runtime.onEnrollmentEvent = { [weak self] event in

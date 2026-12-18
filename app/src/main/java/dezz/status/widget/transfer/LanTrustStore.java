@@ -54,12 +54,24 @@ public final class LanTrustStore implements LanPairing.TrustStore {
             }catch(RuntimeException invalid){return "";}
         }
     }
-    boolean setDriveHash(String hash) {
+    String backupHash() {
         synchronized(LOCK) {
-            if(storageFailed||(!hash.isEmpty()&&!hash.matches("[a-f0-9]{64}")))return false;
+            if (driveHash().isEmpty()) return "";
+            try {
+                String hash = prefs.getString("helper_backup_v1", "");
+                return hash.matches("[a-f0-9]{64}") ? hash : "";
+            } catch (RuntimeException invalid) { return ""; }
+        }
+    }
+    boolean setDriveGrants(String hash, String backup) {
+        synchronized(LOCK) {
+            if(storageFailed||hash.isEmpty()!=backup.isEmpty()||
+                    (!hash.isEmpty()&&(!hash.matches("[a-f0-9]{64}")||!backup.matches("[a-f0-9]{64}")||hash.equals(backup))))return false;
             try {
                 SharedPreferences.Editor editor=prefs.edit().putStringSet("drive_v1",
                         hash.isEmpty()?Collections.emptySet():Collections.singleton(hash));
+                if (backup.isEmpty()) editor.remove("helper_backup_v1");
+                else editor.putString("helper_backup_v1", backup);
                 if(!hash.isEmpty())editor.putBoolean("auto_start",true);
                 else if(hashes().isEmpty())editor.putBoolean("auto_start",false);
                 if(editor.commit())return true;

@@ -24,7 +24,14 @@ public final class BackupDocuments {
             if(root.getInt("version")!=1)throw new IOException("Unknown backdrop schema");
             uniqueObjects(root.getJSONArray("items"),true);
         }
-        validateContainers(value,key,0);
+        // Only existing layout schemas declare these arrays to be collections of ID objects.
+        // In another module, a field called "routes" can legitimately be an array of strings.
+        String layout=key.startsWith("passengerLauncher.")?key.substring("passengerLauncher.".length()):key;
+        if(layout.endsWith("ShortcutsJson")||layout.endsWith("FavoriteRoutesJson")
+                ||layout.endsWith("FavoritesPanelsJson")||layout.startsWith("launcher")
+                ||layout.equals("hudPanelConfigJson")||layout.equals("dimMenuPanelConfigJson")
+                ||layout.equals("systemShadeConfigJson")||layout.equals("popupOverlaysJson"))
+            validateContainers(value,key,0);
     }
     private static void uniqueObjects(JSONArray items,boolean requireId)throws Exception {
         Set<String> ids=new HashSet<>();

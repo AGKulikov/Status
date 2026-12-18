@@ -540,6 +540,7 @@ public class Preferences {
     }
 
     private SharedPreferences prefs;
+    private final SharedPreferences durablePrefs;
     private volatile boolean startupMigrationsComplete;
     private final Context appContext;
 
@@ -1320,6 +1321,7 @@ public class Preferences {
         prefs = dezz.status.widget.backup.BackupPreferences.open(deviceContext,context.getPackageName() + "_preferences",
                 AppProcessPolicy.preferenceMode());
         if (runStartupMigrations) completeDeferredStartupMigrations();
+        durablePrefs = prefs;
         prefs = dezz.status.widget.settings.SettingsPreferences.wrap(context, prefs);
     }
 
@@ -1837,17 +1839,29 @@ public class Preferences {
      *
      * <p>Bundled presets intentionally describe a small status-row theme rather than a complete
      * backup.  Treating one as a normal import used to clear HOME panels, connector configuration,
-     * climate reservation and automation rules.  Full user presets and backups still use
-     * {@link #importFromJson(String)} and retain replace-all semantics.</p>
+     * climate reservation and automation rules. Full user presets retain replace-all semantics.
+     * The settings screen previews old exports separately in {@link #previewLegacyImport}.</p>
      */
     public void applyPatchFromJson(String json)
             throws JSONException, InvalidSettingsFileException {
         applyJson(json, false);
     }
 
-    private void applyJson(String json, boolean clearExisting)
-            throws JSONException, InvalidSettingsFileException {
+    /** Old exports contain only some stores. The settings screen must never replace missing keys. */
+    LegacySettingsImport previewLegacyImport(String json) throws Exception {
+        dezz.status.widget.backup.BackupJson.validate(json);
         JSONObject root = new JSONObject(json);
+        if (!(root.opt(KEY_FILE_VERSION) instanceof Integer))
+            throw new InvalidSettingsFileException("Invalid legacy settings version");
+        JSONObject fields = settingsFields(root);
+        int supplied = fields.length();
+        for (String key : SECRET_PREFERENCE_KEYS) fields.remove(key);
+        for (String key : DEVICE_LOCAL_PREFERENCE_KEYS) fields.remove(key);
+        fields.remove("launcherSystemStatusBarOriginalPolicy");
+        return new LegacySettingsImport(appContext, durablePrefs, fields, supplied - fields.length());
+    }
+
+    private static JSONObject settingsFields(JSONObject root) throws InvalidSettingsFileException {
         if (!EXPORT_FILE_TYPE.equals(root.optString(KEY_FILE_TYPE, null))) {
             throw new InvalidSettingsFileException("Not a Natro settings file");
         }
@@ -1859,6 +1873,12 @@ public class Preferences {
         if (preferencesNode == null) {
             throw new InvalidSettingsFileException("Missing preferences section");
         }
+        return preferencesNode;
+    }
+
+    private void applyJson(String json, boolean clearExisting)
+            throws JSONException, InvalidSettingsFileException {
+        JSONObject preferencesNode = settingsFields(new JSONObject(json));
         SharedPreferences.Editor editor = prefs.edit();
         if (clearExisting) {
             for (String existing : prefs.getAll().keySet()) {

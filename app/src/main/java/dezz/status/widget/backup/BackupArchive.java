@@ -13,12 +13,20 @@ import org.json.*;
 /** Portable authenticated archive. Authentication completes before any file is decoded/activated. */
 public final class BackupArchive {
     public static final int FORMAT = 1;
+    // Readers predating scoped replacement must never mistake an omitted directory for a deletion.
+    public static final String SETTINGS_SCOPE = "helper-settings-v1";
+    private static final int SETTINGS_FORMAT = 2;
+    private static int format(JSONObject metadata) throws IOException {
+        if (!metadata.has("scope")) return FORMAT;
+        if (SETTINGS_SCOPE.equals(metadata.optString("scope"))) return SETTINGS_FORMAT;
+        throw new IOException("Неизвестный состав резервной копии");
+    }
     private static final int MANIFEST_LIMIT = 16 * 1024 * 1024;
     private BackupArchive() {}
 
     public static JSONObject manifest(File snapshot, JSONObject metadata) throws Exception {
         JSONObject result = new JSONObject(metadata.toString());
-        result.put("format", FORMAT);
+        result.put("format", format(metadata));
         JSONArray entries = new JSONArray(); long total = 0;
         for (Map.Entry<String, File> entry : BackupFiles.inventory(snapshot).entrySet()) {
             File file = entry.getValue(); total += file.length();
@@ -82,7 +90,7 @@ public final class BackupArchive {
                 String manifestText = new String(raw, StandardCharsets.UTF_8);
                 BackupJson.validate(manifestText);
                 manifest = new JSONObject(manifestText);
-                if (manifest.getInt("format") != FORMAT) throw new IOException("Future archive format is not supported");
+                if (manifest.getInt("format") != format(manifest)) throw new IOException("Future archive format is not supported");
                 JSONArray files = manifest.getJSONArray("files");
                 if (files.length() > BackupFiles.MAX_FILES || files.length() + 1 != zipNames.size())
                     throw new IOException("Manifest/ZIP inventory mismatch");

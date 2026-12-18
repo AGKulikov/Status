@@ -7,14 +7,16 @@ import org.json.JSONObject;
 /** Compatibility across the verified, contiguous backup schemas. */
 final class BackupDefaultsMigration {
     private static final int FIRST_COMPATIBLE_VERSION = 208021335;
-    private static final int LAST_COMPATIBLE_VERSION = 208021433;
+    // A build number is not a schema. Bump this only for incompatible defaults changes.
+    static final int FORMAT = 1;
 
     private BackupDefaultsMigration(){}
     static void validate(JSONObject metadata,int target)throws Exception{
         int source=metadata.getInt("sourceVersionCode"),schema=metadata.getInt("defaultsSchema");
-        if (source != schema || source > target
-                || (source != target && (source < FIRST_COMPATIBLE_VERSION
-                        || target > LAST_COMPATIBLE_VERSION)))
+        if (!(metadata.get("sourceVersionCode") instanceof Integer)
+                || !(metadata.get("defaultsSchema") instanceof Integer)
+                || (metadata.has("defaultsFormat") && !Integer.valueOf(FORMAT).equals(metadata.get("defaultsFormat")))
+                || source != schema || source > target || source < FIRST_COMPATIBLE_VERSION)
             throw new IOException("Для этой версии копии ещё нет миграции; рабочие данные не изменены");
         BackupPreferencesXml.decode(metadata.getJSONArray("declaredMainDefaults"));
     }

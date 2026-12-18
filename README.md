@@ -1,5 +1,9 @@
 # Natro
 
+## Ежедневные копии на iPhone · ветка разработки
+
+В [work/natro-backup-helper](https://github.com/AGKulikov/Status/tree/work/natro-backup-helper) к проводнику Helper 75 добавлены ежедневные зашифрованные копии. После однократной настройки пароля в Helper сохраняются последние десять успешных копий. Восстановление нужно подтвердить на магнитоле. [Что сохраняется, как проверить и восстановить](docs/tasks/2026-12-18-backup-helper.md). В уже собранном IPA проводника этих изменений нет.
+
 ## Natro 4.0.0 и Helper 75 · в разработке
 
 В [общую ветку 4.0.0](https://github.com/AGKulikov/Status/tree/release/natro-4.0.0) входят автопродление iPhone, исправления приборки, HUD, ANCS, Музыки и [два изменения файлового обмена](docs/tasks/2026-12-18-files-400.md). В Safari у двух списков отдельные заголовки со счётчиками. Для доступа к памяти и USB из «Файлы» → «Обзор» → Natro нужен отдельный [Helper 75](ios/KX11-iPhone-ANCS-Helper-v75-personal). [Подключение и отзыв](docs/ADB_AND_IPHONE_TRANSFER_RU.md). [IPA для переподписи](https://github.com/AGKulikov/Status/actions/runs/50327411489) собран отдельно от обновления Android. При установке сохраните оба расширения. Установка на iPhone и работа USB на машине ещё не подтверждены.

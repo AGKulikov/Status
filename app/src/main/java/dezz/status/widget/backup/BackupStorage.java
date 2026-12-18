@@ -16,6 +16,7 @@ import org.json.*;
 /** Enumerates whole namespaces, not an export key allowlist. No running renderer/controller is constructed. */
 public final class BackupStorage {
     private static final String PORTABLE="portable-secrets.json";
+    private static final String APNS="ce_no_backup/live_activity_apns_p8_v1.bin";
     private final Context context;
     private final Map<String,File> roots=new LinkedHashMap<>();
     private final Map<String,Set<String>> excluded=new LinkedHashMap<>();
@@ -49,14 +50,56 @@ public final class BackupStorage {
 
     public JSONObject capture(File snapshot)throws Exception {
         transaction().snapshot(snapshot);
+        return describe(snapshot,false);
+    }
+
+    static boolean isDaily(JSONObject metadata) {
+        return BackupArchive.SETTINGS_SCOPE.equals(metadata.optString("scope"));
+    }
+
+    // The inverse of an export list. All future keys, files and preference namespaces
+    // participate by default. A restored settings archive must preserve skipped data too.
+    private Map<String,Set<String>> dailyExclusions() {
+        Map<String,Set<String>> policy=new LinkedHashMap<>();
+        for(String root:roots.keySet()) {
+            if(root.endsWith("_files"))policy.put(root,new HashSet<>(Arrays.asList(
+                    "diagnostics","Natro-Incoming","navigation_graphics","restored-history",
+                    "hud-runtime-status-v1.txt","hud-runtime-status-v1.txt.bak","hud-runtime-status-v1.txt.new",
+                    "launcher_media_broadcast_artwork.png","launcher_media_broadcast_artwork.png.tmp")));
+            if(root.startsWith("external_"))policy.put(root,Collections.singleton(Environment.DIRECTORY_DOWNLOADS+"/Natro-Incoming"));
+            if(root.endsWith("_prefs"))policy.put(root,new HashSet<>(Arrays.asList(
+                    "natro_lan_trust_v1.xml","natro_lan_trust_v1.xml.bak")));
+        }
+        return policy;
+    }
+
+    public BackupTransaction restoreTransaction(JSONObject metadata)throws Exception {
+        transaction().verifyVolumes(metadata);
+        return transaction().forRestore(metadata.getJSONArray("namespaces"),
+                isDaily(metadata)?dailyExclusions():Collections.emptyMap());
+    }
+
+    JSONObject captureDaily(File snapshot,String day)throws Exception {
+        JSONObject navigator=new NavigatorBackup(context).dailySnapshot();
+        transaction().forSnapshot(dailyExclusions()).liveSnapshot(snapshot,
+                () -> BackupMaintenance.freezeForSnapshot(context));
+        return describe(snapshot,true).put("navigator",navigator).put("helperDay",day);
+    }
+
+    private JSONObject describe(File snapshot,boolean daily)throws Exception {
         JSONObject metadata=new JSONObject().put("package",context.getPackageName()).put("sourceVersion",BuildConfig.VERSION_NAME)
                 .put("sourceVersionCode",BuildConfig.VERSION_CODE).put("installation",installation())
                 .put("createdAt",System.currentTimeMillis()).put("defaultsSchema",BuildConfig.VERSION_CODE)
-                .put("consistency","processes-flushed-and-stopped");
+                .put("defaultsFormat",BackupDefaultsMigration.FORMAT)
+                .put("consistency",daily?"live-flushed-and-verified":"processes-flushed-and-stopped");
+        if(daily)metadata.put("scope",BackupArchive.SETTINGS_SCOPE);
         metadata.put("externalSystemFiles",BackupExternalState.capture(snapshot));
         JSONArray namespaces=new JSONArray();for(String root:roots.keySet())namespaces.put(root);
-        metadata.put("namespaces",namespaces);
+        metadata.put("namespaces",namespaces).put("removableRoots",transaction().removableRoots());
         metadata.put("declaredMainDefaults",BackupPreferencesXml.encode(dezz.status.widget.PortableBackupDefaults.capture(context)));
+        // Android SharedPreferences gives the last completed .bak generation priority.
+        // Work only on the isolated snapshot, never touch a live writer's recovery file.
+        resolvePreferenceBackups(snapshot);
         JSONObject secrets=new JSONObject();JSONArray records=new JSONArray();JSONObject semantics=new JSONObject();
         for(Map.Entry<String,File> file:BackupFiles.inventory(snapshot).entrySet()) {
             String path=file.getKey();
@@ -74,7 +117,7 @@ public final class BackupStorage {
                     }
                 }
             }
-            if(path.endsWith("/live_activity_apns_p8_v1.bin")) {
+            if(path.equals(APNS)) {
                 byte[] key=PortableBackupSecrets.unwrapApns(BackupFiles.read(file.getValue(),32768));
                 try {secrets.put("apns",new JSONObject().put("path",path).put("value",Base64.getEncoder().encodeToString(key)));}
                 finally {Arrays.fill(key,(byte)0);}
@@ -82,21 +125,13 @@ public final class BackupStorage {
         }
         secrets.put("preferences",records);
         BackupFiles.atomicWrite(new File(snapshot,PORTABLE),secrets.toString().getBytes(StandardCharsets.UTF_8));
-        metadata.put("resources",captureUriResources(snapshot));
+        metadata.put("resourcesFormat",2).put("resources",captureUriResources(snapshot));
         metadata.put("documentSemantics",semantics);
         return metadata;
     }
 
     private JSONArray captureUriResources(File snapshot)throws Exception {
-        LinkedHashSet<String> uris=new LinkedHashSet<>();
-        for(Map.Entry<String,File> entry:BackupFiles.inventory(snapshot).entrySet())if(isPreferences(entry.getKey())) {
-            for(Map.Entry<String,Object> value:BackupPreferencesXml.read(entry.getValue()).entrySet())if(value.getValue() instanceof String) {
-                String text=(String)value.getValue();
-                if(value.getKey().toLowerCase(Locale.ROOT).endsWith("uri"))collectUri(value.getKey(),text,uris);
-                if(text.trim().startsWith("{"))collectJsonUris(new JSONObject(text),uris);
-                else if(text.trim().startsWith("["))collectJsonUris(new JSONArray(text),uris);
-            }
-        }
+        Set<String> uris=resourceReferences(snapshot,Collections.emptyMap());
         JSONArray resources=new JSONArray();int index=0;
         for(String uri:uris) {
             File target=BackupFiles.child(snapshot,"resources/uri-"+(index++)+".bin");BackupFiles.directory(target.getParentFile());
@@ -108,62 +143,170 @@ public final class BackupStorage {
         }
         return resources;
     }
-    private static void collectJsonUris(Object node,Set<String> values)throws Exception {
-        if(node instanceof JSONObject) {
-            JSONObject object=(JSONObject)node;Iterator<String> keys=object.keys();
-            while(keys.hasNext()) {String key=keys.next();Object child=object.get(key);
-                if(child instanceof String)collectUri(key,(String)child,values);else collectJsonUris(child,values);}
-        } else if(node instanceof JSONArray)for(int index=0;index<((JSONArray)node).length();index++)collectJsonUris(((JSONArray)node).get(index),values);
+    private static void resolvePreferenceBackups(File snapshot)throws Exception {
+        for(Map.Entry<String,File> entry:BackupFiles.inventory(snapshot).entrySet()) {
+            String path=entry.getKey();
+            if(!isPreferences(path)||!path.endsWith(".xml.bak"))continue;
+            File retained=entry.getValue();
+            BackupPreferencesXml.read(retained);
+            File main=BackupFiles.child(snapshot,path.substring(0,path.length()-4));
+            BackupFiles.atomicCopy(retained,main);
+            BackupFiles.delete(retained);
+        }
     }
-    private static void collectUri(String key,String value,Set<String> result) {
-        if(key.toLowerCase(Locale.ROOT).endsWith("uri")&&(value.startsWith("content://")||value.startsWith("file://")))result.add(value);
+
+    private static boolean managedJson(String path) {
+        // A transferred JSON attachment is opaque user data, never a settings document.
+        return (path.startsWith("ce_files/")||path.startsWith("de_files/"))
+                &&path.toLowerCase(Locale.ROOT).endsWith(".json")
+                &&!path.contains("/Natro-Incoming/")&&!path.contains("/diagnostics/")
+                &&!path.contains("/restored-history/")&&!path.contains("/restored-device-records/");
+    }
+
+    private static String uriValue(String key,String text,Set<String> found,Map<String,String> replacements,
+                                   int nesting)throws IOException {
+        String lower=key.toLowerCase(Locale.ROOT);
+        if((lower.endsWith("uri")||lower.endsWith("uris"))&&(text.startsWith("content://")||text.startsWith("file://"))) {
+            found.add(text);
+            return replacements.getOrDefault(text,text);
+        }
+        String trimmed=text.trim();
+        if(!((trimmed.startsWith("{")&&trimmed.endsWith("}"))||(trimmed.startsWith("[")&&trimmed.endsWith("]"))))
+            return text;
+        // Presets contain serialized maps of preferences, some of which are themselves JSON.
+        // Ordinary captions may start with brackets and are not declared JSON documents.
+        if(!documentKey(key,text)) {
+            try { BackupJson.validate(text); } catch(IOException plainText) { return text; }
+        }
+        if(nesting>=8)throw new IOException("Слишком много вложенных документов настройки");
+        return BackupJson.mapStrings(text,(field,value)->uriValue(field,value,found,replacements,nesting+1));
+    }
+
+    private static Set<String> resourceReferences(File snapshot,Map<String,String> replacements)throws Exception {
+        Set<String> found=new LinkedHashSet<>();
+        for(Map.Entry<String,File> file:BackupFiles.inventory(snapshot).entrySet()) {
+            if(isPreferences(file.getKey())) {
+                Map<String,Object> values=BackupPreferencesXml.read(file.getValue());
+                boolean changed=false;
+                for(Map.Entry<String,Object> entry:values.entrySet()) {
+                    Object before=entry.getValue(),after=before;
+                    if(before instanceof String)after=uriValue(entry.getKey(),(String)before,found,replacements,0);
+                    else if(before instanceof Set) {
+                        Set<String> updated=new LinkedHashSet<>();
+                        for(Object item:(Set<?>)before)
+                            if(!updated.add(uriValue(entry.getKey(),(String)item,found,replacements,0)))
+                                throw new IOException("Совпали ссылки на разные ресурсы");
+                        after=updated;
+                    }
+                    if(!before.equals(after)){entry.setValue(after);changed=true;}
+                }
+                if(changed)BackupPreferencesXml.write(file.getValue(),values);
+            } else if(managedJson(file.getKey())) {
+                String text=new String(BackupFiles.read(file.getValue(),16*1024*1024),StandardCharsets.UTF_8);
+                String updated=BackupJson.mapStrings(text,(key,value)->uriValue(key,value,found,replacements,0));
+                if(!text.equals(updated))BackupFiles.atomicWrite(file.getValue(),updated.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return found;
     }
 
     public void validate(File snapshot,JSONObject metadata)throws Exception {
+        checkedMigrations(snapshot,metadata);
+    }
+
+    /** Dry-run validation returns only the documents whose historical defaults need materializing. */
+    private Map<File,Map<String,Object>> checkedMigrations(File snapshot,JSONObject metadata)throws Exception {
+        Map<File,Map<String,Object>> migrated=new LinkedHashMap<>();
         if(!context.getPackageName().equals(metadata.getString("package")))throw new IOException("Копия другого приложения");
         BackupDefaultsMigration.validate(metadata,BuildConfig.VERSION_CODE);
+        transaction().verifyVolumes(metadata);
+        if (isDaily(metadata)) HelperBackupExport.validateDay(metadata.getString("helperDay"));
         if(metadata.has("externalSystemFiles"))BackupExternalState.validate(snapshot,metadata.getJSONArray("externalSystemFiles"));
         else if(metadata.getInt("sourceVersionCode")>=208021337)throw new IOException("В копии отсутствует отчёт о системных оригиналах");
         JSONObject navigator=metadata.getJSONObject("navigator");
         if(navigator.getBoolean("installed"))BackupPreferencesXml.decode(navigator.getJSONArray("values"));
         Set<String> names=new HashSet<>();JSONArray namespaces=metadata.getJSONArray("namespaces");
-        for(int index=0;index<namespaces.length();index++)if(!names.add(namespaces.getString(index)))throw new IOException("Duplicate namespace");
-        for(String name:names)if(!roots.containsKey(name))throw new IOException("Недоступно хранилище копии: "+name);
-        for(Map.Entry<String,File> file:BackupFiles.inventory(snapshot).entrySet()) {
+        for(int index=0;index<namespaces.length();index++) {
+            Object item=namespaces.get(index);
+            if(!(item instanceof String)||!names.add((String)item))throw new IOException("Invalid or duplicate namespace");
+        }
+        for(String name:roots.keySet())
+            if(!name.startsWith("external_")&&!names.contains(name))throw new IOException("В копии нет хранилища: "+name);
+        for(String name:names)
+            if(!roots.containsKey(name)&&!name.matches("external_[0-9]+"))throw new IOException("Неизвестное хранилище: "+name);
+        boolean upgrade=metadata.getInt("sourceVersionCode")!=BuildConfig.VERSION_CODE;
+        Map<String,File> files=BackupFiles.inventory(snapshot);
+        Set<String> credentials=new HashSet<>(),resourcePaths=new HashSet<>();
+        for(Map.Entry<String,File> file:files.entrySet()) {
             String path=file.getKey();
-            if(path.equals(PORTABLE)||path.startsWith("resources/"))continue;
+            if(path.equals(PORTABLE))continue;
+            if(path.startsWith("resources/")){resourcePaths.add(path);continue;}
             int slash=path.indexOf('/');
             if(slash<1||!names.contains(path.substring(0,slash)))throw new IOException("Unknown stored namespace");
+            if(!roots.containsKey(path.substring(0,slash)))throw new IOException("Подключите хранилище копии: "+path.substring(0,slash));
             if(isPreferences(path)) {
                 Map<String,Object> values=BackupPreferencesXml.read(file.getValue());
-                if(!BackupPreferencesXml.encode(values).toString().equals(metadata.getJSONArray("preferences:"+path).toString()))
+                if(!values.equals(BackupPreferencesXml.decode(metadata.getJSONArray("preferences:"+path))))
                     throw new IOException("Typed preference read-back differs");
                 for(Map.Entry<String,Object> value:values.entrySet())if(value.getValue() instanceof String) {
-                    BackupDocuments.validate(value.getKey(),(String)value.getValue());
-                    if(documentKey(value.getKey(),(String)value.getValue())) {
-                        JSONObject actual=BackupDocumentDecoders.inspect(value.getKey(),(String)value.getValue());
-                        JSONObject expected=metadata.getJSONObject("documentSemantics").getJSONObject(path+":"+value.getKey());
-                        if(!actual.toString().equals(expected.toString()))throw new IOException("Изменился результат декодера: "+value.getKey());
+                    String key=value.getKey(),raw=(String)value.getValue();
+                    if(raw.startsWith("v1:"))credentials.add(path+":"+key);
+                    BackupDocuments.validate(key,raw);
+                    if(documentKey(key,raw)) {
+                        JSONObject expected=metadata.getJSONObject("documentSemantics").getJSONObject(path+":"+key);
+                        String checked=BackupDocumentDecoders.checkedDocument(key,raw,expected,upgrade);
+                        if(!raw.equals(checked)) {
+                            value.setValue(checked);
+                            migrated.put(file.getValue(),values);
+                        }
                     }
                 }
-            } else if(path.endsWith(".json")) {
-                String json=new String(BackupFiles.read(file.getValue(),16*1024*1024),StandardCharsets.UTF_8);
-                BackupJson.validate(json);
+            } else if(managedJson(path)) {
+                BackupJson.validate(new String(BackupFiles.read(file.getValue(),16*1024*1024),StandardCharsets.UTF_8));
             }
         }
-        File portable=new File(snapshot,PORTABLE);BackupJson.validate(new String(BackupFiles.read(portable,16*1024*1024),StandardCharsets.UTF_8));
+        Iterator<String> properties=metadata.keys();
+        while(properties.hasNext()) {
+            String property=properties.next();
+            if(property.startsWith("preferences:")&&!files.containsKey(property.substring("preferences:".length())))
+                throw new IOException("В копии отсутствует файл настроек");
+        }
+        String rawSecrets=new String(BackupFiles.read(new File(snapshot,PORTABLE),16*1024*1024),StandardCharsets.UTF_8);
+        BackupJson.validate(rawSecrets);
+        JSONObject secrets=new JSONObject(rawSecrets);
+        JSONArray entries=secrets.getJSONArray("preferences");
+        for(int i=0;i<entries.length();i++) {
+            JSONObject entry=entries.getJSONObject(i);
+            String path=entry.getString("path");
+            if(!isPreferences(path)||!credentials.remove(path+":"+entry.getString("key"))
+                    ||!(entry.get("value") instanceof String)||entry.getString("value").isEmpty())
+                throw new IOException("Лишний или повреждённый секрет настройки");
+        }
+        if(!credentials.isEmpty())throw new IOException("Отсутствует переносимый секрет настройки");
+        if(files.containsKey(APNS)!=secrets.has("apns")
+                ||(secrets.has("apns")&&!APNS.equals(secrets.getJSONObject("apns").getString("path"))))
+            throw new IOException("Неполная копия ключа APNs");
         JSONArray resources=metadata.getJSONArray("resources");
+        Set<String> references=new HashSet<>();
         for(int index=0;index<resources.length();index++) {
             JSONObject resource=resources.getJSONObject(index);
-            if(!BackupFiles.sha256(BackupFiles.child(snapshot,resource.getString("path"))).equals(resource.getString("sha256")))
+            String path=resource.getString("path");
+            if(!resourcePaths.remove(path)||!references.add(resource.getString("uri"))
+                    ||!BackupFiles.sha256(files.get(path)).equals(resource.getString("sha256")))
                 throw new IOException("Пользовательский ресурс отсутствует или повреждён");
         }
+        if(!resourcePaths.isEmpty())throw new IOException("Лишний ресурс в копии");
+        if(metadata.has("resourcesFormat")&&(!Integer.valueOf(2).equals(metadata.get("resourcesFormat"))
+                ||!references.equals(resourceReferences(snapshot,Collections.emptyMap()))))
+            throw new IOException("Ресурсы копии не совпадают со ссылками в настройках");
+        return migrated;
     }
 
     /** Transforms only isolated files. Current prefs, credentials and UI remain untouched until apply. */
     public void prepareRestore(File snapshot,JSONObject metadata)throws Exception {
-        validate(snapshot,metadata);
-        BackupDefaultsMigration.materialize(snapshot,context.getPackageName(),metadata,BuildConfig.VERSION_CODE);
+        Map<File,Map<String,Object>> migrated=checkedMigrations(snapshot,metadata);
+        for(Map.Entry<File,Map<String,Object>> change:migrated.entrySet())
+            BackupPreferencesXml.write(change.getKey(),change.getValue());
         JSONObject secrets=new JSONObject(new String(BackupFiles.read(new File(snapshot,PORTABLE),16*1024*1024),StandardCharsets.UTF_8));
         JSONArray entries=secrets.getJSONArray("preferences");
         for(int index=0;index<entries.length();index++) {
@@ -171,31 +314,37 @@ public final class BackupStorage {
             if(!isPreferences(entry.getString("path")))throw new IOException("Secret targets an invalid source");
             Map<String,Object> values=BackupPreferencesXml.read(file);
             if(!values.containsKey(entry.getString("key")))throw new IOException("Secret has no matching setting");
-            values.put(entry.getString("key"),PortableBackupSecrets.wrapPreference(context,entry.getString("value")));
+            String plain=entry.getString("value"),wrapped=PortableBackupSecrets.wrapPreference(context,plain);
+            if(!plain.equals(PortableBackupSecrets.unwrapPreference(context,wrapped)))throw new IOException("Ошибка проверки секрета");
+            values.put(entry.getString("key"),wrapped);
             BackupPreferencesXml.write(file,values);
         }
         if(secrets.has("apns")) {
             JSONObject apns=secrets.getJSONObject("apns");byte[] plain=Base64.getDecoder().decode(apns.getString("value"));
-            try {BackupFiles.atomicWrite(BackupFiles.child(snapshot,apns.getString("path")),PortableBackupSecrets.wrapApns(plain));}
-            finally {Arrays.fill(plain,(byte)0);}
+            byte[] verify=null;
+            try {
+                byte[] wrapped=PortableBackupSecrets.wrapApns(plain);
+                verify=PortableBackupSecrets.unwrapApns(wrapped);
+                if(!MessageDigest.isEqual(plain,verify))throw new IOException("Ошибка проверки ключа APNs");
+                BackupFiles.atomicWrite(BackupFiles.child(snapshot,APNS),wrapped);
+            } finally {
+                Arrays.fill(plain,(byte)0);
+                if(verify!=null)Arrays.fill(verify,(byte)0);
+            }
         }
-        if(!installation().equals(metadata.getString("installation")))preserveLocalOwnership(snapshot,metadata);
+        resolvePreferenceBackups(snapshot);
+        BackupDefaultsMigration.materialize(snapshot,context.getPackageName(),metadata,BuildConfig.VERSION_CODE);
         JSONArray resources=metadata.getJSONArray("resources");Map<String,String> replacements=new LinkedHashMap<>();
+        Set<String> assigned=new HashSet<>();
         for(int index=0;index<resources.length();index++) {
             JSONObject resource=resources.getJSONObject(index);String name=resource.getString("sha256")+".bin";
+            if(!assigned.add(name))name=resource.getString("sha256")+"-"+index+".bin";
             File file=BackupFiles.child(snapshot,"ce_files/backup-resources/"+name);
             BackupFiles.atomicCopy(BackupFiles.child(snapshot,resource.getString("path")),file);
             replacements.put(resource.getString("uri"),Uri.fromFile(new File(context.getApplicationContext().getFilesDir(),"backup-resources/"+name)).toString());
         }
-        for(Map.Entry<String,File> file:BackupFiles.inventory(snapshot).entrySet())if(isPreferences(file.getKey())) {
-            Map<String,Object> values=BackupPreferencesXml.read(file.getValue());boolean changed=false;
-            for(Map.Entry<String,Object> entry:values.entrySet())if(entry.getValue() instanceof String) {
-                String text=(String)entry.getValue();
-                text=replaceUris(entry.getKey(),text,replacements);
-                if(!text.equals(entry.getValue())){entry.setValue(text);changed=true;}
-            }
-            if(changed)BackupPreferencesXml.write(file.getValue(),values);
-        }
+        if(!replacements.isEmpty())resourceReferences(snapshot,replacements);
+        preserveLocalOwnership(snapshot,metadata);
         BackupFiles.delete(new File(snapshot,PORTABLE));BackupFiles.removeTree(new File(snapshot,"resources"));
         Set<String> runtimeStores=new HashSet<>(Arrays.asList("launcher_navigation.xml","launcher_media_broadcast_v1.xml",
                 "vehicle_external_state.xml","startup_work_state.xml","phone_package_replace_recovery.xml","hud_fallback_startup_lane.xml",
@@ -203,7 +352,7 @@ public final class BackupStorage {
         for(Map.Entry<String,File> entry:BackupFiles.inventory(snapshot).entrySet())if(isPreferences(entry.getKey())) {
             String name=entry.getValue().getName();String canonical=name.endsWith(".bak")?name.substring(0,name.length()-4):name;
             if(runtimeStores.contains(canonical)) {
-                BackupFiles.atomicCopy(entry.getValue(),BackupFiles.child(snapshot,"ce_files/restored-history/"+entry.getKey()));
+                if(!isDaily(metadata))BackupFiles.atomicCopy(entry.getValue(),BackupFiles.child(snapshot,"ce_files/restored-history/"+entry.getKey()));
                 BackupFiles.delete(entry.getValue());
             }
         }
@@ -215,7 +364,7 @@ public final class BackupStorage {
             BackupFiles.delete(new File(resume.getPath()+".bak"));
             File panel=BackupFiles.child(snapshot,namespace+"/instrument_panel.xml");
             if(panel.isFile()){Map<String,Object> state=BackupPreferencesXml.read(panel);
-                state.keySet().removeIf(key->key.toLowerCase(Locale.ROOT).contains("launchtoken"));
+                state.keySet().removeAll(Arrays.asList("launch_token","launch_token_expires_at","launchToken","launchTokenExpiresAt"));
                 BackupPreferencesXml.write(panel,state);BackupFiles.delete(new File(panel.getPath()+".bak"));}
         }
     }
@@ -226,53 +375,46 @@ public final class BackupStorage {
                 context.getPackageName()+"_apps_to_hide.xml",context.getPackageName()+"_screen_reservation_state_v1.xml",
                 "natro_service_mode_original.xml","natro_service_mode_self.xml","natro_lan_trust_v1.xml"));
         Set<String> identityKeys=new HashSet<>(Arrays.asList(
+                "phoneDeviceAddress","phoneAncsDeviceAddress","phoneBleExperimentalRouteBEnabled","sprutClientId",
                 "phoneBleV2SwitchSnapshot","phoneBleV2HelperInstallationId","phoneBleV2AndroidInstallationId",
                 "phoneBleV2EnrollmentRecord","phoneBleV2EnrollmentPendingRecord",
                 "systemUiHideStockContentGlobally","systemUiOwnedHiddenSlots",
                 "systemUiPendingActive","systemUiPendingEnabled","systemUiPendingRollbackNull","systemUiPendingRollbackRaw",
                 "systemUiPendingDesiredNull","systemUiPendingDesiredRaw","systemUiPendingOwnedSlots",
                 "launcherSystemStatusBarOriginalPolicy"));
-        for(Map.Entry<String,File> file:BackupFiles.inventory(snapshot).entrySet()) {
-            if(!isPreferences(file.getKey()))continue;
-            File imported=file.getValue();String owner=file.getKey().substring(0,file.getKey().indexOf('/'));
-            File local=BackupFiles.child(roots.get(owner),imported.getName());
-            String canonicalName=imported.getName().endsWith(".bak")?imported.getName().substring(0,imported.getName().length()-4):imported.getName();
-            if(boundStores.contains(canonicalName)) {
-                BackupFiles.atomicCopy(imported,BackupFiles.child(snapshot,"ce_files/restored-device-records/"+source+"/"+owner+"/"+imported.getName()));
-                if(local.isFile())BackupFiles.atomicCopy(local,imported);else BackupFiles.delete(imported);
-            } else if(canonicalName.equals(context.getPackageName()+"_preferences.xml")) {
-                Map<String,Object> values=BackupPreferencesXml.read(imported);
-                Map<String,Object> current=local.isFile()?BackupPreferencesXml.read(local):Collections.emptyMap();
-                Map<String,Object> original=new LinkedHashMap<>();
-                for(String key:identityKeys) {
-                    if(values.containsKey(key))original.put(key,values.get(key));
-                    if(current.containsKey(key))values.put(key,current.get(key));else values.remove(key);
-                }
-                BackupPreferencesXml.write(BackupFiles.child(snapshot,"ce_files/restored-device-records/"+source+"/"+owner+"/identities.xml"),original);
-                BackupPreferencesXml.write(imported,values);
+        boolean different=!installation().equals(source);
+        if(!different)boundStores.retainAll(Collections.singleton("natro_lan_trust_v1.xml"));
+        if(isDaily(metadata))boundStores.remove("natro_lan_trust_v1.xml");
+        for(String owner:new String[]{"ce_prefs","de_prefs"}) {
+            // An old archive need not have a trust file. Never erase a new local grant or
+            // reactivate a revoked peer, even when ANDROID_ID survived a reinstall.
+            for(String name:boundStores) {
+                File imported=BackupFiles.child(snapshot,owner+"/"+name);
+                File local=localPreference(owner,name);
+                if(imported.isFile()&&different)
+                    BackupFiles.atomicCopy(imported,BackupFiles.child(snapshot,"ce_files/restored-device-records/"+source+"/"+owner+"/"+name));
+                if(local.isFile())BackupFiles.atomicCopy(local,imported);
+                else BackupFiles.delete(imported);
             }
+            if(!different)continue;
+            String name=context.getPackageName()+"_preferences.xml";
+            File imported=BackupFiles.child(snapshot,owner+"/"+name),local=localPreference(owner,name);
+            Map<String,Object> values=imported.isFile()?BackupPreferencesXml.read(imported):new LinkedHashMap<>();
+            Map<String,Object> current=local.isFile()?BackupPreferencesXml.read(local):Collections.emptyMap();
+            Map<String,Object> original=new LinkedHashMap<>();
+            for(String key:identityKeys) {
+                if(values.containsKey(key))original.put(key,values.get(key));
+                if(current.containsKey(key))values.put(key,current.get(key));else values.remove(key);
+            }
+            if(!original.isEmpty())BackupPreferencesXml.write(BackupFiles.child(snapshot,
+                    "ce_files/restored-device-records/"+source+"/"+owner+"/identities.xml"),original);
+            if(imported.isFile()||!values.isEmpty())BackupPreferencesXml.write(imported,values);
         }
     }
 
-    private static String replaceUris(String key,String text,Map<String,String> replacements)throws Exception {
-        if(key.toLowerCase(Locale.ROOT).endsWith("uri")&&replacements.containsKey(text))return replacements.get(text);
-        String trimmed=text.trim();Object json=null;
-        if(trimmed.startsWith("{"))json=new JSONObject(text);
-        else if(trimmed.startsWith("["))json=new JSONArray(text);
-        if(json==null)return text;
-        return replaceJsonUris(json,replacements)?json.toString():text;
-    }
-    private static boolean replaceJsonUris(Object node,Map<String,String> replacements)throws Exception {
-        boolean changed=false;
-        if(node instanceof JSONObject) {
-            JSONObject object=(JSONObject)node;Iterator<String> keys=object.keys();
-            while(keys.hasNext()) {String key=keys.next();Object child=object.get(key);
-                if(child instanceof String&&key.toLowerCase(Locale.ROOT).endsWith("uri")&&replacements.containsKey(child)) {
-                    object.put(key,replacements.get(child));changed=true;
-                } else changed|=replaceJsonUris(child,replacements);
-            }
-        }else if(node instanceof JSONArray)for(int i=0;i<((JSONArray)node).length();i++)changed|=replaceJsonUris(((JSONArray)node).get(i),replacements);
-        return changed;
+    private File localPreference(String owner,String name)throws IOException {
+        File previous=BackupFiles.child(roots.get(owner),name+".bak");
+        return previous.isFile()?previous:BackupFiles.child(roots.get(owner),name);
     }
 
     private static boolean documentKey(String key,String value) {return key.contains("Json")||value.trim().startsWith("{\"schema\"")||value.contains("\"presetId\"");}

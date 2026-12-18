@@ -59,12 +59,43 @@ public final class BackupDocumentDecoders {
             compare(source,decoded,key,defaults,retained);
             report.put("decoder","production").put("effective",decoded);
         } else {
-            // Geometry, catalogs and historical documents keep their exact source; structural checks
-            // below reject broken collections, IDs and scalar types before the app can ignore them.
-            structural(source,key);report.put("decoder","structural").put("effective",source);
+            // Do not apply layout-only semantics to arbitrary future documents. For example
+            // rows may be a list and an ordered action sequence can target the same ID twice.
+            if (key.equals("launcherLayoutJson")||key.equals("launcherGlobalElementsJson")
+                    ||key.equals("launcherPanelElementsJson")||key.equals("launcherFavoriteRoutesJson")
+                    ||key.equals("driverFavoritesPanelsJson")||key.equals("passengerFavoritesPanelsJson"))
+                structural(source,key);
+            report.put("decoder","structural").put("effective",source);
         }
         return report.put("defaults",defaults).put("retainedUnknownFields",retained);
     }
+    /** A newer decoder may add fields, but it must preserve every old effective value.
+     * An old implicit choice (e.g. a HUD scale) may have a different default now. In that
+     * case spell out the old choice in staged JSON and rerun the production decoder. */
+    static String checkedDocument(String key,String raw,JSONObject expected,boolean upgrade)throws Exception {
+        JSONObject actual=inspect(key,raw);
+        if(expected.toString().equals(actual.toString()))return raw;
+        if(!upgrade||!"production".equals(expected.optString("decoder"))
+                ||!"production".equals(actual.optString("decoder")))
+            throw new IOException("Изменился результат декодера: "+key);
+        Object old=expected.get("effective");
+        try {
+            requireOldValues(key,old,actual.get("effective"));
+            return raw;
+        } catch(IOException difference) {
+            String migrated=BackupJson.fillMissing(raw,old);
+            if(raw.equals(migrated))throw difference;
+            requireOldValues(key,old,inspect(key,migrated).get("effective"));
+            return migrated;
+        }
+    }
+
+    private static void requireOldValues(String key,Object old,Object current)throws Exception {
+        JSONArray missing=new JSONArray();
+        compare(old,current,key,new JSONArray(),missing);
+        if(missing.length()!=0)throw new IOException("Декодер утратил поле настройки: "+key);
+    }
+
     private static JSONArray objects(JSONArray source,String name,String decode,String encode,boolean index)throws Exception {
         Class<?> type=Class.forName(BASE+name);JSONArray result=new JSONArray();Set<String> ids=new HashSet<>();
         for(int i=0;i<source.length();i++) {

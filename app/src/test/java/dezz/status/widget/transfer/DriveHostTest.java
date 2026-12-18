@@ -96,6 +96,39 @@ public final class DriveHostTest {
             return parts[1];
         }
     }
+    @Test public void pinnedRouteSeparatesFilesAndBackupsAndRevokesBoth() throws Exception {
+        tls = fixture();
+        AtomicReference<String> files = new AtomicReference<>("");
+        AtomicReference<String> backups = new AtomicReference<>("");
+        DrivePairing p = new DrivePairing("","",(f,b) -> { files.set(f); backups.set(b); return true; });
+        p.start(0);
+        DriveStore store = new DriveStore(Collections::emptyList);
+        try (LanHttpServer server = new LanHttpServer(0,
+                (r,out) -> DriveHost.dispatch(r,out,p,store,()->5,
+                    (q,sink) -> LanHttpServer.respond(sink,200,"application/json","{}")),tls.getServerSocketFactory())) {
+            int port = server.port();
+            JSONObject pair = new JSONObject(request(port,"POST /v1/pair",DRIVE,
+                    new JSONObject().put("pin",p.pin(1)).toString(),200));
+            String fileToken = pair.getString("token"), backupToken = pair.getString("backupToken");
+            assertNotEquals(fileToken,backupToken);
+            assertNotEquals(backupToken,backups.get());
+            DrivePairing restarted=new DrivePairing(files.get(),backups.get(),(f,b)->true);
+            assertTrue(restarted.backupAuthorized(backupToken)); assertFalse(restarted.authorized(backupToken));
+            String auth = DRIVE+"Authorization: Bearer "+fileToken+"\r\n";
+            String backupAuth = DRIVE+"Authorization: Bearer "+backupToken+"\r\n";
+            request(port,"POST /v1/backup",DRIVE,"",401);
+            request(port,"POST /v1/backup",auth,"",401);
+            request(port,"POST /v1/backup-return",auth,"",401);
+            request(port,"GET /v1/list",backupAuth,"",401);
+            request(port,"POST /v1/unpair",backupAuth,"",401);
+            request(port,"GET /v1/backup",backupAuth,"",400);
+            request(port,"POST /v1/backup",backupAuth,"{}",200);
+            request(port,"POST /v1/backup-return",backupAuth,"",200);
+            request(port,"POST /v1/unpair",auth,"",200);
+            request(port,"POST /v1/backup",backupAuth,"",401);
+            assertEquals("",backups.get()); assertEquals("",files.get());
+        }
+    }
     @Test public void actualTlsPairBrowseUploadDownloadAndRevoke() throws Exception {
         tls = fixture();
         File volume = folder.newFolder("card");

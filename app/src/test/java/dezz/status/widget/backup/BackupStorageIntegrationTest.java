@@ -4,6 +4,10 @@ import android.app.Application;
 import android.content.*;
 import android.net.Uri;
 import dezz.status.widget.PortableBackupSecrets;
+import dezz.status.widget.instrument.InstrumentPanelPreset;
+import dezz.status.widget.navigation.NavigationIntegrationConfig;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
 import dezz.status.widget.phone.liveactivity.ApnsCredentialStore;
 import java.io.*;
 import java.util.*;
@@ -64,6 +68,154 @@ public class BackupStorageIntegrationTest {
             assertEquals("APK,TXT",restoredManager.get("recentFileTypes"));
             assertEquals(history,restoredManager.get("recentLocalOpens"));
             Arrays.fill(pem,(byte)0);Arrays.fill(password,'\0');
+        }
+    }
+
+    private static Context fixture() {
+        Context app=RuntimeEnvironment.getApplication();
+        android.provider.Settings.Secure.putString(app.getContentResolver(),"android_id","fixture-installation");
+        return app;
+    }
+
+    private static JSONObject capture(BackupStorage storage,File snapshot)throws Exception {
+        return storage.capture(snapshot).put("navigator",new JSONObject().put("installed",false));
+    }
+
+    @Test public void restoresUnknownDocumentsAndNestedPresetResourcesLosslessly()throws Exception {
+        Context app=fixture();
+        File resource=new File(app.getCacheDir(),"font.ttf");
+        BackupFiles.atomicWrite(resource,new byte[]{2,9,7});
+        String uri=Uri.fromFile(resource).toString();
+        String raw="{\"fontUri\":"+JSONObject.quote(uri)+",\"nonce\":9007199254740993123456789,\"rows\":[1,2]}";
+        File preset=new File(app.getFilesDir(),"user_presets/my-home.json");
+        String stored=new JSONObject().put("preferences",new JSONObject().put("panelJson",raw)).toString();
+        BackupFiles.atomicWrite(preset,stored.getBytes(StandardCharsets.UTF_8));
+        File prefs=new File(app.getDataDir(),"shared_prefs/not_known_yesterday.xml");
+        Map<String,Object> newSettings=new LinkedHashMap<>();
+        newSettings.put("caption","[дом");
+        newSettings.put("status","{пробки}");
+        newSettings.put("futureJson","{\"rows\":[{\"id\":7},{\"id\":7}]}");
+        BackupPreferencesXml.write(prefs,newSettings);
+        BackupFiles.atomicWrite(new File(app.getFilesDir(),"Natro-Incoming/file.json"),new byte[]{1,2});
+        BackupStorage storage=new BackupStorage(app);
+        File snapshot=new File(app.getCacheDir(),"preset-test");
+        JSONObject metadata=capture(storage,snapshot);
+        assertEquals(1,metadata.getJSONArray("resources").length());
+        BackupFiles.delete(resource);
+        BackupFiles.delete(preset);
+        BackupFiles.delete(prefs);
+        storage.prepareRestore(snapshot,metadata);
+        storage.restoreTransaction(metadata).apply(snapshot,new JSONObject());
+        assertEquals(newSettings,BackupPreferencesXml.read(prefs));
+        String result=new JSONObject(new String(BackupFiles.read(preset,8192),StandardCharsets.UTF_8))
+                .getJSONObject("preferences").getString("panelJson");
+        String rewritten=new JSONObject(result).getString("fontUri");
+        assertNotEquals(uri,rewritten);
+        assertEquals(raw.replace(JSONObject.quote(uri),JSONObject.quote(rewritten)),result);
+        assertArrayEquals(new byte[]{2,9,7},BackupFiles.read(new File(Uri.parse(rewritten).getPath()),100));
+    }
+
+    @Test public void missingResourceOrPortableSecretPreventsActivation()throws Exception {
+        Context app=fixture();
+        try(TestAndroidKeyStore keys=new TestAndroidKeyStore()) {
+            File file=new File(app.getCacheDir(),"image.png");
+            BackupFiles.atomicWrite(file,new byte[]{0,1,2});
+            String uri=Uri.fromFile(file).toString();
+            Map<String,Object> values=new HashMap<>();
+            values.put("futureSecret",PortableBackupSecrets.wrapPreference(app,"sensitive"));
+            values.put("imageUris",Collections.singleton(uri));
+            File live=new File(app.getDataDir(),"shared_prefs/future.xml");
+            BackupPreferencesXml.write(live,values);
+            BackupStorage storage=new BackupStorage(app);
+            File snapshot=new File(app.getCacheDir(),"incomplete");
+            JSONObject metadata=capture(storage,snapshot);
+            assertEquals(1,metadata.getJSONArray("resources").length());
+            JSONObject incomplete=new JSONObject(metadata.toString()).put("resources",new JSONArray());
+            try { storage.validate(snapshot,incomplete); fail(); } catch(IOException expected) {}
+            BackupFiles.atomicWrite(new File(snapshot,"portable-secrets.json"),
+                    "{\"preferences\":[]}".getBytes(StandardCharsets.UTF_8));
+            try { storage.prepareRestore(snapshot,metadata); fail(); } catch(IOException expected) {}
+            assertEquals(values,BackupPreferencesXml.read(live));
+        }
+    }
+
+    @Test public void allFiveProfilesSurviveAndCompletedXmlWinsOverInterruptedWrite()throws Exception {
+        Context app=fixture();
+        File panel=new File(app.createDeviceProtectedStorageContext().getDataDir(),"shared_prefs/instrument_panel.xml");
+        Map<String,Object> profiles=new LinkedHashMap<>();
+        for(InstrumentPanelPreset preset:InstrumentPanelPreset.values())
+            profiles.put("preset_config_json_"+preset.id,preset.create().toJson().put("futureField","не удалять").toString());
+        assertEquals(5,profiles.size());
+        profiles.put("active_preset_id","14");
+        profiles.put("launch_token","transient");
+        profiles.put("launch_token_expires_at",12345L);
+        BackupPreferencesXml.write(new File(panel.getPath()+".bak"),profiles);
+        BackupFiles.atomicWrite(panel,"<map>".getBytes(StandardCharsets.UTF_8));
+        BackupStorage storage=new BackupStorage(app);
+        File snapshot=new File(app.getCacheDir(),"profiles");
+        JSONObject metadata=capture(storage,snapshot);
+        assertTrue(new File(panel.getPath()+".bak").isFile());
+        storage.prepareRestore(snapshot,metadata);
+        profiles.remove("launch_token");
+        profiles.remove("launch_token_expires_at");
+        assertEquals(profiles,BackupPreferencesXml.read(new File(snapshot,"de_prefs/instrument_panel.xml")));
+        assertFalse(new File(snapshot,"de_prefs/instrument_panel.xml.bak").exists());
+    }
+
+    @Test public void oldArchiveCannotRevokeCurrentFilesAccessOrRestoreAnOldGrant()throws Exception {
+        Context app=fixture();
+        File live=new File(app.getDataDir(),"shared_prefs/natro_lan_trust_v1.xml");
+        BackupStorage storage=new BackupStorage(app);
+        File missingTrust=new File(app.getCacheDir(),"pre-drive");
+        JSONObject beforeDrive=capture(storage,missingTrust);
+        Map<String,Object> grant=Collections.singletonMap("drive_v1",Collections.singleton("current"));
+        BackupPreferencesXml.write(live,grant);
+        storage.prepareRestore(missingTrust,beforeDrive);
+        assertEquals(grant,BackupPreferencesXml.read(new File(missingTrust,"ce_prefs/"+live.getName())));
+        File withTrust=new File(app.getCacheDir(),"with-drive");
+        JSONObject beforeRevoke=capture(storage,withTrust);
+        BackupFiles.delete(live);
+        storage.prepareRestore(withTrust,beforeRevoke);
+        assertFalse(new File(withTrust,"ce_prefs/"+live.getName()).exists());
+    }
+
+    @Test public void rejectMissingCoreAndNonemptyUnavailableVolumeOnly()throws Exception {
+        Context app=fixture();
+        BackupStorage storage=new BackupStorage(app);
+        File snapshot=new File(app.getCacheDir(),"volumes");
+        JSONObject metadata=capture(storage,snapshot);
+        JSONObject missing=new JSONObject(metadata.toString()).put("namespaces",new JSONArray().put("de_prefs"));
+        try {storage.validate(snapshot,missing);fail();} catch(IOException expected) {}
+        metadata.getJSONArray("namespaces").put("external_999");
+        storage.validate(snapshot,metadata);
+        BackupFiles.atomicWrite(new File(snapshot,"external_999/required.dat"),new byte[]{1});
+        try {storage.validate(snapshot,metadata);fail();} catch(IOException expected) {}
+    }
+
+    @Test public void migrateChangedImplicitHudScaleWithoutReencodingUnknownFields()throws Exception {
+        String key="navigationIntegrationConfigJson";
+        String raw="{\"schema\":1,\"hudMap\":{\"laneGuidanceScalePercent\":84},\"future\":9007199254740993123456789}";
+        JSONObject expected=BackupDocumentDecoders.inspect(key,raw);
+        JSONObject old=expected.getJSONObject("effective").getJSONObject("hudMap");
+        old.put("trafficLightScalePercent",75);
+        old.remove("showRouteTrafficLights");
+        String migrated=BackupDocumentDecoders.checkedDocument(key,raw,expected,true);
+        assertTrue(migrated.contains("9007199254740993123456789"));
+        NavigationIntegrationConfig config=NavigationIntegrationConfig.fromJson(migrated);
+        assertEquals(75,config.hudMap.trafficLightScalePercent);
+        assertEquals(84,config.hudMap.laneGuidanceScalePercent);
+        old.put("laneGuidanceScalePercent",65);
+        try {BackupDocumentDecoders.checkedDocument(key,raw,expected,true);fail();} catch(IOException expectedFailure) {}
+    }
+
+    @Test public void compatibleReleaseDoesNotNeedManualVersionCeilingChange()throws Exception {
+        JSONObject metadata=new JSONObject().put("sourceVersionCode",208021433).put("defaultsSchema",208021433)
+                .put("declaredMainDefaults",new JSONArray());
+        BackupDefaultsMigration.validate(metadata,208022000);
+        BackupDefaultsMigration.validate(metadata.put("defaultsFormat",1),208022000);
+        for(Object bad:new Object[]{2,"1",0,JSONObject.NULL}) {
+            try {BackupDefaultsMigration.validate(metadata.put("defaultsFormat",bad),208022000);fail();}
+            catch(IOException expected) {}
         }
     }
 }
