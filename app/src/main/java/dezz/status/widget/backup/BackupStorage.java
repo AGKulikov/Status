@@ -40,8 +40,26 @@ public final class BackupStorage {
     // Android package/component states and permission revocations live outside the archive.
     // They can change even on a device whose ANDROID_ID has not changed.
     private Set<String> localRecords() {
-        return new HashSet<>(Arrays.asList(context.getPackageName()+"_apps_to_hide.xml",
-                "natro_service_mode_original.xml","natro_service_mode_self.xml","natro_lan_trust_v1.xml"));
+        String tracked=context.getPackageName()+"_apps_to_hide.xml";
+        String self="natro_service_mode_self.xml";
+        Set<String> names=new HashSet<>(Arrays.asList(tracked,
+                "natro_service_mode_original.xml",self,"natro_lan_trust_v1.xml"));
+        // A third-party package can still be hidden while the user is restoring inside
+        // Natro. Its recovery PIN belongs to the live journal until service mode exits.
+        // Read DE on disk, including Android's last committed .bak, across processes.
+        if(needsServiceExit(tracked,self))names.add(context.getPackageName()+"_pin.xml");
+        return names;
+    }
+    private boolean needsServiceExit(String tracked,String self) {
+        try {
+            File hidden=localPreference("de_prefs",tracked);
+            if(hidden.isFile()&&!BackupPreferencesXml.read(hidden).isEmpty())return true;
+            File entries=localPreference("de_prefs",self);
+            return entries.isFile()&&BackupPreferencesXml.read(entries).containsKey("recorded");
+        } catch(Exception unreadable) {
+            // Never replace a possible exit credential when the journal cannot be read.
+            return true;
+        }
     }
     public BackupTransaction transaction() {
         return new BackupTransaction(new File(BackupMaintenance.control(context),"restore"),roots,excluded,null)

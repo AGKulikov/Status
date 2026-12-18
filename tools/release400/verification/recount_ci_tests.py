@@ -127,6 +127,8 @@ REQUIRED_ANDROID_TESTS = (
     ('dezz.status.widget.backup.SnapshotBarrierTest', 'busyMaintenanceReleasesServiceReservation'),
     ('dezz.status.widget.backup.SnapshotBarrierTest', 'changingRecoverySettingsAndUnfinishedTransitionsRejectSnapshot'),
     ('dezz.status.widget.backup.BackupStorageIntegrationTest', 'restoreBeforeServiceEntryAndUndoAfterExitDoNotReplayLocalRecords'),
+    ('dezz.status.widget.backup.BackupStorageIntegrationTest', 'oldOrMissingPinCannotReplaceActiveServiceExitCodeOnApplyOrUndo'),
+    ('dezz.status.widget.backup.BackupStorageIntegrationTest', 'inactiveServiceModeStillRestoresConfiguredPin'),
     ('dezz.status.widget.backup.BackupTransactionTest', 'oldFullUndoPointCannotRestoreRevokedTrustOrEraseLaterServiceState'),
     ('dezz.status.widget.backup.BackupTransactionTest', 'recoveryOfInterruptedApplyPreservesNewLocalDecisions'),
     ('dezz.status.widget.backup.HelperBackupExportTest', 'automaticArchiveRoundTripAndUndoKeepCurrentFilesAndGrants'),

@@ -70,7 +70,7 @@
       "contents": "Хеш пользовательского PIN сервисного режима.",
       "source": "app/src/main/java/dezz/status/widget/servicemode/PinStorage.java",
       "historical_restore_policy_to_implement": "Нет. Сохранить в зашифрованной личной копии.",
-      "restore_policy": "Все typed keys переносятся рекурсивным адаптером; неизвестные поля сохраняются. Аппаратная действительность и разрешения проверяются отдельно."
+      "restore_policy": "Хеш входит в зашифрованную копию. При скрытых приложениях или журнале возврата Natro текущий PIN сохраняется при восстановлении, откате и завершении прерванной операции. Вне режима восстанавливается из архива."
     },
     {
       "name": "{package}_connection",
@@ -407,7 +407,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupStorage.java": {
-      "sha256": "3cefa6afe2b9b07f9ba9ffd6c7a7344056efc651636baf04ce18335915714500",
+      "sha256": "3226cb928841df37d777043d74d0316b7d77a91cb7789cce904592e7ed7cbcf7",
       "access_kinds": [
         "external_resource",
         "files"

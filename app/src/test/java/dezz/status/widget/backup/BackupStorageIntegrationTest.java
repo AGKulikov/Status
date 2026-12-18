@@ -179,6 +179,60 @@ public class BackupStorageIntegrationTest {
         assertFalse(new File(withTrust,"ce_prefs/"+live.getName()).exists());
     }
 
+    @Test public void oldOrMissingPinCannotReplaceActiveServiceExitCodeOnApplyOrUndo() throws Exception {
+        Context app=fixture();
+        BackupStorage storage=new BackupStorage(app);
+        File de=new File(app.createDeviceProtectedStorageContext().getDataDir(),"shared_prefs");
+        File pin=new File(de,app.getPackageName()+"_pin.xml");
+        File previous=new File(pin.getPath()+".bak");
+        File tracked=new File(de,app.getPackageName()+"_apps_to_hide.xml");
+        Map<String,Object> current=Collections.singletonMap("pin_hash","live");
+        Map<String,Object> next=Collections.singletonMap("pin_hash","updated");
+        Map<String,Object> original=Collections.singletonMap("pin_hash","archived");
+        File beforePin=new File(app.getCacheDir(),"before-pin");
+        JSONObject noPin=capture(storage,beforePin);
+        BackupPreferencesXml.write(pin,original);
+        File oldPin=new File(app.getCacheDir(),"old-pin");
+        JSONObject archived=capture(storage,oldPin);
+
+        // Natro is still visible. The user hid another package after both backups.
+        BackupPreferencesXml.write(tracked,Collections.singletonMap("other.app","Other"));
+        BackupPreferencesXml.write(pin,current);
+        for(File snapshot:new File[]{beforePin,oldPin}) {
+            JSONObject metadata=snapshot==beforePin?noPin:archived;
+            storage.prepareRestore(snapshot,metadata);
+            storage.restoreTransaction(metadata).apply(snapshot,new JSONObject());
+            assertTrue(pin.isFile());
+            assertEquals(current,BackupPreferencesXml.read(pin));
+            BackupPreferencesXml.write(previous,next);
+            BackupTransaction undo=new BackupStorage(app).transaction().forRollback();
+            File point=new File(app.getCacheDir(),"undo-"+snapshot.getName());
+            undo.copyRollbackPoint(point);
+            undo.apply(point,new JSONObject());
+            assertEquals(next,BackupPreferencesXml.read(previous));
+            assertEquals(current,BackupPreferencesXml.read(pin));
+            BackupFiles.delete(previous);
+        }
+    }
+
+    @Test public void inactiveServiceModeStillRestoresConfiguredPin() throws Exception {
+        Context app=fixture();
+        BackupStorage storage=new BackupStorage(app);
+        File de=new File(app.createDeviceProtectedStorageContext().getDataDir(),"shared_prefs");
+        File pin=new File(de,app.getPackageName()+"_pin.xml");
+        Map<String,Object> original=Collections.singletonMap("pin_hash","archived");
+        BackupPreferencesXml.write(pin,original);
+        File snapshot=new File(app.getCacheDir(),"restore-inactive");
+        JSONObject metadata=capture(storage,snapshot);
+        BackupPreferencesXml.write(new File(de,"natro_service_mode_self.xml"),
+                Collections.singletonMap("explicit_history",true));
+        BackupPreferencesXml.write(new File(de,app.getPackageName()+"_apps_to_hide.xml"),Collections.emptyMap());
+        BackupFiles.delete(pin);
+        storage.prepareRestore(snapshot,metadata);
+        storage.restoreTransaction(metadata).apply(snapshot,new JSONObject());
+        assertEquals(original,BackupPreferencesXml.read(pin));
+    }
+
     @Test public void restoreBeforeServiceEntryAndUndoAfterExitDoNotReplayLocalRecords() throws Exception {
         Context app=fixture();
         BackupStorage storage=new BackupStorage(app);
