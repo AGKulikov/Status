@@ -123,7 +123,11 @@ class SystemDumpTest(unittest.TestCase):
         self.assertIn('compareAndSet(false, true)',ui)
         self.assertIn('systemDumpSession.close()',ui)
         self.assertIn('systemDumpSession.cancel(',ui)
-        self.assertIn('Отправить дамп ZIP',ui)
+        self.assertIn('systemDumpShare = button("Отправить системный архив ZIP")',ui)
+        self.assertIn('systemDumpShare.setEnabled(false)',ui)
+        self.assertIn('systemDumpShare.setOnClickListener(view -> share(systemDumpFile, "application/zip"))',ui)
+        self.assertIn('dumpActions.addView(systemDumpShare,',ui)
+        self.assertIn('Нажмите «Отправить системный архив ZIP»',ui)
         self.assertNotIn('SystemFileDump', (SOURCE/'diagnostics/DiagnosticBundle.java').read_text())
 
     def test_per_file_stream_and_scoped_dump_deadline(self):
