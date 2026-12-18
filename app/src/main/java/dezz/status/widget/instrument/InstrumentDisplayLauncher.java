@@ -45,6 +45,7 @@ public final class InstrumentDisplayLauncher {
     private static int watchedDisplayId = -1;
     private static String watchedDisplayIdentity;
     private static Context owner;
+    private static boolean lockedBoot;
 
     private static final DisplayManager.DisplayListener DISPLAY_LISTENER =
             new DisplayManager.DisplayListener() {
@@ -54,6 +55,9 @@ public final class InstrumentDisplayLauncher {
     };
 
     private InstrumentDisplayLauncher() {}
+
+    /** BootReceiver and request() run on MAIN. No SDK calls or startup work here. */
+    public static void noteLockedBoot() { lockedBoot = true; }
 
     public static void reconcileAutomatic(@NonNull Context context) {
         reconcileAutomatic(context, "automatic");
@@ -104,7 +108,7 @@ public final class InstrumentDisplayLauncher {
         if (store.isEnabled() && (!automatic || store.isAutostart())
                 && (automatic || !coordinator.isPending() || coordinator.automaticPending())) {
             boolean ready = InstrumentPanelActivity.windowState().readyFor(store.load().displayId);
-            if (!InstrumentOemController.get(app).admitLaunch(automatic, ready)) return;
+            if (!InstrumentOemController.get(app).admitLaunch(automatic, ready, reason, lockedBoot)) return;
             if (!automatic && coordinator.automaticPending()) coordinator.cancel("manual_override");
         }
         coordinator.request(automatic, reassertDim, reason);
@@ -445,10 +449,26 @@ public final class InstrumentDisplayLauncher {
                 dezz.status.widget.diagnostics.CausalDiagnostics.capture("instrument_launch_unconfirmed", false);
         }
 
+        /** API 28 may have no per-display observation. Never substitute the center display. */
+        private boolean foreignDashboard(int display) {
+            if (display < 0) return false;
+            dezz.status.widget.WidgetAccessibilityService service =
+                    dezz.status.widget.WidgetAccessibilityService.getInstance();
+            String owner = service == null ? null : service.getForegroundPackageOnDisplay(display);
+            // KX11 keeps both OEM tasks in the lower region. DIM tab/center callbacks
+            // independently suspend presentation while a stock menu is active.
+            return owner != null && !app.getPackageName().equals(owner)
+                    && !"com.ecarx.hud".equals(owner) && !"com.ecarx.dimmenu".equals(owner);
+        }
+
         @Override public void prepareDim(BooleanSupplier allowed, Consumer<Boolean> completion) {
+            int target = coordinator.automaticPending() ? watchedDisplayId : -1;
             execute(() -> {
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
-                if (callActive(app) || !allowed.getAsBoolean()) {
+                Integer before = target < 0 ? null : readDimMode(app);
+                if (Integer.valueOf(2).equals(before) || Integer.valueOf(4).equals(before)
+                        || foreignDashboard(target) || callActive(app) || !allowed.getAsBoolean()) {
+                    trace("dim prepare deferred mode=" + before + " reason=priority_or_stale");
                     MAIN.post(() -> completion.accept(false));
                     return;
                 }
@@ -456,7 +476,8 @@ public final class InstrumentDisplayLauncher {
                 boolean switched = switchDimMode(app, DIM_NAVIGATION_MODE);
                 SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
-                boolean wakeSent = !callActive(app) && allowed.getAsBoolean() && sendDimPresentation(app, true);
+                boolean blocked = callActive(app) || foreignDashboard(target);
+                boolean wakeSent = !blocked && allowed.getAsBoolean() && sendDimPresentation(app, true);
                 observation.result(wakeSent);
                 SystemClock.sleep(DIM_WAKE_TO_TASK_RESET_MS);
                 Integer actual = readDimMode(app);
@@ -464,13 +485,15 @@ public final class InstrumentDisplayLauncher {
                         + " wake_sent=" + wakeSent + " physical_effect=unobserved");
                 // Only layout readiness admits the window. A failed optional send remains
                 // unconfirmed and cannot suppress the independent DRIVE recovery.
-                boolean ready = InstrumentPanelLaunchCoordinator.dimPrepared(switched, actual);
+                boolean ready = !blocked && !callActive(app) && !foreignDashboard(target)
+                        && InstrumentPanelLaunchCoordinator.dimPrepared(switched, actual);
                 MAIN.post(() -> completion.accept(ready));
             }, () -> completion.accept(false));
         }
 
         @Override public void startPanel(int displayId, BooleanSupplier current, BooleanSupplier allowed,
                                          Consumer<Boolean> completion) {
+            int target = coordinator.automaticPending() ? displayId : -1;
             if (!allowed.getAsBoolean() || !usableDisplay(app, displayId)) {
                 completion.accept(false);
                 return;
@@ -491,7 +514,7 @@ public final class InstrumentDisplayLauncher {
                 MAIN.post(() -> {
                     // Check again after durable I/O: close, a new display or another request may
                     // have superseded this one while the worker was writing the capability.
-                    if (!allowed.getAsBoolean() || !usableDisplay(app, displayId)) {
+                    if (!allowed.getAsBoolean() || !usableDisplay(app, displayId) || foreignDashboard(target)) {
                         completion.accept(false);
                         return;
                     }

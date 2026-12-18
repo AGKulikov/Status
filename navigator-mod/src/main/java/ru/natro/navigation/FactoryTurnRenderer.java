@@ -231,7 +231,8 @@ final class FactoryTurnRenderer {
         canvas.restore();
         // Both transforms agree exactly at the join. Only the original tail
         // below it is resampled, including its own colour, alpha and border.
-        canvas.clipRect(0, f.split, f.width, f.height);
+        if (f.tipMasked()) canvas.clipRect(f.tailLeft(), f.split, f.tailRight(), f.tailBottom());
+        else canvas.clipRect(0, f.split, f.width, f.height);
         Matrix tail = new Matrix();
         tail.setValues(new float[]{
                 1f, f.shear, f.bodyOffset - f.shear * f.split,

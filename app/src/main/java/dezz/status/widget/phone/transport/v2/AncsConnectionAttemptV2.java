@@ -10,6 +10,7 @@ public final class AncsConnectionAttemptV2 {
     // even after same-wrapper retries. These are bounds for one probe, not a platform timeout.
     private static final long SLOW_RESPONSE_MIN_MS = 29_000L;
     private static final long SINGLE_CALL_PROBE_MS = 32_000L;
+    static final long MAX_LATE_SUCCESS_MS = SINGLE_CALL_PROBE_MS - SLOW_RESPONSE_MIN_MS;
     // First direct call after a confirmed update only. Ordinary deadlines stay intact.
     private static final long REPLACEMENT_CHECK_MS = 3_000L;
     private boolean replacementCheck;
@@ -84,7 +85,14 @@ public final class AncsConnectionAttemptV2 {
     public boolean hasStarted() { return startedAt >= 0L; }
 
     /** Binder receipt can precede worker dispatch. Never infer connection state from this flag. */
-    public void noteConnectionReceipt() { connectionReceived = true; }
+    public synchronized void noteConnectionReceipt() { connectionReceived = true; }
+
+    /** Serialize the final decision with Binder receipt. Never hold this lock across GATT I/O. */
+    public synchronized boolean tryStartReassert(BleRouteToken current, long now) {
+        if (firstResponseQueued()) return false;
+        started(current, now, true);
+        return true;
+    }
 
     public void beginReplacementCheck() {
         replacementCheck = !singleCallProbe && attempts == 1 && reassertCalls == 0
@@ -173,7 +181,7 @@ public final class AncsConnectionAttemptV2 {
     }
 
     public boolean firstResponseQueued() {
-        return attempts == 1 && connectionReceived && callbackCount == 0;
+        return attempts > 0 && connectionReceived && callbackCount == 0;
     }
 
     /** A synchronous rejection of an early wake does not cancel the original connectGatt. */
@@ -198,6 +206,22 @@ public final class AncsConnectionAttemptV2 {
         long age = lastReceivedAt - firstStartedAt;
         return firstStartedAt >= 0L && callbackCount == 1 && lastStatus == 133
                 && age >= SLOW_RESPONSE_MIN_MS && age < SINGLE_CALL_PROBE_MS;
+    }
+
+    /** Remaining time on the first public call's clock, never on a retry or callback clock. */
+    public long lateSuccessRemainingMillis(BleRouteToken owner, long now) {
+        if (token == null || !token.sameOwner(owner) || firstStartedAt < 0L || now < firstStartedAt) {
+            return 0L;
+        }
+        return Math.max(0L, SINGLE_CALL_PROBE_MS - (now - firstStartedAt));
+    }
+
+    /** Only for a first slow failure after an accepted ordinary reassertion. */
+    public long slow133WaitMillis(BleRouteToken owner, long now) {
+        if (!firstResponseIsSlow133() || singleCallProbe || repeatedTimeoutSeries
+                || callbackPredatesAttempt(lastReceivedAt) || !"accepted".equals(callResult)
+                || now < lastReceivedAt || reassertCalls == 0) return 0L;
+        return lateSuccessRemainingMillis(owner, now);
     }
 
     /** Keep accepting late success up to the original absolute deadline, even on duplicate 133. */

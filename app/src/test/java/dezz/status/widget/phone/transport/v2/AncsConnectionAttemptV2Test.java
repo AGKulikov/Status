@@ -10,6 +10,52 @@ public final class AncsConnectionAttemptV2Test {
                 new BleRouteEpoch(11, 12), 3, operation);
     }
 
+    @Test public void firstBinderReceiptWinsEvenAfterEarlierReassertions() {
+        for (int issued = 0; issued <= 2; issued++) {
+            AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
+            a.started(token(1), 0, false);
+            a.returned(true, 1);
+            for (int n = 0; n < issued; n++) {
+                assertTrue(a.tryStartReassert(token(3 + n * 2), 9_000 + n * 11_000));
+                a.returned(true);
+            }
+            a.noteConnectionReceipt();
+            assertTrue(a.firstResponseQueued());
+            assertFalse(a.tryStartReassert(token(7), 20_338));
+            assertEquals(issued, a.reassertCallsFor(token(1)));
+            a.callback(133, 20_337, 20_339);
+            assertFalse(a.callbackPredatesAttempt(20_337));
+            assertFalse(a.firstResponseQueued());
+            assertTrue(a.tryStartReassert(token(9), 21_339));
+        }
+    }
+
+    @Test public void slowWaitUsesFirstCallAndExactOwnerOnlyForFirstAcceptedOrdinaryFailure() {
+        for (long age : new long[]{28_999, 29_000, 30_005, 31_999, 32_000}) {
+            AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
+            a.started(token(1), 1_000, false);
+            a.returned(true);
+            a.started(token(3), 10_000, true);
+            a.returned(true);
+            a.started(token(5), 21_338, true);
+            a.returned(true);
+            a.callback(133, 1_000 + age, 1_000 + age);
+            assertEquals(age < 29_000 ? 0 : 32_000 - age, a.slow133WaitMillis(token(6), 1_000 + age));
+            assertEquals(0, a.slow133WaitMillis(token(6), 33_000));
+            assertEquals(0, a.slow133WaitMillis(new BleRouteToken(token(1).mode,
+                    new BleRouteEpoch(99, 12), 3, 6), 1_000 + age));
+            a.callback(133, 1_001 + age, 1_001 + age);
+            assertEquals(0, a.slow133WaitMillis(token(6), 1_001 + age));
+        }
+        AncsConnectionAttemptV2 rejected = new AncsConnectionAttemptV2();
+        rejected.started(token(1), 0, false);
+        rejected.returned(true);
+        rejected.started(token(3), 9_000, true);
+        rejected.returned(false);
+        rejected.callback(133, 30_005, 30_010);
+        assertEquals(0, rejected.slow133WaitMillis(token(3), 30_010));
+    }
+
     @Test public void repeatedTimeoutScanEndsAtOriginalDeadlineWithoutShorteningFreshConnect() {
         AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
         a.started(token(1), 1_000, false);

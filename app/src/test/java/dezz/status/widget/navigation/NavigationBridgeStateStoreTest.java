@@ -22,6 +22,7 @@ public final class NavigationBridgeStateStoreTest {
         assertTrue(NavigationBridgeStateStore.publishSnapshot(SESSION_A, snapshot(1, 7)));
         assertFalse(NavigationBridgeStateStore.publishSnapshot(SESSION_A, snapshot(1, 7)));
         assertFalse(NavigationBridgeStateStore.publishSnapshot(SESSION_B, snapshot(2, 7)));
+        assertFalse(NavigationBridgeStateStore.publishSnapshot(SESSION_A, snapshot(3, 6)));
         assertTrue(NavigationBridgeStateStore.publishSnapshot(SESSION_A, snapshot(2, 7)));
         assertEquals(2L, NavigationBridgeStateStore.snapshot().sequence);
     }

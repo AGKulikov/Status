@@ -48,6 +48,8 @@ public final class AndroidCentralRoute {
     // The budget belongs to the owner, even across Service Changed and intermittent F201.
     private static final long[] HELPER_PUBLICATION_RETRY_MS =
             {2_000L, 4_000L, 6_000L, 9_000L, 15_000L, 20_000L};
+    // The first inventory immediately after Service Changed may precede F201 publication.
+    private static final long HELPER_CHANGE_RECHECK_MS = 2_200L;
     /** Two fast reassertions plus one stack-recovery window, then retire the proven wrapper. */
     private static final int REGISTERED_ERROR_RETIRE_AFTER_REASSERTIONS = 3;
     /** A concrete 133 allows one real reassert before proven-owner retirement. */
@@ -84,7 +86,9 @@ public final class AndroidCentralRoute {
         STOPPING,
         STOPPED,
         FAILED,
-        WAIT_ENROLLED_PRESENCE
+        WAIT_ENROLLED_PRESENCE,
+        /** Proven enrolled owner only. No scan, connect or Classic wake until success or drain. */
+        WAIT_LATE_133
     }
 
     // Continuity is earned only by a complete C4/H/NS/DS session on this live owner.
@@ -97,25 +101,49 @@ public final class AndroidCentralRoute {
 
     // Absence is not a refusal. Preserve the short first HELLO retry even if F201 first
     // appears after minutes, without restarting either budget on changing inventories.
+    private enum ChangeProbe { AVAILABLE, PENDING, SPENT }
+
     private static final class HelperProgress {
-        static final HelperProgress INITIAL = new HelperProgress(HelperPath.FULL, 0, 0);
+        static final HelperProgress INITIAL =
+                new HelperProgress(HelperPath.FULL, 0, 0, ChangeProbe.AVAILABLE);
         final HelperPath path;
         final int checks;
         final int blocks;
+        final ChangeProbe change;
 
-        private HelperProgress(HelperPath path, int checks, int blocks) {
+        private HelperProgress(HelperPath path, int checks, int blocks, ChangeProbe change) {
             this.path = path;
             this.checks = checks;
             this.blocks = blocks;
+            this.change = change;
         }
 
         HelperProgress withPath(HelperPath next) {
-            return path == next ? this : new HelperProgress(next, checks, blocks);
+            // A complete graph follows ordinary proof policy, including its own refusal budget.
+            ChangeProbe probe = next == HelperPath.FULL && change == ChangeProbe.PENDING
+                    ? ChangeProbe.AVAILABLE : change;
+            return path == next && probe == change ? this : new HelperProgress(next, checks, blocks, probe);
         }
 
-        HelperProgress afterWait(HelperPath next) {
-            return new HelperProgress(next, Math.min(checks + 1, HELPER_PUBLICATION_RETRY_MS.length),
-                    next == HelperPath.WAITING ? blocks : Math.min(blocks + 1, 2));
+        HelperProgress changed() {
+            return change == ChangeProbe.AVAILABLE
+                    ? new HelperProgress(path, checks, blocks, ChangeProbe.PENDING) : this;
+        }
+
+        HelperProgress blocked() {
+            // Count actual refusals even if a subsequent indication supersedes their timer.
+            return new HelperProgress(HelperPath.FULL, checks, Math.min(blocks + 1, 2),
+                    change == ChangeProbe.SPENT ? change : ChangeProbe.AVAILABLE);
+        }
+
+        HelperProgress afterWait() {
+            // Only a fired deadline launches a scheduled discovery. One extra check per
+            // ordinary interval prevents a stream of indications restarting the fast ladder.
+            if (change == ChangeProbe.PENDING) {
+                return new HelperProgress(path, checks, blocks, ChangeProbe.SPENT);
+            }
+            return new HelperProgress(path, Math.min(checks + 1, HELPER_PUBLICATION_RETRY_MS.length),
+                    blocks, ChangeProbe.AVAILABLE);
         }
     }
 
@@ -295,6 +323,7 @@ public final class AndroidCentralRoute {
                 && state.expected != null && state.expected.sameOwner(token);
         boolean retainedOwnerCallback = state != null
                 && (state.phase == Phase.WAIT_REASSERT
+                    || state.phase == Phase.WAIT_LATE_133
                     || state.phase == Phase.WAIT_SYSTEM_CONNECTION)
                 && state.expected != null && state.expected.sameOwner(token);
         if (!exactConnect && !retainedOwnerCallback) return BleRouteTransition.ignored(state);
@@ -329,6 +358,12 @@ public final class AndroidCentralRoute {
     /** The adapter supplies actual connect() calls for this exact wrapper, not ladder counters. */
     public static BleRouteTransition<State> registeredConnectionError133(
             State state, BleRouteToken ownerCallback, int actualReassertCalls) {
+        return registeredConnectionError133(state, ownerCallback, actualReassertCalls, 0L);
+    }
+
+    /** The adapter supplies the unspent part of the exact first-call window, never a new interval. */
+    public static BleRouteTransition<State> registeredConnectionError133(
+            State state, BleRouteToken ownerCallback, int actualReassertCalls, long lateSuccessMs) {
         if (!matchesRegisteredConnection(state, ownerCallback)) {
             return BleRouteTransition.ignored(state);
         }
@@ -340,6 +375,20 @@ public final class AndroidCentralRoute {
         // its existing actual-start+8s timer and may still progress before that deadline.
         if (hasPriorEnrolledRetries(observed, actualReassertCalls)) {
             if (state.phase == Phase.WAIT_SYSTEM_CONNECTION) {
+                if (!state.connectionError133 && lateSuccessMs > 0L
+                        && lateSuccessMs <= AncsConnectionAttemptV2.MAX_LATE_SUCCESS_MS) {
+                    BleRouteToken timer = nextOperation(state.expected);
+                    if (timer == null) return counterExhausted(state, state.expected, "operation");
+                    State waiting = copy(observed, Phase.WAIT_LATE_133, timer, state.activeOwnerId,
+                            state.nextOwnerId, state.consecutiveFailures,
+                            "first slow 133; await same-owner success, remaining_ms=" + lateSuccessMs);
+                    return BleRouteTransition.accepted(waiting,
+                            op(BleRouteEffect.Type.CANCEL_DEADLINE, state.expected,
+                                    "no reassert after slow 133"),
+                            op(BleRouteEffect.Type.STOP_SCAN, state.expected,
+                                    "retain only the registered connection callback"),
+                            BleRouteEffect.deadline(timer, lateSuccessMs));
+                }
                 return retry(observed, observed.expected,
                         "late Android GATT status 133; prior same-wrapper retries exhausted; proven wrapper retirement");
             }
@@ -650,15 +699,17 @@ public final class AndroidCentralRoute {
         BleRouteToken timer = nextOperation(token);
         if (timer == null) return counterExhausted(state, token, "operation");
         long backstop = state.serviceChangedArmed ? 30_000L : 15_000L;
-        long delay = state.helper.checks < HELPER_PUBLICATION_RETRY_MS.length
+        boolean recheck = state.helper.change == ChangeProbe.PENDING;
+        long delay = recheck ? HELPER_CHANGE_RECHECK_MS
+                : state.helper.checks < HELPER_PUBLICATION_RETRY_MS.length
                 ? Math.min(HELPER_PUBLICATION_RETRY_MS[state.helper.checks], backstop) : backstop;
-        HelperProgress progress = state.helper.afterWait(HelperPath.WAITING);
         State waiting = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
                 "ANCS visible; Helper service absent; subscriptions blocked; "
                         + "service_changed=" + state.serviceChangedArmed + ", retry_ms=" + delay
-                        + ", fast_checks_left=" + (HELPER_PUBLICATION_RETRY_MS.length - progress.checks));
-        return BleRouteTransition.accepted(context(waiting, progress, false),
+                        + ", change_recheck=" + recheck
+                        + ", fast_checks_left=" + (HELPER_PUBLICATION_RETRY_MS.length - state.helper.checks));
+        return BleRouteTransition.accepted(waiting,
                 op(BleRouteEffect.Type.CANCEL_DEADLINE, token, "retain enrolled GATT"),
                 BleRouteEffect.deadline(timer, delay));
     }
@@ -681,7 +732,7 @@ public final class AndroidCentralRoute {
         if (timer == null) return counterExhausted(state, token, "operation");
         long delay = state.helper.blocks >= 2 ? 60_000L
                 : state.helper.blocks == 1 ? 20_000L : 2_000L;
-        HelperProgress progress = state.helper.afterWait(HelperPath.FULL);
+        HelperProgress progress = state.helper.blocked();
         State next = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
                 "Helper publication blocked: " + block + ", retry_ms=" + delay
@@ -805,6 +856,10 @@ public final class AndroidCentralRoute {
                 || state.activeOwnerId != ownerCallback.ownerId) {
             return BleRouteTransition.ignored(state);
         }
+        if (state.helperServiceMissing() && state.helper.change == ChangeProbe.PENDING) {
+            // Already unauthenticated, no ATT request in flight. Keep the first deadline.
+            return BleRouteTransition.ignored(state);
+        }
         if (state.phase != Phase.WAIT_ANCS && state.phase != Phase.WAIT_ANCS_RETRY
                 && state.phase != Phase.WAIT_HELPER_PUBLICATION
                 && !state.notificationsReady()) {
@@ -823,9 +878,12 @@ public final class AndroidCentralRoute {
                 discover, state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
                 AuthorizationStep.NONE, 0, 0,
                 "Service Changed; rediscover same owner once");
-        if (state.notificationsReady() && state.serviceChangedArmed
+        if (state.serviceChangedArmed
                 && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
-            next = context(next, HelperPath.VERIFIED_REDISCOVERY, false);
+            if (state.notificationsReady()) {
+                next = context(next, HelperPath.VERIFIED_REDISCOVERY, false);
+            }
+            next = context(next, next.helper.changed(), false);
         }
         return BleRouteTransition.accepted(next,
                 op(BleRouteEffect.Type.CANCEL_DEADLINE,
@@ -954,6 +1012,7 @@ public final class AndroidCentralRoute {
             State next = copyPolicy(withGattInventory(state, false, false), Phase.DISCOVERING,
                     discover, token.ownerId, state.nextOwnerId, state.consecutiveFailures,
                     AuthorizationStep.NONE, 0, 0, "Helper publication check on retained owner");
+            next = context(next, state.helper.afterWait(), false);
             return step(next, token, discover, BleRouteEffect.Type.DISCOVER_SERVICES,
                     DISCOVERY_TIMEOUT_MS, "recover a missed Service Changed indication");
         }
@@ -1667,6 +1726,7 @@ public final class AndroidCentralRoute {
     private static boolean keepsConnectionRecovery(State state, Phase phase, long owner) {
         return owner == state.activeOwnerId
                 && (phase == Phase.CONNECTING || phase == Phase.WAIT_REASSERT
+                    || phase == Phase.WAIT_LATE_133
                     || phase == Phase.WAIT_SYSTEM_CONNECTION);
     }
 
@@ -1683,7 +1743,7 @@ public final class AndroidCentralRoute {
     /** Remaining additional retries, not permission to interrupt an accepted connect. */
     public static int registered133RetryBudgetRemaining(State state, int actualReassertCalls) {
         if (state == null || !state.connectionError133) return -1;
-        if (hasPriorEnrolledRetries(state, actualReassertCalls)) return 0;
+        if (state.phase == Phase.WAIT_LATE_133 || hasPriorEnrolledRetries(state, actualReassertCalls)) return 0;
         return Math.max(0, REGISTERED_133_REASSERT_LIMIT - state.post133Reassertions);
     }
 
@@ -1837,7 +1897,8 @@ public final class AndroidCentralRoute {
                 || phase == Phase.NEEDS_FRESH_LINK
                 || phase == Phase.WAIT_AUTHORIZATION
                 || phase == Phase.READY
-                || phase == Phase.WAIT_REASSERT || phase == Phase.WAIT_SYSTEM_CONNECTION;
+                || phase == Phase.WAIT_REASSERT || phase == Phase.WAIT_SYSTEM_CONNECTION
+                || phase == Phase.WAIT_LATE_133;
     }
 
     private static boolean handlesInFlight(Phase phase) {

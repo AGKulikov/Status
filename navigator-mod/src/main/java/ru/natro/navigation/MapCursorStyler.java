@@ -30,7 +30,7 @@ final class MapCursorStyler {
     private float zIndex = NavigationMapProfile.layerZ(90);
     private double latitude = Double.NaN;
     private double longitude = Double.NaN;
-    private float bearingDegrees;
+    private float bearingDegrees = Float.NaN;
 
     MapCursorStyler(Context context) {
         Context app = context.getApplicationContext();
@@ -76,14 +76,16 @@ final class MapCursorStyler {
         Object currentPlacemark = placemark;
         if (currentPlacemark != null) {
             if (styleChanged) applyIcon(currentPlacemark);
-            invoke(currentPlacemark, "setVisible", new Class<?>[]{boolean.class}, visible);
+            invoke(currentPlacemark, "setVisible", new Class<?>[]{boolean.class}, visible && hasPosition());
         }
     }
 
     /** Uses the already sampled Guidance frame; no independent GPS or polling is started. */
     void update(double nextLatitude, double nextLongitude, double nextBearingDegrees) {
         if (!finite(nextLatitude) || nextLatitude < -90d || nextLatitude > 90d
-                || !finite(nextLongitude) || nextLongitude < -180d || nextLongitude > 180d) {
+                || !finite(nextLongitude) || nextLongitude < -180d || nextLongitude > 180d
+                || !finite(nextBearingDegrees)) {
+            clearFix();
             return;
         }
         latitude = nextLatitude;
@@ -101,6 +103,18 @@ final class MapCursorStyler {
             invoke(currentPlacemark, "setVisible", new Class<?>[]{boolean.class}, true);
         } catch (Throwable failure) {
             Log.w(TAG, "Could not update independent-map cursor", failure);
+        }
+    }
+
+    /** A directional glyph requires both position and course in the same sample. */
+    void clearFix() {
+        latitude = longitude = Double.NaN;
+        bearingDegrees = Float.NaN;
+        if (placemark == null) return;
+        try {
+            invoke(placemark, "setVisible", new Class<?>[]{boolean.class}, false);
+        } catch (Exception | LinkageError failure) {
+            Log.w(TAG, "Could not withdraw cursor", failure);
         }
     }
 
@@ -219,7 +233,7 @@ final class MapCursorStyler {
     }
 
     private static float normalizeBearing(double value) {
-        if (!finite(value)) return 0f;
+        if (!finite(value)) return Float.NaN;
         double result = value % 360d;
         if (result < 0d) result += 360d;
         return (float) result;

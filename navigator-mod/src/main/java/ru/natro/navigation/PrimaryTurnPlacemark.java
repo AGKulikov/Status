@@ -98,8 +98,9 @@ final class PrimaryTurnPlacemark {
         if (fromFactory(displayed)) {
             if (!entered || ((FactoryTurnArtwork) current.texture.provider).meters > MAX_ROUTE_METERS)
                 return false;
-            return coordinator.stillClear(OWNER, displayed.turn.latitude, displayed.turn.longitude,
-                    displayedFootprint);
+            return routeClear(coordinator, displayed, displayedFootprint)
+                    && coordinator.stillClear(OWNER, displayed.turn.latitude, displayed.turn.longitude,
+                            displayedFootprint);
         }
         if (displayedLayout != null) {
             return coordinator.isBodyInsideViewport(displayed.turn.latitude, displayed.turn.longitude,
@@ -133,6 +134,7 @@ final class PrimaryTurnPlacemark {
         return "; sign=" + kind + "; structure_pending=" + changing
                 + "; leg_variant=" + (displayedFootprint == null ? -1 : displayedFootprint.variant)
                 + "; leg=" + (displayedFootprint == null ? "none" : displayedFootprint.legName)
+                + "; tail_mask_rows=" + (displayedFootprint == null ? 0 : displayedFootprint.maskedRows)
                 + "; reposition_pending=" + (displayed != null && loading != null
                         && !sameSlot(displayedFootprint, loadingFootprint))
                 + "; following_room=" + followingRoom
@@ -318,6 +320,17 @@ final class PrimaryTurnPlacemark {
                     plan.consider(raisedCorners(candidates, variant, coordinator.viewportHeight()));
         }
         if (sideStrip) plan.considerSideStrip(sides);
+        // The original raised-corner guard can reach 8 px beyond the tip,
+        // colliding only with the cursor margin. Keep every existing position
+        // first. On a wide HUD with lanes, also try accurately masked tails.
+        if (wideLanes && coordinator.isHud()) {
+            for (int variant = MapOverlayPlacementCoordinator.Footprint.FIRST_TIP_MASK;
+                    variant <= MapOverlayPlacementCoordinator.Footprint.LAST_TIP_MASK
+                            && plan.needsRaisedCorner(); variant++) {
+                if (variant != priorVariant)
+                    plan.consider(raisedCorners(candidates, variant, coordinator.viewportHeight()));
+            }
+        }
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
@@ -606,6 +619,7 @@ final class PrimaryTurnPlacemark {
                 && appearance.same(displayedStyle)
                 && (!nativeFactory || (displayedFootprint.legName.equals(choice.footprint.legName)
                     && displayedFootprint.variant == choice.footprint.variant
+                    && displayedFootprint.maskedRows == choice.footprint.maskedRows
                     && displayedFootprint.width == choice.footprint.width
                     && displayedFootprint.height == choice.footprint.height))
                 && (nextLayout == null ? displayedLayout == null : nextLayout.sameImage(displayedLayout))) {
@@ -697,21 +711,28 @@ final class PrimaryTurnPlacemark {
     void reserve(MapOverlayPlacementCoordinator coordinator) {
         // Preserve both the visible image and the hidden, bounded upload. In particular a
         // loading-only owner must not lose its selected body at the end of Lane.relayout().
-        reserve(coordinator, displayed, displayedReservation, displayedFootprint);
-        reserve(coordinator, loadingSample, loadingReservation, loadingFootprint);
+        reserve(coordinator, displayed, displayedReservation, displayedFootprint, true);
+        reserve(coordinator, loadingSample, loadingReservation, loadingFootprint, false);
     }
 
     private static void reserve(MapOverlayPlacementCoordinator coordinator, PrimaryTurnSample sample,
-                                String key, MapOverlayPlacementCoordinator.Footprint footprint) {
+                                String key, MapOverlayPlacementCoordinator.Footprint footprint, boolean visible) {
         if (sample != null && key != null && footprint != null) {
-            coordinator.reserveExact(OWNER, key, sample.turn.latitude, sample.turn.longitude, footprint);
+            coordinator.reserveExact(OWNER, key, sample.turn.latitude, sample.turn.longitude, footprint, visible);
         }
+    }
+
+    private static boolean routeClear(MapOverlayPlacementCoordinator c, PrimaryTurnSample sample,
+                                      MapOverlayPlacementCoordinator.Footprint footprint) {
+        return c.turnRouteClear(sample.turn.latitude, sample.turn.longitude,
+                sample.turn.routeSegmentIndex, sample.turn.routeSegmentPosition, footprint);
     }
 
     private static boolean reserveIfClear(MapOverlayPlacementCoordinator coordinator,
                                          PrimaryTurnSample sample, String key,
                                          MapOverlayPlacementCoordinator.Footprint footprint) {
         return sample != null && key != null && footprint != null
+                && routeClear(coordinator, sample, footprint)
                 && coordinator.reserveExactIfClear(OWNER, key, sample.turn.latitude,
                         sample.turn.longitude, footprint);
     }

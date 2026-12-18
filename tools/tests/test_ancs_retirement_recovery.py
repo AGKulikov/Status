@@ -24,6 +24,7 @@ class AncsRetirementRecoveryReplay(unittest.TestCase):
             "private void retireRegisteredGattOwner(", "private void closeAfterDisconnectTimeout(",
             "private void finishGattClose()", "private void maybeCompleteTeardown()",
             "private void retainOrReleaseProcessDrain()", "private void handleConnectionState(",
+            "private boolean eligibleLateOwner(",
             "private void reportPlatformDiagnostic(", "private void traceLifecycle(",
             "private boolean currentEpoch(BleRouteToken",
         ]
@@ -77,7 +78,8 @@ public class AncsRetirementReplay {
   AndroidCentralRoute.State state;GattOwner owner;Adapter adapter=new Adapter();
   final AncsRouteTimingV2 routeTiming=new AncsRouteTimingV2();
   Handler main=new Handler();Listener listener=new Listener();
-  boolean closed=true,radioResetProven,ingressFrozen,processGateDrainRetained,scanRunning;
+  boolean closed=true,radioResetProven,ingressFrozen,processGateDrainRetained,scanRunning,enrollmentRecordPending;
+  boolean radioEnabled(){return adapter.isEnabled();}
   Object processGateDrainWaiter=new Object();BleRouteEpoch radioOffTerminalEpoch,deferredStopTerminalEpoch;
   PendingGattOperation pendingGatt;CallbackDiagnostics callbackDiagnostics=new CallbackDiagnostics();
   java.util.concurrent.atomic.AtomicLong diagnosticSinkFailures=new java.util.concurrent.atomic.AtomicLong();

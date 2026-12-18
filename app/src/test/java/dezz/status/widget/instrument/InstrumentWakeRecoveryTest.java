@@ -66,6 +66,170 @@ public final class InstrumentWakeRecoveryTest {
         int count() { return guards.size(); }
     }
 
+    private static final String HOST = "integration-host";
+    private static final String BOOT = "boot:android.intent.action.BOOT_COMPLETED";
+    private static final String RESUME = "power-or-priority-return";
+
+    @Test public void kx11ColdBoot399DefersFirstCommandButKeepsListening() {
+        Stand s = new Stand();
+        s.readyWindow = false;
+        s.advance(14_525);
+        // A first request before LOCKED_BOOT is also cold.
+        assertFalse(s.wake.admitLaunch(true, false, HOST, false, s.time));
+        s.advance(538);
+        s.wake.ignition(DRIVE);
+        s.wake.vendor(null, true, true);
+        s.idleNavigation = true;
+        s.advance(5_446);
+        assertEquals(20_509, s.time);
+        assertEquals(0, s.count());
+        assertEquals(0, s.resumes);
+        assertFalse(s.wake.permitsRepair());
+        assertTrue(s.wake.admitLaunch(true, false, BOOT, true, s.time));
+        s.busy = true;
+        s.advance(1_500);
+        assertEquals(0, s.count());
+        s.busy = false;
+        s.readyWindow = true;
+        long ticket = s.wake.presentation.begin(s.time, "launch", () -> true);
+        s.wake.presentation.sent(ticket, true);
+        s.wake.action(35, s.time);
+        s.wake.presentation.drawn(ticket);
+        s.advance(9_283);
+        assertEquals(31_292, s.time);
+        assertFalse(s.wake.admitLaunch(true, true, BOOT, true, s.time));
+        assertFalse(s.wake.admitLaunch(true, true, HOST, true, s.time));
+        assertEquals(0, s.count());
+    }
+
+    @Test public void lateDriveAndPriorityReleaseResumeExactlyOnceInEitherOrder() {
+        for (boolean reverseFirst : new boolean[]{true, false}) {
+            Stand s = new Stand();
+            assertFalse(s.wake.admitLaunch(true, false, BOOT, true, 20_509));
+            s.wake.vehiclePriority(true);
+            s.wake.vendor(true, false, true);
+            s.wake.ignition(ACC);
+            if (reverseFirst) s.wake.vehiclePriority(false);
+            else s.wake.vendor(true, true, true);
+            s.wake.ignition(DRIVE);
+            s.advance(15_000);
+            assertEquals(0, s.resumes);
+            assertEquals(0, s.count());
+            s.wake.vehiclePriority(false);
+            s.wake.vendor(true, true, true);
+            s.wake.ignition(DRIVE);
+            assertEquals(1, s.resumes);
+            assertTrue(s.wake.admitLaunch(true, false, RESUME, true, 35_509));
+            assertFalse(s.wake.admitLaunch(true, false, BOOT, true, 35_600));
+        }
+    }
+
+    @Test public void missingBootUsesFreshSdkReadWithoutAnotherHostOrBlindTimer() {
+        Stand s = new Stand();
+        assertFalse(s.wake.admitLaunch(true, false, HOST, true, 14_525));
+        s.wake.ignition(DRIVE);
+        s.advance(30_000);
+        assertEquals(0, s.count());
+        assertEquals(0, s.resumes);
+        s.wake.navigationHealth(1, 29_999, 30_000);
+        s.wake.navigationHealth(1, 30_000, 31_501);
+        s.wake.navigationHealth(1, 45_001, 45_000);
+        for (int mode : new int[]{-1, 2, 4}) s.wake.navigationHealth(mode, 45_000, 45_010);
+        assertEquals(0, s.resumes);
+        s.wake.navigationHealth(1, 45_000, 45_050);
+        s.wake.navigationHealth(3, 45_000, 45_100);
+        assertEquals(1, s.resumes);
+        assertTrue(s.wake.admitLaunch(true, false, RESUME, true, 45_105));
+        assertFalse(s.wake.admitLaunch(true, false, BOOT, true, 45_106));
+        s.wake.navigationHealth(1, 60_000, 60_010);
+        assertEquals(1, s.resumes);
+    }
+
+    @Test public void genuineLateHostCanRescueMissedBootAndDoesNotNeedAdbOrMenu() {
+        Stand s = new Stand();
+        s.wake.vendor(null, false, false, false);
+        assertFalse(s.wake.admitLaunch(true, false, HOST, true, 14_525));
+        s.wake.ignition(DRIVE);
+        assertFalse(s.wake.admitLaunch(true, false, HOST, true, 44_999));
+        assertTrue(s.wake.admitLaunch(true, false, HOST, true, 45_000));
+    }
+
+    @Test public void noColdEntryWhenWithdrawalPrecedesBootOrFallback() {
+        for (String stop : new String[]{"33", "36", "driver", "mode1", "mode2", "mode4", "off", "menu", "camera"}) {
+            Stand s = new Stand();
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, 14_525));
+            s.wake.ignition(DRIVE);
+            s.advance(5_000);
+            switch (stop) {
+                case "33": s.wake.action(33, s.time - 1_450); break;
+                case "36": s.wake.action(36, s.time); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "mode1": s.wake.mode(1, s.time); break;
+                case "mode2": s.wake.mode(2, s.time); break;
+                case "mode4": s.wake.mode(4, s.time); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "menu": s.wake.vendor(true, false, true); break;
+                case "camera": s.wake.vehiclePriority(true); break;
+            }
+            s.wake.navigationHealth(1, 45_000, 45_050);
+            assertFalse(stop, s.wake.admitLaunch(true, false, HOST, true, 45_100));
+            assertFalse(stop, s.wake.admitLaunch(true, false, BOOT, true, 45_200));
+            s.advance(150_000);
+            assertEquals(stop, 0, s.resumes);
+            assertEquals(stop, 0, s.count());
+        }
+    }
+
+    @Test public void returnAfterEarlyExitStillRequiresTwoNewSignalsAndBootOrFreshHealth() {
+        for (boolean receivedBoot : new boolean[]{true, false}) {
+            Stand s = new Stand();
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, 14_525));
+            s.wake.ignition(DRIVE);
+            s.advance(100);
+            s.wake.action(33, s.time);
+            if (receivedBoot) assertFalse(s.wake.admitLaunch(true, false, BOOT, true, 20_509));
+            s.advance(1);
+            s.wake.navigationReturned(s.time, s.time - 1);
+            assertEquals(0, s.resumes);
+            s.wake.navigationReturned(s.time, s.time);
+            assertEquals(receivedBoot ? 1 : 0, s.resumes);
+            s.wake.navigationHealth(1, 45_000, 45_050);
+            assertEquals(1, s.resumes);
+            assertTrue(s.wake.admitLaunch(true, false, RESUME, true, 45_100));
+        }
+    }
+
+    @Test public void manualQuickBootPackageReplacementAndLateHostRemainImmediate() {
+        for (String reason : new String[]{"manual", "boot:android.intent.action.QUICKBOOT_POWERON",
+                "boot:android.intent.action.MY_PACKAGE_REPLACED"}) {
+            Stand s = new Stand();
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, 14_525));
+            assertTrue(reason, s.wake.admitLaunch(!reason.equals("manual"), false, reason, true, 15_000));
+        }
+        Stand late = new Stand();
+        assertTrue(late.wake.admitLaunch(true, false, HOST, false, 268_000));
+        Stand warm = new Stand();
+        assertTrue(warm.wake.admitLaunch(true, true, HOST, false, 14_525));
+    }
+
+    @Test public void vehiclePriorityRevokesProbesWithoutClearingDriverChoice() {
+        Stand s = new Stand();
+        s.hold = true;
+        s.wake.ignition(DRIVE);
+        s.advance(900);
+        assertTrue(s.guards.get(0).getAsBoolean());
+        s.wake.vehiclePriority(true);
+        assertFalse(s.guards.get(0).getAsBoolean());
+        assertFalse(s.wake.admit(true, false));
+        assertFalse(s.wake.admit(false, false));
+        s.wake.yieldDisplay("driver_choice");
+        s.wake.vehiclePriority(false);
+        s.advance(60_000);
+        assertEquals(0, s.resumes);
+        assertFalse(s.wake.admit(true, false));
+        assertEquals(1, s.count());
+    }
+
     @Test public void bootWithdrawalAndLateDimRestartRequestEvidenceWithoutGrantOrLaunch() {
         Stand s = new Stand();
         s.wake.ignition(DRIVE);
@@ -107,7 +271,7 @@ public final class InstrumentWakeRecoveryTest {
 
     @Test public void refreshIsLimitedToLiveBootExitWithNoOtherOwner() {
         for (String stop : new String[]{"choice", "off", "conflict", "window", "display",
-                "mode", "exit36", "manual", "expired", "busy"}) {
+                "mode", "exit36", "manual", "expired", "busy", "vehicle"}) {
             Stand s = new Stand();
             s.wake.ignition(DRIVE);
             s.advance(stop.equals("expired") ? 130_000 : 1);
@@ -123,6 +287,7 @@ public final class InstrumentWakeRecoveryTest {
                 case "exit36": s.wake.action(36, s.time); break;
                 case "manual": s.wake.admit(false, true); break;
                 case "busy": s.busy = true; break;
+                case "vehicle": s.wake.vehiclePriority(true); break;
             }
             s.advance(6_000);
             s.wake.dimMenuRestarted();

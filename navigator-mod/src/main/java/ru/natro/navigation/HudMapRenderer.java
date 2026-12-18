@@ -279,6 +279,8 @@ final class HudMapRenderer {
         if (nextNavigation == null) {
             routeGuidanceActive = false;
             latestNavigationFrame = null;
+            navigationCamera = null;
+            cursorStyler.clearFix();
             overlayPlacement.updateNavigationState(false, false, 0, Double.NaN,
                     Double.NaN, Double.NaN, 0);
             trafficLightMapLayer.clearData();
@@ -337,6 +339,8 @@ final class HudMapRenderer {
                 frame.routeTurnsSampleElapsedMs, frame.routeTurns);
         applySublayerOrder();
         if (!frame.isValid()) {
+            navigationCamera = null;
+            cursorStyler.clearFix();
             relayoutOverlays(false);
             return;
         }
@@ -349,9 +353,17 @@ final class HudMapRenderer {
                     : frame.routeActive
                     ? frame.speedKmh >= 90d ? 14.5f : frame.speedKmh >= 50d ? 15.2f : 16f
                     : 15.5f;
+            // A missing course is not a northbound fix. Keep the independent map's view
+            // orientation without feeding a camera angle back into Guidance or the cursor.
+            float azimuth = (float) frame.bearingDegrees;
+            if (!finite(azimuth)) {
+                AppliedCamera current = lastAppliedCamera != null ? lastAppliedCamera
+                        : map == null ? null : readAppliedCamera(map);
+                if (current != null) azimuth = current.azimuth;
+                else if ("NORTH_UP".equals(profile.cameraMode)) azimuth = 0f;
+            }
             navigationCamera = new NavigatorStatePublisher.CameraState(
-                    frame.latitude, frame.longitude, baseZoom, (float) frame.bearingDegrees,
-                    profile.tiltDegrees);
+                    frame.latitude, frame.longitude, baseZoom, azimuth, profile.tiltDegrees);
             // This MapWindow has one camera owner. Exact tilt/zoom/focus settings therefore work
             // independently without alternating against GuidanceCamera every second.
             applyCamera(false);

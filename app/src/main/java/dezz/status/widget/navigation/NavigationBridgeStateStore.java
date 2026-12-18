@@ -39,7 +39,8 @@ public final class NavigationBridgeStateStore {
         synchronized (NavigationBridgeStateStore.class) {
             if (!sessionId.equals(boundedSession(sourceSession))) return false;
             NavigationSnapshotV2 current = snapshot;
-            if (current != null && next.sequence <= current.sequence) return false;
+            if (current != null && (next.sequence <= current.sequence
+                    || next.routeEpoch < current.routeEpoch)) return false;
             snapshot = next;
             if (!next.routeActive || next.maneuverIdentity.isEmpty()) {
                 maneuverArtwork = null;

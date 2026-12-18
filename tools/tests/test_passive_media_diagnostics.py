@@ -77,6 +77,7 @@ public class Context {
 """,
     "android/view/KeyEvent.java": """package android.view;
 public class KeyEvent {
+ public static final int ACTION_DOWN=0;
  public static final int KEYCODE_HEADSETHOOK=79,KEYCODE_MEDIA_PLAY_PAUSE=85,KEYCODE_MEDIA_STOP=86,
  KEYCODE_MEDIA_NEXT=87,KEYCODE_MEDIA_PREVIOUS=88,KEYCODE_MEDIA_REWIND=89,
  KEYCODE_MEDIA_FAST_FORWARD=90,KEYCODE_MEDIA_PLAY=126,KEYCODE_MEDIA_PAUSE=127,
@@ -91,7 +92,7 @@ public class KeyEvent {
 """,
     "android/media/MediaMetadata.java": """package android.media;public class MediaMetadata {}""",
     "android/media/session/PlaybackState.java": """package android.media.session;
-public class PlaybackState {public int getState(){return 3;}public long getLastPositionUpdateTime(){return 1000;}}""",
+public class PlaybackState {public static final int STATE_PAUSED=2,STATE_PLAYING=3;public int getState(){return 3;}public long getLastPositionUpdateTime(){return 1000;}}""",
     "android/media/session/MediaController.java": """package android.media.session;
 import android.media.MediaMetadata;import android.os.Handler;
 public class MediaController {
@@ -156,11 +157,17 @@ public class PassiveMediaReplay {
   Handler.drain("media-key-observer");Handler.drain("media-session-observer");
   DiagnosticJournal.lines.clear();
   PlaybackState pause=new PlaybackState(){ public int getState(){return 2;} };
+  key(c,Intent.ACTION_MEDIA_BUTTON,85,0,0,900,900);
+  key(c,Intent.ACTION_MEDIA_BUTTON,85,0,1,900,900);
+  key(c,Intent.ACTION_MEDIA_BUTTON,85,1,0,900,900);
+  check(dezz.status.widget.instrument.InstrumentOemController.keys==1);
+  check(dezz.status.widget.instrument.InstrumentOemController.pauses==0);
   SystemClock.now=2000;player.callback.onPlaybackStateChanged(pause);
   SystemClock.now=5000;player.callback.onPlaybackStateChanged(pause);
   SystemClock.now=34263;player.callback.onPlaybackStateChanged(new PlaybackState());
   check(logs().contains("previous=2, current=3, observed_previous_ms=32263"),logs());
   check(!logs().contains("previous=2, current=2"));
+  check(dezz.status.widget.instrument.InstrumentOemController.pauses==1);
   check(logs().contains("cause=unknown"));
  }
  static void passiveForwardingAndAllPlayers(){
@@ -259,6 +266,13 @@ class PassiveMediaDiagnosticsTests(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory(prefix="natro-passive-media-")
         cls.folder = Path(cls.temp.name)
         sources = dict(STUBS)
+        sources["dezz/status/widget/instrument/InstrumentOemController.java"] = """
+package dezz.status.widget.instrument;
+public class InstrumentOemController {
+    public static int keys, pauses;
+    public static void observeMediaEdge(boolean pause){if(pause)pauses++;else keys++;}
+}
+"""
         for name in ("SteeringKeyDiagnostics", "MediaKeyObservation", "MediaKeySystemLog", "MediaKeyLogRecord", "BoundedUtf8Tail", "ThreadDumpFormatter"):
             sources[f"dezz/status/widget/diagnostics/{name}.java"] = (JAVA / f"diagnostics/{name}.java").read_text()
         sources["dezz/status/widget/diagnostics/PassiveMediaReplay.java"] = REPLAY

@@ -12,6 +12,8 @@ class MusicBootstrapReplayTest(unittest.TestCase):
   sources={
    'dezz/status/widget/launcher/MediaAutoResumeWifi.java':'''package dezz.status.widget.launcher;
     public final class MediaAutoResumeWifi {
+     public static volatile boolean online=true;
+     public static boolean connected(android.content.Context c){return online;}
      public static String snapshot(android.content.Context c){return "fixture_network_snapshot";}
     }''',
    'android/os/SystemClock.java':'package android.os; public class SystemClock {public static volatile long now; public static long elapsedRealtime(){return now;}}',
@@ -74,9 +76,14 @@ class MusicBootstrapReplayTest(unittest.TestCase):
    'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
    'dezz/status/widget/launcher/MediaResumeCommand.java':'''package dezz.status.widget.launcher; public class MediaResumeCommand {
     static volatile int plays;static volatile String playThread;
-    static class DispatchTrace{String result="SESSION_COMMAND",detail="test";}
-    static DispatchTrace playBrowserSession(android.content.Context c,android.media.session.MediaSession.Token t,String p){
-     playThread=Thread.currentThread().getName();plays++;return new DispatchTrace();}}''',
+    enum Result { SESSION_COMMAND, WAITING_FOR_WIFI }
+    static class DispatchTrace{Result result=Result.SESSION_COMMAND;String detail="test";}
+    static DispatchTrace playBrowserSession(android.content.Context c,android.media.session.MediaSession.Token t,String p,java.util.function.BooleanSupplier permit){
+     DispatchTrace result=new DispatchTrace();
+     if(BootPlayPermit.beforePlay(permit)==BootPlayPermit.Decision.WAIT_FOR_WIFI){
+      result.result=Result.WAITING_FOR_WIFI;return result;
+     }
+     playThread=Thread.currentThread().getName();plays++;return result;}}''',
    'dezz/status/widget/launcher/MediaAutoResumeController.java':'''package dezz.status.widget.launcher;public class MediaAutoResumeController {
     static MediaResumeCommand.DispatchTrace guardedBrowserDispatch(android.content.Context c,java.util.function.BooleanSupplier p,java.util.function.Supplier<MediaResumeCommand.DispatchTrace>d){return p.getAsBoolean()?d.get():null;}}''',
    'dezz/status/widget/launcher/Replay.java':r'''package dezz.status.widget.launcher;
@@ -197,6 +204,16 @@ public class Replay {
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34201,missing);
      await(()->replies().stopped());
      check(NatroMusicBootstrap.blocksColdPlay(),"missing token cannot release barrier");check(MediaResumeCommand.plays==0,"no token no play");break;
+    case "wifi_lost":
+     req=request(3);invoke(req,"prepare");MediaAutoResumeWifi.online=false;
+     callback(context.resolver.client);await(()->replies().stopped());
+     check(MediaResumeCommand.plays==0,"offline callback played");
+     check(NatroMusicBootstrap.blocksColdPlay(),"expired token must not clear barrier");
+     MediaAutoResumeWifi.online=true;
+     await(()->NatroMusicBootstrap.request(context,permit::get).equals("bootstrap_scheduled"));
+     await(()->context.resolver.client.calls==2);
+     callback(context.resolver.client);await(()->MediaResumeCommand.plays==1);
+     check(MediaResumeCommand.plays==1,"one fresh token after Wi-Fi reconnected");break;
     case "retry":
      req=request(1);finish(req);check(NatroMusicBootstrap.request(context,permit::get).equals("bootstrap_scheduled"),"retry admitted");
      await(()->context.resolver.client.calls==1);break;
@@ -215,6 +232,7 @@ public class Replay {
  }
 }'''
   }
+  sources['dezz/status/widget/launcher/BootPlayPermit.java']=(ROOT/'app/src/main/java/dezz/status/widget/launcher/BootPlayPermit.java').read_text()
   sources['dezz/status/widget/launcher/NatroMusicBootstrap.java']=(ROOT/'app/src/main/java/dezz/status/widget/launcher/NatroMusicBootstrap.java').read_text()
   for name,data in sources.items():
    p=cls.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(data)
@@ -222,7 +240,7 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','retry','limit','blocked']:
+  for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_lost','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)
  def test_reply_lifecycle(self):

@@ -13,12 +13,11 @@ package ru.natro.navigation;
 
 public final class PositionReplay {
     private static final double NAN = Double.NaN;
-    private final NavigationPositionPolicy policy = new NavigationPositionPolicy();
 
     private NavigationPositionPolicy.Position sample(String status, long now,
             double liveLat, double liveLon, double liveHeading,
             double routeLat, double routeLon, double routeHeading) {
-        return policy.select(true, status, now, liveLat, liveLon, liveHeading,
+        return NavigationPositionPolicy.select(true, status, liveLat, liveLon, liveHeading,
                 routeLat, routeLon, routeHeading);
     }
 
@@ -47,7 +46,7 @@ public final class PositionReplay {
     void gapCannotSurviveDeparture() {
         sample("ON_ROUTE", 1000, 55, 37, 0, 55.1, 37.1, 90);
         point(sample("ON_ROUTE", 1100, 55, 37, 0, NAN, NAN, NAN),
-                55.1, 37.1, 90, "ON_ROUTE_GAP");
+                55, 37, 0, "GUIDANCE_LOCATION");
         point(sample("ROUTE_LOST", 1200, 55.2, 37.2, 135, NAN, NAN, NAN),
                 55.2, 37.2, 135, "GUIDANCE_LOCATION");
         // Returning without a new matched sample must not resurrect the earlier hold cache.
@@ -68,7 +67,6 @@ public final class PositionReplay {
                 55.2, 37.2, 120, "GUIDANCE_LOCATION");
         point(sample("RETURNED_TO_ROUTE", 1200, 55.3, 37.3, 125, 55.31, 37.31, 130),
                 55.31, 37.31, 130, "ROUTE_POSITION");
-        policy.reset(); // Publisher calls this when the route epoch changes.
         point(sample("ON_ROUTE", 1250, 55.4, 37.4, 140, NAN, NAN, NAN),
                 55.4, 37.4, 140, "GUIDANCE_LOCATION");
         point(sample("ON_ROUTE", 1300, 55.4, 37.4, 140, 55.41, 37.41, 145),
@@ -77,7 +75,7 @@ public final class PositionReplay {
 
     void noActiveRouteOrUnknownStatus() {
         for (String status : new String[]{"ON_ROUTE", "NOT_ON_ROUTE", "ROUTE_FINISHED"}) {
-            point(policy.select(false, status, 1000, 55, 37, 45, 56, 38, 90),
+            point(NavigationPositionPolicy.select(false, status, 55, 37, 45, 56, 38, 90),
                     55, 37, 45, "GUIDANCE_LOCATION");
         }
         for (String status : new String[]{null, "", "UNKNOWN", "ROUTE_FINISHED", "FUTURE_VALUE"}) {
@@ -86,10 +84,10 @@ public final class PositionReplay {
         }
     }
 
-    void boundedOnRouteGap() {
+    void missingPointUsesCurrentFix() {
         sample("ON_ROUTE", 1000, 55, 37, 0, 56, 38, 90);
         point(sample("ON_ROUTE", 3500, 55, 37, 0, NAN, NAN, NAN),
-                56, 38, 90, "ON_ROUTE_GAP");
+                55, 37, 0, "GUIDANCE_LOCATION");
         point(sample("ON_ROUTE", 3501, 55, 37, 0, NAN, NAN, NAN),
                 55, 37, 0, "GUIDANCE_LOCATION");
         sample("ON_ROUTE", 4000, 55, 37, 0, 56, 38, 90);
@@ -104,6 +102,32 @@ public final class PositionReplay {
         }
         point(sample("ON_ROUTE", 1000, 55, 37, 45, 56, 38, NAN),
                 56, 38, 45, "ROUTE_POSITION");
+    }
+
+    void noHeadingOrFix() {
+        point(sample("ON_ROUTE", 500, 55, 37, NAN, 56, 38, NAN),
+                56, 38, NAN, "ROUTE_POSITION");
+        point(sample("ON_ROUTE", 501, 55, 37, NAN, NAN, NAN, NAN),
+                55, 37, NAN, "GUIDANCE_LOCATION");
+        point(sample("ON_ROUTE", 502, NAN, NAN, 12, NAN, NAN, 30),
+                NAN, NAN, NAN, "NO_FIX");
+        point(sample("NOT_ON_ROUTE", 503, NAN, NAN, 20, 56, 38, 90),
+                NAN, NAN, NAN, "NO_FIX");
+    }
+
+    void forwardBackwardAndOldFrame() {
+        long stamp = 1500;
+        for (int i : new int[]{0, 1, 30, 2, 0, -1, 1}) {
+            double lat=55+i*0.001;
+            point(sample("ON_ROUTE", ++stamp, 55, 37, 45, lat, 38, 90+i),
+                    lat, 38, 90+i, "ROUTE_POSITION");
+        }
+        NavigationPositionPolicy.FrameOrder order = new NavigationPositionPolicy.FrameOrder();
+        if (!order.accept(1,1,100,100,1500) || order.accept(1,1,101,101,1500)
+                || !order.accept(2,3,100,101,1500) || order.accept(2,2,101,101,1500)
+                || order.accept(1,4,101,101,1500) || order.accept(2,4,99,101,1500)
+                || order.accept(2,4,102,101,1500) || order.accept(2,4,101,1601,1500)
+                || !order.accept(2,4,1602,1602,1500)) throw new AssertionError("frame order");
     }
 
     void stationaryLocationIsNotInventedMotion() {
@@ -145,8 +169,9 @@ class NavigationPositionReplayTest(unittest.TestCase):
 
 
 for case in ("offRouteSequence", "gapCannotSurviveDeparture", "onRouteParallelStreetDrift",
-             "returnAndReroute", "noActiveRouteOrUnknownStatus", "boundedOnRouteGap",
-             "invalidMatchingAndIndependentHeading", "stationaryLocationIsNotInventedMotion"):
+             "returnAndReroute", "noActiveRouteOrUnknownStatus", "missingPointUsesCurrentFix",
+             "invalidMatchingAndIndependentHeading", "noHeadingOrFix", "forwardBackwardAndOldFrame",
+             "stationaryLocationIsNotInventedMotion"):
     setattr(NavigationPositionReplayTest, "test_" + case,
             lambda self, name=case: self.replay(name))
 

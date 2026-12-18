@@ -134,17 +134,31 @@ class InstrumentWakeOwnershipTest(unittest.TestCase):
 
 
 class InstrumentIgnitionReplayTest(unittest.TestCase):
-    def test_repeated_watch_cannot_rearm_with_previous_drive(self):
+    def test_repeated_watch_cannot_rearm_previous_drive_or_release_live_parking_hold(self):
         # Use production watchPanel, not just a duplicate call to the policy class.
         source = (PANEL / "InstrumentOemController.java").read_text()
         replay = r"""package dezz.status.widget.instrument;
 import java.util.*;
 import java.util.function.*;
+import dezz.status.widget.driver.DriverClimateIgnitionPolicy;
 import static dezz.status.widget.driver.DriverClimateIgnitionPolicy.*;
-final class IgnitionReplay implements InstrumentPanelLaunchCoordinator.Scheduler, InstrumentWakeRecovery.Host {
+final class InstrumentOemController implements InstrumentPanelLaunchCoordinator.Scheduler, InstrumentWakeRecovery.Host {
+    static InstrumentOemController instance;
+    static boolean vehicleOverlay;
+    boolean reverse, gearSubscribed, tsrHidden, tsrBusy;
+    static class Tsr { void refresh() {} }
+    Tsr tsr;
+    static class CarIntegration {
+        static class TelemetryValue {
+            String id; double value;
+            TelemetryValue(String id, double value){this.id=id;this.value=value;}
+        }
+    }
     static class CarIntegrations {
+        static Set<String> signals=Collections.emptySet();
         static CarIntegrations get(Object o) { return new CarIntegrations(); }
-        void unsubscribeTelemetry(Object o) { }
+        void subscribeTelemetry(Set<String> ids, Object o) { signals=ids; }
+        void unsubscribeTelemetry(Object o) { signals=Collections.emptySet(); }
     }
     static class Monitor { void stop() { } }
     Object context, ignition;
@@ -167,7 +181,6 @@ final class IgnitionReplay implements InstrumentPanelLaunchCoordinator.Scheduler
     }
     void scheduleWhiteBar() {}
     void reconcileObserver() {}
-    void reconcileIgnition() {ignitionSubscribed=watchingPanel;}
     void syncVendorState(){wake.vendor(dim, !Boolean.FALSE.equals(dim), true);}
     WATCH_PANEL
     void advance(long ms){
@@ -178,7 +191,39 @@ final class IgnitionReplay implements InstrumentPanelLaunchCoordinator.Scheduler
         }
         clock=end;
     }
-    void sensor(){lastIgnition=(int)DRIVE; wake.ignition(DRIVE);}
+    void sensor(){onIgnition(new CarIntegration.TelemetryValue(InstrumentWakeRecovery.IGNITION, DRIVE));}
+    void gear(double value){onIgnition(new CarIntegration.TelemetryValue("ISensor.gear",value));}
+    void parking(){
+        instance=this;
+        watchPanel(2,false);
+        if (!CarIntegrations.signals.contains("ISensor.gear")) throw new AssertionError("missing gear");
+        wake.admitLaunch(true,false,"integration-host",true,14525);
+        sensor();
+        gear(2097728); // R
+        if (wake.admitLaunch(true,false,"boot:android.intent.action.BOOT_COMPLETED",true,20509))
+            throw new AssertionError("reverse");
+        gear(2097696.1); gear(99); // cannot clear R with malformed or unknown data
+        if (resumes!=0) throw new AssertionError("bad gear");
+        setVehicleOverlayActive(true);
+        gear(2097696); // D, parking camera still visible
+        if (resumes!=0) throw new AssertionError("parking");
+        setVehicleOverlayActive(false);
+        if (resumes!=1) throw new AssertionError("camera gone");
+        gear(2097728); // R again before the queued re-evaluation
+        if (wake.admitLaunch(true,false,"power-or-priority-return",true,21200))
+            throw new AssertionError("late priority");
+        onIgnition(new CarIntegration.TelemetryValue(InstrumentWakeRecovery.IGNITION, OFF));
+        if (resumes!=1) throw new AssertionError("resumed at OFF");
+        sensor();
+        if (resumes!=2 || !wake.admitLaunch(true,false,"power-or-priority-return",true,24000))
+            throw new AssertionError("old reverse after off");
+        tsr=new Tsr();
+        watchPanel(-1,false);
+        if (!CarIntegrations.signals.equals(Collections.singleton(InstrumentWakeRecovery.IGNITION)))
+            throw new AssertionError("TSR-only");
+        setVehicleOverlayActive(true);setVehicleOverlayActive(false);advance(120000);
+        if (resumes!=2 || calls!=0) throw new AssertionError("stale request after disable");
+    }
     void run(boolean freshBeforeOn){
         watchPanel(2,false);
         sensor();
@@ -203,16 +248,21 @@ final class IgnitionReplay implements InstrumentPanelLaunchCoordinator.Scheduler
         if(calls!=2) throw new AssertionError("old drive after QuickBoot");
     }
     public static void main(String[] args){
-        new IgnitionReplay().run(false);
-        new IgnitionReplay().run(true);
+        new InstrumentOemController().run(false);
+        new InstrumentOemController().run(true);
+        new InstrumentOemController().parking();
     }
 }"""
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "IgnitionReplay.java"
-            path.write_text(replay.replace("WATCH_PANEL", method(source, "void watchPanel(")), encoding="utf-8")
+            callbacks = "\n".join(method(source, signature) for signature in (
+                "void watchPanel(", "private void reconcileIgnition(",
+                "public static void setVehicleOverlayActive(", "private void onIgnition("))
+            path.write_text(replay.replace("WATCH_PANEL", callbacks), encoding="utf-8")
             sources = [PANEL / ("Instrument" + name + ".java") for name in (
                 "WakeRecovery", "Presentation", "PanelLaunchCoordinator")]
             subprocess.run(["java", "com.sun.tools.javac.Main", "-d", temp, path,
-                            WIDGET / "driver/DriverClimateIgnitionPolicy.java", *sources], check=True, timeout=30)
-            subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.IgnitionReplay"],
+                            WIDGET / "driver/DriverClimateIgnitionPolicy.java",
+                            WIDGET / "car/EcarxSignalDecoder.java", *sources], check=True, timeout=30)
+            subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.InstrumentOemController"],
                            check=True, timeout=15)

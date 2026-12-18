@@ -13,14 +13,16 @@ final class GuidanceTurn {
     private static final Class<?>[] NO_ARGS = new Class<?>[0];
 
     final Object manoeuvre;
-    final double meters;
+    final double meters, directedMeters;
     final String reason;
     // Both are distances from the cursor. Keep one rival on either side of the selection:
     // a rounded label can cover the farther rival while excluding the closest one.
     final int nextMeters;
     final int otherMeters;
 
-    private GuidanceTurn(Object manoeuvre, double meters, String reason, Rivals rivals) {
+    private GuidanceTurn(Object manoeuvre, double meters, double directedMeters,
+                         String reason, Rivals rivals) {
+        this.directedMeters = directedMeters;
         this.manoeuvre = manoeuvre;
         this.meters = meters;
         this.reason = reason;
@@ -30,10 +32,15 @@ final class GuidanceTurn {
     }
 
     private static GuidanceTurn missing(String reason) {
-        return new GuidanceTurn(null, Double.NaN, reason, null);
+        return new GuidanceTurn(null, Double.NaN, Double.NaN, reason, null);
     }
 
     static GuidanceTurn select(Object naviKitGuidance, Object routePosition, List<?> upcomingManoeuvres) {
+        return select(naviKitGuidance, routePosition, upcomingManoeuvres, null);
+    }
+
+    static GuidanceTurn select(Object naviKitGuidance, Object routePosition,
+                               List<?> upcomingManoeuvres, String expectedRouteId) {
         if (naviKitGuidance == null || routePosition == null || upcomingManoeuvres == null) {
             return missing("unavailable");
         }
@@ -41,10 +48,10 @@ final class GuidanceTurn {
         double meters;
         try {
             next = get(naviKitGuidance, "getNextManeuver");
-            if (next == null) return missing("unavailable");
+            if (next == null) return missing("absent");
             meters = number(get(next, "getDistance"));
         } catch (Exception | LinkageError unavailable) {
-            return missing("unavailable");
+            return missing("read_error");
         }
         if (!validDistance(meters)) return missing("invalid");
         try {
@@ -54,6 +61,7 @@ final class GuidanceTurn {
             Object route = get(naviKitGuidance, "route");
             Object routeId = route == null ? null : get(route, "getRouteId");
             if (!(routeId instanceof String) || ((String) routeId).isEmpty()) return missing("off_route");
+            if (expectedRouteId != null && !expectedRouteId.equals(routeId)) return missing("route_changed");
             Class<?> positionType = Class.forName("com.yandex.mapkit.navigation.RoutePosition");
             Method onRoute = positionType.getMethod("onRoute", String.class);
             if (!Boolean.TRUE.equals(onRoute.invoke(routePosition, routeId))) return missing("off_route");
@@ -61,6 +69,7 @@ final class GuidanceTurn {
             Method distanceTo = positionType.getMethod("distanceTo", positionType);
             Object selected = null;
             boolean distanceOnly = false;
+            double directed = Double.NaN;
             int inRange = 0;
             Rivals rivals = new Rivals();
             for (Object value : upcomingManoeuvres) {
@@ -79,6 +88,7 @@ final class GuidanceTurn {
                     if (noPoint || samePoint(point, candidate)) {
                         if (selected != null) return missing("ambiguous");
                         selected = value;
+                        directed = ahead;
                         distanceOnly = noPoint;
                         continue;
                     }
@@ -88,14 +98,14 @@ final class GuidanceTurn {
             if (selected == null) return missing("unmatched");
             if (distanceOnly && inRange != 1) return missing("ambiguous");
             if (get(selected, "getAnnotation") == null) return missing("invalid");
-            return new GuidanceTurn(selected, meters, distanceOnly ? "distance" : "matched", rivals);
+            return new GuidanceTurn(selected, meters, directed, distanceOnly ? "distance" : "matched", rivals);
         } catch (Exception | LinkageError invalid) {
             // NaviKit supplied a target. A broken route wrapper must not redirect it to nearest().
             return missing("invalid");
         }
     }
 
-    /** Same ambiguity check for the publisher's Windshield fallback if NaviKit is absent. */
+    /** Annotation-only measurement for the historical comparison. Never a published choice. */
     static GuidanceTurn fallback(Object routePosition, List<?> upcomingManoeuvres, Object selected) {
         if (routePosition == null || selected == null || upcomingManoeuvres == null) {
             return missing("unavailable");
@@ -116,7 +126,7 @@ final class GuidanceTurn {
                 if (distance == meters) return missing("ambiguous");
                 if (validDistance(distance)) rivals.add(meters, distance);
             }
-            return new GuidanceTurn(selected, meters, "windshield", rivals);
+            return new GuidanceTurn(selected, meters, meters, "windshield", rivals);
         } catch (Exception | LinkageError unavailable) {
             return missing("unavailable");
         }

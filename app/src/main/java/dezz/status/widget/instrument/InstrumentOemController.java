@@ -9,7 +9,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 
-import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import dezz.status.widget.driver.DriverClimateIgnitionPolicy;
@@ -51,7 +52,7 @@ public final class InstrumentOemController {
     private final DimMenuObservation dimProcess = new DimMenuObservation();
     private long snapshotAt = -1;
     private int lastIgnition = -1;
-    private boolean watchingPanel, ignitionSubscribed;
+    private boolean watchingPanel, ignitionSubscribed, gearSubscribed;
     private volatile boolean retainedNavigationPriority;
     private final InstrumentWakeRecovery wake;
     private String whiteStatus = "Не изменено";
@@ -68,11 +69,32 @@ public final class InstrumentOemController {
         @Override public void onChange(boolean selfChange) { scheduleWhiteBar(); }
     };
     private final CarIntegration.TelemetryListener ignition = this::onIgnition;
+    private boolean reverse;
+    private static boolean vehicleOverlay;
+
+    /** MAIN. Share the service's confirmed camera/parking hold, never replace its listener. */
+    public static void setVehicleOverlayActive(boolean active) {
+        vehicleOverlay = active;
+        InstrumentOemController owner = instance;
+        if (owner != null) owner.wake.vehiclePriority(active || owner.reverse);
+    }
 
     private void onIgnition(CarIntegration.TelemetryValue value) {
+        if ("ISensor.gear".equals(value.id)) {
+            if (!watchingPanel || !Double.isFinite(value.value) || value.value != Math.rint(value.value)) return;
+            String gear = dezz.status.widget.car.EcarxSignalDecoder.gearDisplayName((long)value.value);
+            if (gear == null) return;
+            reverse = "R".equals(gear);
+            wake.vehiclePriority(reverse || vehicleOverlay);
+            return;
+        }
         if (!InstrumentWakeRecovery.IGNITION.equals(value.id)) return;
         if (watchingPanel) wake.ignition(value.value);
         int state = (int) value.value;
+        if (value.value == DriverClimateIgnitionPolicy.OFF || value.value == DriverClimateIgnitionPolicy.LOCK) {
+            reverse = false;
+            wake.vehiclePriority(vehicleOverlay);
+        }
         if (state != lastIgnition && state == DriverClimateIgnitionPolicy.DRIVE && tsrHidden && tsr != null && !tsrBusy) tsr.refresh();
         lastIgnition = state;
     }
@@ -106,15 +128,22 @@ public final class InstrumentOemController {
 
     private void reconcileIgnition() {
         boolean needed = watchingPanel || tsr != null;
-        if (needed == ignitionSubscribed) return;
+        if (!watchingPanel || !ignitionSubscribed) {
+            reverse = false;
+            wake.vehiclePriority(vehicleOverlay);
+        }
+        if (needed == ignitionSubscribed && gearSubscribed == watchingPanel) return;
         if (needed) {
-            CarIntegrations.get(context).subscribeTelemetry(
-                    Collections.singleton(InstrumentWakeRecovery.IGNITION), ignition);
+            Set<String> signals = new HashSet<>();
+            signals.add(InstrumentWakeRecovery.IGNITION);
+            if (watchingPanel) signals.add("ISensor.gear");
+            CarIntegrations.get(context).subscribeTelemetry(signals, ignition);
         } else {
             CarIntegrations.get(context).unsubscribeTelemetry(ignition);
             lastIgnition = -1;
         }
         ignitionSubscribed = needed;
+        gearSubscribed = watchingPanel;
     }
 
     private void syncVendorState() {
@@ -199,6 +228,7 @@ public final class InstrumentOemController {
                 InstrumentDisplayLauncher.trace("wake " + reason);
             }
         });
+        wake.vehiclePriority(vehicleOverlay);
         preferences = dezz.status.widget.backup.BackupPreferences.open(context.createDeviceProtectedStorageContext(),InstrumentPanelStore.PREFS, Context.MODE_PRIVATE);
         whiteBarEnabled = preferences.getBoolean("hide_oem_white_bar", false);
         whiteOwned = preferences.getBoolean("oem_white_bar_owned", false);
@@ -271,6 +301,9 @@ public final class InstrumentOemController {
                         @Override public void onNavigationMode(int mode, long receivedAt) {
                             if (watchingPanel) wake.mode(mode, receivedAt);
                         }
+                        @Override public void onNavigationHealth(int mode, long checkedAt) {
+                            if (watchingPanel) wake.navigationHealth(mode, checkedAt, SystemClock.elapsedRealtime());
+                        }
                         public void onVendorStateChanged() {
                             syncVendorState();
                             if (whiteBarEnabled) scheduleWhiteBar();
@@ -283,8 +316,9 @@ public final class InstrumentOemController {
             priorityMonitor = null;
         }
     }
-    boolean admitLaunch(boolean automatic, boolean ready) {
-        if (!wake.admit(automatic, ready)) return false;
+    boolean admitLaunch(boolean automatic, boolean ready, String reason, boolean lockedBoot) {
+        if (!wake.admitLaunch(automatic, ready, reason, lockedBoot, SystemClock.elapsedRealtime()))
+            return false;
         repairEpoch++;
         return true;
     }
@@ -327,6 +361,22 @@ public final class InstrumentOemController {
         if (instance.whiteBarEnabled) instance.scheduleWhiteBar();
     }
 
+    /** Never wait for shell IPC on the key or MediaSession callback threads.
+     * Capture the existing window too, even if DimMenu did not start a new process. */
+    public static void observeMediaEdge(boolean pause) {
+        InstrumentOemController owner = instance;
+        if (owner == null || !owner.whiteBarEnabled || !DiagnosticJournal.isEnabled()) return;
+        long receivedAt = SystemClock.elapsedRealtime();
+        owner.main.post(() -> {
+            if (!owner.whiteBarEnabled || !DiagnosticJournal.isEnabled()
+                    || !owner.dimProcess.admitMedia(pause, receivedAt, SystemClock.elapsedRealtime())) return;
+            String trigger = pause ? "player_paused" : "play_pause_down";
+            if (pause) owner.main.postDelayed(
+                    () -> owner.captureDimWindow(null, receivedAt, trigger), 300);
+            else owner.captureDimWindow(null, receivedAt, trigger);
+        });
+    }
+
     /** Diagnostic observer only. Debug state must never change recovery decisions. */
     public static void dimMenuStarted(String pid, long receivedAt) {
         InstrumentOemController owner = instance;
@@ -339,24 +389,31 @@ public final class InstrumentOemController {
             owner.snapshotAt = now;
             // Capture after service creation and again after the media transition.
             for (int delay : new int[]{300, 1_800}) owner.main.postDelayed(
-                    () -> owner.captureDimWindow(pid, receivedAt), delay);
+                    () -> owner.captureDimWindow(pid, receivedAt, "process_start"), delay);
         });
     }
 
-    private void captureDimWindow(String pid, long receivedAt) {
+    private void captureDimWindow(String pid, long receivedAt, String trigger) {
         if (!whiteBarEnabled || !DiagnosticJournal.isEnabled()) return;
         long deadline = receivedAt + 4_000;
-        PrivilegedShell.get(context).runCommand(() -> whiteBarEnabled && DiagnosticJournal.isEnabled()
+        if (SystemClock.elapsedRealtime() > deadline) return;
+        try {
+            PrivilegedShell.get(context).runCommand(() -> whiteBarEnabled && DiagnosticJournal.isEnabled()
                 && SystemClock.elapsedRealtime() <= deadline ? DimMenuObservation.SNAPSHOT : null,
                 (output, error) -> {
                     if (!DiagnosticJournal.isEnabled()) return;
-                    DiagnosticJournal.infoAsync("instrument-oem", "dim_process_probe pid=" + pid
+                    DiagnosticJournal.infoAsync("instrument-oem", "dim_process_probe pid=" + (pid == null ? "untracked" : pid)
+                            + " trigger=" + trigger
                             + " age_ms=" + (SystemClock.elapsedRealtime() - receivedAt)
                             + " failed=" + (error != null) + " "
                             + DimMenuObservation.describe(output, pid)
                             + " panel=" + InstrumentPanelActivity.windowState()
                             + " priority=" + (priorityMonitor == null ? "unknown" : priorityMonitor.navigationEvidence()));
                 });
+        } catch (RuntimeException unavailable) {
+            DiagnosticJournal.infoAsync("instrument-oem", "dim_process_probe trigger=" + trigger
+                    + " unavailable=true physical_pixels=unobserved");
+        }
     }
 
     private void observeDimProcess(String output) {

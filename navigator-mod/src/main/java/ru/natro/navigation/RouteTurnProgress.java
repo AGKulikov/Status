@@ -4,6 +4,7 @@ package ru.natro.navigation;
 import java.util.List;
 
 /**
+ * 3.9.9 comparison only. The publisher never sends the result of this model.
  * Reject a brief re-selection of the just retired turn at a route boundary. Only primitive
  * route keys and actions survive a sample. The selected annotation, its distance, rivals,
  * road and artwork must all come from the current update, even during a correction.
@@ -57,14 +58,14 @@ final class RouteTurnProgress {
         correcting = matched = advancedOnTarget = strictGap = false;
     }
 
-    GuidanceTurn select(long routeEpoch, long now, boolean onRoute, int remaining,
+    GuidanceTurn compare(long routeEpoch, long now, boolean onRoute, int remaining,
                         Object cursor, List<?> annotations, GuidanceTurn raw,
                         RouteCardDetails.Projection projection) {
-        return select(routeEpoch, now, onRoute, remaining, cursor, annotations, raw, projection,
+        return compare(routeEpoch, now, onRoute, remaining, cursor, annotations, raw, projection,
                 "", Double.NaN);
     }
 
-    GuidanceTurn select(long routeEpoch, long now, boolean onRoute, double remainingMeters,
+    GuidanceTurn compare(long routeEpoch, long now, boolean onRoute, double remainingMeters,
                         Object cursor, List<?> annotations, GuidanceTurn raw,
                         RouteCardDetails.Projection projection, String status, double separation) {
         diagnostic = "";

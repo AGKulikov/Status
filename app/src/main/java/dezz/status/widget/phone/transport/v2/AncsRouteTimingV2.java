@@ -51,7 +51,8 @@ public final class AncsRouteTimingV2 {
             case WAIT_RADIO: return Group.RADIO;
             case STARTUP_QUIET: return Group.QUIET;
             case SCANNING: case WAIT_ENROLLED_PRESENCE: return Group.SCAN;
-            case CONNECTING: case WAIT_REASSERT: case WAIT_SYSTEM_CONNECTION: return Group.CONNECT;
+            case CONNECTING: case WAIT_REASSERT: case WAIT_SYSTEM_CONNECTION:
+            case WAIT_LATE_133: return Group.CONNECT;
             case DISCOVERING: case WAIT_HELPER_REDISCOVERY: case WAIT_HELPER_PUBLICATION: return Group.DISCOVERY;
             case SUBSCRIBING_SERVICE_CHANGED: case WAIT_SERVICE_CHANGED_RETRY:
             case VERIFYING_PEER: case WAIT_AUTHORIZATION: case WAIT_ANCS: return Group.AUTH;

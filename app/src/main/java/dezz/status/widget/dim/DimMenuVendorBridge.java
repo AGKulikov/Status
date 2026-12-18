@@ -29,10 +29,13 @@ public final class DimMenuVendorBridge {
         /** SDK observations only. Timestamps are uptime at receipt, before the hop to MAIN. */
         default void onNavigationAction(int action, long receivedAt) {}
         default void onNavigationMode(int mode, long receivedAt) {}
+        /** A successful background read, never an independent SDK grant or withdrawal. */
+        default void onNavigationHealth(int mode, long checkedAt) {}
     }
     interface Events { void state(String method,Object[] args); }
     interface Connection {
         void check() throws Exception;
+        default int checkedMode() { return -1; }
         default boolean refreshIfIdleMode(BooleanSupplier current) throws Exception { return false; }
         void close();
     }
@@ -58,6 +61,8 @@ public final class DimMenuVendorBridge {
     private boolean engineOn=true, engineObserved, malformedPriority;
     private static final int MENU_CLOSE = 5;
     private boolean tabObserved,controlCenterObserved;
+    // Reconnecting does not mean a previously observed foreign tab/center was closed.
+    private boolean tabBusy,centerBusy;
     private int currentTab=-1,controlCenterState,retryIndex;
     private volatile long generation;
     private long tabObservedAt=-1,controlCenterObservedAt=-1;
@@ -111,10 +116,7 @@ public final class DimMenuVendorBridge {
     /** Only refresh an already owned, still-mode-3 presentation. This is NOT permission to
      * switch away from an OEM mode. A conflicting tab or control center always wins. */
     public boolean permitsCurrentPresentation(){
-        return connected && !malformedPriority && (!engineObserved || engineOn)
-                && (!controlCenterObserved || controlCenterState==0)
-                && (!tabObserved || currentTab==DimMenuPanelConfig.STOCK_NAVIGATION_TAB
-                        || currentTab==MENU_CLOSE);
+        return connected && !malformedPriority && !tabBusy && !centerBusy && (!engineObserved || engineOn);
     }
 
     /** Unknown initial callback values never authorize reclaiming the driver display. */
@@ -206,7 +208,18 @@ public final class DimMenuVendorBridge {
             if(!started||generation!=epoch||current!=connection)return;
             CausalDiagnostics.Span trace=CausalDiagnostics.begin("dim-health","generation="+epoch,5000);
             worker.execute(trace.wrap(()->{
-                try {trace.stage("sdk_read","generation="+epoch);current.check();trace.finish("sdk_returned","physical_effect=unobserved");main.post(()->{if(started&&generation==epoch&&current==connection)scheduleHealth(epoch,current);});}
+                try {
+                    trace.stage("sdk_read","generation="+epoch);
+                    long checkedAt = SystemClock.elapsedRealtime();
+                    current.check();
+                    int mode = current.checkedMode();
+                    trace.finish("sdk_returned","physical_effect=unobserved");
+                    main.post(()->{
+                        if(!started||generation!=epoch||current!=connection)return;
+                        scheduleHealth(epoch,current);
+                        if(watchNavigation)listener.onNavigationHealth(mode,checkedAt);
+                    });
+                }
                 catch(Exception|LinkageError failure){trace.fail("sdk_read",failure);main.post(()->lost(epoch,"read_"+failure.getClass().getSimpleName()));}
             }));
         },HEALTH_MS);
@@ -223,6 +236,7 @@ public final class DimMenuVendorBridge {
     private void release(){
         Connection previous=connection;connection=null;connected=false;initialStates.clear();
         engineOn=true;engineObserved=false;clearMenuState();
+        if(!started||!watchNavigation)tabBusy=centerBusy=false;
         if(previous!=null){
             CausalDiagnostics.Span trace=CausalDiagnostics.begin("dim-release","generation="+generation,5000);
             worker.execute(trace.wrap(()->{trace.stage("unregister","shared_owner_disconnect=false");previous.close();trace.finish("released","");}));
@@ -252,10 +266,16 @@ public final class DimMenuVendorBridge {
             if(args==null||args.length==0||!(args[0] instanceof Boolean))return;
             engineObserved=true;
             engineOn=!(boolean)args[0];
-            if(!engineOn)clearMenuState();
+            if(!engineOn){clearMenuState();tabBusy=centerBusy=false;}
         }
-        else if("onTabChanged".equals(method)){currentTab=intArg(args,-1);tabObserved=args!=null&&args.length>0&&args[0] instanceof Number;tabObservedAt=receivedAt;}
-        else if("onControlCenterStateChanged".equals(method)){controlCenterState=intArg(args,-1);controlCenterObserved=args!=null&&args.length>0&&args[0] instanceof Number;controlCenterObservedAt=receivedAt;}
+        else if("onTabChanged".equals(method)){
+            currentTab=intArg(args,-1);tabObserved=args!=null&&args.length>0&&args[0] instanceof Number;tabObservedAt=receivedAt;
+            tabBusy=currentTab!=DimMenuPanelConfig.STOCK_NAVIGATION_TAB && currentTab!=MENU_CLOSE;
+        }
+        else if("onControlCenterStateChanged".equals(method)){
+            controlCenterState=intArg(args,-1);controlCenterObserved=args!=null&&args.length>0&&args[0] instanceof Number;controlCenterObservedAt=receivedAt;
+            centerBusy=controlCenterState!=0;
+        }
         malformedPriority=currentTab<0 && tabObservedAt>=0
                 || controlCenterState<0 && controlCenterObservedAt>=0;
         DiagnosticJournal.infoAsync("dim-subscription", "callback="+method+", "+navigationEvidence());
@@ -266,6 +286,7 @@ public final class DimMenuVendorBridge {
     static final class ReflectionConnection implements Connection {
         private Object menu,callback;
         private Method unregister,read;
+        private int lastCheckedMode = -1;
         private Events navigationEvents;
         private DimNavigationSubscription navigation;
         static Connection open(Context context,Events events,boolean watchNavigation)throws Exception{
@@ -317,8 +338,10 @@ public final class DimMenuVendorBridge {
         private void checkMenu()throws Exception{
             Object observed=read.invoke(menu);
             if(!(observed instanceof Number))throw new IllegalStateException("DIM mode read unavailable");
-            CausalDiagnostics.current().stage("sdk_value","mode="+((Number)observed).intValue());
+            lastCheckedMode = ((Number)observed).intValue();
+            CausalDiagnostics.current().stage("sdk_value","mode="+lastCheckedMode);
         }
+        @Override public int checkedMode(){return lastCheckedMode;}
         @Override public void check()throws Exception{
             checkMenu();
             if(navigationEvents!=null&&navigation==null)subscribeNavigation(navigationEvents);

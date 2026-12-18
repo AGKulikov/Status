@@ -26,6 +26,7 @@ public class DimMenuVendorBridgeTest {
     static final class Listener implements DimMenuVendorBridge.Listener {
         int next,states;
         final List<String> navigation=new ArrayList<>();
+        final List<Integer> health=new ArrayList<>();
         long receivedAt;
         public void onPrevious(){}
         public void onNext(){next++;}
@@ -39,15 +40,66 @@ public class DimMenuVendorBridgeTest {
             assertSame(Looper.getMainLooper(),Looper.myLooper());
             navigation.add("mode="+mode);receivedAt=time;
         }
+        public void onNavigationHealth(int mode,long time){
+            assertSame(Looper.getMainLooper(),Looper.myLooper());
+            health.add(mode);receivedAt=time;
+        }
     }
     static final class Session implements DimMenuVendorBridge.Connection {
         DimMenuVendorBridge.Events events;int closes,checks;boolean failed;
         Session(DimMenuVendorBridge.Events events){this.events=events;}
         public void check(){checks++;if(failed)throw new IllegalStateException("Binder unavailable");}
+        public int checkedMode(){return 1;}
         public void close(){closes++;}
     }
     static void idle(){Shadows.shadowOf(Looper.getMainLooper()).idle();}
     static void after(long millis){Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis));}
+
+    @Test public void healthCanOnlyReportCurrentSuccessfulReadsAndNeverIssuesModeEvents(){
+        Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
+                events->{Session s=new Session(events);sessions.add(s);return s;},lane);
+        bridge.watchNavigation();bridge.start();lane.next();
+        assertTrue(listener.health.isEmpty());
+        after(15_000);
+        long measured=SystemClock.elapsedRealtime();
+        lane.next();
+        assertEquals(Collections.singletonList(1),listener.health);
+        assertEquals(measured,listener.receivedAt);
+        assertTrue(listener.navigation.isEmpty());
+        assertFalse(bridge.navigationIdleConfirmed());
+        after(15_000);sessions.get(0).failed=true;lane.next();
+        assertEquals(1,listener.health.size());
+        lane.next();after(2_000);lane.next();
+        after(15_000);
+        lane.tasks.remove().run(); // posted MAIN callback belongs to the old connection
+        bridge.stop();idle();lane.next();
+        assertEquals(1,listener.health.size());
+        assertTrue(listener.navigation.isEmpty());
+    }
+
+    @Test public void reopeningTheChannelDoesNotDismissAnObservedMenuOrControlCenter(){
+        Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
+                events->{Session s=new Session(events);sessions.add(s);return s;},lane);
+        bridge.watchNavigation();bridge.start();lane.next();
+        assertTrue(bridge.permitsCurrentPresentation());
+        Session a=sessions.get(0);
+        a.events.state("onTabChanged",new Object[]{4});
+        a.events.state("onControlCenterStateChanged",new Object[]{1});idle();
+        a.failed=true;after(15_000);lane.next();lane.next();after(2_000);lane.next();
+        Session b=sessions.get(1);
+        assertTrue(bridge.isConnected());
+        assertFalse(bridge.permitsCurrentPresentation());
+        b.events.state("onControlCenterStateChanged",new Object[]{0});idle();
+        assertFalse(bridge.permitsCurrentPresentation());
+        a.events.state("onTabChanged",new Object[]{5});idle();
+        assertFalse(bridge.permitsCurrentPresentation());
+        b.events.state("onTabChanged",new Object[]{5});idle();
+        assertTrue(bridge.permitsCurrentPresentation());
+        assertFalse(bridge.navigationIdleConfirmed());
+        bridge.stop();lane.next();
+    }
 
     @Test public void registrationIsOffUiAndInitialCallbacksAreCopiedBeforePublication(){
         Lane lane=new Lane();Listener listener=new Listener();

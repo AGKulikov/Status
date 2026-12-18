@@ -163,7 +163,7 @@ final class YandexMusicBrowserStarter {
             if (completed) return;
             MediaResumeCommand.DispatchTrace trace =
                     MediaAutoResumeController.guardedBrowserDispatch(context, permit,
-                            () -> MediaResumeCommand.playExactSessionOnly(context, service.getPackageName()));
+                            () -> MediaResumeCommand.playExactSessionOnly(context, service.getPackageName(), permit));
             if (trace == null) { finish("play_cancelled", "plan_or_manual_change"); return; }
             boolean retryBind = trace.result == MediaResumeCommand.Result.NO_TARGET;
             boolean warmupOnly = trace.result == MediaResumeCommand.Result.SESSION_COMMAND
@@ -194,9 +194,9 @@ final class YandexMusicBrowserStarter {
                     context, permit, () -> {
                         try {
                             return MediaResumeCommand.playBrowserSession(
-                                    context, browser.getSessionToken(), service.getPackageName());
+                                    context, browser.getSessionToken(), service.getPackageName(), permit);
                         } catch (RuntimeException failure) {
-                            return MediaResumeCommand.playExactSessionOnly(context, service.getPackageName());
+                            return MediaResumeCommand.playExactSessionOnly(context, service.getPackageName(), permit);
                         }
                     });
             if (trace == null) { finish("play_cancelled", "plan_or_manual_change"); return; }

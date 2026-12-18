@@ -961,6 +961,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     apply(prompt);
                 }
                 break;
+            case WAIT_LATE_133:
             case DISCOVERING:
             case READY:
             case WAIT_RADIO:
@@ -1422,14 +1423,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             diagnosticSinkFailures.incrementAndGet();
         }
         // A Binder receipt can race the diagnostic sink. Commit the actual attempt only here.
-        if (exact.connectionAttempt.firstResponseQueued()) {
+        if (!exact.connectionAttempt.tryStartReassert(token, SystemClock.elapsedRealtime())) {
             diagnosticDecision("reassert_skipped", "first_callback_queued", "requested=" + token);
             return;
         }
         boolean accepted = false;
         RuntimeException failure = null;
         exact.evidenceSamples.beforeReassert();
-        exact.connectionAttempt.started(token, SystemClock.elapsedRealtime(), true);
         try {
             accepted = exact.gatt.connect();
         } catch (RuntimeException error) {
@@ -1930,6 +1930,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 && (state.phase == AndroidCentralRoute.Phase.CONNECTING
                     || state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION)) {
             delayMillis = armedOwner.connectionAttempt.timerDelayMillis(token, armedAt, delayMillis);
+        } else if (state != null && state.phase == AndroidCentralRoute.Phase.WAIT_LATE_133) {
+            // Publishing status and stopping the scan may already have consumed the allowance.
+            delayMillis = armedOwner == null ? 0L : Math.min(delayMillis,
+                    armedOwner.connectionAttempt.lateSuccessRemainingMillis(token, armedAt));
         }
         long boundedDelay = Math.max(0L, delayMillis);
         long deadlineAt = armedAt + boundedDelay;
@@ -2063,7 +2067,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             }
         };
         routeTimers.put(token, timer);
-        main.postDelayed(timer, boundedDelay);
+        main.postDelayed(timer, armedState != null && armedState.phase == AndroidCentralRoute.Phase.WAIT_LATE_133
+                ? Math.max(0L, deadlineAt - SystemClock.elapsedRealtime()) : boundedDelay);
     }
 
     private long jitterRetryDelay(long baseMillis) {
@@ -2119,7 +2124,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             BleRouteTransition<AndroidCentralRoute.State> transition) {
         String action = "ignored";
         if (transition.accepted) {
-            action = "retain_no_action";
+            action = transition.state.phase == AndroidCentralRoute.Phase.WAIT_LATE_133
+                    ? "await_late_success" : "retain_no_action";
             for (BleRouteEffect effect : transition.effects) {
                 if (effect.type == BleRouteEffect.Type.CLOSE_GATT) { action = "retire"; break; }
                 if (effect.type == BleRouteEffect.Type.REASSERT_SAME_GATT) action = "reassert";
@@ -3502,6 +3508,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case SCANNING: return IphoneTransportLifecycle.STARTING;
             case CONNECTING:
             case WAIT_REASSERT:
+            case WAIT_LATE_133:
             case WAIT_SYSTEM_CONNECTION: return IphoneTransportLifecycle.CONNECTING;
             case DISCOVERING:
             case WAIT_HELPER_REDISCOVERY:
@@ -4075,6 +4082,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         GattOwner exact = owner;
+        boolean registeredBeforeCallback = exact.registrationProven;
         exact.connectionAttempt.callback(status, receivedAt, SystemClock.elapsedRealtime());
         traceLifecycle("connection_callback", "status="+status+", new_state="+newState+", exact_wrapper=true");
         long elapsed = exact.connectGattStartedAtMillis <= 0L ? 0L
@@ -4115,6 +4123,17 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (ingressFrozen) return;
         AndroidCentralRoute.State current = state;
         if (current == null) return;
+        if (current.phase == AndroidCentralRoute.Phase.WAIT_LATE_133) {
+            if (exact.connectionAttempt.lateSuccessRemainingMillis(current.expected, receivedAt) == 0L
+                    || !eligibleLateOwner(exact, current)) {
+                apply(AndroidCentralRoute.deadline(current, current.expected));
+                return;
+            }
+            if (status == 133 && newState == BluetoothProfile.STATE_DISCONNECTED) {
+                diagnosticDecision("connection_133_ignored", "late_window_already_armed", "");
+                return;
+            }
+        }
         if (status == 133) {
             // A binder receipt already queued before this new connect cannot fail that fresh
             // attempt. Retain its diagnostic cause, but do not spend its recovery budget.
@@ -4137,10 +4156,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
                 return;
             }
+            long lateSuccessMs = current.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
+                    && registeredBeforeCallback && newState == BluetoothProfile.STATE_DISCONNECTED
+                    && exact.connectionAttempt.firstResponseIsSlow133() && eligibleLateOwner(exact, current)
+                    ? exact.connectionAttempt.slow133WaitMillis(current.expected, SystemClock.elapsedRealtime())
+                    : 0L;
             BleRouteTransition<AndroidCentralRoute.State> retained =
                     AndroidCentralRoute.registeredConnectionError133(
                             current, owner.ownerToken,
-                            exact.connectionAttempt.reassertCallsFor(current.expected));
+                            exact.connectionAttempt.reassertCallsFor(current.expected), lateSuccessMs);
             diagnosticDecision("connection_133_decision", retained.accepted ? "accepted" : "ignored",
                     connectionTransitionDecision(retained) + ", "
                             + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
@@ -4180,6 +4204,16 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         "status=" + status));
             }
         }
+    }
+
+    private boolean eligibleLateOwner(GattOwner exact, AndroidCentralRoute.State current) {
+        return !closed && !ingressFrozen && !radioResetProven && owner == exact
+                && exact.gatt != null && !exact.closing && exact.registrationProven
+                && ProcessGattRegistrationGateV2.owns(exact) && exact.ownerToken.sameOwner(current.expected)
+                && current.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                && !enrollmentRecordPending && enrollmentRecord != null
+                && enrollmentRecord.selectedClassicAddress.equalsIgnoreCase(current.selectedSystemBondAddress)
+                && radioEnabled();
     }
 
     private void handleServicesDiscovered(BluetoothGatt callbackGatt, int status,

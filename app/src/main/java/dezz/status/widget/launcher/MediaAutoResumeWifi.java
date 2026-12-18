@@ -18,7 +18,7 @@ final class MediaAutoResumeWifi {
 
     enum Wait { FIRST, POLL, DUPLICATE }
 
-    /** An exact alarm and the in-process timer can both deliver the same attempt zero.
+    /** An exact alarm and the in-process timer can both deliver the same pending attempt.
      * The first delivery has already moved the persisted poll deadline. A live Wi-Fi
      * event always bypasses this method. No in-memory evidence survives process death. */
     static synchronized Wait offline(long owner, long now, long nextDeadline) {

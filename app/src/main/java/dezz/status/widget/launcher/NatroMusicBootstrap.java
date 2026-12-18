@@ -52,7 +52,9 @@ final class NatroMusicBootstrap {
         if (!permit.getAsBoolean()) return "permit_revoked";
         Request previous=current;
         if(previous!=null && previous.allowed()) return "bootstrap_scheduled";
-        int attempt=previous!=null && previous.permit.getAsBoolean()?previous.attempt+1:1;
+        // A dropped network invalidates the token, not a preparation attempt.
+        int attempt=previous!=null && previous.permit.getAsBoolean()
+                ? previous.attempt+(previous.deferredForWifi?0:1) : 1;
         if(attempt>3) return "attempt_limit";
         // A blocked Binder cannot be interrupted safely. Do not queue expired requests behind it.
         if(IPC.getActiveCount()!=0 || !IPC.getQueue().isEmpty()) return "worker_busy";
@@ -68,7 +70,7 @@ final class NatroMusicBootstrap {
         final long started=SystemClock.elapsedRealtime();
         final long deadline=started+45000;
         final int attempt;
-        volatile boolean active=true, delivered;
+        volatile boolean active=true, delivered, deferredForWifi;
         private HandlerThread replies;
         Request(Context c,BooleanSupplier p,int attempt){context=c;permit=p;this.attempt=attempt;}
         boolean allowed(){return active && current==this && permit.getAsBoolean() && SystemClock.elapsedRealtime()<deadline;}
@@ -99,7 +101,7 @@ final class NatroMusicBootstrap {
                     if(!allowed() || data==null || !id.equals(data.getString("id")))return;
                     if(code==34200){journal(remoteStage(data));return;}
                     if(code!=34201){finish(remoteStage(data));return;}
-                    if(delivered)return;
+                    if(delivered || deferredForWifi)return;
                     try {
                         MediaSession.Token token=data.getParcelable("token");
                         if(token==null){finish("missing_token");return;}
@@ -110,7 +112,16 @@ final class NatroMusicBootstrap {
                             if(!allowed()){finish("cancelled_before_play");return;}
                             journal("before_play, dispatch_queue_ms="+(SystemClock.elapsedRealtime()-queuedAt)+","+MediaAutoResumeWifi.snapshot(context));
                             MediaResumeCommand.DispatchTrace trace=MediaAutoResumeController.guardedBrowserDispatch(
-                                    context,Request.this::allowed,()->MediaResumeCommand.playBrowserSession(context,token,"ru.yandex.music"));
+                                    context,Request.this::allowed,()->{
+                                        MediaResumeCommand.DispatchTrace result=MediaResumeCommand.playBrowserSession(
+                                                context,token,"ru.yandex.music",new BootPlayPermit(Request.this::allowed,
+                                                        ()->MediaAutoResumeWifi.connected(context)));
+                                        if(result.result==MediaResumeCommand.Result.WAITING_FOR_WIFI) {
+                                            deferredForWifi=true;
+                                            delivered=false;
+                                        }
+                                        return result;
+                                    });
                             finish(trace==null?"play_cancelled":"play_"+trace.result+":"+trace.detail);
                         });
                     }catch(RuntimeException e){finish("callback_"+e.getClass().getSimpleName());}

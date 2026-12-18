@@ -3,8 +3,6 @@ package ru.natro.navigation;
 
 /** Selects a live vehicle position independently of a retained route's progress point. */
 final class NavigationPositionPolicy {
-    static final long ROUTE_MATCH_HOLD_MS = 2_500L;
-
     static final class Position {
         final double latitude, longitude, heading;
         final String source;
@@ -17,41 +15,37 @@ final class NavigationPositionPolicy {
         }
     }
 
-    private Position lastMatched;
-    private long lastMatchedAt;
-
     static boolean mayUseRoutePosition(boolean routeActive, String status) {
         return routeActive && ("ON_ROUTE".equals(status)
                 || "RETURNED_TO_ROUTE".equals(status) || "WAY_POINT_REACHED".equals(status));
     }
 
-    Position select(boolean routeActive, String status, long now,
-                    double latitude, double longitude, double heading,
-                    double routeLatitude, double routeLongitude, double routeHeading) {
-        if (!mayUseRoutePosition(routeActive, status)) {
-            // A retained DrivingRoute still exposes its last RoutePosition after onRouteLost.
-            // Even a valid point and a recently refreshed hold cache must not freeze the car.
-            reset();
+    static Position select(boolean routeActive, String status,
+                           double latitude, double longitude, double heading,
+                           double routeLatitude, double routeLongitude, double routeHeading) {
+        // A retained route and the centre of the main map are not vehicle samples.
+        if (mayUseRoutePosition(routeActive, status) && validPoint(routeLatitude, routeLongitude)) {
+            return new Position(routeLatitude, routeLongitude,
+                    finite(routeHeading) ? routeHeading : heading, "ROUTE_POSITION");
+        }
+        if (validPoint(latitude, longitude)) {
             return new Position(latitude, longitude, heading, "GUIDANCE_LOCATION");
         }
-        if (validPoint(routeLatitude, routeLongitude)) {
-            lastMatched = new Position(routeLatitude, routeLongitude,
-                    finite(routeHeading) ? routeHeading : heading, "ROUTE_POSITION");
-            lastMatchedAt = now;
-            return lastMatched;
-        }
-        if (lastMatched != null && now >= lastMatchedAt
-                && now - lastMatchedAt <= ROUTE_MATCH_HOLD_MS) {
-            return new Position(lastMatched.latitude, lastMatched.longitude,
-                    lastMatched.heading, "ON_ROUTE_GAP");
-        }
-        reset();
-        return new Position(latitude, longitude, heading, "GUIDANCE_LOCATION");
+        return new Position(Double.NaN, Double.NaN, Double.NaN, "NO_FIX");
     }
 
-    void reset() {
-        lastMatched = null;
-        lastMatchedAt = 0L;
+    /** One fence before route installation, both independent maps and snapshot IPC. */
+    static final class FrameOrder {
+        private long epoch = -1, sequence, sampledAt = -1;
+
+        boolean accept(long routeEpoch, long id, long at, long now, long maxAge) {
+            if (routeEpoch < epoch || routeEpoch < 0 || id <= sequence || at < sampledAt
+                    || at < 0 || at > now || now - at >= maxAge) return false;
+            epoch = routeEpoch;
+            sequence = id;
+            sampledAt = at;
+            return true;
+        }
     }
 
     private static boolean validPoint(double latitude, double longitude) {

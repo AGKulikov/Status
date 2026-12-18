@@ -7152,7 +7152,7 @@ public class WidgetService extends Service {
                 && prefs.phoneNotificationDelayInAppsEnabled.get()
                 && prefs.phoneNotificationDelayForExternalOverlays.get();
         boolean shadeSafetyTrackingNeeded = prefs != null && prefs.systemShadeEnabled.get();
-        if (!vehicleOverlayTrackingNeeded && !shadeSafetyTrackingNeeded) {
+        if (!vehicleOverlayTrackingNeeded && !shadeSafetyTrackingNeeded && !panelOverlayTrackingNeeded()) {
             phoneVehicleOverlayActive = false;
         }
         recomputePhoneExternalOverlayActive();
@@ -7255,12 +7255,18 @@ public class WidgetService extends Service {
         }
     }
 
+    private boolean panelOverlayTrackingNeeded() {
+        dezz.status.widget.instrument.InstrumentPanelStore store =
+                new dezz.status.widget.instrument.InstrumentPanelStore(this);
+        return store.isEnabled() && store.isAutostart();
+    }
+
     private void reconcileCarExternalOverlayListener(@NonNull CarIntegration car) {
         boolean phoneNeeded = prefs != null
                 && prefs.phoneNotificationDelayInAppsEnabled.get()
                 && prefs.phoneNotificationDelayForExternalOverlays.get();
         boolean shadeNeeded = prefs != null && prefs.systemShadeEnabled.get();
-        boolean needed = phoneNeeded || shadeNeeded;
+        boolean needed = phoneNeeded || shadeNeeded || panelOverlayTrackingNeeded();
         car.setExternalOverlayListener(needed ? phoneVehicleOverlayListener : null);
         phoneVehicleOverlayListenerInstalled = needed;
         if (ecarxNavigatorWindowObserver != null) {
@@ -7278,6 +7284,7 @@ public class WidgetService extends Service {
     private void recomputePhoneExternalOverlayActive() {
         boolean active = phoneVehicleOverlayActive || phoneParkingWindowActive;
         SystemShadeService.setVehicleOverlayActive(active);
+        dezz.status.widget.instrument.InstrumentOemController.setVehicleOverlayActive(active);
         setPhoneExternalOverlayActive(active);
     }
 

@@ -122,6 +122,10 @@ public final class SteeringKeyDiagnostics {
             try {
                 KeyEvent event = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
                 if (event == null || !isMediaKey(event.getKeyCode())) return;
+                if (event.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                        && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                        && event.getEventTime() <= now && now - event.getEventTime() <= 750L)
+                    dezz.status.widget.instrument.InstrumentOemController.observeMediaEdge(false);
                 MediaKeyObservation.Press press = observation.received(event.getKeyCode(),
                         event.getDeviceId(), event.getDownTime(), event.getEventTime(),
                         event.getAction(), event.getRepeatCount(), now);
@@ -362,6 +366,9 @@ public final class SteeringKeyDiagnostics {
                             + ", since_input_ms=" + candidate.delayMs
                             + ", since_system_ms=" + systemCandidate.delayMs
                             + ", cause=unknown, audio_output=unobserved");
+                    if (next == PlaybackState.STATE_PAUSED && previousState == PlaybackState.STATE_PLAYING
+                            && "player_state_observed".equals(stage))
+                        dezz.status.widget.instrument.InstrumentOemController.observeMediaEdge(true);
                     previousState = next;
                     stateSince = elapsed;
                 }

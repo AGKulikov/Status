@@ -210,6 +210,7 @@ final class NavigationBridgeClient {
         clusterMapRenderer.setReadinessReporter((generation, observation) ->
                 sendSurfaceLost(MSG_CLUSTER_MAP_READY, generation, observation));
         backgroundMapLease = new BackgroundMapLease(main, this::sendDiagnostic);
+        NavigationPositionPolicy.FrameOrder inputOrder = new NavigationPositionPolicy.FrameOrder();
         statePublisher = new NavigatorStatePublisher(new NavigatorStatePublisher.Sink() {
             @Override public void onPrimaryMap(Object mapWindow, Object map) {
                 mainMapController.attach(mapWindow, map);
@@ -238,6 +239,9 @@ final class NavigationBridgeClient {
                                                      java.util.List<?> alternatives,
                                                      java.util.List<?> routeEvents,
                                                      long routeEventsFingerprint) {
+                if (!inputOrder.accept(routeEpoch, navigationFrame.sampleSequence,
+                        navigationFrame.sampledAtElapsedMs, android.os.SystemClock.elapsedRealtime(),
+                        PrimaryTurnSample.FRESH_MS)) return;
                 mainMapController.updateRoute(routeEpoch, drivingRoute);
                 hudMapRenderer.updateRoute(
                         routeEpoch, drivingRoute, jamFingerprint, jamStyle,
@@ -258,7 +262,10 @@ final class NavigationBridgeClient {
                                     clusterMapRenderer.maneuverReplacementIdentity(), decision -> {
                                         if (!decision.equals(lastManeuverDecision)) {
                                             lastManeuverDecision = decision;
-                                            sendDiagnostic("turn-card " + decision);
+                                            sendDiagnostic("turn-card " + decision
+                                                    + "; seq=" + navigationFrame.sampleSequence
+                                                    + "; dispatch_age_ms=" + (android.os.SystemClock.elapsedRealtime()
+                                                    - navigationFrame.sampledAtElapsedMs));
                                         }
                                     }));
                 }

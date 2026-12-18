@@ -24,6 +24,7 @@ import androidx.annotation.NonNull;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import dezz.status.widget.MediaNotificationListener;
 import dezz.status.widget.phone.PhoneConnectionJournal;
@@ -45,6 +46,8 @@ final class MediaResumeCommand {
         BROWSER_BOOTSTRAP,
         PAIRED_BOOTSTRAP,
         WAITING_FOR_SESSION,
+        WAITING_FOR_WIFI,
+        PLAY_CANCELLED,
         DISPATCH_FAILED,
         NO_TARGET
     }
@@ -67,6 +70,14 @@ final class MediaResumeCommand {
     }
 
     private MediaResumeCommand() {}
+
+    private static DispatchTrace withheld(BooleanSupplier permit) {
+        switch (BootPlayPermit.beforePlay(permit)) {
+            case WAIT_FOR_WIFI: return trace(Result.WAITING_FOR_WIFI, "wifi_lost_before_play");
+            case CANCEL: return trace(Result.PLAY_CANCELLED, "plan_or_manual_change");
+            default: return null;
+        }
+    }
 
     @NonNull
     static Result play(@NonNull Context context, @NonNull String targetPackage) {
@@ -112,9 +123,18 @@ final class MediaResumeCommand {
     static DispatchTrace playWithTrace(Context context, String targetPackage, boolean coldStartEscalation,
             boolean requestYandexBrowserBootstrap, boolean yandexColdStartRouteRequested,
             boolean yandexSessionPlayAttempted, boolean retryReceiverIfBrowserUnavailable) {
+        return playWithTrace(context, targetPackage, coldStartEscalation,
+                requestYandexBrowserBootstrap, yandexColdStartRouteRequested,
+                yandexSessionPlayAttempted, retryReceiverIfBrowserUnavailable, null);
+    }
+
+    static DispatchTrace playWithTrace(Context context, String targetPackage, boolean coldStartEscalation,
+            boolean requestYandexBrowserBootstrap, boolean yandexColdStartRouteRequested,
+            boolean yandexSessionPlayAttempted, boolean retryReceiverIfBrowserUnavailable,
+            BooleanSupplier permit) {
         return sendWithTrace(context, targetPackage, Command.PLAY, coldStartEscalation,
                 requestYandexBrowserBootstrap, yandexColdStartRouteRequested,
-                yandexSessionPlayAttempted, retryReceiverIfBrowserUnavailable);
+                yandexSessionPlayAttempted, retryReceiverIfBrowserUnavailable, permit);
     }
 
     @NonNull
@@ -166,7 +186,7 @@ final class MediaResumeCommand {
      */
     @NonNull
     static DispatchTrace playExactSessionOnly(@NonNull Context context,
-                                              @NonNull String targetPackage) {
+                                              @NonNull String targetPackage, BooleanSupplier permit) {
         String target = targetPackage.trim();
         if (target.isEmpty()) return trace(Result.NO_TARGET, "target=empty");
         MediaSessionManager sessions = context.getSystemService(MediaSessionManager.class);
@@ -188,6 +208,8 @@ final class MediaResumeCommand {
                             "route=exact_session_only, playbackState=" + playbackState
                                     + ", actions=" + actions);
                 }
+                DispatchTrace blocked = withheld(permit);
+                if (blocked != null) return blocked;
                 controller.getTransportControls().play();
                 return new DispatchTrace(Result.SESSION_COMMAND,
                         "route=exact_session_only, playbackState=" + playbackState
@@ -207,7 +229,7 @@ final class MediaResumeCommand {
     @NonNull
     static DispatchTrace playBrowserSession(@NonNull Context context,
                                             @NonNull MediaSession.Token token,
-                                            @NonNull String targetPackage) {
+                                            @NonNull String targetPackage, BooleanSupplier permit) {
         String target = targetPackage.trim();
         if (target.isEmpty()) return trace(Result.NO_TARGET, "target=empty");
         try {
@@ -224,6 +246,8 @@ final class MediaResumeCommand {
                         "route=browser_token, playbackState=" + playbackState
                                 + ", actions=" + actions);
             }
+            DispatchTrace blocked = withheld(permit);
+            if (blocked != null) return blocked;
             controller.getTransportControls().play();
             return trace(Result.SESSION_COMMAND,
                     "route=browser_token, playbackState=" + playbackState
@@ -281,13 +305,13 @@ final class MediaResumeCommand {
                                                boolean yandexSessionPlayAttempted) {
         return sendWithTrace(context, targetPackage, command, coldStartEscalation,
                 requestYandexBrowserBootstrap, yandexColdStartRouteRequested,
-                yandexSessionPlayAttempted, false);
+                yandexSessionPlayAttempted, false, null);
     }
 
     private static DispatchTrace sendWithTrace(Context context, String targetPackage,
             Command command, boolean coldStartEscalation, boolean requestYandexBrowserBootstrap,
             boolean yandexColdStartRouteRequested, boolean yandexSessionPlayAttempted,
-            boolean retryReceiverIfBrowserUnavailable) {
+            boolean retryReceiverIfBrowserUnavailable, BooleanSupplier permit) {
         String target = targetPackage.trim();
         if (target.isEmpty()) return trace(Result.NO_TARGET, "target=empty");
         String targetProcessState = processState(context, target);
@@ -351,6 +375,8 @@ final class MediaResumeCommand {
                                                 + ", playbackState=" + playbackState
                                                 + ", actions=" + actions);
                             }
+                            DispatchTrace blocked = withheld(permit);
+                            if (blocked != null) return blocked;
                             controller.getTransportControls().play();
                             break;
                         case PLAY_PAUSE:
@@ -446,6 +472,8 @@ final class MediaResumeCommand {
         if (yandexColdPlay && known != null && receiverCount > 0
                 && isInstalled(packages, target)) {
             long keyUpDelayMs = keyUpDelayMillis(target, command);
+            DispatchTrace blocked = withheld(permit);
+            if (blocked != null) return blocked;
             String dispatchError = sendKey(context, known, keyCodeWithoutSession(command),
                     keyUpDelayMs);
             return trace(dispatchError.isEmpty()
@@ -470,6 +498,8 @@ final class MediaResumeCommand {
             ComponentName receiver = new ComponentName(resolved.activityInfo.packageName,
                     resolved.activityInfo.name);
             long keyUpDelayMs = keyUpDelayMillis(target, command);
+            DispatchTrace blocked = withheld(permit);
+            if (blocked != null) return blocked;
             String dispatchError = sendKey(context, receiver,
                     keyCodeWithoutSession(command), keyUpDelayMs);
             return trace(dispatchError.isEmpty()
@@ -491,6 +521,8 @@ final class MediaResumeCommand {
         if ((!yandexColdPlay || receiverCount > 0)
                 && known != null && isInstalled(packages, target)) {
             long keyUpDelayMs = keyUpDelayMillis(target, command);
+            DispatchTrace blocked = withheld(permit);
+            if (blocked != null) return blocked;
             String dispatchError = sendKey(context, known, keyCodeWithoutSession(command),
                     keyUpDelayMs);
             return trace(dispatchError.isEmpty()

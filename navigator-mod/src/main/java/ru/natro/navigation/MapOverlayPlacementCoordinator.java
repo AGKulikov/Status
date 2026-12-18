@@ -124,6 +124,22 @@ final class MapOverlayPlacementCoordinator {
                 : viewportMask[2] <= viewportMask[0] || viewportMask[3] <= viewportMask[1] ? "empty" : "bounded");
     }
     private float rejectedX, rejectedY, rejectedWidth, rejectedHeight;
+    private int rejectedSegment;
+    private Footprint lastVisibleTurn;
+    private float lastVisibleX, lastVisibleY;
+    // One byte per actual candidate. No strings, route IDs or world points on the draw path.
+    private final byte[] rejectedSlots = new byte[(Footprint.LAST_TIP_MASK + 1) * PLACEMENT_LEG_NAMES.length];
+
+    private void rejectSlot(Footprint f, char code) {
+        if (f.variant < 0 || f.variant > Footprint.LAST_TIP_MASK) return;
+        for (int i = 0; i < PLACEMENT_LEG_NAMES.length; i++) {
+            if (PLACEMENT_LEG_NAMES[i].equals(f.legName)) {
+                rejectedSlots[f.variant * PLACEMENT_LEG_NAMES.length + i] = (byte) code;
+                return;
+            }
+        }
+    }
+
     String lastOptionalFailure() { return optionalFailure; }
     // Called only on entry to a rejected turn state. Reservation keys may contain
     // road or camera identifiers, so include only pixel geometry and layer names.
@@ -143,6 +159,41 @@ final class MapOverlayPlacementCoordinator {
             out.append("app_overlay".equals(item.owner) ? "app" : item.owner)
                     .append(':').append(r.left).append(',').append(r.top)
                     .append(',').append(r.right).append(',').append(r.bottom);
+        }
+        // Only evaluated on a rejected-state transition. Entries follow placementLegNames().
+        // V viewport, B body, S stem, C stem at cursor, R route, P prediction, . not tried.
+        out.append("; slot_veto=");
+        int step = PLACEMENT_LEG_NAMES.length;
+        for (int pos = 0; pos < rejectedSlots.length; pos += step) {
+            int j = 0;
+            while (j < step && rejectedSlots[pos + j] == 0) j++;
+            if (j == step) continue;
+            out.append(pos / step).append(':');
+            for (j = 0; j < step; j++) {
+                byte value = rejectedSlots[pos + j];
+                out.append(value == 0 ? '.' : (char) value);
+            }
+            out.append('|');
+        }
+        out.append("; last_visible_px=");
+        if (lastVisibleTurn == null) out.append("none");
+        else {
+            Footprint f = lastVisibleTurn;
+            RectF body = f.collisionBounds(rect(lastVisibleX, lastVisibleY, f.width, f.height,
+                    new Candidate(f.anchorX, f.anchorY, f.legName)));
+            out.append(f.variant).append(',').append(f.legName).append(',')
+                    .append(lastVisibleX).append(',').append(lastVisibleY).append(',')
+                    .append(body.left).append(',').append(body.top).append(',')
+                    .append(body.right).append(',').append(body.bottom);
+        }
+        out.append("; local_route_px=");
+        if (routeActive && rejectedSegment >= 0 && rejectedSegment < routePoints.size()) {
+            for (int i = -4; i <= 5; i++) {
+                float[] xy = projectedRoutePoint(rejectedSegment + i);
+                if (i > -4) out.append('|');
+                if (xy == null) out.append('-');
+                else out.append(Math.round(xy[0])).append(',').append(Math.round(xy[1]));
+            }
         }
         return out.toString();
     }
@@ -380,6 +431,7 @@ final class MapOverlayPlacementCoordinator {
     }
 
     void resetTurnPlan() {
+        lastVisibleTurn = null;
         previousObstacles.clear();
         observedAt = -1;
         lightPreference = null;
@@ -409,6 +461,8 @@ final class MapOverlayPlacementCoordinator {
                  Footprint previous, long now) {
             this.owner = owner;
             rejectedWidth = rejectedHeight = 0f;
+            rejectedSegment = segment;
+            java.util.Arrays.fill(rejectedSlots, (byte) 0);
             this.latitude = latitude;
             this.longitude = longitude;
             this.segment = segment;
@@ -501,6 +555,7 @@ final class MapOverlayPlacementCoordinator {
         /** Normal fast path. Do not re-rank the route or allocate alternate textures every tick. */
         boolean keep(Footprint f) {
             if (screen == null || !f.isUsable()) return false;
+            f = maskAtCursor(f, screen[0], screen[1]);
             RectF b = body(f);
             if (!promising(b) || (additionalSlot(f)
                     && routeOcclusion(b, screen, latitude, longitude, segment, position) > 0)) return false;
@@ -717,12 +772,13 @@ final class MapOverlayPlacementCoordinator {
                 // preference unless a projected or an actual collision requires a move.
                 if (f.variant != 0 && best != null && cursorEdge && !threatened
                         && !f.legName.equals(best.legName)) continue;
+                f = maskAtCursor(f, screen[0], screen[1]);
                 RectF b = body(f);
                 if (f.variant == 0 && lateral(f.legName)) {
                     rejectedWidth = b.right - b.left;
                     rejectedHeight = b.bottom - b.top;
                 }
-                if (!insideSafeViewport(b)) { clipped++; continue; }
+                if (!insideSafeViewport(b)) { clipped++; rejectSlot(f, 'V'); continue; }
                 RectF stem = f.variant >= 10 ? leaderGuard(b, screen[0], screen[1], f) : null;
                 // Keep an existing arm eligible during a predicted conflict.
                 // A safer slot still wins, and a real collision always vetoes it.
@@ -730,12 +786,18 @@ final class MapOverlayPlacementCoordinator {
                         && f.variant == previous.variant;
                 if (stem != null && (!shortEnough(stem) || (!canNegotiate(stem, requestOnly)
                         && !(hud && same && insideSafeViewport(stem)
-                        && overlappingOwner(stem, owner) == null)))) continue;
+                        && overlappingOwner(stem, owner) == null)))) {
+                    String hit = overlappingOwner(stem, owner);
+                    rejectSlot(f, OWNER_CURSOR.equals(hit) ? 'C' : hit == null && insideSafeViewport(stem)
+                            && shortEnough(stem) ? 'P' : 'S');
+                    continue;
+                }
                 String obstacle = overlappingOwner(b, owner);
                 if (obstacle == null && stem != null) obstacle = overlappingOwner(stem, owner);
                 if (requestOnly && !OWNER_TRAFFIC_LIGHTS.equals(obstacle)) continue;
                 if (obstacle != null) {
                     occupied++;
+                    rejectSlot(f, 'B');
                     blocker = obstacle;
                     if (!OWNER_TRAFFIC_LIGHTS.equals(obstacle)) continue;
                     // Request cooperation only from movable light balloons. Fixed pins, cameras,
@@ -746,7 +808,10 @@ final class MapOverlayPlacementCoordinator {
                 boolean edge = previous == null && f.variant == 0 && f.legName.endsWith("_CENTER") && nearCursor(b);
                 double covered = routeOcclusion(b, screen, latitude, longitude, segment, position);
                 // Extra slots are optional. Do not gain one by hiding the road.
-                if (additionalSlot(f) && covered > 0) continue;
+                if (additionalSlot(f) && covered > 0) {
+                    rejectSlot(f, 'R');
+                    continue;
+                }
                 double cost = covered + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
                         + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
                 if (hud || previous != null) cost += movementCost(f, b);
@@ -797,9 +862,58 @@ final class MapOverlayPlacementCoordinator {
         return "LEFT_CENTER".equals(leg) || "RIGHT_CENTER".equals(leg);
     }
 
+    // Preserve the exact MapKit anchor and all reservations. At most the final
+    // six texture rows may be occluded by the cursor's 8 px clearance band.
+    // Never clip to a panel or to a map label. A tip on the cursor itself fails.
+    private int cursorMaskRows(Footprint f, float x, float y, boolean filter) {
+        if (!hud || !f.tipMasked()) return 0;
+        float top = y - f.anchorY * f.height;
+        for (Reservation item : reservations) {
+            if (!OWNER_CURSOR.equals(item.owner)) continue;
+            RectF cursor = item.bounds;
+            if (x < cursor.left + ITEM_MARGIN_PX || x > cursor.right - ITEM_MARGIN_PX
+                    || y < cursor.top - 1f || y > cursor.top + 6f) continue;
+            // One sampling texel at the occlusion boundary prevents linear
+            // texture filtering from bleeding into the cursor reservation.
+            int limit = (int) Math.floor(cursor.top - top);
+            if (filter && f.uncutBottom() - limit < 6) limit--;
+            int rows = f.uncutBottom() - limit;
+            if (rows <= 0 || rows > 6 || limit < f.split + 18) continue;
+            // No extra object in that strip may be excused by the cursor mask.
+            float left = x - f.anchorX * f.width;
+            RectF hidden = new RectF(left + f.tailLeft(), top + limit,
+                    left + f.tailRight(), top + f.uncutBottom());
+            for (Reservation other : reservations)
+                if (other != item && !"primary_turn".equals(other.owner)
+                        && overlapArea(hidden, other.bounds) > 0) return 0;
+            return rows;
+        }
+        return 0;
+    }
+
+    private Footprint maskAtCursor(Footprint f, float x, float y) {
+        int rows = cursorMaskRows(f, x, y, true);
+        return rows == f.maskedRows ? f : new Footprint(rows, f);
+    }
+
+    private boolean maskCurrent(Footprint f, float[] p) {
+        if (f.maskedRows == 0) return true;
+        int desired = cursorMaskRows(f, p[0], p[1], true);
+        return desired > 0 && (f.maskedRows == desired
+                || f.maskedRows == cursorMaskRows(f, p[0], p[1], false));
+    }
+
     // The two longer lengths must also clear the path between body and tip.
     // Never permit an arbitrarily long arm on a scaled or cropped map.
     private static RectF leaderGuard(RectF body, float x, float y, Footprint f) {
+        if (f.tipMasked()) {
+            // The renderer clips the tail to these exact integer texture edges.
+            // Include every retained row, including fractional projection offsets.
+            float left = x - f.anchorX * f.width;
+            float top = y - f.anchorY * f.height;
+            return new RectF(left + f.tailLeft(), Math.min(body.bottom, top + f.split),
+                    left + f.tailRight(), top + f.tailBottom());
+        }
         if (f.sideRise() == 0) return leaderGuard(body, x, y);
         // A tilted side leg joins the body at the original height, not at tip Y.
         float joinY = y - f.sideRise();
@@ -824,13 +938,22 @@ final class MapOverlayPlacementCoordinator {
 
     /** Retain exactly the body used during selection, including while its texture is uploading. */
     void reserveExact(String owner, String key, double latitude, double longitude, Footprint footprint) {
+        reserveExact(owner, key, latitude, longitude, footprint, false);
+    }
+
+    void reserveExact(String owner, String key, double latitude, double longitude, Footprint footprint,
+                      boolean visibleTurn) {
         clearReservation(owner, key);
-        RectF body = exactBody(latitude, longitude, footprint);
+        float[] p = projectOrNull(latitude, longitude);
+        RectF body = exactBody(p, footprint);
         if (body == null) return;
-        if (footprint.variant >= 10) {
-            float[] p = projectOrNull(latitude, longitude);
-            if (p != null) reservations.add(new Reservation(owner, key, leaderGuard(body, p[0], p[1], footprint)));
+        if (visibleTurn) {
+            lastVisibleX = p[0];
+            lastVisibleY = p[1];
+            lastVisibleTurn = footprint;
         }
+        if (footprint.variant >= 10)
+            reservations.add(new Reservation(owner, key, leaderGuard(body, p[0], p[1], footprint)));
         body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, body));
     }
@@ -838,8 +961,8 @@ final class MapOverlayPlacementCoordinator {
     /** A primary card may overlap its own old/pending revisions, never another object's body. */
     boolean reserveExactIfClear(String owner, String key, double latitude, double longitude, Footprint footprint) {
         clearReservation(owner, key);
-        RectF body = exactBody(latitude, longitude, footprint);
         float[] point = projectOrNull(latitude, longitude);
+        RectF body = exactBody(point, footprint);
         optionalFailure = "projection";
         if (body == null || point == null) return false;
         optionalFailure = "anchor_outside_viewport";
@@ -852,7 +975,8 @@ final class MapOverlayPlacementCoordinator {
         if (footprint.variant >= 10) {
             RectF stem = leaderGuard(body, point[0], point[1], footprint);
             optionalFailure = "leader_obstructed";
-            if (!shortEnough(stem) || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
+            if (!maskCurrent(footprint, point) || !shortEnough(stem)
+                    || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
                 return false;
             reservations.add(new Reservation(owner, key, stem));
         }
@@ -862,10 +986,18 @@ final class MapOverlayPlacementCoordinator {
         return true;
     }
 
-    private RectF exactBody(double latitude, double longitude, Footprint footprint) {
-        if (footprint == null || !footprint.isUsable()) return null;
+    // A callback can arrive after projection changed. Check the actual retained
+    // or loading body against the route as well as the new candidate.
+    boolean turnRouteClear(double latitude, double longitude, int segment, double position, Footprint f) {
+        if (f == null || !f.tipMasked() || !routeActive || routePoints.size() < 2) return true;
         float[] point = projectOrNull(latitude, longitude);
-        if (point == null) return null;
+        RectF body = exactBody(point, f);
+        return point != null && body != null
+                && routeOcclusion(body, point, latitude, longitude, segment, position) == 0;
+    }
+
+    private static RectF exactBody(float[] point, Footprint footprint) {
+        if (point == null || footprint == null || !footprint.isUsable()) return null;
         return footprint.collisionBounds(rect(point[0], point[1], footprint.width, footprint.height,
                 new Candidate(footprint.anchorX, footprint.anchorY, footprint.legName)));
     }
@@ -875,13 +1007,14 @@ final class MapOverlayPlacementCoordinator {
         float[] p = projectOrNull(latitude, longitude);
         if (p == null || p[0] < 0f || p[1] < 0f || p[0] >= viewportWidth || p[1] >= viewportHeight)
             return false;
-        RectF body = exactBody(latitude, longitude, footprint);
+        RectF body = exactBody(p, footprint);
         if (body == null || !insideSafeViewport(body) || overlappingOwner(body, owner) != null)
             return false;
         for (RectF area : protectedAreas) if (overlapArea(body, area) > 0d) return false;
         if (footprint.variant >= 10) {
             RectF stem = leaderGuard(body, p[0], p[1], footprint);
-            if (!shortEnough(stem) || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
+            if (!maskCurrent(footprint, p) || !shortEnough(stem)
+                    || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
                 return false;
             for (RectF area : protectedAreas) if (overlapArea(stem, area) > 0d) return false;
         }
@@ -1626,7 +1759,7 @@ final class MapOverlayPlacementCoordinator {
         final RectF collisionBody;
         final int variant;
         final Footprint nativeCorner;
-        final int bodyOffset, split;
+        final int bodyOffset, split, maskedRows;
         final float shear, stretch;
 
         Footprint(String legName, int width, int height, float anchorX, float anchorY) {
@@ -1648,7 +1781,7 @@ final class MapOverlayPlacementCoordinator {
             this.collisionBody = collisionBody == null ? null : new RectF(collisionBody);
             this.variant = variant;
             nativeCorner = null;
-            bodyOffset = split = 0;
+            bodyOffset = split = maskedRows = 0;
             shear = 0;
             stretch = 1;
         }
@@ -1659,8 +1792,52 @@ final class MapOverlayPlacementCoordinator {
         private static final int MAX_RISE = 24;
         private static final int SIDE_ORIGIN = 16 + MAX_RISE;
 
+        // Mask variants have distinct identities so neither an old image nor
+        // an in-flight unmasked upload may satisfy this placement.
+        static final int FIRST_TIP_MASK = SIDE_ORIGIN + MAX_RISE + 1;
+        static final int LAST_TIP_MASK = FIRST_TIP_MASK + 2;
+
+        boolean tipMasked() {
+            return variant >= FIRST_TIP_MASK && variant <= LAST_TIP_MASK && nativeCorner != null;
+        }
+
         int sideRise() {
-            return variant >= 16 && nativeCorner != null ? variant - SIDE_ORIGIN : 0;
+            return variant >= 16 && variant < FIRST_TIP_MASK && nativeCorner != null
+                    ? variant - SIDE_ORIGIN : 0;
+        }
+
+        private float tailJoin() {
+            return "BOTTOM_LEFT".equals(legName) ? collisionBody.left + 2 * ITEM_MARGIN_PX
+                    : collisionBody.right - 2 * ITEM_MARGIN_PX;
+        }
+
+        int tailLeft() {
+            return Math.max(0, (int) Math.floor(Math.min(anchorX * width, tailJoin()) - ITEM_MARGIN_PX));
+        }
+
+        int tailRight() {
+            return Math.min(width, (int) Math.ceil(Math.max(anchorX * width, tailJoin()) + ITEM_MARGIN_PX));
+        }
+
+        int uncutBottom() { return Math.min(height, (int) Math.ceil(anchorY * height)); }
+
+        int tailBottom() { return uncutBottom() - maskedRows; }
+
+        // Only a raster mask changes. Do not move the tip, artwork, or anchor.
+        private Footprint(int rows, Footprint base) {
+            nativeCorner = base.nativeCorner;
+            legName = base.legName;
+            variant = base.variant;
+            split = base.split;
+            shear = base.shear;
+            stretch = base.stretch;
+            bodyOffset = base.bodyOffset;
+            width = base.width;
+            height = base.height;
+            anchorX = base.anchorX;
+            anchorY = base.anchorY;
+            collisionBody = base.collisionBody;
+            maskedRows = rows;
         }
 
         private int sideCut() {
@@ -1684,6 +1861,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         private Footprint(Footprint source, int rise) {
+            maskedRows = 0;
             nativeCorner = source;
             legName = source.legName;
             variant = SIDE_ORIGIN + rise;
@@ -1710,14 +1888,19 @@ final class MapOverlayPlacementCoordinator {
             int cut = (int) Math.ceil(collisionBody.bottom);
             float span = anchorY * height - cut;
             int gap = variant < 14 ? Math.min(32, viewportHeight / 6) : Math.min(24, viewportHeight / 8);
+            boolean masked = variant >= FIRST_TIP_MASK && variant <= LAST_TIP_MASK;
+            if (masked) gap = variant == FIRST_TIP_MASK ? Math.min(35, viewportHeight / 5)
+                    : variant == FIRST_TIP_MASK + 1 ? Math.min(31, viewportHeight / 6)
+                    : Math.min(23, viewportHeight / 8);
             float length = gap + collisionBody.bottom - cut;
             if (span < 8 || length <= span || length > 2.75f * span || height - cut > span + 8) return null;
-            float shift = (variant & 1) == 0 ? 0f : Math.min(6f, span * .4f);
+            float shift = masked || (variant & 1) == 0 ? 0f : Math.min(6f, span * .4f);
             if ("BOTTOM_RIGHT".equals(legName)) shift = -shift;
             return new Footprint(this, variant, cut, shift / span, length / span);
         }
 
         private Footprint(Footprint source, int variant, int cut, float shear, float stretch) {
+            maskedRows = 0;
             this.nativeCorner = source;
             this.variant = variant;
             this.legName = source.legName;

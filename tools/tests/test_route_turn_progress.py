@@ -1,4 +1,4 @@
-"""Replay 3.8.9 through 3.9.7 route transitions using live values, never view captures."""
+"""Keep the historical comparison reproducible and verify the actual native-choice path."""
 import os
 from pathlib import Path
 import subprocess
@@ -59,10 +59,14 @@ public final class RouteProgressReplay {
         List<Turn> current=Arrays.asList(all);
         GuidanceTurn raw=GuidanceTurn.select(new Guidance(here.distanceTo(target.position)),here,current);
         check(raw.manoeuvre==target,"bad SDK fixture "+raw.reason);
-        return progress.select(epoch,ms,onRoute,15000-cursor,here,current,raw,RouteProgressReplay::key);
+        return progress.compare(epoch,ms,onRoute,15000-cursor,here,current,raw,RouteProgressReplay::key);
     }
 
     void card(long ms, GuidanceTurn chosen, Turn expected, int meters) {
+        card(ms, chosen, expected, meters, progress.fixedRowDuringGap());
+    }
+
+    void card(long ms, GuidanceTurn chosen, Turn expected, int meters, boolean fixedOnly) {
         check(chosen.manoeuvre==expected && chosen.meters==meters,"wrong or cached maneuver at "+ms);
         frame.routeSegmentIndex=(int)expected.position.segment;
         frame.action=expected.action.name();
@@ -70,14 +74,14 @@ public final class RouteProgressReplay {
         String road="road-"+ms;
         String label=meters+" м";
         String raw=producer.update(context,7,key,frame.action,meters,label,road,RouteCardDetails.EMPTY,
-                null,new JSONArray(),null,progress.fixedRowDuringGap()?null:frame,"",ms);
+                null,new JSONArray(),null,fixedOnly?null:frame,"",ms);
         for(String screen:new String[]{"hud","cluster"}){
             StockManeuverCardState state=StockManeuverCardState.parse(raw,7,true,screen);
             check(state.hasMain() && state.nextRoad.equals(road) && state.distance.equals(label)
                   && state.image.equals("native_"+frame.action.toLowerCase(Locale.ROOT)),screen+" stale "+ms);
             screens++;
         }
-        check((producer.sample!=null)==(meters<=800 && !progress.fixedRowDuringGap()),"800m admission");
+        check((producer.sample!=null)==(meters<=800 && !fixedOnly),"800m admission");
         if(meters==800) crossings++;
         if(producer.sample!=null){
             check(producer.sample.maneuverIdentity().equals(key),"map identity");
@@ -146,7 +150,7 @@ public final class RouteProgressReplay {
         List<Turn> both=Arrays.asList(old,current);
         GuidanceTurn close=GuidanceTurn.select(new Guidance(5),cursor,both);
         check(close.manoeuvre==old,"near fixture");
-        check(progress.select(7,200,true,14906,cursor,both,close,RouteProgressReplay::key)==close,
+        check(progress.compare(7,200,true,14906,cursor,both,close,RouteProgressReplay::key)==close,
                 "annotation is still 6 m ahead despite SDK reading 5");
     }
 
@@ -200,7 +204,7 @@ public final class RouteProgressReplay {
         check(select(4101,95,old,old,current).manoeuvre==old,"timeout");
         advance();
         GuidanceTurn invalid=GuidanceTurn.select(null,null,null);
-        check(progress.select(7,200,true,10,null,null,invalid,RouteProgressReplay::key)==invalid,"no hold");
+        check(progress.compare(7,200,true,10,null,null,invalid,RouteProgressReplay::key)==invalid,"no hold");
         check(select(250,95,old,current,old).manoeuvre==old,"invalidated source");
         advance();
         Turn tight=new Turn(300,860,Action.RIGHT);
@@ -259,7 +263,7 @@ public final class RouteProgressReplay {
         List<Turn> events=Collections.singletonList(next);
         GuidanceTurn raw=fallback?GuidanceTurn.fallback(here,events,next):
                 GuidanceTurn.select(new Guidance(here.distanceTo(next.position)),here,events);
-        return progress.select(epoch,ms,false,15000-m,here,events,raw,RouteProgressReplay::key,
+        return progress.compare(epoch,ms,false,15000-m,here,events,raw,RouteProgressReplay::key,
                                status,separation);
     }
 
@@ -306,7 +310,7 @@ public final class RouteProgressReplay {
         At here=new At(0,101);
         List<Turn> events=Arrays.asList(right,exit);
         GuidanceTurn raw=GuidanceTurn.select(new Guidance(926),here,events);
-        progress.select(epoch,1400,false,14899,here,events,raw,RouteProgressReplay::key,gap,5);
+        progress.compare(epoch,1400,false,14899,here,events,raw,RouteProgressReplay::key,gap,5);
         check(!progress.fixedRowDuringGap(),"another maneuver before target");
     }
 
@@ -344,7 +348,7 @@ public final class RouteProgressReplay {
         List<Turn> events=Collections.singletonList(right393);
         GuidanceTurn raw=GuidanceTurn.select(new Guidance(Math.round(here.distanceTo(right393.position))),
                                              here,events);
-        return progress.select(epoch,now,false,15000d-cursor,here,events,raw,RouteProgressReplay::key,
+        return progress.compare(epoch,now,false,15000d-cursor,here,events,raw,RouteProgressReplay::key,
                                "NOT_ON_ROUTE",4d);
     }
 
@@ -422,7 +426,7 @@ public final class RouteProgressReplay {
         At here=new At(0,cursor);
         List<Turn> events=Collections.singletonList(live);
         GuidanceTurn raw=GuidanceTurn.select(new Guidance(distance),here,events);
-        return progress.select(epoch,now,false,15000d-cursor,here,events,raw,RouteProgressReplay::key,
+        return progress.compare(epoch,now,false,15000d-cursor,here,events,raw,RouteProgressReplay::key,
                                "NOT_ON_ROUTE",separation);
     }
 
@@ -569,7 +573,7 @@ public final class RouteProgressReplay {
             check(raw.manoeuvre==target,"explicit match "+i);
             // Simulate a rival arriving between reads of the annotation list.
             if(i==9) events=Arrays.asList(left,new Turn(374,104,Action.RIGHT));
-            progress.select(epoch,200,false,15000-m,here,events,raw,RouteProgressReplay::key,
+            progress.compare(epoch,200,false,15000-m,here,events,raw,RouteProgressReplay::key,
                             "NOT_ON_ROUTE",i==10?6.01:4.3);
             if(i==11 || i==12){
                 check(progress.fixedRowDuringGap(),"valid entry "+i);
@@ -613,6 +617,142 @@ public final class RouteProgressReplay {
         }
     }
 
+    final GuidanceDecision live=new GuidanceDecision();
+
+    GuidanceTurn nativeChoice(long at, double here, Turn target, Turn... all){
+        At cursor=new At(0,here);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(cursor.distanceTo(target.position)),cursor,
+                                             Arrays.asList(all));
+        check(raw.manoeuvre==target,"fixture not unique");
+        check(live.accept(epoch,at,true,"ON_ROUTE",raw,id(target),15000-here,Double.NaN,"",""),
+                "no UI required");
+        check(!live.fixedOnly(),"on route must retain placement input");
+        card(at,raw,target,(int)Math.round(raw.meters),false);
+        return raw;
+    }
+
+    String id(Turn t){
+        return "maneuver:"+epoch+":"+t.position.segment+":500000:"+t.action;
+    }
+
+    void noReselection(){
+        nativeChoice(0,79,old,old,current);
+        check(nativeChoice(100,79,current,old,current).meters==721,"721 must not become 21");
+        nativeChoice(200,100,current,old,current);
+        check(nativeChoice(300,100,old,current,old).meters==0,"0 must not become 700");
+        nativeChoice(400,98,uturn,uturn,exit);
+        nativeChoice(500,100,exit,uturn,exit);
+        for(int i=1;i<=11;i++)nativeChoice(500+i*100,100+i,exit,exit);
+        check(nativeChoice(1687,83,uturn,uturn,exit).meters==17,"17 must not become 191");
+        Turn left=new Turn(414,100,Action.LEFT), right=new Turn(417,139,Action.RIGHT);
+        nativeChoice(1700,98,left,left,right);
+        nativeChoice(1800,100,right,left,right);
+        nativeChoice(1900,100,left,left,right);
+        nativeChoice(1957,100,right,left,right);
+        long start=2000;
+        for(int meters:new int[]{21,39,335}){
+            Turn b=new Turn(417,100+meters,Action.RIGHT);
+            nativeChoice(start,100,b,left,b);
+            nativeChoice(start+100,100,left,left,b);
+            nativeChoice(start+200,100,b,left,b);
+            start+=300;
+        }
+    }
+
+    boolean gap(long at, double remaining, int meters, double separation, String command, Turn target){
+        At here=new At(0,target.position.offset-meters);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(meters),here,Collections.singletonList(target));
+        boolean accepted=live.accept(epoch,at,false,"NOT_ON_ROUTE",raw,id(target),remaining,separation,
+                                      command,"native_right");
+        check(accepted==live.fixedOnly(),"only fixed row can survive status loss");
+        if(accepted)card(at,raw,target,meters,true);
+        return accepted;
+    }
+
+    String command(long at,int revision,int meters) {
+        return "{'schema':1,'routeEpoch':7,'visible':true,'generation':8,'source':'fixed_command',"
+                +"'package':'ru.yandex.yandexnavi','sourceCommandRevision':"+revision
+                +",'sourceUpdatedAtElapsedMs':"+at+",'main':{'distance':'"+meters
+                +"','unit':'m','image':'native_right'}}";
+    }
+
+    void status399(){
+        // Reconstruct measured distances/times. The +7 m change in remaining route is synthetic.
+        Turn t=new Turn(179,3500,Action.RIGHT);
+        for(int age:new int[]{29160,536}){
+            int d=age==536?566:2023;
+            double here=3500-d, remaining=15000-here;
+            live.reset();
+            for(int i=0;i<age;i+=100)nativeChoice(i,here,t,t);
+            check(!gap(age,remaining+7,d,2.2,"",t),"offset jump");
+            check(!gap(age+100,remaining+7,d,2.2,"",t),"unchanged values");
+            check(gap(age+200,remaining+6,d-1,2.2,"",t),"reconfirm after progress");
+        }
+        live.reset();
+        nativeChoice(0,2933,t,t);
+        nativeChoice(100,2934,t,t);
+        check(gap(207,12066,566,2.4,"",t),"first sample");
+        check(!gap(517,12066,566,2.4,"",t),"stalled");
+        check(gap(617,12065,565,2.4,"",t),"progress after stalled");
+        for(int i=717;i<19617;i+=100) {
+            boolean shown=gap(i,12065,565,2.4,command(200,1,565),t);
+            if(i>=917)check(!shown,"polling never re-arms the row");
+        }
+        String fresh=command(19610,2,565);
+        check(gap(19617,12065,565,2.4,fresh,t),"fresh SDK and presenter without ON_ROUTE");
+        check(!gap(19917,12065,565,2.4,fresh,t),"stale full command");
+        check(!gap(20017,12065,565,2.4,command(20010,2,565),t),"restamped revision");
+        check(!gap(20117,12065,565,2.4,command(20110,3,525),t),"other distance");
+        check(!gap(20217,12065,565,2.4,command(20210,4,565).replace("native_right","native_left"),t),
+              "other arrow");
+        check(!gap(20317,12065,565,2.4,command(20310,5,565).replace("Epoch':7","Epoch':6"),t),
+              "other epoch");
+        check(!gap(20417,12065,565,2.4,command(20418,6,565),t),"future command");
+        check(!gap(20517,12065,565,10.1,command(20510,7,565),t),"far off route");
+        check(!gap(20617,12065,0,2.4,command(20610,8,0),t),"crossing");
+        check(!gap(20717,12065,15,6.1,command(20710,9,15),t),"junction separation");
+        check(!gap(20817,12065,565,2.4,"bad",t),"malformed");
+        GuidanceTurn missing=GuidanceTurn.select(null,null,null);
+        check(!live.accept(epoch,20917,false,"ROUTE_LOST",missing,"",0,0,"",""),"lost");
+        check(!gap(21017,12065,565,2.4,command(21010,10,565),t),"cannot restore after loss");
+        nativeChoice(21117,2935,t,t);
+        check(!live.accept(epoch,21217,true,"ON_ROUTE",missing,"",0,0,"",""),"no native choice");
+        epoch++;
+        check(!gap(21317,12064,564,2.4,command(21310,11,564),t),"no inheritance on reroute");
+    }
+
+    void freshEvidence(){
+        Turn right=new Turn(179,3500,Action.RIGHT);
+        nativeChoice(0,2933,right,right);
+        nativeChoice(100,2934,right,right);
+        check(gap(200,12066,566,2.4,"",right),"gap entry");
+        check(gap(400,12066,565,2.4,"",right),"independent distance advances");
+        for(int i=0;i<5;i++){
+            check(!gap(500+i*200,12066,566,2.4,"",right),"distance grew");
+            check(!gap(600+i*200,12066,565,2.4,"",right),"do not rearm on jitter");
+        }
+        check(gap(1500,12065,564,2.4,"",right),"new low from fresh matched turn");
+        String other=command(1590,14,564);
+        check(!gap(1600,12065,564,12,other,right),"invalid sample");
+        check(!gap(1700,12065,564,2.4,other,right),"cannot reuse invalid sample's command");
+        check(gap(1800,12065,564,2.4,command(1790,15,564),right),"new confirmation");
+        check(!gap(1900,12065,564,2.4,command(1790,15,564).replace("generation':8","generation':9"),
+                   right),"other owner requires a new command");
+        check(!gap(2000,12065,564,2.4,command(1790,15,564),right),"no owner resurrection");
+        Turn close=new Turn(322,100,Action.LEFT);
+        At here=new At(0,83);
+        GuidanceTurn divergent=GuidanceTurn.select(new Guidance(15),here,Collections.singletonList(close));
+        check("matched".equals(divergent.reason) && divergent.directedMeters==17,"junction fixture");
+        check(!live.accept(epoch,2100,false,"NOT_ON_ROUTE",divergent,id(close),11999,3,
+                            command(2099,16,15),"native_right"),"directed distance conflicts near junction");
+        GuidanceTurn fallback=GuidanceTurn.fallback(here,Collections.singletonList(close),close);
+        check(!live.accept(epoch,2200,true,"ON_ROUTE",fallback,id(close),11999,3,"",""),
+               "never publish the comparison's nearest annotation");
+        check(!live.accept(epoch,2300,false,"ROUTE_FINISHED",fallback,id(close),0,3,"",""),
+                "finish");
+        check(!gap(2400,12065,564,2.4,command(2390,17,564),right),"no resurrection after finish");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -623,7 +763,7 @@ public final class RouteProgressReplay {
         for(int i=0;i<ends.length;i++){
             Turn next=new Turn(5+i,ends[i],actions[i]);
             for(int m=start;m<=ends[i];m++){
-                card(ms,select(ms,m,next,next),next,ends[i]-m);
+                nativeChoice(ms,m,next,next);
                 ms+=100;
             }
             start=ends[i];
@@ -647,6 +787,9 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().junction397();
         new RouteProgressReplay().junction397Guards();
         new RouteProgressReplay().final397();
+        new RouteProgressReplay().noReselection();
+        new RouteProgressReplay().status399();
+        new RouteProgressReplay().freshEvidence();
         new RouteProgressReplay().drive();
     }
 }
@@ -657,13 +800,15 @@ class RouteTurnProgressTest(unittest.TestCase):
     def test_crossings_and_15km(self):
         publisher = 'NavigatorStatePublisher.java'
         frame = body(publisher, 'private JSONObject buildSnapshot(')
-        self.assertLess(frame.index('GuidanceTurn.fallback('), frame.index('turnProgress.select('))
-        self.assertLess(frame.index('turnProgress.select('), frame.index('readManoeuvre(turn)'))
-        self.assertIn('turnProgress.reset();', body(publisher, 'private void resetCardSources('))
+        self.assertNotIn('GuidanceTurn.fallback(', frame)
+        self.assertNotIn('turn = comparison.', frame)
+        self.assertLess(frame.index('GuidanceTurn.select('), frame.index('readManoeuvre(turn)'))
+        self.assertLess(frame.index('readManoeuvre(turn)'), frame.index('comparison.compare('))
+        self.assertIn('decision.reset();', body(publisher, 'private void resetCardSources('))
         self.assertIn('liveRouteSeparation(frame)', frame)
-        self.assertIn('remainingMeters, routePosition, annotations, turn, this::annotationKey', frame)
+        self.assertIn('decision.accept(routeEpoch, at, onRoute, routeStatus, turn,', frame)
+        self.assertIn('Manoeuvre manoeuvre = accepted ? candidate : Manoeuvre.EMPTY;', frame)
         self.assertIn('int remainingDistance = nonNegativeInt(remainingMeters);', frame)
-        self.assertIn('turnProgress.fixedRowDuringGap()', frame)
         card = body(publisher, 'private String routeCard(')
         self.assertIn('onRoute ? anchor : null', card)
         self.assertIn('onRoute ? lane : null', card)
@@ -687,6 +832,7 @@ class RouteTurnProgressTest(unittest.TestCase):
             (folder/'Context.java').write_text(CONTEXT)
             subprocess.run(['java', 'com.sun.tools.javac.Main', '-source', '8', '-target', '8',
                             '-Xlint:-options', '-d', folder, '-cp', jar, *sources, replay,
+                            NAV/'GuidanceDecision.java', NAV/'TurnCommandDistance.java',
                             folder/'Context.java', NAV/'RouteTurnProgress.java', NAV/'RouteFactoryCard.java',
                             NAV/'PrimaryTurnSample.java', NAV/'FactoryTurnArtwork.java',
                             ROOT/'app/src/main/java/dezz/status/widget/navigation/StockManeuverCardState.java'],

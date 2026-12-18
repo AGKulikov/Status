@@ -393,6 +393,8 @@ public final class VehicleButtonController implements ButtonGestureEngine.Bindin
                     DiagnosticJournal.infoAsync("vehicle-buttons", "input=" + eventId + ", phase=received, code=" + code
                             + ", down=" + down + ", source_age_ms=" + eventAge + ", log_owner=" + owner);
                     if (eventAge > 750) { inputDrop("source_stale", code, eventId); invalidateInput(); continue; }
+                    if (down && code == 200085)
+                        dezz.status.widget.instrument.InstrumentOemController.observeMediaEdge(false);
                     long received = SystemClock.uptimeMillis();
                     final long sourceUptime = received - Math.max(0, eventAge);
                     long epoch = inputEpoch.get();

@@ -1171,7 +1171,10 @@ public final class AndroidCentralRouteTest {
             assertFalse(wait.state.notificationsReady());
             assertEquals(owner.ownerId, wait.state.activeOwnerId);
             assertEquals(0, wait.state.consecutiveFailures);
-            long delay = i < startup.length ? startup[i] : 30_000L;
+            // Odd waits are superseded. After each additional check one ordinary
+            // timer must actually fire before another indication can add a check.
+            int fired = (i + 3) / 4;
+            long delay = i % 4 == 2 ? 2_200L : fired < startup.length ? startup[fired] : 30_000L;
             assertEquals(delay, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
             assertTrue(wait.state.helperServiceMissing());
             assertTrue(wait.state.detail.contains("retry_ms=" + delay));
@@ -1185,6 +1188,75 @@ public final class AndroidCentralRouteTest {
         assertTrue(hasEffect(late, BleRouteEffect.Type.READ_PEER_PROOF));
         assertEquals(owner.ownerId, late.state.activeOwnerId);
         assertFalse(late.state.notificationsReady());
+    }
+
+    private static BleRouteTransition<AndroidCentralRoute.State> appleOnlyWait(AndroidCentralRoute.State s) {
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, appleOnly(true), true).state;
+        return AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS);
+    }
+
+    @Test public void serviceChangeDuringTwentySecondWaitCoalescesAndPreservesUnusedCheck() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        BleRouteToken owner = s.expected;
+        for (long delay : new long[]{2_000, 4_000, 6_000, 9_000, 15_000}) {
+            BleRouteTransition<AndroidCentralRoute.State> wait = appleOnlyWait(s);
+            assertEquals(delay, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+            s = AndroidCentralRoute.deadline(wait.state, wait.state.expected).state;
+        }
+        BleRouteTransition<AndroidCentralRoute.State> previous = appleOnlyWait(s);
+        assertEquals(20_000L, firstEffect(previous, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        s = AndroidCentralRoute.serviceChanged(previous.state, owner).state;
+        assertFalse(AndroidCentralRoute.deadline(s, previous.state.expected).accepted);
+        BleRouteTransition<AndroidCentralRoute.State> bonus = appleOnlyWait(s);
+        assertEquals(2_200L, firstEffect(bonus, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        assertTrue(bonus.state.detail.contains("change_recheck=true"));
+        assertFalse(bonus.state.notificationsReady());
+        for (int n = 0; n < 20; n++) {
+            BleRouteTransition<AndroidCentralRoute.State> duplicate =
+                    AndroidCentralRoute.serviceChanged(bonus.state, owner);
+            assertFalse(duplicate.accepted);
+            assertTrue(duplicate.effects.isEmpty());
+        }
+        BleRouteTransition<AndroidCentralRoute.State> check =
+                AndroidCentralRoute.deadline(bonus.state, bonus.state.expected);
+        assertEquals(1, countEffects(check, BleRouteEffect.Type.DISCOVER_SERVICES));
+        assertFalse(hasEffect(check, BleRouteEffect.Type.CLOSE_GATT));
+        assertFalse(AndroidCentralRoute.deadline(check.state, bonus.state.expected).accepted);
+        assertEquals(owner.ownerId, check.state.activeOwnerId);
+        BleRouteTransition<AndroidCentralRoute.State> resumed = appleOnlyWait(check.state);
+        assertEquals(20_000L, firstEffect(resumed, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        s = AndroidCentralRoute.deadline(resumed.state, resumed.state.expected).state;
+        BleRouteTransition<AndroidCentralRoute.State> slow = appleOnlyWait(s);
+        assertEquals(30_000L, firstEffect(slow, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        s = AndroidCentralRoute.serviceChanged(slow.state, owner).state;
+        bonus = appleOnlyWait(s);
+        assertEquals(2_200L, firstEffect(bonus, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        s = AndroidCentralRoute.radioOff(bonus.state, owner.epoch).state;
+        assertFalse(AndroidCentralRoute.deadline(s, bonus.state.expected).accepted);
+    }
+
+    @Test public void changedAfterHello242CannotPromoteAnEmptyGraphOrForgetRefusal() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        BleRouteToken owner = s.expected;
+        IphoneGattInventoryV2 all = new IphoneGattInventoryV2(
+                true,true,true,true,true,true,true,true,true,true);
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, all).state;
+        s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.helperPublicationBlocked(s, s.expected,
+                AndroidCentralRoute.HelperBlock.HELLO_STATUS_242).state;
+        BleRouteToken cancelled = s.expected;
+        s = AndroidCentralRoute.serviceChanged(s, owner).state;
+        BleRouteTransition<AndroidCentralRoute.State> wait = appleOnlyWait(s);
+        assertEquals(2_200L, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        assertFalse(AndroidCentralRoute.deadline(wait.state, cancelled).accepted);
+        assertFalse(wait.state.notificationsReady());
+        s = AndroidCentralRoute.deadline(wait.state, wait.state.expected).state;
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+        assertEquals(AndroidCentralRoute.Phase.VERIFYING_PEER, s.phase);
+        assertFalse(s.notificationsReady());
+        wait = AndroidCentralRoute.helperPublicationBlocked(s, s.expected,
+                AndroidCentralRoute.HelperBlock.HELLO_STATUS_242);
+        assertEquals(20_000L, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
     }
 
     @Test public void absentServiceChangedUsesSameOwnerTimerAndRadioOffClosesIt() {

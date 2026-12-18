@@ -85,6 +85,9 @@ public class BootReceiver extends BroadcastReceiver {
         Intent received = intent == null ? null : new Intent(intent);
         String receivedAction = received == null || received.getAction() == null
                 ? "" : received.getAction();
+        // The integration host may reach DIM before the worker handles this broadcast.
+        if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(receivedAction))
+            InstrumentDisplayLauncher.noteLockedBoot();
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(receivedAction)) {
             AncsStartupDiagnostics.mark(AncsStartupTrace.Event.PACKAGE_REPLACED_RECEIVED);
             // Record this before admitting the new foreground host. The UI may appear immediately,

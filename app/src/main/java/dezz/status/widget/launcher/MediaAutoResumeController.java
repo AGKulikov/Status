@@ -120,12 +120,13 @@ public final class MediaAutoResumeController {
         Context app = applicationContext(context);
         long manual = MANUAL_GENERATION.get();
         long capture = state(app).getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE);
-        return () -> manual == MANUAL_GENERATION.get() && (!boot
+        java.util.function.BooleanSupplier owner = () -> manual == MANUAL_GENERATION.get() && (!boot
                 || (captureManualGeneration == manual
                 && state(app).getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE) == capture
                 && !state(app).getBoolean(KEY_COMPLETED, true)
                 && !state(app).getBoolean(KEY_YANDEX_SESSION_PLAY_ATTEMPTED, false)
                 && new Preferences(app).launcherMediaAutoResumeEnabled.get()));
+        return boot ? new BootPlayPermit(owner, () -> MediaAutoResumeWifi.connected(app)) : owner;
     }
 
     static MediaResumeCommand.DispatchTrace guardedBrowserDispatch(Context context,
@@ -134,7 +135,19 @@ public final class MediaAutoResumeController {
         synchronized (EXECUTION_LOCK) {
             if (!permit.getAsBoolean()) return null;
             MediaResumeCommand.DispatchTrace trace = dispatch.get();
-            onYandexBrowserSessionDispatch(context, trace.result);
+            if (trace.result == MediaResumeCommand.Result.WAITING_FOR_WIFI && permit.getAsBoolean()) {
+                Context app = applicationContext(context);
+                SharedPreferences plan = state(app);
+                long token = plan.getLong(KEY_BOOT_TOKEN, Long.MIN_VALUE);
+                if (token == Long.MIN_VALUE || token != plan.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)
+                        || plan.getBoolean(KEY_COMPLETED, true)) return null;
+                // The browser connection will be closed. A future callback must be allowed
+                // to acquire a fresh token instead of reusing a stale MediaSession.
+                plan.edit().putBoolean(KEY_YANDEX_BROWSER_BOOTSTRAP_REQUESTED, false).apply();
+                waitForWifi(app, plan, token, plan.getInt(KEY_NEXT_ATTEMPT, 0), YANDEX_MUSIC_PACKAGE);
+            } else {
+                onYandexBrowserSessionDispatch(context, trace.result);
+            }
             return trace;
         }
     }
@@ -348,6 +361,27 @@ public final class MediaAutoResumeController {
         }
     }
 
+    private static void waitForWifi(Context app, SharedPreferences state, long bootToken,
+                                    int attempt, String target) {
+        long executeAt = SystemClock.elapsedRealtime();
+        long planned = state.getLong(KEY_TARGET_ELAPSED, executeAt);
+        MediaAutoResumeWifi.Wait wait = MediaAutoResumeWifi.offline(bootToken, executeAt, planned);
+        if (wait != MediaAutoResumeWifi.Wait.DUPLICATE) {
+            schedule(app, bootToken, attempt, 5_000L, "wifi_wait_fallback");
+            PhoneConnectionJournal.append("media-auto-resume",
+                    "trace event=waiting_for_wifi, token="+bootToken+", configured_delay_elapsed=true");
+        }
+        // Re-arm even after a transient connection that vanished before dispatch.
+        MediaAutoResumeWifi.await(app, () -> EXACT_TIMER.execute(() -> execute(app, bootToken, attempt)));
+        if (wait == MediaAutoResumeWifi.Wait.FIRST && YANDEX_MUSIC_PACKAGE.equals(target)) {
+            DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_wait_started, since_capture_ms="
+                    + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));
+            // No player process, provider, package checks, or media commands on this path.
+            // Leave the timer and the bounded IPC worker free if Wi-Fi connects now.
+            java.util.concurrent.CompletableFuture.runAsync(NatroMusicBootstrap::prepareLocal);
+        }
+    }
+
     private static void executeSerialized(@NonNull Context context, long bootToken, int attempt) {
         if (dezz.status.widget.backup.BackupMaintenance.suppressAutomaticPlayback()) return;
         Context app = applicationContext(context);
@@ -382,24 +416,12 @@ public final class MediaAutoResumeController {
         }
 
         long planned = state.getLong(KEY_TARGET_ELAPSED, executeAt);
-        // Initial startup only: delay has already elapsed before this method is dispatched.
-        // Keep attempt zero while offline; do not start the provider or consume retry budgets.
-        if (attempt == 0 && !MediaAutoResumeWifi.connected(app)) {
-            MediaAutoResumeWifi.Wait wait = MediaAutoResumeWifi.offline(bootToken, executeAt, planned);
-            if (wait != MediaAutoResumeWifi.Wait.DUPLICATE) {
-                schedule(app, bootToken, attempt, 5_000L, "wifi_wait_fallback");
-                PhoneConnectionJournal.append("media-auto-resume",
-                        "trace event=waiting_for_wifi, token="+bootToken+", configured_delay_elapsed=true");
-            }
-            // Re-arm even after a transient connection that vanished before dispatch.
-            MediaAutoResumeWifi.await(app, () -> EXACT_TIMER.execute(() -> execute(app, bootToken, attempt)));
-            if (wait == MediaAutoResumeWifi.Wait.FIRST && YANDEX_MUSIC_PACKAGE.equals(target)) {
-                DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_wait_started, since_capture_ms="
-                        + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));
-                // No player process, provider, package checks, or media commands on this path.
-                // Leave the timer and the bounded IPC worker free if Wi-Fi connects now.
-                java.util.concurrent.CompletableFuture.runAsync(NatroMusicBootstrap::prepareLocal);
-            }
+        // All retries before actual PLAY must pass the same connectivity check.
+        // Once a session accepted PLAY only observe it, even if Wi-Fi drops later.
+        boolean observing = YANDEX_MUSIC_PACKAGE.equals(target)
+                && state.getBoolean(KEY_YANDEX_SESSION_PLAY_ATTEMPTED, false);
+        if (!observing && !MediaAutoResumeWifi.connected(app)) {
+            waitForWifi(app, state, bootToken, attempt, target);
             return;
         }
         if (attempt == 0 && YANDEX_MUSIC_PACKAGE.equals(target)) {
@@ -446,7 +468,13 @@ public final class MediaAutoResumeController {
                 YandexColdSessionPolicy.retryReceiver(yandexReceiverCommandSent,
                         yandexReceiverGraceActive, yandexBrowserBootstrapRequested,
                         yandexSessionPlayAttempted,
-                        state.getInt(KEY_YANDEX_RECEIVER_ATTEMPTS, yandexReceiverCommandSent ? 1 : 0)));
+                        state.getInt(KEY_YANDEX_RECEIVER_ATTEMPTS, yandexReceiverCommandSent ? 1 : 0)),
+                browserPlayPermit(app, true));
+        if (trace.result == MediaResumeCommand.Result.PLAY_CANCELLED) return;
+        if (trace.result == MediaResumeCommand.Result.WAITING_FOR_WIFI) {
+            waitForWifi(app, state, bootToken, attempt, target);
+            return;
+        }
         long dispatchFinishedAt = SystemClock.elapsedRealtime();
         long firstCommandAt = state.getLong(KEY_FIRST_COMMAND_ELAPSED, Long.MIN_VALUE);
         SharedPreferences.Editor commandTiming = state.edit()

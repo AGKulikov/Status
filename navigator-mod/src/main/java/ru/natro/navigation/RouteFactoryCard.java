@@ -25,6 +25,15 @@ final class RouteFactoryCard {
         status = "inactive";
     }
 
+    String expectedImage(Context context, String action) {
+        if (context == null || action.isEmpty()) return "";
+        try {
+            return factory.image(context, action);
+        } catch (Exception | LinkageError unavailable) {
+            return "";
+        }
+    }
+
     private static boolean sameLane(NavigatorStatePublisher.LaneGuidanceFrame lane,
                                     NavigatorStatePublisher.RouteTurnFrame turn) {
         return turn != null && lane != null && lane.hasContent()

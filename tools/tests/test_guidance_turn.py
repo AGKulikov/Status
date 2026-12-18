@@ -120,6 +120,8 @@ public class GuidanceTurnReplay {
             GuidanceTurn turn = select(guidance, passed, first, wrongRoute, selected, selected);
             expect(turn.manoeuvre == selected && turn.meters == 100.25 && turn.reason.equals("matched"),
                     "loop selects the engine's turn and keeps its unrounded distance");
+            expect(turn.directedMeters == 102d, "retain directed measurement, never substitute it");
+            reject(GuidanceTurn.select(guidance, CURSOR, Arrays.asList(selected), "B"), "route_changed");
             expect(turn.nextMeters == 20 && turn.otherMeters == -1, "only valid rival");
             Entry wrongPoint = new Entry(100, FAR);
             expect(select(guidance, wrongPoint, selected).manoeuvre == selected, "different points");
@@ -179,13 +181,13 @@ public class GuidanceTurnReplay {
             break;
         case "missing":
             reject(select(null, selected), "unavailable");
-            reject(select(new Object(), selected), "unavailable");
+            reject(select(new Object(), selected), "read_error");
             reject(select(new Guidance(100, NEAR) {
                 public Guidance getNextManeuver() { return null; }
-            }, selected), "unavailable");
+            }, selected), "absent");
             reject(select(new Guidance(100, NEAR) {
                 public Guidance getNextManeuver() { throw new IllegalStateException(); }
-            }, selected), "unavailable");
+            }, selected), "read_error");
             reject(GuidanceTurn.fallback(CURSOR, Arrays.asList(selected), null), "unavailable");
             break;
         case "format":

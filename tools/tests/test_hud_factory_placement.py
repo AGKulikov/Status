@@ -841,6 +841,109 @@ public final class HudFactoryPlacement {
         check(!p.replacesCard(sample,c));
     }
 
+    // Evening 3.9.9 projections. The source supplies guarded rectangles;
+    // obstacle() removes the 8 px padding before reserveExact adds it back.
+    private void eveningMaskFrame(int i,int dw,int dh,int at,String veto) throws Exception {
+        eveningMaskFrame(i,0,dw,dh,at,veto);
+    }
+
+    private int lastEveningDistance = -1;
+
+    private void eveningMaskFrame(int i,float fraction,int dw,int dh,int at,String veto) throws Exception {
+        float[][] samples={
+            {363.6466f,119.322f,259.9758f,42.63521f,701.4031f,-169.22586f,440.9063f,88.973946f},
+            {363.6387f,123.901054f,259.21527f,46.950226f,702.9459f,-168.40062f,441.88367f,93.587105f},
+            {363.39053f,129.09985f,257.23407f,53.9665f,686.1421f,-171.5603f,442.1865f,96.08609f}};
+        float[] s=samples[i];
+        if(fraction>0)for(int k=0;k<s.length;k++)
+            s[k]+=fraction*(samples[i+1][k]-s[k]);
+        renderer.width=(i==2 || i==1 && fraction>=.5f?103:116)+dw; renderer.height=62+dh;
+        renderer.allowSideReach=renderer.allowNewLegs=true;
+        window.x=s[0];window.y=s[1];
+        float[] panels={673.4f,58.9f,728,110.2f, 0,0,101.92f,38, 498.68002f,0,728,34.2f,
+                0,133,313.04f,165.3f, 0,157.7f,276.64f,186.2f, 0,108.299995f,112.840004f,138.7f,
+                2.2800064f,41.800003f,66.88f,106.399994f,91,0,236,68.5f,91,0,236,68.5f,
+                98,7,229,61.5f,265.72f,0,303.72f,38};
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},panels);
+        if(veto.equals("road"))
+            c.updateRoute(10,new Route(new Geometry(List.of(new Vertex(55,37),new Vertex(54.93,37.06)))));
+        int metres=Math.round(109-20*(i+fraction));
+        PrimaryTurnSample old=sample;
+        sample=RecordingMap.nativeInput(sample,metres,at);
+        if(old!=null && metres==lastEveningDistance)sample.texture=old.texture;
+        lastEveningDistance=metres;
+        sample.texture.combined=true;
+        c.beginLayout();
+        obstacle("cursor",344,veto.equals("cursor")?120:124.399994f,40,40);
+        obstacle("destination",s[2],s[3],56,74);
+        obstacle("route_events",s[4],s[5],37,40);
+        obstacle("route_events",s[6],s[7],37,40);
+        if(veto.equals("stem"))obstacle("cameras",357,99,18,18);
+        if(veto.equals("overlap"))obstacle("cameras",354,125,18,18);
+        p.show(map,sample,75,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    // Interpolate three field snapshots with a 600 ms initial hold. Upload
+    // completion only arms publication for the next checked placement pass.
+    private void testEveningMotion(int delay) throws Exception {
+        RecordingMap.Pin pending=null;
+        int deadline=0,visible=0,measured=0;
+        for(int tick=0;tick<64;tick++){
+            int elapsed=tick<=6?tick*100:tick<=60?600+(tick-6)*50:3349+(tick-61)*100;
+            int dt=Math.max(0,elapsed-600);
+            int i=dt<=227?0:1;
+            float progress=i==0?dt/227f:Math.min(1,(dt-227)/2522f);
+            if(pending!=null && elapsed>=deadline){
+                pending.loaded.onTaskFinished();
+                pending=null;
+            }
+            eveningMaskFrame(i,progress,0,0,elapsed+1000,"");
+            if(map.pin!=null && !map.pin.visible && pending!=map.pin){
+                pending=map.pin;
+                deadline=elapsed+delay;
+            }
+            if(elapsed<600)continue;
+            int count=0;
+            for(RecordingMap.Pin pin:map.pins)if(pin.visible)count++;
+            check(count<=1);
+            for(RectF box:RecordingMap.primaryBounds(c))
+                check(box.bottom<=124.4f);
+            visible+=count;
+            measured++;
+        }
+        check(measured==58 && visible>=(delay<=150?58:39));
+    }
+
+    private void testEveningMask(int index,int dw,int dh,String veto) throws Exception {
+        for(int t:new int[]{1000,1399,1400}){
+            eveningMaskFrame(index,dw,dh,t,"");
+            if(t<1400 || !hud)check(map.pins.isEmpty());
+        }
+        if(!hud)return;
+        RecordingMap.Pin queued=map.pin;
+        check(queued!=null && !queued.visible);
+        queued.loaded.onTaskFinished();
+        eveningMaskFrame(index,dw,dh,1410,veto);
+        if(!veto.isEmpty()){
+            check(!queued.visible && !p.replacesCard(sample,c));
+            return;
+        }
+        check(queued.visible && p.replacesCard(sample,c));
+        check(p.transitionState(sample).contains("leg_variant=65;"));
+        if(index==2)check(p.transitionState(sample).contains("tail_mask_rows=6;"));
+        check(queued.point.x==55d && queued.point.y==37d);
+        var bounds=RecordingMap.primaryBounds(c);
+        check(bounds.size()>=2 && bounds.get(0).bottom<=124.4f);
+        RectF body=bounds.get(1);
+        check(Math.abs(body.right-body.left-16-renderer.width)<.01f);
+        check(Math.abs(body.bottom-body.top-16-renderer.height)<.01f);
+        eveningMaskFrame(index,dw,dh,1550,"road");
+        check(!p.replacesCard(sample,c) && !queued.visible);
+        String d=c.rejectedTurnGeometry();
+        check(d.contains("slot_veto=") && d.contains("local_route_px=") && d.contains("R"));
+    }
+
     private void testAdjacentTurn(String mode) throws Exception {
         // The log shows a 21 m transition and a 166 ms opportunity before late_entry.
         // A free successor must have its own projected history, not the old sign's age.
@@ -977,6 +1080,18 @@ public final class HudFactoryPlacement {
                 new HudFactoryPlacement().testInterruptedEntry(mode);
             return;
         }
+        if (args.length>0 && args[0].equals("apron")) {
+            hud=true;
+            for(int delay:new int[]{50,150,250})new HudFactoryPlacement().testEveningMotion(delay);
+            for(boolean profile:new boolean[]{false,true}){
+                hud=profile;
+                for(int i=0;i<3;i++)for(int dw=-1;dw<=1;dw++)for(int dh=-1;dh<=1;dh++)
+                    new HudFactoryPlacement().testEveningMask(i,dw,dh,"");
+                for(String veto:new String[]{"cursor","road","stem","overlap"})
+                    new HudFactoryPlacement().testEveningMask(2,0,0,veto);
+            }
+            return;
+        }
         if (args.length>0 && args[0].equals("late-and-finish")) {
             for (boolean profile : new boolean[]{false,true}) {
                 hud=profile;
@@ -1079,6 +1194,9 @@ public final class HudFactoryPlacement {
 class HudFactoryPlacementTest(unittest.TestCase):
     def test_first_hud_layout_can_finish_across_20m_only_while_uninterrupted(self):
         self.run_replay('entry-boundary')
+
+    def test_evening_cursor_tail_mask_and_real_obstacles(self):
+        self.run_replay('apron')
 
     def test_four_destination_projections_and_first_close_turn(self):
         self.run_replay('late-and-finish')

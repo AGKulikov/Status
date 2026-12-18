@@ -13,6 +13,10 @@ final class InstrumentWakeRecovery {
     private static final long LAST_PROBE_WITHOUT_FEEDBACK_MS = 60_000;
     private static final int MAX_ATTEMPTS = 3;
     private static final long DIM_SETTLE_MS = 6_000;
+    // A host can arrive before LOCKED_BOOT. The seven KX11 cold requests were at 12–15 s.
+    // These are classifications at real lifecycle edges, never scheduled mode writes.
+    private static final long EARLY_HOST_MS = 30_000;
+    private static final long MISSING_BOOT_HOST_MS = 45_000;
 
     interface Host {
         boolean mayProbe(int display);
@@ -47,6 +51,7 @@ final class InstrumentWakeRecovery {
     private long lastAnnouncement = -1, processAt = -1;
     private Boolean dimEngine;
     private long ignition = -1;
+    private boolean startupClassified, coldPending, bootComplete, vehiclePriority;
 
     InstrumentWakeRecovery(InstrumentPanelLaunchCoordinator.Scheduler scheduler, Host host) {
         this.scheduler = scheduler;
@@ -208,7 +213,7 @@ final class InstrumentWakeRecovery {
     }
 
     private void requestEvidence(boolean restart) {
-        if (!bootExit || !driving || !withdrawn || !permitted || driverChoice || conflict
+        if (!bootExit || !driving || !withdrawn || !permitted || driverChoice || conflict || vehiclePriority
                 || powerOff || Boolean.FALSE.equals(dimEngine) || host.launchBusy()
                 || (restart ? restartAnnounced : bootAnnounced || expired())
                 || lastAnnouncement >= 0 && scheduler.now() - lastAnnouncement < DIM_SETTLE_MS) return;
@@ -243,19 +248,94 @@ final class InstrumentWakeRecovery {
         host.trace("priority_return confirmed_navigation=true after=" + withdrawalReason
                 + " tab_after_ms=" + (tabAt - after) + " center_after_ms=" + (centerAt - after)
                 + " attempts=" + attempts + " expired=" + expired());
+        if (coldPending) {
+            deferred = true;
+            resume();
+            return;
+        }
         queue(SETTLE_MS);
     }
 
-    private boolean blocked() {
-        return powerOff || conflict || Boolean.FALSE.equals(dimEngine) || withdrawn;
+    void vehiclePriority(boolean active) {
+        if (vehiclePriority == active) return;
+        vehiclePriority = active;
+        if (display < 0) return;
+        host.trace("vehicle_priority active=" + active);
+        if (active) {
+            invalidate("vehicle_priority");
+            host.interruptLaunch("vehicle_priority");
+        } else {
+            resume();
+        }
     }
 
-    boolean permitsRepair() { return !blocked() && !probing && !presentation.observing(); }
+    /** Use the existing successful SDK health observation when a boot broadcast was lost.
+     * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
+    void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
+        if (!coldPending || bootComplete || !deferred || display < 0 || !driving || !permitted
+                || blocked() || (mode != 1 && mode != 3) || checkedAt < EARLY_HOST_MS
+                || checkedAt > elapsedSinceBoot || elapsedSinceBoot - checkedAt > 1_500) return;
+        bootComplete = true;
+        host.trace("cold_start fallback=dim_health mode=" + mode);
+        resume();
+    }
+
+    private boolean blocked() {
+        return powerOff || conflict || vehiclePriority || Boolean.FALSE.equals(dimEngine) || withdrawn;
+    }
+
+    boolean permitsRepair() { return !coldPending && !blocked() && !probing && !presentation.observing(); }
+
+    /**
+     * The first cold request owns no DIM mode yet. Keep observing callbacks, including
+     * exits, while waiting for both the ordinary boot broadcast and an independent DRIVE.
+     * If the broadcast is lost, a later host event or fresh DIM health read can resume it.
+     */
+    boolean admitLaunch(boolean automatic, boolean ready, String reason, boolean lockedBoot,
+                        long elapsedSinceBoot) {
+        boolean boot = "boot:android.intent.action.BOOT_COMPLETED".equals(reason);
+        boolean hostStart = "integration-host".equals(reason);
+        boolean bypass = !automatic || "boot:android.intent.action.MY_PACKAGE_REPLACED".equals(reason)
+                || reason.contains("QUICKBOOT_POWERON");
+        if (bypass) {
+            if (!admit(automatic, ready)) return false;
+            startupClassified = true;
+            coldPending = false;
+            return true;
+        }
+        if (!startupClassified) {
+            startupClassified = true;
+            coldPending = !ready && (lockedBoot || boot || elapsedSinceBoot < EARLY_HOST_MS);
+        }
+        if (boot && bootComplete && !coldPending) {
+            host.trace("cold_start duplicate_boot=true");
+            return false;
+        }
+        if (boot) bootComplete = true;
+        if (!coldPending) return admit(automatic, ready);
+        if (!bootComplete && hostStart && elapsedSinceBoot >= MISSING_BOOT_HOST_MS) {
+            bootComplete = true;
+            host.trace("cold_start fallback=late_host");
+        }
+        // A disconnected observation channel does not veto a normal first launch.
+        // A confirmed OEM conflict stays latched even when the binding is lost.
+        if (!bootComplete || !driving || ignition != DriverClimateIgnitionPolicy.DRIVE || blocked()) {
+            deferred = !withdrawn;
+            host.trace("cold_start waiting boot_complete=" + bootComplete + " drive=" + driving
+                    + " permitted=" + permitted + " withdrawn=" + withdrawn + " reason=" + reason);
+            return false;
+        }
+        coldPending = false;
+        deferred = false;
+        host.trace("cold_start admitted reason=" + reason + " elapsed_ms=" + elapsedSinceBoot);
+        queue(SETTLE_MS);
+        return true;
+    }
 
     /** True means the request is owned by this cycle, including an outstanding normal launch. */
     boolean admit(boolean automatic, boolean ready) {
         if (!automatic) {
-            if (conflict || Boolean.FALSE.equals(dimEngine)) return false;
+            if (conflict || vehiclePriority || Boolean.FALSE.equals(dimEngine)) return false;
             withdrawn = driverChoice = deferred = bootExit = false;
             invalidate("manual");
             return true;
@@ -282,6 +362,8 @@ final class InstrumentWakeRecovery {
 
     private void resume() {
         if (!deferred || blocked() || display < 0) return;
+        if (coldPending && (!bootComplete || !driving
+                || ignition != DriverClimateIgnitionPolicy.DRIVE)) return;
         deferred = false;
         host.resumeLaunch();
     }
@@ -325,13 +407,14 @@ final class InstrumentWakeRecovery {
     }
 
     private void queue(long delay) {
-        if (!driving || !permitted || blocked() || pending || sent || attempts >= MAX_ATTEMPTS
+        if (coldPending || !driving || !permitted || blocked() || pending || sent || attempts >= MAX_ATTEMPTS
                 || expired() || presentation.matched()) return;
         waitingForPanel = false;
         pending = true;
         long ticket = ++generation;
         scheduler.after(delay, () -> {
             if (ticket != generation) return;
+            if (coldPending) { pending = false; return; }
             if (expired()) { pending = false; host.trace("expired"); return; }
             if (presentation.matched()) { pending = false; return; }
             if (host.launchBusy() || presentation.observing()) {

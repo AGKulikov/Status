@@ -693,6 +693,12 @@
           "evidence": "docs/diagnostics/review-2026-12-18/README_RU.md",
           "status": "FIELD history, acceptance OPEN",
           "finding": "В 8 из 36 пар before_play → play_SESSION_COMMAND сеть Wi-Fi уже потеряна. Повторить проверку перед самой командой. Контролировать однократность и ручную паузу."
+        },
+        {
+          "date": "2026-12-18",
+          "evidence": "docs/tasks/2026-12-18-stability-400.md",
+          "status": "SOURCE, TEST, FIELD OPEN",
+          "finding": "Перед автоматическим PLAY учтён обрыв сети. Повторная ручная пауза отменяет запуск."
         }
       ]
     },
@@ -1577,6 +1583,12 @@
           "evidence": "docs/diagnostics/review-2026-12-18/README_RU.md",
           "status": "FIELD history, acceptance OPEN",
           "finding": "После локального подтверждения службы на iPhone 17 декабря магнитола 29 раз не нашла F201. Проверять доступность и авторизацию отдельно от установления BLE. На стенде обнаружена гонка первого ответа."
+        },
+        {
+          "date": "2026-12-18",
+          "evidence": "docs/tasks/2026-12-18-stability-400.md",
+          "status": "SOURCE, TEST, FIELD OPEN",
+          "finding": "Испытаны очередь первого ответа, ограниченное ожидание позднего успеха, перепроверка F201. Доставку на устройстве не подтверждали."
         }
       ],
       "source_observations": [
@@ -1848,6 +1860,12 @@
           "evidence": "docs/diagnostics/review-2026-12-18/README_RU.md",
           "status": "FIELD history, acceptance OPEN",
           "finding": "Три предыдущие замены цели 0 → 21 или 39 м. Проверить синхронность текущего штатного решения. Для знаков сравнить границы действительного рендера ножки при неизменной защите курсора и дороги."
+        },
+        {
+          "date": "2026-12-18",
+          "evidence": "docs/tasks/2026-12-18-stability-400.md",
+          "status": "SOURCE, TEST, FIELD OPEN",
+          "finding": "Тот же манёвр в тестах, 27 из 27 геометрических вариантов. Есть пропуски при 250 мс."
         }
       ],
       "source_observations": [
@@ -2426,6 +2444,12 @@
           "evidence": "docs/diagnostics/review-2026-12-18/README_RU.md",
           "status": "FIELD history, acceptance OPEN",
           "finding": "В 7 холодных процессах 35 → 33. В 12 тёплых раннего отзыва нет. Проверить момент первого запроса, не форсировать возврат при отзыве. Полосу различать по окну и фактическому событию паузы."
+        },
+        {
+          "date": "2026-12-18",
+          "evidence": "docs/tasks/2026-12-18-stability-400.md",
+          "status": "SOURCE, TEST, FIELD OPEN",
+          "finding": "Проверены ожидание загрузки и приоритеты в модели. Добавлено наблюдение окон при паузе и кнопке."
         }
       ]
     },
@@ -3233,6 +3257,34 @@
       "evidence": "docs/diagnostics/review-2026-12-18/README_RU.md",
       "status": "FIELD history, acceptance OPEN",
       "finding": "В 8 из 36 пар before_play → play_SESSION_COMMAND сеть Wi-Fi уже потеряна. Повторить проверку перед самой командой. Контролировать однократность и ручную паузу."
+    },
+    {
+      "scope": "DIM_WHITE_BAR_RESET",
+      "date": "2026-12-18",
+      "evidence": "docs/tasks/2026-12-18-stability-400.md",
+      "status": "SOURCE, TEST, FIELD OPEN",
+      "finding": "Проверены ожидание загрузки и приоритеты в модели. Добавлено наблюдение окон при паузе и кнопке."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-18",
+      "evidence": "docs/tasks/2026-12-18-stability-400.md",
+      "status": "SOURCE, TEST, FIELD OPEN",
+      "finding": "Тот же манёвр в тестах, 27 из 27 геометрических вариантов. Есть пропуски при 250 мс."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-18",
+      "evidence": "docs/tasks/2026-12-18-stability-400.md",
+      "status": "SOURCE, TEST, FIELD OPEN",
+      "finding": "Испытаны очередь первого ответа, ограниченное ожидание позднего успеха, перепроверка F201. Доставку на устройстве не подтверждали."
+    },
+    {
+      "scope": "MEDIA_LATENCY",
+      "date": "2026-12-18",
+      "evidence": "docs/tasks/2026-12-18-stability-400.md",
+      "status": "SOURCE, TEST, FIELD OPEN",
+      "finding": "Перед автоматическим PLAY учтён обрыв сети. Повторная ручная пауза отменяет запуск."
     }
   ]
 }

@@ -24,7 +24,9 @@ class DirectGuidanceWiring(unittest.TestCase):
                         'readStockManeuverCard(', 'StockManeuverCommands.snapshotForDestinations(']:
             self.assertNotIn(removed, src)
         snapshot = body('NavigatorStatePublisher.java', 'private JSONObject buildSnapshot(')
-        for required in ['GuidanceTurn.select(', '"unavailable".equals(turn.reason)',
+        self.assertNotIn('nearest(', snapshot)
+        self.assertNotIn('GuidanceTurn.fallback(', snapshot)
+        for required in ['GuidanceTurn.select(', 'decision.accept(',
                          'readManoeuvre(turn)', 'routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes,',
                          'frame.bearingDegrees)',
                          '.put("maneuverCardJson", card)']:
@@ -39,6 +41,22 @@ class DirectGuidanceWiring(unittest.TestCase):
         self.assertNotIn('StockTurnTextures.directSample(', card)
         self.assertIn('factoryCard.reset();', body('NavigatorStatePublisher.java', 'private void resetCardSources('))
         self.assertIn('resetCardSources();', body('NavigatorStatePublisher.java', 'private boolean updateRoute('))
+
+    def test_vehicle_sample_is_shared_and_time_ordered(self):
+        publisher = 'NavigatorStatePublisher.java'
+        read = body(publisher, 'private SnapshotInputs readSnapshotInputs(')
+        progress = body(publisher, 'private RouteProgressSample readRouteProgress(')
+        self.assertEqual(1, (read + progress).count('invoke(routePosition, "getPoint")'))
+        self.assertIn('readRouteProgress(route, routePosition, matchedPoint)', read)
+        self.assertIn('long snapshotSequence = frame.sampleSequence;', body(publisher, 'private JSONObject buildSnapshot('))
+        self.assertIn('finite(bearingDegrees) ? bearingDegrees : Double.NaN',
+                      body(publisher, 'static final class NavigationFrame'))
+        dispatch = body('NavigationBridgeClient.java', '@Override public void onNavigationState(')
+        for target in ('hudMapRenderer', 'clusterMapRenderer'):
+            self.assertLess(dispatch.index('inputOrder.accept('), dispatch.index(target + '.updateRoute('))
+            self.assertIn(target + '.updateNavigationState(routeEpoch, navigationFrame)', dispatch)
+        self.assertIn('clearFix();', body('MapCursorStyler.java', 'void update('))
+        self.assertIn('!finite(nextBearingDegrees)', body('MapCursorStyler.java', 'void update('))
 
     def test_no_display_read_in_command_path(self):
         source = (NAV / 'DirectManeuverCard.java').read_text()

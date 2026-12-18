@@ -11,6 +11,17 @@ final class DimMenuObservation {
             + "printf '\\nNATRO_DIM_PID=%s\\n' \"$p\"; fi";
     private static final Pattern PID = Pattern.compile("(?m)^NATRO_DIM_PID=([1-9][0-9]{0,7})?\\r?$");
     private String previous;
+    private long buttonAt = -1, pauseAt = -1;
+
+    /** MAIN only. Independent budgets so a key edge cannot suppress the actual pause. */
+    boolean admitMedia(boolean pause, long receivedAt, long now) {
+        if (receivedAt < 0 || now < receivedAt || now - receivedAt > 1_500) return false;
+        long previousAt = pause ? pauseAt : buttonAt;
+        if (previousAt >= 0 && now - previousAt < 30_000) return false;
+        if (pause) pauseAt = now;
+        else buttonAt = now;
+        return true;
+    }
     private static String pid(String output) {
         if (output == null) return null;
         Matcher m = PID.matcher(output);
@@ -49,7 +60,7 @@ final class DimMenuObservation {
         String current = pid(output);
         StringBuilder summary = new StringBuilder("process=")
                 .append(current == null ? "unknown" : current.isEmpty() ? "absent"
-                        : current.equals(expectedPid) ? "same" : "different")
+                        : expectedPid == null ? "present" : current.equals(expectedPid) ? "same" : "different")
                 .append(" appop=").append(InstrumentOemPolicy.appOpState(output));
         int count = 0;
         if (output != null && output.length() <= 10_000) {

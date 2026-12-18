@@ -1760,11 +1760,12 @@ public final class NavigationHudV2ContractTest {
         assertTrue(publisher.contains("RoutePosition.getPoint()"));
         assertTrue(publisher.contains("invoke(routePosition, \"getPoint\")"));
         String positions = read(navigator.resolve("NavigationPositionPolicy.java"));
-        assertTrue(positions.contains("ROUTE_MATCH_HOLD_MS = 2_500L"));
+        assertFalse(positions.contains("ROUTE_MATCH_HOLD_MS"));
+        assertTrue(positions.contains("NO_FIX"));
         assertTrue(publisher.contains("NavigationPositionPolicy.mayUseRoutePosition"));
-        assertTrue(publisher.contains("navigationPositionPolicy.select("));
+        assertTrue(publisher.contains("NavigationPositionPolicy.select("));
         assertTrue(publisher.contains("position.latitude, position.longitude, position.heading"));
-        assertTrue(publisher.contains("navigationPositionPolicy.reset()"));
+        assertTrue(publisher.contains("readRouteProgress(route, routePosition, matchedPoint)"));
         assertTrue(publisher.contains("polylinePosition = invoke(routePosition, \"positionOnRoute\""));
         assertTrue(publisher.contains("closestPositionOnRoute(route, currentPoint)"));
         assertTrue(publisher.contains("CLOSEST_TO_RAW_POINT"));

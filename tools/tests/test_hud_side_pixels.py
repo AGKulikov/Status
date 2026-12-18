@@ -17,6 +17,7 @@ class HudSidePixelTest(unittest.TestCase):
     def test_split_pixels_and_anchor(self):
         base = recording.TestPrimaryTurnPlacemark.recording_sources()
         fixtures = {
+            "com.yandex.mapkit.geometry.Point": base["com.yandex.mapkit.geometry.Point"],
             "android.content.Context": "public class Context {}",
             "android.view.View": "public class View {}",
             "android.graphics.PointF": base["android.graphics.PointF"],
@@ -79,7 +80,64 @@ class HudSidePixelTest(unittest.TestCase):
                 import android.graphics.*;
                 import ru.natro.navigation.MapOverlayPlacementCoordinator.Footprint;
                 public class SidePixels {
+                    public record Pixel(float getX,float getY){}
+                    public static class Projection {
+                        public Pixel worldToScreen(com.yandex.mapkit.geometry.Point p) {
+                            return new Pixel(364+(float)((p.y-37)*1000),128.1f+(float)((p.x-55)*1000));
+                        }
+                    }
+
+                    static void maskedTip(boolean right, boolean fractional, int variant){
+                        var c=new MapOverlayPlacementCoordinator(true);
+                        c.attach(new Projection(),728,190);
+                        c.updateNavigationState(true,true,0,0,55.0163,37,24);
+                        c.beginLayout();
+                        int width=132, h=80, split=62;
+                        int left=right?0:16, tip=right?width:0;
+                        Footprint raw=new Footprint(right?"BOTTOM_RIGHT":"BOTTOM_LEFT",width,h,
+                                (float)tip/width,78f/h,new RectF(left,0,left+116,fractional?61.75f:62),0);
+                        Footprint raised=raw.raisedCorner(variant,190);
+                        var plan=c.new TurnPlan("primary_turn",55,37,0,0,null,1000);
+                        plan.consider(java.util.List.of(raised));
+                        Footprint f=plan.finish(false);
+                        assert f!=null && f.maskedRows>=4 && f.maskedRows<=6 && f.sideRise()==0 : "v="+variant+" fractional="+fractional+" "+c.rejectedTurnGeometry();
+                        assert f.anchorX==raised.anchorX && f.anchorY==raised.anchorY;
+                        assert f.width==raised.width && f.height==raised.height;
+                        assert Math.abs(f.anchorX*f.width-tip)<.001f;
+                        assert Math.abs(f.anchorY*f.height-(split+16*f.stretch))<.001f;
+                        assert c.reserveExactIfClear("primary_turn","test",55,37,f);
+                        // Make every pixel in the source tail opaque. Even an oversized
+                        // native tail cannot bleed through the measured raster mask.
+                        Bitmap src=new Bitmap(width,h);
+                        src.setDensity(240);
+                        for(int y=0;y<h;y++)for(int x=0;x<width;x++){
+                            if(y>=split)src.setRGB(x,y,0xffff0033);
+                            else if(x>=left && x<left+116)src.setRGB(x,y,0xff010100+x*256+y);
+                        }
+                        Bitmap out=FactoryTurnRenderer.raiseCorner(src,f);
+                        assert out.getDensity()==240 && out.getWidth()==width;
+                        int tailPixels=0;
+                        for(int y=0;y<out.getHeight();y++)for(int x=0;x<width;x++){
+                            if(y<split)assert out.getRGB(x,y)==src.getRGB(x,y);
+                            else if(x<f.tailLeft() || x>=f.tailRight() || y>=f.tailBottom())
+                                assert out.getRGB(x,y)==0;
+                            else if(out.getRGB(x,y)!=0){
+                                tailPixels++;
+                                assert 128.1f-f.anchorY*f.height+y+1<=124.4f;
+                            }
+                        }
+                        assert tailPixels>0;
+                        c.updateNavigationState(true,true,0,0,55.010,37,24);
+                        c.beginLayout();
+                        assert !c.stillClear("primary_turn",55,37,f);
+                        assert !c.reserveExactIfClear("primary_turn","test",55,37,f);
+                    }
+
                     public static void main(String[] args) {
+                        for(boolean right:new boolean[]{false,true})
+                            for(boolean fractional:new boolean[]{false,true})
+                                for(int variant=Footprint.FIRST_TIP_MASK;variant<=Footprint.LAST_TIP_MASK;variant++)
+                                    maskedTip(right,fractional,variant);
                         int count=0;
                         for(boolean right:new boolean[]{false,true})
                         for(int w:new int[]{102,125,154})

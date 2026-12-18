@@ -87,6 +87,7 @@ final class NavigatorStatePublisher {
      * completely and is deliberately cheaper than the text-rich HUD snapshot.
      */
     static final class NavigationFrame {
+        final long sampleSequence, sampledAtElapsedMs;
         final double latitude;
         final double longitude;
         final double bearingDegrees;
@@ -106,18 +107,20 @@ final class NavigatorStatePublisher {
         final long routeTurnsSampleElapsedMs;
         final PrimaryTurnSample turnBalloon;
 
-        NavigationFrame(double latitude, double longitude, double bearingDegrees,
+        NavigationFrame(long sampleSequence, long sampledAtElapsedMs,
+                        double latitude, double longitude, double bearingDegrees,
                         double speedKmh, boolean routeActive,
                         boolean routeProgressValid, int routeSegmentIndex,
                         double routeSegmentPosition, Object currentRoutePoint) {
-            this(latitude, longitude, bearingDegrees, speedKmh, routeActive,
+            this(sampleSequence, sampledAtElapsedMs, latitude, longitude, bearingDegrees, speedKmh, routeActive,
                     routeProgressValid, routeSegmentIndex, routeSegmentPosition,
                     currentRoutePoint, Collections.emptyList(), 0L,
                     Collections.emptyList(), 0L, null, 0L,
                     Collections.emptyList(), 0L, null);
         }
 
-        NavigationFrame(double latitude, double longitude, double bearingDegrees,
+        NavigationFrame(long sampleSequence, long sampledAtElapsedMs,
+                        double latitude, double longitude, double bearingDegrees,
                         double speedKmh, boolean routeActive,
                         boolean routeProgressValid, int routeSegmentIndex,
                         double routeSegmentPosition, Object currentRoutePoint,
@@ -129,10 +132,12 @@ final class NavigatorStatePublisher {
                         long laneGuidanceSampleElapsedMs,
                         List<RouteTurnFrame> routeTurns,
                         long routeTurnsSampleElapsedMs, PrimaryTurnSample turnBalloon) {
+            this.sampleSequence = sampleSequence;
+            this.sampledAtElapsedMs = sampledAtElapsedMs;
             this.turnBalloon = turnBalloon;
             this.latitude = latitude;
             this.longitude = longitude;
-            this.bearingDegrees = finite(bearingDegrees) ? bearingDegrees : 0d;
+            this.bearingDegrees = finite(bearingDegrees) ? bearingDegrees : Double.NaN;
             this.speedKmh = finite(speedKmh) ? Math.max(0d, speedKmh) : 0d;
             this.routeActive = routeActive;
             this.routeProgressValid = routeProgressValid;
@@ -158,7 +163,8 @@ final class NavigatorStatePublisher {
                                         long cameraDirectionsSampledAt,
                                         LaneGuidanceFrame laneGuidanceValue,
                                         long laneGuidanceSampledAt) {
-            return new NavigationFrame(latitude, longitude, bearingDegrees, speedKmh,
+            return new NavigationFrame(sampleSequence, sampledAtElapsedMs,
+                    latitude, longitude, bearingDegrees, speedKmh,
                     routeActive, routeProgressValid, routeSegmentIndex,
                     routeSegmentPosition, currentRoutePoint,
                     trafficLightValues, trafficLightsSampledAt,
@@ -168,7 +174,8 @@ final class NavigatorStatePublisher {
         }
 
         NavigationFrame withRouteTurns(List<RouteTurnFrame> turns, long sampledAt, PrimaryTurnSample turnProof) {
-            return new NavigationFrame(latitude, longitude, bearingDegrees, speedKmh,
+            return new NavigationFrame(sampleSequence, sampledAtElapsedMs,
+                    latitude, longitude, bearingDegrees, speedKmh,
                     routeActive, routeProgressValid, routeSegmentIndex,
                     routeSegmentPosition, currentRoutePoint,
                     trafficLights, trafficLightsSampleElapsedMs,
@@ -401,7 +408,9 @@ final class NavigatorStatePublisher {
     private Object primaryWindow;
     private final DirectManeuverCard directCard = new DirectManeuverCard();
     private final RouteFactoryCard factoryCard = new RouteFactoryCard();
-    private final RouteTurnProgress turnProgress = new RouteTurnProgress();
+    private final RouteTurnProgress comparison = new RouteTurnProgress();
+    private final GuidanceDecision decision = new GuidanceDecision();
+    private String lastTurnDecision = "";
     private String lastCardRouteStatus = "";
     private PrimaryTurnSample activeTurnSample;
     private Object cameraListener;
@@ -451,7 +460,6 @@ final class NavigatorStatePublisher {
     private long lastAlternativePaletteCaptureElapsedMs;
     private boolean completeAlternativePaletteObserved;
     private int alternativePaletteCaptureMisses;
-    private final NavigationPositionPolicy navigationPositionPolicy = new NavigationPositionPolicy();
     private String lastPositionDiagnostic = "";
     private Object annotationRouteGeometry;
     private int annotationRoutePointCount;
@@ -828,6 +836,10 @@ final class NavigatorStatePublisher {
     }
 
     private void scheduleRouteReconcile(String eventName) {
+        if ("onRouteLost".equals(eventName) || "onRouteFinished".equals(eventName)) {
+            decision.reset();
+            comparison.reset();
+        }
         sink.onDiagnostic("Guidance route lifecycle event=" + eventName
                 + "; deferring canonical route read");
         main.removeCallbacks(routeReconcile);
@@ -912,7 +924,9 @@ final class NavigatorStatePublisher {
         activeTurnSample = null;
         directCard.clear();
         factoryCard.reset();
-        turnProgress.reset();
+        comparison.reset();
+        decision.reset();
+        lastTurnDecision = "";
         StockManeuverCommands.reset(routeEpoch);
         StockTurnTextures.resetDirect(routeEpoch);
     }
@@ -960,7 +974,7 @@ final class NavigatorStatePublisher {
             resetCardSources();
             cachedDestinationEpoch = Long.MIN_VALUE;
             cachedDestination = "";
-            clearRouteMatchedPosition();
+            clearPositionDiagnostic();
             activeRoutePolylineIndex = null;
             activeRoutePolylineIndexEpoch = Long.MIN_VALUE;
         }
@@ -976,13 +990,18 @@ final class NavigatorStatePublisher {
      */
     private SnapshotInputs readSnapshotInputs(Object currentGuidance, Object route, String routeStatus)
             throws Exception {
+        long sampledAt = SystemClock.elapsedRealtime();
+        long sampleSequence = ++sequence;
         Object location = invoke(currentGuidance, "getLocation");
         Object routePosition = null;
         if (route != null) {
             try {
                 routePosition = invoke(route, "getRoutePosition");
+                if (routePosition != null && !Boolean.TRUE.equals(invoke(routePosition, "onRoute",
+                        new Class<?>[]{String.class}, activeRouteId))) routePosition = null;
             } catch (Throwable unavailable) {
                 // A route wrapper transition must not discard an available live location.
+                routePosition = null;
             }
         }
         double latitude = Double.NaN;
@@ -995,11 +1014,19 @@ final class NavigatorStatePublisher {
                 latitude = number(invoke(point, "getLatitude"), Double.NaN);
                 longitude = number(invoke(point, "getLongitude"), Double.NaN);
             }
-            bearing = number(invoke(location, "getHeading"), Double.NaN);
+            bearing = number(tryInvoke(location, "getHeading"), Double.NaN);
             double speedMps = number(invoke(location, "getSpeed"), Double.NaN);
             if (finite(speedMps)) speedKmh = Math.max(0d, speedMps * 3.6d);
         }
-        RouteProgressSample progress = readRouteProgress(route, routePosition);
+        Object matchedPoint = null;
+        if (routePosition != null) {
+            try {
+                matchedPoint = invoke(routePosition, "getPoint");
+            } catch (Exception | LinkageError missing) {
+                // Keep this sample's Guidance location even during a wrapper transition.
+            }
+        }
+        RouteProgressSample progress = readRouteProgress(route, routePosition, matchedPoint);
         // A retained RoutePosition.getPoint() is a progress point, not proof that the vehicle is
         // still on this route. Only confirmed on-route statuses allow matching (and its gap cache).
         // Otherwise both maps and their cameras receive Guidance's live location and live heading.
@@ -1010,11 +1037,10 @@ final class NavigatorStatePublisher {
         if (NavigationPositionPolicy.mayUseRoutePosition(route != null, routeStatus)
                 && routePosition != null) {
             try {
-                Object matchedPoint = invoke(routePosition, "getPoint");
                 routeLatitude = number(invoke(matchedPoint, "getLatitude"), Double.NaN);
                 routeLongitude = number(invoke(matchedPoint, "getLongitude"), Double.NaN);
             } catch (Throwable unavailable) {
-                // A short matched-point gap may be bridged only while still confirmed on route.
+                // No matched point. Use the current live location immediately.
             }
             try {
                 routeBearing = number(invoke(routePosition, "heading"), Double.NaN);
@@ -1022,38 +1048,30 @@ final class NavigatorStatePublisher {
                 // Heading availability is independent of matched-point availability.
             }
         }
-        NavigationPositionPolicy.Position position = navigationPositionPolicy.select(
-                route != null, routeStatus, SystemClock.elapsedRealtime(),
+        NavigationPositionPolicy.Position position = NavigationPositionPolicy.select(
+                route != null, routeStatus,
                 latitude, longitude, bearing, routeLatitude, routeLongitude, routeBearing);
-        String positionDiagnostic = position.source + ", status=" + routeStatus;
+        String positionDiagnostic = position.source + ", status=" + routeStatus
+                + ", heading_known=" + finite(position.heading);
         if (!positionDiagnostic.equals(lastPositionDiagnostic)) {
             lastPositionDiagnostic = positionDiagnostic;
-            sink.onDiagnostic("Guidance vehicle position source=" + positionDiagnostic);
+            sink.onDiagnostic("Guidance vehicle position source=" + positionDiagnostic
+                    + ", seq=" + sampleSequence + ", epoch=" + routeEpoch);
         }
-        NavigationFrame frame = new NavigationFrame(
+        NavigationFrame frame = new NavigationFrame(sampleSequence, sampledAt,
                 position.latitude, position.longitude, position.heading, speedKmh, route != null,
                 progress.valid, progress.segmentIndex, progress.segmentPosition,
-                progress.currentPoint);
+                matchedPoint);
         return new SnapshotInputs(frame, routePosition);
     }
 
-    private void clearRouteMatchedPosition() {
-        navigationPositionPolicy.reset();
+    private void clearPositionDiagnostic() {
         lastPositionDiagnostic = "";
     }
 
-    private RouteProgressSample readRouteProgress(Object route, Object routePosition) {
+    private RouteProgressSample readRouteProgress(Object route, Object routePosition, Object currentPoint) {
         if (route == null) return RouteProgressSample.INVALID;
         try {
-            Object currentPoint = null;
-            if (routePosition != null) {
-                try {
-                    currentPoint = invoke(routePosition, "getPoint");
-                } catch (Throwable unavailable) {
-                    // Progress can still fall back to DrivingRoute while the point is unavailable.
-                }
-            }
-
             // DrivingRoute.getPosition() describes completed guidance progress and can remain
             // ahead after a GNSS jump. Project the current RoutePosition first so trimming follows
             // the reversible route progress point. Off-route cursor motion is independent.
@@ -1211,21 +1229,39 @@ final class NavigatorStatePublisher {
 
         List<?> annotations = routeActive && routePosition != null
                 ? invokeList(windshield, "getManoeuvres") : Collections.emptyList();
-        GuidanceTurn turn = GuidanceTurn.select(currentNaviKitGuidance, routePosition, annotations);
-        if ("unavailable".equals(turn.reason) && !annotations.isEmpty()) {
-            turn = GuidanceTurn.fallback(routePosition, annotations,
-                    nearest(annotations, routePosition, "getPosition"));
-        }
+        GuidanceTurn turn = GuidanceTurn.select(currentNaviKitGuidance, routePosition, annotations, activeRouteId);
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(routeActive, routeStatus);
-        double separation = routeActive && "NOT_ON_ROUTE".equals(routeStatus)
-                ? liveRouteSeparation(frame) : Double.NaN;
-        turn = turnProgress.select(routeEpoch, SystemClock.elapsedRealtime(), onRoute,
-                remainingMeters, routePosition, annotations, turn, this::annotationKey,
-                routeStatus, separation);
-        String progressEvent = turnProgress.diagnostic();
-        if (!progressEvent.isEmpty()) sink.onDiagnostic(progressEvent);
-        Manoeuvre manoeuvre = onRoute || turnProgress.fixedRowDuringGap()
-                ? readManoeuvre(turn) : Manoeuvre.EMPTY;
+        boolean offRoute = routeActive && "NOT_ON_ROUTE".equals(routeStatus);
+        double separation = offRoute ? liveRouteSeparation(frame) : Double.NaN;
+        long at = frame.sampledAtElapsedMs;
+        Manoeuvre candidate = readManoeuvre(turn);
+        // The old policy is diagnostic only. An annotation it prefers cannot
+        // change the identity, distance, image or availability of this sample.
+        GuidanceTurn legacy = comparison.compare(routeEpoch, at, onRoute, remainingMeters,
+                routePosition, annotations, turn, this::annotationKey, routeStatus, separation);
+        String comparisonEvent = comparison.diagnostic();
+        if (!comparisonEvent.isEmpty()) sink.onDiagnostic("comparison_only " + comparisonEvent
+                + ", seq=" + frame.sampleSequence);
+        String confirmation = offRoute && turn.manoeuvre != null
+                ? StockManeuverCommands.directSnapshot(routeEpoch) : "";
+        String image = confirmation.isEmpty() ? ""
+                : factoryCard.expectedImage(activityReference.get(), candidate.type);
+        boolean accepted = decision.accept(routeEpoch, at, onRoute, routeStatus, turn,
+                candidate.identity, remainingMeters, separation, confirmation, image);
+        Manoeuvre manoeuvre = accepted ? candidate : Manoeuvre.EMPTY;
+        boolean differs = legacy.manoeuvre != turn.manoeuvre
+                || (!onRoute && comparison.fixedRowDuringGap() != decision.fixedOnly());
+        String state = routeStatus + "/" + decision.reason() + "/" + accepted
+                + "/" + candidate.identity + "/" + differs;
+        if (!state.equals(lastTurnDecision)) {
+            lastTurnDecision = state;
+            sink.onDiagnostic("maneuver-choice status=" + routeStatus + ", reason=" + decision.reason()
+                    + ", seq=" + frame.sampleSequence + ", sampled_ms=" + at + ", epoch=" + routeEpoch
+                    + ", raw=" + Integer.toHexString(candidate.identity.hashCode())
+                    + ", selected=" + Integer.toHexString(manoeuvre.identity.hashCode())
+                    + ", raw_m=" + candidate.distanceMeters + ", selected_m=" + manoeuvre.distanceMeters
+                    + ", remaining_m=" + remainingDistance + ", old_filter_differs=" + differs);
+        }
         JSONArray trafficLightJson = new JSONArray();
         if (routeActive) {
             for (TrafficLightFrame light : trafficLights) trafficLightJson.put(light.toJson());
@@ -1234,7 +1270,7 @@ final class NavigatorStatePublisher {
         int speedLimit = speedLimitValue == null ? 0 : nonNegativeInt(
                 number(invoke(speedLimitValue, "getValue"), 0d) * 3.6d);
 
-        long snapshotSequence = ++sequence;
+        long snapshotSequence = frame.sampleSequence;
         builtManeuverArtworkSequence = snapshotSequence;
         builtManeuverArtworkIdentity = manoeuvre.identity;
         builtManeuverArtwork = manoeuvre.artwork;
@@ -1401,7 +1437,7 @@ final class NavigatorStatePublisher {
         activeTurnSample = null;
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(activeRoute != null, routeStatus);
         boolean fixedOnly = activeRoute != null && "NOT_ON_ROUTE".equals(routeStatus)
-                && turnProgress.fixedRowDuringGap();
+                && decision.fixedOnly();
         // Only on-route identities may bind a native command. An empty update
         // drops bound artwork but preserves the consumed command revisions.
         String identity = onRoute ? manoeuvre.identity : "";
@@ -2353,7 +2389,7 @@ final class NavigatorStatePublisher {
         lastAlternativePaletteCaptureElapsedMs = 0L;
         completeAlternativePaletteObserved = false;
         alternativePaletteCaptureMisses = 0;
-        clearRouteMatchedPosition();
+        clearPositionDiagnostic();
         annotationRouteGeometry = null;
         annotationRoutePointCount = 0;
         activeRoutePolylineIndex = null;
