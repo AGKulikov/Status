@@ -1,0 +1,16 @@
+name: Verify Natro Helper 75 and Files
+on:
+  push:
+    branches: [ci/natro-helper-75-files]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile the app and both extensions without device signing
+        run: sh ios/KX11-iPhone-ANCS-Helper-v75-personal/verify-v75-personal-contract.sh
