@@ -35,6 +35,9 @@ def validate_plists(app, files):
 
 
 def source():
+    tabs = (ROOT / "KX11ANCSHelper/CarControlUI.swift").read_text()
+    assert "func applicationWillEnterForeground()" in tabs
+    assert "settingsController.applicationWillEnterForeground()" in tabs
     project = (ROOT / "KX11ANCSHelper.xcodeproj/project.pbxproj").read_text()
     # Resolve the written references rather than counting detached source declarations.
     text = re.sub(r"/\*.*?\*/", "", project)

@@ -5,6 +5,12 @@ private let natroCyan = UIColor(red: 0.16, green: 0.70, blue: 0.96, alpha: 1)
 /// Main Helper surface: a single Live-Activity-style dashboard plus diagnostics/settings.
 final class ViewController: UITabBarController {
     private let settingsController = HelperSettingsViewController()
+
+    // SceneDelegate owns this tab controller. Forward to the existing BLE owner
+    // even while Files settings or the dashboard is on screen.
+    func applicationWillEnterForeground() {
+        settingsController.applicationWillEnterForeground()
+    }
     private var dashboardController: VehicleDashboardViewController!
 
     override func viewDidLoad() {
