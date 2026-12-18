@@ -1,0 +1,22 @@
+name: Check both Natro LAN lists in mobile WebKit
+on:
+  push:
+    branches: [ci/natro-webkit-files]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run touch and long filename checks
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/test"
+          . "$RUNNER_TEMP/test/bin/activate"
+          python -m pip install -q playwright==1.56.0
+          python -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log"
+          python tools/files/check_lan_webkit.py
