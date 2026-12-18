@@ -34,12 +34,8 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -80,21 +76,18 @@ public class AppSelectionActivity extends AppCompatActivity {
         } catch (Throwable t) {
             Log.w(TAG, "EdgeToEdge.enable failed", t);
         }
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
         try {
             binding = ActivityAppSelectionBinding.inflate(getLayoutInflater());
             setContentView(binding.getRoot());
 
-            ViewCompat.setOnApplyWindowInsetsListener(binding.contentLayout, (v, windowInsets) -> {
-                Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
-                        | WindowInsetsCompat.Type.displayCutout());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                return windowInsets;
-            });
-            dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(
-                    this, binding.contentLayout);
-
-            binding.backButton.setOnClickListener(v -> finish());
+            String customTitle = getIntent().getStringExtra(EXTRA_TITLE);
+            String title = customTitle == null || customTitle.isEmpty()
+                    ? getString(R.string.hide_in_apps_title) : customTitle;
+            dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
+                    title, this::finish);
+            dezz.status.widget.settings.SettingsAppearance.attach(this);
 
             prefs = new Preferences(this);
             String prefKey = getIntent().getStringExtra(EXTRA_PREF_KEY);
@@ -113,10 +106,6 @@ public class AppSelectionActivity extends AppCompatActivity {
                 target = null;
                 selected = loadMainBrickTargets(mainBrickId);
             }
-            String customTitle = getIntent().getStringExtra(EXTRA_TITLE);
-            if (customTitle != null && !customTitle.isEmpty()) {
-                binding.titleText.setText(customTitle);
-            }
             adapter = new AppAdapter();
             binding.appList.setLayoutManager(new LinearLayoutManager(this));
             binding.appList.setAdapter(adapter);
@@ -130,7 +119,7 @@ public class AppSelectionActivity extends AppCompatActivity {
 
     private void showFatalErrorDialog(@NonNull Throwable t) {
         try {
-            new AlertDialog.Builder(this)
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                     .setTitle(R.string.app_selection_load_failed_title)
                     .setMessage(getString(R.string.app_selection_load_failed_message,
                             describeThrowable(t)))
@@ -145,7 +134,7 @@ public class AppSelectionActivity extends AppCompatActivity {
 
     private void showLoadErrorDialog(@NonNull Throwable t) {
         try {
-            new AlertDialog.Builder(this)
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                     .setTitle(R.string.app_selection_load_failed_title)
                     .setMessage(getString(R.string.app_selection_load_failed_message,
                             describeThrowable(t)))

@@ -57,6 +57,9 @@ import dezz.status.widget.launcher.ShortcutActionPicker;
 import dezz.status.widget.launcher.information.StatusBarInformationCatalog;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.settings.VectorIconPickerDialog;
 
 /** Visual editor for the unified current-generation Monjaro driver panel. */
@@ -138,40 +141,28 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
 
     @NonNull
     private View buildContent() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(16));
-        root.setBackgroundColor(Color.rgb(11, 14, 19));
-
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        scroll.setVerticalScrollBarEnabled(true);
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setPadding(dp(10), 0, dp(22), dp(96));
+        settings.setPadding(dp(16), dp(4), dp(16), dp(16));
         scroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
 
-        title(settings, passengerPanel() ? "Панель пассажира" : "Панель водителя");
-        hint(settings, "До 10 кнопок поверх любых приложений. Домой, Назад и полный список "
-                + "приложений уже добавлены по умолчанию.");
-
+        SettingsEditorLayout.section(hint(settings, passengerPanel()
+                ? "Приложения, избранное и оформление пассажира настраиваются отдельно."
+                : "Панель доступна поверх приложений. До 10 кнопок можно добавить на вкладке «Кнопки»."),
+                SettingsSection.MAIN);
         addSwitch(settings, passengerPanel() ? "Включить панель пассажира" : "Включить панель водителя",
                 panelEnabled().get(), value -> {
                     panelEnabled().set(value);
                     applyPanel();
                 });
-        addSwitch(settings, "Показывать справа",
+        SettingsEditorLayout.section(addSwitch(settings, "Показывать справа",
                 profile.side.get() == 1, value -> {
                     profile.side.set(value ? 1 : 0);
                     refreshPreview();
                     applyPanel();
-                });
-        hint(settings, passengerPanel() ? "Панель на экране пассажира. Настройки кнопок и оформления независимы от водительской панели." : "Панель всегда цельная и закрывает штатную. Добавьте функцию "
-                + "«Штатный климат» в любое из 10 мест: перед нажатием наша панель временно "
-                + "перестаёт перехватывать касания и имитирует тап в исходном центре кнопки "
-                + "на 37,5% высоты экрана.");
-
+                }), SettingsSection.POSITION);
         int minimumPanelWidth = DriverPanelLayoutPolicy.referencePanelWidth(
                 profile.style == Preferences.DriverPanelStyle.NEW);
         slider(settings, "Ширина панели", minimumPanelWidth, 260,
@@ -199,13 +190,13 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                     applyPanel();
                 });
         int minimumDriverRadius = dp(20);
-        slider(settings, "Скругление панели", minimumDriverRadius,
+        SettingsEditorLayout.section(slider(settings, "Скругление панели", minimumDriverRadius,
                 Math.max(60, minimumDriverRadius),
                 Math.max(minimumDriverRadius, profile.cornerRadiusPx.get()), " px", value -> {
                     profile.cornerRadiusPx.set(value);
                     refreshPreview();
                     applyPanel();
-                });
+                }), SettingsSection.APPEARANCE);
 
         MaterialButton background = button("Цвет панели");
         AppleColorPickerDialog.decorateButton(background, "Цвет панели",
@@ -259,8 +250,8 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                     applyPanel();
                 });
 
-        title(settings, "Кнопки");
-        countLabel = hint(settings, "");
+        countLabel = SettingsEditorLayout.section(hint(settings, ""), SettingsSection.CONTENT, "Кнопки");
+        if (!passengerPanel()) hint(settings, "Кнопку «Штатный климат» можно разместить в любом месте панели.");
         LinearLayout addRow = new LinearLayout(this);
         addRow.setOrientation(LinearLayout.HORIZONTAL);
         addApplication = button("＋ Приложение");
@@ -287,42 +278,22 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         buttonsHost.setOrientation(LinearLayout.VERTICAL);
         settings.addView(buttonsHost, new LinearLayout.LayoutParams(match(), wrap()));
 
-        runtimeLabel = hint(settings, "");
+        runtimeLabel = SettingsEditorLayout.section(hint(settings, ""), SettingsSection.MAIN);
         MaterialButton retry = button("Обновить панель поверх приложений");
         retry.setOnClickListener(view -> applyPanel());
         settings.addView(retry, rowParams());
 
-        LinearLayout previewColumn = new LinearLayout(this);
-        previewColumn.setOrientation(LinearLayout.VERTICAL);
-        previewColumn.setGravity(Gravity.CENTER_HORIZONTAL);
-        previewColumn.setPadding(dp(18), dp(8), dp(8), dp(8));
-        TextView previewTitle = text("Предпросмотр", 20, Color.WHITE);
-        previewTitle.setGravity(Gravity.CENTER);
-        previewColumn.addView(previewTitle, new LinearLayout.LayoutParams(match(), dp(48)));
-        TextView previewHint = text("Все кнопки равномерно распределяются по полной высоте",
-                13, 0xFF8E8E93);
-        previewHint.setGravity(Gravity.CENTER);
-        previewColumn.addView(previewHint,
-                new LinearLayout.LayoutParams(match(), wrap()));
         preview = new FrameLayout(this);
-        GradientDrawable screen = new GradientDrawable();
-        screen.setColor(0xFF05070A);
-        screen.setCornerRadius(dp(24));
-        preview.setBackground(screen);
-        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
-                dp(250), 0, 1f);
-        previewParams.topMargin = dp(14);
-        previewParams.bottomMargin = dp(14);
-        previewColumn.addView(preview, previewParams);
-        TextView fixed = text("Кнопка «Штатный климат» может находиться в любом месте",
-                12, 0xFF8E8E93);
-        fixed.setGravity(Gravity.CENTER);
-        previewColumn.addView(fixed, new LinearLayout.LayoutParams(match(), wrap()));
-
-        root.addView(scroll, new LinearLayout.LayoutParams(0, match(), 3f));
-        root.addView(previewColumn, new LinearLayout.LayoutParams(0, match(), 2f));
-        preview.post(this::refreshPreview);
-        return root;
+        preview.setBackground(SettingsStyle.rounded(this, 0xFF05070A, 16));
+        preview.setContentDescription(passengerPanel() ? "Предпросмотр панели пассажира"
+                : "Предпросмотр панели водителя");
+        preview.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                view.post(this::refreshPreview);
+            }
+        });
+        settings.addView(preview);
+        return scroll;
     }
 
     private void refreshButtons() {
@@ -703,6 +674,25 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         showInformationGroupSettings(shortcut);
     }
 
+    /** The search picker reads the current driver or passenger store, just like the editor. */
+    public List<LauncherShortcutStore.Shortcut> informationShortcuts() {
+        List<LauncherShortcutStore.Shortcut> items = new ArrayList<>();
+        for (LauncherShortcutStore.Shortcut shortcut : store.all()) {
+            if (shortcut.kind == LauncherShortcutStore.Kind.INFO) items.add(shortcut);
+        }
+        return items;
+    }
+
+    public List<LauncherShortcutStore.Shortcut> informationRows() {
+        Map<String, LauncherShortcutStore.Shortcut> rows = new LinkedHashMap<>();
+        for (LauncherShortcutStore.Shortcut shortcut : informationShortcuts()) {
+            String group = shortcut.informationGroup.trim();
+            if (!group.isEmpty()) rows.putIfAbsent(group, shortcut);
+        }
+        return new ArrayList<>(rows.values());
+    }
+
+    @dezz.status.widget.settings.SettingsSearchForm(choices="informationShortcuts()")
     private void chooseInformationGroup(
             @NonNull LauncherShortcutStore.Shortcut shortcut) {
         List<String> groups = new ArrayList<>();
@@ -792,6 +782,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         applyPanel();
     }
 
+    @dezz.status.widget.settings.SettingsSearchForm(choices="informationRows()", label="informationGroup")
     private void showInformationGroupSettings(
             @NonNull LauncherShortcutStore.Shortcut shortcut) {
         ScrollView scroll = new ScrollView(this);
@@ -903,30 +894,30 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                                 value -> value.informationGroupAncsOnly = checked));
 
         title(form, "Внешние отступы ряда");
-        groupSlider(form, shortcut, "Слева",
+        groupSlider(form, shortcut, "Внешний отступ слева",
                 shortcut.informationGroupMarginLeftPx,
                 (value, selected) -> value.informationGroupMarginLeftPx = selected);
-        groupSlider(form, shortcut, "Сверху",
+        groupSlider(form, shortcut, "Внешний отступ сверху",
                 shortcut.informationGroupMarginTopPx,
                 (value, selected) -> value.informationGroupMarginTopPx = selected);
-        groupSlider(form, shortcut, "Справа",
+        groupSlider(form, shortcut, "Внешний отступ справа",
                 shortcut.informationGroupMarginRightPx,
                 (value, selected) -> value.informationGroupMarginRightPx = selected);
-        groupSlider(form, shortcut, "Снизу",
+        groupSlider(form, shortcut, "Внешний отступ снизу",
                 shortcut.informationGroupMarginBottomPx,
                 (value, selected) -> value.informationGroupMarginBottomPx = selected);
 
         title(form, "Внутренние отступы ряда");
-        groupSlider(form, shortcut, "Слева",
+        groupSlider(form, shortcut, "Внутренний отступ слева",
                 shortcut.informationGroupPaddingLeftPx,
                 (value, selected) -> value.informationGroupPaddingLeftPx = selected);
-        groupSlider(form, shortcut, "Сверху",
+        groupSlider(form, shortcut, "Внутренний отступ сверху",
                 shortcut.informationGroupPaddingTopPx,
                 (value, selected) -> value.informationGroupPaddingTopPx = selected);
-        groupSlider(form, shortcut, "Справа",
+        groupSlider(form, shortcut, "Внутренний отступ справа",
                 shortcut.informationGroupPaddingRightPx,
                 (value, selected) -> value.informationGroupPaddingRightPx = selected);
-        groupSlider(form, shortcut, "Снизу",
+        groupSlider(form, shortcut, "Внутренний отступ снизу",
                 shortcut.informationGroupPaddingBottomPx,
                 (value, selected) -> value.informationGroupPaddingBottomPx = selected);
 
@@ -1029,6 +1020,31 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                 source.informationGroupBackgroundColor;
         target.informationGroupCornerRadiusPx =
                 source.informationGroupCornerRadiusPx;
+    }
+
+    // Each conditional switch is indexed only for the type that actually shows it.
+    private static final class InformationChoice {
+        final LauncherShortcutStore.Shortcut shortcut;
+        final String type;
+
+        InformationChoice(LauncherShortcutStore.Shortcut shortcut) {
+            this.shortcut = shortcut;
+            BrickType brick = StatusBarInformationCatalog.typeForTarget(shortcut.target);
+            type = brick == BrickType.PHONE_CELLULAR ? "CELLULAR" : brick == null ? "OTHER" : "STATUS";
+        }
+    }
+
+    public List<InformationChoice> informationChoices() {
+        List<InformationChoice> result = new ArrayList<>();
+        for (LauncherShortcutStore.Shortcut shortcut : informationShortcuts()) {
+            result.add(new InformationChoice(shortcut));
+        }
+        return result;
+    }
+
+    @dezz.status.widget.settings.SettingsSearchForm(value="editInformationAppearance", choices="informationChoices()", label="shortcut.title")
+    private void openInformationAppearance(InformationChoice choice) {
+        editInformationAppearance(choice.shortcut);
     }
 
     private void editInformationAppearance(
@@ -1202,22 +1218,22 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         form.addView(vertical, rowParams());
 
         title(form, "Отступы содержимого");
-        spacingSlider(form, "Слева", 96, shortcut.informationPaddingLeftPx,
+        spacingSlider(form, "Отступ слева", 96, shortcut.informationPaddingLeftPx,
                 value -> {
                     shortcut.informationPaddingLeftPx = value;
                     persistInformationAppearance(shortcut);
                 });
-        spacingSlider(form, "Сверху", 96, shortcut.informationPaddingTopPx,
+        spacingSlider(form, "Отступ сверху", 96, shortcut.informationPaddingTopPx,
                 value -> {
                     shortcut.informationPaddingTopPx = value;
                     persistInformationAppearance(shortcut);
                 });
-        spacingSlider(form, "Справа", 96, shortcut.informationPaddingRightPx,
+        spacingSlider(form, "Отступ справа", 96, shortcut.informationPaddingRightPx,
                 value -> {
                     shortcut.informationPaddingRightPx = value;
                     persistInformationAppearance(shortcut);
                 });
-        spacingSlider(form, "Снизу", 96, shortcut.informationPaddingBottomPx,
+        spacingSlider(form, "Отступ снизу", 96, shortcut.informationPaddingBottomPx,
                 value -> {
                     shortcut.informationPaddingBottomPx = value;
                     persistInformationAppearance(shortcut);
@@ -1300,10 +1316,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         if (preview == null) return;
         int width = preview.getWidth();
         int height = preview.getHeight();
-        if (width <= 0 || height <= 0) {
-            preview.post(this::refreshPreview);
-            return;
-        }
+        if (width <= 0 || height <= 0) return;
         preview.removeAllViews();
         List<LauncherShortcutStore.Shortcut> enabled = new ArrayList<>();
         int interactiveCount = 0;
@@ -1689,37 +1702,34 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         return value;
     }
 
-    private void slider(LinearLayout host, String label, int min, int max, int current,
+    private LinearLayout slider(LinearLayout host, String label, int min, int max, int current,
                         String suffix, IntSetter setter) {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-        TextView title = text(label + ": " + current + suffix, 15, 0xFFC7C7CC);
+        TextView title = text(label, 15, 0xFFC7C7CC);
         block.addView(title);
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, min, 1, suffix);
         seek.setMax(max - min);
         seek.setProgress(Math.max(0, Math.min(max - min, current - min)));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            int selected = current;
             @Override public void onProgressChanged(SeekBar seekBar, int progress,
                                                     boolean fromUser) {
-                selected = min + progress;
-                title.setText(label + ": " + selected + suffix);
-                setter.set(selected);
+                setter.set(min + progress);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         block.addView(seek, new LinearLayout.LayoutParams(match(), dp(42)));
         host.addView(block, rowParams());
+        return block;
     }
 
     /** Exact physical control height; zero delegates the remaining-height calculation to rail. */
     private void driverButtonHeightSlider(@NonNull LinearLayout host,
                                           @NonNull LauncherShortcutStore.Shortcut shortcut) {
-        TextView value = text(shortcut.buttonHeightPx <= 0
-                        ? "Высота кнопки: авто"
-                        : "Высота кнопки: " + shortcut.buttonHeightPx + " px",
-                13, 0xFFC7C7CC);
+        TextView value = text("Высота кнопки", 13, 0xFFC7C7CC);
+        value.setContentDescription(shortcut.buttonHeightPx <= 0 ? "Высота кнопки: авто"
+                : "Высота кнопки: " + shortcut.buttonHeightPx + " px");
         host.addView(value, topMargin(dp(6)));
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, LauncherShortcutStore.MIN_DRIVER_BUTTON_HEIGHT_PX - 1, 1, " px").firstValue("Авто");
         int selectable = LauncherShortcutStore.MAX_DRIVER_BUTTON_HEIGHT_PX
@@ -1735,7 +1745,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                                                     boolean fromUser) {
                 selected = progress == 0 ? 0
                         : LauncherShortcutStore.MIN_DRIVER_BUTTON_HEIGHT_PX + progress - 1;
-                value.setText(selected <= 0 ? "Высота кнопки: авто"
+                value.setContentDescription(selected <= 0 ? "Высота кнопки: авто"
                         : "Высота кнопки: " + selected + " px");
             }
 
@@ -1759,10 +1769,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                 ? "Внутренний отступ сверху"
                 : "Внутренний отступ снизу";
         int current = before ? shortcut.gapBeforePx : shortcut.gapAfterPx;
-        TextView value = text(current < 0
-                        ? label + ": авто (равномерный режим)"
-                        : label + ": " + current + " px",
-                13, 0xFFC7C7CC);
+        TextView value = text(label, 13, 0xFFC7C7CC);
         host.addView(value, topMargin(dp(6)));
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, -1, 1, " px").firstValue("Авто");
         seek.setMax(81);
@@ -1773,9 +1780,6 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             @Override public void onProgressChanged(SeekBar seekBar, int progress,
                                                     boolean fromUser) {
                 selected = progress - 1;
-                value.setText(selected < 0
-                        ? label + ": авто (равномерный режим)"
-                        : label + ": " + selected + " px");
             }
 
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -1803,7 +1807,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(label + ": " + current + " px", 15, 0xFFC7C7CC);
+        TextView title = text(label, 15, 0xFFC7C7CC);
         header.addView(title, new LinearLayout.LayoutParams(0, wrap(), 1f));
         MaterialButton zero = compactButton("0");
         zero.setContentDescription(label + ": убрать отступ");
@@ -1817,7 +1821,6 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress,
                                                     boolean fromUser) {
-                title.setText(label + ": " + progress + " px");
                 zero.setEnabled(progress != 0);
                 setter.set(progress);
             }

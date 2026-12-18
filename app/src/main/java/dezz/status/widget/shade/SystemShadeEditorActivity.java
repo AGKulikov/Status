@@ -14,12 +14,14 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import dezz.status.widget.Preferences;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.launcher.LauncherElementFrame;
 
 /** Direct move/resize editor for every shade module. */
@@ -27,7 +29,9 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
     private SystemShadeStore store;
     private SystemShadeConfig config;
     private FrameLayout canvas;
-    @Override public View settingsPreview(){return canvas;}
+    private FrameLayout stage;
+    @Override public View settingsPreview() { return stage; }
+    private LinearLayout elements;
     private LinearLayout controls;
     @Nullable private SystemShadeConfig.Element selected;
     private boolean rebuildingControls;
@@ -38,30 +42,60 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
         config = store.load();
         setTitle("Компоновка системной шторки");
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
+        ScrollView root = new ScrollView(this);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(16), dp(6), dp(16), dp(16));
+        root.addView(form);
+        elements = new LinearLayout(this);
+        elements.setOrientation(LinearLayout.VERTICAL);
+        form.addView(SettingsEditorLayout.section(elements, SettingsSection.MAIN, "Элементы"));
         controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
-        controls.setPadding(dp(16), dp(12), dp(16), dp(24));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(controls);
-        root.addView(scroll, new LinearLayout.LayoutParams(dp(430), -1));
+        form.addView(SettingsEditorLayout.section(controls, SettingsSection.APPEARANCE));
 
-        FrameLayout stage = new FrameLayout(this);
-        stage.setBackgroundColor(Color.rgb(4, 6, 10));
+        // Geometry remains in the same logical space as the live shade. Android handles the
+        // inverse transform for local hit-testing. Frames also need it for raw screen deltas.
+        stage = new FrameLayout(this) {
+            @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                if (canvas.getWidth() == 0 || canvas.getHeight() == 0) return;
+                float scale = Math.min(getWidth() / (float) canvas.getWidth(),
+                        getHeight() / (float) canvas.getHeight());
+                canvas.setPivotX(0f);
+                canvas.setPivotY(0f);
+                canvas.setScaleX(scale);
+                canvas.setScaleY(scale);
+                canvas.setTranslationX((getWidth() - canvas.getWidth() * scale) * .5f);
+                canvas.setTranslationY((getHeight() - canvas.getHeight() * scale) * .5f);
+                for (int i = 0; i < canvas.getChildCount(); i++) {
+                    ((LauncherElementFrame) canvas.getChildAt(i)).setEditorViewportScale(scale);
+                }
+            }
+        };
+        stage.setMinimumWidth(dp(1080));
+        stage.setContentDescription("Компоновка шторки");
+        stage.setBackground(SettingsStyle.rounded(this, Color.rgb(4, 6, 10), 16));
         canvas = new FrameLayout(this);
         canvas.setClipChildren(false);
         GradientDrawable panel = new GradientDrawable();
         panel.setColor(parse(config.panelColor, Color.rgb(10, 13, 18)));
         canvas.setBackground(panel);
         FrameLayout.LayoutParams canvasParams = new FrameLayout.LayoutParams(
-                SystemShadeConfig.LOGICAL_WIDTH, config.panelHeightPx, Gravity.TOP | Gravity.START);
+                SystemShadeConfig.LOGICAL_WIDTH, config.panelHeightPx, Gravity.TOP | Gravity.LEFT);
         stage.addView(canvas, canvasParams);
-        root.addView(stage, new LinearLayout.LayoutParams(0, -1, 1f));
+        form.addView(stage);
         setContentView(root);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, root);
         buildFrames();
-        selected = config.elements.get(0);
+        selected = state == null ? config.elements.get(0)
+                : config.element(SystemShadeConfig.Kind.fromId(state.getString("selectedShadeElement")));
         buildControls();
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle state) {
+        if (selected != null) state.putString("selectedShadeElement", selected.kind.id);
+        super.onSaveInstanceState(state);
     }
 
     @Override protected void onPause() {
@@ -101,25 +135,35 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
             frame.setContent(preview);
             frame.setEditMode(true, config.editorSnapPx);
             frame.setMinimumGeometryPx(80, 48);
-            frame.setOnClickListener(view -> { selected = element; buildControls(); });
+            frame.setOnClickListener(view -> editElement(element));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(element.width, element.height);
             params.leftMargin = element.x;
             params.topMargin = element.y;
             canvas.addView(frame, params);
         }
+        SettingsEditorLayout.setPreviewAvailable(stage, canvas.getChildCount() != 0);
+    }
+
+    private void editElement(SystemShadeConfig.Element element) {
+        selected = element;
+        buildControls();
+        SettingsEditorLayout.showField(controls);
     }
 
     private void buildControls() {
         if (rebuildingControls) return;
         rebuildingControls = true;
         controls.removeAllViews();
-        addButton("←  Готово", view -> finish());
-        title("Элементы");
+        elements.removeAllViews();
+        TextView hint = new TextView(this);
+        hint.setText("Перетащите элемент на шторке или потяните за угол, чтобы изменить размер.");
+        hint.setTextColor(SettingsStyle.muted(this));
+        hint.setPadding(0, 0, 0, dp(8));
+        elements.addView(hint);
         for (SystemShadeConfig.Element element : config.elements) {
             MaterialSwitch toggle = new MaterialSwitch(this);
             toggle.setText(element.kind.title);
             toggle.setChecked(element.visible);
-            toggle.setOnClickListener(view -> selected = element);
             toggle.setOnCheckedChangeListener((button, checked) -> {
                 element.visible = checked;
                 store.save(config);
@@ -127,11 +171,21 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
                 selected = element;
                 buildControls();
             });
-            controls.addView(toggle, new LinearLayout.LayoutParams(-1, dp(48)));
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(toggle, new LinearLayout.LayoutParams(0, -2, 1));
+            MaterialButton edit = new MaterialButton(this);
+            edit.setText("Настроить");
+            edit.setContentDescription("Настроить элемент «" + element.kind.title + "»");
+            edit.setOnClickListener(view -> editElement(element));
+            row.addView(edit);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.bottomMargin = dp(6);
+            elements.addView(row, params);
         }
         SystemShadeConfig.Element value = selected;
         if (value != null) {
-            title("Настройка: " + value.kind.title);
+            title(value.kind.title);
             slider("Шрифт", 10, 120, value.textSizeSp, next -> value.textSizeSp = next);
             slider("Размер иконок", 16, 180, value.iconSizePx, next -> value.iconSizePx = next);
             slider("Внутренний отступ", 0, 100, value.paddingPx, next -> value.paddingPx = next);
@@ -144,18 +198,12 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
                 slider("Столбцы кнопок", 1, 8, value.columns, next -> value.columns = next);
             }
         }
-        TextView hint = new TextView(this);
-        hint.setText("Перетаскивание двигает элемент. Потяните за любой угол, чтобы изменить размер.");
-        hint.setTextSize(14);
-        hint.setAlpha(.7f);
-        hint.setPadding(0, dp(16), 0, 0);
-        controls.addView(hint);
         rebuildingControls = false;
     }
 
     private void slider(String name, int min, int max, int current, Change change) {
         TextView label = new TextView(this);
-        label.setText(name + ": " + current);
+        label.setText(name);
         label.setTextSize(15);
         controls.addView(label);
         SeekBar bar = new dezz.status.widget.settings.SettingsSeekBar(this, min, 1, "");
@@ -165,7 +213,6 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean user) {
                 if (!user) return;
                 int value = min + progress;
-                label.setText(name + ": " + value);
                 change.changed(value);
                 config.normalize();
                 store.save(config);
@@ -175,14 +222,6 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
             @Override public void onStopTrackingTouch(SeekBar seekBar) { }
         });
         controls.addView(bar, new LinearLayout.LayoutParams(-1, dp(48)));
-    }
-
-    private void addButton(String text, View.OnClickListener listener) {
-        MaterialButton button = new MaterialButton(this);
-        button.setText(text);
-        button.setAllCaps(false);
-        button.setOnClickListener(listener);
-        controls.addView(button, new LinearLayout.LayoutParams(-1, dp(52)));
     }
 
     private void title(String text) {

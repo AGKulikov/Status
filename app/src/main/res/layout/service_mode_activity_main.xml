@@ -24,26 +24,12 @@
     android:background="@color/service_mode_background"
     android:orientation="vertical">
 
-    <!-- Header: title + about icon + settings icon -->
     <LinearLayout
-        android:layout_width="match_parent"
+        android:id="@+id/serviceActions"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@color/service_mode_header_background"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24sp"
-        android:paddingVertical="12sp">
-
-        <TextView
-            android:id="@+id/headerText"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="start"
-            android:text="@string/service_mode_app_name"
-            android:textColor="@color/service_mode_text_primary"
-            android:textSize="32sp"
-            android:textStyle="bold" />
+        android:orientation="horizontal">
 
         <ImageButton
             android:id="@+id/aboutButton"
@@ -54,7 +40,7 @@
             android:contentDescription="@string/service_mode_menu_about"
             android:scaleType="centerInside"
             android:src="@drawable/service_mode_ic_info"
-            android:tint="@color/service_mode_text_primary"
+            android:tint="@color/settings_primary_text"
             tools:ignore="UseAppTint" />
 
         <ImageButton
@@ -65,7 +51,7 @@
             android:contentDescription="@string/service_mode_settings_description"
             android:scaleType="centerInside"
             android:src="@android:drawable/ic_menu_preferences"
-            android:tint="@color/service_mode_text_primary"
+            android:tint="@color/settings_primary_text"
             tools:ignore="UseAppTint" />
     </LinearLayout>
 

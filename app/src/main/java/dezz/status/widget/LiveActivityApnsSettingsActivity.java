@@ -61,7 +61,6 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
         scroll.addView(page, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
-        page.addView(label("APNs для Live Activity", 30, Typeface.BOLD));
         TextView explanation = label(
                 "Ключ импортируется после установки, шифруется Android Keystore и не входит "
                         + "в APK или Git. Полная резервная копия защищает его вашим паролем. Используйте отдельный Topic Specific "
@@ -118,7 +117,7 @@ public final class LiveActivityApnsSettingsActivity extends dezz.status.widget.s
             credentials.save(teamId.getText().toString(), keyId.getText().toString(),
                     topic.getText().toString(), production.isChecked(), pem);
             refresh();
-            Toast.makeText(this, "Ключ выбран. Сохраните изменения кнопкой «Применить».", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Ключ добавлен в черновик. Сохраните настройки, чтобы применить его.", Toast.LENGTH_LONG).show();
         } catch (Exception error) {
             new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Ключ не сохранён")
                     .setMessage(error.getMessage() == null ? "Проверьте .p8 и идентификаторы"

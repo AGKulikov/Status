@@ -32,7 +32,6 @@ public final class FullBackupActivity extends dezz.status.widget.settings.Settin
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);setTitle("Полная резервная копия");
         ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(24,20,24,24);scroll.addView(root);
-        TextView title=new TextView(this);title.setText("Копии и восстановление");title.setTextSize(26);root.addView(title);
         TextView detail=new TextView(this);detail.setText("Зашифрованная копия настроек, профилей, файлов, иконок, шрифтов и ключей доступа. Для геометрии окна откройте Навигатор из этой пары APK. Создание и восстановление временно закроют экраны Natro. Проверка файла ничего не применяет. Пароль нужен и на другом устройстве.");detail.setTextSize(18);root.addView(detail);
         button(root,"Создать полную копию",()->askPassword(true));
         button(root,"Открыть и проверить копию",()->askPassword(false));

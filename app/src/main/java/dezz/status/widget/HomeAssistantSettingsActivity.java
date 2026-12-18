@@ -84,7 +84,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         popupStore = new PopupItemConfigStore(prefs);
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
         reloadCatalog();
     }
 
@@ -106,16 +106,6 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         page.setPadding(dp(20), dp(20), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = new Button(this);
-        back.setText("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Home Assistant — прямое подключение", 24), weighted());
-        page.addView(header, matchWrap());
-
         page.addView(label("Приложение подключается напрямую к Home Assistant WebSocket API, "
                 + "получает полный актуальный снимок сущностей и затем слушает изменения. "
                 + "Для внешнего адреса используйте HTTPS, VPN или доверенный reverse proxy."),
@@ -135,7 +125,10 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         page.addView(status, topMargin(8));
         LinearLayout connectionActions = row();
         Button save = new Button(this);
-        save.setText("Применить и подключиться");
+        save.setText("Сохранить и подключиться");
+        dezz.status.widget.settings.SettingsEditSession session =
+                dezz.status.widget.settings.SettingsEditSession.find(this);
+        if (session != null && session.isNested()) save.setVisibility(View.GONE);
         save.setOnClickListener(view -> saveConnection());
         connectionActions.addView(save, weighted());
         Button refresh = new Button(this);
@@ -167,7 +160,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         dezz.status.widget.settings.SettingsEditSession session=dezz.status.widget.settings.SettingsEditSession.find(this);
         if(session!=null&&session.apply(this)){
             token.setText("");
-            Toast.makeText(this,session.isNested()?"Подключение выполнится после применения в основном редакторе":"Настройки Home Assistant сохранены",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,session.isNested()?"Подключение выполнится после сохранения в основном редакторе":"Настройки Home Assistant сохранены",Toast.LENGTH_SHORT).show();
             main.postDelayed(this::reloadCatalog,1_500L);
         }
     }

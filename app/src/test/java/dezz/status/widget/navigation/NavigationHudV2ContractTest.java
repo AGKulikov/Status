@@ -1687,11 +1687,12 @@ public final class NavigationHudV2ContractTest {
         String windowSettings = read(projectRoot().resolve(
                 "app/src/main/java/dezz/status/widget/NavigatorWindowSettingsActivity.java"));
         assertTrue(settings.contains("Независимая карта HUD"));
-        assertTrue(settings.contains("Основная карта и окно Навигатора"));
-        assertTrue(settings.contains("Кнопка окно / полный экран"));
+        assertTrue(settings.contains("new Intent(this, NavigatorWindowSettingsActivity.class)"));
+        assertFalse(settings.contains("navigation.mainFloatingWindow"));
+        assertTrue(windowSettings.contains("Кнопка окно / полный экран"));
         assertTrue(settings.contains("navigation.hudMap"));
-        assertTrue(settings.contains("navigation.mainMap"));
-        assertTrue(settings.contains("navigation.mainFloatingWindow"));
+        assertTrue(windowSettings.contains("navigation.mainMap"));
+        assertTrue(windowSettings.contains("navigation.mainFloatingWindow"));
         assertTrue(settings.contains("Только дороги — прозрачный фон"));
         assertTrue(settings.contains("Дорожные события — выбрать типы и режимы"));
         assertTrue(settings.contains("Только на маршруте"));
@@ -1735,7 +1736,7 @@ public final class NavigationHudV2ContractTest {
         assertFalse(settings.contains("EditText focusX = field"));
         assertFalse(settings.contains("EditText buttonOpacity = field"));
         assertFalse(settings.contains("compactNumber("));
-        assertTrue(windowSettings.contains("Оконный режим Навигатора"));
+        assertTrue(windowSettings.contains("Разрешить оконный режим"));
         assertTrue(windowSettings.contains("Скругление углов"));
         assertTrue(windowSettings.contains("Зафиксировать окно"));
         assertTrue(windowSettings.contains("window.movementLocked = fullyLocked"));

@@ -38,11 +38,10 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
         textColor = night ? 0xFFECECF1 : 0xFF262A30; cardColor = night ? 0xFF23262C : 0xFFE9EAED;
         LinearLayout root = column(); root.setPadding(dp(12), dp(6), dp(12), dp(6));
         root.setBackgroundColor(night ? 0xFF121418 : 0xFFF7F7F9);
-        LinearLayout header = row();
-        Button back = button("← Назад", this::finish); header.addView(back);
-        TextView title = text("ADB", 22); title.setGravity(Gravity.CENTER_VERTICAL); header.addView(title, weight());
-        Button extra = button("⋮", () -> extras(header)); extra.setContentDescription("Служебные параметры ADB"); header.addView(extra);
-        root.addView(header);
+        Button extra = new Button(this);
+        extra.setText("⋮");
+        extra.setOnClickListener(this::extras);
+        extra.setContentDescription("Служебные параметры ADB");
         LinearLayout panes = row(); root.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout left = column(); left.setPadding(dp(5), dp(12), dp(5), 0); panes.addView(left, new LinearLayout.LayoutParams(0, -1, 1));
         status = text("Disconnected", 18); status.setGravity(Gravity.CENTER); left.addView(status);
@@ -93,7 +92,7 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
         journal.setBackgroundColor(night ? 0xFF191C21 : 0xFFE8E9EC); journal.setPadding(dp(5), dp(5), dp(5), dp(5));
         journal.setContentDescription("Журнал команд ADB");
         LinearLayout.LayoutParams journalParams = new LinearLayout.LayoutParams(-1, 0, 1); journalParams.topMargin = dp(10); right.addView(journal, journalParams);
-        setContentView(root); SettingsBackNavigation.applySafeTopInset(this, root);
+        setContentView(root); SettingsBackNavigation.install(this, root, "Терминал ADB", this::finish, extra);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         model = new ViewModelProvider(this).get(AdbConsoleModel.class);
         model.state().observe(this, this::render);
@@ -155,7 +154,7 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
                 case 0: model.execute("connect"); break;
                 case 1: model.installVerification(true); break;
                 case 2: model.wifi(); break;
-                case 3: new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Служебные команды")
+                case 3: new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Служебные команды")
                         .setMessage(AdbLocalActions.HELP).setPositiveButton("Закрыть", null).show(); break;
                 case 4: model.execute("root"); break;
                 case 5: model.execute("unroot"); break;

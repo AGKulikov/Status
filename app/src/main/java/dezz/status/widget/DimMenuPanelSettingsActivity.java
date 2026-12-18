@@ -115,7 +115,6 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
         right.setPadding(dp(16), 0, 0, dp(40));
         root.addView(right, new LinearLayout.LayoutParams(0, match(), 0.85f));
 
-        title(settings, "Меню на экране водителя");
         hint(settings, "Отдельная панель в штатной вкладке «Навигация». Прокрутка и выбор — "
                 + "кнопками руля; маршруты, приложения, функции автомобиля, умный дом и звонки "
                 + "настраиваются независимо.");

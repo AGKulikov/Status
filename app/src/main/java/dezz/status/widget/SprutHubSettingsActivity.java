@@ -132,7 +132,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         popupStore = new PopupItemConfigStore(prefs);
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     @Override protected void onResume() {
@@ -177,16 +177,6 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         page.setPadding(dp(20), dp(20), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = new Button(this);
-        back.setText("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Sprut.hub — прямое подключение", 24), weighted());
-        page.addView(header, matchWrap());
-
         TextView explanation = label("Приложение подключается напрямую к /spruthub, получает "
                 + "полный список комнат, устройств и характеристик и после каждого reconnect "
                 + "заново загружает актуальный снимок. ws:// используйте только в доверенной "
@@ -210,7 +200,10 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         page.addView(status, topMargin(8));
         LinearLayout connectionActions = row();
         Button save = new Button(this);
-        save.setText("Применить и подключиться");
+        save.setText("Сохранить и подключиться");
+        dezz.status.widget.settings.SettingsEditSession session =
+                dezz.status.widget.settings.SettingsEditSession.find(this);
+        if (session != null && session.isNested()) save.setVisibility(View.GONE);
         save.setOnClickListener(v -> saveConnection());
         connectionActions.addView(save, weighted());
         Button refresh = new Button(this);
@@ -252,7 +245,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         dezz.status.widget.settings.SettingsEditSession session=dezz.status.widget.settings.SettingsEditSession.find(this);
         if(session!=null&&session.apply(this)){
             password.setText("");
-            Toast.makeText(this,session.isNested()?"Подключение выполнится после применения в основном редакторе":"Настройки Sprut.hub сохранены",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,session.isNested()?"Подключение выполнится после сохранения в основном редакторе":"Настройки Sprut.hub сохранены",Toast.LENGTH_SHORT).show();
             main.removeCallbacks(delayedReload);main.postDelayed(delayedReload,1_500L);
         }
     }
@@ -499,7 +492,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
 
     private LinearLayout buildPageNavigation(SprutCatalogIndex.Page page) {
         LinearLayout navigation = row();
-        Button previous = smallButton("‹ Назад");
+        Button previous = smallButton("Предыдущая страница");
         previous.setEnabled(page.pageIndex() > 0);
         previous.setOnClickListener(v -> showCatalogPage(page.pageIndex() - 1));
         navigation.addView(previous, weighted());
@@ -507,7 +500,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
                 + page.pageCount());
         pageLabel.setGravity(Gravity.CENTER);
         navigation.addView(pageLabel, weighted());
-        Button next = smallButton("Далее ›");
+        Button next = smallButton("Следующая страница");
         next.setEnabled(page.pageIndex() + 1 < page.pageCount());
         next.setOnClickListener(v -> showCatalogPage(page.pageIndex() + 1));
         navigation.addView(next, weighted());

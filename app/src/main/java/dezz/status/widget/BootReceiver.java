@@ -107,6 +107,9 @@ public class BootReceiver extends BroadcastReceiver {
                     AncsStartupDiagnostics.mark(AncsStartupTrace.Event.RECEIVER_RUNNING,
                             receivedAt, 0L, 0L);
                     handleReceive(receiverContext, received);
+                    // The optional process must not race our own maintenance lock at cold start.
+                    // Keep its credential checks off the receiver thread and after normal startup.
+                    ru.natro.renewallab.AutoService.Boot.forward(receiverContext, receivedAction);
                 } finally {
                     pending.finish();
                 }

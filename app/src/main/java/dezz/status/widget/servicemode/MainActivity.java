@@ -26,16 +26,13 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.method.LinkMovementMethod;
 import android.view.View;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
@@ -82,6 +79,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
 
         excludeAppsStorage = new ExcludeAppsStorage(this);
@@ -93,10 +91,12 @@ public class MainActivity extends AppCompatActivity {
         // Do not replace the user's global Natro theme when opening this one section.
         binding = ServiceModeActivityMainBinding.inflate(this.getLayoutInflater());
         setContentView(binding.getRoot());
-        android.widget.Button back = new android.widget.Button(this);
-        back.setText("← Назад"); back.setContentDescription("Назад"); back.setOnClickListener(v -> finish());
-        ((android.widget.LinearLayout) binding.headerText.getParent()).addView(back, 0);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, binding.getRoot());
+        binding.getRoot().removeView(binding.serviceActions);
+        String version = VersionGetter.getAppVersionName(this);
+        String title = getString(R.string.service_mode_app_name) + (version == null ? "" : " · " + version);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
+                title, this::finish, binding.serviceActions);
+        dezz.status.widget.settings.SettingsAppearance.attach(this);
 
         ensureMainActivityEnabled();
         initializeViews();
@@ -160,10 +160,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initializeViews() {
-        final String appVersion = VersionGetter.getAppVersionName(this);
-        if (appVersion != null) {
-            binding.headerText.setText(String.format("%s %s", getString(R.string.service_mode_app_name), appVersion));
-        }
         binding.recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
         binding.hideAppsButton.setOnClickListener(v -> disableApps());
@@ -198,7 +194,7 @@ public class MainActivity extends AppCompatActivity {
 
         renderConnectionDetailsBody();
 
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.service_mode_connection_details_title)
                 .setView(scrollView)
                 .setPositiveButton(android.R.string.ok, null)
@@ -522,7 +518,7 @@ public class MainActivity extends AppCompatActivity {
         // most once per session; on "Later" we just fall through and hide anyway.
         if (!batteryPromptShown && !BatteryOptimization.isIgnoring(this)) {
             batteryPromptShown = true;
-            new AlertDialog.Builder(this)
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                     .setTitle(R.string.service_mode_battery_opt_title)
                     .setMessage(R.string.service_mode_battery_opt_message)
                     .setPositiveButton(R.string.service_mode_battery_opt_grant, (dialog, which) -> BatteryOptimization.request(this))
@@ -543,7 +539,7 @@ public class MainActivity extends AppCompatActivity {
                 + "или системные настройки приложений → Natro → дополнительные настройки. "
                 + "Службы восстановления остаются включены.");
 
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.service_mode_hide_confirm_title)
                 .setMessage(getString(R.string.service_mode_hide_confirm_message, appNames.toString()))
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> performDisableApps(packagesToDisable))

@@ -50,7 +50,8 @@ public final class MediaPanelSettingsLifecycleContractTest {
         assertTrue(source.contains("preview.setInPlaceEditMode(true"));
         assertTrue(source.contains("config = updated.copy();"));
         assertTrue(source.contains("store.save(config);"));
-        assertTrue(source.contains("ЖИВОЙ РЕДАКТОР"));
+        assertTrue(source.contains("Перетаскивайте элементы в предпросмотре"));
+        assertTrue(source.contains("settingsPreview(){return previewHost;}"));
     }
 
     private static String source(String relative) throws IOException {

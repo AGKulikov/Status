@@ -83,7 +83,9 @@ public final class SettingsSeekBar extends SeekBar {
         row.addView(minus, new LinearLayout.LayoutParams(dp(54), dp(54)));
         row.addView(this, new LinearLayout.LayoutParams(0, dp(54), 1));
         row.addView(valueButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(54)));
-        row.addView(plus, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(dp(54), dp(54));
+        plusParams.setMarginStart(dp(6));
+        row.addView(plus, plusParams);
         if (old instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) old;
             if (params.height > 0 && params.height < dp(54)) params.height = dp(54);
@@ -96,7 +98,11 @@ public final class SettingsSeekBar extends SeekBar {
     }
     private Button button(String text, String description) {
         Button button = new Button(getContext()); button.setAllCaps(false);
-        button.setText(text); button.setTextSize(20); button.setContentDescription(description);
+        SettingsStyle.button(button, false);
+        button.setPaddingRelative(dp(8), 0, dp(8), 0);
+        button.setText(text);
+        button.setContentDescription(description);
+        button.setSingleLine();
         button.setMinWidth(dp(54)); button.setMinimumWidth(dp(54));
         return button;
     }
@@ -104,6 +110,7 @@ public final class SettingsSeekBar extends SeekBar {
         if (valueButton == null) return;
         valueButton.setText(firstLabel != null && getProgress() == getMin()
                 ? firstLabel : range().format(getProgress()) + unit);
+        valueButton.setContentDescription("Точное значение, " + valueButton.getText());
         valueButton.setEnabled(isEnabled());
         minus.setEnabled(isEnabled() && getProgress() > getMin());
         plus.setEnabled(isEnabled() && getProgress() < getMax());
@@ -118,7 +125,8 @@ public final class SettingsSeekBar extends SeekBar {
                 .setView(field).setNegativeButton("Отмена", null)
                 .setPositiveButton("Применить", null);
         if (firstLabel != null) builder.setNeutralButton(firstLabel, (d,w)->setProgressFromUser(getMin()));
-        AlertDialog dialog = builder.create();
+        AlertDialog dialog = SettingsWindowOwner.attach(getContext(), builder.create());
+        SettingsDialogBuilder.style(dialog);
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
                     try { setProgressFromUser(range().progress(field.getText().toString())); dialog.dismiss(); }

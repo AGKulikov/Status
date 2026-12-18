@@ -25,12 +25,14 @@ public final class YandexDiskLoginActivity extends AppCompatActivity {
         }catch(Exception ignored){return false;}
     }
     @Override protected void onCreate(Bundle state) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout bar=new LinearLayout(this);Button back=new Button(this);back.setText("Назад");back.setOnClickListener(v->finish());bar.addView(back);
+        LinearLayout bar=new LinearLayout(this);
         status=new TextView(this);status.setText("Вход в Яндекс · passport.yandex.ru");status.setTextSize(18);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         Button done=new Button(this);done.setText("Проверить вход");done.setOnClickListener(v->checkSession());bar.addView(done);root.addView(bar);
-        web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);SettingsBackNavigation.applySafeTopInset(this,root);
+        web=new WebView(this);dezz.status.widget.settings.SettingsStyle.keepTree(web);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);SettingsBackNavigation.install(this, root, "Вход в Яндекс Диск", this::finish);
+        dezz.status.widget.settings.SettingsAppearance.attach(this);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSaveFormData(false);settings.setSupportMultipleWindows(false);

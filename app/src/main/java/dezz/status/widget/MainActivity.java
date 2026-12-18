@@ -33,13 +33,8 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -49,7 +44,6 @@ import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import dezz.status.widget.car.CarIntegration;
@@ -67,7 +61,6 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
 
     private Preferences prefs;
     private boolean stockSystemContentChangeInFlight;
-    private int systemTopInset;
 
     ActivityMainBinding binding;
 
@@ -116,18 +109,7 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
                     }
                 });
 
-        applyWindowInsets();
-        // This editor owns its live status-overlay inset calculation below. Only normalize its
-        // legacy text Back control here so the Russian label never wraps on the 1920x720 unit.
-        dezz.status.widget.settings.SettingsBackNavigation.normalizeBackControls(
-                this, binding.getRoot());
-
-        binding.sectionGeneral.aboutButton.setOnClickListener(v ->
-                startActivity(new Intent(this, AboutActivity.class)));
-        binding.sectionGeneral.detailBackButton.setOnClickListener(v -> finish());
-        binding.sectionGeneral.settingsButton.setOnClickListener(v ->
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.STATUS)));
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, root);
 
         final String appVersion = VersionGetter.getAppVersionName(this);
         if (appVersion != null) {
@@ -139,16 +121,6 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
         initializeViews();
 
         AppRuntimeBootstrap.run(this, prefs);
-    }
-
-    private void applyWindowInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.scrollView, (v, windowInsets) -> {
-            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout());
-            systemTopInset = Math.max(0, bars.top);
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return windowInsets;
-        });
     }
 
     private BrickListAdapter brickAdapter;
@@ -428,30 +400,11 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
         // position somehow drifted outside (e.g. saved value from a wider previous screen).
         sx.setValue(clampToSliderRange(sx, x));
         sy.setValue(clampToSliderRange(sy, y));
-        updateStatusBarPadding(h);
+        dezz.status.widget.settings.SettingsBackNavigation.refreshInsets(this);
     }
 
     private static float clampToSliderRange(Slider slider, int value) {
         return Math.max(slider.getValueFrom(), Math.min(slider.getValueTo(), value));
-    }
-
-    /**
-     * In status-bar widget mode the floating widget sits at y=0 full-width and would cover the
-     * top of the settings cards. Push the scroll content down by the widget's height (on top of
-     * the normal section spacing).
-     */
-    private void updateStatusBarPadding(int widgetHeight) {
-        if (binding == null) return;
-        View child = binding.scrollView.getChildAt(0);
-        if (child == null) return;
-        int basePaddingTop = getResources().getDimensionPixelSize(R.dimen.sectionSpacing);
-        int extra = prefs.widgetMode.get() == 1
-                ? Math.max(0, widgetHeight - systemTopInset) : 0;
-        child.setPadding(
-                child.getPaddingLeft(),
-                basePaddingTop + extra,
-                child.getPaddingRight(),
-                child.getPaddingBottom());
     }
 
     private void openAppSelection() {

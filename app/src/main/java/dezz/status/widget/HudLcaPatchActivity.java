@@ -19,7 +19,6 @@ public final class HudLcaPatchActivity extends SettingsActivity {
     private long submittedAt;
     @Override protected void onCreate(Bundle state){super.onCreate(state);session=new AdbConsoleSession(this);setTitle("HUD/LCA");
         ScrollView scroll=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(24,20,24,24);scroll.addView(page);
-        TextView title=new TextView(this);title.setText("Системный патч HUD/LCA");title.setTextSize(26);page.addView(title);
         TextView hint=new TextView(this);hint.setText("Только известный модуль Android 9 / ARM64. Проверка сверяет размер, SHA-256 и исходный блок. Запись требует root и доступного remount. Оригинал хранится вне Natro и рядом с модулем. Применяйте на стоящем автомобиле. Физический эффект зависит от прошивки.");page.addView(hint);
         add(page,"Проверить модуль",()->execute(null));
         for(HudLcaPatch.Mode mode:HudLcaPatch.Mode.values())patchButtons.add(add(page,mode==HudLcaPatch.Mode.ORIGINAL?"Восстановить оригинал":"Применить "+mode.label,()->new AlertDialog.Builder(this).setTitle(mode.label).setMessage("Проверить совместимость, сохранить оригинал и заменить системный модуль? При разрыве связи не повторяйте операцию автоматически: сначала проверьте установленный файл.").setNegativeButton("Отмена",null).setPositiveButton("Применить",(d,w)->execute(mode)).show()));

@@ -57,6 +57,12 @@ class LanCoreReplay(unittest.TestCase):
         bound = backup.split('Set<String> boundStores=', 1)[1].split('Set<String> identityKeys=', 1)[0]
         self.assertIn('natro_lan_trust_v1.xml', bound)
 
+    def test_browser_file_groups(self):
+        result = subprocess.run(['node', str(ROOT / 'tools/tests/lan_file_groups.cjs')],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('PASS', result.stdout)
+
     def test_browser_persistence_and_offline_do_not_replay_commands(self):
         source = (ROOT / 'app/src/main/assets/lan/client.js').read_text()
         self.assertIn('localStorage.getItem', source)

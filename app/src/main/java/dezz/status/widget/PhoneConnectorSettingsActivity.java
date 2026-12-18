@@ -253,8 +253,6 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         page.setPadding(dp(24), dp(22), dp(24), dp(56));
         scroll.addView(page, matchWrap());
 
-        page.addView(text(getString(R.string.phone_connector_title), 30, Typeface.BOLD),
-                matchWrap());
         page.addView(secondary(getString(R.string.phone_connector_subtitle), 15),
                 topMargin(5));
 
@@ -371,7 +369,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                 secondary(getString(R.string.phone_status_items_hint), 13);
         statusItemsHint.setPadding(dp(8), 0, dp(8), 0);
         page.addView(statusItemsHint, topMargin(8));
-        page.addView(actionButton("Показ уведомлений — в разделе «Автоматизации»",
+        page.addView(actionButton("Показ уведомлений",
                 () -> startActivity(new Intent(this,
                         PhoneNotificationAutomationSettingsActivity.class))), topMargin(10));
         refreshStatusBarSummaries();

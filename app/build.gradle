@@ -223,6 +223,8 @@ def syncSettingsReference = tasks.register('syncSettingsReference', Exec) {
     outputs.file(rootProject.file('docs/settings/SETTINGS_RU.md'))
     def jdkBin = new File(System.getProperty('java.home'), 'bin')
     environment 'PATH', jdkBin.absolutePath + File.pathSeparator + System.getenv('PATH')
-    commandLine providers.environmentVariable('PYTHON').getOrElse('python3'), 'tools/settings_reference.py', '--audit'
+    commandLine providers.environmentVariable('PYTHON').getOrElse('python3'), 'tools/settings_reference.py'
 }
 tasks.named('preBuild').configure { dependsOn(syncSettingsReference) }
+
+apply from: rootProject.file('renewal/android.gradle')

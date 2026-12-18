@@ -20,9 +20,9 @@ public final class YandexDiskConnectActivity extends AppCompatActivity {
     private Button enter,webButton;
     private boolean challenge;
     @Override protected void onCreate(Bundle state){
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(32,20,32,20);scroll.addView(root);
-        TextView title=new TextView(this);title.setText("Подключить Яндекс Диск");title.setTextSize(28);root.addView(title);
         TextView detail=new TextView(this);detail.setText("Вход в аккаунт Яндекса. Пароль не сохраняется. Если нужен QR-код, Яндекс Ключ или другая проверка, откройте веб-вход.");detail.setTextSize(18);root.addView(detail);
         login=field(root,"Логин или почта",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         password=field(root,"Пароль",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -30,7 +30,9 @@ public final class YandexDiskConnectActivity extends AppCompatActivity {
         status=new TextView(this);status.setTextSize(18);root.addView(status);
         enter=button(root,"Войти",this::submit);
         webButton=button(root,"Открыть веб-вход Яндекса",()->startActivityForResult(new Intent(this,YandexDiskLoginActivity.class),1));
-        button(root,"Назад",this::finish);setContentView(scroll);SettingsBackNavigation.applySafeTopInset(this,scroll);
+        setContentView(scroll);
+        SettingsBackNavigation.install(this, scroll, "Подключить Яндекс Диск", this::finish);
+        dezz.status.widget.settings.SettingsAppearance.attach(this);
     }
     private EditText field(LinearLayout root,String hint,int type){EditText field=new EditText(this);field.setHint(hint);field.setTextSize(20);field.setSingleLine();field.setInputType(type);field.setSaveEnabled(false);field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);root.addView(field,new LinearLayout.LayoutParams(-1,(int)(64*getResources().getDisplayMetrics().density)));return field;}
     private Button button(LinearLayout root,String text,Runnable action){Button button=new Button(this);button.setAllCaps(false);button.setText(text);button.setTextSize(18);button.setOnClickListener(v->action.run());root.addView(button);return button;}

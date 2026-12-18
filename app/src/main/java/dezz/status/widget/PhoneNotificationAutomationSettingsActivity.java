@@ -82,7 +82,7 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         reload();
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     @Override
@@ -119,15 +119,6 @@ public final class PhoneNotificationAutomationSettingsActivity extends dezz.stat
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Уведомления телефона", 24), weighted());
-        page.addView(header, matchWrap());
 
         page.addView(label("Новейшее уведомление iPhone может независимо появляться в строке "
                 + "состояния и в отдельном плавающем оверлее. В серии промежуточные "

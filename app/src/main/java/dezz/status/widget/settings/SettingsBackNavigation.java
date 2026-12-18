@@ -5,213 +5,148 @@
 
 package dezz.status.widget.settings;
 
-import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.button.MaterialButton;
-
 import dezz.status.widget.R;
 import dezz.status.widget.WidgetService;
 
-/**
- * One visible Back control with room for the app status overlay.
- */
+/** One fixed navigation row outside the scrolling form, its tabs and the draft footer. */
 public final class SettingsBackNavigation {
-    /**
-     * The head unit's primary display is 1920x720 and commonly runs an enlarged font scale.
-     * 116dp was not enough for the Russian label plus the icon at that scale and wrapped the last
-     * letter onto a second line. Keep a single, touch-friendly geometry on every settings page.
-     */
-    private static final int BACK_BUTTON_MIN_WIDTH_DP = 148;
-    private static final int BACK_BUTTON_HEIGHT_DP = 50;
+    private static final int BACK_SIZE_DP = 52;
+    private static final int HEADER_HEIGHT_DP = 64;
 
-    private interface SafeInsetListener {
-        void onExtraTopChanged(int extraTop);
+    private SettingsBackNavigation() {}
+
+    public static void install(@NonNull AppCompatActivity activity, @NonNull View content) {
+        SettingsDestinationCatalog.Destination destination =
+                SettingsDestinationCatalog.forActivity(activity.getClass().getName());
+        String title = destination != null ? destination.title : String.valueOf(activity.getTitle());
+        install(activity, content, title, activity::finish);
     }
 
-    private SettingsBackNavigation() {
+    public static void install(@NonNull AppCompatActivity activity, @NonNull View content,
+                               @NonNull String title, @NonNull Runnable onBack) {
+        install(activity, content, title, onBack, null);
     }
 
-    public static void install(@NonNull AppCompatActivity activity,
-                               @NonNull View content) {
-        View existing = activity.findViewById(R.id.settings_back_button);
-        if (existing != null) {
-            ViewGroup parent = (ViewGroup) existing.getParent();
-            if (parent != null) parent.removeView(existing);
-        }
+    /** Use the Activity's own finish path, including its draft prompt, or the hub's navigation. */
+    public static void install(@NonNull AppCompatActivity activity, @NonNull View content,
+                               @NonNull String title, @NonNull Runnable onBack,
+                               @Nullable View accessory) {
+        ViewGroup host = activity.findViewById(android.R.id.content);
+        if (host == null || host.getChildCount() == 0 || content.getParent() == null) return;
+        View previous = host.findViewById(R.id.settings_header);
+        if (previous != null) host.removeView(previous);
 
-        Integer taggedBase = (Integer) content.getTag(R.id.settings_back_base_padding);
-        int baseTop = taggedBase == null ? content.getPaddingTop() : taggedBase;
-        content.setTag(R.id.settings_back_base_padding, baseTop);
-
-        MaterialButton back = new MaterialButton(activity);
+        LinearLayout header = new LinearLayout(activity);
+        header.setId(R.id.settings_header);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(activity, 14), 0, dp(activity, 22), 0);
+        header.setBackgroundColor(SettingsStyle.background(activity));
+        ImageButton back = new ImageButton(activity);
         back.setId(R.id.settings_back_button);
-        back.setAllCaps(false);
-        back.setText("Назад");
-        back.setTextSize(15);
-        back.setGravity(Gravity.CENTER);
-        makeTextBackButtonSafe(activity, back);
-        back.setIconResource(R.drawable.ic_arrow_back);
-        back.setIconPadding(dp(activity, 7));
-        back.setIconTint(ColorStateList.valueOf(
-                ContextCompat.getColor(activity, R.color.settings_accent)));
-        back.setTextColor(ContextCompat.getColor(activity, R.color.settings_accent));
-        back.setBackgroundTintList(ColorStateList.valueOf(
-                ContextCompat.getColor(activity, R.color.settings_group_background)));
-        back.setStrokeColor(ColorStateList.valueOf(
-                ContextCompat.getColor(activity, R.color.settings_separator)));
-        back.setStrokeWidth(dp(activity, 1));
-        back.setCornerRadius(dp(activity, 14));
-        back.setInsetTop(0);
-        back.setInsetBottom(0);
+        back.setImageResource(R.drawable.ic_arrow_back);
+        back.setColorFilter(SettingsStyle.ink(activity));
+        int inset = dp(activity, 12);
+        back.setPadding(inset, inset, inset, inset);
+        back.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         back.setContentDescription("Назад");
-        back.setElevation(dp(activity, 4));
-        back.setOnClickListener(view -> activity.finish());
+        back.setBackground(SettingsStyle.row(activity, false));
+        back.setOnClickListener(view -> onBack.run());
+        int side = dp(activity, BACK_SIZE_DP);
+        header.addView(back, new LinearLayout.LayoutParams(side, side));
 
-        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(activity, BACK_BUTTON_HEIGHT_DP), Gravity.TOP | Gravity.START);
-        buttonParams.leftMargin = dp(activity, 14);
-        activity.addContentView(back, buttonParams);
-        trackSafeTop(activity, content, baseTop, dp(activity, 66), extra -> {
-            ViewGroup.LayoutParams raw = back.getLayoutParams();
-            if (raw instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) raw;
-                params.topMargin = dp(activity, 8) + extra;
-                back.setLayoutParams(params);
+        TextView heading = new TextView(activity);
+        heading.setText(title);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setTextSize(Math.max(23, SettingsStyle.textSp(activity)));
+        heading.setTextColor(SettingsStyle.ink(activity));
+        heading.setSingleLine(true);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        ViewCompat.setAccessibilityHeading(heading, true);
+        LinearLayout.LayoutParams label = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        label.setMarginStart(dp(activity, 16));
+        label.setMarginEnd(dp(activity, 16));
+        header.addView(heading, label);
+        SettingsStyle.keepTree(header);
+        if (accessory != null) {
+            if (accessory instanceof android.widget.Button) {
+                SettingsStyle.button((android.widget.Button) accessory, false);
             }
-        });
-    }
-
-    /**
-     * Keeps an Activity's own toolbar/back row below the app status overlay without adding a
-     * second Back button. Existing system-inset listeners remain authoritative and are composed
-     * with the overlay inset rather than overwritten.
-     */
-    public static void applySafeTopInset(@NonNull AppCompatActivity activity,
-                                         @NonNull View content) {
-        normalizeBackControls(activity, content);
-        trackSafeTop(activity, content, content.getPaddingTop(), 0, null);
-    }
-
-    /**
-     * Applies the 1920x720-safe Back geometry without changing a screen's inset handling.
-     *
-     * <p>The legacy status editor already composes the system and live-overlay insets itself, so
-     * it uses this method instead of {@link #applySafeTopInset(AppCompatActivity, View)}.</p>
-     */
-    public static void normalizeBackControls(@NonNull AppCompatActivity activity,
-                                             @NonNull View content) {
-        normalizeExistingBackButtons(activity, content);
-    }
-
-    /**
-     * Normalizes legacy layout/programmatic Back buttons too. A number of older screens own their
-     * toolbar instead of calling {@link #install}; applying this from their existing safe-inset
-     * call prevents a fixed 96-120dp width from wrapping under the head unit's font scale.
-     */
-    private static void normalizeExistingBackButtons(@NonNull AppCompatActivity activity,
-                                                     @NonNull View root) {
-        if (root instanceof TextView) {
-            TextView textView = (TextView) root;
-            CharSequence text = textView.getText();
-            String label = text == null ? "" : text.toString().trim();
-            boolean backLabel = label.toLowerCase(java.util.Locale.ROOT).contains("назад")
-                    || label.equalsIgnoreCase("back")
-                    || label.startsWith("←")
-                    || label.startsWith("‹");
-            if (textView instanceof android.widget.Button && backLabel) {
-                makeTextBackButtonSafe(activity, textView);
-                ViewGroup.LayoutParams params = textView.getLayoutParams();
-                int minimumWidth = dp(activity, BACK_BUTTON_MIN_WIDTH_DP);
-                int minimumHeight = dp(activity, BACK_BUTTON_HEIGHT_DP);
-                if (params != null && params.width > 0 && params.width < minimumWidth) {
-                    params.width = minimumWidth;
-                }
-                if (params != null && params.height > 0 && params.height < minimumHeight) {
-                    params.height = minimumHeight;
-                }
-                if (params != null) textView.setLayoutParams(params);
-            }
+            ViewGroup.LayoutParams params = accessory.getLayoutParams();
+            int width = params == null ? ViewGroup.LayoutParams.WRAP_CONTENT : params.width;
+            header.addView(accessory, new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        if (!(root instanceof ViewGroup)) return;
-        ViewGroup group = (ViewGroup) root;
-        for (int index = 0; index < group.getChildCount(); index++) {
-            normalizeExistingBackButtons(activity, group.getChildAt(index));
-        }
+
+        // The first child stays the document. Both section grouping and draft wrapping may
+        // replace it, so reserve space on its outer layout params, never the scroll padding.
+        int height = dp(activity, HEADER_HEIGHT_DP);
+        host.addView(header, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                height, Gravity.TOP));
+        trackSafeArea(activity, host, header, height);
     }
 
-    private static void makeTextBackButtonSafe(@NonNull AppCompatActivity activity,
-                                               @NonNull TextView button) {
-        button.setSingleLine(true);
-        button.setMaxLines(1);
-        button.setEllipsize(TextUtils.TruncateAt.END);
-        button.setMinWidth(dp(activity, BACK_BUTTON_MIN_WIDTH_DP));
-        button.setMinHeight(dp(activity, BACK_BUTTON_HEIGHT_DP));
-        button.setMinimumWidth(dp(activity, BACK_BUTTON_MIN_WIDTH_DP));
-        button.setMinimumHeight(dp(activity, BACK_BUTTON_HEIGHT_DP));
+    /** Immediately re-evaluate the live status overlay while its size is being edited. */
+    public static void refreshInsets(@NonNull AppCompatActivity activity) {
+        View header = activity.findViewById(R.id.settings_header);
+        if (header != null) ViewCompat.requestApplyInsets(header);
     }
 
-    private static void trackSafeTop(@NonNull AppCompatActivity activity,
-                                     @NonNull View content,
-                                     int initialBaseTop,
-                                     int reservedTop,
-                                     SafeInsetListener listener) {
-        final int[] baseTop = {initialBaseTop};
-        final int[] lastAppliedTop = {Integer.MIN_VALUE};
-        final int[] appliedExtra = {Integer.MIN_VALUE};
-        final View[] insetHost = {content};
-        final Runnable[] updater = new Runnable[1];
-        updater[0] = () -> {
-            if (!content.isAttachedToWindow() || activity.isFinishing()
-                    || activity.isDestroyed()) {
-                return;
-            }
-            View host = reservedTop > 0 ? SettingsEditorLayout.safeInsetHost(content) : content;
-            if (host != insetHost[0]) {
-                View old = insetHost[0];
-                old.setPadding(old.getPaddingLeft(), baseTop[0], old.getPaddingRight(), old.getPaddingBottom());
-                insetHost[0] = host;
-                baseTop[0] = host.getPaddingTop();
-                lastAppliedTop[0] = Integer.MIN_VALUE;
-            }
-            int observedTop = host.getPaddingTop();
-            if (lastAppliedTop[0] == Integer.MIN_VALUE
-                    ? observedTop != baseTop[0] : observedTop != lastAppliedTop[0]) {
-                // Edge-to-edge screens may apply their system-bar padding after this helper is
-                // installed. Treat that external value as the new baseline, then add only the
-                // part of our own overlay that is not already covered by the system inset.
-                baseTop[0] = observedTop;
-            }
-            int systemTop = systemTopInset(content);
+    private static void trackSafeArea(AppCompatActivity activity, ViewGroup host,
+                                      View header, int height) {
+        final int[] location = new int[2];
+        Runnable layout = () -> {
+            if (header.getParent() != host || host.getChildCount() < 2) return;
+            WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(header);
+            Insets bars = insets == null ? Insets.NONE : insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            host.getLocationInWindow(location);
+            // Some activities draw edge to edge, others already start below the system bars.
+            // The live status row covers the same pixels as the top bar on the primary display.
+            int systemTop = bars.top;
             int extra = activity.getWindowManager().getDefaultDisplay().getDisplayId() == 0
                     ? Math.max(0, statusOverlayHeight() - systemTop) : 0;
-            int desiredTop = baseTop[0] + reservedTop + extra;
-            if (desiredTop != lastAppliedTop[0]) {
-                lastAppliedTop[0] = desiredTop;
-                host.setPadding(host.getPaddingLeft(), desiredTop,
-                        host.getPaddingRight(), host.getPaddingBottom());
-            }
-            if (extra != appliedExtra[0]) {
-                appliedExtra[0] = extra;
-                if (listener != null) listener.onExtraTopChanged(extra);
-            }
-            // The overlay can start after this Activity or change height when its content changes.
-            content.postDelayed(updater[0], 750L);
+            int top = Math.max(0, systemTop + extra - location[1]);
+            int left = Math.max(0, bars.left - location[0]);
+            View window = host.getRootView();
+            int right = Math.max(0, bars.right - Math.max(0,
+                    window.getWidth() - host.getWidth() - location[0]));
+            int bottom = Math.max(0, bars.bottom - Math.max(0,
+                    window.getHeight() - host.getHeight() - location[1]));
+            margins(header, left, top, right, 0);
+            margins(host.getChildAt(0), left, top + height, right, bottom);
         };
-        content.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+        layout.run();
+        ViewCompat.setOnApplyWindowInsetsListener(header, (view, insets) -> {
+            layout.run();
+            return insets;
+        });
+        header.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> layout.run());
+
+        // WidgetService may start or resize after the window insets were dispatched.
+        final Runnable[] updater = new Runnable[1];
+        updater[0] = () -> {
+            if (!header.isAttachedToWindow() || activity.isDestroyed() || activity.isFinishing()) return;
+            layout.run();
+            header.postDelayed(updater[0], 750L);
+        };
+        header.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View view) {
                 view.removeCallbacks(updater[0]);
                 view.post(updater[0]);
@@ -221,15 +156,16 @@ public final class SettingsBackNavigation {
                 view.removeCallbacks(updater[0]);
             }
         });
-        content.post(updater[0]);
+        if (header.isAttachedToWindow()) header.post(updater[0]);
     }
 
-    private static int systemTopInset(@NonNull View content) {
-        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(content);
-        if (insets == null) return 0;
-        Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                | WindowInsetsCompat.Type.displayCutout());
-        return Math.max(0, bars.top);
+    private static void margins(View view, int left, int top, int right, int bottom) {
+        if (!(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+        if (params.leftMargin == left && params.topMargin == top
+                && params.rightMargin == right && params.bottomMargin == bottom) return;
+        params.setMargins(left, top, right, bottom);
+        view.setLayoutParams(params);
     }
 
     private static int statusOverlayHeight() {

@@ -69,7 +69,7 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
         loadRules();
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     @Override
@@ -86,16 +86,6 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = new Button(this);
-        back.setText("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Кнопки руля → Sprut.hub", 23), weighted());
-        page.addView(header, matchWrap());
 
         page.addView(label("Каждое правило сопоставляет Android Intent action с одной командой. "
                 + "Введите понятный префикс, например sh.car.parkovka: приложение добавит к нему "
@@ -437,7 +427,7 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
             rules.addAll(candidate);
             notifyRuntimeConfigurationChanged();
             if (successToast) {
-                Toast.makeText(this, "Команды сохранены", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Команды обновлены в черновике", Toast.LENGTH_SHORT).show();
             }
             renderRules();
             return true;

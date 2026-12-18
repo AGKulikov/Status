@@ -20,23 +20,27 @@
     <color name="text_primary">#FFFFFFFF</color>
     <color name="text_outline">#AA000000</color>
 
-    <color name="settings_accent">#0A84FF</color>
-    <color name="settings_background">#FF000000</color>
-    <color name="settings_sidebar_background">#FF111113</color>
-    <color name="settings_group_background">#FF1C1C1E</color>
-    <color name="settings_search_background">#FF2C2C2E</color>
-    <color name="settings_separator">#FF38383A</color>
-    <color name="settings_secondary_text">#99EBEBF5</color>
-    <color name="settings_tertiary_text">#4DEBEBF5</color>
-    <color name="settings_pressed">#330A84FF</color>
-    <color name="settings_destructive">#FF453A</color>
-    <color name="settings_success">#30D158</color>
-    <color name="settings_warning">#FF9F0A</color>
+    <color name="settings_primary_text">#EDF3FA</color>
+    <color name="settings_on_accent">#071E39</color>
+    <color name="settings_selection">#203D60</color>
+    <color name="settings_switch_track_on">#2777D0</color>
+    <color name="settings_accent">#84BCFF</color>
+    <color name="settings_background">#10151D</color>
+    <color name="settings_sidebar_background">#131B26</color>
+    <color name="settings_group_background">#19212D</color>
+    <color name="settings_search_background">#242F3F</color>
+    <color name="settings_separator">#38485C</color>
+    <color name="settings_secondary_text">#A7B8CE</color>
+    <color name="settings_tertiary_text">#9FAEC4</color>
+    <color name="settings_pressed">#3084BCFF</color>
+    <color name="settings_destructive">#FF969D</color>
+    <color name="settings_success">#72D9AC</color>
+    <color name="settings_warning">#FFBE68</color>
     <color name="settings_purple">#BF5AF2</color>
     <color name="settings_indigo">#5E5CE6</color>
     <!-- High-contrast OFF state: do not let the track disappear into the dark card. -->
-    <color name="settings_switch_track_off">#FF63636A</color>
-    <color name="settings_switch_track_disabled">#665A5A60</color>
+    <color name="settings_switch_track_off">#65768E</color>
+    <color name="settings_switch_track_disabled">#38485C</color>
     <color name="settings_switch_thumb_off">#FFF2F2F7</color>
-    <color name="settings_switch_thumb_disabled">#FF8E8E93</color>
+    <color name="settings_switch_thumb_disabled">#7B8A9E</color>
 </resources>

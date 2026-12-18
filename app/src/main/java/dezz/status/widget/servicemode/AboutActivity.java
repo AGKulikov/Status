@@ -51,12 +51,13 @@ public class AboutActivity extends AppCompatActivity {
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
         binding = ServiceModeActivityAboutBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        binding.toolbar.setNavigationOnClickListener(v -> finish());
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, binding.getRoot());
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
+                getString(R.string.service_mode_menu_about), this::finish);
 
         binding.aboutFallback.setMovementMethod(LinkMovementMethod.getInstance());
         binding.aboutFallback.setText(Html.fromHtml(

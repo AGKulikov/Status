@@ -37,6 +37,7 @@ public final class SystemShadeSettingsActivity extends dezz.status.widget.settin
         content.setPadding(dp(28), dp(22), dp(28), dp(42));
         scroll.addView(content);
         setContentView(scroll);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, scroll);
         build();
     }
 
@@ -47,8 +48,6 @@ public final class SystemShadeSettingsActivity extends dezz.status.widget.settin
 
     private void build() {
         content.removeAllViews();
-        addButton("←  Назад", view -> finish());
-        title("Системная шторка Natro", 28);
         note("Независимая панель поверх основного дисплея. В закрытом состоянии приложение "
                 + "перехватывает только жест от верхнего края; остальной экран работает обычно.");
         MaterialSwitch enabled = toggle("Использовать шторку Natro", store.isEnabled(), checked -> {

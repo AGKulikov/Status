@@ -33,7 +33,6 @@ public final class UpdateActivity extends dezz.status.widget.settings.SettingsAc
             permissionWaiting=saved.getBoolean("permissionWaiting");
         }
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(24),dp(12),dp(24),dp(16));
-        content.addView(button("← Назад",this::finish));
         check=button("Проверить обновления",this::checkAll);content.addView(check);
         for(UpdateTarget target:UpdateTarget.values()){
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(12),0,dp(12));
@@ -46,7 +45,7 @@ public final class UpdateActivity extends dezz.status.widget.settings.SettingsAc
         }
         TextView help=new TextView(this);help.setTextSize(18);help.setText("Кнопка «Обновить» скачает APK и откроет установку. Подтверждение Android появится на магнитоле. Настройки сохраняются.");content.addView(help);
         ScrollView scroll=new ScrollView(this);scroll.addView(content);setContentView(scroll);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, content);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, scroll);
     }
     @Override protected boolean usesEditorSections(){return false;}
     private void render(){

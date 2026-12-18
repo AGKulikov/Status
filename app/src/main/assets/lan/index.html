@@ -9,8 +9,31 @@
 <section><h2>Текст и буфер обмена</h2><label for="text">Текст или команда</label><textarea id="text" rows="6" placeholder="Вставьте текст из буфера iPhone…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
 <div class="grid"><button id="paste" class="secondary">Вставить с iPhone</button><button id="copy" class="secondary">Скопировать на iPhone</button><button id="sendText">В буфер магнитолы</button><button id="getText" class="secondary">Получить буфер магнитолы</button><button id="draft" class="secondary">В поле ADB, без запуска</button></div>
 <p class="hint">Safari разрешает доступ к буферу только по вашему действию. Если кнопка вставки недоступна — удерживайте поле и выберите «Вставить».</p></section>
-<section><h2>Файлы</h2><label class="filepick" for="files">Выбрать файлы на iPhone<input id="files" type="file" multiple></label><div class="row"><button id="upload">Передать на магнитолу</button><button id="cancelUpload" class="secondary" disabled>Отмена</button></div><progress id="progress" max="100" value="0"></progress><p id="uploadStatus" class="hint">До 256 МиБ на файл. APK не устанавливаются автоматически.</p><button id="refreshFiles" class="secondary">Обновить список</button><ul id="fileList"></ul></section>
-<section><h2>Загрузки / Natro</h2><p class="hint">Файлы, сохранённые в папке Download/Natro на магнитоле, включая экспортированные дампы. Только просмотр и скачивание; подкаталоги и ссылки не показываются. До 256 МиБ на файл. После скачивания выберите «Сохранить в Файлы» на iPhone.</p><button id="refreshNatroFiles" class="secondary">Обновить папку Natro</button><p id="natroFolderState" role="status"></p><ul id="natroFileList"></ul></section>
+<section>
+<h2>Файлы</h2>
+<label class="filepick" for="files">Выбрать файлы на iPhone<input id="files" type="file" multiple></label>
+<div class="row"><button id="upload">Передать на магнитолу</button><button id="cancelUpload" class="secondary" disabled>Отмена</button></div>
+<progress id="progress" max="100" value="0"></progress>
+<p id="uploadStatus" class="hint">До 256 МиБ на файл. APK не устанавливаются автоматически.</p>
+<button id="refreshFiles" class="secondary">Обновить список</button>
+<p id="fileListState" class="file-state" role="status"></p>
+<details class="file-group">
+<summary>Переданные файлы <span id="fileListCount" aria-live="polite">—</span></summary>
+<p class="hint" hidden>Переданных файлов пока нет.</p>
+<ul id="fileList" aria-label="Переданные файлы" tabindex="0"></ul>
+</details>
+</section>
+<section>
+<h2>Загрузки / Natro</h2>
+<p class="hint">Файлы из папки Download/Natro на магнитоле, включая дампы. Можно скачать до 256 МиБ на файл. Подпапки и ссылки скрыты. На iPhone выберите «Сохранить в Файлы».</p>
+<button id="refreshNatroFiles" class="secondary">Обновить папку Natro</button>
+<p id="natroFolderState" class="file-state" role="status"></p>
+<details class="file-group">
+<summary>Файлы в папке <span id="natroFileListCount" aria-live="polite">—</span></summary>
+<p class="hint" hidden>Папка пуста. Сохраните файлы в Download/Natro на магнитоле.</p>
+<ul id="natroFileList" aria-label="Загрузки Natro" tabindex="0"></ul>
+</details>
+</section>
 <section><h2>Логи Natro</h2><p class="hint">Тот же экспорт, что в настройках магнитолы. TXT — журнал; ZIP — диагностический архив. Запись новых расширенных логов эти кнопки не включают.</p><div class="grid"><button id="logsTxt">Скачать логи в TXT</button><button id="logsZip">Скачать логи в ZIP</button><button id="logsResume" class="secondary">Проверить экспорт / скачать</button></div><p id="logsState" role="status"></p></section>
 <section><h2>Системные архивы</h2><p class="hint">Обычный дамп сохраняет выбранные файлы и диагностику. Докачка исключает уже полученные файлы из полного и частичного дампов 17 октября при совпадении размера. Изменения содержимого при прежнем размере не проверяются; для них выберите «Повторить весь QNX». Свежие логи собираются всегда. Архив собирает обычные файлы каталогов QNX: программы, библиотеки, настройки, ресурсы и журналы, а также сведения о каналах связи между блоками. Android целиком не копируется. Нужны разрешение удалённых команд и свободное место. Сбор можно отменить и скачать частичный результат. Большой архив скачивается средствами браузера без загрузки целиком в память страницы.</p><div class="grid"><button id="systemDump">Обычный системный дамп</button><button id="vehicleDump">Доскачать QNX</button><button id="vehicleDumpAll" class="secondary">Повторить весь QNX</button><button id="cancelDump" class="secondary">Отменить сбор</button></div></section>
 <section><h2>ADB-терминал</h2><p id="adbState">Проверка доступа…</p><p class="hint">Выполняется текст из поля выше. Разрешение удалённых команд включается отдельно на магнитоле.</p>

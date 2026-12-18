@@ -11,10 +11,12 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Single source of truth for every user-facing settings destination.
@@ -32,17 +34,17 @@ public final class SettingsDestinationCatalog {
     public static final String ACTION_RESET = "action.reset";
 
     public enum Group {
-        HOME("home", "Главный экран", "Лаунчеры водителя и пассажира, строка состояния", "home"),
-        HUD("hud", "HUD", "Проекция и её независимый редактор", "hud"),
-        DRIVER("driver", "Экран водителя", "Пять вариантов приборки и меню DIM", "vehicle"),
-        PANELS("panels", "Панели и шторка", "Боковые панели, избранное, климат и оверлеи", "panels"),
-        NAVIGATION_MEDIA("navigation_media", "Навигация и музыка", "Окно Навигатора, маршруты и медиаплеер", "navigation"),
-        VEHICLE("vehicle", "Автомобиль и кнопки", "Пульт, режимы вождения и физические кнопки", "vehicle"),
-        PHONE("phone", "Телефон и обмен", "iPhone, уведомления, иконки и передача файлов", "phone"),
-        SMART_HOME("smart_home", "Умный дом", "Home Assistant, Sprut.hub и MQTT", "smart_home"),
+        HOME("home", "Главный экран", "Лаунчеры, приложения и строка состояния", "home"),
+        HUD("hud", "HUD", "Проекция на лобовое стекло", "hud"),
+        DRIVER("driver", "Экран водителя", "Приборная панель и меню на ней", "vehicle"),
+        PANELS("panels", "Панели и шторка", "Боковые панели, избранное и всплывающие окна", "panels"),
+        NAVIGATION_MEDIA("navigation_media", "Навигация и музыка", "Навигатор, маршруты и плеер", "navigation"),
+        VEHICLE("vehicle", "Автомобиль и кнопки", "Управление автомобилем и назначения кнопок", "vehicle"),
+        PHONE("phone", "Телефон и обмен", "iPhone, уведомления и передача файлов", "phone"),
+        SMART_HOME("smart_home", "Умный дом", "Подключения и устройства", "smart_home"),
         AUTOMATION("automation", "Сценарии и команды", "Условия, действия и внешние команды", "automation"),
-        BACKUP("backup", "Копии и профили", "Полная личная копия, восстановление и оформление", "preset"),
-        APP("app", "Приложение и обслуживание", "Оформление настроек, доступы, ADB и диагностика", "app");
+        BACKUP("backup", "Копии и профили", "Сохранение и восстановление настроек", "preset"),
+        APP("app", "Приложение и обслуживание", "Оформление, обновления и диагностика Natro", "app");
 
         /** Legacy deep links remain valid after moving the status row under Home. */
         public static final Group STATUS=HOME;
@@ -79,6 +81,9 @@ public final class SettingsDestinationCatalog {
         @Nullable public final String activityClassName;
         @Nullable public final String action;
         @NonNull public final List<String> keywords;
+        private final String searchTitle;
+        private final String searchTerms;
+        private final String searchGroup;
 
         private Destination(@NonNull String id, @NonNull Group group, @NonNull String title,
                             @NonNull String subtitle, @NonNull String icon,
@@ -92,6 +97,9 @@ public final class SettingsDestinationCatalog {
             this.activityClassName = activityClassName;
             this.action = action;
             this.keywords = Collections.unmodifiableList(Arrays.asList(keywords));
+            this.searchTitle = normalize(title);
+            this.searchGroup = normalize(group.title);
+            this.searchTerms = normalize(title + " " + subtitle + " " + String.join(" ", keywords));
         }
 
         public boolean isActivity() {
@@ -100,221 +108,323 @@ public final class SettingsDestinationCatalog {
 
         public boolean matches(@Nullable String rawQuery) {
             String query = normalize(rawQuery);
-            if (query.isEmpty()) return true;
-            StringBuilder haystack = new StringBuilder()
-                    .append(title).append(' ')
-                    .append(subtitle).append(' ')
-                    .append(group.title).append(' ')
-                    .append(group.subtitle);
-            for (String keyword : keywords) haystack.append(' ').append(keyword);
-            return normalize(haystack.toString()).contains(query);
+            return query.isEmpty() ? rawQuery == null || rawQuery.trim().isEmpty()
+                    : score(query, query.split(" ")) >= 0;
+        }
+
+        // Group hints describe siblings. Indexing the hint on every row made e.g. a search
+        // for MQTT return all the other connectors, even when unrelated to that protocol.
+        private int score(String query, String[] words) {
+            if (searchTitle.equals(query)) return 0;
+            if (searchTitle.startsWith(query)) return 1;
+            if (searchTitle.contains(query)) return 2;
+            if (containsAll(searchTitle, words)) return 3;
+            if (searchTerms.contains(query)) return 4;
+            if (containsAll(searchTerms, words)) return 5;
+            if (searchGroup.equals(query)) return 6;
+            return -1;
         }
     }
 
+    private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final List<Destination> DESTINATIONS;
+    private static final List<Destination> CONTEXTUAL;
 
     static {
         List<Destination> values = new ArrayList<>();
 
-        values.add(activity("status_widget", Group.STATUS, "Строка состояния",
-                "Включение, режим, положение, фон, отступы и порядок элементов",
-                "status", "dezz.status.widget.MainActivity",
-                "виджет", "верхняя строка", "часы", "дата", "wifi", "gps", "bluetooth",
-                "размер", "позиция", "прозрачность", "скругление"));
-        values.add(activity("status_smart_elements", Group.STATUS,
-                "Данные умного дома в строке",
-                "Добавление устройств, подписи, правила состояний, цвета и порядок",
-                "smart_home", "dezz.status.widget.AutomationSettingsActivity",
-                "кирпичики", "элементы", "home assistant", "sprut", "mqtt", "статус"));
-        values.add(activity("status_presets", Group.BACKUP, "Профили оформления",
-                "Сохранение и быстрое переключение вариантов строки",
-                "preset", "dezz.status.widget.PresetsActivity",
-                "пресеты", "профили", "шаблоны", "оформление"));
-
-        values.add(activity("home_behavior", Group.HOME, "Лаунчер",
-                "Один плоский экран: общий пул элементов, компоновка, приложения и медиаплеер",
+        values.add(activity("home_behavior", Group.HOME, "Лаунчер водителя",
+                "Фон, сетка и расположение виджетов",
                 "home", "dezz.status.widget.LauncherSettingsActivity",
                 "лаунчер", "домашний экран", "фон", "сетка", "полноэкранный",
                 "музыка", "медиа", "трек", "маневр", "навигация", "маршрут",
                 "климат", "информация", "кнопки", "размеры", "позиции кнопок",
-                "столбцы", "все приложения", "скрыть системные", "подложка",
-                "горизонтальный ряд"));
+                "подложка", "горизонтальный ряд",
+                "домой", "положение виджетов", "home", "добавить элемент", "рабочий стол", "водитель"));
+        values.add(activity("all_apps", Group.HOME, "Все приложения водителя",
+                "Общее меню лаунчера и боковой панели водителя",
+                "apps", "dezz.status.widget.AllAppsSettingsActivity",
+                "сетка", "столбцы", "скрыть системные", "видимость", "масштаб иконок", "расстояние между иконками"));
+        values.add(activity("home_elements", Group.HOME, "Элементы главного экрана",
+                "Состав, размеры и порядок приложений и часов",
+                "layout", "dezz.status.widget.PanelElementSettingsActivity",
+                "блоки", "виджеты", "элементы блоков home", "часы"));
         values.add(activity("passenger_home", Group.HOME, "Лаунчер пассажира",
-                "Домашний экран пассажира: собственные элементы, фон, компоновка и приложения",
+                "Автозапуск, фон и расположение виджетов",
                 "home", "dezz.status.widget.PassengerLauncherSettingsActivity",
-                "домой пассажир", "пассажирский экран", "лаунчер", "компоновка"));
-        values.add(activity("vehicle_control", Group.VEHICLE, "Пульт автомобиля",
-                "Обзор Monjaro и контекстные разделы климата, сидений, автомобиля и комфорта",
-                "vehicle", "dezz.status.widget.VehicleControlActivity",
-                "автомобиль", "пульт", "monjaro", "климат", "сиденья", "обогрев",
-                "вентиляция", "стёкла", "подсветка", "tesla"));
-        values.add(activity("panel_floating_climate", Group.PANELS,
-                "Плавающая панель климата",
-                "Отдельные от HOME оформление, состав, положение и резервирование экрана",
-                "climate", "dezz.status.widget.ClimatePanelSettingsActivity",
-                "климат", "оверлей", "плавающая", "кондиционер", "вентилятор",
-                "сиденья", "руль", "резервирование"));
-        values.add(activity("panel_hud", Group.HUD, "Отдельный HUD-дисплей",
-                "Живой редактор с сеткой, стабильный ID дисплея, навигация, автомобиль и умный дом",
+                "пассажирский экран", "лаунчер", "компоновка",
+                "home", "домой пассажир", "рабочий стол пассажира"));
+        values.add(activity("passenger_home_apps", Group.HOME, "Все приложения на экране пассажира",
+                "Сетка и видимость приложений в лаунчере пассажира",
+                "apps", "dezz.status.widget.PassengerHomeAllAppsSettingsActivity",
+                "столбцы", "скрыть системные", "масштаб иконок", "пассажирский экран"));
+        values.add(activity("status_widget", Group.STATUS, "Строка состояния",
+                "Часы, системные значки, фон и положение строки",
+                "status", "dezz.status.widget.MainActivity",
+                "виджет", "верхняя строка", "часы", "дата", "wifi", "gps", "bluetooth",
+                "размер", "позиция", "прозрачность", "скругление",
+                "статус бар", "индикаторы", "скрыть часы", "блютус"));
+        values.add(activity("status_smart_elements", Group.STATUS,
+                "Умный дом в строке состояния",
+                "Устройства, подписи, цвета и порядок индикаторов",
+                "smart_home", "dezz.status.widget.AutomationSettingsActivity",
+                "кирпичики", "элементы", "home assistant", "sprut", "mqtt", "статус",
+                "статусная строка"));
+
+        values.add(activity("panel_hud", Group.HUD, "Проекция HUD",
+                "Карта, подсказки, приборы и расположение виджетов",
                 "hud", "dezz.status.widget.HudPanelSettingsActivity",
                 "hud", "проекция", "внешний дисплей", "стрелки", "светофоры",
-                "полосы", "телеметрия", "умный дом", "сценарии", "сетка"));
-        values.add(activity("media_buttons", Group.VEHICLE, "Физические кнопки",
-                "MEDIA, SRC, DM, остальные кнопки и короткие/долгие нажатия",
-                "automation", "dezz.status.widget.MediaButtonsSettingsActivity",
-                "media", "mconfig", "руль", "кнопки", "музыка", "src"));
+                "полосы", "телеметрия", "умный дом", "сценарии", "сетка",
+                "лобовое стекло", "проекционный экран", "худ", "синяя табличка", "знак манёвра", "карта HUD", "яркость", "штатный HUD"));
+        values.add(activity("hud_lca_patch", Group.HUD, "Системный патч HUD/LCA",
+                "Проверка совместимости и восстановление оригинала", "hud",
+                "dezz.status.widget.HudLcaPatchActivity", "hud", "lca", "машинка", "патч", "simple", "ar",
+                "штатный hud", "системный патч"));
+
         values.add(activity("panel_instrument_cluster", Group.DRIVER, "Панель приборов",
-                "Живой редактор 1920×720, аналоговые и цифровые приборы и независимая карта",
+                "Стиль приборки, показатели, карта и штатные элементы",
                 "vehicle", "dezz.status.widget.InstrumentPanelSettingsActivity",
                 "приборка", "панель приборов", "спидометр", "тахометр", "одометр",
                 "аналоговый", "цифровой", "карта", "display 2", "dim", "1920 720",
-                "белая полоса", "ограничение скорости", "штатный знак", "tsr"));
-        values.add(activity("panel_dim_menu", Group.DRIVER, "Меню экрана водителя",
-                "Отдельная панель во вкладке навигации с управлением кнопками руля",
+                "белая полоса", "ограничение скорости", "штатный знак", "tsr",
+                "приборная панель", "приборная доска", "синяя табличка", "манёвр", "карта приборки", "светофоры"));
+        values.add(activity("panel_dim_menu", Group.DRIVER, "Меню на приборке",
+                "Разделы меню и управление кнопками руля",
                 "navigation", "dezz.status.widget.DimMenuPanelSettingsActivity",
                 "dim", "mNavi", "руль", "меню водителя", "экран водителя",
-                "маршруты", "умный дом", "звонки", "display 2"));
-        values.add(activity("panel_system_shade", Group.PANELS, "Системная шторка Natro",
-                "Жест сверху, отдельные элементы, кнопки и живая компоновка",
-                "panels", "dezz.status.widget.shade.SystemShadeSettingsActivity",
-                "шторка", "уведомления", "ecarx", "яркость", "громкость", "медиа",
-                "жест сверху", "компоновка"));
-        values.add(activity("navigator_window", Group.NAVIGATION_MEDIA,
-                "Оконный режим Навигатора",
-                "Размер, положение, скругление, прозрачный фон и фиксация окна",
-                "popup", "dezz.status.widget.NavigatorWindowSettingsActivity",
-                "навигатор", "яндекс навигатор", "оконный режим", "окно",
-                "скругление", "углы", "фиксация", "зафиксировать", "ручка",
-                "перетаскивание", "уголок", "прозрачный фон"));
-        values.add(activity("passenger_favorites", Group.PANELS, "Избранное пассажира",
-                "Независимые панели, сетка, кнопки и автозакрытие", "apps",
-                "dezz.status.widget.PassengerFavoritesSettingsActivity", "пассажир избранное"));
-        values.add(activity("passenger_panel", Group.PANELS, "Панель пассажира",
-                "Кнопки и оформление на пассажирском экране", "apps",
-                "dezz.status.widget.PassengerPanelSettingsActivity", "пассажир экран боковая панель"));
-        values.add(activity("driver_panel", Group.PANELS, "Панель водителя",
-                "Единая боковая панель: до 10 кнопок, Домой, Назад и штатный климат",
+                "маршруты", "умный дом", "звонки", "display 2",
+                "меню экрана водителя"));
+
+        values.add(activity("driver_panel", Group.PANELS, "Боковая панель водителя",
+                "Кнопки, значки и быстрый доступ к климату",
                 "apps", "dezz.status.widget.DriverPanelSettingsActivity",
                 "панель водителя",
                 "системные приложения", "домой",
                 "назад", "климат", "оверлей", "10 кнопок", "размер иконок"));
         values.add(activity("driver_favorites", Group.PANELS,
                 "Избранное водителя",
-                "Неограниченные привязанные к кнопкам панели: сетка, границы, действия и автоматизация",
+                "Приложения, быстрые действия и оформление",
                 "apps", "dezz.status.widget.DriverFavoritesSettingsActivity",
                 "избранное", "панель водителя", "приложения", "умный дом",
                 "дворники", "климат", "долгое нажатие", "границы", "автоматизация"));
-        values.add(activity("panel_popup", Group.PANELS, "Плавающие панели",
-                "Независимые оверлеи, сетка, размер, положение и плитки",
+        values.add(activity("passenger_panel", Group.PANELS, "Боковая панель пассажира",
+                "Кнопки и оформление панели на экране пассажира", "apps",
+                "dezz.status.widget.PassengerPanelSettingsActivity", "пассажир экран боковая панель",
+                "панель пассажира"));
+        values.add(activity("passenger_panel_apps", Group.PANELS, "Все приложения на панели пассажира",
+                "Сетка и видимость приложений на боковой панели",
+                "apps", "dezz.status.widget.PassengerAllAppsSettingsActivity",
+                "столбцы", "скрыть системные", "масштаб иконок", "пассажирская панель"));
+        values.add(activity("passenger_favorites", Group.PANELS, "Избранное пассажира",
+                "Сетка, кнопки и автозакрытие избранного", "apps",
+                "dezz.status.widget.PassengerFavoritesSettingsActivity", "пассажир избранное"));
+        values.add(activity("panel_system_shade", Group.PANELS, "Системная шторка",
+                "Жест сверху, яркость, громкость и быстрые действия",
+                "panels", "dezz.status.widget.shade.SystemShadeSettingsActivity",
+                "шторка", "уведомления", "ecarx", "яркость", "громкость", "медиа",
+                "жест сверху", "компоновка",
+                "шторка Natro"));
+        values.add(activity("panel_floating_climate", Group.PANELS,
+                "Плавающая панель климата",
+                "Кнопки и положение панели поверх приложений",
+                "climate", "dezz.status.widget.ClimatePanelSettingsActivity",
+                "климат", "оверлей", "плавающая", "кондиционер", "вентилятор",
+                "сиденья", "руль", "резервирование"));
+        values.add(activity("panel_popup", Group.PANELS, "Всплывающие панели",
+                "Плитки, размер, положение и условия показа",
                 "popup", "dezz.status.widget.PopupSettingsActivity",
-                "оверлей", "popup", "плавающее окно", "плитки"));
+                "оверлей", "popup", "плавающее окно", "плитки",
+                "плавающие панели", "всплывающее окно"));
 
-        values.add(activity("connector_ha", Group.SMART_HOME, "Home Assistant",
-                "Адрес, токен, актуальный снимок и выбор всех сущностей",
-                "ha", "dezz.status.widget.HomeAssistantSettingsActivity",
-                "ha", "entity", "сущности", "токен", "websocket"));
-        values.add(activity("connector_sprut", Group.SMART_HOME, "Sprut.hub",
-                "Подключение, каталог всех устройств и характеристики",
-                "sprut", "dezz.status.widget.SprutHubSettingsActivity",
-                "spruthub", "хаб", "устройства", "характеристики"));
-        values.add(activity("connector_mqtt", Group.SMART_HOME, "MQTT",
-                "Брокер, авторизация, топики, QoS и состояние соединения",
-                "mqtt", "dezz.status.widget.MqttSettingsActivity",
-                "broker", "брокер", "topic", "топик", "qos"));
-        values.add(activity("connector_phone", Group.PHONE, "Телефон",
-                "Конкретный iPhone по Bluetooth: данные, уведомления, сообщения и присутствие",
+        values.add(activity("navigator_window", Group.NAVIGATION_MEDIA,
+                "Карта и окно Навигатора",
+                "Слои карты на основном экране, размер и положение окна",
+                "popup", "dezz.status.widget.NavigatorWindowSettingsActivity",
+                "навигатор", "яндекс навигатор", "оконный режим", "окно",
+                "скругление", "углы", "фиксация", "зафиксировать", "ручка",
+                "перетаскивание", "уголок", "прозрачный фон",
+                "оконный режим навигатора", "яндекс карты", "основной экран", "слои карты",
+                "положение и размер", "основная карта", "масштаб", "оформление карты"));
+        values.add(activity("panel_navigation", Group.NAVIGATION_MEDIA, "Навигация на главном экране",
+                "Сетка маршрута, манёвры и полосы в лаунчере",
+                "navigation", "dezz.status.widget.NavigationPanelSettingsActivity",
+                "сетка навигации", "маршрут и избранное", "стрелки", "манёвр", "home"));
+        values.add(activity("navigation_routes", Group.NAVIGATION_MEDIA, "Избранные маршруты",
+                "Адреса и кнопки быстрого запуска", "routes",
+                "dezz.status.widget.FavoriteRoutesSettingsActivity", "маршруты", "дом", "работа", "адрес",
+                "любимые маршруты"));
+        values.add(activity("navigation_media_panel", Group.NAVIGATION_MEDIA, "Музыка и медиаплеер",
+                "Выбор плеера, автовозобновление и виджеты", "media",
+                "dezz.status.widget.MediaPanelSettingsActivity", "музыка", "плеер", "обложка", "автозапуск",
+                "автоматически продолжать музыку", "задержка play", "плеер по умолчанию"));
+
+        values.add(activity("vehicle_control", Group.VEHICLE, "Пульт автомобиля",
+                "Климат, сиденья, стёкла и освещение",
+                "vehicle", "dezz.status.widget.VehicleControlActivity",
+                "автомобиль", "пульт", "monjaro", "климат", "сиденья", "обогрев",
+                "вентиляция", "стёкла", "подсветка", "tesla"));
+        values.add(activity("panel_drive_selector", Group.VEHICLE, "Режимы вождения",
+                "Порядок режимов и управление переключателем",
+                "drive_mode", "dezz.status.widget.drivemode.ui.MainActivity",
+                "режимы движения", "селектор", "monjaro selector", "эко", "спорт", "DM"));
+        values.add(activity("media_buttons", Group.VEHICLE, "Физические кнопки",
+                "Короткое и долгое нажатие на руле и консоли",
+                "automation", "dezz.status.widget.MediaButtonsSettingsActivity",
+                "media", "mconfig", "руль", "кнопки", "музыка", "src",
+                "dm", "нажатия", "назначение"));
+
+        values.add(activity("connector_phone", Group.PHONE, "Подключение iPhone",
+                "Bluetooth, Helper, данные телефона и заряд",
                 "phone", "dezz.status.widget.PhoneConnectorSettingsActivity",
                 "iphone", "айфон", "телефон", "bluetooth", "ancs", "уведомления",
-                "сообщения", "sms", "присутствие"));
+                "сообщения", "sms", "присутствие",
+                "анкс", "блютус", "сопряжение", "порог заряда", "уровень батареи", "низкий заряд", "привязка"));
+
+        values.add(activity("iphone_renewal", Group.PHONE, "Автопродление на iPhone",
+                "Продлить все приложения с подходящим профилем разработки через режим модема",
+                "phone", "ru.natro.renewallab.Lab",
+                "айфон", "продлить", "подпись", "срок действия", "профиль", "профили",
+                "автообновление", "renewal", "mobileprovision", "wi-fi", "refresh all", "Natro Test", "расширения"));
 
         values.add(activity("file_manager", Group.PHONE, "Файловый менеджер",
                 "Память устройства, USB / SD, Яндекс Диск и публичные ссылки",
                 "apps", "dezz.status.widget.FileManagerActivity",
                 "файлы", "папки", "диск", "яндекс диск", "usb", "sd", "загрузки", "копирование"));
-
-        values.add(activity("automation_visual", Group.AUTOMATION, "Визуальные сценарии",
-                "Триггеры, условия и действия между всеми коннекторами",
-                "scenario", "dezz.status.widget.ScenarioSettingsActivity",
-                "правила", "триггер", "условие", "действие"));
+        values.add(activity("app_transfer", Group.PHONE, "Локальный обмен",
+                "Передача файлов, буфер обмена и команды по Wi-Fi",
+                "import", "dezz.status.widget.LanTransferActivity",
+                "буфер", "clipboard", "iphone", "айфон", "модем", "hotspot", "wifi", "lan", "сервер", "файлы", "команды",
+                "локальный сервер", "последние файлы", "wi-fi", "буфер обмена и файлы", "ipa", "apk"));
         values.add(activity("automation_phone_notifications", Group.PHONE,
-                "Уведомления телефона",
-                "Строка состояния, настраиваемый оверлей, длительность и условия показа",
+                "Показ уведомлений",
+                "Строка состояния, всплывающее окно и задержка показа",
                 "phone", "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",
                 "iphone", "ancs", "уведомления", "оверлей", "всплывающие",
-                "шрифт", "время", "пассажир"));
+                "шрифт", "время", "пассажир",
+                "уведомления телефона", "камера 360", "парктроники", "заблокирован", "блокировка", "оверлеи"));
         values.add(activity("phone_app_icons", Group.PHONE, "Иконки приложений телефона",
-                "Все сопоставления, свои PNG/JPEG и приложения без иконок",
+                "Значки для уведомлений iPhone",
                 "phone", "dezz.status.widget.PhoneAppIconsActivity",
                 "иконки", "значки", "png", "jpeg", "iphone", "уведомления"));
-        values.add(activity("automation_intent", Group.AUTOMATION,
-                "Внешние кнопки и Intent",
-                "Команды с кнопок руля и других Android-событий",
-                "intent", "dezz.status.widget.IntentScenarioSettingsActivity",
-                "руль", "broadcast", "android intent", "команда"));
+        values.add(activity("phone_live_activity", Group.PHONE, "Live Activity на iPhone",
+                "Ключ APNs для запуска Live Activity через Helper",
+                "phone", "dezz.status.widget.LiveActivityApnsSettingsActivity",
+                "apple", "p8", "push", "айфон", "динамический остров"));
 
-        values.add(activity("app_service_mode", Group.APP, "Сервисный режим",
-                "Скрытие и восстановление приложений, исключения и возврат по PIN",
-                "settings", "dezz.status.widget.servicemode.MainActivity",
-                "сервис", "stealth", "скрыть приложения", "восстановить", "PIN"));
-        values.add(activity("panel_drive_selector", Group.VEHICLE, "Режимы вождения",
-                "Режимы, порядок, карусель, скрытие меню и назначения кнопок",
-                "drive_mode", "dezz.status.widget.drivemode.ui.MainActivity",
-                "режимы движения", "селектор", "monjaro selector", "эко", "спорт", "DM"));
-        values.add(activity("app_adb", Group.APP, "ADB",
-                "Терминал, разрешения, специальные возможности и параметры разработчика",
-                "diagnostics", "dezz.status.widget.AdbSettingsActivity",
-                "adb", "адб", "usb", "терминал", "команды", "mconfig", "мконфиг",
-                "разработчик", "gps", "mock_location", "постоянный adb", "проверка установки"));
-        values.add(activity("app_transfer", Group.PHONE, "Буфер обмена и файлы",
-                "Локальный сервер для iPhone: текст, файлы и команды ADB",
-                "import", "dezz.status.widget.LanTransferActivity",
-                "буфер", "clipboard", "iphone", "айфон", "модем", "hotspot", "wifi", "lan", "сервер", "файлы", "команды"));
-        values.add(action("app_permissions", Group.APP, "Доступы приложения",
-                "Оверлей, уведомления, местоположение, статистика и спецвозможности",
+        values.add(activity("connector_ha", Group.SMART_HOME, "Home Assistant",
+                "Сервер, токен и выбор сущностей",
+                "ha", "dezz.status.widget.HomeAssistantSettingsActivity",
+                "ha", "entity", "сущности", "токен", "websocket",
+                "умный дом", "подключение"));
+        values.add(activity("connector_sprut", Group.SMART_HOME, "Sprut.hub",
+                "Подключение хаба, устройства и характеристики",
+                "sprut", "dezz.status.widget.SprutHubSettingsActivity",
+                "spruthub", "хаб", "устройства", "характеристики",
+                "спрутхаб", "спрут хаб", "спрут", "sprut hub", "умный дом"));
+        values.add(activity("connector_mqtt", Group.SMART_HOME, "MQTT",
+                "Брокер, топики и состояние подключения",
+                "mqtt", "dezz.status.widget.MqttSettingsActivity",
+                "broker", "брокер", "topic", "топик", "qos",
+                "умный дом"));
+
+        values.add(activity("automation_visual", Group.AUTOMATION, "Сценарии",
+                "События, условия и последовательность действий",
+                "scenario", "dezz.status.widget.ScenarioSettingsActivity",
+                "правила", "триггер", "условие", "действие",
+                "визуальные сценарии", "автоматизация"));
+        values.add(activity("automation_intent", Group.AUTOMATION,
+                "Внешние команды",
+                "События Android и команды Intent",
+                "intent", "dezz.status.widget.IntentScenarioSettingsActivity",
+                "руль", "broadcast", "android intent", "команда",
+                "внешние кнопки и intent", "команды с кнопок", "автоматизация"));
+
+        values.add(activity("full_backup", Group.BACKUP, "Полная резервная копия",
+                "Создание, проверка, восстановление и откат", "export",
+                "dezz.status.widget.FullBackupActivity", "backup", "резервная копия", "пароли", "восстановить", "архив",
+                "полная личная копия", "пароль", "бэкап"));
+        values.add(activity("status_presets", Group.BACKUP, "Профили строки состояния",
+                "Сохранение и выбор оформления строки",
+                "preset", "dezz.status.widget.PresetsActivity",
+                "пресеты", "профили", "шаблоны", "оформление"));
+        values.add(action("app_export", Group.BACKUP, "Экспорт в JSON",
+                "Неполная копия интерфейса, панелей и сценариев без секретов",
+                "export", ACTION_EXPORT, "backup", "резервная копия", "json",
+                "экспорт старого json", "неполная копия"));
+        values.add(action("app_import", Group.BACKUP, "Импорт из JSON",
+                "Восстановление части настроек из прежнего формата",
+                "import", ACTION_IMPORT, "restore", "восстановление", "json",
+                "импорт старого json", "неполная копия"));
+
+        values.add(activity("settings_appearance", Group.APP, "Оформление настроек",
+                "Тема и размер текста в меню", "layout",
+                "dezz.status.widget.SettingsAppearanceActivity", "шрифт", "тема", "mconfig", "крупный текст",
+                "светлая", "тёмная", "день", "ночь"));
+        values.add(action("app_permissions", Group.APP, "Разрешения Natro",
+                "Доступ к уведомлениям, геолокации и другим функциям",
                 "permissions", ACTION_PERMISSIONS,
-                "разрешения", "notification listener", "usage access", "accessibility"));
-        values.add(action("app_export", Group.BACKUP, "Экспорт старого JSON (неполная копия)",
-                "Сохранить интерфейс, панели и сценарии в JSON; секреты останутся на устройстве",
-                "export", ACTION_EXPORT, "backup", "резервная копия", "json"));
-        values.add(action("app_import", Group.BACKUP, "Импорт старого JSON (неполная копия)",
-                "Восстановить несекретные настройки из ранее сохранённого JSON",
-                "import", ACTION_IMPORT, "restore", "восстановление", "json"));
-        values.add(activity("app_diagnostics", Group.APP, "Отладка и регистратор действий",
-                "Цветной журнал, полный стек ошибок и плавающее управление записью событий",
+                "разрешения", "notification listener", "usage access", "accessibility",
+                "доступы приложения", "оверлей", "статистика", "спецвозможности"));
+        values.add(activity("app_update", Group.APP, "Обновления приложений",
+                "Проверка и установка доступных версий",
+                "import", "dezz.status.widget.UpdateActivity", "обновить", "github", "версия", "apk", "навигатор", "музыка",
+                "обновить Natro"));
+        values.add(activity("app_diagnostics", Group.APP, "Диагностика и журналы",
+                "Ошибки, события и запись действий",
                 "diagnostics", "dezz.status.widget.DiagnosticsActivity",
                 "отладка", "журнал", "лог", "ошибка", "падение", "красный",
-                "предупреждение", "руль", "keycode", "оверлей", "запись", "json", "txt"));
-        values.add(activity("app_update", Group.APP, "Обновления приложений",
-                "Natro, Навигатор и Музыка: проверка и обновление",
-                "import", "dezz.status.widget.UpdateActivity", "обновить", "github", "версия", "apk", "навигатор", "музыка"));
-        values.add(activity("app_about", Group.APP, "О приложении и данные автомобиля",
-                "Версия, соединения и данные автомобиля → Sprut.hub",
+                "предупреждение", "руль", "keycode", "оверлей", "запись", "json", "txt",
+                "регистратор действий", "логи", "дамп"));
+        values.add(activity("app_adb", Group.APP, "Терминал ADB",
+                "Команды, права и параметры разработчика",
+                "diagnostics", "dezz.status.widget.AdbSettingsActivity",
+                "adb", "адб", "usb", "терминал", "команды", "mconfig", "мконфиг",
+                "разработчик", "gps", "mock_location", "постоянный adb", "проверка установки",
+                "специальные возможности"));
+        values.add(activity("app_service_mode", Group.APP, "Сервисный режим",
+                "Скрытие приложений, исключения и возврат по PIN",
+                "settings", "dezz.status.widget.servicemode.MainActivity",
+                "сервис", "stealth", "скрыть приложения", "восстановить", "PIN"));
+        values.add(activity("app_about", Group.APP, "О приложении",
+                "Версия, подключения и передача данных автомобиля в Sprut.hub",
                 "about", "dezz.status.widget.AboutActivity",
                 "версия", "данные автомобиля", "sprut", "соединение"));
         values.add(action("app_reset", Group.APP, "Сбросить все настройки",
-                "Вернуть исходные значения после явного подтверждения",
+                "Вернуть исходные значения после подтверждения",
                 "reset", ACTION_RESET, "удалить", "очистить", "по умолчанию"));
 
-        values.add(activity("full_backup", Group.BACKUP, "Полная личная копия",
-                "Пароль, проверка файла, восстановление и точка отката", "export",
-                "dezz.status.widget.FullBackupActivity", "backup", "резервная копия", "пароли", "восстановить", "архив"));
-        values.add(activity("settings_appearance", Group.APP, "Оформление настроек",
-                "Светлая и тёмная темы, размер текста и образцы элементов", "layout",
-                "dezz.status.widget.SettingsAppearanceActivity", "шрифт", "тема", "mconfig", "крупный текст"));
-        values.add(activity("navigation_media_panel", Group.NAVIGATION_MEDIA, "Медиаплеер",
-                "Приложение музыки, управление, оформление и автовозобновление", "media",
-                "dezz.status.widget.MediaPanelSettingsActivity", "музыка", "плеер", "обложка", "автозапуск"));
-        values.add(activity("navigation_routes", Group.NAVIGATION_MEDIA, "Любимые маршруты",
-                "Адреса и кнопки запуска навигации", "routes",
-                "dezz.status.widget.FavoriteRoutesSettingsActivity", "маршруты", "дом", "работа", "адрес"));
-        values.add(activity("hud_lca_patch", Group.APP, "Системный патч HUD/LCA",
-                "Проверка совместимости, оригинал, режимы и отдельное восстановление", "hud",
-                "dezz.status.widget.HudLcaPatchActivity", "hud", "lca", "машинка", "патч", "simple", "ar"));
-
         DESTINATIONS = Collections.unmodifiableList(values);
+
+        // These are editors for widgets on the driver's canvas. Expose the actual editors in
+        // search without resurrecting the retired stack of HOME submenus. A passenger widget
+        // still opens through PassengerHomeLauncher, which supplies its profile and display.
+        CONTEXTUAL = Collections.unmodifiableList(Arrays.asList(
+                widget("panel_apps", "Избранные приложения на главном экране",
+                        "Лаунчер водителя · виджет приложений",
+                        "apps", "dezz.status.widget.FavoriteAppsSettingsActivity",
+                        "приложения home", "иконки приложений", "порядок приложений"),
+                widget("panel_actions", "Кнопки на главном экране",
+                        "Лаунчер водителя · виджет быстрых действий",
+                        "actions", "dezz.status.widget.LauncherShortcutSettingsActivity",
+                        "кнопки и умный дом", "ярлыки", "иконки home", "плитки", "иконки и действия"),
+                widget("panel_vehicle", "Данные автомобиля на главном экране",
+                        "Лаунчер водителя · виджет показателей автомобиля",
+                        "vehicle", "dezz.status.widget.VehicleInfoPanelSettingsActivity",
+                        "автомобильные данные", "датчики автомобиля", "показания"),
+                widget("panel_information", "Информация на главном экране",
+                        "Лаунчер водителя · виджет статусов устройств",
+                        "information", "dezz.status.widget.InformationPanelSettingsActivity",
+                        "блок информация", "показатели устройств", "информационный блок")));
     }
 
     private SettingsDestinationCatalog() {
+    }
+
+    @NonNull
+    private static Destination widget(String id, String title, String subtitle,
+                                      String icon, String className, String... keywords) {
+        return activity(id, Group.HOME, title, subtitle, icon, className, keywords);
     }
 
     @NonNull
@@ -339,6 +449,11 @@ public final class SettingsDestinationCatalog {
     }
 
     @NonNull
+    public static List<Destination> contextual() {
+        return CONTEXTUAL;
+    }
+
+    @NonNull
     public static List<Destination> forGroup(@NonNull Group group) {
         List<Destination> matches = new ArrayList<>();
         for (Destination value : DESTINATIONS) if (value.group == group) matches.add(value);
@@ -347,8 +462,21 @@ public final class SettingsDestinationCatalog {
 
     @NonNull
     public static List<Destination> search(@Nullable String query) {
+        String normalized = normalize(query);
+        if (normalized.isEmpty()) {
+            return query == null || query.trim().isEmpty() ? DESTINATIONS : Collections.emptyList();
+        }
+        String[] words = normalized.split(" ");
         List<Destination> matches = new ArrayList<>();
-        for (Destination value : DESTINATIONS) if (value.matches(query)) matches.add(value);
+        for (Destination item : DESTINATIONS) {
+            if (item.score(normalized, words) >= 0) matches.add(item);
+        }
+        for (Destination item : CONTEXTUAL) {
+            if (item.score(normalized, words) >= 0 && !item.searchGroup.equals(normalized)) {
+                matches.add(item);
+            }
+        }
+        matches.sort(Comparator.comparingInt(item -> item.score(normalized, words)));
         return Collections.unmodifiableList(matches);
     }
 
@@ -356,6 +484,19 @@ public final class SettingsDestinationCatalog {
     public static Destination byId(@Nullable String id) {
         if (id == null) return null;
         for (Destination value : DESTINATIONS) if (value.id.equals(id)) return value;
+        for (Destination value : CONTEXTUAL) if (value.id.equals(id)) return value;
+        return null;
+    }
+
+    @Nullable
+    public static Destination forActivity(@Nullable String className) {
+        if (className == null) return null;
+        for (Destination item : DESTINATIONS) {
+            if (className.equals(item.activityClassName)) return item;
+        }
+        for (Destination item : CONTEXTUAL) {
+            if (className.equals(item.activityClassName)) return item;
+        }
         return null;
     }
 
@@ -368,11 +509,15 @@ public final class SettingsDestinationCatalog {
         return Collections.unmodifiableSet(values);
     }
 
+    static boolean containsAll(String value, String[] words) {
+        for (String word : words) if (!value.contains(word)) return false;
+        return true;
+    }
+
     @NonNull
-    private static String normalize(@Nullable String value) {
+    static String normalize(@Nullable String value) {
         if (value == null) return "";
-        return value.trim().toLowerCase(Locale.ROOT)
-                .replace('ё', 'е')
-                .replaceAll("\\s+", " ");
+        return SEPARATORS.matcher(value.toLowerCase(Locale.ROOT).replace('ё', 'е'))
+                .replaceAll(" ").trim();
     }
 }

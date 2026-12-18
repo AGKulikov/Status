@@ -27,15 +27,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -77,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) {
             permissionDialogShown = savedInstanceState.getBoolean(
@@ -84,14 +82,12 @@ public class MainActivity extends AppCompatActivity {
         }
         binding = DriveSelectorActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        setSupportActionBar(binding.toolbar);
-        binding.toolbar.setNavigationIcon(R.drawable.drive_selector_ic_arrow_back);
-        binding.toolbar.setNavigationContentDescription("Назад");
-        binding.toolbar.setNavigationOnClickListener(v -> finish());
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, binding.getRoot());
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayShowTitleEnabled(false);
-        }
+        android.widget.Button about = new android.widget.Button(this);
+        about.setText(R.string.drive_selector_about_title);
+        about.setOnClickListener(view -> startActivity(new Intent(this, AboutActivity.class)));
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
+                "Режимы вождения", this::finish, about);
+        dezz.status.widget.settings.SettingsAppearance.attach(this);
 
         settings = MonjaroSelectorApp.get(this).getSettings();
         setupList();
@@ -145,21 +141,6 @@ public class MainActivity extends AppCompatActivity {
     private String formatSeconds(int ms) {
         return String.format(Locale.getDefault(),
                 getString(R.string.drive_selector_duration_value_seconds), ms / 1000f);
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(@NonNull Menu menu) {
-        getMenuInflater().inflate(R.menu.drive_selector_menu_main, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_about) {
-            startActivity(new Intent(this, AboutActivity.class));
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
     }
 
     @Override
@@ -408,7 +389,7 @@ public class MainActivity extends AppCompatActivity {
 
         addFooter(container, getString(R.string.drive_selector_mconfig_footer));
 
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.drive_selector_mconfig_integration_dialog_title)
                 .setView(root)
                 .setPositiveButton(R.string.drive_selector_mconfig_integration_dialog_close, null)
@@ -472,7 +453,7 @@ public class MainActivity extends AppCompatActivity {
     // ------------------------------------------------------------------
 
     private void showProbeConfirm() {
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.drive_selector_probe_confirm_title)
                 .setMessage(R.string.drive_selector_probe_confirm_message)
                 .setNegativeButton(android.R.string.cancel, null)
@@ -517,7 +498,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showOverlayPermissionDialog() {
         permissionDialogShown = true;
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.drive_selector_permission_overlay_title)
                 .setMessage(R.string.drive_selector_permission_overlay_message)
                 .setPositiveButton(R.string.drive_selector_permission_overlay_grant, (d, w) -> {

@@ -7,16 +7,11 @@ package dezz.status.widget;
 
 import android.content.ComponentName;
 import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
-import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.Gravity;
@@ -24,8 +19,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -35,20 +28,14 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.card.MaterialCardView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -61,7 +48,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumMap;
 import java.util.List;
@@ -72,8 +58,6 @@ import dezz.status.widget.automation.AutomationStateStore;
 import dezz.status.widget.climate.ClimatePanelService;
 import dezz.status.widget.climate.ScreenReservationStateStore;
 import dezz.status.widget.ha.api.HaApiController;
-import dezz.status.widget.launcher.apps.FavoriteAppsConfigStore;
-import dezz.status.widget.launcher.LauncherSafeAreaPolicy;
 import dezz.status.widget.launcher.information.InformationPanelConfigStore;
 import dezz.status.widget.mqtt.MqttController;
 import dezz.status.widget.settings.SettingsDestinationCatalog;
@@ -83,15 +67,15 @@ import dezz.status.widget.settings.SettingsResponsiveLayoutPolicy;
 import dezz.status.widget.sprut.SprutHubController;
 import dezz.status.widget.systemui.SystemStatusBarContentPolicy;
 
-/**
- * Canonical settings entry point.
- *
- * <p>On the wide landscape display used by the head unit this deliberately follows the iPad
- * Settings pattern: one stable sidebar, search, grouped rows and a detail list on the right.  On
- * a narrower display the exact same catalog collapses into horizontally scrollable sections.
- * Existing detail editors remain responsible for their preference values, so installing this
- * update does not migrate or reset a single user setting.</p>
- */
+import dezz.status.widget.settings.SettingsStyle;
+import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsDialogBuilder;
+import dezz.status.widget.settings.SettingsNestedSearch;
+import dezz.status.widget.settings.SettingsSearchNavigator;
+import dezz.status.widget.settings.SettingsAppearance;
+import androidx.activity.OnBackPressedCallback;
+
+/** The hub owns navigation only. All editable values belong to the linked screens. */
 public final class SettingsHubActivity extends dezz.status.widget.settings.SettingsActivity {
     @Override protected boolean usesEditorSections() { return false; }
     public static final String EXTRA_GROUP = "dezz.status.widget.extra.SETTINGS_GROUP";
@@ -101,43 +85,33 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     private static final String EXPORT_MIME = "application/json";
 
     private static final class CategoryViews {
-        @NonNull final LinearLayout row;
-        @NonNull final TextView title;
-        @NonNull final TextView subtitle;
-        @NonNull final ImageView icon;
-        @NonNull final FrameLayout iconBackground;
-
-        CategoryViews(@NonNull LinearLayout row, @NonNull TextView title,
-                      @NonNull TextView subtitle, @NonNull ImageView icon,
-                      @NonNull FrameLayout iconBackground) {
+        final LinearLayout row;
+        final TextView title;
+        final ImageView icon;
+        CategoryViews(LinearLayout row, TextView title, ImageView icon) {
             this.row = row;
             this.title = title;
-            this.subtitle = subtitle;
             this.icon = icon;
-            this.iconBackground = iconBackground;
         }
     }
 
     private Preferences preferences;
-    private LinearLayout root;
-    private LinearLayout content;
+    private LinearLayout root, content, searchBox;
     private EditText search;
-    private ScrollView contentScroll;
-    private final Map<Group,Integer> scrollPositions=new EnumMap<>(Group.class);
-    private MaterialButton hubBackButton;
-    @Nullable private AlertDialog permissionsDialog;
-    private Group selectedGroup = Group.STATUS;
-    private boolean splitPane;
-    private boolean showBack;
-    private boolean hasResumed;
+    private ImageView clearSearch;
+    private ScrollView contentScroll, categoryScroll;
+    private final Map<Group,Integer> scrollPositions = new EnumMap<>(Group.class);
     private final Map<Group, CategoryViews> categoryViews = new EnumMap<>(Group.class);
-    private final List<MaterialButton> compactTabs = new ArrayList<>();
-    private final Runnable safeInsetRefresh = new Runnable() {
-        @Override public void run() {
-            if (root == null || !root.isAttachedToWindow()) return;
-            ViewCompat.requestApplyInsets(root);
-            root.postDelayed(this, 750L);
-        }
+    @Nullable private AlertDialog permissionsDialog;
+    private Group selectedGroup;
+    private boolean splitPane, detailOpen, hasResumed, searching;
+    private int textSize;
+    private int resultScroll;
+    private int generation;
+    private String activeQuery = "";
+    private final Runnable refreshSearch = () -> {
+        renderContent();
+        positionContent();
     };
 
     private final ActivityResultLauncher<String[]> importLauncher = registerForActivityResult(
@@ -151,11 +125,17 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         preferences = new Preferences(this);
-        selectedGroup = Group.fromId(savedInstanceState==null?getIntent().getStringExtra(EXTRA_GROUP):savedInstanceState.getString("settings.group"));
-        showBack = getIntent().getBooleanExtra(EXTRA_SHOW_BACK, false);
-        splitPane = SettingsResponsiveLayoutPolicy.useSplitPane(
-                getResources().getConfiguration().screenWidthDp);
+        textSize = SettingsStyle.textSp(this);
+        selectedGroup = Group.fromId(savedInstanceState == null
+                ? getIntent().getStringExtra(EXTRA_GROUP) : savedInstanceState.getString("settings.group"));
+        splitPane = SettingsResponsiveLayoutPolicy.useSplitPane(getResources().getConfiguration().screenWidthDp);
+        detailOpen = savedInstanceState == null ? getIntent().hasExtra(EXTRA_GROUP)
+                : savedInstanceState.getBoolean("settings.open");
         setContentView(buildScreen());
+        SettingsBackNavigation.install(this, root, "Настройки Natro", this::navigateBack, splitPane ? searchBox : null);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        });
         root.getViewTreeObserver().addOnDrawListener(
                 new android.view.ViewTreeObserver.OnDrawListener() {
                     private boolean recorded;
@@ -172,70 +152,83 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
                         });
                     }
                 });
-        applySafeInsets();
-        renderNavigationSelection();
-        renderContent();
-        if(savedInstanceState!=null) {
+        if (savedInstanceState != null) {
+            for (Group g : Group.values()) scrollPositions.put(g, savedInstanceState.getInt("settings.scroll." + g.id));
             search.setText(savedInstanceState.getString("settings.search", ""));
-            for(Group group:Group.values())scrollPositions.put(group,savedInstanceState.getInt("settings.scroll."+group.id,0));
-            contentScroll.post(()->contentScroll.scrollTo(0,scrollPositions.getOrDefault(selectedGroup,0)));
+            search.setSelection(search.length());
+            resultScroll = savedInstanceState.getInt("settings.results");
+            categoryScroll.post(() -> categoryScroll.scrollTo(0, savedInstanceState.getInt("settings.index")));
+        } else if (splitPane) {
+            categoryScroll.post(this::showSelection);
         }
-        updateBackVisibility();
+        showPage();
         AppRuntimeBootstrap.run(this, preferences);
     }
 
-    @Override
-    protected void onResume() {
+    @Override protected void onResume() {
         super.onResume();
         if (hasResumed) {
-            // A system permission screen does not recreate this Activity. Reconcile enabled
-            // services explicitly so a manually granted overlay/location permission takes effect
-            // immediately when the user returns.
             AppRuntimeBootstrap.reconcileServices(this, preferences);
-        } else {
-            hasResumed = true;
+            if (textSize != SettingsStyle.textSp(this)) {
+                recreate();
+                return;
+            }
+            SettingsAppearance.configure(this);
+            showPage();
         }
-        if (content != null) {int y=contentScroll.getScrollY();renderContent();contentScroll.post(()->contentScroll.scrollTo(0,y));}
-        if (root != null) {
-            root.removeCallbacks(safeInsetRefresh);
-            root.post(safeInsetRefresh);
-        }
+        hasResumed = true;
         if (permissionsDialog != null && permissionsDialog.isShowing()) showPermissions();
     }
 
-    @Override
-    protected void onPause() {
-        if (root != null) root.removeCallbacks(safeInsetRefresh);
+    private void rememberPosition() {
+        if (contentScroll == null || !contentScroll.isShown()) return;
+        if (searching) resultScroll = contentScroll.getScrollY();
+        else scrollPositions.put(selectedGroup, contentScroll.getScrollY());
+    }
+
+    @Override protected void onPause() {
+        rememberPosition();
         super.onPause();
     }
 
     @Override protected void onSaveInstanceState(@NonNull Bundle state) {
-        state.putString("settings.group",selectedGroup.id);
-        state.putString("settings.search",search==null?"":search.getText().toString());
-        if(contentScroll!=null)scrollPositions.put(selectedGroup,contentScroll.getScrollY());
-        for(Map.Entry<Group,Integer> entry:scrollPositions.entrySet())state.putInt("settings.scroll."+entry.getKey().id,entry.getValue());
+        rememberPosition();
+        state.putString("settings.group", selectedGroup.id);
+        state.putString("settings.search", search.getText().toString());
+        state.putBoolean("settings.open", detailOpen);
+        state.putInt("settings.index", categoryScroll.getScrollY());
+        state.putInt("settings.results", resultScroll);
+        for (Group g : Group.values()) state.putInt("settings.scroll." + g.id, scrollPositions.getOrDefault(g, 0));
         super.onSaveInstanceState(state);
     }
 
-    @Override
-    protected void onDestroy() {
-        if (root != null) root.removeCallbacks(safeInsetRefresh);
+    @Override protected void onDestroy() {
+        generation++;
+        if (root != null) root.removeCallbacks(refreshSearch);
         AlertDialog dialog = permissionsDialog;
         permissionsDialog = null;
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         super.onDestroy();
     }
 
-    @Override
-    protected void onNewIntent(@NonNull Intent intent) {
+    @Override protected void onNewIntent(@NonNull Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if(intent.hasExtra(EXTRA_GROUP))selectedGroup = Group.fromId(intent.getStringExtra(EXTRA_GROUP));
-        showBack = intent.getBooleanExtra(EXTRA_SHOW_BACK, false);
-        if (intent.hasExtra(EXTRA_GROUP) && search != null && search.length() > 0) search.setText("");
-        renderNavigationSelection();
-        renderContent();
-        updateBackVisibility();
+        if (intent.hasExtra(EXTRA_GROUP)) selectGroup(Group.fromId(intent.getStringExtra(EXTRA_GROUP)));
+    }
+
+    private void navigateBack() {
+        hideKeyboard();
+        if (search.length() > 0) {
+            search.setText("");
+        } else if (!splitPane && detailOpen) {
+            rememberPosition();
+            detailOpen = false;
+            showPage();
+            categoryScroll.post(this::showSelection);
+        } else {
+            finish();
+        }
     }
 
     @NonNull
@@ -245,319 +238,264 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
                 .putExtra(EXTRA_SHOW_BACK, true);
     }
 
-    @NonNull
     private View buildScreen() {
         root = new LinearLayout(this);
         root.setOrientation(splitPane ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        root.setBackgroundColor(color(R.color.settings_background));
-
+        root.setBackgroundColor(SettingsStyle.background(this));
+        SettingsStyle.keepTree(root);
+        int width = getResources().getConfiguration().screenWidthDp;
+        searchBox = buildSearch();
+        SettingsStyle.keepTree(searchBox);
         if (splitPane) {
-            int sidebarWidth = SettingsResponsiveLayoutPolicy.sidebarWidthDp(
-                    getResources().getConfiguration().screenWidthDp);
-            root.addView(buildSidebar(), new LinearLayout.LayoutParams(dp(sidebarWidth), match()));
-            root.addView(buildContentPane(), new LinearLayout.LayoutParams(0, match(), 1f));
+            searchBox.setLayoutParams(new LinearLayout.LayoutParams(dp(Math.min(560, width * 2 / 5)), wrap()));
         } else {
-            root.addView(buildCompactHeader(), new LinearLayout.LayoutParams(match(), wrap()));
-            root.addView(buildContentPane(), new LinearLayout.LayoutParams(match(), 0, 1f));
+            LinearLayout.LayoutParams box = matchWrap();
+            box.setMargins(dp(12), dp(2), dp(12), dp(8));
+            root.addView(searchBox, box);
         }
+        categoryScroll = new ScrollView(this);
+        categoryScroll.setScrollbarFadingEnabled(true);
+        LinearLayout categories = column();
+        categories.setPadding(dp(12), dp(4), dp(12), dp(8));
+        categoryScroll.addView(categories, new ScrollView.LayoutParams(match(), wrap()));
+        for (Group group : Group.values()) categories.addView(categoryRow(group), matchWrap());
+        root.addView(categoryScroll, splitPane
+                ? new LinearLayout.LayoutParams(dp(SettingsResponsiveLayoutPolicy.sidebarWidthDp(width)), match())
+                : new LinearLayout.LayoutParams(match(), 0, 1));
+        contentScroll = new ScrollView(this);
+        contentScroll.setFillViewport(true);
+        content = column();
+        content.setPadding(dp(splitPane ? 20 : 12), dp(6), dp(splitPane ? 22 : 12), dp(24));
+        contentScroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
+        root.addView(contentScroll, splitPane ? new LinearLayout.LayoutParams(0, match(), 1)
+                : new LinearLayout.LayoutParams(match(), 0, 1));
         return root;
     }
 
-    @NonNull
-    private View buildSidebar() {
-        LinearLayout sidebar = column();
-        sidebar.setPadding(dp(20), dp(18), dp(16), dp(18));
-        sidebar.setBackgroundColor(color(R.color.settings_sidebar_background));
-
-        hubBackButton = buildBackButton();
-        sidebar.addView(hubBackButton, new LinearLayout.LayoutParams(wrap(), dp(50)));
-        TextView title = text("Настройки", 32, Typeface.BOLD);
-        sidebar.addView(title, topMargin(4));
-        TextView version = secondary("Natro · " + VersionGetter.getAppVersionName(this), 13);
-        sidebar.addView(version, topMargin(2));
-        search = searchField();
-        sidebar.addView(search, topMargin(16));
-
-        ScrollView categoryScroll = new ScrollView(this);
-        categoryScroll.setFillViewport(true);
-        LinearLayout categories = column();
-        categories.setPadding(0, dp(12), 0, dp(12));
-        categoryScroll.addView(categories, new ScrollView.LayoutParams(match(), wrap()));
-        for (Group group : Group.values()) categories.addView(categoryRow(group), topMargin(4));
-        sidebar.addView(categoryScroll, new LinearLayout.LayoutParams(match(), 0, 1f));
-
-        TextView autosave = secondary("В редакторе: «Применить» или «Отмена»", 12);
-        autosave.setGravity(Gravity.CENTER);
-        sidebar.addView(autosave, new LinearLayout.LayoutParams(match(), dp(34)));
-        return sidebar;
-    }
-
-    @NonNull
-    private View buildCompactHeader() {
-        LinearLayout header = column();
-        header.setPadding(dp(18), dp(14), dp(18), dp(8));
-        hubBackButton = buildBackButton();
-        header.addView(hubBackButton, new LinearLayout.LayoutParams(wrap(), dp(50)));
-        TextView title = text("Настройки", 30, Typeface.BOLD);
-        header.addView(title, topMargin(3));
-        search = searchField();
-        header.addView(search, topMargin(10));
-
-        HorizontalScrollView horizontal = new HorizontalScrollView(this);
-        horizontal.setHorizontalScrollBarEnabled(false);
-        LinearLayout tabs = row();
-        tabs.setPadding(0, dp(8), 0, dp(4));
-        for (Group group : Group.values()) {
-            MaterialButton tab = new MaterialButton(this);
-            tab.setAllCaps(false);
-            tab.setText(group.title);
-            tab.setTag(group);
-            tab.setMinHeight(dp(44));
-            tab.setInsetTop(0);
-            tab.setInsetBottom(0);
-            tab.setOnClickListener(v -> selectGroup((Group) v.getTag()));
-            compactTabs.add(tab);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(wrap(), dp(44));
-            lp.rightMargin = dp(7);
-            tabs.addView(tab, lp);
-        }
-        horizontal.addView(tabs, new HorizontalScrollView.LayoutParams(wrap(), match()));
-        header.addView(horizontal, matchWrap());
-        return header;
-    }
-
-    @NonNull
-    private View buildContentPane() {
-        ScrollView scroll = new ScrollView(this);
-        contentScroll=scroll;
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        content = column();
-        content.setPadding(dp(splitPane ? 34 : 18), dp(22),
-                dp(splitPane ? 34 : 18), dp(44));
-        scroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
-        return scroll;
-    }
-
-    @NonNull
-    private EditText searchField() {
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setHint("Поиск настроек");
-        field.setTextSize(16);
-        field.setCompoundDrawablePadding(dp(8));
-        field.setPadding(dp(14), 0, dp(14), 0);
-        field.setBackground(rounded(color(R.color.settings_search_background), 12));
-        Drawable icon = tintedDrawable(R.drawable.ic_settings,
-                color(R.color.settings_secondary_text));
-        if (icon != null) {
-            icon.setBounds(0, 0, dp(19), dp(19));
-            field.setCompoundDrawables(icon, null, null, null);
-        }
-        field.addTextChangedListener(new TextWatcher() {
+    private LinearLayout buildSearch() {
+        LinearLayout box = row();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setBackground(SettingsStyle.rounded(this, SettingsStyle.surface(this), 14));
+        ImageView glass = icon(R.drawable.ic_fluent_search, SettingsStyle.muted(this));
+        box.addView(glass, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        search = new EditText(this);
+        search.setBackground(null);
+        search.setSingleLine(true);
+        search.setTextSize(Math.max(18, textSize - 2));
+        search.setTextColor(SettingsStyle.ink(this));
+        search.setHintTextColor(SettingsStyle.muted(this));
+        search.setHint("Поиск по настройкам");
+        search.setPadding(0, 0, 0, 0);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setOnEditorActionListener((v, action, event) -> { hideKeyboard(); showPage(); return true; });
+        box.addView(search, new LinearLayout.LayoutParams(0, dp(52), 1));
+        clearSearch = icon(R.drawable.ic_fluent_dismiss, SettingsStyle.muted(this));
+        clearSearch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        clearSearch.setFocusable(true);
+        clearSearch.setContentDescription("Очистить поиск");
+        clearSearch.setBackground(SettingsStyle.row(this, false));
+        clearSearch.setVisibility(View.GONE);
+        clearSearch.setOnClickListener(v -> { search.setText(""); hideKeyboard(); });
+        box.addView(clearSearch, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (content != null) renderContent();
-            }
             @Override public void afterTextChanged(Editable s) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                clearSearch.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+                String next = s.toString().trim();
+                if (next.equals(activeQuery)) return;
+                if (!searching) rememberPosition();
+                activeQuery = next;
+                searching = !next.isEmpty();
+                resultScroll = 0;
+                generation++;
+                root.removeCallbacks(refreshSearch);
+                renderNavigationSelection();
+                content.removeAllViews();
+                if (searching) root.postDelayed(refreshSearch, 120);
+                else showPage();
+            }
         });
-        return field;
+        return box;
     }
 
-    @NonNull
-    private View categoryRow(@NonNull Group group) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(9), dp(7), dp(8), dp(7));
-        row.setMinimumHeight(dp(62));
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setOnClickListener(v -> selectGroup(group));
-
-        FrameLayout iconBackground = new FrameLayout(this);
-        iconBackground.setBackground(rounded(groupColor(group), 9));
+    private ImageView icon(int drawable, int tint) {
         ImageView icon = new ImageView(this);
-        icon.setImageDrawable(tintedDrawable(groupIcon(group), Color.WHITE));
-        icon.setContentDescription(null);
-        iconBackground.addView(icon, centeredFrame(dp(21), dp(21)));
-        row.addView(iconBackground, new LinearLayout.LayoutParams(dp(36), dp(36)));
-
-        LinearLayout labels = column();
-        labels.setPadding(dp(11), 0, 0, 0);
-        TextView title = text(group.title, 16, Typeface.BOLD);
-        TextView subtitle = secondary(group.subtitle, 13);
-        subtitle.setMaxLines(1);
-        labels.addView(title, matchWrap());
-        labels.addView(subtitle, matchWrap());
-        row.addView(labels, new LinearLayout.LayoutParams(0, wrap(), 1f));
-
-        CategoryViews views = new CategoryViews(row, title, subtitle, icon, iconBackground);
-        categoryViews.put(group, views);
-        return row;
+        icon.setImageResource(drawable);
+        icon.setColorFilter(tint);
+        icon.setScaleType(ImageView.ScaleType.CENTER);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return icon;
     }
 
-    private void selectGroup(@NonNull Group group) {
-        scrollPositions.put(selectedGroup,contentScroll.getScrollY());
+    private View categoryRow(Group group) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(14), dp(5), dp(10), dp(5));
+        item.setMinimumHeight(dp(splitPane ? 50 : 64));
+        item.setFocusable(true);
+        item.setOnClickListener(v -> selectGroup(group));
+        ImageView icon = icon(groupIcon(group), SettingsStyle.muted(this));
+        item.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(32)));
+        TextView title = text(group.title, Math.max(18, textSize - 1), Typeface.NORMAL);
+        title.setPadding(dp(14), 0, 0, 0);
+        item.addView(title, new LinearLayout.LayoutParams(0, wrap(), 1));
+        if (!splitPane) item.addView(chevron());
+        categoryViews.put(group, new CategoryViews(item, title, icon));
+        return item;
+    }
+
+    private void selectGroup(Group group) {
+        rememberPosition();
         selectedGroup = group;
-        if (search != null && search.length() > 0) search.setText("");
+        detailOpen = true;
         hideKeyboard();
-        renderNavigationSelection();
-        renderContent();
-        contentScroll.post(()->contentScroll.scrollTo(0,scrollPositions.getOrDefault(group,0)));
+        if (search.length() != 0) search.setText("");
+        showPage();
+        if (splitPane) showSelection();
+    }
+
+    private void showSelection() {
+        View item = categoryViews.get(selectedGroup).row;
+        if (item.getHeight() == 0) return;
+        item.requestRectangleOnScreen(new android.graphics.Rect(0,0,item.getWidth(),item.getHeight()), true);
     }
 
     private void renderNavigationSelection() {
+        boolean index = !splitPane && !detailOpen && !searching;
+        categoryScroll.setVisibility(splitPane || index ? View.VISIBLE : View.GONE);
+        contentScroll.setVisibility(index ? View.GONE : View.VISIBLE);
         for (Map.Entry<Group, CategoryViews> entry : categoryViews.entrySet()) {
-            boolean selected = entry.getKey() == selectedGroup;
-            CategoryViews views = entry.getValue();
-            views.row.setSelected(selected);
-            views.row.setContentDescription(entry.getKey().title
-                    + (selected ? ". Выбрано" : ""));
-            views.row.setBackground(selected
-                    ? rounded(color(R.color.settings_accent), 12)
-                    : rounded(Color.TRANSPARENT, 12));
-            views.title.setTextColor(selected ? Color.WHITE : themeTextColor());
-            views.subtitle.setTextColor(selected ? 0xCCFFFFFF
-                    : color(R.color.settings_secondary_text));
-            views.iconBackground.setBackground(rounded(selected ? 0x30FFFFFF
-                    : groupColor(entry.getKey()), 9));
+            CategoryViews v = entry.getValue();
+            boolean selected = splitPane && !searching && entry.getKey() == selectedGroup;
+            v.row.setSelected(selected);
+            v.row.setContentDescription(entry.getKey().title);
+            v.row.setBackground(SettingsStyle.row(this, selected));
+            v.title.setTextColor(selected ? SettingsStyle.accent(this) : SettingsStyle.ink(this));
+            v.title.setTypeface(Typeface.create(selected ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+            v.icon.setColorFilter(selected ? SettingsStyle.accent(this) : SettingsStyle.muted(this));
         }
-        for (MaterialButton tab : compactTabs) {
-            Group group = (Group) tab.getTag();
-            boolean selected = group == selectedGroup;
-            tab.setSelected(selected);
-            tab.setContentDescription(group.title + (selected ? ". Выбрано" : ""));
-            tab.setTextColor(selected ? Color.WHITE : themeTextColor());
-            tab.setBackgroundTintList(ColorStateList.valueOf(selected
-                    ? color(R.color.settings_accent)
-                    : color(R.color.settings_group_background)));
-        }
+    }
+
+    private void positionContent() {
+        int request = ++generation;
+        int y = searching ? resultScroll : scrollPositions.getOrDefault(selectedGroup, 0);
+        contentScroll.post(() -> {
+            if (request == generation) contentScroll.scrollTo(0, y);
+        });
+    }
+
+    private void showPage() {
+        root.removeCallbacks(refreshSearch);
+        renderNavigationSelection();
+        renderContent();
+        positionContent();
+    }
+
+    private void heading(String label) {
+        TextView title = text(label, textSize + 5, Typeface.BOLD);
+        title.setPadding(dp(4), dp(6), 0, dp(14));
+        ViewCompat.setAccessibilityHeading(title, true);
+        content.addView(title, matchWrap());
     }
 
     private void renderContent() {
-        if (content == null) return;
         content.removeAllViews();
-        String query = search == null ? "" : search.getText().toString().trim();
-        if (!query.isEmpty()) {
-            content.addView(text("Результаты поиска", 30, Typeface.BOLD), matchWrap());
-            List<Destination> matches = SettingsDestinationCatalog.search(query);
-            content.addView(secondary(matches.isEmpty()
-                    ? "Ничего не найдено. Попробуйте название функции или устройства."
-                    : "Найдено: " + matches.size(), 15), topMargin(4));
-            if (matches.isEmpty()) {
-                content.addView(emptyCard(), topMargin(18));
-            } else {
-                content.addView(destinationCard(matches, true), topMargin(18));
-            }
-            List<dezz.status.widget.settings.SettingsNestedSearch.Match> fields=dezz.status.widget.settings.SettingsNestedSearch.search(this,query);
-            if(!fields.isEmpty()) {
-                content.addView(text("Параметры в редакторах",24,Typeface.BOLD),topMargin(20));
-                for(dezz.status.widget.settings.SettingsNestedSearch.Match field:fields) {
-                    MaterialButton button=new MaterialButton(this);button.setAllCaps(false);button.setText(field.owner()+" · "+field.label);button.setTextSize(19);
-                    button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-                    button.setOnClickListener(v->{try{startActivity(new Intent().setClassName(this,field.activity)
-                            .putExtra(dezz.status.widget.settings.SettingsAppearance.EXTRA_FOCUS,field.label)
-                            .putExtra(dezz.status.widget.settings.SettingsSearchNavigator.EXTRA_ROUTE,field.route));}catch(RuntimeException error){Toast.makeText(this,"Не удалось открыть редактор",Toast.LENGTH_SHORT).show();}});
-                    content.addView(button,matchWrap());
-                }
-            }
+        if (contentScroll.getVisibility() != View.VISIBLE) return;
+        if (!searching) {
+            heading(selectedGroup.title);
+            content.addView(destinationCard(SettingsDestinationCatalog.forGroup(selectedGroup), false), matchWrap());
             return;
         }
-
-        content.addView(text(selectedGroup.title, 31, Typeface.BOLD), matchWrap());
-        content.addView(secondary(selectedGroup.subtitle, 15), topMargin(4));
-        List<Destination> destinations = SettingsDestinationCatalog.forGroup(selectedGroup);
-        content.addView(destinationCard(destinations, false), topMargin(20));
-
-        TextView hint = secondary(sectionFooter(selectedGroup), 13);
-        hint.setPadding(dp(8), dp(12), dp(8), 0);
-        content.addView(hint, matchWrap());
+        List<Destination> matches = SettingsDestinationCatalog.search(activeQuery);
+        List<SettingsNestedSearch.Match> fields = SettingsNestedSearch.search(this, activeQuery);
+        if (matches.isEmpty() && fields.isEmpty()) {
+            heading("Ничего не найдено");
+            content.addView(secondary("Попробуйте другое название или выберите раздел.", textSize), matchWrap());
+            return;
+        }
+        if (!matches.isEmpty()) {
+            heading("Разделы и экраны");
+            content.addView(destinationCard(matches, true), matchWrap());
+        }
+        if (!fields.isEmpty()) {
+            heading("Параметры");
+            LinearLayout rows = listSurface();
+            for (SettingsNestedSearch.Match field : fields) {
+                if (rows.getChildCount() > 0) rows.addView(separator(), separatorLp());
+                View item = listRow(field.label, field.owner(), "", false);
+                item.setOnClickListener(v -> {
+                    hideKeyboard();
+                    try {
+                        startActivity(new Intent().setClassName(this, field.activity)
+                                .putExtra(SettingsAppearance.EXTRA_FOCUS, field.label)
+                                .putExtra(SettingsSearchNavigator.EXTRA_ROUTE, field.route));
+                    } catch (RuntimeException error) {
+                        Toast.makeText(this, "Не удалось открыть редактор", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                rows.addView(item, matchWrap());
+            }
+            content.addView(rows, matchWrap());
+        }
     }
 
-    @NonNull
-    private View destinationCard(@NonNull List<Destination> destinations, boolean showGroup) {
-        MaterialCardView card = new MaterialCardView(this);
-        card.setRadius(dp(16));
-        card.setCardElevation(0);
-        card.setCardBackgroundColor(color(R.color.settings_group_background));
-        card.setStrokeWidth(0);
+    private LinearLayout listSurface() {
         LinearLayout rows = column();
-        for (int index = 0; index < destinations.size(); index++) {
-            Destination destination = destinations.get(index);
-            rows.addView(destinationRow(destination, showGroup), new LinearLayout.LayoutParams(
-                    match(), wrap()));
-            if (index + 1 < destinations.size()) rows.addView(separator(), separatorLp());
-        }
-        card.addView(rows, new MaterialCardView.LayoutParams(match(), wrap()));
-        return card;
+        rows.setBackground(SettingsStyle.rounded(this, SettingsStyle.surface(this), 18));
+        rows.setPadding(dp(4), dp(4), dp(4), dp(4));
+        return rows;
     }
 
-    @NonNull
-    private View destinationRow(@NonNull Destination destination, boolean showGroup) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(10), dp(13), dp(10));
-        row.setMinimumHeight(dp(72));
-        row.setBackgroundResource(R.drawable.settings_row_ripple);
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setOnClickListener(v -> open(destination));
+    private View destinationCard(List<Destination> destinations, boolean showGroup) {
+        LinearLayout rows = listSurface();
+        for (Destination d : destinations) {
+            if (rows.getChildCount() != 0) rows.addView(separator(), separatorLp());
+            View item = listRow(d.title, (showGroup ? d.group.title + "  ·  " : "") + d.subtitle,
+                    summary(d.id), SettingsDestinationCatalog.ACTION_RESET.equals(d.action));
+            item.setTag(d.id);
+            item.setOnClickListener(v -> { hideKeyboard(); open(d); });
+            rows.addView(item, matchWrap());
+        }
+        return rows;
+    }
 
-        FrameLayout iconBackground = new FrameLayout(this);
-        iconBackground.setBackground(rounded(destinationColor(destination), 10));
-        ImageView icon = new ImageView(this);
-        icon.setImageDrawable(tintedDrawable(destinationIcon(destination.icon), Color.WHITE));
-        icon.setContentDescription(null);
-        iconBackground.addView(icon, centeredFrame(dp(22), dp(22)));
-        row.addView(iconBackground, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
+    private View listRow(String name, String description, String summary, boolean destructive) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setMinimumHeight(dp(82));
+        item.setContentDescription(name + ". " + description + (summary.isEmpty() ? "" : ". " + summary));
+        item.setPadding(dp(18), dp(12), dp(12), dp(12));
+        item.setBackground(SettingsStyle.row(this, false));
+        item.setFocusable(true);
         LinearLayout labels = column();
-        labels.setPadding(dp(13), 0, dp(8), 0);
-        TextView title = text(destination.title, 17,
-                destination.action != null
-                        && SettingsDestinationCatalog.ACTION_RESET.equals(destination.action)
-                        ? Typeface.BOLD : Typeface.NORMAL);
-        if (SettingsDestinationCatalog.ACTION_RESET.equals(destination.action)) {
-            title.setTextColor(color(R.color.settings_destructive));
-        }
-        TextView subtitle = secondary(showGroup
-                ? destination.group.title + " · " + destination.subtitle
-                : destination.subtitle, 13);
-        subtitle.setMaxLines(2);
+        TextView title = text(name, textSize, Typeface.NORMAL);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (destructive) title.setTextColor(color(R.color.settings_destructive));
         labels.addView(title, matchWrap());
-        labels.addView(subtitle, topMargin(2));
-        row.addView(labels, new LinearLayout.LayoutParams(0, wrap(), 1f));
-
-        LinearLayout accessory = row();
-        accessory.setGravity(Gravity.CENTER_VERTICAL);
-        String summary = summary(destination.id);
+        int secondarySize = Math.max(16, textSize - 3);
+        if (!description.isEmpty()) labels.addView(secondary(description, secondarySize), topMargin(3));
+        item.addView(labels, new LinearLayout.LayoutParams(0, wrap(), 1));
         if (!summary.isEmpty()) {
-            TextView value = secondary(summary, 13);
-            value.setGravity(Gravity.END);
-            value.setMaxLines(2);
-            accessory.addView(value, new LinearLayout.LayoutParams(wrap(), wrap()));
+            TextView value = secondary(summary, secondarySize);
+            if (getResources().getConfiguration().screenWidthDp < 1040) {
+                value.setTextColor(SettingsStyle.accent(this));
+                labels.addView(value, topMargin(3));
+            } else {
+                value.setMaxWidth(dp(300));
+                value.setGravity(Gravity.END);
+                value.setPadding(dp(14), 0, dp(14), 0);
+                item.addView(value);
+            }
         }
-        TextView chevron = secondary("›", 30);
-        chevron.setGravity(Gravity.CENTER);
-        chevron.setContentDescription(null);
-        accessory.addView(chevron, new LinearLayout.LayoutParams(dp(26), dp(42)));
-        row.addView(accessory, new LinearLayout.LayoutParams(wrap(), wrap()));
-        row.setContentDescription(destination.title + ". " + destination.subtitle
-                + (summary.isEmpty() ? "" : ". " + summary));
-        return row;
+        if (!destructive) item.addView(chevron());
+        return item;
     }
 
-    @NonNull
-    private View emptyCard() {
-        MaterialCardView card = new MaterialCardView(this);
-        card.setRadius(dp(16));
-        card.setCardElevation(0);
-        card.setCardBackgroundColor(color(R.color.settings_group_background));
-        TextView text = secondary("Проверьте написание или выберите раздел слева.", 15);
-        text.setGravity(Gravity.CENTER);
-        text.setPadding(dp(24), dp(28), dp(24), dp(28));
-        card.addView(text);
-        return card;
+    private View chevron() {
+        ImageView icon = icon(R.drawable.ic_settings_forward, SettingsStyle.muted(this));
+        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(32), dp(40)));
+        return icon;
     }
 
     private void open(@NonNull Destination destination) {
@@ -624,7 +562,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(page, new ScrollView.LayoutParams(match(), wrap()));
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new SettingsDialogBuilder(this).plainContent()
                 .setTitle("Доступы приложения")
                 .setView(scroll)
                 .setNegativeButton("Готово", (ignored, which) -> renderContent())
@@ -642,9 +580,10 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         button.setAllCaps(false);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         button.setText((granted ? "✓  " : "○  ") + title);
+        SettingsStyle.button(button, false);
         button.setTextColor(granted ? color(R.color.settings_success) : themeTextColor());
         button.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(54));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(4);
         parent.addView(button, lp);
     }
@@ -710,7 +649,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(this)
+        new SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.reset_settings_title)
                 .setMessage(R.string.reset_settings_message)
                 .setNegativeButton(android.R.string.cancel, null)
@@ -756,10 +695,8 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
                 return preferences.widgetEnabled.get() ? "Включена" : "Выключена";
             case "status_smart_elements":
                 return countLabel(jsonCount(preferences.haMainBricksJson.get()), "элемент");
-            case "status_presets":
-                return "Профили";
             case "home_behavior":
-                return isDefaultHome() ? "Выбран как HOME" : "Другой HOME";
+                return isDefaultHome() ? "По умолчанию" : "Другой лаунчер";
             case "panel_floating_climate":
                 return enabledLabel(preferences.climatePanelEnabled.get());
             case "panel_dim_menu":
@@ -906,78 +843,6 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         return connected ? "Подключено" : "Включено";
     }
 
-    @NonNull
-    private static String sectionFooter(@NonNull Group group) {
-        switch (group) {
-            case HOME:
-                return "Размер и положение блоков меняются на самом HOME, поэтому "
-                        + "результат редактора совпадает с реальным экраном.";
-            case PANELS:
-                return "Для медиа, навигации, климата и данных автомобиля доступны "
-                        + "собственные визуальные редакторы.";
-            case SMART_HOME:
-                return "После настройки подключения устройства доступны в тех панелях "
-                        + "и сценариях, которые поддерживают выбранный коннектор.";
-            case AUTOMATION:
-                return "Сценарии используют подтверждённые состояния коннекторов. "
-                        + "Секретные команды и ключи остаются только на устройстве.";
-            case APP:
-            default:
-                return "Полная личная копия и прежний JSON находятся в разделе «Копии и профили».";
-        }
-    }
-
-    private void applySafeInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout());
-            WidgetService service = WidgetService.getInstance();
-            boolean running = service != null && WidgetService.isRunning();
-            int widgetHeight = running ? service.getStatusBarOverlayHeight() : 0;
-            int top = LauncherSafeAreaPolicy.topInset(bars.top,
-                    preferences.widgetEnabled.get(), preferences.widgetMode.get() == 1,
-                    running, widgetHeight);
-            view.setPadding(bars.left, top, bars.right, bars.bottom);
-            return insets;
-        });
-        root.post(() -> ViewCompat.requestApplyInsets(root));
-    }
-
-    @NonNull
-    private MaterialButton buildBackButton() {
-        MaterialButton button = new MaterialButton(this);
-        button.setAllCaps(false);
-        button.setText("Назад");
-        button.setTextSize(15);
-        button.setSingleLine(true);
-        button.setMaxLines(1);
-        button.setEllipsize(TextUtils.TruncateAt.END);
-        button.setMinWidth(dp(148));
-        button.setMinHeight(dp(50));
-        button.setGravity(Gravity.CENTER);
-        button.setIconResource(R.drawable.ic_arrow_back);
-        button.setIconPadding(dp(7));
-        button.setIconTint(ColorStateList.valueOf(color(R.color.settings_accent)));
-        button.setTextColor(color(R.color.settings_accent));
-        button.setBackgroundTintList(ColorStateList.valueOf(
-                color(R.color.settings_group_background)));
-        button.setStrokeColor(ColorStateList.valueOf(color(R.color.settings_separator)));
-        button.setStrokeWidth(dp(1));
-        button.setCornerRadius(dp(14));
-        button.setInsetTop(0);
-        button.setInsetBottom(0);
-        button.setContentDescription("Назад");
-        button.setOnClickListener(view -> finish());
-        button.setVisibility(showBack ? View.VISIBLE : View.GONE);
-        return button;
-    }
-
-    private void updateBackVisibility() {
-        if (hubBackButton != null) {
-            hubBackButton.setVisibility(showBack ? View.VISIBLE : View.GONE);
-        }
-    }
-
     private void safeStart(@NonNull Intent intent) {
         try {
             startActivity(intent);
@@ -998,85 +863,18 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     @DrawableRes
     private int groupIcon(@NonNull Group group) {
         switch (group) {
-            case HOME: return R.drawable.ic_launcher_home;
-            case PANELS: return R.drawable.ic_section_content;
-            case SMART_HOME: return R.drawable.ic_smart_plug;
-            case AUTOMATION: return R.drawable.ic_smart_alarm;
-            case APP:
-            default: return R.drawable.ic_settings;
+            case HOME: return R.drawable.ic_fluent_home;
+            case HUD: return R.drawable.ic_settings_projection;
+            case DRIVER: return R.drawable.ic_settings_gauge;
+            case PANELS: return R.drawable.ic_fluent_panel_left;
+            case NAVIGATION_MEDIA: return R.drawable.ic_fluent_navigation;
+            case VEHICLE: return R.drawable.ic_fluent_vehicle_car;
+            case PHONE: return R.drawable.ic_fluent_phone;
+            case SMART_HOME: return R.drawable.ic_fluent_home_heart;
+            case AUTOMATION: return R.drawable.ic_fluent_branch_fork;
+            case BACKUP: return R.drawable.ic_fluent_database;
+            default: return R.drawable.ic_fluent_settings;
         }
-    }
-
-    @DrawableRes
-    private int destinationIcon(@NonNull String key) {
-        switch (key) {
-            case "status": return R.drawable.ic_section_widget;
-            case "smart_home": return R.drawable.ic_smart_plug;
-            case "preset": return R.drawable.ic_preset;
-            case "home": return R.drawable.ic_launcher_home;
-            case "layout": return R.drawable.ic_section_sizes;
-            case "panels": return R.drawable.ic_section_content;
-            case "apps": return R.drawable.ic_launcher_apps;
-            case "media": return R.drawable.ic_smart_music;
-            case "navigation": return R.drawable.ic_launcher_navigation;
-            case "routes": return R.drawable.ic_launcher_work;
-            case "climate": return R.drawable.ic_car_climate;
-            case "vehicle": return R.drawable.ic_smart_car;
-            case "hud": return R.drawable.ic_smart_car;
-            case "information": return R.drawable.ic_info;
-            case "actions": return R.drawable.ic_popup_power;
-            case "popup": return R.drawable.ic_popup_light;
-            case "ha": return R.drawable.ic_smart_location;
-            case "sprut": return R.drawable.ic_smart_motion;
-            case "mqtt": return R.drawable.ic_status_wifi_internet;
-            case "phone": return R.drawable.ic_smart_phone;
-            case "scenario": return R.drawable.ic_smart_alarm;
-            case "intent": return R.drawable.ic_car_wheel_heat;
-            case "permissions": return R.drawable.ic_popup_lock;
-            case "export": return R.drawable.ic_export;
-            case "import": return R.drawable.ic_import;
-            case "diagnostics": return R.drawable.ic_info;
-            case "about": return R.drawable.ic_info;
-            case "reset": return R.drawable.ic_reset;
-            default: return R.drawable.ic_settings;
-        }
-    }
-
-    @ColorInt
-    private int groupColor(@NonNull Group group) {
-        switch (group) {
-            case HOME: return color(R.color.settings_indigo);
-            case PANELS: return color(R.color.settings_warning);
-            case SMART_HOME: return color(R.color.settings_success);
-            case AUTOMATION: return color(R.color.settings_purple);
-            case APP:
-            default: return 0xFF8E8E93;
-        }
-    }
-
-    @ColorInt
-    private int destinationColor(@NonNull Destination destination) {
-        if (SettingsDestinationCatalog.ACTION_RESET.equals(destination.action)) {
-            return color(R.color.settings_destructive);
-        }
-        return groupColor(destination.group);
-    }
-
-    @Nullable
-    private Drawable tintedDrawable(@DrawableRes int id, @ColorInt int tint) {
-        Drawable source = ContextCompat.getDrawable(this, id);
-        if (source == null) return null;
-        Drawable drawable = DrawableCompat.wrap(source.mutate());
-        DrawableCompat.setTint(drawable, tint);
-        return drawable;
-    }
-
-    @NonNull
-    private GradientDrawable rounded(@ColorInt int fill, int radiusDp) {
-        GradientDrawable value = new GradientDrawable();
-        value.setColor(fill);
-        value.setCornerRadius(dp(radiusDp));
-        return value;
     }
 
     @NonNull
@@ -1089,7 +887,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     @NonNull
     private LinearLayout.LayoutParams separatorLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(1));
-        lp.leftMargin = dp(67);
+        lp.leftMargin = lp.rightMargin = dp(18);
         return lp;
     }
 
@@ -1125,13 +923,6 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     }
 
     @NonNull
-    private FrameLayout.LayoutParams centeredFrame(int width, int height) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height);
-        lp.gravity = Gravity.CENTER;
-        return lp;
-    }
-
-    @NonNull
     private LinearLayout.LayoutParams matchWrap() {
         return new LinearLayout.LayoutParams(match(), wrap());
     }
@@ -1155,18 +946,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     }
 
     private int themeTextColor() {
-        android.util.TypedValue value = new android.util.TypedValue();
-        if (getTheme().resolveAttribute(android.R.attr.textColorPrimary, value, true)
-                && value.resourceId != 0) {
-            return ContextCompat.getColor(this, value.resourceId);
-        }
-        return isNight() ? Color.WHITE : 0xFF1C1C1E;
-    }
-
-    private boolean isNight() {
-        return (getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        return SettingsStyle.ink(this);
     }
 
     private int dp(int value) {

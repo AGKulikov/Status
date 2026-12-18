@@ -70,7 +70,9 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF0B0D12);
         root.setPadding(dp(12), dp(10), dp(12), dp(10));
-        root.addView(toolbar(), new LinearLayout.LayoutParams(
+        android.widget.HorizontalScrollView tools = new android.widget.HorizontalScrollView(this);
+        tools.addView(toolbar());
+        root.addView(tools, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         DesignPreview frame = new DesignPreview(this);
@@ -95,13 +97,13 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         previewParams.topMargin = dp(8);
+        previewParams.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(frame, previewParams);
         root.addView(selectionBar(), marginTop(8));
-        root.addView(text("Коснитесь элемента: перетаскивание меняет положение, синий угол — "
-                + "размер. Стили можно смешивать; изменения сразу передаются на приборную панель.",
+        root.addView(text("Перетащите элемент за центр, чтобы переместить его, или за синий угол, чтобы изменить размер.",
                 12, 0xFF9BA7B7), marginTop(6));
         setContentView(root);
-        SettingsBackNavigation.applySafeTopInset(this, root);
+        SettingsBackNavigation.install(this, root);
     }
 
     @Override protected void onStop() {
@@ -113,16 +115,6 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
     private View toolbar() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("←");
-        back.setOnClickListener(view -> finish());
-        row.addView(back, fixed(54));
-
-        TextView title = text("Панель приборов", 20, Color.WHITE);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        titleParams.leftMargin = dp(8);
-        row.addView(title, titleParams);
 
         enabled = switchView("Панель", store.isEnabled());
         enabled.setOnCheckedChangeListener((button, checked) -> {
@@ -187,7 +179,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         body.addView(bar, marginTop(16));
         body.addView(label("Скрывает наложения штатного меню в режиме навигации. При выходе возвращает их."));
         body.addView(barStatus);
-        body.addView(label("Штатные элементы не меняются при предпросмотре. Команды отправляются по «Применить» внизу основного редактора."));
+        body.addView(label("Штатные элементы изменятся после нажатия «Сохранить» в основном редакторе."));
         ScrollView scroll = new ScrollView(this); scroll.addView(body);
         new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Штатные элементы панели приборов")
                 .setView(scroll).setNegativeButton("Отмена",null).setPositiveButton("Применить",(dialog,which)->{
@@ -1204,7 +1196,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         store.save(config);
         sendBroadcast(new android.content.Intent(InstrumentPanelStore.ACTION_CONFIG_CHANGED)
                 .setPackage(getPackageName()));
-        if (toast) Toast.makeText(this, "Предпросмотр обновлён · сохранение по «Применить»", Toast.LENGTH_SHORT).show();
+        if (toast) Toast.makeText(this, "Предпросмотр обновлён", Toast.LENGTH_SHORT).show();
     }
 
     @Override protected void flushSettingsDraft() { persist(false); }

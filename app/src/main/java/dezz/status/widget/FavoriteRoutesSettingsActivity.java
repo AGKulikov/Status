@@ -8,7 +8,6 @@ package dezz.status.widget;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -26,7 +25,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -43,11 +41,17 @@ import dezz.status.widget.launcher.routes.FavoriteRoutesPanelView;
 import dezz.status.widget.launcher.routes.RouteDestinationParser;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsDialogBuilder;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.settings.VectorIconPickerDialog;
 
-/** Visual autosaving editor for the idle state of the combined navigation HOME panel. */
+/** One profile-scoped draft for the favorites displayed while guidance is idle. */
 public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfileActivity {
     private interface IntChange { void set(int value); }
+
+    private static final String STATE_ROUTE = "favorite.selected";
 
     private Preferences preferences;
     private FavoriteRoutesConfigStore store;
@@ -55,10 +59,11 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     private LinearLayout listHost;
     private LinearLayout editorHost;
     private FrameLayout previewHost;
-    private TextView savedStatus;
     @Nullable private FavoriteRouteConfig selected;
     @Nullable private FavoriteRoutesPanelView preview;
     @Nullable private PanelEditScheduler editScheduler;
+
+    @Override public View settingsPreview() { return previewHost; }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -68,17 +73,31 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
         routes.addAll(store.load());
         editScheduler = PanelEditScheduler.onMainThread(this::applyPreviewState, () -> {
             store.save(routes);
-            markSaved();
             rebuildList();
         });
         setTitle("Маршрут и избранное HOME");
         View content = buildScreen();
         setContentView(content);
         SettingsBackNavigation.install(this, content);
+        if (!routes.isEmpty()) {
+            String restored = savedInstanceState == null ? null : savedInstanceState.getString(STATE_ROUTE);
+            selected = routes.get(0);
+            for (FavoriteRouteConfig route : routes) if (route.id.equals(restored)) selected = route;
+            renderEditor(selected);
+        }
         rebuildList();
-        if (!routes.isEmpty()) select(routes.get(0));
-        else showEmptyEditor();
         rebuildPreview();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        if (selected != null) state.putString(STATE_ROUTE, selected.id);
+        super.onSaveInstanceState(state);
+    }
+
+    // The user can tap Save before the 180 ms typing debounce has elapsed.
+    @Override protected void flushSettingsDraft() {
+        if (editScheduler != null) editScheduler.flush();
     }
 
     @Override
@@ -95,72 +114,57 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
 
     @NonNull
     private View buildScreen() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(14));
+        ScrollView screen = new ScrollView(this);
+        LinearLayout form = column();
+        form.setPadding(dp(16), dp(8), dp(16), dp(12));
+        screen.addView(form, new ScrollView.LayoutParams(match(), wrap()));
 
-        ScrollView listScroll = new ScrollView(this);
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.setPadding(0, 0, dp(14), dp(28));
-        listScroll.addView(left, new ScrollView.LayoutParams(match(), wrap()));
-        addTitle(left, "МАРШРУТ И ИЗБРАННОЕ");
-        addHint(left, "Пока маршрут не построен, здесь видны кнопки «Домой», «Работа» и другие адреса. После построения маршрута плитка сама переключится на выбранную навигационную информацию.");
+        MaterialButton add = button("Добавить маршрут");
+        add.setOnClickListener(v -> chooseRoute());
+        form.addView(SettingsEditorLayout.section(add, SettingsSection.MAIN, "Маршруты"),
+                new LinearLayout.LayoutParams(match(), wrap()));
+        listHost = column();
+        form.addView(listHost, new LinearLayout.LayoutParams(match(), wrap()));
 
-        addHint(left, "Видимость и данные активного маршрута настраиваются один раз в разделе "
-                + "«Навигация». Здесь находятся только избранные места и их вид.");
-        addSlider(left, "Столбцов в блоке", preferences.launcherFavoriteRoutesColumns.get(),
+        editorHost = column();
+        form.addView(SettingsEditorLayout.section(editorHost, SettingsSection.CONTENT, "Настройка кнопки"),
+                new LinearLayout.LayoutParams(match(), wrap()));
+
+        LinearLayout placement = column();
+        form.addView(SettingsEditorLayout.section(placement, SettingsSection.POSITION),
+                new LinearLayout.LayoutParams(match(), wrap()));
+        addSlider(placement, "Столбцов в блоке", preferences.launcherFavoriteRoutesColumns.get(),
                 1, 6, value -> {
                     preferences.launcherFavoriteRoutesColumns.set(value);
                     rebuildPreview();
-                    markSaved();
                 }, "");
-
-        LinearLayout addRow = new LinearLayout(this);
-        MaterialButton addHome = button("＋ Домой");
-        MaterialButton addWork = button("＋ Работа");
-        MaterialButton addOther = button("＋ Другой");
-        addHome.setOnClickListener(v -> addRoute("Домой", "home"));
-        addWork.setOnClickListener(v -> addRoute("Работа", "work"));
-        addOther.setOnClickListener(v -> addRoute("Новый маршрут", "navigation"));
-        addRow.addView(addHome, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        addRow.addView(addWork, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        addRow.addView(addOther, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        left.addView(addRow, new LinearLayout.LayoutParams(match(), wrap()));
-
-        listHost = new LinearLayout(this);
-        listHost.setOrientation(LinearLayout.VERTICAL);
-        left.addView(listHost, new LinearLayout.LayoutParams(match(), wrap()));
-        addButton(left, "Размер и положение объединённой плитки на HOME…", v ->
+        addButton(placement, "Размер и положение объединённой плитки на HOME…", v ->
                 startActivity(new Intent(this, LauncherActivity.class)
                         .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
+        addHint(placement, "При активном маршруте место избранных кнопок занимают подсказки навигации.");
 
-        ScrollView editorScroll = new ScrollView(this);
-        editorHost = new LinearLayout(this);
-        editorHost.setOrientation(LinearLayout.VERTICAL);
-        editorHost.setPadding(dp(16), 0, dp(16), dp(30));
-        editorScroll.addView(editorHost, new ScrollView.LayoutParams(match(), wrap()));
-
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setPadding(dp(10), 0, 0, 0);
-        addTitle(right, "ЖИВОЙ ПРЕДПРОСМОТР");
         previewHost = new FrameLayout(this);
-        GradientDrawable previewBackground = new GradientDrawable();
-        previewBackground.setColor(Color.rgb(8, 12, 18));
-        previewBackground.setCornerRadius(dp(24));
-        previewHost.setBackground(previewBackground);
-        previewHost.setPadding(dp(12), dp(12), dp(12), dp(12));
-        right.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
-        savedStatus = text("Предпросмотр · сохранение по «Применить»", 13, false);
-        savedStatus.setGravity(Gravity.CENTER);
-        savedStatus.setAlpha(.72f);
-        right.addView(savedStatus, new LinearLayout.LayoutParams(match(), dp(42)));
+        previewHost.setContentDescription("Предпросмотр избранных маршрутов");
+        previewHost.setBackground(SettingsStyle.rounded(this, Color.rgb(8, 13, 21), 16));
+        previewHost.setPadding(dp(10), dp(10), dp(10), dp(10));
+        form.addView(previewHost);
+        return screen;
+    }
 
-        root.addView(listScroll, new LinearLayout.LayoutParams(0, match(), .30f));
-        root.addView(editorScroll, new LinearLayout.LayoutParams(0, match(), .36f));
-        root.addView(right, new LinearLayout.LayoutParams(0, match(), .34f));
-        return root;
+    @NonNull private LinearLayout column() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+
+    private void chooseRoute() {
+        new SettingsDialogBuilder(this).setTitle("Новый маршрут")
+                .setItems(new String[]{"Домой", "Работа", "Другой адрес"}, (dialog, which) -> {
+                    if (which == 0) addRoute("Домой", "home");
+                    else if (which == 1) addRoute("Работа", "work");
+                    else addRoute("Новый маршрут", "navigation");
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void addRoute(@NonNull String title, @NonNull String icon) {
@@ -170,7 +174,6 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
         value.normalize();
         routes.add(value);
         persist();
-        rebuildList();
         select(value);
     }
 
@@ -178,37 +181,55 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
         if (listHost == null) return;
         listHost.removeAllViews();
         if (routes.isEmpty()) {
-            TextView empty = text("Маршрутов пока нет. Добавьте «Домой» или «Работа».", 14, false);
-            empty.setAlpha(.7f);
-            empty.setPadding(dp(8), dp(16), dp(8), dp(16));
-            listHost.addView(empty);
+            addHint(listHost, "Добавьте дом, работу или другой адрес. Кнопки появятся на главном экране.");
             return;
         }
         for (int index = 0; index < routes.size(); index++) {
             FavoriteRouteConfig route = routes.get(index);
+            String name = route.title.isEmpty() ? "Без названия" : route.title;
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(4), dp(3), dp(4), dp(3));
+            row.setPadding(dp(6), dp(4), dp(6), dp(4));
+            row.setBackground(SettingsStyle.row(this, route == selected));
+            row.setFocusable(true);
+            row.setOnClickListener(v -> select(route));
             MaterialSwitch enabled = new MaterialSwitch(this);
-            enabled.setText(route.title.isEmpty() ? "Без названия" : route.title);
+            enabled.setContentDescription("Показывать маршрут " + name);
             enabled.setChecked(route.enabled);
             enabled.setOnCheckedChangeListener((button, checked) -> {
                 route.enabled = checked;
                 persist();
             });
-            enabled.setOnClickListener(v -> select(route));
-            row.addView(enabled, new LinearLayout.LayoutParams(0, dp(52), 1f));
-            int current = index;
-            MaterialButton up = compact("↑");
-            MaterialButton down = compact("↓");
-            MaterialButton edit = compact("✎");
-            MaterialButton remove = compact("×");
+            row.addView(enabled, new LinearLayout.LayoutParams(wrap(), wrap()));
+            LinearLayout labels = column();
+            labels.setPadding(dp(10), 0, dp(8), 0);
+            TextView title = text(name, 18, true);
+            title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            labels.addView(title);
+            String point = route.coordinates.isEmpty() ? route.address : route.coordinates;
+            TextView address = text(point.isEmpty() ? "Укажите адрес" : point, 16, false);
+            address.setTextColor(SettingsStyle.muted(this));
+            address.setSingleLine(true);
+            address.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            labels.addView(address);
+            row.addView(labels, new LinearLayout.LayoutParams(0, wrap(), 1f));
+
+            final int current = index;
+            MaterialButton up = SettingsStyle.iconButton(this, R.drawable.ic_fluent_arrow_up, "Поднять " + name);
+            MaterialButton down = SettingsStyle.iconButton(this, R.drawable.ic_fluent_arrow_down, "Опустить " + name);
+            MaterialButton edit = SettingsStyle.iconButton(this, R.drawable.ic_fluent_edit, "Изменить " + name);
+            up.setEnabled(current > 0);
+            down.setEnabled(current < routes.size() - 1);
             up.setOnClickListener(v -> move(current, -1));
             down.setOnClickListener(v -> move(current, 1));
             edit.setOnClickListener(v -> select(route));
-            remove.setOnClickListener(v -> confirmDelete(route));
-            row.addView(up); row.addView(down); row.addView(edit); row.addView(remove);
-            listHost.addView(row, new LinearLayout.LayoutParams(match(), dp(58)));
+            row.addView(up);
+            row.addView(down);
+            row.addView(edit);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(match(), wrap());
+            params.bottomMargin = dp(6);
+            listHost.addView(row, params);
         }
     }
 
@@ -221,7 +242,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     }
 
     private void confirmDelete(@NonNull FavoriteRouteConfig route) {
-        new dezz.status.widget.settings.SettingsDialogBuilder(this)
+        new SettingsDialogBuilder(this)
                 .setTitle("Удалить маршрут?")
                 .setMessage(route.title)
                 .setPositiveButton("Удалить", (dialog, which) -> {
@@ -229,7 +250,8 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                     if (selected == route) selected = routes.isEmpty() ? null : routes.get(0);
                     persist();
                     rebuildList();
-                    if (selected == null) showEmptyEditor(); else select(selected);
+                    if (selected == null) editorHost.removeAllViews(); else renderEditor(selected);
+                    SettingsEditorLayout.showField(listHost);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -238,49 +260,48 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     private void select(@NonNull FavoriteRouteConfig route) {
         selected = route;
         renderEditor(route);
-    }
-
-    private void showEmptyEditor() {
-        editorHost.removeAllViews();
-        addTitle(editorHost, "НАСТРОЙКА КНОПКИ");
-        addHint(editorHost, "Слева добавьте первый маршрут. Для максимальной точности используйте координаты.");
+        rebuildList();
+        SettingsEditorLayout.showField(editorHost);
     }
 
     private void renderEditor(@NonNull FavoriteRouteConfig route) {
         editorHost.removeAllViews();
-        addTitle(editorHost, "НАСТРОЙКА КНОПКИ");
-        addHint(editorHost, "Координаты имеют приоритет над адресом. Формат: 55.7558,37.6176. Можно указать несколько точек через пробел.");
-
+        addLabel(editorHost, "Название кнопки");
         EditText title = input("Название кнопки", route.title);
         editorHost.addView(title, fieldLp());
         watch(title, value -> {
             route.title = value;
             persistWithoutList();
         });
-        EditText address = input("Адрес, например: Москва, Тверская 1", route.address);
+        addLabel(editorHost, "Адрес");
+        EditText address = input("Москва, Тверская 1", route.address);
         editorHost.addView(address, fieldLp());
-        EditText coordinates = input("Координаты: широта,долгота", route.coordinates);
+        addLabel(editorHost, "Координаты");
+        EditText coordinates = input("55.7558,37.6176", route.coordinates);
         editorHost.addView(coordinates, fieldLp());
-        TextView destinationStatus = text("", 13, false);
-        editorHost.addView(destinationStatus, new LinearLayout.LayoutParams(match(), dp(34)));
+        addHint(editorHost, "Координаты важнее адреса. Несколько точек укажите через пробел.");
+        TextView destinationStatus = text("", 16, false);
+        destinationStatus.setTextSize(SettingsStyle.textSp(this));
+        SettingsStyle.keep(destinationStatus);
+        editorHost.addView(destinationStatus, new LinearLayout.LayoutParams(match(), wrap()));
         Runnable validateDestination = () -> {
             String point = coordinates.getText().toString().trim();
             String addressValue = address.getText().toString().trim();
             if (!point.isEmpty()) {
                 try {
                     int count = RouteDestinationParser.coordinateRouteText(point).split("~").length - 1;
-                    destinationStatus.setText("✓ Координаты распознаны: " + count + " точка(и)");
-                    destinationStatus.setTextColor(Color.rgb(90, 220, 145));
+                    destinationStatus.setText("Распознано точек — " + count);
+                    destinationStatus.setTextColor(SettingsStyle.accent(this));
                 } catch (IllegalArgumentException invalid) {
                     destinationStatus.setText("Проверьте формат и диапазон координат");
-                    destinationStatus.setTextColor(Color.rgb(255, 105, 105));
+                    destinationStatus.setTextColor(getColor(R.color.settings_destructive));
                 }
             } else if (!addressValue.isEmpty()) {
-                destinationStatus.setText("✓ Адрес будет передан Яндекс Навигатору");
-                destinationStatus.setTextColor(Color.rgb(90, 220, 145));
+                destinationStatus.setText("Адрес будет передан выбранному приложению");
+                destinationStatus.setTextColor(SettingsStyle.accent(this));
             } else {
                 destinationStatus.setText("Укажите адрес или координаты");
-                destinationStatus.setTextColor(Color.rgb(255, 180, 80));
+                destinationStatus.setTextColor(SettingsStyle.muted(this));
             }
         };
         watch(address, value -> {
@@ -302,9 +323,12 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                 android.R.layout.simple_spinner_dropdown_item, products));
         product.setSelection(route.product == FavoriteRouteConfig.Product.MAPS ? 1 : 0);
         product.setOnItemSelectedListener(new SimpleSelection(position -> {
-            route.product = position == 1 ? FavoriteRouteConfig.Product.MAPS
+            FavoriteRouteConfig.Product next = position == 1 ? FavoriteRouteConfig.Product.MAPS
                     : FavoriteRouteConfig.Product.NAVIGATOR;
-            persistWithoutList();
+            if (route.product != next) {
+                route.product = next;
+                persistWithoutList();
+            }
         }));
         editorHost.addView(product, fieldLp());
 
@@ -315,7 +339,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
             route.floating = checked;
             persistWithoutList();
         });
-        editorHost.addView(floating, new LinearLayout.LayoutParams(match(), dp(52)));
+        editorHost.addView(floating, new LinearLayout.LayoutParams(match(), wrap()));
 
         addLabel(editorHost, "Иконка");
         MaterialButton icon = button(LauncherIconResolver.label(route.icon));
@@ -344,6 +368,11 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                 value -> route.iconColor = value);
         addColorField(editorHost, "Цвет текста", route.textColor,
                 value -> route.textColor = value);
+        MaterialButton delete = button("Удалить маршрут");
+        SettingsStyle.button(delete, false);
+        delete.setTextColor(getColor(R.color.settings_destructive));
+        delete.setOnClickListener(v -> confirmDelete(route));
+        editorHost.addView(delete, fieldLp());
     }
 
     private interface StringChange { void set(@NonNull String value); }
@@ -374,15 +403,12 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                         }
                     });
         });
-        LinearLayout.LayoutParams lp = fieldLp();
-        lp.height = dp(62);
-        parent.addView(button, lp);
+        parent.addView(button, fieldLp());
     }
 
     private void persist() {
         store.save(routes);
         rebuildPreview();
-        markSaved();
     }
 
     private void persistWithoutList() {
@@ -413,10 +439,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
         preview.setColumns(Math.max(1, Math.min(6,
                 preferences.launcherFavoriteRoutesColumns.get())));
         preview.setPreviewRoutes(routes);
-    }
-
-    private void markSaved() {
-        if (savedStatus != null) savedStatus.setText("✓ Сохранено автоматически");
+        SettingsEditorLayout.setPreviewAvailable(previewHost, preview.hasEnabledRoutes());
     }
 
     private interface TextValue { void set(@NonNull String value); }
@@ -434,29 +457,21 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     private void addSlider(@NonNull LinearLayout parent, @NonNull String title, int initial,
                            int minimum, int maximum, @NonNull IntChange change,
                            @NonNull String suffix) {
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout heading = new LinearLayout(this);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = text(title, 15, false);
-        TextView value = text(initial + suffix, 14, true);
-        value.setGravity(Gravity.END);
-        heading.addView(name, new LinearLayout.LayoutParams(0, wrap(), 1f));
-        heading.addView(value, new LinearLayout.LayoutParams(dp(88), wrap()));
+        LinearLayout block = column();
+        block.addView(text(title, 16, false), new LinearLayout.LayoutParams(match(), wrap()));
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
+        seek.setContentDescription(title);
         seek.setMax(maximum - minimum);
         seek.setProgress(Math.max(0, Math.min(maximum - minimum, initial - minimum)));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
                 int selected = progress + minimum;
-                value.setText(selected + suffix);
                 if (user) change.set(selected);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-        block.addView(heading);
-        block.addView(seek, new LinearLayout.LayoutParams(match(), dp(42)));
+        block.addView(seek, new LinearLayout.LayoutParams(match(), wrap()));
         parent.addView(block, new LinearLayout.LayoutParams(match(), wrap()));
     }
 
@@ -469,26 +484,20 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     }
 
     private LinearLayout.LayoutParams fieldLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(54));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.bottomMargin = dp(5);
         return lp;
     }
 
     private void addLabel(@NonNull LinearLayout parent, @NonNull String value) {
         TextView label = text(value, 14, true);
-        label.setAlpha(.8f);
-        parent.addView(label, new LinearLayout.LayoutParams(match(), dp(30)));
-    }
-
-    private void addTitle(@NonNull LinearLayout parent, @NonNull String value) {
-        TextView title = text(value, 18, true);
-        title.setTextColor(Color.rgb(105, 165, 255));
-        parent.addView(title, new LinearLayout.LayoutParams(match(), dp(40)));
+        label.setPadding(0, dp(8), 0, dp(4));
+        parent.addView(label, new LinearLayout.LayoutParams(match(), wrap()));
     }
 
     private void addHint(@NonNull LinearLayout parent, @NonNull String value) {
         TextView hint = text(value, 13, false);
-        hint.setAlpha(.72f);
+        hint.setTextColor(SettingsStyle.muted(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.bottomMargin = dp(8);
         parent.addView(hint, lp);
@@ -498,7 +507,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                            @NonNull View.OnClickListener click) {
         MaterialButton button = button(label);
         button.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(50));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(8);
         parent.addView(button, lp);
     }
@@ -515,19 +524,11 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
         return button;
     }
 
-    @NonNull private MaterialButton compact(@NonNull String value) {
-        MaterialButton button = button(value);
-        button.setTextSize(17);
-        button.setPadding(0, 0, 0, 0);
-        button.setLayoutParams(new LinearLayout.LayoutParams(dp(46), dp(46)));
-        return button;
-    }
-
     @NonNull private TextView text(@NonNull String value, float size, boolean bold) {
         TextView text = new TextView(this);
         text.setText(value);
         text.setTextSize(size);
-        text.setTextColor(Color.WHITE);
+        text.setTextColor(SettingsStyle.ink(this));
         if (bold) text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return text;
     }

@@ -115,7 +115,6 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         settings.setPadding(dp(10), 0, dp(22), dp(28));
         settingsScroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
 
-        addTitle(settings, "Данные автомобиля / HUD");
         addHint(settings, "Выберите только нужные показатели. Изменения видны в предпросмотре и "
                 + "показываются справа на реальных данных автомобиля.");
         MaterialSwitch visible = addSwitch(settings, "Показывать блок на HOME",
@@ -199,7 +198,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         previewColumn.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
 
         TextView liveHint = new TextView(this);
-        liveHint.setText("✓ Автосохранение · значения поступают напрямую из автомобиля");
+        liveHint.setText("Значения поступают из автомобиля");
         liveHint.setTextSize(13);
         liveHint.setGravity(Gravity.CENTER);
         liveHint.setAlpha(.72f);

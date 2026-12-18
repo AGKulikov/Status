@@ -38,9 +38,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONObject;
 
@@ -75,6 +72,7 @@ public class AboutActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
         binding = ActivityAboutBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
@@ -83,22 +81,11 @@ public class AboutActivity extends AppCompatActivity {
         carBindings = carBindingStore.load();
         reloadSprutCatalog();
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.contentLayout, (v, windowInsets) -> {
-            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return windowInsets;
-        });
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(
-                this, binding.contentLayout);
-
-        binding.backButton.setOnClickListener(v -> finish());
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot());
+        dezz.status.widget.settings.SettingsAppearance.attach(this);
 
         binding.appVersionText.setText("Natro · версия "
                 + VersionGetter.getAppVersionName(this) + "\n" + getPackageName());
-        binding.allSettingsButton.setOnClickListener(v -> startActivity(
-                SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.APP)));
 
         requestCarDiagnostics();
         refreshConnectionStatuses();
@@ -308,7 +295,7 @@ public class AboutActivity extends AppCompatActivity {
                 .thenComparing(SprutCatalog.Accessory::name,
                         String.CASE_INSENSITIVE_ORDER));
         if (accessories.isEmpty()) {
-            new AlertDialog.Builder(this)
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                     .setTitle("Нет доступных целей")
                     .setMessage("Подключите Sprut.hub, обновите список устройств и создайте "
                             + "виртуальное устройство с записываемой характеристикой.")
@@ -326,7 +313,7 @@ public class AboutActivity extends AppCompatActivity {
                     + firstNonBlank(item.name(), item.model(), "Устройство " + item.id())
                     + (item.virtual() ? "  [virtual]" : "");
         }
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(metric.label + " — устройство")
                 .setItems(labels, (dialog, which) -> chooseService(metric,
                         accessories.get(which)))
@@ -347,7 +334,7 @@ public class AboutActivity extends AppCompatActivity {
             labels[i] = firstNonBlank(service.name(), service.type(), "Service " + service.id())
                     + "\nтип: " + emptyDash(service.type()) + "  •  sId=" + service.id();
         }
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(metric.label + " — сервис")
                 .setItems(labels, (dialog, which) -> chooseCharacteristic(metric, accessory,
                         services.get(which)))
@@ -371,7 +358,7 @@ public class AboutActivity extends AppCompatActivity {
                     + "  •  unit: " + emptyDash(item.unit())
                     + "\npath: " + item.path().stableId();
         }
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(metric.label + " — характеристика")
                 .setItems(labels, (dialog, which) -> configureConversion(metric, accessory,
                         service, values.get(which)))
@@ -427,7 +414,7 @@ public class AboutActivity extends AppCompatActivity {
                 : "Текущее raw: " + plain(metric.numericValue.doubleValue()));
         form.addView(preview, topMargin(8));
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle("Передача «" + metric.label + "»")
                 .setView(form)
                 .setPositiveButton("Сохранить", null)

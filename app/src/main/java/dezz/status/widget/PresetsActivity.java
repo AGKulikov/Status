@@ -17,7 +17,6 @@
 
 package dezz.status.widget;
 
-import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -28,17 +27,10 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 
 import org.json.JSONObject;
@@ -91,12 +83,9 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_presets);
         View root = findViewById(R.id.presetsRoot);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, root);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, root);
 
         prefs = new Preferences(this);
-
-        MaterialToolbar toolbar = findViewById(R.id.presetsToolbar);
-        toolbar.setNavigationOnClickListener(v -> finish());
 
         RecyclerView list = findViewById(R.id.presetsList);
         list.setLayoutManager(new LinearLayoutManager(this));
@@ -109,13 +98,6 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
         MaterialButton importButton = findViewById(R.id.presetsImportButton);
         importButton.setOnClickListener(v ->
                 importLauncher.launch(new String[]{EXPORT_MIME_TYPE, "*/*"}));
-
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.presetsRoot), (view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
-        });
 
         refreshList();
     }
@@ -165,7 +147,7 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
     }
 
     private void confirmApply(PresetsAdapter.Entry entry) {
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.preset_apply_title)
                 .setMessage(getString(R.string.preset_apply_message, entry.name))
                 .setNegativeButton(android.R.string.cancel, null)
@@ -226,7 +208,7 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
     }
 
     private void confirmDelete(UserPresets.UserPreset preset) {
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.preset_delete_title)
                 .setMessage(getString(R.string.preset_delete_message, preset.name))
                 .setNegativeButton(android.R.string.cancel, null)
@@ -334,7 +316,7 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
         }
         File existing = new File(new File(getFilesDir(), "user_presets"), slug + ".json");
         if (existing.exists()) {
-            new AlertDialog.Builder(this)
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                     .setTitle(R.string.preset_overwrite_title)
                     .setMessage(getString(R.string.preset_overwrite_message, displayName))
                     .setNegativeButton(android.R.string.cancel, null)
@@ -398,7 +380,7 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(pad, pad / 2, pad, 0);
         frame.addView(input, lp);
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(titleRes)
                 .setView(frame)
                 .setNegativeButton(android.R.string.cancel, null)

@@ -60,7 +60,8 @@ public final class YandexWindowLauncherContractTest {
         assertTrue(launcher.contains("isTaskRoot()"));
         assertTrue(launcher.contains("scheduleAutomaticNavigatorLaunch()"));
         assertTrue(launcher.contains("independent of optional panel startup"));
-        assertTrue(settings.contains("HOME → наш лаунчер → оконный Навигатор"));
+        assertTrue(settings.contains("Открывать Навигатор при возврате домой"));
+        assertTrue(settings.contains("preferences.launcherHomeOpensWindowedNavigator"));
         assertTrue(preferences.contains("launcherHomeOpensWindowedNavigator"));
     }
 
@@ -76,7 +77,8 @@ public final class YandexWindowLauncherContractTest {
         assertFalse(window.contains("SurfaceView"));
         assertFalse(window.contains("SurfaceControl"));
         assertFalse(window.contains("setCornerRadius"));
-        assertTrue(settings.contains("не владеет его Window/Surface"));
+        assertTrue(settings.contains("Скругление углов задаёт система автомобиля"));
+        assertFalse(settings.contains("launcherCornerRadius"));
     }
 
     private static String source() throws IOException {

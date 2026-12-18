@@ -3,7 +3,9 @@ package dezz.status.widget.settings;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.drawable.InsetDrawable;
 import android.view.View;
+import android.view.Window;
 import androidx.appcompat.app.AlertDialog;
 
 /** The same form navigation and typography inside nested editor windows. */
@@ -37,6 +39,22 @@ public final class SettingsDialogBuilder extends AlertDialog.Builder {
     }
     public static void accept(DialogInterface dialog){SettingsEditSession.Savepoint checkpoint=checkpoints.get(dialog);if(checkpoint!=null)checkpoint.accept();}
     public static void commitAndDismiss(DialogInterface dialog){accept(dialog);dialog.dismiss();}
+    /** Style plain callbacks (colour/number pickers) without adding a second savepoint. */
+    static void style(AlertDialog dialog) {
+        Window window = dialog.getWindow();
+        if (window == null) return;
+        Context context = dialog.getContext();
+        window.setBackgroundDrawable(new InsetDrawable(
+                SettingsStyle.rounded(context, SettingsStyle.surface(context), 20),
+                SettingsStyle.dp(context, 8)));
+        window.getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                SettingsAppearance.observe(context, view);
+            }
+            @Override public void onViewDetachedFromWindow(View view) {}
+        });
+    }
+
     @Override public AlertDialog create() {
         if (content != null) {
             if(content instanceof android.widget.LinearLayout
@@ -72,6 +90,7 @@ public final class SettingsDialogBuilder extends AlertDialog.Builder {
             super.setView(bounded);
         }
         AlertDialog dialog = SettingsWindowOwner.attach(getContext(),super.create());
+        style(dialog);
         SettingsEditSession session=SettingsEditSession.find(getContext());
         if(session!=null){
             SettingsEditSession.Savepoint checkpoint=session.checkpoint();checkpoints.put(dialog,checkpoint);
@@ -80,14 +99,9 @@ public final class SettingsDialogBuilder extends AlertDialog.Builder {
                 @Override public void onViewDetachedFromWindow(View view){checkpoint.finish();checkpoints.remove(dialog);}
             });
         }
-        dialog.getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View view) {
-                view.post(() -> {
-                    if (dialog.getWindow() != null) SettingsAppearance.apply(getContext(), dialog.getWindow().getDecorView());
-                    if(content!=null)SettingsSearchNavigator.focusDialog(getContext(),dialog);
-                });
-            }
-            @Override public void onViewDetachedFromWindow(View view) {}
+        // List-only forms (for example, button colours) also receive a nested search focus.
+        dialog.getWindow().getDecorView().post(() -> {
+            if (dialog.isShowing()) SettingsSearchNavigator.focusDialog(getContext(), dialog);
         });
         return dialog;
     }

@@ -39,7 +39,9 @@ ROUTES = {'': 'На экране и в его элементах', 'editMapSurfa
           'editElement': 'Элемент', 'editBackdrop': 'Подложка', 'editStockHudControls': 'Штатный HUD',
           'editAppearance': 'Оформление', 'editItem': 'Выбранный объект',
           'editStockElements': 'Штатные элементы', 'editBackground': 'Фон',
-          'editHudRoadEvents': 'Дорожные события'}
+          'editHudRoadEvents': 'Дорожные события',
+          'editInformationAppearance': 'Информационная кнопка', 'showInformationGroupSettings': 'Горизонтальный ряд',
+          'chooseInformationGroup': 'Объединение в ряд', 'editColors': 'Цвета кнопки'}
 # Execute the same pure-Java catalog the app uses. No second copy of its groups or sorting rules.
 DUMP = r"""
 import dezz.status.widget.settings.SettingsDestinationCatalog;
@@ -58,11 +60,7 @@ class DumpMenu {
             out("group",g.id,g.title,g.subtitle);
             for (Destination d: SettingsDestinationCatalog.forGroup(g)) entry("item",d);
         }
-        try {
-            java.lang.reflect.Field field=SettingsDestinationCatalog.class.getDeclaredField("CONTEXTUAL");
-            field.setAccessible(true);
-            for(Object d:(Iterable<?>)field.get(null)) entry("widget",(Destination)d);
-        } catch(NoSuchFieldException oldCatalog) { /* original versions have no contextual list */ }
+        for (Destination d: SettingsDestinationCatalog.contextual()) entry("widget", d);
     }
 }
 """
@@ -77,8 +75,8 @@ def catalog():
             files.append(str(file))
         dump = Path(tmp, 'DumpMenu.java')
         dump.write_text(DUMP)
-        subprocess.run(['javac', '-encoding', 'UTF-8', '-d', tmp, *files, str(dump)], check=True)
-        result = subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', tmp, 'DumpMenu'],
+        subprocess.run(['javac', '-J-XX:-UsePerfData', '-encoding', 'UTF-8', '-d', tmp, *files, str(dump)], check=True)
+        result = subprocess.run(['java', '-XX:-UsePerfData', '-Dfile.encoding=UTF-8', '-cp', tmp, 'DumpMenu'],
                                 stdout=subprocess.PIPE, encoding='utf-8', check=True)
     return [row.split('\t') for row in result.stdout.splitlines()]
 

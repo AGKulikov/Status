@@ -19,7 +19,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.button.MaterialButton;
@@ -88,7 +87,7 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         previewSession = new PhoneNotificationEditorPreviewSession(this, overlayId);
         View screen = buildScreen();
         setContentView(screen);
-        SettingsBackNavigation.applySafeTopInset(this, screen);
+        SettingsBackNavigation.install(this, screen, "Уведомление в стиле CarPlay", this::finish);
     }
 
     @Override protected void onResume() {
@@ -113,13 +112,6 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         page.setPadding(dp(20), dp(16), dp(20), dp(48));
         scroll.addView(page, new ViewGroup.LayoutParams(match(), wrap()));
 
-        LinearLayout header = row();
-        Button back = button("‹ Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(160), dp(52)));
-        header.addView(text("Уведомление в стиле CarPlay", 25, Color.WHITE),
-                new LinearLayout.LayoutParams(0, wrap(), 1f));
-        page.addView(header);
         page.addView(text("Тестовое уведомление одновременно показано в реальном оверлее. "
                 + "Ниже перемещайте любой элемент и тяните его углы для изменения размера.",
                 14, 0xFFC7C7CC), top(8));
@@ -226,7 +218,7 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
     private void rebuild() {
         View screen = buildScreen();
         setContentView(screen);
-        SettingsBackNavigation.applySafeTopInset(this, screen);
+        SettingsBackNavigation.install(this, screen, "Уведомление в стиле CarPlay", this::finish);
     }
 
     @NonNull

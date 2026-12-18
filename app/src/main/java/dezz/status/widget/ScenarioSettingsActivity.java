@@ -185,7 +185,7 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
     private void showContent() {
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     private View buildScreen() {
@@ -193,16 +193,6 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = new Button(this);
-        back.setText("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Локальные сценарии", 24), weighted());
-        page.addView(header, matchWrap());
 
         TextView explanation = label("Соберите правило из трёх шагов: выберите устройство, "
                 + "задайте понятное условие и выберите, что изменить. Источник и цель могут быть "
@@ -580,7 +570,7 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
             prefs.localScenariosJson.set(array.toString());
             notifyRuntimeAfterApply();
             if (showSuccess) {
-                Toast.makeText(this, "Сценарии сохранены", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Сценарии обновлены в черновике", Toast.LENGTH_SHORT).show();
             }
             return true;
         } catch (RuntimeException error) {

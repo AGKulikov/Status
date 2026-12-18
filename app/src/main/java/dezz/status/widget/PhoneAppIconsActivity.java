@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -37,12 +36,8 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         if (state != null) { pendingId = state.getString("pending_id", ""); pendingName = state.getString("pending_name", ""); }
         LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(20), dp(16), dp(20), dp(16));
-        LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹ Назад"); back.setOnClickListener(v -> finish()); header.addView(back);
-        TextView title = label("Иконки приложений телефона", 24);
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button add = button("Добавить приложение"); add.setOnClickListener(v -> addApplication()); header.addView(add);
-        page.addView(header);
+        Button add = button("Добавить приложение");
+        add.setOnClickListener(v -> addApplication());
         page.addView(label("Нажмите приложение, чтобы выбрать свой PNG/JPEG или вернуть автоматическую иконку. Здесь показаны приложения, от которых уже приходили уведомления, и добавленные вручную.", 18));
         search = new EditText(this); search.setSingleLine(true); search.setTextSize(20);
         search.setHint("Поиск по названию или ID приложения"); page.addView(search);
@@ -54,7 +49,8 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         list.setOnItemClickListener((parent, view, position, id) -> choose(visible.get(position)));
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, page);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, page,
+                "Иконки приложений телефона", this::finish, add);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
@@ -90,7 +86,7 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
     private void choose(PhoneAppIconStore.App app) {
         String[] actions = app.customIcon ? new String[]{"Выбрать PNG/JPEG", "Из памяти ГУ или USB", "Вернуть автоматическую иконку"}
                 : new String[]{"Выбрать PNG/JPEG", "Из памяти ГУ или USB"};
-        new AlertDialog.Builder(this).setTitle(app.name).setItems(actions, (dialog, which) -> {
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle(app.name).setItems(actions, (dialog, which) -> {
             if (which == 0) pick(app.identifier, app.name);
             else if(which == 1){pendingId=app.identifier;pendingName=app.name;pickLocal();}
             else worker.execute(() -> {
@@ -106,7 +102,7 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         EditText id = new EditText(this); id.setHint("ID приложения iPhone, например org.telegram.telegram"); id.setSingleLine(true);
         form.addView(name); form.addView(id);
         form.addView(label("Для приложения из списка ID уже известен. При ручном добавлении он должен точно совпадать с ID в уведомлении.", 18));
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Добавить иконку приложения")
+        AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Добавить иконку приложения")
                 .setView(form).setPositiveButton("Выбрать изображение", null).setNegativeButton("Отмена", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String key = id.getText().toString().trim().toLowerCase(Locale.ROOT);

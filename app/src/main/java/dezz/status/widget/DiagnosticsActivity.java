@@ -18,7 +18,6 @@ import android.provider.Settings;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -33,8 +32,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.widget.NestedScrollView;
 
@@ -113,7 +110,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         CarIntegrations.get(this);
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     @Override
@@ -166,15 +163,6 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         LinearLayout page = column();
         page.setPadding(dp(20), dp(18), dp(20), dp(48));
         scroll.addView(page, matchWrap());
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(view -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Отладка и регистратор действий", 24), weighted());
-        page.addView(header, matchWrap());
 
         page.addView(label("Подробный журнал выключен по умолчанию. При включении он циклически "
                 + "сохраняет действия приложения, предупреждения, ошибки, зависания главного "
@@ -253,7 +241,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
             if(systemDumpSession!=null) {
                 systemDumpState.setText("Сбор уже идёт. Для отмены нажмите «Отменить сбор».");return;
             }
-            new AlertDialog.Builder(this).setTitle("Доскачать QNX?")
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Доскачать QNX?")
                     .setMessage("Пропуски и новые файлы QNX. Уже полученные файлы из полного и частичного дампов 17 октября исключены при совпадении размера. Логи обновляются. "
                             + "Дополнительно — сведения о каналах связи между блоками. Android целиком не копируется. "
                             + "Сбор может быть долгим и потребовать много свободного места. Выполняйте на стоянке. "
@@ -269,7 +257,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                 systemDumpState.setText("Сбор уже идёт. Для отмены нажмите «Отменить сбор».");
                 return;
             }
-            new AlertDialog.Builder(this).setTitle("Состояние приборки")
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Состояние приборки")
                     .setMessage("На стоянке оставьте приборку в выбранном состоянии до конца сбора. "
                             + "Сделайте фото приборки во время сбора и передайте его вместе с ZIP. "
                             + "Архив содержит снимки экранов и сведения о приложениях. Передавайте лично. "
@@ -286,7 +274,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                 systemDumpState.setText(dezz.status.widget.diagnostics.DimUartCapture.status());
                 return;
             }
-            new AlertDialog.Builder(this).setTitle("Записать обмен DIM")
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Записать обмен DIM")
                     .setMessage("На стоянке запустите запись, затем воспроизведите появление крыльев. "
                             + "Снимите видео приборки с часами для сопоставления. Читается существующий системный журнал; "
                             + "режимы автомобиля не меняются. Предел — 20 минут или 64 МиБ, до трёх записей. "
@@ -306,7 +294,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         dimExport.setOnClickListener(view -> dimRecordingFiles(false));
         page.addView(dimExport, topMargin(8));
         Button dimDelete = button("Удалить сохранённые записи DIM");
-        dimDelete.setOnClickListener(view -> new AlertDialog.Builder(this)
+        dimDelete.setOnClickListener(view -> new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle("Удалить записи DIM?")
                 .setMessage("Сначала сохраните выгруженный ZIP. Все три исходные записи будут удалены.")
                 .setNegativeButton("Отмена", null)
@@ -641,7 +629,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                                 ? "Сохранённые записи DIM не найдены. Подключение могло завершиться до начала записи."
                                 : "Записи DIM: " + error.getClass().getSimpleName() + ": " + error.getMessage();
                         systemDumpState.setText(message);
-                        new AlertDialog.Builder(this).setTitle("Не удалось выгрузить DIM")
+                        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Не удалось выгрузить DIM")
                                 .setMessage(message).setPositiveButton("Закрыть", null).show();
                     }
                 });
@@ -655,7 +643,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
 
     private void showDimExport(File file) {
         systemDumpState.setText("ZIP DIM готов: " + file.getName() + " · " + file.length() + " байт");
-        new AlertDialog.Builder(this).setTitle("Записи DIM готовы")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Записи DIM готовы")
                 .setMessage(systemDumpState.getText())
                 .setNegativeButton("Закрыть", null)
                 .setNeutralButton("В Загрузки/Natro", (dialog, which) -> saveDimExport(file))
@@ -665,7 +653,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                         DiagnosticJournal.infoAsync("dim-export", "share_launched");
                     } catch (RuntimeException error) {
                         DiagnosticJournal.infoAsync("dim-export", "share_failed " + error.toString());
-                        new AlertDialog.Builder(this).setTitle("Не удалось открыть отправку")
+                        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Не удалось открыть отправку")
                                 .setMessage("ZIP сохранён. Можно выгрузить его в Загрузки/Natro.\n" + error)
                                 .setPositiveButton("Сохранить ZIP", (d, w) -> saveDimExport(file))
                                 .setNegativeButton("Закрыть", null).show();
@@ -680,7 +668,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
             Toast.makeText(this, "Разрешите доступ и повторите выгрузку. Исходные записи сохранены.", Toast.LENGTH_LONG).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Сохранить записи DIM?")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Сохранить записи DIM?")
                 .setMessage("ZIP будет доступен другим приложениям в Download/Natro. Передавайте его лично.")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Сохранить", (dialog, which) -> {
@@ -699,7 +687,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                         final String message = result;
                         runOnUiThread(() -> { if (!isDestroyed()) {
                             systemDumpState.setText(message);
-                            new AlertDialog.Builder(this).setTitle("Выгрузка DIM").setMessage(message)
+                            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Выгрузка DIM").setMessage(message)
                                     .setPositiveButton("Закрыть", null).show();
                         }});
                     }); } catch (java.util.concurrent.RejectedExecutionException busy) {
@@ -730,7 +718,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
     private void confirmSystemDump() {
         final String[] states={"unspecified","normal","navigation"};
         final int[] selected={0};
-        new AlertDialog.Builder(this).setTitle("Снять системный дамп?")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Снять системный дамп?")
                 .setMessage("Только чтение 9 файлов Android DIM/UART и "
                         + dezz.status.widget.diagnostics.QnxFileReader.TARGETS.length + " файлов QNX, плюс привязка ttyHS2. "
                         + "Добавлен обход всего доступного дерева QNX от корня: список файлов и папок, включая скрытые. "
@@ -746,7 +734,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                         + "во временной памяти приложения. При закрытии экрана сбор отменяется.")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Продолжить", (dialog, which) ->
-                        new AlertDialog.Builder(this).setTitle("Какой режим приборки сейчас?")
+                        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Какой режим приборки сейчас?")
                                 .setSingleChoiceItems(new String[]{"Не отмечать", "Обычный режим", "Навигационный режим"},0,
                                         (choice,index)->selected[0]=index)
                                 .setNegativeButton("Отмена",null)
@@ -823,7 +811,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
             return;
         }
         final File source = systemDumpFile;
-        new AlertDialog.Builder(this).setTitle("Сохранить дамп для iPhone?")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Сохранить дамп для iPhone?")
                 .setMessage("Копия ZIP будет в общей папке Download/Natro. Она доступна другим приложениям "
                         + "и сопряжённому телефону при включённом обмене. Файл не удаляется автоматически. "
                         + "Дамп может содержать закрытые системные файлы — не публикуйте его.")
@@ -858,7 +846,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         }
         String[] labels = {"VA / кнопки", "Белая полоса / приборка", "Телефон", "Медиа", "Карта / HUD", "HOME пассажира", "Другая проблема"};
         String[] reasons = {"user_va", "user_white_bar", "user_phone", "user_media", "user_map", "user_passenger_home", "user_other"};
-        new AlertDialog.Builder(this).setTitle("Какая проблема сейчас?").setItems(labels, (dialog, which) -> {
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Какая проблема сейчас?").setItems(labels, (dialog, which) -> {
             String result = dezz.status.widget.diagnostics.CausalDiagnostics.capture(reasons[which], true);
             boolean accepted = result.contains("/incident-");
             Toast.makeText(this, accepted ? "Метка принята. Через несколько секунд сохраните отчёт ZIP."
@@ -876,7 +864,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
     }
 
     private void confirmClearJournal() {
-        new AlertDialog.Builder(this)
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle("Очистить журнал?")
                 .setMessage("Файлы отдельных сессий регистратора останутся.")
                 .setNegativeButton("Отмена", null)

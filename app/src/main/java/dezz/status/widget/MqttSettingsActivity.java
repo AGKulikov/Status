@@ -42,7 +42,7 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
         prefs = new Preferences(this);
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     private View buildScreen() {
@@ -50,16 +50,6 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = new Button(this);
-        back.setText("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Подключение MQTT", 24), weighted());
-        page.addView(header, matchWrap());
 
         status = label("");
         page.addView(status, topMargin(8));
@@ -98,7 +88,10 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
         page.addView(hint, topMargin(14));
 
         Button save = new Button(this);
-        save.setText("Применить и подключиться");
+        save.setText("Сохранить и подключиться");
+        dezz.status.widget.settings.SettingsEditSession session =
+                dezz.status.widget.settings.SettingsEditSession.find(this);
+        if (session != null && session.isNested()) save.setVisibility(View.GONE);
         save.setOnClickListener(v -> save());
         page.addView(save, topMargin(18));
         return scroll;
@@ -107,7 +100,7 @@ public final class MqttSettingsActivity extends dezz.status.widget.settings.Sett
     private void save() {
         dezz.status.widget.settings.SettingsEditSession session=dezz.status.widget.settings.SettingsEditSession.find(this);
         if(session!=null&&session.apply(this)){
-            Toast.makeText(this,session.isNested()?"Подключение выполнится после применения в основном редакторе":"Настройки MQTT сохранены",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,session.isNested()?"Подключение выполнится после сохранения в основном редакторе":"Настройки MQTT сохранены",Toast.LENGTH_SHORT).show();
             password.setText("");refreshStatus();
         }
     }

@@ -80,4 +80,26 @@ public class NavigatorWindowEditorInteractionTest {
             }
         }
     }
+    @Test public void mainMapEditsKeepIndependentHandleLocksAndHud() throws Exception {
+        for (boolean move : new boolean[] {true, false}) {
+            NavigationIntegrationConfig before = new NavigationIntegrationConfig();
+            before.mainFloatingWindow.movementLocked = move;
+            before.mainFloatingWindow.resizeLocked = !move;
+            before.mainMap.enabled = false;
+            before.hudMap.enabled = false;
+            disk().edit().putString(KEY, before.toJson().toString()).commit();
+            try (ActivityController<NavigatorWindowSettingsActivity> c = Robolectric.buildActivity(NavigatorWindowSettingsActivity.class)) {
+                NavigatorWindowSettingsActivity page = c.setup().get();
+                CompoundButton map = ReflectionHelpers.getField(page, "mapEnabled");
+                map.setChecked(true);
+                SettingsScreensInteractionTest.find(page.getWindow().getDecorView(), "Сохранить").performClick();
+                c.pause().stop();
+                NavigationIntegrationConfig current = NavigationIntegrationConfig.fromJson(disk().getString(KEY, ""));
+                assertTrue(current.mainMap.enabled);
+                assertFalse(current.hudMap.enabled);
+                assertEquals(move,current.mainFloatingWindow.movementLocked);
+                assertEquals(!move,current.mainFloatingWindow.resizeLocked);
+            }
+        }
+    }
 }

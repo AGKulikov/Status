@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import dezz.status.widget.backup.BackupPreferences;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.files.*;
 import dezz.status.widget.transfer.LanFileStore;
 import java.io.*;
@@ -30,7 +31,7 @@ import java.util.concurrent.*;
 /** Native two-pane manager; its workers never share the boot/media/Bluetooth executors. */
 public final class FileManagerActivity extends AppCompatActivity {
     private static final int STORAGE=8340,TREE=8341,LOGIN=8342;
-    private static final int BG=0xff101722,CARD=0xff192332,ACCENT=0xff73c7ff,TEXT=0xffedf4ff,MUTED=0xffa3b4c9;
+    private int pageColor, cardSurface, accent, ink, muted, menuTextSp;
     private final ExecutorService reads=Executors.newFixedThreadPool(2);
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Pane[] panes=new Pane[2];
@@ -85,10 +86,23 @@ public final class FileManagerActivity extends AppCompatActivity {
     }
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private GradientDrawable background(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));return d;}
-    private TextView text(String label,float size,int color){TextView view=new TextView(this);view.setText(label);view.setTextSize(size);view.setTextColor(color);return view;}
-    private Button button(String label,Runnable action){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(TEXT);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff26374b));b.setTextSize(16);b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());return b;}
+    private TextView text(String label,float size,int color){TextView view=new TextView(this);view.setText(label);view.setTextSize(size <= 12 ? size : Math.max(size, size > 16 ? menuTextSp : menuTextSp - 3));view.setTextColor(color);return view;}
+    private Button button(String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        SettingsStyle.button(button, false);
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
     @Override protected void onCreate(Bundle state) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(state);setTitle("Файлы Natro");
+        pageColor = SettingsStyle.background(this);
+        cardSurface = SettingsStyle.surface(this);
+        accent = SettingsStyle.accent(this);
+        ink = SettingsStyle.ink(this);
+        muted = SettingsStyle.muted(this);
+        menuTextSp = SettingsStyle.textSp(this);
         settings=BackupPreferences.open(this,"natro_file_manager_v1",0);
         showHidden=settings.getBoolean("showHidden",false);sort=settings.getInt("sort",0);
         compact=getResources().getConfiguration().screenWidthDp<900;
@@ -102,13 +116,11 @@ public final class FileManagerActivity extends AppCompatActivity {
             }
             if(state!=null)active=state.getInt("active",0)==1?1:0;
         }catch(Exception impossible){finish();return;}
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(BG);root.setPadding(dp(18),dp(8),dp(18),dp(10));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(pageColor);root.setPadding(dp(18),dp(8),dp(18),dp(10));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(button("Назад",this::finish));
-        TextView title=text("Файлы",28,TEXT);title.setTypeface(null,Typeface.BOLD);title.setPadding(dp(16),0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,dp(52),1));
         header.addView(button("Недавние", this::showRecent));
         header.addView(button("Войти в Яндекс",()->startActivityForResult(new Intent(this,YandexDiskConnectActivity.class),LOGIN)));
-        header.addView(button("Ещё",this::more));root.addView(header);
+        header.addView(button("Ещё",this::more));
         HorizontalScrollView actions=new HorizontalScrollView(this);actions.setHorizontalScrollBarEnabled(false);LinearLayout tools=new LinearLayout(this);
         tools.addView(button(PhoneFiles.LABEL, this::showInbox));
         tools.addView(button("Новая папка",this::newFolder));tools.addView(button("Копировать",()->copySelection(false)));
@@ -122,8 +134,13 @@ public final class FileManagerActivity extends AppCompatActivity {
         LinearLayout columns=new LinearLayout(this);
         for(Pane pane:panes) {buildPane(pane);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(4),dp(8),dp(4),dp(6));columns.addView(pane.box,lp);}
         root.addView(columns,new LinearLayout.LayoutParams(-1,0,1));
-        operation=text("Готово к работе",15,MUTED);operation.setMinHeight(dp(36));operation.setGravity(Gravity.CENTER_VERTICAL);operation.setOnClickListener(v->{if(FileTaskService.busy)new AlertDialog.Builder(this).setTitle("Отменить текущую операцию?").setMessage("Уже завершённые файлы останутся в назначении.").setNegativeButton("Продолжить",null).setPositiveButton("Отменить",(d,w)->FileTaskService.cancel()).show();});root.addView(operation);
-        setContentView(root);SettingsBackNavigation.applySafeTopInset(this,root);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        operation=text("Готово к работе",15,muted);operation.setMinHeight(dp(36));operation.setGravity(Gravity.CENTER_VERTICAL);operation.setOnClickListener(v->{if(FileTaskService.busy)new AlertDialog.Builder(this).setTitle("Отменить текущую операцию?").setMessage("Уже завершённые файлы останутся в назначении.").setNegativeButton("Продолжить",null).setPositiveButton("Отменить",(d,w)->FileTaskService.cancel()).show();});root.addView(operation);
+        setContentView(root);
+        HorizontalScrollView fileActions = new HorizontalScrollView(this);
+        fileActions.addView(header);
+        SettingsBackNavigation.install(this, root, "Файловый менеджер", this::finish, fileActions);
+        getWindow().setStatusBarColor(pageColor);
+        getWindow().setNavigationBarColor(pageColor);
         activate(active);
         if (state == null && getIntent().getBooleanExtra(OPEN_INBOX, false)) showInbox();
         if (state != null && state.getBoolean("showRecent")) showRecent();
@@ -154,13 +171,15 @@ public final class FileManagerActivity extends AppCompatActivity {
         recent.show();
     }
     private void buildPane(Pane pane) {
-        pane.box=new LinearLayout(this);pane.box.setOrientation(LinearLayout.VERTICAL);pane.box.setPadding(dp(12),dp(10),dp(12),dp(8));pane.box.setBackground(background(CARD));
+        pane.box=new LinearLayout(this);pane.box.setOrientation(LinearLayout.VERTICAL);pane.box.setPadding(dp(12),dp(10),dp(12),dp(8));pane.box.setBackground(background(cardSurface));
         LinearLayout top=new LinearLayout(this);pane.place=button(pane.location.label+" ▾",()->{activate(pane.index);places(pane);});top.addView(pane.place,new LinearLayout.LayoutParams(0,-2,1));
         top.addView(button("↑",()->{activate(pane.index);navigate(pane,FilePaths.parent(pane.location.path));}));top.addView(button("Обновить",()->load(pane)));pane.box.addView(top);
-        pane.path=text(pane.location.path,16,ACCENT);pane.path.setPadding(dp(5),dp(5),dp(5),dp(8));pane.path.setSingleLine();pane.path.setEllipsize(TextUtils.TruncateAt.MIDDLE);pane.path.setOnClickListener(v->input("Перейти в папку",pane.location.path,value->navigate(pane,FilePaths.normalize(value))));pane.box.addView(pane.path);
-        LinearLayout find=new LinearLayout(this);pane.filter=new EditText(this);pane.filter.setTextColor(TEXT);pane.filter.setHintTextColor(MUTED);pane.filter.setSingleLine();pane.filter.setTextSize(16);pane.filter.setHint("Фильтр по имени");find.addView(pane.filter,new LinearLayout.LayoutParams(0,dp(48),1));find.addView(button("Поиск",()->search(pane)));pane.box.addView(find);
+        pane.path=text(pane.location.path,16,accent);pane.path.setPadding(dp(5),dp(5),dp(5),dp(8));pane.path.setSingleLine();pane.path.setEllipsize(TextUtils.TruncateAt.MIDDLE);pane.path.setOnClickListener(v->input("Перейти в папку",pane.location.path,value->navigate(pane,FilePaths.normalize(value))));pane.box.addView(pane.path);
+        LinearLayout find=new LinearLayout(this);pane.filter=new EditText(this);pane.filter.setTextColor(ink);pane.filter.setHintTextColor(muted);pane.filter.setSingleLine();pane.filter.setTextSize(menuTextSp);pane.filter.setHint("Фильтр по имени");
+        dezz.status.widget.settings.SettingsAppearance.apply(this, pane.filter);
+        find.addView(pane.filter,new LinearLayout.LayoutParams(0,-2,1));find.addView(button("Поиск",()->search(pane)));pane.box.addView(find);
         pane.filter.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){activate(pane.index);render(pane);}public void afterTextChanged(Editable e){}});
-        pane.summary=text("Загрузка…",14,MUTED);pane.summary.setPadding(dp(5),dp(6),0,dp(6));pane.box.addView(pane.summary);
+        pane.summary=text("Загрузка…",14,muted);pane.summary.setPadding(dp(5),dp(6),0,dp(6));pane.box.addView(pane.summary);
         pane.list=new ListView(this);pane.list.setDivider(null);pane.list.setChoiceMode(ListView.CHOICE_MODE_NONE);pane.box.addView(pane.list,new LinearLayout.LayoutParams(-1,0,1));
         pane.list.setOnItemClickListener((parent,view,position,id)->{
             activate(pane.index);FileEntry item=pane.visible.get(position);
@@ -170,7 +189,7 @@ public final class FileManagerActivity extends AppCompatActivity {
         pane.list.setOnItemLongClickListener((parent,view,position,id)->{LongPressFeedback.play(view);activate(pane.index);toggle(pane,pane.visible.get(position));return true;});
     }
     private Pane current(){return panes[active];}
-    private void activate(int index){active=index;for(Pane pane:panes)if(pane!=null&&pane.box!=null){pane.box.setVisibility(compact&&pane.index!=active?View.GONE:View.VISIBLE);GradientDrawable bg=background(CARD);bg.setStroke(dp(pane.index==active?2:1),pane.index==active?ACCENT:0xff2c3a4c);pane.box.setBackground(bg);}}
+    private void activate(int index){active=index;for(Pane pane:panes)if(pane!=null&&pane.box!=null){pane.box.setVisibility(compact&&pane.index!=active?View.GONE:View.VISIBLE);GradientDrawable bg=background(cardSurface);bg.setStroke(dp(pane.index==active?2:1),pane.index==active?accent:SettingsStyle.border(this));pane.box.setBackground(bg);}}
     private void toggle(Pane pane,FileEntry item){if(!pane.selected.remove(item.path))pane.selected.add(item.path);render(pane);}
     private void navigate(Pane pane,String path){try{pane.location=pane.location.at(path);pane.selected.clear();pane.filter.setText("");saveLocation(pane);load(pane);}catch(Exception e){error(e);}}
     private void setLocation(Pane pane,FileLocation location){pane.location=location;pane.selected.clear();pane.filter.setText("");saveLocation(pane);load(pane);}
@@ -197,15 +216,15 @@ public final class FileManagerActivity extends AppCompatActivity {
             public int getCount(){return pane.visible.size();}public Object getItem(int position){return pane.visible.get(position);}public long getItemId(int position){return position;}
             public View getView(int position,View convert,ViewGroup parent){
                 FileEntry e=pane.visible.get(position);LinearLayout row=new LinearLayout(FileManagerActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(7),dp(7),dp(7));row.setMinimumHeight(dp(70));
-                if(pane.selected.contains(e.path))row.setBackground(background(0xff29445c));
-                TextView kind=text(e.directory?"ПАПКА":extension(e.name).toUpperCase(Locale.ROOT),e.directory?10:12,e.directory?ACCENT:MUTED);kind.setGravity(Gravity.CENTER);kind.setBackground(background(0xff26374b));row.addView(kind,new LinearLayout.LayoutParams(dp(55),dp(44)));
+                if(pane.selected.contains(e.path))row.setBackground(background(SettingsStyle.selected(FileManagerActivity.this)));
+                TextView kind=text(e.directory?"ПАПКА":extension(e.name).toUpperCase(Locale.ROOT),e.directory?10:12,e.directory?accent:muted);kind.setGravity(Gravity.CENTER);kind.setBackground(background(SettingsStyle.input(FileManagerActivity.this)));row.addView(kind,new LinearLayout.LayoutParams(dp(55),dp(44)));
                 LinearLayout labels=new LinearLayout(FileManagerActivity.this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(12),0,dp(8),0);
-                TextView name=text(e.name,19,TEXT);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.MIDDLE);labels.addView(name);
+                TextView name=text(e.name,19,ink);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.MIDDLE);labels.addView(name);
                 String detail=e.directory?"Папка":e.size<0?"Размер неизвестен":Formatter.formatFileSize(FileManagerActivity.this,e.size);
                 if(e.modified>0)detail+="  ·  "+DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(e.modified));
                 if(pane.searchResults && !"incoming".equals(pane.location.kind))detail=FilePaths.parent(e.path)+"  ·  "+detail;
-                TextView sub=text(detail,13,MUTED);sub.setSingleLine();sub.setEllipsize(TextUtils.TruncateAt.MIDDLE);labels.addView(sub);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-                CheckBox select=new CheckBox(FileManagerActivity.this);select.setFocusable(false);select.setFocusableInTouchMode(false);select.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));select.setChecked(pane.selected.contains(e.path));select.setContentDescription("Выбрать "+e.name);select.setOnClickListener(v->{activate(pane.index);toggle(pane,e);});row.addView(select,new LinearLayout.LayoutParams(dp(48),dp(48)));return row;
+                TextView sub=text(detail,13,muted);sub.setSingleLine();sub.setEllipsize(TextUtils.TruncateAt.MIDDLE);labels.addView(sub);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+                CheckBox select=new CheckBox(FileManagerActivity.this);select.setFocusable(false);select.setFocusableInTouchMode(false);select.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));select.setChecked(pane.selected.contains(e.path));select.setContentDescription("Выбрать "+e.name);select.setOnClickListener(v->{activate(pane.index);toggle(pane,e);});row.addView(select,new LinearLayout.LayoutParams(dp(48),dp(48)));return row;
             }
         });
     }

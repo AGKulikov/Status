@@ -5,6 +5,10 @@
 
 package dezz.status.widget;
 
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
+
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
@@ -61,7 +65,8 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
     private ClimatePanelConfigStore store;
     private ClimatePanelConfig config;
     private ClimatePanelView preview;
-    @Override public View settingsPreview(){return preview;}
+    private FrameLayout previewHost;
+    @Override public View settingsPreview(){return previewHost;}
     private LinearLayout elementHost;
     private LinearLayout compactModeSettings;
     private LinearLayout reservedModeSettings;
@@ -104,7 +109,7 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
         setTitle(launcherOnly ? "Климат на лаунчере" : "Плавающая панель климата");
         View content = buildContent();
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
     }
 
     @Override
@@ -157,28 +162,18 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
 
     @NonNull
     private View buildContent() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(14));
-
         ScrollView settingsScroll = new ScrollView(this);
         settingsScroll.setFillViewport(true);
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
-        settings.setPadding(dp(10), 0, dp(22), dp(28));
+        settings.setPadding(dp(18), dp(8), dp(18), dp(28));
         settingsScroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
 
-        addTitle(settings, launcherOnly
-                ? "Климатические виджеты HOME" : "Плавающая панель климата");
-        addHint(settings, launcherOnly
-                ? "Этот документ относится только к виджетам на лаунчере. Плавающая панель "
-                + "хранит отдельное оформление в разделе «Панели»."
-                : "Эта панель работает независимо от HOME. Изменения видны в предпросмотре; "
-                + "справа показан живой вид с текущими значениями автомобиля.");
-
+        SettingsEditorLayout.section(addHint(settings, launcherOnly
+                ? "Эти настройки меняют только виджеты климата на главном экране."
+                : "Выберите плавающую кнопку или постоянную полосу для управления климатом поверх приложений."),
+                SettingsSection.MAIN);
         if (!launcherOnly) {
-        addTitle(settings, "Постоянная панель в приложениях");
-        addHint(settings, "Работает независимо от основного виджета и HOME. Выберите маленькую плавающую кнопку или постоянно занятую полосу экрана.");
         permanentPanelSwitch = addSwitch(settings, "Включить постоянную климатическую панель",
                 preferences.climatePanelEnabled.get(), value -> {
                     preferences.climatePanelEnabled.set(value);
@@ -247,7 +242,8 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
             updateCompactPositionInfo();
             applyClimatePanel();
         });
-        settings.addView(compactModeSettings, new LinearLayout.LayoutParams(match(), wrap()));
+        settings.addView(SettingsEditorLayout.section(compactModeSettings, SettingsSection.POSITION),
+                new LinearLayout.LayoutParams(match(), wrap()));
 
         reservedModeSettings = new LinearLayout(this);
         reservedModeSettings.setOrientation(LinearLayout.VERTICAL);
@@ -267,13 +263,12 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                 ClimatePanelService.stopAndRestore(this);
             }
         });
-        addHint(settings, "Перед удалением приложения сначала используйте эту кнопку: сохранённые системные отступы будут восстановлены точно.");
+        addHint(settings, "Перед удалением Natro отключите панель, чтобы вернуть системные отступы.");
         updateCompactPositionInfo();
         updateModeSettings(preferences.climatePanelMode.get());
         }
 
         if (launcherOnly) {
-        addTitle(settings, "Блок внутри HOME");
         MaterialSwitch visible = addSwitch(settings, "Показывать блок на HOME",
                 preferences.launcherClimateVisible.get(),
                 value -> preferences.launcherClimateVisible.set(value));
@@ -285,7 +280,7 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
         addHint(settings, "В редакторе HOME блок перемещается целиком. Маркер в правом нижнем углу меняет его ширину и высоту в пикселях.");
         }
 
-        addTitle(settings, "Оформление");
+        SettingsEditorLayout.section(addTitle(settings, "Фон и плитки"), SettingsSection.APPEARANCE);
         addColor(settings, "Фон", () -> config.backgroundColor,
                 value -> config.backgroundColor = value);
         addSlider(settings, "Непрозрачность фона", config.backgroundAlpha, 0, 255,
@@ -317,8 +312,9 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                 value -> { config.useVehicleStateColors = value; persistAndPreview(); });
         addHint(settings, "При включённом цвете уровня подогревы и вентиляция меняют оттенок вместе с реальным уровнем.");
 
-        addTitle(settings, "Что показывать");
-        addHint(settings, "Зажмите ручку ≡ или саму плитку в предпросмотре и перетащите. Ширина, высота и размер содержимого настраиваются независимо. Неподдерживаемые функции скрываются автоматически.");
+        SettingsEditorLayout.section(addHint(settings,
+                "Чтобы переместить плитку, удерживайте её в предпросмотре или перетащите за ручку ≡."),
+                SettingsSection.CONTENT);
         elementHost = new LinearLayout(this);
         elementHost.setOrientation(LinearLayout.VERTICAL);
         settings.addView(elementHost, new LinearLayout.LayoutParams(match(), wrap()));
@@ -342,18 +338,8 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                         .setNegativeButton(android.R.string.cancel, null)
                         .show());
 
-        LinearLayout previewColumn = new LinearLayout(this);
-        previewColumn.setOrientation(LinearLayout.VERTICAL);
-        previewColumn.setPadding(dp(10), 0, 0, 0);
-        TextView previewTitle = new TextView(this);
-        previewTitle.setText("ЖИВОЙ ПРЕДПРОСМОТР");
-        previewTitle.setTextSize(14);
-        previewTitle.setTextColor(Color.rgb(105, 165, 255));
-        previewTitle.setTypeface(android.graphics.Typeface.DEFAULT,
-                android.graphics.Typeface.BOLD);
-        previewColumn.addView(previewTitle, new LinearLayout.LayoutParams(match(), dp(38)));
-
-        FrameLayout previewHost = new FrameLayout(this);
+        previewHost = new FrameLayout(this);
+        previewHost.setContentDescription("Предпросмотр климата");
         GradientDrawable hostBackground = new GradientDrawable();
         hostBackground.setColor(Color.rgb(8, 12, 18));
         hostBackground.setCornerRadius(dp(22));
@@ -365,17 +351,8 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
         // drag listener instead of rebuilding the complete preview three times during onCreate.
         preview.setEditorPreviewMode(true);
         previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
-        previewColumn.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
-        TextView saved = new TextView(this);
-        saved.setText("Предпросмотр · сохранение по «Применить»");
-        saved.setTextSize(13);
-        saved.setGravity(Gravity.CENTER);
-        saved.setAlpha(.72f);
-        previewColumn.addView(saved, new LinearLayout.LayoutParams(match(), dp(42)));
-
-        root.addView(settingsScroll, new LinearLayout.LayoutParams(0, match(), .48f));
-        root.addView(previewColumn, new LinearLayout.LayoutParams(0, match(), .52f));
-        return root;
+        settings.addView(previewHost);
+        return settingsScroll;
     }
 
     private void persistAndPreview() {
@@ -787,7 +764,7 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
                         }
                     });
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(62));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(6);
         parent.addView(button, lp);
     }
@@ -798,30 +775,32 @@ public final class ClimatePanelSettingsActivity extends SettingsLauncherProfileA
         button.setText(label);
         button.setAllCaps(false);
         button.setOnClickListener(listener);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(52));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(7);
         parent.addView(button, lp);
     }
 
-    private void addTitle(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView addTitle(@NonNull LinearLayout parent, @NonNull String value) {
         TextView title = new TextView(this);
         title.setText(value);
         title.setTextSize(22);
-        title.setTextColor(Color.rgb(105, 165, 255));
+        title.setTextColor(SettingsStyle.accent(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(18);
         lp.bottomMargin = dp(5);
         parent.addView(title, lp);
+        return title;
     }
 
-    private void addHint(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView addHint(@NonNull LinearLayout parent, @NonNull String value) {
         TextView hint = new TextView(this);
         hint.setText(value);
         hint.setTextSize(14);
-        hint.setAlpha(.75f);
+        hint.setTextColor(SettingsStyle.muted(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.bottomMargin = dp(7);
         parent.addView(hint, lp);
+        return hint;
     }
 
     private static int match() { return ViewGroup.LayoutParams.MATCH_PARENT; }

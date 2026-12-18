@@ -19,7 +19,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.button.MaterialButton;
@@ -119,7 +118,10 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
     private void showContent() {
         View screen = selectedOverlayId == null ? buildCatalogScreen() : buildEditorScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen,
+                selectedOverlayId == null ? "Всплывающие панели"
+                        : selectedOverlay == null ? "Оверлей не найден" : selectedOverlay.name,
+                this::finish);
     }
 
     private void reload() {
@@ -140,7 +142,6 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
     private View buildCatalogScreen() {
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = page(scroll);
-        page.addView(header("Всплывающие оверлеи", this::finish), matchWrap());
         page.addView(label("Каждый оверлей — отдельное плавающее окно со своей сеткой, "
                 + "размером, положением и плитками. Сценарий показывает или скрывает окно "
                 + "целиком."), topMargin(8));
@@ -159,12 +160,10 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = page(scroll);
         if (selectedOverlay == null) {
-            page.addView(header("Оверлей не найден", this::finish), matchWrap());
             page.addView(label("Возможно, он был удалён в другом окне."), topMargin(12));
             return scroll;
         }
         PopupOverlayConfig overlay = selectedOverlay;
-        page.addView(header(overlay.name, this::finish), matchWrap());
         page.addView(label("ID: " + overlay.id
                 + " · позиция сохраняется после перетаскивания окна"), topMargin(5));
         if (phoneNotificationPreviewId != null) {
@@ -704,17 +703,6 @@ public final class PopupSettingsActivity extends dezz.status.widget.settings.Set
         page.setPadding(dp(20), dp(20), dp(20), dp(44));
         scroll.addView(page, matchWrap());
         return page;
-    }
-
-    private LinearLayout header(String title, Runnable backAction) {
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> backAction.run());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading(title, 24), weighted());
-        return header;
     }
 
     private LinearLayout card() {

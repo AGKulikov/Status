@@ -55,12 +55,13 @@ public class AboutActivity extends AppCompatActivity {
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
         binding = DriveSelectorActivityAboutBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        binding.backButton.setOnClickListener(v -> finish());
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, binding.getRoot());
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
+                getString(R.string.drive_selector_about_title), this::finish);
 
         binding.aboutFallback.setMovementMethod(LinkMovementMethod.getInstance());
         binding.aboutFallback.setText(Html.fromHtml(

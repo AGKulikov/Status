@@ -115,9 +115,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         content.setPadding(dp(24), dp(18), dp(24), dp(34));
         scroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
 
-        TextView title = text("Избранные приложения", 26, true);
-        content.addView(title);
-        TextView hint = text("Добавляйте приложения из установленного списка, меняйте их порядок и настраивайте каждую иконку отдельно. Кнопки «Сохранить» нет — изменения применяются автоматически.", 15, false);
+        TextView hint = text("Добавляйте приложения из установленного списка, меняйте их порядок и настраивайте каждую иконку отдельно.", 15, false);
         hint.setAlpha(.78f);
         LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match(), wrap());
         hintLp.bottomMargin = dp(10);
@@ -130,12 +128,12 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         addButton.setAllCaps(false);
         addButton.setEnabled(false);
         addButton.setOnClickListener(v -> showApplicationPicker());
-        toolbar.addView(addButton, new LinearLayout.LayoutParams(dp(310), dp(54)));
-        savedStatus = text("✓ Настройки сохраняются автоматически", 14, false);
+        toolbar.addView(addButton, new LinearLayout.LayoutParams(wrap(), wrap()));
+        savedStatus = text("", 14, false);
         savedStatus.setAlpha(.72f);
         savedStatus.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        toolbar.addView(savedStatus, new LinearLayout.LayoutParams(0, dp(54), 1f));
-        content.addView(toolbar, new LinearLayout.LayoutParams(match(), dp(58)));
+        toolbar.addView(savedStatus, new LinearLayout.LayoutParams(0, wrap(), 1f));
+        content.addView(toolbar, new LinearLayout.LayoutParams(match(), wrap()));
 
         catalogStatus = text("Загружаю список установленных приложений…", 14, false);
         catalogStatus.setAlpha(.7f);
@@ -370,6 +368,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         body.setPadding(dp(18), dp(10), dp(18), dp(16));
 
         MaterialCardView previewCard = new MaterialCardView(this);
+        previewCard.setTag(dezz.status.widget.settings.SettingsEditorLayout.PREVIEW_TAG);
         previewCard.setRadius(dp(20));
         previewCard.setCardBackgroundColor(Color.rgb(31, 39, 53));
         LinearLayout preview = new LinearLayout(this);
@@ -386,7 +385,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         previewCard.addView(preview, new MaterialCardView.LayoutParams(match(), match()));
         body.addView(previewCard, new LinearLayout.LayoutParams(match(), dp(180)));
 
-        TextView saved = text("✓ Все изменения сохраняются сразу", 13, false);
+        TextView saved = text("Предпросмотр иконки", 13, false);
         saved.setGravity(Gravity.END);
         saved.setAlpha(.72f);
         body.addView(saved, new LinearLayout.LayoutParams(match(), dp(34)));
@@ -429,10 +428,11 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
                 .setTitle(app == null ? packageName : app.label)
                 .setView(scroll)
-                .setPositiveButton("Готово", null)
+                .setPositiveButton("В общий черновик", (d, which) -> dialogScheduler.flush())
+                .setNegativeButton("Отмена", null)
                 .create();
         dialog.setOnDismissListener(ignored -> {
-            dialogScheduler.flush();
+            // A pending write after a cancelled dialog would undo the restored checkpoint.
             dialogScheduler.cancel();
             if (appearanceEditScheduler == dialogScheduler) appearanceEditScheduler = null;
             refreshRows();
@@ -443,7 +443,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
     private void saveAppearanceNow(@NonNull FavoriteAppConfig config,
                                    @NonNull TextView status) {
         store.updateAppearance(config);
-        status.setText("✓ Сохранено автоматически");
+        status.setText("Предпросмотр обновлён");
         markSaved("Оформление обновлено");
         scheduleChangeNotification();
     }
@@ -480,7 +480,7 @@ public final class FavoriteAppsSettingsActivity extends SettingsLauncherProfileA
     }
 
     private void markSaved(@NonNull String value) {
-        if (savedStatus != null) savedStatus.setText("✓ " + value + " · сохранено");
+        if (savedStatus != null) savedStatus.setText(value + " · в черновике");
     }
 
     private void scheduleChangeNotification() {

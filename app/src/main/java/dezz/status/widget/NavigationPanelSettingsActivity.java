@@ -5,6 +5,10 @@
 
 package dezz.status.widget;
 
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
+
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -88,21 +92,15 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
 
     @NonNull
     private View buildContent() {
-        LinearLayout screen = new LinearLayout(this);
-        screen.setOrientation(LinearLayout.HORIZONTAL);
-        screen.setPadding(dp(18), dp(14), dp(18), dp(14));
-
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(10), 0, dp(22), dp(36));
+        root.setPadding(dp(18), dp(8), dp(18), dp(28));
         scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
-        screen.addView(scroll, new LinearLayout.LayoutParams(0, match(), 1.04f));
 
-        addTitle(root, "Элементы навигации");
-        addHint(root, "Редактируйте сетку прямо в предпросмотре справа или на реальном HOME. "
-                + "Перетаскивайте элемент, а любой из четырёх выделенных углов меняет ширину "
-                + "и высоту. Оба редактора сохраняют одну и ту же сетку.");
+        SettingsEditorLayout.section(addHint(root,
+                "Перетаскивайте элементы в предпросмотре. Чтобы изменить размер, потяните за угол."),
+                SettingsSection.MAIN);
         addButton(root, "Редактировать прямо на HOME", v ->
                 startActivity(new Intent(this, LauncherActivity.class)
                         .putExtra(LauncherActivity.EXTRA_EDIT_NAVIGATION_CONTENT, true)));
@@ -122,9 +120,8 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
                 startActivity(new Intent(this, LauncherActivity.class)
                         .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
 
-        addTitle(root, "Точная сетка");
-        addHint(root, "Положение считается от левого верхнего угла. Ширина и высота занимают "
-                + "целое число ячеек; масштаб меняет только содержимое внутри прямоугольника.");
+        SettingsEditorLayout.section(addHint(root, "Чем больше ячеек, тем точнее можно разместить элементы."),
+                SettingsSection.POSITION, "Сетка");
         addSlider(root, "Столбцы сетки", 1,
                 NavigationPanelConfig.MIN_GRID_COLUMNS,
                 NavigationPanelConfig.MAX_GRID_COLUMNS,
@@ -138,16 +135,16 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
                 value -> config.setGridSize(config.gridColumns, value),
                 String::valueOf, true);
 
-        addTitle(root, "Точные параметры элементов");
-        addHint(root, "Графика стрелки манёвра и графика полос движения — независимые "
-                + "элементы: можно включить, разместить и масштабировать каждую отдельно.");
+        SettingsEditorLayout.section(addHint(root,
+                "Стрелку манёвра и полосы движения можно включать, перемещать и масштабировать по отдельности."),
+                SettingsSection.CONTENT);
         elementHost = new LinearLayout(this);
         elementHost.setOrientation(LinearLayout.VERTICAL);
         root.addView(elementHost, new LinearLayout.LayoutParams(match(), wrap()));
         rebuildElementList();
 
-        addButton(root, "Настроить кнопки избранных маршрутов…", v ->
-                startActivity(new Intent(this, FavoriteRoutesSettingsActivity.class)));
+        SettingsEditorLayout.section(addButton(root, "Кнопки избранных маршрутов", v ->
+                startActivity(new Intent(this, FavoriteRoutesSettingsActivity.class))), SettingsSection.MAIN);
         addButton(root, "Вернуть сетку по умолчанию", v -> new dezz.status.widget.settings.SettingsDialogBuilder(this)
                 .setTitle("Сбросить сетку навигации?")
                 .setMessage("Видимость, положение, размеры и масштаб элементов вернутся "
@@ -160,28 +157,8 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
 
-        LinearLayout previewColumn = new LinearLayout(this);
-        previewColumn.setOrientation(LinearLayout.VERTICAL);
-        previewColumn.setPadding(dp(10), 0, 0, dp(24));
-        TextView previewTitle = new TextView(this);
-        previewTitle.setText("ЖИВОЙ РЕДАКТОР СЕТКИ");
-        previewTitle.setTextSize(14);
-        previewTitle.setTextColor(getColor(R.color.settings_accent));
-        previewTitle.setTypeface(android.graphics.Typeface.DEFAULT,
-                android.graphics.Typeface.BOLD);
-        previewColumn.addView(previewTitle, new LinearLayout.LayoutParams(match(), dp(38)));
-
-        TextView previewHint = new TextView(this);
-        previewHint.setText("Тащите элементы. Потяните выбранный элемент за любой "
-                + "из четырёх углов, чтобы изменить его размер.");
-        previewHint.setTextSize(14);
-        previewHint.setAlpha(.75f);
-        LinearLayout.LayoutParams previewHintParams =
-                new LinearLayout.LayoutParams(match(), wrap());
-        previewHintParams.bottomMargin = dp(10);
-        previewColumn.addView(previewHint, previewHintParams);
-
         previewHost = new FrameLayout(this);
+        previewHost.setContentDescription("Предпросмотр навигации");
         GradientDrawable previewBackground = new GradientDrawable();
         previewBackground.setColor(Color.rgb(8, 12, 18));
         previewBackground.setCornerRadius(dp(22));
@@ -193,17 +170,9 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
         previewOverlay.setModel(previewModel(), previewListener());
         previewOverlay.setEditing(true);
         previewHost.addView(previewOverlay, new FrameLayout.LayoutParams(match(), match()));
-        previewColumn.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
-
-        TextView saved = new TextView(this);
-        saved.setText("Предпросмотр · сохранение по «Применить»");
-        saved.setTextSize(13);
-        saved.setGravity(Gravity.CENTER);
-        saved.setAlpha(.72f);
-        previewColumn.addView(saved, new LinearLayout.LayoutParams(match(), dp(42)));
-        screen.addView(previewColumn, new LinearLayout.LayoutParams(0, match(), .96f));
+        root.addView(previewHost);
         renderPreview();
-        return screen;
+        return scroll;
     }
 
     @NonNull
@@ -321,7 +290,7 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14), dp(8), dp(14), dp(12));
         GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.argb(112, 70, 82, 104));
+        background.setColor(SettingsStyle.surface(this));
         background.setCornerRadius(dp(16));
         card.setBackground(background);
 
@@ -434,36 +403,27 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
         parent.addView(row, new LinearLayout.LayoutParams(match(), dp(52)));
     }
 
-    private void addButton(@NonNull LinearLayout parent, @NonNull String title,
+    private MaterialButton addButton(@NonNull LinearLayout parent, @NonNull String title,
                            @NonNull View.OnClickListener listener) {
         MaterialButton button = new MaterialButton(this);
         button.setAllCaps(false);
         button.setText(title);
         button.setOnClickListener(listener);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(match(), dp(54));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(match(), wrap());
         params.topMargin = dp(7);
         parent.addView(button, params);
+        return button;
     }
 
-    private void addTitle(@NonNull LinearLayout parent, @NonNull String value) {
-        TextView title = new TextView(this);
-        title.setText(value);
-        title.setTextSize(22);
-        title.setTextColor(getColor(R.color.settings_accent));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(match(), wrap());
-        params.topMargin = dp(20);
-        params.bottomMargin = dp(6);
-        parent.addView(title, params);
-    }
-
-    private void addHint(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView addHint(@NonNull LinearLayout parent, @NonNull String value) {
         TextView hint = new TextView(this);
         hint.setText(value);
         hint.setTextSize(14);
-        hint.setAlpha(.78f);
+        hint.setTextColor(SettingsStyle.muted(this));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(match(), wrap());
         params.bottomMargin = dp(8);
         parent.addView(hint, params);
+        return hint;
     }
 
     private static int clamp(int value, int minimum, int maximum) {

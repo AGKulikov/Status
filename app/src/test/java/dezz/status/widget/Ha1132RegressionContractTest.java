@@ -90,8 +90,21 @@ public final class Ha1132RegressionContractTest {
         assertFalse(catalog.contains("activity(\"panel_actions\", Group.HOME"));
         assertTrue(catalog.contains("activity(\"panel_floating_climate\", Group.PANELS"));
         assertTrue(settings.contains("EXTRA_SHOW_WIDGET_CATALOG"));
-        assertTrue(settings.contains("launcherMediaAutoResumeEnabled"));
-        assertTrue(settings.contains("launcherAllAppsColumns"));
+        String media = source("MediaPanelSettingsActivity.java");
+        String apps = source("AllAppsSettingsActivity.java");
+        assertTrue(settings.contains("MediaPanelSettingsActivity.class"));
+        assertTrue(settings.contains("PassengerHomeAllAppsSettingsActivity.class : AllAppsSettingsActivity.class"));
+        assertFalse(settings.contains("PassengerAllAppsSettingsActivity.class"));
+        for (String key : new String[]{"launcherMediaAutoResumeEnabled", "launcherMediaAutoResumeDelaySeconds",
+                "launcherMediaFixedPlayerEnabled", "launcherMediaFixedPlayerPackage"}) {
+            assertFalse(settings.contains(key));
+            assertTrue(media.contains(key));
+        }
+        for (String key : new String[]{"launcherAllAppsColumns", "launcherAllAppsHiddenComponents",
+                "launcherAllAppsIconScalePercent", "launcherAllAppsGapPx"}) {
+            assertFalse(settings.contains(key));
+            assertTrue(apps.contains(key));
+        }
         assertTrue(migration.contains("SCHEMA_VERSION = 1"));
         assertTrue(migration.contains("\"panel_media\""));
         assertTrue(migration.contains("\"panel_climate\""));

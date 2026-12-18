@@ -29,7 +29,8 @@ public final class SettingsEditSession {
             "LauncherSettingsActivity","PassengerLauncherSettingsActivity","LauncherShortcutSettingsActivity",
             "DriverPanelSettingsActivity","PassengerPanelSettingsActivity","DriverFavoritesSettingsActivity",
             "FavoriteAppsSettingsActivity","PassengerFavoritesSettingsActivity","AllAppsSettingsActivity",
-            "PassengerAllAppsSettingsActivity","ClimatePanelSettingsActivity","VehicleInfoPanelSettingsActivity",
+            "PassengerAllAppsSettingsActivity","PassengerHomeAllAppsSettingsActivity",
+            "ClimatePanelSettingsActivity","VehicleInfoPanelSettingsActivity",
             "HudPanelSettingsActivity","InstrumentPanelSettingsActivity","DimMenuPanelSettingsActivity",
             "SystemShadeSettingsActivity","SystemShadeEditorActivity","NavigatorWindowSettingsActivity",
             "InformationPanelSettingsActivity","MediaPanelSettingsActivity","FavoriteRoutesSettingsActivity",
@@ -293,16 +294,39 @@ public final class SettingsEditSession {
         content.removeView(original);
         LinearLayout column=new LinearLayout(activity);column.setOrientation(LinearLayout.VERTICAL);column.setTag("natro.settings.draft");
         column.addView(original,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout footer=new LinearLayout(activity);footer.setOrientation(LinearLayout.VERTICAL);
-        int padding=Math.round(10*activity.getResources().getDisplayMetrics().density);
-        footer.setPadding(padding,padding/2,padding,padding/2);
-        state=new TextView(activity);state.setTextSize(18);footer.addView(state,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout actions=new LinearLayout(activity);actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-        Button cancel=new Button(activity);cancel.setAllCaps(false);cancel.setText("Отмена");cancel.setTextSize(20);
-        cancel.setOnClickListener(v->{cancel(activity);finish.run();});actions.addView(cancel);
-        Button apply=new Button(activity);apply.setAllCaps(false);apply.setText(parent==null?"Сохранить":"В общий черновик");apply.setTextSize(20);
-        apply.setOnClickListener(v->{if(apply(activity)){cancel(activity);finish.run();}});actions.addView(apply);
-        footer.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout footer = new LinearLayout(activity);
+        SettingsStyle.keepTree(footer);
+        int gap = SettingsStyle.dp(activity, 12);
+        int width = activity.getResources().getConfiguration().screenWidthDp;
+        boolean inline = width >= (parent == null ? 860 : 1120);
+        footer.setBackgroundColor(SettingsStyle.surface(activity));
+        footer.setPadding(gap, gap/2, gap, gap/2);
+        footer.setOrientation(inline ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        state = new TextView(activity);
+        state.setTextSize(Math.max(16, SettingsStyle.textSp(activity)-3));
+        state.setTextColor(SettingsStyle.muted(activity));
+        state.setPadding(gap, 0, gap, 0);
+        footer.addView(state, inline ? new LinearLayout.LayoutParams(0,-2,1)
+                : new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        Button cancel = new Button(activity);
+        cancel.setText("Отмена");
+        SettingsStyle.button(cancel, false);
+        cancel.setOnClickListener(v -> { cancel(activity); finish.run(); });
+        Button apply = new Button(activity);
+        apply.setText(parent == null ? "Сохранить" : "В общий черновик");
+        SettingsStyle.button(apply, true);
+        apply.setOnClickListener(v -> { if (apply(activity)) { cancel(activity); finish.run(); } });
+        boolean narrow = width < 560;
+        LinearLayout.LayoutParams first = narrow ? new LinearLayout.LayoutParams(0,-2,1)
+                : new LinearLayout.LayoutParams(-2,-2);
+        first.setMarginEnd(gap);
+        actions.addView(cancel, first);
+        actions.addView(apply, narrow ? new LinearLayout.LayoutParams(0,-2,parent == null ? 1.25f : 1.75f)
+                : new LinearLayout.LayoutParams(-2,-2));
+        footer.addView(actions, new LinearLayout.LayoutParams(inline ? -2 : -1,-2));
         column.addView(footer,new LinearLayout.LayoutParams(-1,-2));content.addView(column,0,old);updateState();
     }
     /** Invalid form input must not crash pause/back or silently commit the previous value. */

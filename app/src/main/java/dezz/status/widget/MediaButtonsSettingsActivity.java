@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -29,9 +28,6 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
         if (saved != null) try { selected = VehicleButton.valueOf(saved.getString("tab", "MEDIA")); }
         catch (IllegalArgumentException ignored) {}
         LinearLayout content = column(); content.setPadding(24, 18, 24, 24); content.setBackgroundColor(0xFF0B0D12);
-        Button back = button("← Назад", this::finish);
-        back.setContentDescription("Назад"); back.setOnClickListener(v -> finish());
-        content.addView(back); content.addView(text("Кнопки", 24));
         content.addView(text("Перенесите назначения и отключите соответствующую обработку в MConfig.", 16));
         LinearLayout tabs = new LinearLayout(this);
         for (VehicleButton item : VehicleButton.values()) tabs.addView(button(item.title, () -> {
@@ -39,7 +35,7 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
         }));
         content.addView(horizontal(tabs)); body = column(); content.addView(body);
         ScrollView scroll = new ScrollView(this); scroll.addView(content); setContentView(scroll);
-        SettingsBackNavigation.applySafeTopInset(this, content);
+        SettingsBackNavigation.install(this, scroll);
         body.addView(text("Загрузка настроек…", 16));
         buttons.whenReady(() -> media.whenReady(() -> { if (!isDestroyed()) showTab(); }));
     }
@@ -69,7 +65,7 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
                         tab == VehicleButton.MEDIA ? media.isDisableDefault() : buttons.disabledDefault(tab)));
         TextView status = text(tab == VehicleButton.MEDIA ? media.status() : buttons.defaultStatus(tab), 15);
         disable.setOnCheckedChangeListener((view, value) -> {
-            status.setText("Изменение штатного действия выполнится после «Применить»");
+            status.setText("Штатное действие изменится после сохранения настроек");
             android.content.Context app=getApplicationContext();
             dezz.status.widget.settings.SettingsEditSession.afterApply(this,"button-default."+tab.name(),value,()->{
                 VehicleButtonController.Result callback=(success,detail)->dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync(

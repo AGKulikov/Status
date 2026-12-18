@@ -45,7 +45,8 @@ public final class SettingsHubRuntimeContractTest {
         String hub = javaSource("SettingsHubActivity.java");
         String back = javaSource(Paths.get("settings", "SettingsBackNavigation.java"));
 
-        assertTrue(hub.contains("LauncherSafeAreaPolicy.topInset("));
+        assertTrue(hub.contains("SettingsBackNavigation.install(this, root,"));
+        assertTrue(back.contains("systemTop + extra - location[1]"));
         assertFalse(hub.contains("bars.top + widget"));
         assertTrue(back.contains("Math.max(0, statusOverlayHeight() - systemTop)"));
         assertTrue(back.contains("postDelayed(updater[0], 750L)"));

@@ -5,7 +5,6 @@
 
 package dezz.status.widget;
 
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -18,7 +17,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -30,12 +28,19 @@ import java.util.concurrent.Executors;
 
 import dezz.status.widget.launcher.LauncherAppCatalog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsStyle;
 
-/** One shared editor for the HOME and driver-panel all-applications catalogs. */
+/** One editor for three independent catalogs. Driver HOME and its side panel share a list. */
 public class AllAppsSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
     private interface IntSetter { void set(int value); }
 
     protected boolean passengerPanel() { return false; }
+    protected boolean passengerHome() { return false; }
+    private String profileTitle() {
+        if (passengerPanel()) return "Все приложения на панели пассажира";
+        if (passengerHome()) return "Все приложения на экране пассажира";
+        return "Все приложения водителя";
+    }
     // A single catalog is not a multi-section form. Keep the list full width.
     @Override protected boolean usesEditorSections() { return false; }
     private Preferences preferences;
@@ -50,11 +55,11 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        preferences = new Preferences(this);
-        setTitle("Все приложения");
+        preferences = Preferences.forLauncher(this, passengerHome(), true);
+        setTitle(profileTitle());
         View content = buildContent();
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
         loadApplications();
     }
 
@@ -71,20 +76,13 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(26), dp(18), dp(26), dp(32));
-        root.setBackgroundColor(0xFF0B0E13);
+        root.setBackgroundColor(SettingsStyle.background(this));
         scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
 
-        TextView title = text("Меню «Все приложения»", 25, Color.WHITE);
-        root.addView(title);
-        TextView hint = text(passengerPanel() ? "Сетка и видимость приложений только для пассажирской панели." : "Эти параметры одновременно применяются в лаунчере и в панели "
-                + "водителя. По умолчанию системные приложения скрыты, кроме «Телефона»; "
-                + "любой системный экран можно включить ниже.", 14, 0xFF9A9AA0);
-        LinearLayout.LayoutParams hintParams = rowParams();
-        hintParams.bottomMargin = dp(12);
-        root.addView(hint, hintParams);
-        root.addView(text("Выберите приложения, затем нажмите кнопку внизу экрана. "
-                + "Если написано «В общий черновик», после возврата сохраните изменения "
-                + "на основном экране настроек. «Отмена» отменяет выбор.", 17, 0xFFB8C0CC), rowParams());
+        String scope = passengerPanel() ? "Эта сетка действует только на боковой панели пассажира."
+                : passengerHome() ? "Эта сетка действует только на главном экране пассажира."
+                : "Главный экран и боковая панель водителя используют одну сетку.";
+        root.addView(text(scope, SettingsStyle.textSp(this), SettingsStyle.muted(this)), rowParams());
 
         slider(root, "Столбцы", 3, 8,
                 clamp((passengerPanel() ? preferences.passengerAllAppsColumns : preferences.launcherAllAppsColumns).get(), 3, 8), "", value -> {
@@ -100,11 +98,13 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
                     (passengerPanel() ? preferences.passengerAllAppsGapPx : preferences.launcherAllAppsGapPx).set(value);
                 });
 
-        TextView section = text("Показывать приложения", 21, Color.WHITE);
+        TextView section = text("Показывать приложения", 21, SettingsStyle.ink(this));
         LinearLayout.LayoutParams sectionParams = rowParams();
         sectionParams.topMargin = dp(20);
         root.addView(section, sectionParams);
-        visibleCount = text("Загрузка…", 13, 0xFF8E8E93);
+        root.addView(text("По умолчанию системные приложения скрыты, кроме «Телефона».",
+                16, SettingsStyle.muted(this)), rowParams());
+        visibleCount = text("Загрузка…", 16, SettingsStyle.muted(this));
         root.addView(visibleCount, rowParams());
         applications = new LinearLayout(this);
         applications.setOrientation(LinearLayout.VERTICAL);
@@ -157,6 +157,7 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
             visible.setText(hidden.contains(key) ? "Скрыто" : "В меню");
             visible.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.text_primary));
             visible.setChecked(!hidden.contains(key));
+            visible.setContentDescription(app.label);
             visible.setOnCheckedChangeListener((button, checked) -> {
                 Set<String> current = (passengerPanel() ? preferences.passengerAllAppsHiddenComponents : preferences.launcherAllAppsHiddenComponents).get();
                 if (checked) current.remove(key);
@@ -166,7 +167,9 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
                 updateCount(values);
             });
             visible.setMinimumHeight(dp(52));
-            row.addView(visible, new LinearLayout.LayoutParams(dp(150), wrap()));
+            row.addView(visible, new LinearLayout.LayoutParams(wrap(), wrap()));
+            row.setBackground(SettingsStyle.row(this, false));
+            row.setOnClickListener(view -> visible.toggle());
             card.addView(row);
             // The catalog arrives asynchronously, possibly after the last global-layout style
             // pass. Apply the settings font/colours before this new card can become visible.
@@ -191,7 +194,7 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
                         @NonNull IntSetter setter) {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-        TextView heading = text(label + ": " + current + suffix, 15, 0xFFC7C7CC);
+        TextView heading = text(label, SettingsStyle.textSp(this), SettingsStyle.ink(this));
         block.addView(heading);
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
         seek.setMax(maximum - minimum);
@@ -200,7 +203,6 @@ public class AllAppsSettingsActivity extends dezz.status.widget.settings.Setting
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 int value = minimum + progress;
-                heading.setText(label + ": " + value + suffix);
                 if (fromUser) setter.set(value);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}

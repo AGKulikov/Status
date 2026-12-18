@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "cc985828787f8d53a51d965f5b770f2b9f1f7aa5a32ec14aabb15599e3e5fc61",
+  "ledger_sha256": "1279e820851356162203546ba3d5a2c6f866db34403aa8982d46e4af958d575a",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1803,6 +1803,26 @@
     },
     "SETUI-010": {
       "line": 9385,
+      "module": "modules/SETUI.md"
+    },
+    "RENEW-001": {
+      "line": 9391,
+      "module": "modules/RENEW.md"
+    },
+    "RENEW-002": {
+      "line": 9392,
+      "module": "modules/RENEW.md"
+    },
+    "FILES-006": {
+      "line": 9414,
+      "module": "modules/FILES.md"
+    },
+    "FILES-007": {
+      "line": 9415,
+      "module": "modules/FILES.md"
+    },
+    "SETUI-011": {
+      "line": 9425,
       "module": "modules/SETUI.md"
     }
   },
@@ -6364,9 +6384,49 @@
     {
       "key": "S449",
       "start": 9379,
-      "end": 9385,
+      "end": 9386,
       "level": 2,
       "title": "18.12.2026 · Документ структуры настроек",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S450",
+      "start": 9387,
+      "end": 9395,
+      "level": 2,
+      "title": "18.12.2026 · Отдельная ветка интеграции продления iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S451",
+      "start": 9396,
+      "end": 9407,
+      "level": 2,
+      "title": "18.12.2026 · Продлить все совместимые приложения iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S452",
+      "start": 9408,
+      "end": 9418,
+      "level": 2,
+      "title": "18.12.2026 · Хранилище в «Файлах» и две группы локального обмена для 4.0.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S453",
+      "start": 9419,
+      "end": 9427,
+      "level": 2,
+      "title": "18.12.2026 · Интерактивный просмотр настроек до APK",
       "parents": [
         "S000"
       ]

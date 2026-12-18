@@ -64,6 +64,8 @@ public class StatusWidgetApplication extends Application {
         super.onCreate();
         final long applicationEnteredAt = android.os.SystemClock.elapsedRealtime();
         if (!dezz.status.widget.backup.BackupMaintenance.prepareApplication(this)) return;
+        // Keep backup coordination, but never start another owner for BLE, HUD or vehicle input.
+        if (AppProcessPolicy.currentProcessLabel().equals(getPackageName() + ":renewal")) return;
         if (!AppProcessPolicy.isHudProcess()) {
             dezz.status.widget.phone.AncsStartupDiagnostics.processCreated(applicationEnteredAt);
         }

@@ -42,7 +42,7 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
         store = new HaBrickConfigStore(prefs);
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
     }
 
     @Override protected void onResume() {
@@ -56,15 +56,6 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
-
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading("Элементы основной строки", 24), weighted());
-        page.addView(header, matchWrap());
 
         page.addView(label("Добавьте устройство из нужной системы. После выбора сразу откроется "
                 + "визуальный редактор — технические поля заполняются автоматически."), topMargin(7));

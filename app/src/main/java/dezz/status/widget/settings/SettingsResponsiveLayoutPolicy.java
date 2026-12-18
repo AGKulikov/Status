@@ -43,6 +43,13 @@ public final class SettingsResponsiveLayoutPolicy {
                 Math.min(MAX_SIDEBAR_WIDTH_DP, maxByContent));
     }
 
+    /** Reserve a useful preview only when the actual editor can still hold a full controls row.
+     * An existing split already owns the second pane. Nested editors always use one column. */
+    public static int editorPreviewWidthDp(int editorWidthDp, boolean insideSplit) {
+        if (insideSplit || editorWidthDp < 920) return 0;
+        return clamp(Math.round(editorWidthDp * .32f), 280, Math.min(560, editorWidthDp - 640));
+    }
+
     private static int clamp(int value, int minimum, int maximum) {
         return Math.max(minimum, Math.min(maximum, value));
     }

@@ -65,7 +65,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         setTitle((passengerPanel() ? "Избранное пассажира · " : "Избранное водителя · ") + panel.title);
         View content = buildContent();
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
         refresh();
     }
 
@@ -86,7 +86,6 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         root.setBackgroundColor(0xFF0B0E13);
         scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
 
-        root.addView(text((passengerPanel() ? "Избранное пассажира · " : "Избранное водителя · ") + panel.title, 25, Color.WHITE));
         root.addView(text("Можно создать любое количество независимых компактных панелей. "
                 + "Каждая вызывающая кнопка привязывается к выбранной панели, а автоматизация "
                 + "может адресно показать или скрыть её без нажатия.",

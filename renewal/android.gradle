@@ -1,0 +1,21 @@
+// Shared with all Geely build types. No binary blobs or credentials in source control.
+def renewalRoot = rootProject.file('renewal')
+def packaged = new File(renewalRoot, 'build/packaged')
+def prepareRenewal = tasks.register('prepareNatroRenewal', Exec) {
+    workingDir renewalRoot
+    commandLine 'bash', 'build-native.sh'
+    inputs.files(fileTree(renewalRoot) {
+        include 'build-native.sh', 'prepare.py', 'credits.py', 'native/Cargo.*', 'native/src/**',
+            'portal/Cargo.*', 'portal/src/**', 'portal/prepare.py', 'portal/subset.toml', 'portal/transport.rs'
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.files(new File(packaged, 'jniLibs/arm64-v8a/librenewal.so'),
+                  new File(packaged, 'jniLibs/arm64-v8a/libnatroportal.so'),
+                  new File(packaged, 'assets/renewal/credits.txt'))
+}
+android.sourceSets.geely.jniLibs.srcDir(new File(packaged, 'jniLibs'))
+android.sourceSets.geely.assets.srcDir(new File(packaged, 'assets'))
+tasks.configureEach {
+    if (name ==~ /mergeGeely.*(JniLibFolders|Assets)/ || name ==~ /.*[Ll]int.*Geely.*/) {
+        dependsOn prepareRenewal
+    }
+}

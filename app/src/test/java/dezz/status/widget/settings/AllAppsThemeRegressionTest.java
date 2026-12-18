@@ -12,6 +12,7 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.card.MaterialCardView;
 import dezz.status.widget.AllAppsSettingsActivity;
 import dezz.status.widget.PassengerAllAppsSettingsActivity;
+import dezz.status.widget.PassengerHomeAllAppsSettingsActivity;
 import dezz.status.widget.R;
 import dezz.status.widget.launcher.LauncherAppCatalog;
 import org.junit.Test;
@@ -32,7 +33,7 @@ public class AllAppsThemeRegressionTest {
     @Test public void lateCatalogHasReadableThemeBeforeAnyLayoutCallback() {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true);
         for(int theme:new int[]{1,2}) for(Class<? extends AllAppsSettingsActivity> type:
-                java.util.Arrays.asList(AllAppsSettingsActivity.class,PassengerAllAppsSettingsActivity.class)) {
+                java.util.Arrays.asList(AllAppsSettingsActivity.class,PassengerAllAppsSettingsActivity.class,PassengerHomeAllAppsSettingsActivity.class)) {
             SettingsAppearance.preferences(RuntimeEnvironment.getApplication()).edit()
                     .putInt("theme",theme).putInt("textSp",26).commit();
             try(ActivityController<? extends AllAppsSettingsActivity> controller=Robolectric.buildActivity(type).setup()) {
@@ -60,10 +61,11 @@ public class AllAppsThemeRegressionTest {
                 assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT,control.getLayoutParams().height);
                 for(String label:new String[]{"В меню","Скрыто"}) {
                     control.setText(label);
-                    control.measure(View.MeasureSpec.makeMeasureSpec(control.getLayoutParams().width,View.MeasureSpec.EXACTLY),
+                    control.measure(View.MeasureSpec.makeMeasureSpec(260,View.MeasureSpec.AT_MOST),
                             View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
                     control.layout(0,0,control.getMeasuredWidth(),control.getMeasuredHeight());
                     assertNotNull(control.getLayout());
+                    assertEquals("The state must stay on one line",1,control.getLineCount());
                     assertTrue("Switch label must fit at large font",control.getMeasuredHeight()>=
                             control.getLayout().getHeight()+control.getCompoundPaddingTop()+control.getCompoundPaddingBottom());
                 }

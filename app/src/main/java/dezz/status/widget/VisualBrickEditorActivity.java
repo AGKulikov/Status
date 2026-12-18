@@ -153,7 +153,8 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         }
         View screen = buildScreen();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.applySafeTopInset(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen,
+                popup == null ? "Оформление элемента" : "Оформление плитки", this::finish);
         screenReady = true;
     }
 
@@ -195,22 +196,9 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         page.setPadding(dp(20), dp(20), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        LinearLayout header = row();
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹");
-        back.setContentDescription("Назад");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(60), dp(52)));
-        header.addView(heading(popup == null ? "Оформление кирпичика" : "Оформление плитки", 24),
-                weighted());
-        page.addView(header, matchWrap());
-
         String source = sourceLabel(popup == null ? main.sourceBinding : popup.sourceBinding);
         page.addView(label("Источник: " + source + "\nТехнический ID: " + id), topMargin(5));
-        TextView autoSave = label("Изменения видны в предпросмотре. «Применить» сохранит их, "
-                + "«Отмена» вернёт исходное оформление.");
-        autoSave.setTextColor(0xFF81C784);
-        page.addView(autoSave, topMargin(8));
+        page.addView(label("Изменения видны в предпросмотре. «Отмена» вернёт исходное оформление."), topMargin(8));
         liveStatus = label("Готово к настройке");
         page.addView(liveStatus, topMargin(3));
         if (phoneNotificationPreviewId != null) {
@@ -244,9 +232,6 @@ public final class VisualBrickEditorActivity extends dezz.status.widget.settings
         if (main != null) buildMainEditor(page); else buildPopupEditor(page);
         updatePreview();
 
-        Button done = button("Готово");
-        done.setOnClickListener(v -> dezz.status.widget.settings.SettingsEditSession.applyAndFinish(this));
-        page.addView(done, topMargin(24));
         return scroll;
     }
 
