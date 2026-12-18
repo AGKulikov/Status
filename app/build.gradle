@@ -214,3 +214,15 @@ tasks.withType(JavaCompile).configureEach {
 
 // Exercise the exact Music bootstrap source without proprietary APK classes.
 android.sourceSets.test.java.srcDir(rootProject.file("music-mod/src/main/java"))
+
+// Generate from the exact catalog and source labels, including when building from Android Studio.
+def syncSettingsReference = tasks.register('syncSettingsReference', Exec) {
+    workingDir rootProject.projectDir
+    inputs.files(rootProject.files('tools/settings_reference.py', 'tools/generate_settings_search.py'))
+    inputs.files(fileTree('src/main') { include '**/*.java', '**/*.xml' })
+    outputs.file(rootProject.file('docs/settings/SETTINGS_RU.md'))
+    def jdkBin = new File(System.getProperty('java.home'), 'bin')
+    environment 'PATH', jdkBin.absolutePath + File.pathSeparator + System.getenv('PATH')
+    commandLine providers.environmentVariable('PYTHON').getOrElse('python3'), 'tools/settings_reference.py', '--audit'
+}
+tasks.named('preBuild').configure { dependsOn(syncSettingsReference) }

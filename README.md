@@ -1,5 +1,7 @@
 # Natro
 
+[Настройки Natro · дерево разделов и параметров](docs/settings/SETTINGS_RU.md) обновляется из каталога при сборке. [Работа над интерфейсом](docs/tasks/2026-12-18-settings.md) ведётся отдельно в [work/natro-unified-settings](https://github.com/AGKulikov/Status/tree/work/natro-unified-settings).
+
 ## Подготовка 4.0.0
 
 [Рабочая ветка исправлений](https://github.com/AGKulikov/Status/tree/work/natro-4.0.0-stability) и [результаты стенда](docs/tasks/2026-12-18-stability-400.md). Изменены запуск приборки, BLE, передача манёвра, компоновка HUD и автозапуск Музыки. Добавлена диагностика полосы. Исходники Helper 74 подготовлены отдельно. Общая версия с автопродлением iPhone требует проверки объединённого дерева.

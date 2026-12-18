@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d657d65da591839daf3ab03a354159135b05fe78d15b4687c3c30de87edff923",
+  "ledger_sha256": "cc985828787f8d53a51d965f5b770f2b9f1f7aa5a32ec14aabb15599e3e5fc61",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1800,6 +1800,10 @@
     "FILES-005": {
       "line": 9315,
       "module": "modules/FILES.md"
+    },
+    "SETUI-010": {
+      "line": 9385,
+      "module": "modules/SETUI.md"
     }
   },
   "sections": [
@@ -6340,9 +6344,29 @@
     {
       "key": "S447",
       "start": 9371,
-      "end": 9373,
+      "end": 9374,
       "level": 2,
       "title": "18.12.2026 · Условие объединения 4.0.0 и результаты отдельной ветки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S448",
+      "start": 9375,
+      "end": 9378,
+      "level": 2,
+      "title": "18.12.2026 · Возврат и структура настроек Natro",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S449",
+      "start": 9379,
+      "end": 9385,
+      "level": 2,
+      "title": "18.12.2026 · Документ структуры настроек",
       "parents": [
         "S000"
       ]
