@@ -148,6 +148,7 @@ final class MapOverlayPlacementCoordinator {
     }
     int viewportWidth() { return viewportWidth; }
     int viewportHeight() { return viewportHeight; }
+    boolean isHud() { return hud; }
 
     void attach(Object nextMapWindow, int width, int height) {
         forgetFollowingRoom();
@@ -471,7 +472,7 @@ final class MapOverlayPlacementCoordinator {
             if (!promising(b) || (additionalSlot(f)
                     && routeOcclusion(b, screen, latitude, longitude, segment, position) > 0)) return false;
             if (f.variant >= 10) {
-                RectF stem = leaderGuard(b, screen[0], screen[1]);
+                RectF stem = leaderGuard(b, screen[0], screen[1], f);
                 if (!shortEnough(stem) || !promising(stem)) return false;
             }
             best = f;
@@ -585,13 +586,67 @@ final class MapOverlayPlacementCoordinator {
             if (f.variant < 10) return b;
             // Include the arm in the hint during the 400 ms wait, before
             // there is a real reservation for a pending or displayed icon.
-            RectF stem = leaderGuard(b, screen[0], screen[1]);
+            RectF stem = leaderGuard(b, screen[0], screen[1], f);
             return new RectF(Math.min(b.left, stem.left), Math.min(b.top, stem.top),
                     Math.max(b.right, stem.right), Math.max(b.bottom, stem.bottom));
         }
 
         boolean needsRaisedCorner() {
             return best == null && occupied > 0;
+        }
+
+        // If no stock position works, look for a horizontal strip between
+        // panels. Use one previously measured pair of side legs, not a grid of
+        // trial textures. Positive rise lifts the body while the tip stays put.
+        void considerSideStrip(List<Footprint> measured) {
+            if (!hud || screen == null || measured == null
+                    || (best != null && (!threatened || best.sideRise() == 0))) return;
+            List<Footprint> options = new ArrayList<>(2);
+            for (Footprint f : measured) {
+                int reach = f.maxRise();
+                if (reach <= 0) continue;
+                RectF b = body(f);
+                if (b.left < safeLeft() || b.right > safeRight()) continue;
+                int low = Math.max(-reach, (int) Math.ceil(b.bottom - safeBottom()));
+                int high = Math.min(reach, (int) Math.floor(b.top - safeTop()));
+                float armLeft = Math.min(b.right, screen[0]);
+                float armRight = Math.max(b.left, screen[0]);
+                float top = screen[1] - ITEM_MARGIN_PX, bottom = screen[1] + ITEM_MARGIN_PX;
+                if (top < safeTop() || bottom > safeBottom()) continue;
+                low = Math.max(low, (int) Math.ceil(bottom - safeBottom()));
+                high = Math.min(high, (int) Math.floor(top - safeTop()));
+                for (Reservation r : reservations) {
+                    if (owner.equals(r.owner)) continue;
+                    RectF w = r.bounds;
+                    // Constrain the whole connecting arm, including the fixed
+                    // end. A timer next to the tip can limit the body shift.
+                    if (w.left < armRight && w.right > armLeft) {
+                        if (w.top >= bottom) low = Math.max(low, (int) Math.ceil(bottom - w.top));
+                        else if (w.bottom <= top) high = Math.min(high, (int) Math.floor(top - w.bottom));
+                        else { low = high + 1; break; }
+                    }
+                    if (w.left >= b.right || w.right <= b.left) continue;
+                    // The shift range is shorter than the body. An obstacle in
+                    // that range can leave space above it OR below it, never both.
+                    int above = (int) Math.ceil(b.bottom - w.top);
+                    int below = (int) Math.floor(b.top - w.bottom);
+                    if (above <= high) low = Math.max(low, above);
+                    else high = Math.min(high, below);
+                    if (low > high) break;
+                }
+                if (low > high || (low <= 0 && high >= 0)) continue;
+                int rise = Math.round((low + high) * .5f);
+                Footprint tilted = f.tiltSide(rise);
+                if (tilted == null) continue;
+                options.add(tilted);
+                // Never lose the centre to a predicted conflict if the other
+                // edge of this same strip will still be clear after upload.
+                if (low < high && risk(body(tilted))) {
+                    int leading = dy > 0 ? high : low;
+                    if (leading != rise) options.add(f.tiltSide(leading));
+                }
+            }
+            consider(options);
         }
 
         private boolean additionalSlot(Footprint f) {
@@ -614,8 +669,14 @@ final class MapOverlayPlacementCoordinator {
                     rejectedHeight = b.bottom - b.top;
                 }
                 if (!insideSafeViewport(b)) { clipped++; continue; }
-                RectF stem = f.variant >= 10 ? leaderGuard(b, screen[0], screen[1]) : null;
-                if (stem != null && (!shortEnough(stem) || !canNegotiate(stem))) continue;
+                RectF stem = f.variant >= 10 ? leaderGuard(b, screen[0], screen[1], f) : null;
+                // Keep an existing arm eligible during a predicted conflict.
+                // A safer slot still wins, and a real collision always vetoes it.
+                boolean same = previous != null && f.legName.equals(previous.legName)
+                        && f.variant == previous.variant;
+                if (stem != null && (!shortEnough(stem) || (!canNegotiate(stem)
+                        && !(hud && same && insideSafeViewport(stem)
+                        && overlappingOwner(stem, owner) == null)))) continue;
                 String obstacle = overlappingOwner(b, owner);
                 if (obstacle == null && stem != null) obstacle = overlappingOwner(stem, owner);
                 if (obstacle != null) {
@@ -626,9 +687,7 @@ final class MapOverlayPlacementCoordinator {
                     // cursor, app content and destination always veto this request.
                     if (!canNegotiate(b)) continue;
                 }
-                boolean same = previous != null && f.legName.equals(previous.legName)
-                        && f.variant == previous.variant;
-                boolean moving = risk(b);
+                boolean moving = risk(b) || (stem != null && risk(stem));
                 boolean edge = previous == null && f.variant == 0 && f.legName.endsWith("_CENTER") && nearCursor(b);
                 double covered = routeOcclusion(b, screen, latitude, longitude, segment, position);
                 // Extra slots are optional. Do not gain one by hiding the road.
@@ -682,6 +741,14 @@ final class MapOverlayPlacementCoordinator {
 
     // The two longer lengths must also clear the path between body and tip.
     // Never permit an arbitrarily long arm on a scaled or cropped map.
+    private static RectF leaderGuard(RectF body, float x, float y, Footprint f) {
+        if (f.sideRise() == 0) return leaderGuard(body, x, y);
+        // A tilted side leg joins the body at the original height, not at tip Y.
+        float joinY = y - f.sideRise();
+        return new RectF(Math.min(body.right, x), Math.min(joinY, y) - ITEM_MARGIN_PX,
+                Math.max(body.left, x), Math.max(joinY, y) + ITEM_MARGIN_PX);
+    }
+
     private static RectF leaderGuard(RectF body, float x, float y) {
         if (body.bottom < y) {
             // Include the full join at the lower corner as well as the tip.
@@ -704,7 +771,7 @@ final class MapOverlayPlacementCoordinator {
         if (body == null) return;
         if (footprint.variant >= 10) {
             float[] p = projectOrNull(latitude, longitude);
-            if (p != null) reservations.add(new Reservation(owner, key, leaderGuard(body, p[0], p[1])));
+            if (p != null) reservations.add(new Reservation(owner, key, leaderGuard(body, p[0], p[1], footprint)));
         }
         body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, body));
@@ -725,7 +792,7 @@ final class MapOverlayPlacementCoordinator {
         optionalFailure = "occupied;owner:" + obstacle;
         if (obstacle != null) return false;
         if (footprint.variant >= 10) {
-            RectF stem = leaderGuard(body, point[0], point[1]);
+            RectF stem = leaderGuard(body, point[0], point[1], footprint);
             optionalFailure = "leader_obstructed";
             if (!shortEnough(stem) || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
                 return false;
@@ -755,7 +822,7 @@ final class MapOverlayPlacementCoordinator {
             return false;
         for (RectF area : protectedAreas) if (overlapArea(body, area) > 0d) return false;
         if (footprint.variant >= 10) {
-            RectF stem = leaderGuard(body, p[0], p[1]);
+            RectF stem = leaderGuard(body, p[0], p[1], footprint);
             if (!shortEnough(stem) || !insideSafeViewport(stem) || overlappingOwner(stem, owner) != null)
                 return false;
             for (RectF area : protectedAreas) if (overlapArea(stem, area) > 0d) return false;
@@ -1460,6 +1527,54 @@ final class MapOverlayPlacementCoordinator {
             bodyOffset = split = 0;
             shear = 0;
             stretch = 1;
+        }
+
+        // Variants 0..15 already describe native legs and extended corners.
+        // Encode the signed offset in the slot identity so no queued image can
+        // be reused for a different anchor, even when both heights are equal.
+        private static final int MAX_RISE = 24;
+        private static final int SIDE_ORIGIN = 16 + MAX_RISE;
+
+        int sideRise() {
+            return variant >= 16 && nativeCorner != null ? variant - SIDE_ORIGIN : 0;
+        }
+
+        private int sideCut() {
+            return "RIGHT_CENTER".equals(legName)
+                    ? (int) Math.ceil(collisionBody.right) : (int) Math.floor(collisionBody.left);
+        }
+
+        int maxRise() {
+            if (variant != 2 || !lateral(legName) || collisionBody == null || !isUsable()) return 0;
+            boolean right = "RIGHT_CENTER".equals(legName);
+            float span = (anchorX * width - sideCut()) * (right ? 1 : -1);
+            float endPadding = right ? width * (1f - anchorX) : width * anchorX;
+            float h = collisionBody.bottom - collisionBody.top;
+            if (span < 12 || endPadding < 0 || endPadding > 8 || h < 4) return 0;
+            return Math.min(MAX_RISE, (int) (Math.min(span, h - 1f) * .5f));
+        }
+
+        Footprint tiltSide(int rise) {
+            if (rise == 0 || Math.abs(rise) > maxRise()) return null;
+            return new Footprint(this, rise);
+        }
+
+        private Footprint(Footprint source, int rise) {
+            nativeCorner = source;
+            legName = source.legName;
+            variant = SIDE_ORIGIN + rise;
+            split = source.sideCut();
+            shear = rise / (source.anchorX * source.width - split);
+            stretch = 1;
+            int tail = "RIGHT_CENTER".equals(legName) ? source.width - split : split;
+            int padding = (int) Math.ceil(Math.abs(shear) * tail);
+            bodyOffset = rise < 0 ? padding : 0;
+            width = source.width;
+            height = source.height + padding;
+            anchorX = source.anchorX;
+            anchorY = (source.anchorY * source.height + bodyOffset + rise) / height;
+            RectF b = source.collisionBody;
+            collisionBody = new RectF(b.left, b.top + bodyOffset, b.right, b.bottom + bodyOffset);
         }
 
         // The factory ties the two corner gaps together. Only if all its positions

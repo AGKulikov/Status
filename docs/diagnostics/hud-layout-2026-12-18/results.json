@@ -1,0 +1,294 @@
+{
+  "baseline": {
+    "old_75_75": {
+      "target": 300961,
+      "clearTicks": 250420,
+      "clean": 6831,
+      "near": 275665,
+      "nearClear": 231131,
+      "gaps": 1823,
+      "gapTicks": 9528,
+      "px40": 2736,
+      "two": 49923,
+      "twoClear": 31435,
+      "allFit": 188367,
+      "lightConflict": 149083,
+      "lightMoves": 5472,
+      "turnOutside": 0,
+      "turnFixed": 0,
+      "turnSignal": 0,
+      "turnLane": 1382,
+      "ended": 245,
+      "checksum": [
+        "0335395aee3b74ad7793e6e56d4549ec2b8cc22c18296556b69d585dd7e6d3f8",
+        "a5b68bb2b7926a460273116c67483992408c13dadddb9cb65c016000b3388463"
+      ]
+    },
+    "old_80_80": {
+      "target": 300961,
+      "clearTicks": 237421,
+      "clean": 6702,
+      "near": 275665,
+      "nearClear": 218728,
+      "gaps": 1649,
+      "gapTicks": 9900,
+      "px40": 2826,
+      "two": 49923,
+      "twoClear": 24162,
+      "allFit": 183881,
+      "lightConflict": 151753,
+      "lightMoves": 5437,
+      "turnOutside": 0,
+      "turnFixed": 0,
+      "turnSignal": 0,
+      "turnLane": 1282,
+      "ended": 368,
+      "checksum": [
+        "42f6584137a5e291745e24a2160ece0e1d3a8522d7bafb0246d60c5764cac2bd",
+        "e8270b44147dc509e4735d6eb2a84d5a6b330731a52af05240f6d65d2d77649d"
+      ]
+    },
+    "old_95_60": {
+      "target": 300961,
+      "clearTicks": 232560,
+      "clean": 6723,
+      "near": 275665,
+      "nearClear": 216895,
+      "gaps": 1237,
+      "gapTicks": 6185,
+      "px40": 4365,
+      "two": 49923,
+      "twoClear": 31251,
+      "allFit": 174011,
+      "lightConflict": 139291,
+      "lightMoves": 5466,
+      "turnOutside": 0,
+      "turnFixed": 0,
+      "turnSignal": 0,
+      "turnLane": 6043,
+      "ended": 656,
+      "checksum": [
+        "b3154a85b2fd70d569282819a896ef499b59b75f9e9e234c476c9a1356a181ec",
+        "7ff5c585cffac002dbf9b749d10badc564285aab281abdaa944227dedcf0858b"
+      ]
+    },
+    "Close75": {
+      "75/75@24": [
+        427,
+        3216
+      ],
+      "75/75@21": [
+        0,
+        3442
+      ],
+      "75/75@19": [
+        2665,
+        3709
+      ],
+      "75/75@10": [
+        0,
+        4561
+      ],
+      "75/75@23": [
+        286,
+        3396
+      ],
+      "75/75@15": [
+        1186,
+        3820
+      ],
+      "75/75@9": [
+        0,
+        4962
+      ],
+      "75/75@22": [
+        18,
+        3322
+      ],
+      "75/75@20": [
+        0,
+        3454
+      ],
+      "75/75@25": [
+        599,
+        3217
+      ],
+      "75/75@18": [
+        2479,
+        3568
+      ]
+    },
+    "Threshold75": {
+      "75/75@19": [
+        2636,
+        3448
+      ],
+      "75/75@20": [
+        0,
+        3448
+      ],
+      "80/80@19": [
+        2475,
+        3448
+      ],
+      "80/80@20": [
+        0,
+        3448
+      ],
+      "95/60@19": [
+        2372,
+        3448
+      ],
+      "95/60@20": [
+        0,
+        3448
+      ]
+    }
+  },
+  "candidate": {
+    "old_75_75": {
+      "target": 300961,
+      "clearTicks": 250815,
+      "clean": 6831,
+      "near": 275665,
+      "nearClear": 231526,
+      "gaps": 1846,
+      "gapTicks": 9392,
+      "px40": 2769,
+      "two": 49923,
+      "twoClear": 31463,
+      "allFit": 188658,
+      "lightConflict": 149086,
+      "lightMoves": 5472,
+      "turnOutside": 0,
+      "turnFixed": 0,
+      "turnSignal": 0,
+      "turnLane": 1384,
+      "ended": 245,
+      "checksum": [
+        "8b48929a5c0e5031b884c3077709b0e509a9ded30dfc57fada99d3b70c2c12b1",
+        "07a476333099d58ec29703217b00cbc78bd2b2d9c90dc28a204caf045aefb8b7"
+      ]
+    },
+    "old_80_80": {
+      "target": 300961,
+      "clearTicks": 237963,
+      "clean": 6704,
+      "near": 275665,
+      "nearClear": 219264,
+      "gaps": 1682,
+      "gapTicks": 9743,
+      "px40": 2863,
+      "two": 49923,
+      "twoClear": 24185,
+      "allFit": 184302,
+      "lightConflict": 151756,
+      "lightMoves": 5438,
+      "turnOutside": 0,
+      "turnFixed": 0,
+      "turnSignal": 0,
+      "turnLane": 1285,
+      "ended": 370,
+      "checksum": [
+        "f1388e93daf77733b55188bc81b5409bf36be6ba90dce4e3824bc9903c312460",
+        "84df2c00b840c256929fce0ed0b28fb46162010d0b24bf029dcfd8019515235c"
+      ]
+    },
+    "old_95_60": {
+      "target": 300961,
+      "clearTicks": 233140,
+      "clean": 6732,
+      "near": 275665,
+      "nearClear": 217474,
+      "gaps": 1277,
+      "gapTicks": 6188,
+      "px40": 4390,
+      "two": 49923,
+      "twoClear": 31254,
+      "allFit": 174474,
+      "lightConflict": 139296,
+      "lightMoves": 5466,
+      "turnOutside": 0,
+      "turnFixed": 0,
+      "turnSignal": 0,
+      "turnLane": 6051,
+      "ended": 666,
+      "checksum": [
+        "dc584adf2a175a523833f25b289966fc7a48f7bcae3882d8487d7a3b67c01e0c",
+        "c3d07a50cb95b8675e5a631b7f484b045f62352582ca8f5b31304bd6a358443c"
+      ]
+    },
+    "Close75": {
+      "75/75@24": [
+        2838,
+        3216
+      ],
+      "75/75@21": [
+        2866,
+        3442
+      ],
+      "75/75@19": [
+        2901,
+        3709
+      ],
+      "75/75@10": [
+        0,
+        4561
+      ],
+      "75/75@23": [
+        2922,
+        3396
+      ],
+      "75/75@15": [
+        1356,
+        3820
+      ],
+      "75/75@9": [
+        0,
+        4962
+      ],
+      "75/75@22": [
+        2821,
+        3322
+      ],
+      "75/75@20": [
+        2814,
+        3454
+      ],
+      "75/75@25": [
+        2931,
+        3217
+      ],
+      "75/75@18": [
+        2665,
+        3568
+      ]
+    },
+    "Threshold75": {
+      "75/75@19": [
+        2832,
+        3448
+      ],
+      "75/75@20": [
+        2808,
+        3448
+      ],
+      "80/80@19": [
+        2697,
+        3448
+      ],
+      "80/80@20": [
+        2663,
+        3448
+      ],
+      "95/60@19": [
+        2607,
+        3448
+      ],
+      "95/60@20": [
+        2569,
+        3448
+      ]
+    }
+  }
+}

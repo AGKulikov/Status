@@ -20,6 +20,10 @@ final class PrimaryTurnPlacemark {
     private final HashSet<String> receivedTurns = new HashSet<>();
     private long receivedEpoch;
     private PrimaryTurnSample newCloseTurn;
+    // HUD only. A first layout already under way may finish across 20 m.
+    // Any gap disarms it. A different free slot must earn 400 ms of its own.
+    private PrimaryTurnSample firstApproach;
+    private long firstSlotSince;
     private MapOverlayPlacementCoordinator.Footprint closeSlot;
     private FactoryTurnRenderer factory;
     private boolean nightMode;
@@ -34,7 +38,7 @@ final class PrimaryTurnPlacemark {
     // shared pass. Never publish from a callback or accelerate routine metre updates.
     boolean consumeFollowingReady() {
         if (!loadingReady) return false;
-        if ((followingRoom || newCloseTurn != null) && !entered && !requestedEarlyPass) {
+        if ((followingRoom || newCloseTurn != null || crossingEntry()) && !entered && !requestedEarlyPass) {
             requestedEarlyPass = true;
             return true;
         }
@@ -219,7 +223,7 @@ final class PrimaryTurnPlacemark {
             placementReason = "outside_approach";
             return null;
         }
-        if (!entered && input.meters < MIN_ENTRY_METERS && newCloseTurn == null) {
+        if (!entered && input.meters < MIN_ENTRY_METERS && newCloseTurn == null && !crossingEntry()) {
             placementReason = "late_entry";
             return null;
         }
@@ -240,14 +244,31 @@ final class PrimaryTurnPlacemark {
         }
         MapOverlayPlacementCoordinator.Footprint previous = loadingFootprint != null
                 ? loadingFootprint : displayedFootprint;
+        // Before the first upload, try the measured close slot again. A newly
+        // free alternative must not by itself restart the 400 ms timer.
+        if (previous == null && coordinator.isHud()
+                && (newCloseTurn != null || crossingEntry())) previous = closeSlot;
         boolean wideLanes = sample.texture.combined
                 && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
-        if (!wideLanes && previous != null && previous.variant >= 10) previous = null;
+        boolean sideStrip = coordinator.isHud()
+                && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
+        if (previous != null && previous.variant >= 10
+                && (previous.sideRise() != 0 ? !sideStrip : !wideLanes)) previous = null;
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
         int priorVariant = previous == null ? 0 : previous.variant;
-        List<MapOverlayPlacementCoordinator.Footprint> prior = priorVariant == 0
+        List<MapOverlayPlacementCoordinator.Footprint> sides = null;
+        List<MapOverlayPlacementCoordinator.Footprint> prior;
+        if (previous != null && previous.sideRise() != 0) {
+            sides = alternateLegs(coordinator, 2);
+            prior = new ArrayList<>(1);
+            for (MapOverlayPlacementCoordinator.Footprint f : sides) {
+                if (!previous.legName.equals(f.legName)) continue;
+                MapOverlayPlacementCoordinator.Footprint kept = f.tiltSide(previous.sideRise());
+                if (kept != null) prior.add(kept);
+            }
+        } else prior = priorVariant == 0
                 ? candidates : priorVariant >= 12 ? raisedCorners(candidates, priorVariant, coordinator.viewportHeight())
                 : alternateLegs(coordinator, priorVariant);
         if (previous != null) {
@@ -262,7 +283,9 @@ final class PrimaryTurnPlacemark {
             // or if even the shortest leg clips the viewport in every direction.
             if (variant == 3 && !plan.needsOuterLeg()) break;
             List<MapOverlayPlacementCoordinator.Footprint> measured =
-                    variant == priorVariant ? prior : alternateLegs(coordinator, variant);
+                    variant == priorVariant ? prior : variant == 2 && sides != null
+                            ? sides : alternateLegs(coordinator, variant);
+            if (variant == 2) sides = measured;
             if (variant == 3) outer = measured;
             plan.consider(measured);
         }
@@ -289,6 +312,7 @@ final class PrimaryTurnPlacemark {
                 if (variant != priorVariant)
                     plan.consider(raisedCorners(candidates, variant, coordinator.viewportHeight()));
         }
+        if (sideStrip) plan.considerSideStrip(sides);
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);
@@ -322,6 +346,7 @@ final class PrimaryTurnPlacemark {
 
     private void resetApproach() {
         approach = null;
+        firstApproach = null;
         newCloseTurn = null;
         closeSlot = null;
         stableSince = -1L;
@@ -341,9 +366,14 @@ final class PrimaryTurnPlacemark {
                 && now >= sample.sampledAt && now - sample.sampledAt < maxAge;
     }
 
+    private boolean crossingEntry() {
+        return firstApproach != null && closeSlot != null
+                && ((FactoryTurnArtwork) firstApproach.texture.provider).meters < MIN_ENTRY_METERS;
+    }
+
     // Receipt can precede the shared layout by 200 ms. A 21 m sample followed
-    // by an 18 m sample in that interval is not a new close maneuver.
-    private void recordReceipt(PrimaryTurnSample sample) {
+    // by an 18 m sample without a measured slot must not open a new entry.
+    private void recordReceipt(PrimaryTurnSample sample, MapOverlayPlacementCoordinator coordinator) {
         if (receivedEpoch != sample.routeEpoch) {
             receivedTurns.clear();
             receivedEpoch = sample.routeEpoch;
@@ -351,6 +381,19 @@ final class PrimaryTurnPlacemark {
         }
         double meters = ((FactoryTurnArtwork) sample.texture.provider).meters;
         boolean first = receivedTurns.add(sample.turn.id);
+        if (first) {
+            firstApproach = coordinator.isHud() && meters >= MIN_ENTRY_METERS ? sample : null;
+            closeSlot = null;
+        } else if (firstApproach != null) {
+            // An accelerated following turn can rely on historical projections above
+            // 20 m. Only its actual, uninterrupted 400 ms qualify across the boundary.
+            long now = SystemClock.elapsedRealtime();
+            boolean measured = closeSlot != null && stableSince >= 0L
+                    && (!followingRoom || now - firstSlotSince >= STABLE_ROOM_MS);
+            firstApproach = isCurrent(firstApproach, sample.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)
+                    && sameStructure(firstApproach, sample) && meters >= MIN_NEW_TURN_METERS
+                    && (meters >= MIN_ENTRY_METERS || measured) ? sample : null;
+        }
         if (meters < MIN_NEW_TURN_METERS || meters >= MIN_ENTRY_METERS) newCloseTurn = null;
         else if (first || sameSource(newCloseTurn, sample)) newCloseTurn = sample;
         else newCloseTurn = null;
@@ -368,14 +411,14 @@ final class PrimaryTurnPlacemark {
             return;
         }
         if (fromFactory(current) && ((FactoryTurnArtwork) current.texture.provider).meters > MAX_ROUTE_METERS) {
-            recordReceipt(current);
+            recordReceipt(current, coordinator);
             clear(collection, coordinator, "outside_approach");
             return;
         }
         if (approach != null && (!sameSource(approach, current)
                 || !isCurrent(approach, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
             clear(collection, coordinator, sameSource(approach, current) ? "source_expired" : "source_changed");
-        if (fromFactory(current)) recordReceipt(current);
+        if (fromFactory(current)) recordReceipt(current, coordinator);
         if (sameSource(displayed, current) && displayed.texture == current.texture) displayed = current;
         if (displayed != null && (!sameSource(displayed, current)
                 || !isCurrent(displayed, current.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)))
@@ -422,8 +465,20 @@ final class PrimaryTurnPlacemark {
                 clear(collection, coordinator, sameSource(approach, sample) ? "source_expired" : "source_changed");
             boolean first = approach == null;
             double meters = ((FactoryTurnArtwork) texture.provider).meters;
-            recordReceipt(sample);
+            recordReceipt(sample, coordinator);
             choice = factoryLayout(sample, scale, coordinator, appearance);
+            long now = SystemClock.elapsedRealtime();
+            if (choice == null) firstApproach = null;
+            if (firstApproach != null) {
+                // Track exact-slot continuity independently. Above 20 m keep the
+                // ordinary admission clock, even when the best free slot changes.
+                if (!sameSlot(closeSlot, choice.footprint)) firstSlotSince = now;
+                closeSlot = choice.footprint;
+                if (crossingEntry()) {
+                    stableSince = Math.max(stableSince, firstSlotSince);
+                    followingRoom = false;
+                }
+            }
             if (newCloseTurn != null && choice != null) {
                 if (!sameSlot(closeSlot, choice.footprint) || !sameStructure(approach, sample)) {
                     stableSince = -1L;
@@ -440,7 +495,6 @@ final class PrimaryTurnPlacemark {
                 clearVisuals(collection, coordinator);
                 return;
             }
-            long now = SystemClock.elapsedRealtime();
             if (stableSince < 0L) stableSince = now;
             if (first && meters <= 40d)
                 followingRoom = coordinator.hadFollowingRoom(now, STABLE_ROOM_MS,
@@ -516,6 +570,7 @@ final class PrimaryTurnPlacemark {
                 displayed = loadingSample;
                 if (nativeFactory) {
                     entered = true;
+                    firstApproach = null;
                     newCloseTurn = null;
                     closeSlot = null;
                 }

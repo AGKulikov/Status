@@ -178,6 +178,7 @@ final class FactoryTurnRenderer {
     }
 
     Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
+        if (footprint.sideRise() != 0) return tiltSide(render(footprint.nativeCorner), footprint);
         if (footprint.nativeCorner != null) return raiseCorner(render(footprint.nativeCorner), footprint);
         if (variant == 0 && footprint.variant != 0) {
             FactoryTurnRenderer other = alternatives[footprint.variant - 1];
@@ -196,6 +197,27 @@ final class FactoryTurnRenderer {
                 || bitmap.getHeight() != footprint.height)
             throw new IllegalArgumentException("Maneuver image differs from measured footprint");
         return bitmap;
+    }
+
+    static Bitmap tiltSide(Bitmap source, MapOverlayPlacementCoordinator.Footprint f) {
+        Bitmap target = Bitmap.createBitmap(f.width, f.height, Bitmap.Config.ARGB_8888);
+        target.setDensity(source.getDensity());
+        Canvas canvas = new Canvas(target);
+        boolean right = "RIGHT_CENTER".equals(f.legName);
+        // Copy all columns touching the factory body verbatim, with integer offset.
+        canvas.save();
+        canvas.clipRect(right ? 0 : f.split, 0, right ? f.split : f.width, f.height);
+        canvas.drawBitmap(source, 0f, f.bodyOffset, null);
+        canvas.restore();
+        // The shear is zero at the join. Only the original side tail is tilted.
+        canvas.clipRect(right ? f.split : 0, 0, right ? f.width : f.split, f.height);
+        Matrix tail = new Matrix();
+        tail.setValues(new float[]{
+                1f, 0f, 0f,
+                f.shear, 1f, f.bodyOffset - f.shear * f.split,
+                0f, 0f, 1f});
+        canvas.drawBitmap(source, tail, new Paint(Paint.FILTER_BITMAP_FLAG));
+        return target;
     }
 
     static Bitmap raiseCorner(Bitmap source, MapOverlayPlacementCoordinator.Footprint f) {

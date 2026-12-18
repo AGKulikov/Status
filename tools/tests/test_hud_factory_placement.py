@@ -678,6 +678,107 @@ public final class HudFactoryPlacement {
         check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
     }
 
+    private void testCrossingEntry(boolean readyBeforeCrossing) throws Exception {
+        // Count the first measured position, never the first unprojected receipt.
+        int start=readyBeforeCrossing?22:20;
+        sample=RecordingMap.nativeInput(null,start,950);
+        p.withdrawInvalid(map,sample,c);
+        frame(1000,start);
+        frame(1200,start-1);
+        frame(1399,start-2);
+        check(map.pins.isEmpty());
+        frame(1400,start-2);
+        if(!hud && !readyBeforeCrossing) {
+            check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+            return;
+        }
+        RecordingMap.Pin pin=map.pin;
+        check(pin!=null && !pin.visible);
+        pin.loaded.onTaskFinished();
+        check(!pin.visible);
+        if(!readyBeforeCrossing)
+            check(p.consumeFollowingReady() && !p.consumeFollowingReady());
+        frame(1450,17);
+        if(!hud) {
+            check(!pin.visible && map.pins.isEmpty());
+            return;
+        }
+        check(pin.visible && p.replacesCard(sample,c));
+        c.setProtectedAreas(null,new float[]{0,0,728,190});
+        frame(1500,16);
+        check(!pin.visible && map.pins.isEmpty());
+        c.setProtectedAreas(null,null);
+        frame(1600,15);
+        frame(2000,12);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
+    private void testInterruptedEntry(String mode) throws Exception {
+        if(mode.equals("blockedFirst")) c.setProtectedAreas(null,new float[]{0,0,728,190});
+        frame(1000,21);
+        c.setProtectedAreas(null,null);
+        frame(1200,20);
+        frame(1400,20);
+        RecordingMap.Pin old=map.pin;
+        if(mode.equals("blockedFirst")) check(old==null);
+        else check(old!=null && !old.visible);
+        if(mode.equals("lost")) p.withdrawInvalid(map,null,c);
+        if(mode.equals("blocked")) c.setProtectedAreas(null,new float[]{0,0,728,190});
+        if(mode.equals("structure")) lanes=true;
+        if(mode.equals("transient")) {
+            PrimaryTurnSample other=RecordingMap.nativeInput(sample,19,1410);
+            other.texture.combined=true;
+            p.withdrawInvalid(map,other,c);
+        }
+        if(old!=null) old.loaded.onTaskFinished();
+        long at=mode.equals("expired")?2900:1450;
+        frame(at,mode.equals("below")?9:18);
+        check((old==null || !old.visible) && map.pins.isEmpty());
+        c.setProtectedAreas(null,null);
+        lanes=false;
+        frame(at+100,15);
+        frame(at+550,10);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
+    private void testUninterruptedSlotChange(boolean beforeBoundary) throws Exception {
+        frame(1000,24);
+        frame(1200,22);
+        float[] wall={365,0,728,190};
+        if(beforeBoundary) {
+            c.setProtectedAreas(null,wall);
+            frame(1350,21);
+        }
+        // The regular 20+ m gate still permits an upload at 400 ms.
+        frame(1400,20);
+        RecordingMap.Pin pending=map.pin;
+        check(pending!=null && !pending.visible);
+        pending.loaded.onTaskFinished();
+        if(!beforeBoundary) c.setProtectedAreas(null,wall);
+        frame(1450,19);
+        check(!pending.visible && map.pins.isEmpty());
+        long due=(beforeBoundary?1350:1450)+400;
+        frame(due-1,14);
+        check(map.pins.isEmpty() && "waiting_for_stable_room".equals(p.placementReason()));
+        frame(due,13);
+        RecordingMap.Pin replacement=map.pin;
+        check(replacement!=null && !replacement.visible && replacement!=pending);
+        replacement.loaded.onTaskFinished();
+        frame(due+10,12);
+        check(!pending.visible && replacement.visible && p.replacesCard(sample,c));
+    }
+
+    private void testExpiredReceiptBeforeFirstLayout() throws Exception {
+        // A stale receipt must not survive merely because the HUD was throttled.
+        sample=RecordingMap.nativeInput(null,21,1000);
+        p.withdrawInvalid(map,sample,c);
+        long at=1000+PrimaryTurnSample.FRESH_MS;
+        frame(at,20);
+        frame(at+200,18);
+        frame(at+400,16);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
     private void testCloseDeadline() throws Exception {
         frame(1000,17);
         frame(1400,10);
@@ -766,7 +867,9 @@ public final class HudFactoryPlacement {
         frame(mode.equals("short")?1399:1400,21);
         if(!mode.equals("yes") && !mode.equals("late") && !mode.equals("blocked")) {
             check(map.pins.isEmpty() && "waiting_for_stable_room".equals(p.placementReason()));
-            frame(1566,18);check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+            frame(1566,18);
+            // Only the HUD can keep measuring the first slot, for the full 400 ms.
+            check(map.pins.isEmpty() && (hud?"waiting_for_stable_room":"late_entry").equals(p.placementReason()));
             return;
         }
         RecordingMap.Pin pin=map.pin;
@@ -859,6 +962,21 @@ public final class HudFactoryPlacement {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("entry-boundary")) {
+            for (boolean profile : new boolean[]{false,true}) {
+                hud=profile;
+                new HudFactoryPlacement().testCrossingEntry(false);
+                new HudFactoryPlacement().testCrossingEntry(true);
+                new HudFactoryPlacement().testExpiredReceiptBeforeFirstLayout();
+            }
+            hud=true;
+            new HudFactoryPlacement().testUninterruptedSlotChange(true);
+            new HudFactoryPlacement().testUninterruptedSlotChange(false);
+            for(String mode:new String[]{"blockedFirst","blocked","structure",
+                    "transient","lost","expired","below"})
+                new HudFactoryPlacement().testInterruptedEntry(mode);
+            return;
+        }
         if (args.length>0 && args[0].equals("late-and-finish")) {
             for (boolean profile : new boolean[]{false,true}) {
                 hud=profile;
@@ -959,6 +1077,9 @@ public final class HudFactoryPlacement {
 
 
 class HudFactoryPlacementTest(unittest.TestCase):
+    def test_first_hud_layout_can_finish_across_20m_only_while_uninterrupted(self):
+        self.run_replay('entry-boundary')
+
     def test_four_destination_projections_and_first_close_turn(self):
         self.run_replay('late-and-finish')
 
