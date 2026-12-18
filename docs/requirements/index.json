@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "7be4eb8fac2bb9cd2c208bdd32ffe9156d6ce070b2a1655af603dd2a7f26794d",
+  "ledger_sha256": "df629bf02a90c8892a2086223db347fb3e7be75025dd6803b7fb3ec98ec2d9b2",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6289,12 +6289,22 @@
     {
       "key": "S442",
       "start": 9343,
-      "end": 9347,
+      "end": 9348,
       "level": 3,
       "title": "18.12.2026 · Результаты 3.9.9",
       "parents": [
         "S000",
         "S441"
+      ]
+    },
+    {
+      "key": "S443",
+      "start": 9349,
+      "end": 9353,
+      "level": 2,
+      "title": "18.12.2026 · Проверка после установки 3.9.9 на KX11",
+      "parents": [
+        "S000"
       ]
     }
   ]
