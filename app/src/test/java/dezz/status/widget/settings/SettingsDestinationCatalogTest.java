@@ -53,6 +53,7 @@ public final class SettingsDestinationCatalogTest {
             "dezz.status.widget.MqttSettingsActivity",
             "dezz.status.widget.NavigatorWindowSettingsActivity",
             "dezz.status.widget.PhoneConnectorSettingsActivity",
+            "ru.natro.renewallab.Lab",
             "dezz.status.widget.PhoneAppIconsActivity",
             "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",
             "dezz.status.widget.PopupSettingsActivity",
@@ -132,6 +133,23 @@ public final class SettingsDestinationCatalogTest {
         assertEquals(SettingsDestinationCatalog.all().size(),
                 SettingsDestinationCatalog.search("  ").size());
         assertTrue(SettingsDestinationCatalog.search("несуществующий-запрос").isEmpty());
+    }
+
+    @Test
+    public void testProfileRenewalHasOnePhoneDestinationIndependentOfBluetooth() {
+        SettingsDestinationCatalog.Destination entry =
+                SettingsDestinationCatalog.byId("iphone_renewal");
+        assertNotNull(entry);
+        assertEquals(SettingsDestinationCatalog.Group.PHONE, entry.group);
+        assertEquals("ru.natro.renewallab.Lab", entry.activityClassName);
+        assertTrue(entry.subtitle.contains("Продлить все"));
+        assertTrue(entry.subtitle.contains("профилем разработки"));
+        assertEquals("dezz.status.widget.PhoneConnectorSettingsActivity",
+                SettingsDestinationCatalog.byId("connector_phone").activityClassName);
+        for (String query : Arrays.asList("Автопродление", "подпись", "Natro Test",
+                "MobileProvision", "срок действия", "Renewal", "Refresh All", "продлить все", "расширения")) {
+            assertSearchContains(query, entry.id);
+        }
     }
 
     @Test

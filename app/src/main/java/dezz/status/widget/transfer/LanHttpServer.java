@@ -3,6 +3,8 @@ package dezz.status.widget.transfer;
 
 import java.io.*;
 import java.net.*;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
@@ -32,6 +34,8 @@ public final class LanHttpServer implements AutoCloseable {
         }
         public String token() { String auth = headers.get("authorization"); return auth != null && auth.startsWith("Bearer ") ? auth.substring(7) : ""; }
     }
+    static final long MAX_DRIVE_BYTES = 1L << 32;
+    private final boolean drive;
     private final Handler handler;
     private final ServerSocket server;
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
@@ -40,7 +44,26 @@ public final class LanHttpServer implements AutoCloseable {
     private volatile boolean closed;
     private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "natro-lan-deadline"));
     public LanHttpServer(int port, Handler handler) throws IOException {
-        this.handler = handler; server = new ServerSocket(); server.setReuseAddress(true); server.bind(new InetSocketAddress(port));
+        this(port, handler, null);
+    }
+    // The native protocol is available ONLY on a separate, encrypted listener.
+    LanHttpServer(int port, Handler handler, SSLServerSocketFactory tls) throws IOException {
+        this.handler = handler;
+        drive = tls != null;
+        server = drive ? tls.createServerSocket() : new ServerSocket();
+        try {
+            if (drive) {
+                SSLServerSocket secure = (SSLServerSocket) server;
+                secure.setUseClientMode(false);
+                List<String> protocols = new ArrayList<>(Arrays.asList(secure.getSupportedProtocols()));
+                protocols.retainAll(Arrays.asList("TLSv1.2", "TLSv1.3"));
+                secure.setEnabledProtocols(protocols.toArray(new String[0]));
+            }
+            server.setReuseAddress(true);
+            server.bind(new InetSocketAddress(port));
+        } catch (IOException | RuntimeException error) {
+            server.close(); throw error;
+        }
         new Thread(this::accept, "natro-lan-listener").start();
     }
     public int port() { return server.getLocalPort(); }
@@ -48,6 +71,8 @@ public final class LanHttpServer implements AutoCloseable {
         while (!closed) try {
             Socket socket = server.accept(); socket.setSoTimeout(20_000);
             if (!local(socket.getInetAddress()) || !local(socket.getLocalAddress())) { socket.close(); continue; }
+            if (drive && (!(socket.getInetAddress() instanceof Inet4Address)
+                    || !(socket.getLocalAddress() instanceof Inet4Address))) { socket.close(); continue; }
             clients.add(socket);
             try { workers.execute(() -> serve(socket)); }
             catch (RejectedExecutionException busy) { clients.remove(socket); socket.close(); }
@@ -79,15 +104,33 @@ public final class LanHttpServer implements AutoCloseable {
                 bytes += line.length(); if (bytes > 16384) throw new IOException("Заголовок слишком велик");
                 int colon = line.indexOf(':'); if (colon < 1) throw new IOException("Некорректный заголовок");
                 String key = line.substring(0, colon).toLowerCase(Locale.ROOT), value = line.substring(colon + 1).trim();
+                if (!key.matches("[a-z0-9!#$%&'*+.^_`|~-]+")) throw new IOException("Некорректный заголовок");
                 if (headers.put(key, value) != null) throw new IOException("Повтор заголовка");
             }
             String address = socket.getLocalAddress().getHostAddress();
             String authority = (address.contains(":") ? "[" + address + "]" : address) + ":" + server.getLocalPort();
             if (!authority.equalsIgnoreCase(headers.get("host"))) { respond(output, 403, "text/plain", "Недопустимый Host"); return; }
             String origin = headers.get("origin");
-            if (origin != null && !origin.equalsIgnoreCase("http://" + authority)) { respond(output, 403, "text/plain", "Другой Origin запрещён"); return; }
+            if (drive && (origin != null || !"1".equals(headers.get("x-natro-drive"))
+                    || !start[1].startsWith("/v1/") || start[1].contains("?") || headers.containsKey("cookie"))) {
+                respond(output, 403, "text/plain", "Доступ запрещён"); return;
+            }
+            if (!drive && origin != null && !origin.equalsIgnoreCase("http://" + authority)) { respond(output, 403, "text/plain", "Другой Origin запрещён"); return; }
             if (headers.containsKey("transfer-encoding")) throw new IOException("Нужен Content-Length");
             long length = Long.parseLong(headers.getOrDefault("content-length", "0"));
+            if (drive) {
+                if (length < 0 || length > MAX_DRIVE_BYTES) { respond(output, 413, "application/json", "{}"); return; }
+                boolean post = start[0].equals("POST");
+                if (post ? !headers.containsKey("content-length") : !start[0].equals("GET") || length != 0) {
+                    respond(output, 400, "application/json", "{}"); return;
+                }
+                if ("100-continue".equalsIgnoreCase(headers.get("expect"))) {
+                    output.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                    output.flush();
+                }
+                handler.handle(new Request(start[0], start[1], authority, headers, length, input), output);
+                return;
+            }
             if (length < 0 || length > MAX_UPLOAD) { respond(output, 413, "text/plain", "Лимит файла — 256 МиБ"); return; }
             if (!start[0].equals("GET") && (!start[0].equals("POST") || !"1".equals(headers.get("x-natro-client")) || origin == null)) {
                 respond(output, 403, "text/plain", "Недопустимый запрос"); return;

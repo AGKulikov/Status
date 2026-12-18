@@ -32,16 +32,46 @@ public final class LanTrustStore implements LanPairing.TrustStore {
             try {
                 SharedPreferences.Editor edit=prefs.edit().putStringSet("hashes",new HashSet<>(values));
                 if(values.size()>hashes().size())edit.putBoolean("auto_start",true);
-                if(values.isEmpty())edit.putBoolean("auto_start",false).putBoolean("remote_commands",false);
+                if(values.isEmpty()) {
+                    edit.putBoolean("remote_commands",false);
+                    if(driveHash().isEmpty())edit.putBoolean("auto_start",false);
+                }
                 boolean success=edit.commit();
                 if(!success)storageFailed=true;
                 return success;
             }catch(RuntimeException error){storageFailed=true;return false;}
         }
     }
+    // One iPhone grant per head unit. No browser or shell privileges.
+    String driveHash() {
+        synchronized(LOCK) {
+            if(storageFailed)return "";
+            try {
+                Set<String> values=prefs.getStringSet("drive_v1",Collections.emptySet());
+                if(values.size()!=1)return "";
+                String hash=values.iterator().next();
+                return hash.matches("[a-f0-9]{64}") ? hash : "";
+            }catch(RuntimeException invalid){return "";}
+        }
+    }
+    boolean setDriveHash(String hash) {
+        synchronized(LOCK) {
+            if(storageFailed||(!hash.isEmpty()&&!hash.matches("[a-f0-9]{64}")))return false;
+            try {
+                SharedPreferences.Editor editor=prefs.edit().putStringSet("drive_v1",
+                        hash.isEmpty()?Collections.emptySet():Collections.singleton(hash));
+                if(!hash.isEmpty())editor.putBoolean("auto_start",true);
+                else if(hashes().isEmpty())editor.putBoolean("auto_start",false);
+                if(editor.commit())return true;
+            }catch(RuntimeException ignored){}
+            storageFailed=true;
+            return false;
+        }
+    }
+    public boolean hasPeer() {return !driveHash().isEmpty()||!hashes().isEmpty();}
     public boolean autoStart() {
         synchronized(LOCK) {
-            try{return !storageFailed&&prefs.getBoolean("auto_start",false)&&!hashes().isEmpty();}
+            try{return !storageFailed&&prefs.getBoolean("auto_start",false)&&hasPeer();}
             catch(RuntimeException invalid){return false;}
         }
     }

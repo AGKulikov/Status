@@ -1,0 +1,26 @@
+[package]
+name = "natroportal"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "=0.21.1"
+isideload = { path = "build/upstream", default-features = false }
+plist = "1.8"
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+zeroize = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = {version = "1", features = ["time", "rt", "net", "sync", "macros"]}
+
+[profile.release]
+opt-level = "s"
+strip = true
+codegen-units = 4
+
+[profile.dev]
+debug = 0

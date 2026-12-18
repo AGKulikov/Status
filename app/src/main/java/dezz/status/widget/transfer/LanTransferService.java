@@ -39,6 +39,15 @@ public final class LanTransferService extends Service {
         }
     }
     private volatile LanHttpServer server;
+    private volatile DriveHost drive;
+    private final Runnable driveTimeout = new Runnable() {
+        @Override public void run() {
+            DriveHost host = drive;
+            if (destroyed || host == null) return;
+            host.closeIfIdle();
+            main.postDelayed(this, 15_000);
+        }
+    };
     private volatile LanFileStore files;
     private NatroSharedFolder sharedFolder;
     private volatile AdbConsoleSession adb;
@@ -68,7 +77,14 @@ public final class LanTransferService extends Service {
                 pairing = new LanPairing(SystemClock.elapsedRealtime(),trust); adb = new AdbConsoleSession(this);
                 remoteCommands=trust.commandsAllowed();
                 synchronized (this) { if (destroyed) { adb.close(); return; } server = new LanHttpServer(PORT, this::request); }
+                DriveHost host = new DriveHost(this, trust);
+                synchronized (this) {
+                    if (destroyed) { host.close(); return; }
+                    drive = host;
+                    main.postDelayed(driveTimeout,15_000);
+                }
                 status = "Сервер включён";
+                try { host.open(false); } catch (IllegalStateException unavailable) { /* shown separately */ }
             } catch (Exception error) { status = "Не удалось запустить сервер: " + error.getMessage(); }
         }, "natro-lan-start").start();
     }
@@ -90,12 +106,23 @@ public final class LanTransferService extends Service {
         if(trust==null||!trust.setCommandsAllowed(value))throw new IllegalStateException("Разрешение ADB не сохранено");
         remoteCommands=value;
     }
+    public String driveStatus() { return drive == null ? "«Файлы» ещё не готовы" : drive.status(); }
+    public boolean driveReady() { return drive != null && !destroyed; }
+    public void beginDrive() {
+        if (!driveReady()) throw new IllegalStateException("Сначала включите сервер");
+        drive.open(true);
+    }
+    public void revokeDrive() {
+        if (!driveReady()) throw new IllegalStateException("Сначала включите сервер");
+        try { drive.revoke(); } catch (IllegalStateException failure) { stopSelf(); throw failure; }
+    }
     public void rotate() {
         remoteCommands=false;
         boolean revoked=pairing==null||pairing.rotate(SystemClock.elapsedRealtime());
         if (server != null) server.cancelConnections();
         if (adb != null) adb.cancel("Сопряжения отозваны");
         if (dumpSession != null) dumpSession.cancel("Сопряжения отозваны");
+        if(driveReady())revokeDrive();
         if(!revoked){stopSelf();throw new IllegalStateException("Не удалось сохранить отзыв доступа; сервер остановлен");}
     }
     public String text() { return clipboard; }
@@ -397,7 +424,7 @@ public final class LanTransferService extends Service {
     }
     private static void json(OutputStream output, int code, JSONObject body) throws IOException { LanHttpServer.respond(output, code, "application/json", body.toString()); }
     @Override public void onDestroy() {
-        synchronized (this) { destroyed = true; if (server != null) server.close(); }
+        synchronized (this) { destroyed = true; if (server != null) server.close(); if (drive != null) drive.close(); }
         remoteCommands = false; if (adb != null) adb.close(); instance = null; main.removeCallbacksAndMessages(null); super.onDestroy();
         exportWorker.shutdownNow();
         if(dumpSession!=null)dumpSession.close();

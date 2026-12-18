@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d657d65da591839daf3ab03a354159135b05fe78d15b4687c3c30de87edff923",
+  "ledger_sha256": "30dd8d2ac9e80e9eb7d421da7a021d31fecee6ed7aa938b2231ca694d5a47ac1",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1799,6 +1799,22 @@
     },
     "FILES-005": {
       "line": 9315,
+      "module": "modules/FILES.md"
+    },
+    "RENEW-001": {
+      "line": 9379,
+      "module": "modules/RENEW.md"
+    },
+    "RENEW-002": {
+      "line": 9380,
+      "module": "modules/RENEW.md"
+    },
+    "FILES-006": {
+      "line": 9402,
+      "module": "modules/FILES.md"
+    },
+    "FILES-007": {
+      "line": 9403,
       "module": "modules/FILES.md"
     }
   },
@@ -6340,9 +6356,39 @@
     {
       "key": "S447",
       "start": 9371,
-      "end": 9373,
+      "end": 9374,
       "level": 2,
       "title": "18.12.2026 · Условие объединения 4.0.0 и результаты отдельной ветки",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S448",
+      "start": 9375,
+      "end": 9383,
+      "level": 2,
+      "title": "18.12.2026 · Отдельная ветка интеграции продления iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S449",
+      "start": 9384,
+      "end": 9395,
+      "level": 2,
+      "title": "18.12.2026 · Продлить все совместимые приложения iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S450",
+      "start": 9396,
+      "end": 9405,
+      "level": 2,
+      "title": "18.12.2026 · Хранилище в «Файлах» и две группы локального обмена для 4.0.0",
       "parents": [
         "S000"
       ]
