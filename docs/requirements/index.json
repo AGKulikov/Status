@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "d462a8f39725279529f9f22fbe814ea7ad16cf0f9fb649b57a5184d997c01a67",
+  "ledger_sha256": "7be4eb8fac2bb9cd2c208bdd32ffe9156d6ce070b2a1655af603dd2a7f26794d",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6279,11 +6279,22 @@
     {
       "key": "S441",
       "start": 9339,
-      "end": 9341,
+      "end": 9342,
       "level": 2,
       "title": "18.12.2026 · Подготовка выпуска 3.9.9",
       "parents": [
         "S000"
+      ]
+    },
+    {
+      "key": "S442",
+      "start": 9343,
+      "end": 9347,
+      "level": 3,
+      "title": "18.12.2026 · Результаты 3.9.9",
+      "parents": [
+        "S000",
+        "S441"
       ]
     }
   ]
