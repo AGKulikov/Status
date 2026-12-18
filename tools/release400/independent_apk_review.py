@@ -54,6 +54,27 @@ def identity(aapt, path):
     labels = [line for line in text.splitlines() if line.startswith("application-label")]
     return fields, sdk, labels
 
+SERVICE_PERMISSION = "ru.natro.statuswidget.permission.SERVICE_MODE_INTERNAL"
+
+
+def permission_delta(app, previous, current, tree):
+    # The Wi-Fi platform permission and the app's own IPC declaration are distinct.
+    expected = list(previous)
+    added = []
+    if app == "natro":
+        added = ["android.permission.CHANGE_WIFI_MULTICAST_STATE", SERVICE_PERMISSION]
+        expected.append("permission: " + SERVICE_PERMISSION)
+        expected.extend("uses-permission: name='" + name + "'" for name in added)
+        blocks = re.split(r"(?m)^ *E: ", tree)
+        declarations = [block for block in blocks if block.startswith("permission (")
+                        and 'android:name(0x01010003)="' + SERVICE_PERMISSION + '"' in block]
+        require(len(declarations) == 1, "Missing or duplicate service permission declaration")
+        levels = re.findall(r"(?m)^ *A: android:protectionLevel\(0x01010009\)=(.*)$", declarations[0])
+        require(levels == ["(type 0x11)0x2"], "Service IPC must have signature protection only")
+    require(sorted(current) == sorted(expected), "Unexpected permission delta: " + app)
+    return added
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("sdk", "release", "candidate", "references", "output"):
@@ -85,9 +106,8 @@ def main():
             require("application-label:'Natro'" in labels, "Natro application label differs")
         old_permissions = command(args.sdk / "aapt", "dump", "permissions", previous).splitlines()
         permissions = command(args.sdk / "aapt", "dump", "permissions", apk).splitlines()
-        added = ["android.permission.CHANGE_WIFI_MULTICAST_STATE"] if app == "natro" else []
-        expected = old_permissions + ["uses-permission: name='" + p + "'" for p in added]
-        require(sorted(permissions) == sorted(expected), "Unexpected permission delta: " + app)
+        tree = command(args.sdk / "aapt", "dump", "xmltree", apk, "AndroidManifest.xml") if app == "natro" else ""
+        added = permission_delta(app, old_permissions, permissions, tree)
         for path in (apk, previous):
             common = [args.sdk / "apksigner", "verify", "--verbose", "--print-certs"]
             schemes = command(*common, "--min-sdk-version", "24", path)
@@ -114,6 +134,7 @@ def main():
                 revision = archive.read("META-INF/version-control-info.textproto").decode()
             require(re.findall(r'^\s*revision:\s*"([0-9a-f]{40})"\s*$', revision, re.M) == [args.source],
                     "APK embedded source revision differs from the published source")
+            item["signatureOnlyDeclaredPermissions"] = [SERVICE_PERMISSION]
             item["embeddedGitSourceRevision"] = args.source
             item["renewalPayloadSha256"] = {name: current_payload[name] for name in (
                 "lib/arm64-v8a/librenewal.so", "lib/arm64-v8a/libnatroportal.so",

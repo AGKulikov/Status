@@ -54,8 +54,12 @@ the packaged ARM64 libraries, Android 9 imports, JNI descriptors and credits
 via renewal/check_native.py on the unsigned APK. The publisher repeats that
 check on the reconstructed signed APK. The summary compares payload hashes
 for both APKs and keeps the separate host checks out of the unittest totals.
-The only permitted new manifest permission is CHANGE_WIFI_MULTICAST_STATE for
-iPhone discovery on the local network. Device and Apple service checks are pending.
+The only new Android platform permission is CHANGE_WIFI_MULTICAST_STATE for
+iPhone discovery on the local network. Natro also defines and uses the app-owned
+ru.natro.statuswidget.permission.SERVICE_MODE_INTERNAL permission for service
+mode. The independent verifier requires exactly signature protection on its binary
+manifest declaration and rejects any additional permissions. Navigator must have
+no permission changes. Device and Apple service checks are pending.
 
 ## Local signing
 

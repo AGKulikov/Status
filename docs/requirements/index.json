@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "5e73e557e5efc9dfc193fec797f51a8c61cf987bf1e48c24ca0cf1a870e20814",
+  "ledger_sha256": "904372f831f38653f2600c55357afaf0744d33667d0fa88fdeffec94a6496b5c",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6410,7 +6410,7 @@
     {
       "key": "S452",
       "start": 9421,
-      "end": 9433,
+      "end": 9435,
       "level": 2,
       "title": "18.12.2026 · Сервисный режим охватывает функции Natro по умолчанию",
       "parents": [
