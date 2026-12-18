@@ -1,0 +1,672 @@
+{
+  "control": {
+    "early_80": {
+      "retained": {
+        "shown": 2
+      },
+      "without_timers": {
+        "shown": 2
+      },
+      "without_timers_and_cursor": {
+        "shown": 2
+      },
+      "without_timers_and_camera": {
+        "shown": 2
+      },
+      "without_timers_and_panels": {
+        "shown": 2
+      },
+      "without_timers_and_events": {
+        "shown": 2
+      },
+      "without_timers_and_destination": {
+        "shown": 2
+      }
+    },
+    "early_75": {
+      "retained": {
+        "shown": 2
+      },
+      "without_timers": {
+        "shown": 2
+      },
+      "without_timers_and_cursor": {
+        "shown": 2
+      },
+      "without_timers_and_camera": {
+        "shown": 2
+      },
+      "without_timers_and_panels": {
+        "shown": 2
+      },
+      "without_timers_and_events": {
+        "shown": 2
+      },
+      "without_timers_and_destination": {
+        "shown": 2
+      },
+      "nw": {
+        "shown": 2
+      },
+      "ne": {
+        "shown": 2
+      },
+      "sw": {
+        "shown": 2
+      },
+      "se": {
+        "shown": 2
+      }
+    },
+    "exit_80": {
+      "retained": {
+        "request": 5,
+        "blocked": 3
+      },
+      "retained_by_distance_m": {
+        "144": "request",
+        "143": "request",
+        "140": "request",
+        "125": "request",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "request",
+        "35": "blocked"
+      },
+      "without_timers": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_by_distance_m": {
+        "144": "shown",
+        "143": "shown",
+        "140": "shown",
+        "125": "shown",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "shown",
+        "35": "blocked"
+      },
+      "without_timers_and_cursor": {
+        "shown": 7,
+        "blocked": 1
+      },
+      "without_timers_and_camera": {
+        "shown": 8
+      },
+      "without_timers_and_panels": {
+        "shown": 8
+      },
+      "without_timers_and_events": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_and_destination": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "single_timer_relayout_by_distance_m": {
+        "144": {
+          "old": "TOP_RIGHT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "143": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "140": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "125": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "118": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cursor"
+        },
+        "110": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cursor"
+        },
+        "60": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "35": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        }
+      },
+      "near_timer_trials": {
+        "veto_cameras": 32,
+        "veto_app_overlay": 5,
+        "veto_body_clipped": 6,
+        "veto_cursor": 5
+      },
+      "pair_strict": {
+        "veto_cameras": 192,
+        "veto_app_overlay": 30,
+        "veto_body_clipped": 36,
+        "veto_cursor": 30
+      },
+      "pair_ignore_near_camera": {
+        "veto_app_overlay": 100,
+        "veto_body_clipped": 120,
+        "veto_cursor": 30,
+        "veto_route_events": 32,
+        "veto_cameras": 6
+      }
+    },
+    "exit_75": {
+      "retained": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "retained_by_distance_m": {
+        "144": "request",
+        "143": "request",
+        "140": "shown",
+        "125": "shown",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "request",
+        "35": "blocked"
+      },
+      "without_timers": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_by_distance_m": {
+        "144": "shown",
+        "143": "shown",
+        "140": "shown",
+        "125": "shown",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "shown",
+        "35": "blocked"
+      },
+      "without_timers_and_cursor": {
+        "shown": 8
+      },
+      "without_timers_and_camera": {
+        "shown": 8
+      },
+      "without_timers_and_panels": {
+        "shown": 8
+      },
+      "without_timers_and_events": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_and_destination": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "nw": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "ne": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "sw": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "se": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "single_timer_relayout_by_distance_m": {
+        "144": {
+          "old": "TOP_RIGHT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "143": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "140": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "125": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "118": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "110": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cursor"
+        },
+        "60": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "35": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        }
+      },
+      "near_timer_trials": {
+        "veto_cameras": 39,
+        "veto_body_clipped": 5,
+        "veto_cursor": 4
+      },
+      "pair_strict": {
+        "veto_cameras": 234,
+        "veto_body_clipped": 30,
+        "veto_cursor": 24
+      },
+      "pair_ignore_near_camera": {
+        "veto_app_overlay": 76,
+        "veto_body_clipped": 120,
+        "veto_route_events": 62,
+        "veto_cursor": 24,
+        "veto_cameras": 6
+      }
+    },
+    "turn_75": {
+      "retained": {
+        "shown": 4
+      },
+      "without_timers": {
+        "shown": 4
+      },
+      "without_timers_and_cursor": {
+        "shown": 4
+      },
+      "without_timers_and_camera": {
+        "shown": 4
+      },
+      "without_timers_and_panels": {
+        "shown": 4
+      },
+      "without_timers_and_events": {
+        "shown": 4
+      },
+      "without_timers_and_destination": {
+        "shown": 4
+      }
+    }
+  },
+  "candidate": {
+    "early_80": {
+      "retained": {
+        "shown": 2
+      },
+      "without_timers": {
+        "shown": 2
+      },
+      "without_timers_and_cursor": {
+        "shown": 2
+      },
+      "without_timers_and_camera": {
+        "shown": 2
+      },
+      "without_timers_and_panels": {
+        "shown": 2
+      },
+      "without_timers_and_events": {
+        "shown": 2
+      },
+      "without_timers_and_destination": {
+        "shown": 2
+      }
+    },
+    "early_75": {
+      "retained": {
+        "shown": 2
+      },
+      "without_timers": {
+        "shown": 2
+      },
+      "without_timers_and_cursor": {
+        "shown": 2
+      },
+      "without_timers_and_camera": {
+        "shown": 2
+      },
+      "without_timers_and_panels": {
+        "shown": 2
+      },
+      "without_timers_and_events": {
+        "shown": 2
+      },
+      "without_timers_and_destination": {
+        "shown": 2
+      },
+      "nw": {
+        "shown": 2
+      },
+      "ne": {
+        "shown": 2
+      },
+      "sw": {
+        "shown": 2
+      },
+      "se": {
+        "shown": 2
+      }
+    },
+    "exit_80": {
+      "retained": {
+        "request": 5,
+        "blocked": 3
+      },
+      "retained_by_distance_m": {
+        "144": "request",
+        "143": "request",
+        "140": "request",
+        "125": "request",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "request",
+        "35": "blocked"
+      },
+      "without_timers": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_by_distance_m": {
+        "144": "shown",
+        "143": "shown",
+        "140": "shown",
+        "125": "shown",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "shown",
+        "35": "blocked"
+      },
+      "without_timers_and_cursor": {
+        "shown": 7,
+        "blocked": 1
+      },
+      "without_timers_and_camera": {
+        "shown": 8
+      },
+      "without_timers_and_panels": {
+        "shown": 8
+      },
+      "without_timers_and_events": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_and_destination": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "single_timer_relayout_by_distance_m": {
+        "144": {
+          "old": "TOP_RIGHT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "143": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "140": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "125": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "118": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "110": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "60": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "35": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        }
+      },
+      "near_timer_trials": {
+        "veto_cameras": 32,
+        "veto_app_overlay": 5,
+        "veto_body_clipped": 6,
+        "veto_cursor": 5
+      },
+      "pair_strict": {
+        "veto_cameras": 192,
+        "veto_app_overlay": 30,
+        "veto_body_clipped": 36,
+        "veto_cursor": 30
+      },
+      "pair_ignore_near_camera": {
+        "veto_app_overlay": 100,
+        "veto_body_clipped": 120,
+        "veto_cursor": 30,
+        "veto_route_events": 32,
+        "veto_cameras": 6
+      }
+    },
+    "exit_75": {
+      "retained": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "retained_by_distance_m": {
+        "144": "request",
+        "143": "request",
+        "140": "shown",
+        "125": "shown",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "request",
+        "35": "blocked"
+      },
+      "without_timers": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_by_distance_m": {
+        "144": "shown",
+        "143": "shown",
+        "140": "shown",
+        "125": "shown",
+        "118": "blocked",
+        "110": "blocked",
+        "60": "shown",
+        "35": "blocked"
+      },
+      "without_timers_and_cursor": {
+        "shown": 8
+      },
+      "without_timers_and_camera": {
+        "shown": 8
+      },
+      "without_timers_and_panels": {
+        "shown": 8
+      },
+      "without_timers_and_events": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "without_timers_and_destination": {
+        "shown": 5,
+        "blocked": 3
+      },
+      "nw": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "ne": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "sw": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "se": {
+        "request": 3,
+        "shown": 2,
+        "blocked": 3
+      },
+      "single_timer_relayout_by_distance_m": {
+        "144": {
+          "old": "TOP_RIGHT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "143": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "140": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "125": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "118": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_RIGHT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "110": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "60": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        },
+        "35": {
+          "old": "TOP_LEFT",
+          "selected": "TOP_LEFT",
+          "turn": "blocked",
+          "timer_obstacle": "cameras"
+        }
+      },
+      "near_timer_trials": {
+        "veto_cameras": 39,
+        "veto_body_clipped": 5,
+        "veto_cursor": 4
+      },
+      "pair_strict": {
+        "veto_cameras": 234,
+        "veto_body_clipped": 30,
+        "veto_cursor": 24
+      },
+      "pair_ignore_near_camera": {
+        "veto_app_overlay": 76,
+        "veto_body_clipped": 120,
+        "veto_route_events": 62,
+        "veto_cursor": 24,
+        "veto_cameras": 6
+      }
+    },
+    "turn_75": {
+      "retained": {
+        "shown": 4
+      },
+      "without_timers": {
+        "shown": 4
+      },
+      "without_timers_and_cursor": {
+        "shown": 4
+      },
+      "without_timers_and_camera": {
+        "shown": 4
+      },
+      "without_timers_and_panels": {
+        "shown": 4
+      },
+      "without_timers_and_events": {
+        "shown": 4
+      },
+      "without_timers_and_destination": {
+        "shown": 4
+      }
+    }
+  }
+}

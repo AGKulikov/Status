@@ -225,6 +225,7 @@ final class MapOverlayPlacementCoordinator {
 
     /** Starts one deterministic high-to-low priority placement pass. */
     void beginLayout() {
+        laneOptions.clear();
         lightPreference = null;
         reservations.clear();
         projectedRoutePoints = routePoints.isEmpty()
@@ -350,6 +351,33 @@ final class MapOverlayPlacementCoordinator {
     private long observedAt = -1;
     private float turnX, turnY;
     private RectF lightPreference;
+    private final ArrayList<RectF> laneOptions = new ArrayList<>(8);
+
+    // Preview the actual lane texture in this map only. These are soft alternatives,
+    // never reservations. Hiding the lane or changing its source clears them next pass.
+    void previewLaneSlots(double latitude, double longitude, List<Footprint> footprints) {
+        laneOptions.clear();
+        if (footprints == null || footprints.isEmpty()) return;
+        float[] point = projectOrNull(latitude, longitude);
+        if (point == null) return;
+        for (Footprint f : footprints) {
+            if (f == null || !f.isUsable()) continue;
+            RectF b = rect(point[0], point[1], f.width, f.height,
+                    new Candidate(f.anchorX, f.anchorY, f.legName));
+            if (insideSafeViewport(b) && !overlapsReservation(b)) {
+                b.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
+                laneOptions.add(b);
+            }
+        }
+    }
+
+    private boolean consumesLastLaneSlot(RectF body, RectF arm) {
+        if (laneOptions.isEmpty()) return false;
+        for (RectF lane : laneOptions) {
+            if (overlapArea(lane, body) == 0 && (arm == null || overlapArea(lane, arm) == 0)) return false;
+        }
+        return true;
+    }
 
     void resetTurnPlan() {
         previousObstacles.clear();
@@ -434,10 +462,15 @@ final class MapOverlayPlacementCoordinator {
         }
 
         private boolean risk(RectF body, boolean panelsOnly) {
+            return risk(body, panelsOnly, false);
+        }
+
+        private boolean risk(RectF body, boolean panelsOnly, boolean movingLightRequest) {
             if (!panelsOnly && (dx != 0 || dy != 0) && !insideSafeViewport(new RectF(body.left + dx, body.top + dy,
                     body.right + dx, body.bottom + dy))) return true;
             for (Reservation r : reservations) {
                 if (panelsOnly && !"app_overlay".equals(r.owner)) continue;
+                if (movingLightRequest && OWNER_TRAFFIC_LIGHTS.equals(r.owner)) continue;
                 if (owner.equals(r.owner) || (r.relativeX == 0 && r.relativeY == 0
                         && r.relativeRight == 0 && r.relativeBottom == 0)) continue;
                 // Check the approach as well as the end of the prediction interval.
@@ -570,12 +603,16 @@ final class MapOverlayPlacementCoordinator {
         // An estimate may ask for measurement if a movable signal is the only
         // conflict. Only the real texture can request a different signal slot.
         private boolean canNegotiate(RectF b) {
+            return canNegotiate(b, false);
+        }
+
+        private boolean canNegotiate(RectF b, boolean movingLightRequest) {
             if (!insideSafeViewport(b)) return false;
             for (Reservation r : reservations) {
                 if (!owner.equals(r.owner) && !OWNER_TRAFFIC_LIGHTS.equals(r.owner)
                         && overlapArea(b, r.bounds) > 0) return false;
             }
-            return !risk(b);
+            return !risk(b, false, movingLightRequest);
         }
 
         private boolean promising(RectF b) {
@@ -601,6 +638,19 @@ final class MapOverlayPlacementCoordinator {
         void considerSideStrip(List<Footprint> measured) {
             if (!hud || screen == null || measured == null
                     || (best != null && (!threatened || best.sideRise() == 0))) return;
+            sideStrip(measured, false);
+            if (best != null || requestedBody != null) return;
+            for (Reservation r : reservations) {
+                if (OWNER_TRAFFIC_LIGHTS.equals(r.owner)) {
+                    // Find a request, not a free slot. The live image remains reserved
+                    // through its replacement upload, including a moving countdown.
+                    sideStrip(measured, true);
+                    break;
+                }
+            }
+        }
+
+        private void sideStrip(List<Footprint> measured, boolean request) {
             List<Footprint> options = new ArrayList<>(2);
             for (Footprint f : measured) {
                 int reach = f.maxRise();
@@ -616,7 +666,7 @@ final class MapOverlayPlacementCoordinator {
                 low = Math.max(low, (int) Math.ceil(bottom - safeBottom()));
                 high = Math.min(high, (int) Math.floor(top - safeTop()));
                 for (Reservation r : reservations) {
-                    if (owner.equals(r.owner)) continue;
+                    if (owner.equals(r.owner) || (request && OWNER_TRAFFIC_LIGHTS.equals(r.owner))) continue;
                     RectF w = r.bounds;
                     // Constrain the whole connecting arm, including the fixed
                     // end. A timer next to the tip can limit the body shift.
@@ -646,7 +696,7 @@ final class MapOverlayPlacementCoordinator {
                     if (leading != rise) options.add(f.tiltSide(leading));
                 }
             }
-            consider(options);
+            consider(options, request);
         }
 
         private boolean additionalSlot(Footprint f) {
@@ -654,6 +704,10 @@ final class MapOverlayPlacementCoordinator {
         }
 
         void consider(List<Footprint> footprints) {
+            consider(footprints, false);
+        }
+
+        private void consider(List<Footprint> footprints, boolean requestOnly) {
             if (screen == null) return;
             for (Footprint f : footprints) {
                 if (!f.isUsable() || (f.variant >= 10 && f.nativeCorner == null && !lateral(f.legName))
@@ -674,20 +728,21 @@ final class MapOverlayPlacementCoordinator {
                 // A safer slot still wins, and a real collision always vetoes it.
                 boolean same = previous != null && f.legName.equals(previous.legName)
                         && f.variant == previous.variant;
-                if (stem != null && (!shortEnough(stem) || (!canNegotiate(stem)
+                if (stem != null && (!shortEnough(stem) || (!canNegotiate(stem, requestOnly)
                         && !(hud && same && insideSafeViewport(stem)
                         && overlappingOwner(stem, owner) == null)))) continue;
                 String obstacle = overlappingOwner(b, owner);
                 if (obstacle == null && stem != null) obstacle = overlappingOwner(stem, owner);
+                if (requestOnly && !OWNER_TRAFFIC_LIGHTS.equals(obstacle)) continue;
                 if (obstacle != null) {
                     occupied++;
                     blocker = obstacle;
                     if (!OWNER_TRAFFIC_LIGHTS.equals(obstacle)) continue;
                     // Request cooperation only from movable light balloons. Fixed pins, cameras,
                     // cursor, app content and destination always veto this request.
-                    if (!canNegotiate(b)) continue;
+                    if (!canNegotiate(b, requestOnly)) continue;
                 }
-                boolean moving = risk(b) || (stem != null && risk(stem));
+                boolean moving = risk(b, false, requestOnly) || (stem != null && risk(stem, false, requestOnly));
                 boolean edge = previous == null && f.variant == 0 && f.legName.endsWith("_CENTER") && nearCursor(b);
                 double covered = routeOcclusion(b, screen, latitude, longitude, segment, position);
                 // Extra slots are optional. Do not gain one by hiding the road.
@@ -695,6 +750,9 @@ final class MapOverlayPlacementCoordinator {
                 double cost = covered + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
                         + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
                 if (hud || previous != null) cost += movementCost(f, b);
+                // A preference among safe turn placements. Never veto the last turn
+                // slot or move a sign retained by keep() to make room for a lane.
+                if (consumesLastLaneSlot(b, stem)) cost += 6d * SLOT_CHANGE_PENALTY;
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
                         requestCost = cost;
@@ -883,9 +941,9 @@ final class MapOverlayPlacementCoordinator {
         // A measured, unobstructed lane sign takes precedence over scoring a
         // partly covered one. Preserve the mandatory fallback if none fits.
         boolean preferClearLane = hud && OWNER_LANES.equals(owner);
-        boolean bestClear = false;
-        boolean stabilize = hud && previous != null
-                && (OWNER_TRAFFIC_LIGHTS.equals(owner) || OWNER_LANES.equals(owner));
+        int bestRank = -1, priorRank = -1;
+        boolean signal = OWNER_TRAFFIC_LIGHTS.equals(owner) && requireMeasuredFootprint;
+        boolean stabilize = previous != null && (signal || (hud && OWNER_LANES.equals(owner)));
         Candidate best = null, prior = null;
         Footprint bestFootprint = null, priorFootprint = null;
         RectF bestRect = null, priorRect = null;
@@ -897,16 +955,32 @@ final class MapOverlayPlacementCoordinator {
                     candidate, footprint);
             double score = score(bounds, candidate, index, previous, screen,
                     latitude, longitude, routeSegmentIndex, routeSegmentPosition);
+            int rank = 0;
+            if (preferClearLane && footprint != null) {
+                RectF text = footprint.collisionBounds(bounds);
+                // Keep the complete artwork if possible. When no leg fits,
+                // protect the measured arrows before scoring the fallback.
+                if (insideSafeViewport(bounds) && !overlapsReservation(bounds)) rank = 2;
+                else if (insideSafeViewport(text) && !overlapsReservation(text)) rank = 1;
+                if (rank == 0) {
+                    for (Reservation item : reservations)
+                        if ("primary_turn".equals(item.owner) && overlapArea(item.bounds, text) > 0) {
+                            score += 10d * SLOT_CHANGE_PENALTY;
+                            break;
+                        }
+                }
+            } else if (signal) {
+                score += signalPenalty(bounds, previous, candidate);
+            }
             if (stabilize && candidate.legName.equals(previous.legName)) {
                 prior = candidate;
                 priorFootprint = footprint;
                 priorRect = bounds;
                 priorScore = score;
+                priorRank = rank;
             }
-            boolean clear = preferClearLane && footprint != null
-                    && insideSafeViewport(bounds) && !overlapsReservation(bounds);
-            if (best == null || (clear != bestClear ? clear : score < bestScore)) {
-                bestClear = clear;
+            if (best == null || (rank != bestRank ? rank > bestRank : score < bestScore)) {
+                bestRank = rank;
                 best = candidate;
                 bestFootprint = footprint;
                 bestRect = bounds;
@@ -916,24 +990,27 @@ final class MapOverlayPlacementCoordinator {
         // Do not flip a timer or lane sign for a small change in route coverage.
         // Recheck the previous leg in the current frame. Check each obstacle
         // independently so an improvement at one cannot mask a new collision.
-        if (prior != null && prior != best && (!bestClear || priorFootprint != null)
-                && priorScore < bestScore + 4d * SLOT_CHANGE_PENALTY
+        if (prior != null && prior != best && priorRank >= bestRank
+                && priorScore < bestScore + (hud ? 4d : 1.5d) * SLOT_CHANGE_PENALTY
                 && insideSafeViewport(priorRect) && noWorseOverlap(priorRect, bestRect)) {
             best = prior;
             bestFootprint = priorFootprint;
             bestRect = priorRect;
             bestScore = priorScore;
         }
-        // A live light can free the planned turn slot if an equally safe measured placement
-        // exists. Never sacrifice viewport clearance or another reserved body for a hint.
+        // A shared tip can make zero overlap impossible. A hint may move the
+        // light only inside the mask and without increasing ANY obstacle overlap.
+        // Compare route costs separately from the preference for keeping a leg.
         if (lightPreference != null && OWNER_TRAFFIC_LIGHTS.equals(owner)
                 && overlapArea(bestRect, lightPreference) > 0 && requireMeasuredFootprint) {
-            double limit = bestScore + SLOT_CHANGE_PENALTY + candidates.length;
+            double limit = score(bestRect, best, candidates.length, previous, screen, latitude, longitude,
+                    routeSegmentIndex, routeSegmentPosition) + SLOT_CHANGE_PENALTY;
             for (int i = 0; i < candidates.length; i++) {
                 Candidate candidate = candidates[i];
                 Footprint footprint = footprintFor(footprints, candidate.legName);
                 RectF b = rect(screen[0], screen[1], safeWidth, safeHeight, candidate, footprint);
-                if (!insideSafeViewport(b) || overlapsReservation(b) || overlapArea(b, lightPreference) > 0) continue;
+                if (!insideSafeViewport(b) || overlapArea(b, lightPreference) > 0
+                        || !noWorseOverlap(b, bestRect)) continue;
                 double cost = score(b, candidate, i, previous, screen, latitude, longitude,
                         routeSegmentIndex, routeSegmentPosition);
                 if (cost < limit) {
@@ -948,6 +1025,26 @@ final class MapOverlayPlacementCoordinator {
         occupied.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, occupied));
         return placement(best, bestFootprint);
+    }
+
+    // A signal is mandatory. Even if no leg is clear (e.g. a camera at its
+    // anchor), distinguish a clipped bitmap from a small margin intrusion.
+    // Weights are in slot-change units, tuned separately for the two maps.
+    private double signalPenalty(RectF bounds, Placement previous, Candidate candidate) {
+        double units = 0d;
+        if (hud && previous != null && !candidate.legName.equals(previous.legName)) units += 2;
+        if (hud && (bounds.left < 0 || bounds.top < 0
+                || bounds.right > viewportWidth || bounds.bottom > viewportHeight)) units += 16;
+        if (!insideSafeViewport(bounds)) units += hud ? 3 : 2;
+        else if (hud && overlapsReservation(bounds)) units += 3;
+        for (Reservation item : reservations) {
+            if ((OWNER_CURSOR.equals(item.owner) || "primary_turn".equals(item.owner))
+                    && overlapArea(item.bounds, bounds) > 0) {
+                units += hud ? 8 : 3;
+                break;
+            }
+        }
+        return units * SLOT_CHANGE_PENALTY;
     }
 
     private boolean noWorseOverlap(RectF prior, RectF best) {
@@ -1182,9 +1279,12 @@ final class MapOverlayPlacementCoordinator {
                 + Math.max(0f, bounds.bottom - safeBottom);
         if (!insideSafeViewport(bounds) && outside == 0d) outside = VIEWPORT_MARGIN_PX;
         double overlap = 0d;
-        for (Reservation reservation : reservations) {
+        for (int i = 0; i < reservations.size(); i++) {
+            Reservation reservation = reservations.get(i);
             if (reservation.owner.equals(ignoredOwner)) continue;
-            overlap += overlapArea(bounds, reservation.bounds);
+            double area = overlapArea(bounds, reservation.bounds);
+            if (area <= 0 || sameSignalAreaAlreadyCounted(reservation, i)) continue;
+            overlap += hud && OWNER_TRAFFIC_LIGHTS.equals(reservation.owner) ? 2d * area : area;
         }
         double routeOcclusion = routeOcclusion(bounds, sourceScreen,
                 latitude, longitude, routeSegmentIndex, routeSegmentPosition);
@@ -1402,6 +1502,30 @@ final class MapOverlayPlacementCoordinator {
         float cx = Math.max(l + radius, Math.min(r - radius, x));
         float cy = Math.max(t + radius, Math.min(b - radius, y));
         return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius;
+    }
+
+    // The HUD scores one signal body at double weight. On the cluster, a
+    // proposed move retains its separate weight; the two upload states share one.
+    private boolean signalSlot(String key) {
+        return key != null && (key.endsWith(":pending") || key.endsWith(":displayed")
+                || (hud && key.endsWith(":candidate")));
+    }
+
+    // Avoid double charging a countdown on top of itself.
+    private boolean sameSignalAreaAlreadyCounted(Reservation item, int before) {
+        if (!OWNER_TRAFFIC_LIGHTS.equals(item.owner) || !signalSlot(item.key)) return false;
+        int split = item.key.lastIndexOf(':');
+        if (split <= 0) return false;
+        RectF b = item.bounds;
+        for (int i = before - 1; i >= 0; --i) {
+            Reservation prev = reservations.get(i);
+            if (!item.owner.equals(prev.owner) || !signalSlot(prev.key)) continue;
+            RectF a = prev.bounds;
+            if (a.left == b.left && a.right == b.right && a.top == b.top && a.bottom == b.bottom
+                    && split == prev.key.lastIndexOf(':') && item.key.regionMatches(0, prev.key, 0, split))
+                return true;
+        }
+        return false;
     }
 
     private boolean overlapsReservation(RectF bounds) {

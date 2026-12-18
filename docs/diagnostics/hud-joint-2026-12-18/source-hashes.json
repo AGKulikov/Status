@@ -1,0 +1,18 @@
+{
+  "candidate": {
+    "BalloonTextureBounds": "80df63011444863e358840ab72f959885e297695116f644462fdd1ad0129941a",
+    "FactoryTurnArtwork": "c9d458b07ff91de6f79fa4d1112c76a1f59e374824a9829443cd0a23e72e2482",
+    "MapOverlayPlacementCoordinator": "98692bc2dfd0ceb44f18aaf136cdb93c42640f4098ff27eccf83fa181a2c277c",
+    "PrimaryTurnPlacemark": "57002314544bbd073c1f29e44357881e6ead737acd622a6a86f033038559b529",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "TurnBalloonLayout": "7c7e8a7abc701df20cc1b09ad5c6960a4cbc3fa0e28d541eee0e35bb3a001596"
+  },
+  "control": {
+    "BalloonTextureBounds": "80df63011444863e358840ab72f959885e297695116f644462fdd1ad0129941a",
+    "FactoryTurnArtwork": "c9d458b07ff91de6f79fa4d1112c76a1f59e374824a9829443cd0a23e72e2482",
+    "MapOverlayPlacementCoordinator": "86d473c4b5a1fb06adff671b7dd9aab87498460471212feb1a399d52199f3616",
+    "PrimaryTurnPlacemark": "a9a0809f765aa2aa5be257f967e4f9f1d90f7e145e4d0b6b029443e4de2e3b8c",
+    "ReflectMethods": "0fd3525cc0443f1118d03ae1fba698e2fe8c1eff14c5dde5ed0b352ce4e1eae0",
+    "TurnBalloonLayout": "7c7e8a7abc701df20cc1b09ad5c6960a4cbc3fa0e28d541eee0e35bb3a001596"
+  }
+}

@@ -25,11 +25,13 @@ final class RouteTrafficLightMapLayer {
     /** Stock 22x36 vector ends with its route-point tail at y=34. */
     private static final float PIN_ANCHOR_Y = 34f / 36f;
     private static final double LIVE_POINT_TOLERANCE_METERS = 1d;
+    private static final double VERTEX_EPSILON = .000001d;
     private static final double EARTH_RADIUS_METERS = 6_371_000d;
 
     private final Context context;
     private final MapOverlayPlacementCoordinator placementCoordinator;
     private final ArrayList<Marker> markers = new ArrayList<>();
+    private final HandoffStats handoff = new HandoffStats();
     private Object map;
     private Object collection;
     private boolean enabled;
@@ -179,9 +181,10 @@ final class RouteTrafficLightMapLayer {
                     if (!validCoordinate(latitude, longitude)) continue;
                     String sourceId = String.valueOf(invoke(value, "getId",
                             new Class<?>[0]));
-                    if (sourceId == null || "null".equals(sourceId)) sourceId = "";
-                    String id = "route-traffic-light:" + epoch + ':'
-                            + (sourceId.isEmpty() ? sourceIndex : sourceId);
+                    sourceId = sourceId == null ? "" : sourceId.trim();
+                    if ("null".equals(sourceId)) sourceId = "";
+                    // The same intersection may be visited twice on one route.
+                    String id = "route-traffic-light:" + epoch + ':' + sourceIndex;
                     result.add(new RouteLight(id, sourceId, latitude, longitude,
                             segmentIndex, segmentPosition));
                 } catch (Throwable malformed) {
@@ -279,49 +282,115 @@ final class RouteTrafficLightMapLayer {
     }
 
     private void updateVisibility() {
+        long now = SystemClock.elapsedRealtime();
+        boolean fresh = enabled && routeActive && liveLightsEpoch == routeEpoch
+                && liveLightsSampleElapsedMs > 0L && now >= liveLightsSampleElapsedMs
+                && now - liveLightsSampleElapsedMs < 3_000L;
+        int replaced = 0, vertices = 0, conflicts = 0;
         for (Marker marker : markers) {
-            boolean visible = enabled && routeActive && !isPassed(marker.light)
-                    && !hasMatchingLiveLight(marker.light);
-            if (marker.visible == visible) continue;
-            try {
-                invoke(marker.placemark, "setVisible", new Class<?>[]{boolean.class}, visible);
-                marker.visible = visible;
-            } catch (Throwable failure) {
-                Log.w(TAG, "Route traffic-light visibility update failed", failure);
+            boolean ahead = enabled && routeActive && !isPassed(marker.light);
+            Match match = ahead && fresh ? matchLiveLight(marker.light) : Match.NONE;
+            boolean covered = match == Match.SAME || match == Match.VERTEX;
+            boolean visible = ahead && !covered;
+            if (marker.visible != visible) {
+                try {
+                    invoke(marker.placemark, "setVisible", new Class<?>[]{boolean.class}, visible);
+                    marker.visible = visible;
+                } catch (Throwable failure) {
+                    Log.w(TAG, "Route traffic-light visibility update failed", failure);
+                }
             }
+            if (covered && !marker.visible) {
+                replaced++;
+                if (match == Match.VERTEX) vertices++;
+            }
+            if (match == Match.DIFFERENT_ID) conflicts++;
         }
+        handoff.record(fresh ? liveLights.size() : 0, replaced, vertices, conflicts);
     }
 
-    private boolean hasMatchingLiveLight(RouteLight routeLight) {
-        long now = SystemClock.elapsedRealtime();
-        if (liveLightsEpoch != routeEpoch || liveLightsSampleElapsedMs <= 0L
-                || now < liveLightsSampleElapsedMs || now - liveLightsSampleElapsedMs >= 3_000L) return false;
+    private enum Match { NONE, DIFFERENT_ID, SAME, VERTEX }
+
+    private Match matchLiveLight(RouteLight pin) {
+        Match result = Match.NONE;
         for (NavigatorStatePublisher.TrafficLightFrame live : liveLights) {
             if (live == null) continue;
-            if (live.routeSegmentIndex >= 0) {
-                if (live.routeSegmentIndex == routeLight.routeSegmentIndex
-                    && finite(live.routeSegmentPosition)
-                    && Math.abs(live.routeSegmentPosition
-                    - routeLight.routeSegmentPosition) <= .002d) return true;
-                // Exact route positions disagree: proximity is not identity at a junction.
+            boolean knownIds = !pin.sourceId.isEmpty() && !live.sourceId.isEmpty();
+            if (live.routeSegmentIndex < 0) {
+                // A GPS point alone cannot identify an approach or a visit on a loop.
+                if (knownIds && pin.sourceId.equals(live.sourceId) && samePoint(pin, live)
+                        && uniquePin(pin, live)) return Match.SAME;
                 continue;
             }
-            if (validCoordinate(live.latitude, live.longitude)
-                    && distanceMeters(routeLight.latitude, routeLight.longitude,
-                    live.latitude, live.longitude) <= LIVE_POINT_TOLERANCE_METERS) return true;
+            if (!finite(live.routeSegmentPosition) || live.routeSegmentPosition < 0d
+                    || live.routeSegmentPosition > 1d) continue;
+            int offset = live.routeSegmentIndex - pin.routeSegmentIndex;
+            if (Math.abs(offset) > 1) continue;
+            // N:1 and (N+1):0 describe the same vertex, in either order. At a join
+            // require a matching vendor ID and geographic point as well as that vertex.
+            double delta = Math.abs(offset + live.routeSegmentPosition - pin.routeSegmentPosition);
+            if (delta > (offset == 0 && knownIds ? .002d : VERTEX_EPSILON)) continue;
+            if (knownIds && !pin.sourceId.equals(live.sourceId)) {
+                result = Match.DIFFERENT_ID;
+                continue;
+            }
+            if (offset != 0) {
+                if (knownIds && samePoint(pin, live)) return Match.VERTEX;
+            } else if (knownIds || (samePoint(pin, live) && uniquePin(pin, live))) {
+                return Match.SAME;
+            }
         }
-        return false;
+        return result;
+    }
+
+    private static boolean samePoint(RouteLight pin, NavigatorStatePublisher.TrafficLightFrame live) {
+        return validCoordinate(live.latitude, live.longitude)
+                && distanceMeters(pin.latitude, pin.longitude, live.latitude, live.longitude)
+                <= LIVE_POINT_TOLERANCE_METERS;
+    }
+
+    private boolean uniquePin(RouteLight pin, NavigatorStatePublisher.TrafficLightFrame live) {
+        for (Marker other : markers) {
+            if (other.light != pin && !isPassed(other.light) && samePoint(other.light, live)) return false;
+        }
+        return true;
     }
 
     private boolean isPassed(RouteLight light) {
-        if (!routeProgressValid) return false;
-        if (light.routeSegmentIndex != routeSegmentIndex) {
-            return light.routeSegmentIndex < routeSegmentIndex;
+        return routeProgressValid && routeSegmentIndex - light.routeSegmentIndex
+                + routeSegmentPosition - light.routeSegmentPosition > VERTEX_EPSILON;
+    }
+
+    /** Called only after the complete placement pass. Never report identifiers or coordinates. */
+    String handoffDiagnostic(long now) {
+        return handoff.take(now);
+    }
+
+    private static final class HandoffStats {
+        int live, replaced, vertices, conflicts;
+        long nextReport;
+        boolean changed;
+
+        void record(int count, int hidden, int joins, int mismatched) {
+            if (live == count && replaced == hidden && vertices == joins && conflicts == mismatched) return;
+            live = count;
+            replaced = hidden;
+            vertices = joins;
+            conflicts = mismatched;
+            changed = true;
         }
-        return light.routeSegmentPosition + .000001d < routeSegmentPosition;
+
+        String take(long now) {
+            if (!changed || now < nextReport) return null;
+            changed = false;
+            nextReport = now + 5_000L;
+            return "live=" + live + ", replaced=" + replaced + ", vertex=" + vertices
+                    + ", id_conflicts=" + conflicts;
+        }
     }
 
     private void clearVisual() {
+        handoff.record(0, 0, 0, 0);
         placementCoordinator.clearOwner(
                 MapOverlayPlacementCoordinator.OWNER_ROUTE_TRAFFIC_LIGHTS);
         if (collection != null) {
@@ -382,7 +451,8 @@ final class RouteTrafficLightMapLayer {
         final Object placemark;
         final int bitmapWidth;
         final int bitmapHeight;
-        boolean visible = true;
+        // hideUntilTextured hides the placemark itself. IconStyle visibility is separate.
+        boolean visible;
 
         Marker(RouteLight light, Object placemark, int bitmapWidth, int bitmapHeight) {
             this.light = light;

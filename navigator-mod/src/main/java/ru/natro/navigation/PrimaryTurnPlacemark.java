@@ -34,11 +34,16 @@ final class PrimaryTurnPlacemark {
     private boolean waitingForRelocation, pendingMove;
     private long lastRelocationPass = -1L;
 
-    // A short following turn and a suddenly blocked sign can each need one early
-    // shared pass. Never publish from a callback or accelerate routine metre updates.
+    // The first measured HUD image can be ready a full update interval before
+    // the next pass. Spend at most one early pass on it, only after admission.
+    // Never publish from a callback or accelerate routine metre updates.
     boolean consumeFollowingReady() {
         if (!loadingReady) return false;
-        if ((followingRoom || newCloseTurn != null || crossingEntry()) && !entered && !requestedEarlyPass) {
+        if (!entered && !requestedEarlyPass
+                && (followingRoom || newCloseTurn != null || crossingEntry()
+                || (firstHudUpload && stableSince >= 0L && uploadStarted - stableSince >= STABLE_ROOM_MS
+                && fromFactory(loadingSample) && isCurrent(loadingSample, loadingSample.routeEpoch,
+                        true, SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)))) {
             requestedEarlyPass = true;
             return true;
         }
@@ -70,7 +75,7 @@ final class PrimaryTurnPlacemark {
     private MapOverlayPlacementCoordinator.Footprint displayedFootprint, loadingFootprint;
     private String displayedReservation, loadingReservation;
     private long nextReservation;
-    private boolean loadingReady;
+    private boolean loadingReady, firstHudUpload;
     private String placementReason = "none";
     private String lastWithdrawal = "none";
     private long loadingReadyAt, lastUploadMs = -1, lastCallbackMs = -1, lastLayoutWaitMs = -1;
@@ -631,6 +636,7 @@ final class PrimaryTurnPlacemark {
         try { MapObjectLayerFactory.hideUntilTextured(candidate); }
         catch (Exception failure) { remove(collection, candidate); throw failure; }
         loading = candidate;
+        firstHudUpload = nativeFactory && coordinator.isHud() && !entered && displayed == null;
         uploadStarted = SystemClock.elapsedRealtime();
         loadingSample = sample;
         loadingStyle = appearance;

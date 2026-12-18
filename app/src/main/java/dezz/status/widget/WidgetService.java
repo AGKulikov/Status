@@ -4220,7 +4220,12 @@ public class WidgetService extends Service {
             }
         }
 
-        if (!sessionEnded && latestNotification != null
+        // An empty PHONE list publishes an unavailable null to clear notifications.latest.
+        // Keep that registry update, but do not treat it as an incoming or malformed card.
+        // A disconnected burst must not refill the queue or its replay history either.
+        boolean hasArrival = !sessionEnded && latestNotification != null
+                && (latestNotification.available || latestNotification.rawValue != null);
+        if (hasArrival
                 && phoneNotificationForegroundTrackingNeeded()
                 && lastForegroundPackage == null) {
             // Accessibility seeds event-driven state immediately. Usage access is the explicit
@@ -4228,7 +4233,7 @@ public class WidgetService extends Service {
             // past the selected full-screen blocker before its normal fallback cadence.
             safeCheckForegroundApp("phone notification arrival");
         }
-        if (latestNotification != null) {
+        if (hasArrival) {
             // Observe the delivery even while status-row notifications are disabled. Enabling
             // the preference later must not replay whatever happened to be the last phone item.
             String latestKey = PhoneStatusBarPolicy.notificationKey(

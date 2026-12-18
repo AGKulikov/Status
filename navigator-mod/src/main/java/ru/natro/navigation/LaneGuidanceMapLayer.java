@@ -3,6 +3,7 @@ package ru.natro.navigation;
 
 import android.content.Context;
 import android.graphics.PointF;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -320,6 +321,10 @@ final class LaneGuidanceMapLayer {
         if (proof != null && latestRouteActive && (proof.texture.combined ? enabled : showRouteTurns)
                 && SystemClock.elapsedRealtime() - proof.sampledAt < PrimaryTurnSample.FRESH_MS) {
             try {
+                if (!proof.texture.combined && enabled && latest != null && latest.hasContent()
+                        && renderedFingerprint == latestFingerprint && !turnPlacemark.replaces(latest)) {
+                    placementCoordinator.previewLaneSlots(latest.latitude, latest.longitude, placementFootprints);
+                }
                 turnPlacemark.show(ensureTurnCollection(), proof, effectiveScalePercent, zIndex,
                         placementCoordinator, appearance, () -> {
                             render();
@@ -535,9 +540,25 @@ final class LaneGuidanceMapLayer {
             PointF imageAnchor = (PointF) invoke(
                     geometry, "getImageAnchor", new Class<?>[0]);
             result.add(new MapOverlayPlacementCoordinator.Footprint(
-                    legName, width, height, imageAnchor.x, imageAnchor.y));
+                    legName, width, height, imageAnchor.x, imageAnchor.y, measuredArrows(geometry, width, height)));
         }
         return Collections.unmodifiableList(result);
+    }
+
+    // Optional on older factories. If the SDK does not report exact bounds,
+    // rank with the complete texture. Always reserve the complete artwork.
+    private static RectF measuredArrows(Object geometry, int width, int height) {
+        try {
+            Object rect = invoke(geometry, "getBalloonRect", new Class<?>[0]);
+            PointF min = (PointF) invoke(rect, "getMin", new Class<?>[0]);
+            PointF max = (PointF) invoke(rect, "getMax", new Class<?>[0]);
+            if (min.x >= 0 && min.y >= 0 && max.x > min.x && max.y > min.y
+                    && min.x < width && min.y < height && max.x < width + 1f && max.y < height + 1f)
+                return new RectF(min.x, min.y, Math.min(max.x, width), Math.min(max.y, height));
+        } catch (Exception | LinkageError unavailable) {
+            // The measured bitmap still has a size and an anchor.
+        }
+        return null;
     }
 
     /** Use the same native BalloonAnchor conversion for lane-only and turn signs. */

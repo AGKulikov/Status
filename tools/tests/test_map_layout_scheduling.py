@@ -172,6 +172,11 @@ public class MapLayoutSchedulingReplay {
   long displayedLightsRouteEpoch(){return 7;}long displayedLightsSampleElapsedMs(){return 1000;}
   List<Object> getDisplayedLights(){return Collections.emptyList();}
   void setDisplayedLights(long epoch,long sample,List<?> lights){}
+  String pendingHandoff;
+  String handoffDiagnostic(long now){
+   check(!renderer.placementRunning && !renderer.overlayPlacement.inPass,"handoff during placement");
+   String result=pendingHandoff;pendingHandoff=null;return result;
+  }
  }
  static class Renderer {
   long activeRouteEpoch=3;
@@ -393,6 +398,15 @@ public class MapLayoutSchedulingReplay {
   r.stopRenderer(false);
   check(r.compositionDiagnostics.layoutCompleted(70000,"hudMap",5,70000)==null,"no timing across surface owners");
  }
+ static void handoffDiagnosticAfterSharedPass(){
+  Renderer r=renderer();r.runtimeSurfaceAttached=true;r.profileSection="clusterMap";
+  r.routeTrafficLightMapLayer.pendingHandoff="live=1, replaced=1, vertex=1, id_conflicts=0";
+  NavigationBridgeClient.callback=()->r.stopRenderer(true);
+  r.relayoutOverlays(true);
+  check(NavigationBridgeClient.received.equals("light-handoff profile=clusterMap, generation=4, "
+      +"live=1, replaced=1, vertex=1, id_conflicts=0, physical_display=unknown"),"aggregate handoff report");
+  check(r.generation==-1 && r.mapWindow==null && !r.placementRunning,"handoff disconnect revived owner");
+ }
  static void compositionDiagnosticsCannotRestoreDetachedMaskOrRejectValidGeometry(){
   Renderer r=renderer();NavigationBridgeClient.callback=()->r.stopRenderer(true);
   r.updateProtectedAreas(4,10,400,200,new float[]{0,0,400,200,0,0,0},new float[]{10,20,30,40});
@@ -451,6 +465,9 @@ public class MapLayoutSchedulingReplay {
 
     def test_requests_coalesce_without_postponing_200ms_deadline(self):
         self.replay("coalescedFramesKeepOriginalDeadline")
+
+    def test_aggregate_light_handoff_can_disconnect_only_after_layout(self):
+        self.replay("handoffDiagnosticAfterSharedPass")
 
     def test_following_turn_requires_fresh_unique_route_and_one_complete_pass(self):
         self.replay("readyFollowingTurnOnlyAdvancesOneCompletePass")

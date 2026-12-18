@@ -1419,8 +1419,15 @@ final class HudMapRenderer {
         // entire placement pass before sending and do not mutate map state after it.
         if (runtimeSurfaceAttached) {
             try {
+                long completedAt = android.os.SystemClock.elapsedRealtime();
                 String report = compositionDiagnostics.layoutCompleted(
-                        android.os.SystemClock.elapsedRealtime(), profileSection, generation, now);
+                        completedAt, profileSection, generation, now);
+                if (report == null) {
+                    String handoff = routeTrafficLightMapLayer.handoffDiagnostic(completedAt);
+                    if (handoff != null) report = "light-handoff profile=" + profileSection
+                            + ", generation=" + generation + ", " + handoff
+                            + ", physical_display=unknown";
+                }
                 if (report != null) NavigationBridgeClient.reportDiagnostic(report);
             } catch (RuntimeException ignored) { /* optional timing evidence */ }
         }

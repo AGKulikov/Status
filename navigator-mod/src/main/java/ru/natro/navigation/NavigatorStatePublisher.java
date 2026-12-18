@@ -227,6 +227,8 @@ final class NavigatorStatePublisher {
     /** One validated Windshield signal shared by JSON/HUD and both map renderers. */
     static final class TrafficLightFrame {
         final String id;
+        // Raw route pin identity, kept locally. The event key also includes position and section.
+        final String sourceId;
         final double latitude;
         final double longitude;
         final int routeSegmentIndex;
@@ -237,11 +239,12 @@ final class NavigatorStatePublisher {
         final String sectionType;
         final String arrow;
 
-        TrafficLightFrame(String id, double latitude, double longitude,
+        TrafficLightFrame(String id, String sourceId, double latitude, double longitude,
                           int routeSegmentIndex, double routeSegmentPosition,
                           int distanceMeters, int secondsLeft, String signal,
                           String sectionType, String arrow) {
             this.id = id == null ? "" : id;
+            this.sourceId = sourceId == null || "null".equals(sourceId) ? "" : sourceId;
             this.latitude = latitude;
             this.longitude = longitude;
             this.routeSegmentIndex = routeSegmentIndex;
@@ -1872,7 +1875,7 @@ final class NavigatorStatePublisher {
                 String sourceId = text(invoke(light, "getId"));
                 String id = trafficLightIdentity(sourceId, sourceIndex,
                         latitude, longitude, eventProgress, sectionType, arrow);
-                result.add(new TrafficLightFrame(id, latitude, longitude,
+                result.add(new TrafficLightFrame(id, sourceId, latitude, longitude,
                         eventProgress.valid ? eventProgress.segmentIndex : -1,
                         eventProgress.valid ? eventProgress.segmentPosition : Double.NaN,
                         distanceMeters, secondsLeft, signal, sectionType, arrow));

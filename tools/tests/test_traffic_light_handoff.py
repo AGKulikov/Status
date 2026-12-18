@@ -90,11 +90,20 @@ public class TrafficReplay {
  LIVE_METHODS
  static class Route {
   static final String TAG="route";static final double EARTH_RADIUS_METERS=6371000d,LIVE_POINT_TOLERANCE_METERS=1d;
+  static final float PIN_ANCHOR_X=.5f,PIN_ANCHOR_Y=34f/36f;
+  static final double VERTEX_EPSILON=.000001d;
+  final HandoffStats handoff=new HandoffStats();
+  MapOverlayPlacementCoordinator placementCoordinator;
   long routeEpoch=1,liveLightsEpoch=Long.MIN_VALUE,liveLightsSampleElapsedMs;
   boolean enabled=true,routeActive=true,routeProgressValid;int routeSegmentIndex;double routeSegmentPosition;
   List<NavigatorStatePublisher.TrafficLightFrame> liveLights=Collections.emptyList();final ArrayList<Marker> markers=new ArrayList<>();
   ROUTE_METHODS
-  void add(String id,int segment,double latitude){Pin p=new Pin();p.visible=true;markers.add(new Marker(new RouteLight(id,id,latitude,37,segment,.5),p,20,30));}
+  void add(String id,int segment,double latitude){add(id,id,segment,.5,latitude);}
+  void add(String key,String id,int segment,double position,double latitude){
+   Pin p=new Pin();MapObjectLayerFactory.hideUntilTextured(p);
+   markers.add(new Marker(new RouteLight(key,id,latitude,37,segment,position),p,20,30));
+   updateVisibility();
+  }
   boolean shown(String id){for(Marker m:markers)if(m.light.id.equals(id))return ((Pin)m.placemark).visible;throw new AssertionError(id);}
  }
  void publish(int seconds){update(1,true,SystemClock.now,Arrays.asList(new NavigatorStatePublisher.TrafficLightFrame("a",seconds)));}
@@ -109,6 +118,77 @@ public class TrafficReplay {
  Pin pending(String id){return (Pin)marker(id).pendingPlacemark;}
  void ready(Pin p){p.callback.onTaskFinished();main.drain();}
  static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+ static NavigatorStatePublisher.TrafficLightFrame fixture(
+     String id,int segment,double fraction,double latitude,String arrow){
+  String key="route-light:1:"+id+":"+segment+":"+Math.round(fraction*1_000_000d)+":MAIN:"+arrow;
+  return new NavigatorStatePublisher.TrafficLightFrame(
+      key,id,latitude,37,segment,fraction,10,21,"GREEN","MAIN",arrow);
+ }
+ void vertexHandoffAndReservation() {
+  String id="17934912918225770075";
+  route.placementCoordinator=placementCoordinator;
+  route.add("pin",id,148,1,55);
+  route.updateNavigationState(true,true,148,.98);
+  route.relayout();
+  check(route.shown("pin")&&!primaryFits(49,13),"first ordinary pin must be shown and reserved");
+  NavigatorStatePublisher.TrafficLightFrame live=fixture(id,149,0,55,"FORWARD");
+  update(1,true,SystemClock.now,Arrays.asList(live));pass();
+  Pin next=pending(live.id);
+  check(route.shown("pin")&&!next.visible,"unready vertex replacement suppressed static");
+  ready(next);pass();route.relayout();
+  check(next.visible&&!route.shown("pin")&&primaryFits(49,13),"duplicate or ghost reservation at vertex");
+  String details=route.handoffDiagnostic(SystemClock.now);
+  check("live=1, replaced=1, vertex=1, id_conflicts=0".equals(details),"counts without identity or coordinates");
+  check(route.handoffDiagnostic(SystemClock.now+5000)==null,"unmodified status repeated");
+  clearData();pass();route.relayout();
+  check(route.shown("pin")&&!primaryFits(49,13),"pin and reservation missing after withdrawal");
+  check(route.handoffDiagnostic(SystemClock.now+4999)==null,"handoff rate limit");
+  check(route.handoffDiagnostic(SystemClock.now+5000).contains("replaced=0"),"missing restoration diagnostic");
+  route.updateNavigationState(true,true,149,0);
+  check(route.shown("pin"),"shared vertex is not passed at equality");
+  route.updateNavigationState(true,true,149,.01);route.relayout();
+  check(!route.shown("pin")&&primaryFits(49,13),"passed pin left an obstacle");
+ }
+ void reverseVertexAndDistinctIds() {
+  route.add("first","11",149,0,55);
+  route.add("neighbour","110",149,0,55);
+  route.add("otherTurn","11",152,0,55);
+  route.add("nearby","11",149,.00005,55);
+  route.add("far","11",149,0,55.001);
+  route.add("missing","",149,0,55);
+  NavigatorStatePublisher.TrafficLightFrame left=fixture("11",148,1,55,"LEFT");
+  NavigatorStatePublisher.TrafficLightFrame right=fixture("11",148,1,55,"RIGHT");
+  update(1,true,SystemClock.now,Arrays.asList(left,right));pass();
+  Pin a=pending(left.id), b=pending(right.id);ready(a);ready(b);pass();
+  check(a.visible&&b.visible&&getDisplayedLights().size()==2,"distinct live directions merged");
+  check(!route.shown("first"),"reverse join not matched");
+  for(String key:new String[]{"neighbour","otherTurn","nearby","far","missing"})
+   check(route.shown(key),"overbroad suppression: "+key);
+  check(route.handoffDiagnostic(SystemClock.now).contains("id_conflicts=1"),"conflict not counted");
+  route.setDisplayedLights(1,SystemClock.now,Arrays.asList(fixture("11",149,0,55,"FORWARD")));
+  check(!route.shown("first")&&route.shown("neighbour"),"same-segment identity ignored");
+  route.setDisplayedLights(1,SystemClock.now-3000,Arrays.asList(left));
+  check(route.shown("first"),"expired vertex match");
+  route.setDisplayedLights(2,SystemClock.now,Arrays.asList(left));
+  check(route.shown("first"),"vertex from other route");
+  route.updateNavigationState(false,false,0,0);
+  check(!route.shown("first")&&!route.shown("neighbour"),"old route pins returned");
+ }
+ void missingPositionOrIdentity() {
+  route.add("a",1,55);
+  route.setDisplayedLights(1,SystemClock.now,Arrays.asList(fixture("b",-1,0,55,"FORWARD")));
+  check(route.shown("a"),"same GPS point with a different identity");
+  route.setDisplayedLights(1,SystemClock.now,Arrays.asList(fixture("a",-1,0,55,"FORWARD")));
+  check(!route.shown("a"),"unique matching source and point not recognised");
+  route.setDisplayedLights(1,SystemClock.now,Arrays.asList(fixture("",1,.5,55,"FORWARD")));
+  check(!route.shown("a"),"unambiguous position without source ID");
+  route.add("later","a",3,.5,55);
+  check(route.shown("a")&&route.shown("later"),"ambiguous position suppressed a second visit");
+  route.setDisplayedLights(1,SystemClock.now,Arrays.asList(fixture("a",-1,0,55,"FORWARD")));
+  check(route.shown("a")&&route.shown("later"),"fallback guessed on loop");
+  route.setDisplayedLights(1,SystemClock.now,Arrays.asList(fixture("a",1,Double.NaN,55,"FORWARD")));
+  check(route.shown("a")&&route.shown("later"),"invalid fraction accepted");
+ }
  void delayedReadyAndTickRetention() {
   route.add("a",1,55);publish(20);check(markers.isEmpty(),"source mutates native objects outside pass");pass();
   Pin initial=pending("a");check(route.shown("a")&&!initial.visible,"raw live list hid ordinary pin");
@@ -274,11 +354,26 @@ class TrafficLightHandoffTest(unittest.TestCase):
         source = (SRC / 'RouteTrafficLightMapLayer.java').read_text()
         route = '\n'.join(method(source, signature) for signature in (
             'void setDisplayedLights(', 'void updateNavigationState(', 'private void updateVisibility()',
-            'private boolean hasMatchingLiveLight(', 'private boolean isPassed(',
+            'private enum Match ', 'private Match matchLiveLight(', 'private static boolean samePoint(',
+            'private boolean uniquePin(', 'private boolean isPassed(', 'void relayout()',
+            'private static final class HandoffStats', 'String handoffDiagnostic(',
             'private static double distanceMeters(', 'private static boolean finite(',
             'private static boolean validCoordinate(', 'private static Object invoke(',
             'private static final class RouteLight', 'private static final class Marker'))
         replay = REPLAY.replace('LIVE_METHODS', live).replace('ROUTE_METHODS', route)
+        # Use the production frame, including its two distinct identities. The small
+        # mutable projection stub in REPLAY remains usable by older layout experiments.
+        publisher = (SRC / 'NavigatorStatePublisher.java').read_text()
+        frame = method(publisher, 'static final class TrafficLightFrame {').split('JSONObject toJson(')[0]
+        frame += '''
+            TrafficLightFrame(String id,int seconds){this(id,seconds,1,55);}
+            TrafficLightFrame(String id,int seconds,int segment,double lat){this(id,seconds,segment,lat,"RED");}
+            TrafficLightFrame(String id,int seconds,int segment,double lat,String phase){
+                this(id,id,lat,37,segment,.5,10,seconds,phase,"MAIN","FORWARD");
+            }
+            private static boolean finite(double v){return Double.isFinite(v);}
+        }'''
+        replay = replay.replace(method(REPLAY, 'static class TrafficLightFrame {'), frame)
         cls.temp = tempfile.TemporaryDirectory(prefix='traffic-handoff-')
         folder = Path(cls.temp.name); files = []
         for name, code in {**IMAGE_SOURCES,
@@ -301,7 +396,8 @@ class TrafficLightHandoffTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-for name in ('delayedReadyAndTickRetention', 'staleCallbacksEpochAndTwoMaps',
+for name in ('vertexHandoffAndReservation', 'reverseVertexAndDistinctIds', 'missingPositionOrIdentity',
+             'delayedReadyAndTickRetention', 'staleCallbacksEpochAndTwoMaps',
              'expiryAndFailedUploadsRestoreOrdinary', 'identityAndStructuralRetention',
              'synchronousCallbackAndFutureSource', 'phaseChangeCannotRetainPreviousSignal',
              'invalidImagesWithdrawBeforeDeferredPass',
