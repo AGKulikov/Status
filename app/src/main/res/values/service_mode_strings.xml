@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_mode_app_name">Stealth Mode</string>
-    <string name="service_mode_notification_content">Stealth Mode service is running</string>
+    <string name="service_mode_app_name">Service mode</string>
     <string name="service_mode_tab_hide">Hide</string>
     <string name="service_mode_tab_restore">Restore</string>
     <string name="service_mode_hide_mode_header">Check the apps you want to hide</string>
@@ -29,27 +28,14 @@
     <string name="service_mode_pin_too_short">PIN must be at least 3 digits</string>
     <string name="service_mode_pin_no_leading_zero">PIN must not start with 0 — the dialer rejects such numbers</string>
     <string name="service_mode_pin_required">Set a PIN code before hiding apps</string>
-    <string name="service_mode_default_pin_hint">Default PIN: %s (set your own for security)</string>
 
     <string name="service_mode_hide_confirm_title">Confirm hiding</string>
-    <string name="service_mode_hide_confirm_message">The following apps will be hidden:\n\n%s\n\nProceed?</string>
+    <string name="service_mode_hide_confirm_message">%s\n\nHide selected apps?</string>
 
     <string name="service_mode_apps_hide_partial">%1$d apps hidden, %2$d failed</string>
     <string name="service_mode_apps_restore_partial">%1$d apps restored, %2$d failed. Reboot the head unit so all background services start cleanly.</string>
 
     <string name="service_mode_empty_hide_list">No user apps to hide</string>
-    <string name="service_mode_settings_description">Settings</string>
-    <string name="service_mode_menu_about">About</string>
-    <string name="service_mode_about_url" translatable="false">https://dezzk.github.io/stealth/</string>
-    <string name="service_mode_about_fallback"><![CDATA[
-        <p><b>Stealth Mode</b><br>
-        Hide user-installed apps on Android car head units before service visits.</p>
-        <p><b>Author</b><br>
-        Dezz — Telegram <a href="https://t.me/DezzK">@DezzK</a></p>
-        <p><b>Source code</b><br>
-        <a href="https://github.com/DezzK/stealth">github.com/DezzK/stealth</a></p>
-        <p><i>The full About page is available online at <a href="https://dezzk.github.io/stealth/">dezzk.github.io/stealth</a> when an internet connection is available.</i></p>
-    ]]></string>
     <string name="service_mode_connection_details_title">Connection details</string>
     <string name="service_mode_connection_details_intro">Could not reach the head unit on any expected service.</string>
     <string name="service_mode_connection_details_intro_success">Probed the following services:</string>
@@ -87,4 +73,6 @@
     <string name="service_mode_battery_opt_message">After a few days the head unit may unload the app from memory, and then dialing the PIN won\'t reveal it. Letting the app ignore battery optimization makes this much less likely.\n\nOpen the system dialog to allow it?</string>
     <string name="service_mode_battery_opt_grant">Allow</string>
     <string name="service_mode_later">Later</string>
+    <string name="service_mode_natro_selected">Natro is selected. Its icon and driver home screen entry will be hidden. To reopen, use your PIN in the dialer or open Android app settings → Natro → Additional settings. Recovery services stay active. Select Restore to bring back the other apps.</string>
+    <string name="service_mode_natro_visible">Natro is not selected. Its icon and home screen visibility will not change. To restore apps, open Natro settings → Vehicle → Service mode → Restore. If the icon is already hidden, enter your PIN in the dialer.</string>
 </resources>

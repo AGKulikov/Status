@@ -37,6 +37,8 @@ import dezz.status.widget.popup.PopupOverlayConfig;
 import dezz.status.widget.popup.PopupOverlayConfigStore;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
 
 /** Dedicated WYSIWYG editor for the single-piece CarPlay notification hierarchy. */
 public final class PhoneNotificationLayoutEditorActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -48,6 +50,8 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
     private PhoneNotificationLayoutConfig config;
     private PopupOverlayConfig overlay;
     private FrameLayout previewSurface;
+    private TextView selectedField;
+    private boolean showGrid = true;
     private PhoneNotificationCardView previewCard;
     private PanelContentEditOverlay editOverlay;
     private PhoneNotificationEditorPreviewSession previewSession;
@@ -112,13 +116,19 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         page.setPadding(dp(20), dp(16), dp(20), dp(48));
         scroll.addView(page, new ViewGroup.LayoutParams(match(), wrap()));
 
-        page.addView(text("Тестовое уведомление одновременно показано в реальном оверлее. "
-                + "Ниже перемещайте любой элемент и тяните его углы для изменения размера.",
-                14, 0xFFC7C7CC), top(8));
+        LinearLayout tools = row();
+        CheckBox grid = new CheckBox(this);
+        grid.setText("Сетка редактирования");
+        grid.setChecked(showGrid);
+        tools.addView(grid);
+        selectedField = text("", 16, getColor(R.color.settings_secondary_text));
+        selectedField.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        tools.addView(selectedField, new LinearLayout.LayoutParams(0, wrap(), 1));
+        page.addView(SettingsEditorLayout.section(tools, SettingsSection.MAIN,
+                "Предпросмотр"), top(0));
 
-        FrameLayout preview = new FrameLayout(this);
+        FrameLayout preview = new PreviewSurface();
         previewSurface = preview;
-        preview.setClipChildren(false);
         GradientDrawable previewBackground = new GradientDrawable();
         previewBackground.setColor(0xFF111827);
         previewBackground.setCornerRadius(dp(18));
@@ -127,25 +137,34 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         previewCard = new PhoneNotificationCardView(this);
         previewCard.setTag(dezz.status.widget.settings.SettingsEditorLayout.PREVIEW_TAG);
         previewCard.setPresentation(config, PhoneNotificationCardView.Model.preview());
+        previewCard.setPivotX(0);
+        previewCard.setPivotY(0);
         preview.addView(previewCard, new FrameLayout.LayoutParams(match(), match()));
         editOverlay = new PanelContentEditOverlay(this);
         editOverlay.setModel(new LayoutModel(), new PanelContentEditOverlay.Listener() {
+            @Override public void onGestureStateChanged(boolean active) {
+                if (active) showSelection(null);
+            }
+
             @Override public void onPlacementChanged(@NonNull String id, boolean finished) {
+                showSelection(id);
                 previewCard.setPresentation(config, PhoneNotificationCardView.Model.preview());
                 if (finished) persistLayout();
             }
 
             @Override public void onItemClicked(@NonNull String id) {
-                PhoneNotificationLayoutConfig.Element element = config.element(id);
-                if (element != null) Toast.makeText(
-                        PhoneNotificationLayoutEditorActivity.this,
-                        "Точные параметры «" + element.label + "» находятся ниже",
-                        Toast.LENGTH_SHORT).show();
+                showSelection(id);
             }
         });
-        editOverlay.setEditing(true);
+        editOverlay.setEditing(showGrid);
+        showSelection(null);
+        grid.setOnCheckedChangeListener((view, checked) -> {
+            showGrid = checked;
+            editOverlay.setEditing(checked);
+            showSelection(null);
+        });
         preview.addView(editOverlay, new FrameLayout.LayoutParams(match(), match()));
-        page.addView(preview, topSize(14, overlay.width, overlay.height));
+        page.addView(preview, top(8));
 
         Button preset = button("Восстановить компоновку CarPlay");
         preset.setOnClickListener(view -> {
@@ -171,7 +190,8 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
             page.addView(copyStyle, top(8));
         }
 
-        page.addView(text("Окно", 20, Color.WHITE), top(20));
+        page.addView(SettingsEditorLayout.section(text("Размер и положение окна", 20,
+                getColor(R.color.settings_primary_text)), SettingsSection.POSITION), top(4));
         slider(page, "Ширина", 400, 1600, overlay.width, value -> overlay.width = value);
         slider(page, "Высота", 110, 500, overlay.height, value -> overlay.height = value);
         slider(page, "Положение X", -200, 1800, overlay.x, value -> overlay.x = value);
@@ -185,6 +205,8 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
                 checked -> overlay.positionLocked = checked), top(2));
         page.addView(text("После блокировки карточка сохраняет X/Y и больше не двигается "
                 + "жестом; элементы внутри остаются доступными.", 13, 0xFFC7C7CC), top(2));
+        page.addView(SettingsEditorLayout.section(text("Карточка уведомления", 20,
+                getColor(R.color.settings_primary_text)), SettingsSection.APPEARANCE), top(4));
         slider(page, "Радиус карточки Apple", 0, 160, config.cornerRadiusPx,
                 value -> config.cornerRadiusPx = value);
         slider(page, "Толщина обводки", 0, 40, config.borderWidthPx,
@@ -204,13 +226,13 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         colorButton(page, "Цвет аватара", () -> config.avatarColor,
                 value -> config.avatarColor = value);
 
-        page.addView(text("Элементы", 20, Color.WHITE), top(20));
-        page.addView(text("Видимость, размер текста и цвет независимы. Положение и площадь "
-                + "задаются прямо на тестовой карточке выше.", 14, 0xFFC7C7CC), top(4));
+        page.addView(SettingsEditorLayout.section(text("Элементы", 20,
+                getColor(R.color.settings_primary_text)), SettingsSection.CONTENT), top(4));
+        page.addView(text("Чтобы переместить поле или изменить его размер, включите сетку "
+                + "в предпросмотре.", 14, getColor(R.color.settings_secondary_text)), top(4));
         for (PhoneNotificationLayoutConfig.Element element : config.elements()) {
             page.addView(elementCard(element), top(9));
         }
-        page.addView(new dezz.status.widget.settings.SettingsPreviewView(this,previewCard));
         return scroll;
     }
     @Override public View settingsPreview(){return previewCard;}
@@ -226,7 +248,7 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         LinearLayout card = column();
         card.setPadding(dp(14), dp(10), dp(14), dp(12));
         GradientDrawable background = new GradientDrawable();
-        background.setColor(0xB5222733);
+        background.setColor(getColor(R.color.settings_group_background));
         background.setCornerRadius(dp(14));
         card.setBackground(background);
         CheckBox visible = new CheckBox(this);
@@ -235,6 +257,7 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         visible.setChecked(element.visible);
         visible.setOnCheckedChangeListener((button, checked) -> {
             element.visible = checked;
+            if (!checked) showSelection(null);
             updatePreviewAndPersist();
         });
         card.addView(visible);
@@ -329,7 +352,7 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
     }
 
     private void updatePreviewAndPersist() {
-        updatePreviewGeometry();
+        if (previewSurface != null) previewSurface.requestLayout();
         if (previewCard != null) {
             previewCard.setPresentation(config, PhoneNotificationCardView.Model.preview());
         }
@@ -337,19 +360,40 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
         persistLayout();
     }
 
-    /** The local editor uses the exact physical popup dimensions used by WindowManager. */
-    private void updatePreviewGeometry() {
-        if (previewSurface == null || overlay == null) return;
-        ViewGroup.LayoutParams raw = previewSurface.getLayoutParams();
-        if (!(raw instanceof LinearLayout.LayoutParams)) return;
-        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) raw;
-        int width = Math.max(100, Math.min(1600, overlay.width));
-        int height = Math.max(100, Math.min(500, overlay.height));
-        if (params.width == width && params.height == height) return;
-        params.width = width;
-        params.height = height;
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        previewSurface.setLayoutParams(params);
+    private void showSelection(@Nullable String id) {
+        PhoneNotificationLayoutConfig.Element field = id == null ? null : config.element(id);
+        selectedField.setText(!showGrid ? "Пример без сетки"
+                : field == null ? "Выберите поле на карточке" : field.label);
+    }
+
+    /** Measure the real card at its saved pixel size, then fit it and the drag grid to one stage. */
+    private final class PreviewSurface extends FrameLayout {
+        PreviewSurface() { super(PhoneNotificationLayoutEditorActivity.this); }
+
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec);
+            int available = Math.max(1, width - getPaddingLeft() - getPaddingRight());
+            int sourceWidth = Math.max(1, overlay.width);
+            int sourceHeight = Math.max(1, overlay.height);
+            float scale = Math.min(available / (float) sourceWidth,
+                    getResources().getDisplayMetrics().heightPixels * .52f / sourceHeight);
+            int cardWidth = Math.max(1, Math.round(sourceWidth * scale));
+            int cardHeight = Math.max(1, Math.round(sourceHeight * scale));
+            setMeasuredDimension(width, cardHeight + getPaddingTop() + getPaddingBottom());
+            previewCard.measure(MeasureSpec.makeMeasureSpec(sourceWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(sourceHeight, MeasureSpec.EXACTLY));
+            previewCard.setScaleX(scale);
+            previewCard.setScaleY(scale);
+            editOverlay.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(cardHeight, MeasureSpec.EXACTLY));
+        }
+
+        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int x = (getWidth() - editOverlay.getMeasuredWidth()) / 2;
+            int y = getPaddingTop();
+            previewCard.layout(x, y, x + previewCard.getMeasuredWidth(), y + previewCard.getMeasuredHeight());
+            editOverlay.layout(x, y, x + editOverlay.getMeasuredWidth(), y + editOverlay.getMeasuredHeight());
+        }
     }
 
     private void persistLayout() {
@@ -386,7 +430,7 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
             List<PanelContentEditOverlay.Item> result = new ArrayList<>();
             for (PhoneNotificationLayoutConfig.Element element : config.elements()) {
                 if (!element.visible) continue;
-                result.add(new PanelContentEditOverlay.Item(element.id, element.label,
+                result.add(new PanelContentEditOverlay.Item(element.id, "",
                         element.column, element.row, element.columnSpan, element.rowSpan));
             }
             return result;
@@ -446,14 +490,6 @@ public final class PhoneNotificationLayoutEditorActivity extends dezz.status.wid
     private LinearLayout.LayoutParams top(int value) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(match(), wrap());
         params.topMargin = dp(value);
-        return params;
-    }
-    private LinearLayout.LayoutParams topSize(int value, int width, int height) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                Math.max(100, Math.min(1600, width)),
-                Math.max(100, Math.min(500, height)));
-        params.topMargin = dp(value);
-        params.gravity = Gravity.CENTER_HORIZONTAL;
         return params;
     }
     private int dp(int value) {

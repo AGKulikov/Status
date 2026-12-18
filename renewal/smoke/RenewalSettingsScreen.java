@@ -31,7 +31,9 @@ public abstract class RenewalSettingsScreen extends Activity {
         alertTheme = android.R.style.Theme_Material_Dialog_Alert;
     }
 
-    protected final void installScreen(View content, String title, int overlay) {
+    protected final void installScreen(View content, String title) {
+        // Simulate the measured safe area supplied by the app's shared header.
+        int overlay = Math.round(70 * getResources().getDisplayMetrics().density);
         FrameLayout host = new FrameLayout(this);
         int height = Math.round(64 * getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams body = new FrameLayout.LayoutParams(-1, -1);

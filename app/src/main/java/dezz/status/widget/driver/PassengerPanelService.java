@@ -28,6 +28,7 @@ public final class PassengerPanelService extends Service implements DisplayManag
     private static final String EXTRA_PANEL = "panel";
     private static volatile PassengerPanelService instance;
     public static boolean isRunning() { return instance != null; }
+    private static volatile String runtimeStatus = "stopped";
     private static volatile String detail = "Панель пассажира выключена";
     private final Handler main = new Handler(Looper.getMainLooper());
     private Preferences preferences;
@@ -38,6 +39,7 @@ public final class PassengerPanelService extends Service implements DisplayManag
     private boolean destroyed;
     private final Runnable retry = this::reconcile;
 
+    public static String getRuntimeStatus() { return runtimeStatus; }
     public static String getRuntimeDetail() { return detail; }
     public static void apply(Context context) {
         ContextCompat.startForegroundService(context, new Intent(context, PassengerPanelService.class));
@@ -101,6 +103,7 @@ public final class PassengerPanelService extends Service implements DisplayManag
         if (destroyed || preferences == null) return;
         if (!preferences.passengerPanelEnabled.get()) {
             detach();
+            runtimeStatus = "stopped";
             detail = "Панель пассажира выключена";
             stopForeground(true);
             stopSelf();
@@ -109,12 +112,14 @@ public final class PassengerPanelService extends Service implements DisplayManag
         Display display = displays == null ? null : displays.getDisplay(PassengerPanelPlacement.DISPLAY_ID);
         if (display == null || !display.isValid() || display.getState() == Display.STATE_OFF) {
             detach();
+            runtimeStatus = "waiting";
             detail = "Ожидание пассажирского дисплея 3";
             scheduleRetry();
             return;
         }
         if (controller == null) controller = new DriverPanelOverlayController(this, preferences,
                 (status, message) -> {
+                    runtimeStatus = status;
                     detail = "Дисплей 3: " + message.replace("водителя", "пассажира");
                     if ("error".equals(status)) scheduleRetry();
                 }, true);
@@ -144,7 +149,10 @@ public final class PassengerPanelService extends Service implements DisplayManag
     }
     @Override public void onDestroy() {
         destroyed = true;
-        if (instance == this) instance = null;
+        if (instance == this) {
+            instance = null;
+            runtimeStatus = "stopped";
+        }
         main.removeCallbacksAndMessages(null);
         if (listening && displays != null) displays.unregisterDisplayListener(this);
         detach();

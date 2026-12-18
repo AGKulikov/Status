@@ -39,6 +39,8 @@ import dezz.status.widget.launcher.LauncherShortcutStore;
 import dezz.status.widget.launcher.ShortcutActionPicker;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
 
 /** Complete editor for the independent mNavi-style steering-wheel menu. */
 public final class DimMenuPanelSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -73,6 +75,7 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
             refreshPreview();
             applyPanel();
         });
+        actionPicker.setPhoneOptions(this::addCallPermission);
         setTitle("Меню экрана водителя");
         View content = buildContent();
         setContentView(content);
@@ -99,22 +102,11 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
 
     @NonNull
     private View buildContent() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(16));
-        root.setBackgroundColor(Color.rgb(10, 13, 18));
-
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout settings = column();
         settings.setPadding(dp(8), 0, dp(20), dp(96));
         scroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
-        root.addView(scroll, new LinearLayout.LayoutParams(0, match(), 1.15f));
-
-        LinearLayout right = column();
-        right.setPadding(dp(16), 0, 0, dp(40));
-        root.addView(right, new LinearLayout.LayoutParams(0, match(), 0.85f));
-
         hint(settings, "Отдельная панель в штатной вкладке «Навигация». Прокрутка и выбор — "
                 + "кнопками руля; маршруты, приложения, функции автомобиля, умный дом и звонки "
                 + "настраиваются независимо.");
@@ -129,17 +121,7 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
         runtimeLabel = text("", 14, 0xFF9FB1C7);
         settings.addView(runtimeLabel, margins(match(), wrap(), 0, 4, 0, 10));
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
-                != PackageManager.PERMISSION_GRANTED) {
-            MaterialButton calls = button("Разрешить прямые звонки");
-            calls.setOnClickListener(v -> ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.CALL_PHONE}, 4702));
-            settings.addView(calls, margins(match(), dp(50), 0, 0, 0, 8));
-            hint(settings, "Без этого разрешения пункт звонка безопасно откроет штатный набор "
-                    + "номера и потребует подтверждения.");
-        }
-
-        section(settings, "Поведение штатного экрана");
+        SettingsEditorLayout.section(section(settings, "Поведение штатного экрана"), SettingsSection.BEHAVIOR);
         addSwitch(settings, "Только вкладка «Навигация»", config.navigationTabOnly,
                 value -> change(c -> c.navigationTabOnly = value));
         addSwitch(settings, "Не конфликтовать с mNavi", config.hideForMnav,
@@ -156,7 +138,7 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
         hint(settings, "Меню открывается поверх панели приборов Natro. При выключенном "
                 + "зажигании оно не рисуется.");
 
-        section(settings, "Положение и размеры");
+        SettingsEditorLayout.section(section(settings, "Положение и размеры"), SettingsSection.POSITION);
         slider(settings, "Дисплей", 0, 4, config.displayId, "", value ->
                 change(c -> c.displayId = value));
         slider(settings, "X", 0, 1500, config.x, " px", value ->
@@ -176,7 +158,7 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
         slider(settings, "Внутренний отступ", 0, 50, config.contentPaddingPx, " px", value ->
                 change(c -> c.contentPaddingPx = value));
 
-        section(settings, "Состав и оформление");
+        SettingsEditorLayout.section(section(settings, "Состав и оформление"), SettingsSection.APPEARANCE);
         addSwitch(settings, "Оформление списка как в mNavi", config.mnaviStyle,
                 value -> change(c -> c.mnaviStyle = value));
         hint(settings, "В режиме mNavi оформление повторяется точно: прозрачная подложка, серый "
@@ -228,18 +210,40 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
                 }).show());
         settings.addView(reset, margins(match(), dp(52), 0, 12, 0, 8));
 
-        title(right, "Предпросмотр");
-        previewHost = new FrameLayout(this);
-        previewHost.setBackgroundColor(0xFF202631);
-        right.addView(previewHost, margins(match(), dp(300), 0, 8, 0, 16));
-        section(right, "Действия");
-        hint(right, "Порядок здесь совпадает с прокруткой на руле.");
+        SettingsEditorLayout.section(section(settings, "Порядок пунктов"), SettingsSection.CONTENT, "Пункты");
+        hint(settings, "Порядок здесь совпадает с прокруткой на руле.");
         MaterialButton add = button("Добавить действие");
         add.setOnClickListener(v -> actionPicker.showNew());
-        right.addView(add, margins(match(), dp(52), 0, 4, 0, 10));
+        settings.addView(add, margins(match(), dp(52), 0, 4, 0, 10));
         actionsHost = column();
-        right.addView(actionsHost, new LinearLayout.LayoutParams(match(), wrap()));
-        return root;
+        settings.addView(actionsHost, new LinearLayout.LayoutParams(match(), wrap()));
+        previewHost = new FrameLayout(this);
+        previewHost.setContentDescription("Предпросмотр меню водителя");
+        // The stock mNavi menu draws muted grey rows onto a transparent surface.
+        previewHost.setBackgroundColor(Color.BLACK);
+        settings.addView(previewHost);
+        return scroll;
+    }
+
+    @Override public View settingsPreview() { return previewHost; }
+
+    @dezz.status.widget.settings.SettingsSearchForm(value="addCallPermission")
+    private void openCallSettings() {
+        SettingsEditorLayout.showField(actionsHost);
+        actionPicker.showNewPhone();
+    }
+
+    private void addCallPermission(LinearLayout settings) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
+                != PackageManager.PERMISSION_GRANTED) {
+            MaterialButton calls = button("Разрешить прямые звонки");
+            calls.setOnClickListener(v -> ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.CALL_PHONE}, 4702));
+            settings.addView(calls, margins(match(), dp(50), 0, 0, 0, 8));
+            hint(settings, "Без разрешения откроется обычный набор номера с подтверждением.");
+        } else {
+            hint(settings, "Прямые звонки разрешены.");
+        }
     }
 
     private interface ConfigChange { void apply(@NonNull DimMenuPanelConfig value); }
@@ -445,16 +449,11 @@ public final class DimMenuPanelSettingsActivity extends dezz.status.widget.setti
         parent.addView(control, margins(match(), dp(48), 0, 1, 0, 1));
     }
 
-    private void title(@NonNull LinearLayout parent, @NonNull String value) {
-        TextView title = text(value, 25, Color.WHITE);
-        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        parent.addView(title, margins(match(), wrap(), 0, 0, 0, 5));
-    }
-
-    private void section(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView section(@NonNull LinearLayout parent, @NonNull String value) {
         TextView title = text(value, 18, 0xFF65A9FF);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         parent.addView(title, margins(match(), wrap(), 0, 16, 0, 5));
+        return title;
     }
 
     private void hint(@NonNull LinearLayout parent, @NonNull String value) {

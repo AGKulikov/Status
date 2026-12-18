@@ -67,10 +67,10 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         store = new InformationPanelConfigStore(preferences);
         config = store.load();
         carIntegration = CarIntegrations.get(this);
-        setTitle("Блок «Информация»");
+        setTitle(isPassengerLauncherProfile() ? "Статусы устройств пассажира" : "Статусы устройств");
         View screen = buildScreen();
         setContentView(screen);
-        SettingsBackNavigation.install(this, screen);
+        SettingsBackNavigation.install(this, screen, getTitle().toString(), this::finish);
         refreshItems();
         applyPreview();
     }
@@ -84,11 +84,8 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
     @Override
     protected void onStop() {
         if (preview != null) preview.stop();
-        persist();
         super.onStop();
     }
-
-    @Override protected void flushSettingsDraft() { if (config != null) persist(); }
 
     @NonNull
     private View buildScreen() {
@@ -106,9 +103,13 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
                 new LinearLayout.LayoutParams(match(), wrap()));
 
         MaterialButton add = button("Добавить статус");
+        SettingsStyle.button(add, true);
         add.setOnClickListener(v -> new InformationSourcePicker(this, carIntegration,
                 this::addSource).show());
         controls.addView(add, new LinearLayout.LayoutParams(match(), wrap()));
+        TextView sources = text("Источники — строка состояния, автомобиль и магнитола, Home Assistant, MQTT, Sprut.hub и телефон.", 16, false);
+        sources.setTextColor(SettingsStyle.muted(this));
+        controls.addView(sources, new LinearLayout.LayoutParams(match(), wrap()));
         itemHost = column();
         controls.addView(itemHost, new LinearLayout.LayoutParams(match(), wrap()));
 
@@ -123,8 +124,8 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         MaterialButton reset = button("Сбросить блок");
         reset.setTextColor(getColor(R.color.settings_destructive));
         reset.setOnClickListener(v -> confirmReset());
-        controls.addView(SettingsEditorLayout.section(reset, SettingsSection.MAIN, "Статусы"),
-                new LinearLayout.LayoutParams(match(), wrap()));
+        controls.addView(SettingsEditorLayout.section(reset, SettingsSection.APPEARANCE),
+                new LinearLayout.LayoutParams(wrap(), wrap()));
 
         previewHost = new FrameLayout(this);
         previewHost.setContentDescription("Предпросмотр информационного блока");
@@ -183,8 +184,7 @@ public final class InformationPanelSettingsActivity extends SettingsLauncherProf
         itemHost.removeAllViews();
         List<InformationPanelConfig.Item> items = config.mutableItems();
         if (items.isEmpty()) {
-            TextView empty = text("Добавьте данные автомобиля, магнитолы, iPhone или умного дома. "
-                    + "На главном экране статусы доступны только для просмотра.", 16, false);
+            TextView empty = text("Пока нет статусов.", 16, false);
             empty.setTextColor(SettingsStyle.muted(this));
             empty.setPadding(dp(8), dp(8), dp(8), dp(8));
             itemHost.addView(empty);

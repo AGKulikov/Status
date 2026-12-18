@@ -78,7 +78,7 @@ final class PermissionGate {
         if (requestCode != REQUEST_CODE) return;
         for (int result : grantResults) {
             if (result != PackageManager.PERMISSION_GRANTED) {
-                new AlertDialog.Builder(activity)
+                new dezz.status.widget.settings.SettingsDialogBuilder(activity).plainContent()
                         .setTitle(R.string.service_mode_permissions_required_title)
                         .setMessage(R.string.service_mode_permissions_required_message)
                         .setPositiveButton(android.R.string.ok, null)
@@ -94,14 +94,14 @@ final class PermissionGate {
      */
     void showRequiredToHide() {
         if (canAskAgain()) {
-            new AlertDialog.Builder(activity)
+            new dezz.status.widget.settings.SettingsDialogBuilder(activity).plainContent()
                     .setTitle(R.string.service_mode_permissions_required_title)
                     .setMessage(R.string.service_mode_permissions_required_to_hide_message)
                     .setPositiveButton(R.string.service_mode_grant_permissions, (dialog, which) -> requestMissing())
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
         } else {
-            new AlertDialog.Builder(activity)
+            new dezz.status.widget.settings.SettingsDialogBuilder(activity).plainContent()
                     .setTitle(R.string.service_mode_permissions_required_title)
                     .setMessage(R.string.service_mode_permissions_open_settings_message)
                     .setPositiveButton(R.string.service_mode_open_settings, (dialog, which) -> openAppSettings())

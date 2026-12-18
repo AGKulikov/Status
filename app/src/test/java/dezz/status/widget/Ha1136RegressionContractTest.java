@@ -42,8 +42,8 @@ public final class Ha1136RegressionContractTest {
         assertTrue(automation.contains("APPLICATION_ICON_ITEM_ID"));
         assertTrue(automation.contains("iconSize = dynamicAppIcon ? 72 : 0"));
         assertTrue(store.contains("config.overlayId + '\\u0000' + config.automationId"));
-        assertTrue(settings.contains("Настроить первое уведомление · без иконки"));
-        assertTrue(settings.contains("Настроить повторные · с иконкой"));
+        assertTrue(settings.contains("Первое уведомление без значка"));
+        assertTrue(settings.contains("Повторное уведомление со значком"));
     }
 
     @Test public void appCatalogIsSavedBeforeAsyncVectorDownloadAndSurvivesUpdates()

@@ -31,6 +31,8 @@ import dezz.status.widget.scenario.ScenarioPresets;
 
 /** Visual catalog of connector-neutral main-row elements. */
 public final class AutomationSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
+    static final String EXTRA_PICK_DEVICE = "dezz.status.widget.PICK_STATUS_DEVICE";
+    @Override protected boolean usesEditorSections() { return false; }
     private Preferences prefs;
     private HaBrickConfigStore store;
     private List<HaBrickConfig> items = new ArrayList<>();
@@ -57,20 +59,21 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
 
-        page.addView(label("Добавьте устройство из нужной системы. После выбора сразу откроется "
-                + "визуальный редактор — технические поля заполняются автоматически."), topMargin(7));
-
+        page.addView(label("Выберите устройство для строки состояния или укажите тему MQTT."), topMargin(7));
         LinearLayout sourceButtons = row();
-        Button ha = button("+ HA");
-        ha.setOnClickListener(v -> startActivity(new Intent(this, HomeAssistantSettingsActivity.class)));
-        sourceButtons.addView(ha, weighted());
-        Button mqtt = button("+ MQTT");
+        boolean narrow = getResources().getConfiguration().screenWidthDp < 780;
+        if (narrow) sourceButtons.setOrientation(LinearLayout.VERTICAL);
+        Button ha = button("Home Assistant");
+        ha.setOnClickListener(v -> startActivity(new Intent(this, HomeAssistantSettingsActivity.class)
+                .putExtra(EXTRA_PICK_DEVICE, SmartHomeStatus.homeAssistantReady())));
+        Button sprut = button("Sprut.hub");
+        sprut.setOnClickListener(v -> startActivity(new Intent(this, SprutHubSettingsActivity.class)
+                .putExtra(EXTRA_PICK_DEVICE, dezz.status.widget.sprut.SprutHubController.isSynced())));
+        Button mqtt = button("Ввести тему MQTT");
         mqtt.setOnClickListener(v -> addMqtt());
-        sourceButtons.addView(mqtt, weighted());
-        Button sprut = button("+ Sprut.hub");
-        sprut.setOnClickListener(v -> startActivity(new Intent(this, SprutHubSettingsActivity.class)));
-        sourceButtons.addView(sprut, weighted());
-        page.addView(sourceButtons, topMargin(14));
+        for (Button source : new Button[]{ha, sprut, mqtt})
+            sourceButtons.addView(source, narrow ? topMargin(6) : weighted());
+        page.addView(sourceButtons, topMargin(10));
 
         host = column();
         page.addView(host, topMargin(12));
@@ -80,11 +83,6 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
     private void render() {
         if (host == null) return;
         host.removeAllViews();
-        if (items.isEmpty()) {
-            host.addView(label("Пока нет добавленных элементов. Выберите HA, MQTT или Sprut.hub."),
-                    topMargin(12));
-            return;
-        }
         for (HaBrickConfig item : items) host.addView(card(item), topMargin(10));
     }
 
@@ -142,10 +140,10 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
     private void addMqtt() {
         LinearLayout form = column();
         form.setPadding(dp(18), dp(4), dp(18), 0);
-        form.addView(label("Topic состояния можно указать целиком. Цвета и оформление задаются "
+        form.addView(label("Укажите полную тему состояния. Цвета и оформление задаются "
                 + "на следующем экране."));
         EditText name = field(form, "Понятное название", "Новый MQTT-элемент");
-        EditText topic = field(form, "Topic состояния", "");
+        EditText topic = field(form, "Тема состояния", "");
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Добавить MQTT-элемент")
                 .setView(form).setNegativeButton("Отмена", null)
                 .setPositiveButton("Далее", null).create();
@@ -153,7 +151,7 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
                 .setOnClickListener(v -> {
                     String topicValue = text(topic);
                     if (topicValue.isEmpty()) {
-                        Toast.makeText(this, "Укажите topic состояния", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Укажите тему состояния", Toast.LENGTH_LONG).show();
                         return;
                     }
                     try {
@@ -244,11 +242,8 @@ public final class AutomationSettingsActivity extends dezz.status.widget.setting
                 + (value.valuePath.isEmpty() ? "" : " · " + value.valuePath);
     }
 
-    private int surfaceColor() {
-        return (getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFF202124 : 0xFFF5F5F5;
-    }
+    private int surfaceColor() { return dezz.status.widget.settings.SettingsStyle.surface(this); }
+
     private TextView heading(String text, int size) { TextView v = new TextView(this); v.setText(text);
         v.setTextSize(size); v.setTypeface(v.getTypeface(), android.graphics.Typeface.BOLD); return v; }
     private TextView label(String text) { TextView v = new TextView(this); v.setText(text); v.setTextSize(14); return v; }

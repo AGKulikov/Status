@@ -25,14 +25,14 @@ NON_MENU = {'SettingsHubActivity', 'LauncherActivity', 'PassengerLauncherActivit
 CHILDREN = {
     'YandexDiskConnectActivity': ('file_manager', 'Подключение Яндекс Диска'),
     'YandexDiskLoginActivity': ('file_manager', 'Яндекс Диск → Вход через браузер'),
-    'drivemode.ui.AboutActivity': ('panel_drive_selector', 'О режимах вождения'),
-    'servicemode.AboutActivity': ('app_service_mode', 'О сервисном режиме'),
-    'shade.SystemShadeEditorActivity': ('panel_system_shade', 'Редактор шторки'),
-    'AppSelectionActivity': ('status_widget', 'Выбор приложения'),
+    'AppSelectionActivity': ('status_widget', 'Где скрывать строку или индикатор'),
     'PhoneNotificationLayoutEditorActivity': ('automation_phone_notifications', 'Вид уведомления'),
-    'VisualBrickEditorActivity': ('status_smart_elements', 'Редактор выбранного элемента'),
+    'VisualBrickEditorActivity': ('status_smart_elements', 'Вид и данные индикатора'),
 }
-ROUTES = {'': 'На экране и в его элементах', 'editMapSurface': 'Карта',
+ROUTES = {'addMqtt':'Новая плитка MQTT', 'tileCard':'Плитка выбранного окна', 'addCallPermission':'Доступ к звонкам',
+          'addBrightnessPermission':'Разрешение на изменение яркости', 'addActionColumns':'Кнопки шторки',
+          'buildControls':'Параметры блока шторки', 'renderEditor':'Выбранный маршрут', 'buildEditorScreen':'Выбранное окно',
+          'showApplicationPicker':'Выбор приложения', '': 'На экране и в его элементах', 'editMapSurface': 'Карта',
           'editMapPerformance': 'Карта и её производительность', 'editSelected': 'Выбранный элемент',
           'showEditor': 'Редактор', 'editNavigatorIntegration': 'Карта и окно Навигатора',
           'editGlobalOptions': 'Общие параметры', 'editHorizontalGroup': 'Группа по горизонтали',
@@ -53,14 +53,14 @@ class DumpMenu {
         System.out.println(String.join("\t", cells));
     }
     static void entry(String kind, Destination d) {
-        out(kind,d.group.id,d.id,d.title,d.subtitle,d.isActivity()?d.activityClassName:d.action);
+        out(kind,d.group.id,d.id,d.title,d.subtitle,d.isActivity()?d.activityClassName:d.action,d.variant(),d.section);
     }
     public static void main(String[] args) throws Exception {
         for (Group g: Group.values()) {
             out("group",g.id,g.title,g.subtitle);
             for (Destination d: SettingsDestinationCatalog.forGroup(g)) entry("item",d);
         }
-        for (Destination d: SettingsDestinationCatalog.contextual()) entry("widget", d);
+        for (Destination d: SettingsDestinationCatalog.contextual()) entry("linked", d);
     }
 }
 """
@@ -94,7 +94,7 @@ def source(name):
 
 
 def validate(rows, declared, search):
-    groups, ids, targets, titles = {}, set(), set(), set()
+    groups, ids, targets, titles, modes = {}, set(), set(), set(), set()
     for kind, *cells in rows:
         if kind == 'group':
             group, title, summary = cells
@@ -102,11 +102,15 @@ def validate(rows, declared, search):
                 raise ValueError('Duplicate group '+group)
             groups[group] = (title, summary)
             continue
-        group, uid, title, _, target = cells
-        if group not in groups or uid in ids or target in targets or (group, title) in titles:
+        group, uid, title, _, target = cells[:5]
+        variant = cells[5] if len(cells) > 5 else ''
+        if variant and variant != uid:
+            raise ValueError('Unknown screen variant '+variant)
+        if group not in groups or uid in ids or (target, variant) in modes or (group, title) in titles:
             raise ValueError('Unknown section or duplicate menu entry '+uid)
         if not target.startswith('action.') and (target not in declared or not source(target).exists()):
             raise ValueError('Missing activity '+target)
+        modes.add((target, variant))
         ids.add(uid)
         targets.add(target)
         titles.add((group, title))
@@ -118,6 +122,8 @@ def validate(rows, declared, search):
     for entry in search:
         if entry['activity'] not in declared:
             raise ValueError('Unknown search destination '+entry['activity'])
+        if entry.get('variant') and (entry['activity'], entry['variant']) not in modes:
+            raise ValueError('Unknown search variant '+entry['variant'])
     pending = declared - targets - {BASE+n for n in NON_MENU.union(CHILDREN)}
     return groups, sorted(pending)
 
@@ -136,11 +142,11 @@ def render(rows, declared, search, strict=True):
         raise ValueError('Unassigned Android screens: '+', '.join(pending))
     labels = defaultdict(lambda: defaultdict(set))
     for item in search:
-        labels[item['activity']][item.get('route','')].add(item['text'])
+        labels[item.get('variant') or item['activity']][item.get('route','')].add(item['text'])
     items = [r for r in rows if r[0] != 'group']
     total = sum(r[0]=='item' for r in items)
     lines = ['# Настройки Natro', '',
-             f'**Разделы · {len(groups)}   |   Пункты меню · {total}   |   Виджеты · {len(items)-total}   |   Вложенные экраны · {len(CHILDREN)}**', '',
+             f'**Разделы · {len(groups)}   |   Пункты меню · {total}   |   Через связанные формы · {len(items)-total}   |   Вложенные экраны · {len(CHILDREN)}**', '',
              'Выберите раздел в оглавлении. Внутри каждого пункта можно раскрыть список подписей из поиска. '
              'Условные параметры появляются после выбора элемента, подключения устройства или включения функции.', '',
              '## Оглавление', '', '| Раздел | Что здесь находится | Пунктов |', '|---|---|---:|']
@@ -162,20 +168,29 @@ def render(rows, declared, search, strict=True):
 
     for index, (uid, (name, _)) in enumerate(groups.items(), 1):
         lines.extend(['', f'<a id="section-{uid}"></a>', '', f'## {index}. {escape(name)}'])
-        for kind, group, ident, title, sub, target in items:
+        previous_section = ''
+        for kind, group, ident, title, sub, target, *extra in items:
             if group != uid:
                 continue
-            if kind == 'widget':
-                title = 'Виджет · '+title
-            lines.extend(['', f'<a id="item-{ident}"></a>', '', '### '+escape(title), '',
+            variant, section = extra if extra else ('', '')
+            if kind == 'linked':
+                section = 'Из раздела «'+('Показ уведомлений' if ident == 'phone_app_icons' else section)+'»'
+            if section and section != previous_section:
+                lines.extend(['', '### '+escape(section)])
+            previous_section = section
+            lines.extend(['', f'<a id="item-{ident}"></a>', '', ('#### ' if section else '### ')+escape(title), '',
                           escape(sub).rstrip('.')+'.', ''])
             route = 'Действие в меню' if target.startswith('action.') else source_link(target)
+            if target == 'action.appearance':
+                route = 'Внутри раздела · тема и размер применяются сразу'
+            elif variant:
+                route += ' · отдельный режим'
             lines.append(f'{route} · `{ident}`')
             for child, (owner, text) in CHILDREN.items():
                 if ident == owner:
                     lines.extend(['', '↳ '+escape(text)+' · '+source_link(BASE+child)])
                     append_labels(BASE+child)
-            append_labels(target)
+            append_labels(variant or target)
         lines.extend(['','[К оглавлению](#оглавление)'])
 
     if pending:
@@ -186,7 +201,7 @@ def render(rows, declared, search, strict=True):
             append_labels(name)
     lines.extend(['', '## Как обновляется документ', '',
                   'При сборке Android задача `syncSettingsReference` читает [каталог](../../app/src/main/java/dezz/status/widget/settings/SettingsDestinationCatalog.java), '
-                  '[манифест](../../app/src/main/AndroidManifest.xml) и подписи из исходников. На один экран приходится один основной пункт. '
+                  '[манифест](../../app/src/main/AndroidManifest.xml) и подписи из исходников. Для каждой задачи указан свой вход, в том числе у редакторов с несколькими режимами. '
                   'Переходы из связанных форм ведут к тому же редактору. Вложенные экраны требуют контекста.', '',
                   f'В поисковом индексе {len(search)} записей. Индекс включает подписи, подсказки и действия. '
                   'Состав динамических списков и значения из автомобиля в документ не попадают. '

@@ -52,6 +52,9 @@ import dezz.status.widget.performance.PerformancePickerTask;
 
 /** Visual, immediate editor for every element inside the HOME media panel. */
 public final class MediaPanelSettingsActivity extends SettingsLauncherProfileActivity {
+    public static final String EXTRA_PLAYER = "dezz.status.widget.settings.PLAYER";
+    private static final String EXTRA_LINKED = "dezz.status.widget.settings.LINKED_MEDIA";
+    private boolean playerOnly;
     static final String PLAYER_CONTROL = "Всегда управлять выбранным плеером";
     private interface IntChange { void set(int value); }
     private interface ElementIntChange { int set(int value); }
@@ -77,17 +80,26 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        playerOnly = getIntent().getBooleanExtra(EXTRA_PLAYER, false)
+                || PLAYER_CONTROL.equals(getIntent().getStringExtra(
+                        dezz.status.widget.settings.SettingsAppearance.EXTRA_FOCUS));
         preferences = createLauncherPreferences(true);
+        if (playerOnly) {
+            setTitle(dezz.status.widget.settings.SettingsDestinationCatalog.byId("music_player").title);
+            installContent();
+            return;
+        }
         store = new MediaPanelConfigStore(preferences);
         config = store.load();
         editScheduler = PanelEditScheduler.onMainThread(this::updatePreviewNow, this::saveNow);
-        setTitle("Медиаблок");
+        setTitle(dezz.status.widget.settings.SettingsDestinationCatalog.byId("navigation_media_panel").title);
         installContent();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (playerOnly) return;
         if (resumedOnce) {
             // The real-HOME editor writes through the same store while this Activity is stopped.
             // Reload before rebuilding controls so a later onStop cannot overwrite those edits
@@ -102,7 +114,7 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
     private void installContent() {
         View content = buildContent();
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
     }
 
     @NonNull
@@ -113,6 +125,11 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
         settings.setOrientation(LinearLayout.VERTICAL);
         settings.setPadding(dp(18), dp(8), dp(18), dp(28));
         settingsScroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
+
+        if (playerOnly) {
+            addPlaybackSettings(settings);
+            return settingsScroll;
+        }
 
         SettingsEditorLayout.section(addHint(settings,
                 "Перетаскивайте элементы в предпросмотре. Чтобы изменить размер, потяните за угол."),
@@ -132,8 +149,86 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
                 startActivity(new Intent(this, LauncherActivity.class)
                         .putExtra(LauncherActivity.EXTRA_EDIT_MEDIA_CONTENT, true)));
 
+        addMediaLink(settings);
+        SettingsEditorLayout.section(addHint(settings, "Чем больше ячеек, тем точнее можно разместить элементы."),
+                SettingsSection.POSITION, "Сетка");
+        addGridSlider(settings, "Столбцы", config.gridColumns,
+                MediaPanelConfig.MIN_GRID_COLUMNS, MediaPanelConfig.MAX_GRID_COLUMNS,
+                selected -> {
+                    boolean changed = config.setGridSize(selected, config.gridRows);
+                    if (changed) rebuildElementControls();
+                    return config.gridColumns;
+                });
+        addGridSlider(settings, "Строки", config.gridRows,
+                MediaPanelConfig.MIN_GRID_ROWS, MediaPanelConfig.MAX_GRID_ROWS,
+                selected -> {
+                    boolean changed = config.setGridSize(config.gridColumns, selected);
+                    if (changed) rebuildElementControls();
+                    return config.gridRows;
+                });
+
+        SettingsEditorLayout.section(addHint(settings, "Здесь можно включить элементы и точно задать их размеры."),
+                SettingsSection.CONTENT);
+        elementList = new LinearLayout(this);
+        elementList.setOrientation(LinearLayout.VERTICAL);
+        settings.addView(elementList, new LinearLayout.LayoutParams(match(), wrap()));
+        rebuildElementControls();
+
+        SettingsEditorLayout.section(addHint(settings, "Подложку можно добавить в режиме компоновки главного экрана."),
+                SettingsSection.APPEARANCE);
+        addSlider(settings, "Расстояние между элементами", config.spacingPx, 0, 48,
+                value -> config.spacingPx = value, value -> value + " px");
+        addSlider(settings, "Внутренний отступ", config.contentPaddingPx, 0, 64,
+                value -> config.contentPaddingPx = value, value -> value + " px");
+        addColor(settings, "Название", () -> config.titleColor,
+                value -> config.titleColor = value);
+        addColor(settings, "Исполнитель, альбом, время и приложение",
+                () -> config.secondaryColor,
+                value -> config.secondaryColor = value);
+        addColor(settings, "Кнопки", () -> config.controlColor,
+                value -> config.controlColor = value);
+        addColor(settings, "Акцент активной кнопки", () -> config.accentColor,
+                value -> config.accentColor = value);
+
+        MaterialButton reset = SettingsEditorLayout.section(addButton(settings, "Сбросить настройки медиаблока", v ->
+                new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                        .setTitle("Сбросить медиаблок?")
+                        .setMessage("Состав, порядок, размеры и оформление вернутся к исходным. Положение блока на HOME сохранится.")
+                        .setPositiveButton("Сбросить", (dialog, which) -> {
+                            store.reset();
+                            config = store.load();
+                            recreate();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()), SettingsSection.ADVANCED);
+        reset.setTextColor(getColor(R.color.settings_destructive));
+
+        previewHost = new FrameLayout(this);
+        previewHost.setContentDescription("Предпросмотр медиаплеера");
+        GradientDrawable hostBackground = new GradientDrawable();
+        hostBackground.setColor(Color.rgb(8, 12, 18));
+        hostBackground.setCornerRadius(dp(22));
+        previewHost.setBackground(hostBackground);
+        previewHost.setPadding(dp(14), dp(14), dp(14), dp(14));
+        preview = new MediaPanelView(this, store, null);
+        preview.setConfig(config);
+        preview.setPreviewContent("Очень длинное название композиции для проверки прокрутки",
+                "Исполнитель с длинным именем", "Яндекс Музыка", true);
+        preview.setInPlaceEditMode(true, (updated, movedId, finished) -> {
+            config = updated.copy();
+            for (String id : positionLabels.keySet()) updatePositionLabel(id);
+            if (!finished) return;
+            store.save(config);
+            rebuildElementControls();
+        });
+        previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
+        settings.addView(previewHost);
+        return settingsScroll;
+    }
+
+    private void addPlaybackSettings(LinearLayout settings) {
         SettingsEditorLayout.section(addHint(settings, "Выбор плеера и запуск музыки общие для обоих экранов."),
-                SettingsSection.BEHAVIOR, "Воспроизведение");
+                SettingsSection.MAIN, "Воспроизведение");
         MediaPlaybackHistoryStore.Snapshot playbackHistory =
                 MediaPlaybackHistoryStore.read(this);
         String fixedPackage = preferences.launcherMediaFixedPlayerPackage.get().trim();
@@ -186,79 +281,22 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
                 preferences.launcherMediaAutoResumeDelaySeconds::set,
                 value -> value + " с");
 
-        SettingsEditorLayout.section(addHint(settings, "Чем больше ячеек, тем точнее можно разместить элементы."),
-                SettingsSection.POSITION, "Сетка");
-        addGridSlider(settings, "Столбцы", config.gridColumns,
-                MediaPanelConfig.MIN_GRID_COLUMNS, MediaPanelConfig.MAX_GRID_COLUMNS,
-                selected -> {
-                    boolean changed = config.setGridSize(selected, config.gridRows);
-                    if (changed) rebuildElementControls();
-                    return config.gridColumns;
+        addMediaLink(settings);
+    }
+
+    private void addMediaLink(LinearLayout settings) {
+        boolean linked = getIntent().getBooleanExtra(EXTRA_LINKED, false);
+        MaterialButton link = addButton(settings,
+                playerOnly ? "Оформление медиаблока" : "Плеер и автозапуск музыки", view -> {
+                    if (linked) {
+                        finish();
+                        return;
+                    }
+                    startActivity(new Intent(this, MediaPanelSettingsActivity.class)
+                            .putExtra(EXTRA_PLAYER, !playerOnly).putExtra(EXTRA_LINKED, true));
                 });
-        addGridSlider(settings, "Строки", config.gridRows,
-                MediaPanelConfig.MIN_GRID_ROWS, MediaPanelConfig.MAX_GRID_ROWS,
-                selected -> {
-                    boolean changed = config.setGridSize(config.gridColumns, selected);
-                    if (changed) rebuildElementControls();
-                    return config.gridRows;
-                });
-
-        SettingsEditorLayout.section(addHint(settings, "Здесь можно включить элементы и точно задать их размеры."),
-                SettingsSection.CONTENT);
-        elementList = new LinearLayout(this);
-        elementList.setOrientation(LinearLayout.VERTICAL);
-        settings.addView(elementList, new LinearLayout.LayoutParams(match(), wrap()));
-        rebuildElementControls();
-
-        SettingsEditorLayout.section(addHint(settings, "Подложку можно добавить в режиме компоновки главного экрана."),
-                SettingsSection.APPEARANCE);
-        addSlider(settings, "Расстояние между элементами", config.spacingPx, 0, 48,
-                value -> config.spacingPx = value, value -> value + " px");
-        addSlider(settings, "Внутренний отступ", config.contentPaddingPx, 0, 64,
-                value -> config.contentPaddingPx = value, value -> value + " px");
-        addColor(settings, "Название", () -> config.titleColor,
-                value -> config.titleColor = value);
-        addColor(settings, "Исполнитель, альбом, время и приложение",
-                () -> config.secondaryColor,
-                value -> config.secondaryColor = value);
-        addColor(settings, "Кнопки", () -> config.controlColor,
-                value -> config.controlColor = value);
-        addColor(settings, "Акцент активной кнопки", () -> config.accentColor,
-                value -> config.accentColor = value);
-
-        SettingsEditorLayout.section(addButton(settings, "Сбросить настройки медиаблока", v ->
-                new dezz.status.widget.settings.SettingsDialogBuilder(this)
-                        .setTitle("Сбросить медиаблок?")
-                        .setMessage("Состав, порядок, размеры и оформление вернутся к исходным. Положение блока на HOME сохранится.")
-                        .setPositiveButton("Сбросить", (dialog, which) -> {
-                            store.reset();
-                            config = store.load();
-                            recreate();
-                        })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()), SettingsSection.MAIN);
-
-        previewHost = new FrameLayout(this);
-        previewHost.setContentDescription("Предпросмотр медиаплеера");
-        GradientDrawable hostBackground = new GradientDrawable();
-        hostBackground.setColor(Color.rgb(8, 12, 18));
-        hostBackground.setCornerRadius(dp(22));
-        previewHost.setBackground(hostBackground);
-        previewHost.setPadding(dp(14), dp(14), dp(14), dp(14));
-        preview = new MediaPanelView(this, store, null);
-        preview.setConfig(config);
-        preview.setPreviewContent("Очень длинное название композиции для проверки прокрутки",
-                "Исполнитель с длинным именем", "Яндекс Музыка", true);
-        preview.setInPlaceEditMode(true, (updated, movedId, finished) -> {
-            config = updated.copy();
-            for (String id : positionLabels.keySet()) updatePositionLabel(id);
-            if (!finished) return;
-            store.save(config);
-            rebuildElementControls();
-        });
-        previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
-        settings.addView(previewHost);
-        return settingsScroll;
+        link.setIconResource(R.drawable.ic_settings_forward);
+        link.setIconGravity(MaterialButton.ICON_GRAVITY_END);
     }
 
     private void rebuildElementControls() {
@@ -392,6 +430,7 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
     }
 
     private void persistAndPreview() {
+        if (playerOnly) return;
         config.normalize();
         for (String id : positionLabels.keySet()) updatePositionLabel(id);
         editScheduler.request();
@@ -441,7 +480,7 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {
-                editScheduler.flush();
+                if (editScheduler != null) editScheduler.flush();
             }
         });
         row.addView(label, new LinearLayout.LayoutParams(dp(96), dp(38)));
@@ -488,7 +527,7 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {
-                editScheduler.flush();
+                if (editScheduler != null) editScheduler.flush();
             }
         });
         row.addView(label, new LinearLayout.LayoutParams(dp(110), dp(44)));
@@ -526,7 +565,7 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {
-                editScheduler.flush();
+                if (editScheduler != null) editScheduler.flush();
             }
         });
         block.addView(heading);
@@ -702,8 +741,8 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
 
     @Override protected void onStop() {
         // Also persists the last drag if the system stops the Activity before ACTION_UP.
-        editScheduler.flush();
-        saveNow();
+        if (editScheduler != null) editScheduler.flush();
+        if (config != null) saveNow();
         super.onStop();
     }
 
@@ -716,7 +755,7 @@ public final class MediaPanelSettingsActivity extends SettingsLauncherProfileAct
         mediaPlayerPickerGeneration++;
         preloadedMediaPlayerChoices = null;
         appCatalogLoader.shutdownNow();
-        editScheduler.cancel();
+        if (editScheduler != null) editScheduler.cancel();
         super.onDestroy();
     }
 }

@@ -29,7 +29,7 @@ public final class MediaPanelSettingsLifecycleContractTest {
         assertTrue("Store must be reloaded on repeat resume", reload > resume);
         assertTrue("Controls must be rebuilt from the reloaded config", rebuild > reload);
         assertTrue("Rebuilt content must reinstall visible back navigation",
-                source.contains("SettingsBackNavigation.install(this, content);"));
+                source.contains("SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);"));
         assertTrue("Opening the real HOME editor must remain available",
                 source.contains("EXTRA_EDIT_MEDIA_CONTENT"));
     }

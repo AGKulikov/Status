@@ -40,6 +40,7 @@ public final class SettingsDialogBuilder extends AlertDialog.Builder {
     public static void accept(DialogInterface dialog){SettingsEditSession.Savepoint checkpoint=checkpoints.get(dialog);if(checkpoint!=null)checkpoint.accept();}
     public static void commitAndDismiss(DialogInterface dialog){accept(dialog);dialog.dismiss();}
     /** Style plain callbacks (colour/number pickers) without adding a second savepoint. */
+    public static void styleDialog(AlertDialog dialog) { style(dialog); }
     static void style(AlertDialog dialog) {
         Window window = dialog.getWindow();
         if (window == null) return;

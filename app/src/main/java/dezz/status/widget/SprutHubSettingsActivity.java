@@ -3,6 +3,18 @@ package dezz.status.widget;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
+import androidx.appcompat.app.AlertDialog;
+import java.util.Comparator;
+import dezz.status.widget.car.CarDiagnosticValue;
+import dezz.status.widget.car.CarIntegrations;
+import dezz.status.widget.car.CarSprutBinding;
+import dezz.status.widget.car.CarSprutBindingStore;
+import dezz.status.widget.car.CarTelemetryValue;
+import dezz.status.widget.car.SprutCharacteristicConverter;
+import dezz.status.widget.settings.SettingsDialogBuilder;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
@@ -23,8 +35,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -92,6 +105,13 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
     private final Runnable delayedReload = this::reloadCatalog;
 
     private Preferences prefs;
+    private CarSprutBindingStore carBindingStore;
+    private List<CarSprutBinding> carBindings;
+    private List<CarDiagnosticValue> diagnosticValues = new ArrayList<>();
+    private int diagnosticsRequestGeneration;
+    private TextView carDiagnosticsStatus;
+    private LinearLayout carDiagnosticsContainer;
+    private boolean requestedCarData;
     private HaBrickConfigStore mainStore;
     private PopupItemConfigStore popupStore;
     private String targetPopupOverlayId = PopupItemConfig.DEFAULT_OVERLAY_ID;
@@ -123,6 +143,8 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Preferences(this);
+        carBindingStore = new CarSprutBindingStore(prefs);
+        carBindings = carBindingStore.load();
         String requestedOverlay = getIntent().getStringExtra(PopupSettingsActivity.EXTRA_OVERLAY_ID);
         if (requestedOverlay != null && !requestedOverlay.trim().isEmpty()) {
             targetPopupOverlayId = dezz.status.widget.automation.AutomationContract
@@ -171,33 +193,39 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         super.onDestroy();
     }
 
+    @Override protected void onPostCreate(@Nullable Bundle state) {
+        super.onPostCreate(state);
+        if (state == null && !getIntent().hasExtra(dezz.status.widget.settings.SettingsAppearance.EXTRA_FOCUS)) {
+            boolean pick = getIntent().getBooleanExtra(AutomationSettingsActivity.EXTRA_PICK_DEVICE, false)
+                    || getIntent().hasExtra(PopupSettingsActivity.EXTRA_OVERLAY_ID) && SprutHubController.isSynced();
+            SettingsEditorLayout.showField(pick ? search : enabled);
+        }
+    }
+
     private View buildScreen() {
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        TextView explanation = label("Приложение подключается напрямую к /spruthub, получает "
-                + "полный список комнат, устройств и характеристик и после каждого reconnect "
-                + "заново загружает актуальный снимок. ws:// используйте только в доверенной "
-                + "локальной сети; для внешнего доступа нужен VPN или wss://.");
-        page.addView(explanation, topMargin(8));
-
-        enabled = check("Включить коннектор Sprut.hub", prefs.sprutEnabled.get());
+        enabled = check("Использовать Sprut.hub", prefs.sprutEnabled.get());
         keepAwake = check("Поддерживать соединение при погасшем экране",
                 prefs.sprutKeepAwake.get());
-        page.addView(enabled, topMargin(12));
-        url = field(page, "WebSocket URL, например ws://192.168.1.2/spruthub",
-                prefs.sprutWebSocketUrl.get(), false);
-        email = field(page, "Email учётной записи Sprut.hub", prefs.sprutEmail.get(), false);
-        password = field(page, "Новый пароль (пусто = сохранить текущий)", "", false);
+        page.addView(SettingsEditorLayout.section(enabled, SettingsSection.MAIN, "Подключение"), matchWrap());
+        status = label("");
+        page.addView(status, topMargin(4));
+        url = field(page, "Адрес Sprut.hub", prefs.sprutWebSocketUrl.get(), false);
+        url.setHint("ws://192.168.1.2/spruthub");
+        page.addView(label("Используйте ws:// только в доверенной локальной сети. Для внешнего доступа нужен VPN или wss://."));
+        email = field(page, "Электронная почта", prefs.sprutEmail.get(), false);
+        password = field(page, "Пароль", "", false);
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        serial = field(page, "Серийный номер хаба (пусто = определить автоматически)",
-                prefs.sprutHubSerial.get(), false);
+        password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        password.setHint("Оставьте пустым, чтобы сохранить текущий пароль");
+        serial = field(page, "Серийный номер хаба", prefs.sprutHubSerial.get(), false);
+        serial.setHint("Выбрать автоматически");
         page.addView(keepAwake);
 
-        status = label("");
-        page.addView(status, topMargin(8));
         LinearLayout connectionActions = row();
         Button save = new Button(this);
         save.setText("Сохранить и подключиться");
@@ -206,23 +234,21 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         if (session != null && session.isNested()) save.setVisibility(View.GONE);
         save.setOnClickListener(v -> saveConnection());
         connectionActions.addView(save, weighted());
-        Button refresh = new Button(this);
-        refresh.setText("Обновить устройства");
-        refresh.setOnClickListener(v -> refreshCatalog());
-        connectionActions.addView(refresh, weighted());
-        page.addView(connectionActions, topMargin(8));
-        Button autoHub = new Button(this);
-        autoHub.setText("Автовыбор живого хаба (очистить сохранённый serial)");
+        Button autoHub = smallButton("Выбрать хаб автоматически");
         autoHub.setOnClickListener(v -> {
             serial.setText("");
             dezz.status.widget.settings.SettingsEditSession.find(this).flushChanges();
         });
-        page.addView(autoHub, topMargin(8));
+        connectionActions.addView(autoHub, weighted());
+        page.addView(connectionActions, topMargin(8));
 
-        page.addView(heading("Устройства и характеристики", 22), topMargin(24));
-        page.addView(label("Выберите не только устройство, но и конкретное значение, которое "
-                + "нужно показать. Для целого сервиса можно создать готовую типизированную плитку."));
-        search = field(page, "Поиск по комнате, устройству или характеристике", "", false);
+        LinearLayout devices = column();
+        page.addView(SettingsEditorLayout.section(devices, SettingsSection.CONTENT, "Устройства"), matchWrap());
+        search = field(devices, "Поиск по комнате, устройству или характеристике", "", false);
+        Button refresh = smallButton("Обновить устройства");
+        refresh.setOnClickListener(v -> refreshCatalog());
+        devices.addView(refresh, topMargin(8));
+        devices.addView(label("Выберите характеристику устройства или готовую плитку для всего сервиса."), topMargin(8));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -238,6 +264,24 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         });
         catalogContainer = column();
         page.addView(catalogContainer, matchWrap());
+
+        Button refreshCar = smallButton("Обновить показания автомобиля");
+        refreshCar.setOnClickListener(v -> requestCarDiagnostics());
+        page.addView(SettingsEditorLayout.section(refreshCar, SettingsSection.ADVANCED,
+                "Данные автомобиля"), matchWrap());
+        carDiagnosticsStatus = label("");
+        page.addView(carDiagnosticsStatus, topMargin(8));
+        carDiagnosticsContainer = new LinearLayout(this) {
+            @Override public void onVisibilityAggregated(boolean visible) {
+                super.onVisibilityAggregated(visible);
+                if (visible && !requestedCarData && !isFinishing() && !isDestroyed()) {
+                    requestCarDiagnostics();
+                }
+            }
+        };
+        carDiagnosticsContainer.setOrientation(LinearLayout.VERTICAL);
+        page.addView(carDiagnosticsContainer, matchWrap());
+        renderCarDiagnostics();
         return scroll;
     }
 
@@ -252,7 +296,11 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
     @Override protected void flushSettingsDraft() {
         if(enabled==null)return;
         String endpoint=text(url),account=text(email),replacementPassword=text(password),preservedPassword=prefs.sprutPassword.get();
-        if(enabled.isChecked()){
+        // Offline maintenance must not require re-entering unchanged credentials.
+        if (enabled.isChecked() && (!prefs.sprutEnabled.get()
+                || !endpoint.equals(prefs.sprutWebSocketUrl.get())
+                || !account.equals(prefs.sprutEmail.get()) || !replacementPassword.isEmpty()
+                || !text(serial).equals(prefs.sprutHubSerial.get()))) {
             validateWebSocketUrl(endpoint);
             if(account.isEmpty())throw new IllegalArgumentException("Укажите email Sprut.hub");
             if(replacementPassword.isEmpty()&&preservedPassword.isEmpty())throw new IllegalArgumentException("Укажите пароль Sprut.hub");
@@ -265,12 +313,12 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
 
     private void refreshStatus() {
         if (status == null) return;
-        status.setText("Состояние: " + (SprutHubController.isSynced()
-                ? "ONLINE — актуальный снимок получен" : SprutHubController.connectionDetail()));
+        status.setText(SmartHomeStatus.sprut(prefs));
         SprutHubController current = SprutHubController.active();
         if (current != null) {
             SprutCatalog latest = current.catalog();
-            if (latest != shownCatalog) installCatalog(latest);
+            if (latest != shownCatalog && (SprutHubController.isSynced()
+                    || !latest.accessories().isEmpty())) installCatalog(latest);
             else refreshVisibleCharacteristicValues();
         }
     }
@@ -278,8 +326,8 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
     private void refreshCatalog() {
         SprutHubController current = SprutHubController.active();
         if (current == null) {
-            saveConnection();
-            Toast.makeText(this, "Коннектор запускается; повторите обновление после ONLINE",
+            SettingsEditorLayout.showField(enabled);
+            Toast.makeText(this, "Сохраните настройки подключения и дождитесь соединения.",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -289,8 +337,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
                 return;
             }
             if (failure != null) {
-                Throwable cause = rootCause(failure);
-                Toast.makeText(this, "Не удалось обновить: " + cause.getMessage(),
+                Toast.makeText(this, "Не удалось обновить устройства. Проверьте соединение.",
                         Toast.LENGTH_LONG).show();
             } else {
                 installCatalog(catalog);
@@ -348,6 +395,8 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         Future<?> previousIndex = indexingTask;
         cancelTask(previousIndex);
         shownCatalog = catalog == null ? SprutCatalog.empty() : catalog;
+        if (requestedCarData && carDiagnosticsContainer != null && carDiagnosticsContainer.isShown())
+            renderCarDiagnostics();
         catalogIndex = null;
         indexingCatalog = null;
         indexingTask = null;
@@ -358,7 +407,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         final int generation = ++catalogGeneration;
         renderGeneration++;
         if (shownCatalog.accessories().isEmpty()) {
-            showCatalogMessage("Каталог пока пуст. Сохраните подключение, дождитесь ONLINE "
+            showCatalogMessage("Каталог пока пуст. Сохраните подключение, дождитесь подключения "
                     + "и нажмите «Обновить устройства».");
             return;
         }
@@ -598,10 +647,10 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
             characteristicRow.addView(value, matchWrap());
             if (characteristic.readable()) {
                 LinearLayout actions = row();
-                Button mainButton = smallButton("В основную строку");
+                Button mainButton = smallButton("В строку состояния");
                 mainButton.setOnClickListener(v -> addMain(accessory, service, characteristic));
                 actions.addView(mainButton, weighted());
-                Button popupButton = smallButton("Во всплывающий");
+                Button popupButton = smallButton("Во всплывающее окно");
                 popupButton.setOnClickListener(v -> addPopup(accessory, service, characteristic));
                 actions.addView(popupButton, weighted());
                 characteristicRow.addView(actions, topMargin(4));
@@ -845,6 +894,467 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         });
     }
 
+    private void requestCarDiagnostics() {
+        requestedCarData = true;
+        final int generation = ++diagnosticsRequestGeneration;
+        carDiagnosticsStatus.setText("Получение показаний автомобиля…");
+        CarIntegrations.get(this).requestDiagnostics(values -> {
+            if (generation != diagnosticsRequestGeneration || isFinishing() || isDestroyed()) return;
+            diagnosticValues = new ArrayList<>(values);
+            renderCarDiagnostics();
+        });
+    }
+
+    /** A locally stored target can be inspected or removed without a car or a live hub. */
+    private void renderCarDiagnostics() {
+        LinearLayout container = carDiagnosticsContainer;
+        container.removeAllViews();
+        String connection = SprutHubController.isSynced() ? "Каталог Sprut.hub обновлён"
+                : shownCatalog.accessories().isEmpty()
+                ? "Нет каталога Sprut.hub. Проверьте подключение."
+                : "Используется сохранённый каталог. Передача начнётся после подключения.";
+        String runtime = !prefs.widgetEnabled.get() ? "Для передачи включите основной виджет."
+                : !Permissions.allPermissionsGranted(this) ? "Виджету нужны разрешения."
+                : WidgetService.getInstance() == null ? "Передача начнётся вместе с виджетом."
+                : "Основной виджет запущен.";
+        carDiagnosticsStatus.setText(connection + "\n" + runtime);
+        if (!carBindings.isEmpty()) {
+            container.addView(heading("Сохранённые привязки", 20));
+            for (CarSprutBinding item : carBindings) {
+                LinearLayout saved = card();
+                saved.addView(heading(metricLabel(item.metricId), 18));
+                saved.addView(label(bindingTargetLabel(item) + "\n"
+                        + (item.enabled ? "Значение" : "Отключено · значение")
+                        + " × " + plain(item.scale) + " + " + plain(item.offset)
+                        + " · интервал " + plain(item.minIntervalMs / 1000d) + " с"
+                        + (item.integerPolicy == CarSprutBinding.IntegerPolicy.EXACT
+                        ? " · только целые значения" : " · округлять до целого")));
+                Button remove = smallButton("Удалить привязку");
+                remove.setTextColor(getColor(R.color.settings_destructive));
+                remove.setContentDescription("Удалить привязку · " + metricLabel(item.metricId));
+                remove.setOnClickListener(v -> new SettingsDialogBuilder(this).plainContent()
+                        .setTitle("Удалить привязку?")
+                        .setMessage(metricLabel(item.metricId) + " → " + bindingTargetLabel(item)
+                                + "\nПередача этого показателя прекратится после сохранения настроек.")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Удалить", (d, which) -> removeBinding(item.metricId)).show());
+                saved.addView(remove, topMargin(8));
+                container.addView(saved, topMargin(8));
+            }
+        }
+        container.addView(heading("Показания автомобиля", 20), topMargin(14));
+        if (diagnosticValues.isEmpty()) {
+            container.addView(label("Показаний пока нет. Связи можно удалить без подключения."));
+            return;
+        }
+        container.addView(label("Проверьте единицы исходного значения перед настройкой передачи."));
+        for (CarDiagnosticValue value : diagnosticValues) {
+            if ("ecarx.sensor_manager".equals(value.id)) {
+                container.addView(label(value.label + " · " + value.unitNote), topMargin(12));
+            } else {
+                container.addView(buildMetricCard(value), topMargin(10));
+            }
+        }
+    }
+
+    private View buildMetricCard(CarDiagnosticValue value) {
+        LinearLayout card = card();
+        LinearLayout header = row();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText(value.label);
+        title.setTextSize(16);
+        title.setTypeface(title.getTypeface(), Typeface.BOLD);
+        header.addView(title, weighted());
+        CarSprutBinding configured = bindingFor(value.id);
+        Button choose = new Button(this);
+        choose.setText(configured == null ? "Назначить" : "Изменить");
+        choose.setMinWidth(0);
+        choose.setMinimumWidth(0);
+        choose.setOnClickListener(v -> chooseAccessory(value));
+        header.addView(choose, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(header, matchWrap());
+
+        String raw = "Показание · " + value.rawValue + "  •  поддержка · " + value.supportStatus
+                + "\n" + value.unitNote + "\nID: " + value.id;
+        card.addView(label(raw), topMargin(4));
+
+        TextView target = label(configured == null
+                ? "Передача: выключена"
+                : "Передача: " + bindingTargetLabel(configured)
+                + "\nЗначение × " + plain(configured.scale) + " + "
+                + plain(configured.offset) + "; интервал ≥ "
+                + plain(configured.minIntervalMs / 1000d) + " с");
+        target.setAlpha(configured == null ? .65f : .9f);
+        card.addView(target, topMargin(5));
+        if (configured != null) {
+            TextView compatibility = label(bindingCompatibility(value, configured));
+            compatibility.setTextColor(bindingCompatibilityError(value, configured)
+                    ? getColor(R.color.settings_destructive) : getColor(R.color.settings_success));
+            card.addView(compatibility, topMargin(4));
+        }
+        return card;
+    }
+
+    private String bindingCompatibility(CarDiagnosticValue metric, CarSprutBinding configured) {
+        SprutCatalog.Characteristic target = shownCatalog.find(configured.targetPath);
+        if (target == null) return "Проверка: цель отсутствует в текущем каталоге";
+        try {
+            SprutCharacteristicConverter.validateNumericTarget(target);
+            if (metric.numericValue == null) {
+                return "Проверка: ожидается числовое значение автомобиля";
+            }
+            Object converted = SprutCharacteristicConverter.convert(
+                    new CarTelemetryValue(metric.id, metric.numericValue.floatValue(),
+                            System.currentTimeMillis(), "raw"), configured, target);
+            return "Проверка: готово к записи → " + plainObject(converted)
+                    + " (" + converted.getClass().getSimpleName() + ")";
+        } catch (IllegalArgumentException error) {
+            return "Проверка: " + rootMessage(error);
+        }
+    }
+
+    private boolean bindingCompatibilityError(CarDiagnosticValue metric,
+                                              CarSprutBinding configured) {
+        SprutCatalog.Characteristic target = shownCatalog.find(configured.targetPath);
+        if (target == null) return true;
+        try {
+            SprutCharacteristicConverter.validateNumericTarget(target);
+            if (metric.numericValue == null) return false;
+            SprutCharacteristicConverter.convert(
+                    new CarTelemetryValue(metric.id, metric.numericValue.floatValue(),
+                            System.currentTimeMillis(), "raw"), configured, target);
+            return false;
+        } catch (IllegalArgumentException error) {
+            return true;
+        }
+    }
+
+    private void chooseAccessory(CarDiagnosticValue metric) {
+        List<SprutCatalog.Accessory> accessories = new ArrayList<>();
+        for (SprutCatalog.Accessory accessory : shownCatalog.accessories()) {
+            if (hasWritableCharacteristic(accessory)) accessories.add(accessory);
+        }
+        accessories.sort(Comparator
+                .comparing((SprutCatalog.Accessory value) -> shownCatalog.roomNameFor(value),
+                        String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(SprutCatalog.Accessory::name,
+                        String.CASE_INSENSITIVE_ORDER));
+        if (accessories.isEmpty()) {
+            new SettingsDialogBuilder(this).plainContent()
+                    .setTitle("Нет доступных целей")
+                    .setMessage("Подключите Sprut.hub, обновите список устройств и создайте "
+                            + "виртуальное устройство с записываемой характеристикой.")
+                    .setPositiveButton("К подключению", (d, w) -> SettingsEditorLayout.showField(enabled))
+                    .setNegativeButton("Закрыть", null)
+                    .show();
+            return;
+        }
+        String[] labels = new String[accessories.size()];
+        for (int i = 0; i < accessories.size(); i++) {
+            SprutCatalog.Accessory item = accessories.get(i);
+            String room = shownCatalog.roomNameFor(item);
+            labels[i] = (room.isEmpty() ? "" : room + " → ")
+                    + firstNonBlank(item.name(), item.model(), "Устройство " + item.id())
+                    + (item.virtual() ? "  [virtual]" : "");
+        }
+        new SettingsDialogBuilder(this).plainContent()
+                .setTitle(metric.label + " — устройство")
+                .setItems(labels, (dialog, which) -> chooseService(metric,
+                        accessories.get(which)))
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void chooseService(CarDiagnosticValue metric, SprutCatalog.Accessory accessory) {
+        List<SprutCatalog.Service> services = new ArrayList<>();
+        for (SprutCatalog.Service service : accessory.services()) {
+            if (hasWritableCharacteristic(service)) services.add(service);
+        }
+        services.sort(Comparator.comparing(SprutCatalog.Service::name,
+                String.CASE_INSENSITIVE_ORDER));
+        String[] labels = new String[services.size()];
+        for (int i = 0; i < services.size(); i++) {
+            SprutCatalog.Service service = services.get(i);
+            labels[i] = firstNonBlank(service.name(), service.type(), "Service " + service.id())
+                    + "\nтип: " + emptyDash(service.type()) + "  •  sId=" + service.id();
+        }
+        new SettingsDialogBuilder(this).plainContent()
+                .setTitle(metric.label + " — сервис")
+                .setItems(labels, (dialog, which) -> chooseCharacteristic(metric, accessory,
+                        services.get(which)))
+                .setNegativeButton("Назад", (d, w) -> chooseAccessory(metric))
+                .show();
+    }
+
+    private void chooseCharacteristic(CarDiagnosticValue metric,
+                                      SprutCatalog.Accessory accessory,
+                                      SprutCatalog.Service service) {
+        List<SprutCatalog.Characteristic> values = new ArrayList<>();
+        for (SprutCatalog.Characteristic characteristic : service.characteristics()) {
+            if (isCompatibleTelemetryTarget(characteristic)) values.add(characteristic);
+        }
+        String[] labels = new String[values.size()];
+        for (int i = 0; i < values.size(); i++) {
+            SprutCatalog.Characteristic item = values.get(i);
+            labels[i] = firstNonBlank(item.name(), item.type(), "Characteristic")
+                    + "\nтип: " + emptyDash(item.type())
+                    + "  •  format: " + emptyDash(item.format())
+                    + "  •  unit: " + emptyDash(item.unit())
+                    + "\npath: " + item.path().stableId();
+        }
+        new SettingsDialogBuilder(this).plainContent()
+                .setTitle(metric.label + " — характеристика")
+                .setItems(labels, (dialog, which) -> configureConversion(metric, accessory,
+                        service, values.get(which)))
+                .setNegativeButton("Назад", (d, w) -> chooseService(metric, accessory))
+                .show();
+    }
+
+    private void configureConversion(CarDiagnosticValue metric,
+                                     SprutCatalog.Accessory accessory,
+                                     SprutCatalog.Service service,
+                                     SprutCatalog.Characteristic characteristic) {
+        CarSprutBinding old = bindingFor(metric.id);
+        boolean sameTarget = old != null && old.targetPath.equals(characteristic.path());
+        double initialScale = sameTarget ? old.scale : 1d;
+        double initialOffset = sameTarget ? old.offset : 0d;
+        long initialInterval = sameTarget ? old.minIntervalMs : 1_000L;
+        CarSprutBinding.IntegerPolicy initialPolicy = sameTarget
+                ? old.integerPolicy : CarSprutBinding.IntegerPolicy.EXACT;
+
+        LinearLayout form = column();
+        int padding = dp(18);
+        form.setPadding(padding, dp(4), padding, 0);
+        String metadata = "Цель: " + accessoryDisplay(accessory) + " → "
+                + serviceDisplay(service) + " → " + characteristicDisplay(characteristic)
+                + "\npath: " + characteristic.path().stableId()
+                + "\nformat=" + emptyDash(characteristic.format())
+                + ", unit=" + emptyDash(characteristic.unit())
+                + ", min=" + String.valueOf(characteristic.minValue())
+                + ", max=" + String.valueOf(characteristic.maxValue())
+                + ", step=" + String.valueOf(characteristic.minStep());
+        form.addView(label(metadata), matchWrap());
+
+        EditText scale = numericField("Множитель", initialScale);
+        EditText offset = numericField("Смещение", initialOffset);
+        EditText interval = numericField("Минимальный интервал отправки, с",
+                initialInterval / 1000d);
+        form.addView(label("Множитель"), topMargin(8));
+        form.addView(scale, matchWrap());
+        form.addView(label("Смещение"), topMargin(8));
+        form.addView(offset, matchWrap());
+        form.addView(label("Минимальный интервал отправки, с"), topMargin(8));
+        form.addView(interval, matchWrap());
+
+        TextView roundingTitle = label("Для целочисленной характеристики:");
+        form.addView(roundingTitle, topMargin(8));
+        Spinner integerPolicy = new Spinner(this);
+        String[] policies = {"Только точное целое", "Округлять до ближайшего"};
+        integerPolicy.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, policies));
+        integerPolicy.setSelection(initialPolicy == CarSprutBinding.IntegerPolicy.ROUND_HALF_UP
+                ? 1 : 0);
+        form.addView(integerPolicy, matchWrap());
+
+        TextView preview = label(metric.numericValue == null
+                ? "Предпросмотр недоступен: автомобиль пока не вернул число."
+                : "Исходное значение · " + plain(metric.numericValue.doubleValue()));
+        form.addView(preview, topMargin(8));
+
+        AlertDialog dialog = new SettingsDialogBuilder(this).plainContent()
+                .setTitle("Передача «" + metric.label + "»")
+                .setView(form)
+                .setPositiveButton("В черновик", null)
+                .setNegativeButton("Отмена", null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                try {
+                    double scaleValue = parseDecimal(scale);
+                    double offsetValue = parseDecimal(offset);
+                    double intervalSeconds = parseDecimal(interval);
+                    if (intervalSeconds < 0d || intervalSeconds > 3_600d) {
+                        throw new IllegalArgumentException(
+                                "Интервал должен быть от 0 до 3600 секунд");
+                    }
+                    long intervalMs = Math.round(intervalSeconds * 1_000d);
+                    CarSprutBinding.IntegerPolicy policy = integerPolicy.getSelectedItemPosition()
+                            == 1 ? CarSprutBinding.IntegerPolicy.ROUND_HALF_UP
+                            : CarSprutBinding.IntegerPolicy.EXACT;
+                    CarSprutBinding candidate = new CarSprutBinding(metric.id, true,
+                            characteristic.path(),
+                            SprutCharacteristicConverter.snapshotSignature(characteristic),
+                            accessoryDisplay(accessory), serviceDisplay(service),
+                            characteristicDisplay(characteristic), scaleValue, offsetValue,
+                            policy, intervalMs);
+                    ensureUniqueTarget(candidate);
+                    SprutCharacteristicConverter.validateNumericTarget(characteristic);
+                    if (metric.numericValue != null) {
+                        Object converted = SprutCharacteristicConverter.convert(
+                                new CarTelemetryValue(metric.id,
+                                        metric.numericValue.floatValue(),
+                                        System.currentTimeMillis(), "raw"),
+                                candidate, characteristic);
+                        preview.setText("Предпросмотр: " + plainObject(converted)
+                                + " (" + converted.getClass().getSimpleName() + ")");
+                    }
+                    saveBinding(candidate);
+                    SettingsDialogBuilder.commitAndDismiss(dialog);
+                } catch (Exception error) {
+                    preview.setText("Не сохранено: " + rootMessage(error));
+                    preview.setTextColor(getColor(R.color.settings_destructive));
+                }
+            });
+        });
+        dialog.show();
+    }
+
+    private void saveBinding(CarSprutBinding replacement) throws Exception {
+        List<CarSprutBinding> updated = new ArrayList<>();
+        for (CarSprutBinding item : carBindings) {
+            if (!item.metricId.equals(replacement.metricId)) updated.add(item);
+        }
+        updated.add(replacement);
+        carBindingStore.save(updated);
+        carBindings = updated;
+        applyLiveSettings();
+        renderCarDiagnostics();
+        Toast.makeText(this, "Привязка добавлена в черновик", Toast.LENGTH_SHORT).show();
+    }
+
+    private void removeBinding(String metricId) {
+        try {
+            List<CarSprutBinding> updated = new ArrayList<>();
+            for (CarSprutBinding item : carBindings) {
+                if (!item.metricId.equals(metricId)) updated.add(item);
+            }
+            carBindingStore.save(updated);
+            carBindings = updated;
+            applyLiveSettings();
+            renderCarDiagnostics();
+        } catch (Exception error) {
+            Toast.makeText(this, rootMessage(error), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void ensureUniqueTarget(CarSprutBinding candidate) {
+        for (CarSprutBinding existing : carBindings) {
+            if (existing.metricId.equals(candidate.metricId)) continue;
+            if (existing.targetPath.equals(candidate.targetPath)) {
+                throw new IllegalArgumentException("Эта характеристика уже используется для «"
+                        + metricLabel(existing.metricId) + "». Сначала удалите старую привязку.");
+            }
+        }
+    }
+
+    @Nullable
+    private CarSprutBinding bindingFor(String metricId) {
+        for (CarSprutBinding value : carBindings) {
+            if (value.metricId.equals(metricId)) return value;
+        }
+        return null;
+    }
+
+    private String metricLabel(String metricId) {
+        for (CarDiagnosticValue value : diagnosticValues) {
+            if (value.id.equals(metricId)) return value.label;
+        }
+        return metricId;
+    }
+
+    private static boolean hasWritableCharacteristic(SprutCatalog.Accessory accessory) {
+        for (SprutCatalog.Service service : accessory.services()) {
+            if (hasWritableCharacteristic(service)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasWritableCharacteristic(SprutCatalog.Service service) {
+        for (SprutCatalog.Characteristic characteristic : service.characteristics()) {
+            if (isCompatibleTelemetryTarget(characteristic)) return true;
+        }
+        return false;
+    }
+
+    /** Keep read-only and unresolved-format characteristics out of the selection path. */
+    private static boolean isCompatibleTelemetryTarget(
+            SprutCatalog.Characteristic characteristic) {
+        try {
+            SprutCharacteristicConverter.validateNumericTarget(characteristic);
+            return true;
+        } catch (IllegalArgumentException incompatible) {
+            return false;
+        }
+    }
+
+    private EditText numericField(String hint, double value) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
+                | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        input.setText(plain(value));
+        return input;
+    }
+
+    private static double parseDecimal(EditText input) {
+        String raw = input.getText() == null ? "" : input.getText().toString().trim()
+                .replace(',', '.');
+        if (raw.isEmpty()) throw new IllegalArgumentException("Заполните все числовые поля");
+        double value = Double.parseDouble(raw);
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Число должно быть конечным");
+        return value;
+    }
+
+    private static String bindingTargetLabel(CarSprutBinding binding) {
+        return firstNonBlank(binding.targetAccessoryName, "Устройство") + " → "
+                + firstNonBlank(binding.targetServiceName, "Сервис") + " → "
+                + firstNonBlank(binding.targetCharacteristicName,
+                binding.targetPath.stableId());
+    }
+
+    private static String accessoryDisplay(SprutCatalog.Accessory value) {
+        return firstNonBlank(value.name(), value.model(), "Устройство " + value.id());
+    }
+
+    private static String serviceDisplay(SprutCatalog.Service value) {
+        String name = firstNonBlank(value.name(), value.type(), "Service " + value.id());
+        return value.type().isEmpty() || value.type().equals(name)
+                ? name : name + " [" + value.type() + "]";
+    }
+
+    private static String characteristicDisplay(SprutCatalog.Characteristic value) {
+        String name = firstNonBlank(value.name(), value.type(), "Characteristic");
+        return value.type().isEmpty() || value.type().equals(name)
+                ? name : name + " [" + value.type() + "]";
+    }
+
+    private static String emptyDash(String value) {
+        return value == null || value.trim().isEmpty() ? "—" : value.trim();
+    }
+
+    private static String plain(double value) {
+        if (!Double.isFinite(value)) return String.valueOf(value);
+        java.math.BigDecimal decimal = java.math.BigDecimal.valueOf(value).stripTrailingZeros();
+        return decimal.signum() == 0 ? "0" : decimal.toPlainString();
+    }
+
+    private static String plainObject(Object value) {
+        if (value instanceof Boolean) return (Boolean) value ? "1" : "0";
+        return value instanceof Number ? plain(((Number) value).doubleValue())
+                : String.valueOf(value);
+    }
+
+    private static String rootMessage(Throwable failure) {
+        Throwable result = failure;
+        while (result.getCause() != null) result = result.getCause();
+        String message = result.getMessage();
+        return message == null || message.trim().isEmpty()
+                ? result.getClass().getSimpleName() : message;
+    }
+
     private static String uniqueMainId(String base, List<HaBrickConfig> items) {
         String candidate = base;
         int suffix = 2;
@@ -887,17 +1397,21 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         return layout;
     }
 
-    private TextInputEditText field(LinearLayout parent, String hint, String value,
-                                     boolean numeric) {
-        TextInputLayout box = new TextInputLayout(this);
-        box.setHint(hint);
-        TextInputEditText input = new TextInputEditText(this);
+    private EditText field(LinearLayout parent, String title, String value, boolean numeric) {
+        TextView caption = label(title);
+        caption.setTextSize(SettingsStyle.textSp(this));
+        caption.setAlpha(1f);
+        caption.setTextColor(SettingsStyle.ink(this));
+        parent.addView(caption, topMargin(10));
+        EditText input = new EditText(this);
+        input.setId(View.generateViewId());
+        input.setSaveEnabled(false);
+        caption.setLabelFor(input.getId());
+        input.setContentDescription(title);
         input.setText(value);
         input.setSingleLine(true);
-        if (numeric) input.setInputType(InputType.TYPE_CLASS_NUMBER
-                | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        box.addView(input, matchWrap());
-        parent.addView(box, topMargin(8));
+        if (numeric) input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        parent.addView(input, matchWrap());
         return input;
     }
 
@@ -930,7 +1444,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(13);
-        view.setAlpha(.75f);
+        view.setTextColor(SettingsStyle.muted(this));
         return view;
     }
 
@@ -963,11 +1477,7 @@ public final class SprutHubSettingsActivity extends dezz.status.widget.settings.
 
     private LinearLayout.LayoutParams cardParams() { return topMargin(12); }
 
-    private int surfaceColor() {
-        android.util.TypedValue value = new android.util.TypedValue();
-        return getTheme().resolveAttribute(com.google.android.material.R.attr.colorSurface,
-                value, true) ? value.data : Color.TRANSPARENT;
-    }
+    private int surfaceColor() { return SettingsStyle.surface(this); }
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);

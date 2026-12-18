@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -23,7 +24,6 @@ import androidx.annotation.Nullable;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
-import dezz.status.widget.settings.SettingsAppearance;
 import dezz.status.widget.settings.SettingsEditorLayout;
 import dezz.status.widget.settings.SettingsSection;
 import dezz.status.widget.settings.SettingsStyle;
@@ -44,7 +44,7 @@ public class LauncherSettingsActivity extends SettingsLauncherProfileActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         preferences = createLauncherPreferences(true);
-        setTitle(isPassengerLauncherProfile() ? "Лаунчер пассажира" : "Лаунчер водителя");
+        setTitle(isPassengerLauncherProfile() ? "Рабочий стол пассажира" : "Рабочий стол водителя");
         View screen = buildContent();
         setContentView(screen);
         dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
@@ -66,50 +66,55 @@ public class LauncherSettingsActivity extends SettingsLauncherProfileActivity {
         content.setBackgroundColor(SettingsStyle.background(this));
         scroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
 
-        homeStatus = SettingsEditorLayout.section(addHint(""), SettingsSection.MAIN);
         boolean passenger = isPassengerLauncherProfile();
-        String open = passenger ? "Открыть экран пассажира" : "Открыть главный экран";
-        addButton(open, view -> startActivity(new Intent(this, LauncherActivity.class)));
-        if (!passenger) {
-            addButton("Выбрать домашний экран по умолчанию", view -> chooseDefaultHome());
-        }
-        addSwitch("Полноэкранный режим", preferences.launcherImmersive);
-
-        // The passenger's launcher and side panel have distinct catalogs. Only the driver
-        // uses one list for both. A child save must still be cancellable from this screen.
-        String apps = passenger ? "Все приложения на экране пассажира" : "Все приложения водителя";
-        addButton(apps, view -> startActivity(new Intent(this, passenger
-                ? PassengerHomeAllAppsSettingsActivity.class : AllAppsSettingsActivity.class)));
-        String player = "Медиаплеер и автозапуск музыки";
-        addButton(player, view -> startActivity(new Intent(this, MediaPanelSettingsActivity.class)
-                .putExtra(SettingsAppearance.EXTRA_FOCUS, MediaPanelSettingsActivity.PLAYER_CONTROL)));
+        MaterialButton editor = SettingsEditorLayout.section(
+                addButton(passenger ? "Настроить рабочий стол пассажира" : "Настроить рабочий стол",
+                        view -> openLayoutEditor(false)), SettingsSection.MAIN);
+        SettingsStyle.button(editor, true);
+        homeStatus = addHint("");
+        addLink(passenger ? "Приложения рабочего стола пассажира" : "Все приложения водителя",
+                view -> startActivity(new Intent(this, passenger
+                        ? PassengerHomeAllAppsSettingsActivity.class : AllAppsSettingsActivity.class)));
+        addLink("Плеер и автозапуск музыки · оба экрана", view ->
+                startActivity(new Intent(this, MediaPanelSettingsActivity.class)
+                        .putExtra(MediaPanelSettingsActivity.EXTRA_PLAYER, true)));
+        addButton(passenger ? "Открыть экран пассажира" : "Открыть рабочий стол",
+                view -> startActivity(new Intent(this, LauncherActivity.class)));
 
         SettingsEditorLayout.section(addButton("Добавить элемент", view -> openLayoutEditor(true)),
-                SettingsSection.CONTENT);
-        addButton("Режим компоновки", view -> openLayoutEditor(false));
-        addHint("Чтобы настроить элемент, нажмите на него в режиме компоновки.");
-        addSwitch("Показывать сетку в режиме компоновки", preferences.launcherShowGrid);
+                SettingsSection.CONTENT, "Раскладка");
+        addHint("Чтобы настроить элемент, нажмите на него при редактировании раскладки.");
+        addSwitch("Показывать сетку при редактировании", preferences.launcherShowGrid);
         addIntControl("Шаг привязки", 1, 100,
                 clamp(preferences.launcherSnapPx.get(), 1, 100), " px",
                 preferences.launcherSnapPx::set);
-        addButton("Сбросить только компоновку", view -> confirmLayoutReset());
+        addButton("Сбросить только раскладку", view -> confirmLayoutReset());
 
         backgroundColorButton = SettingsEditorLayout.section(
                 addButton("Цвет фона", view -> showBackgroundDialog()), SettingsSection.APPEARANCE);
         AppleColorPickerDialog.decorateButton(backgroundColorButton, "Цвет фона",
                 preferences.launcherBackgroundColor.get());
 
+        addSwitch("Полноэкранный режим", preferences.launcherImmersive);
         SettingsEditorLayout.section(addSwitch("Открывать Навигатор при возврате домой",
                 preferences.launcherHomeOpensWindowedNavigator), SettingsSection.BEHAVIOR);
         if (passenger) {
             addHint("Навигатор откроется на экране пассажира.");
-            addSwitch("Автоматически открывать лаунчер пассажира при запуске Natro",
+            addSwitch("Открывать рабочий стол пассажира при запуске Natro",
                     preferences.passengerLauncherAutoStart);
             addHint("Настройка подействует при следующем запуске Natro.");
         } else {
-            addHint("Навигатор откроется в окне поверх главного экрана. Скругление углов задаёт система автомобиля.");
+            addHint("Навигатор откроется в окне поверх рабочего стола. Скругление углов задаёт система автомобиля, если используется штатное окно ECARX.");
+            addLink("Выбрать домашний экран по умолчанию", view -> chooseDefaultHome());
         }
         return scroll;
+    }
+
+    private void addLink(String label, View.OnClickListener listener) {
+        MaterialButton link = addButton(label, listener);
+        link.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        link.setIconGravity(MaterialButton.ICON_GRAVITY_END);
+        link.setIconResource(R.drawable.ic_fluent_arrow_right);
     }
 
     private void openLayoutEditor(boolean showCatalog) {
@@ -132,7 +137,7 @@ public class LauncherSettingsActivity extends SettingsLauncherProfileActivity {
     private void updateHomeStatus() {
         if (homeStatus == null) return;
         if (isPassengerLauncherProfile()) {
-            homeStatus.setText("Изменения на экране пассажира не затронут экран водителя.");
+            homeStatus.setText("Раскладка и список приложений рабочего стола пассажира хранятся отдельно.");
             return;
         }
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
@@ -172,7 +177,7 @@ public class LauncherSettingsActivity extends SettingsLauncherProfileActivity {
 
     private void confirmLayoutReset() {
         new dezz.status.widget.settings.SettingsDialogBuilder(this)
-                .setTitle("Сбросить компоновку?")
+                .setTitle("Сбросить раскладку?")
                 .setMessage("Координаты, размеры, группы и подложки вернутся к исходным. "
                         + "Состав, действия, шрифты, цвета и параметры медиаплеера сохранятся.")
                 .setPositiveButton("Сбросить", (dialog, which) -> {

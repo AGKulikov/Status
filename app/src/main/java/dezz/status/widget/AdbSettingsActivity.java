@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget;
 
-import android.content.res.Configuration;
+import dezz.status.widget.settings.SettingsStyle;
+import dezz.status.widget.settings.SettingsDialogBuilder;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -32,23 +32,24 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
     private List<AdbCommandCatalog.Entry> commandItems = new ArrayList<>(), serviceItems = new ArrayList<>();
     private int textColor, cardColor;
 
+    @Override protected boolean usesEditorSections() { return false; }
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        textColor = night ? 0xFFECECF1 : 0xFF262A30; cardColor = night ? 0xFF23262C : 0xFFE9EAED;
+        textColor = SettingsStyle.ink(this);
+        cardColor = SettingsStyle.surface(this);
         LinearLayout root = column(); root.setPadding(dp(12), dp(6), dp(12), dp(6));
-        root.setBackgroundColor(night ? 0xFF121418 : 0xFFF7F7F9);
+        root.setBackgroundColor(SettingsStyle.background(this));
         Button extra = new Button(this);
-        extra.setText("⋮");
+        extra.setText("Ещё");
         extra.setOnClickListener(this::extras);
         extra.setContentDescription("Служебные параметры ADB");
         LinearLayout panes = row(); root.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout left = column(); left.setPadding(dp(5), dp(12), dp(5), 0); panes.addView(left, new LinearLayout.LayoutParams(0, -1, 1));
-        status = text("Disconnected", 18); status.setGravity(Gravity.CENTER); left.addView(status);
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(false);
+        status = text("Нет подключения", 18); SettingsStyle.keep(status); status.setGravity(Gravity.CENTER); left.addView(status);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(true);
         LinearLayout groups = column(); groups.setPadding(dp(8), dp(8), dp(8), 0); scroll.addView(groups); left.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout general = card(groups, "Общие команды"); commands = spinner(); general.addView(commands);
-        commonExecute = button("Выполнить", () -> {
+        commonExecute = button("Выполнить выбранную команду", () -> {
             AdbCommandCatalog.Entry entry = selected(commands);
             if (entry != null && !entry.command.isEmpty()) { input.setText(entry.command); model.execute(entry.command); }
         }); general.addView(commonExecute); controls.add(commonExecute); controls.add(commands);
@@ -59,7 +60,7 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
         addControl(devRow, "Показать", () -> model.developer(true)); addControl(devRow, "Скрыть", () -> model.developer(false));
         dev.addView(devRow); addControl(dev, "Открыть", () -> model.developer(null));
         LinearLayout adb = card(groups, "Постоянный ADB"); persistent = new UserSpinner();
-        persistent.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"OFF", "ON", "USB"}));
+        persistent.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Выключен", "Включён", "По USB"}));
         persistent.setSelection(AdapterView.INVALID_POSITION); adb.addView(persistent); controls.add(persistent);
         properties = text("Состояние ещё не прочитано", 12); adb.addView(properties);
         persistent.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -71,25 +72,28 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
         LinearLayout verify = card(groups, "Проверка установки приложений");
-        Button enableVerification = addControl(verify, "Включить", () -> model.installVerification(true));
-        enableVerification.setVisibility(View.GONE); // hidden in the reference; available from the service menu
+        addControl(verify, "Включить", () -> model.installVerification(true));
         addControl(verify, "Отключить", () -> model.installVerification(false));
-        LinearLayout wifi = card(groups, "Активировать Wi-Fi"); addControl(wifi, "Включить", () -> model.wifi()); wifi.setVisibility(View.GONE);
 
         LinearLayout right = column(); right.setPadding(dp(5), dp(12), dp(5), 0); panes.addView(right, new LinearLayout.LayoutParams(0, -1, 2));
         LinearLayout commandRow = row();
         execute = button("Выполнить", () -> { if (model.state().getValue() != null && model.state().getValue().busy) model.cancel();
             else model.execute(input.getText().toString()); });
-        commandRow.addView(execute, new LinearLayout.LayoutParams(dp(220), -2));
+        SettingsStyle.button(execute, true);
         input = new EditText(this); input.setTextColor(textColor); input.setTextSize(16);
         input.setHint("Введите команду без \"adb\""); input.setSingleLine(true); input.setTextDirection(View.TEXT_DIRECTION_LTR);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         input.setContentDescription("Команда ADB без префикса adb");
         input.setOnEditorActionListener((view, action, event) -> { if (action == EditorInfo.IME_ACTION_GO) { model.execute(input.getText().toString()); return true; } return false; });
-        commandRow.addView(input, weight()); right.addView(commandRow);
+        if (getResources().getConfiguration().screenWidthDp < 750) {
+            commandRow.setOrientation(LinearLayout.VERTICAL);
+            commandRow.addView(input, new LinearLayout.LayoutParams(-1,-2));
+        } else commandRow.addView(input, weight());
+        commandRow.addView(execute, new LinearLayout.LayoutParams(-2,-2));
+        right.addView(commandRow);
         journal = new RecyclerView(this); journal.setLayoutManager(new LinearLayoutManager(this)); journal.setAdapter(log);
-        journal.setBackgroundColor(night ? 0xFF191C21 : 0xFFE8E9EC); journal.setPadding(dp(5), dp(5), dp(5), dp(5));
+        journal.setBackgroundColor(SettingsStyle.surface(this)); journal.setPadding(dp(5), dp(5), dp(5), dp(5));
         journal.setContentDescription("Журнал команд ADB");
         LinearLayout.LayoutParams journalParams = new LinearLayout.LayoutParams(-1, 0, 1); journalParams.topMargin = dp(10); right.addView(journal, journalParams);
         setContentView(root); SettingsBackNavigation.install(this, root, "Терминал ADB", this::finish, extra);
@@ -105,8 +109,10 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
     }
     @Override protected void onSaveInstanceState(Bundle saved) { super.onSaveInstanceState(saved); saved.putString("input", input.getText().toString()); }
     private void render(AdbConsoleModel.State state) {
-        status.setText(state.busy && !state.connected ? "Connecting… / Выполнение…" : state.status);
-        status.setTextColor(state.connected ? 0xFF1E8449 : 0xFFCB8080);
+        status.setText(state.connected
+                ? state.status.replace("Connected", "Подключено")
+                : state.busy ? "Подключение…" : "Нет подключения");
+        status.setTextColor(state.connected ? getColor(R.color.settings_success) : SettingsStyle.muted(this));
         for (View control : controls) control.setEnabled(!state.busy);
         input.setEnabled(!state.busy); execute.setText(state.busy ? "Отмена" : "Выполнить");
         binding = true;
@@ -145,24 +151,20 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
         return true;
     }
     private void extras(View anchor) {
-        PopupMenu menu = new PopupMenu(this, anchor);
-        String[] titles = {"Переподключить", "Включить проверку установки", "Активировать Wi-Fi", "Служебные команды",
-                "ADB root", "ADB unroot", "Проверить UID", "Проверить su 0"};
-        for (int i = 0; i < titles.length; i++) menu.getMenu().add(0, i, i, titles[i]);
-        menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 0: model.execute("connect"); break;
-                case 1: model.installVerification(true); break;
-                case 2: model.wifi(); break;
-                case 3: new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Служебные команды")
-                        .setMessage(AdbLocalActions.HELP).setPositiveButton("Закрыть", null).show(); break;
-                case 4: model.execute("root"); break;
-                case 5: model.execute("unroot"); break;
-                case 6: model.execute("id -u"); break;
-                case 7: model.execute("su 0 id -u"); break;
-            }
-            return true;
-        }); menu.show();
+        Map<String, Runnable> actions = new LinkedHashMap<>();
+        actions.put("Подключиться заново", () -> model.execute("connect"));
+        actions.put("Включить Wi-Fi", () -> model.wifi());
+        actions.put("Справка по служебным командам", () ->
+                new SettingsDialogBuilder(this).plainContent().setTitle("Служебные команды")
+                        .setMessage(AdbLocalActions.HELP).setPositiveButton("Закрыть", null).show());
+        actions.put("Включить root для ADB", () -> model.execute("root"));
+        actions.put("Отключить root для ADB", () -> model.execute("unroot"));
+        actions.put("Проверить UID", () -> model.execute("id -u"));
+        actions.put("Проверить su 0", () -> model.execute("su 0 id -u"));
+        String[] titles = actions.keySet().toArray(new String[0]);
+        new SettingsDialogBuilder(this).plainContent().setTitle("Служебные параметры ADB")
+                .setItems(titles, (dialog, index) -> actions.get(titles[index]).run())
+                .setNegativeButton("Отмена", null).show();
     }
     private AdbCommandCatalog.Entry selected(Spinner spinner) {
         Object item = spinner.getSelectedItem(); return item instanceof AdbCommandCatalog.Entry ? (AdbCommandCatalog.Entry) item : null;
@@ -195,13 +197,14 @@ public final class AdbSettingsActivity extends dezz.status.widget.settings.Setti
     private final class LogAdapter extends RecyclerView.Adapter<LogHolder> {
         List<AdbConsoleModel.Line> items = new ArrayList<>();
         @Override public LogHolder onCreateViewHolder(ViewGroup parent, int type) {
-            TextView view = text("", 14); view.setTypeface(Typeface.MONOSPACE); view.setTextIsSelectable(true);
+            TextView view = text("", 14); SettingsStyle.keep(view); view.setTypeface(Typeface.MONOSPACE); view.setTextIsSelectable(true);
             view.setPadding(dp(16), dp(4), dp(16), dp(4)); view.setLayoutParams(new RecyclerView.LayoutParams(-1, -2)); return new LogHolder(view);
         }
         @Override public void onBindViewHolder(LogHolder holder, int position) {
             AdbConsoleModel.Line line = items.get(position); holder.text.setText(line.text);
-            holder.text.setTextColor(line.kind == AdbConsoleModel.COMMAND ? 0xFF3779F3 : line.kind == AdbConsoleModel.ERROR ? 0xFFCB8080
-                    : line.kind == AdbConsoleModel.SUCCESS ? 0xFF1E8449 : 0xFF8E8E8E);
+            holder.text.setTextColor(line.kind == AdbConsoleModel.COMMAND ? SettingsStyle.accent(AdbSettingsActivity.this)
+                    : line.kind == AdbConsoleModel.ERROR ? getColor(R.color.settings_warning)
+                    : line.kind == AdbConsoleModel.SUCCESS ? getColor(R.color.settings_success) : textColor);
         }
         @Override public int getItemCount() { return items.size(); }
     }

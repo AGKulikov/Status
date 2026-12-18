@@ -78,16 +78,16 @@ public final class Ha1132RegressionContractTest {
         assertTrue(layout.contains("Text size is deliberately absent"));
     }
 
-    @Test public void launcherSettingsAreOneCanonicalGroupWithoutLegacyPanelSection()
+    @Test public void launcherWidgetsHaveDirectEntrancesAndSeparateOwners()
             throws Exception {
         String catalog = source("settings/SettingsDestinationCatalog.java");
         String settings = source("LauncherSettingsActivity.java");
         String migration = source("launcher/LauncherSettingsMigrationRegistry.java");
-        assertTrue(catalog.contains("HOME(\"home\", \"Главный экран\""));
+        assertTrue(catalog.contains("HOME(\"home\", \"Центральный экран\""));
         assertTrue(catalog.contains("activity(\"home_behavior\", Group.HOME"));
         assertFalse(catalog.contains("activity(\"panel_media\", Group.HOME"));
-        assertFalse(catalog.contains("activity(\"panel_information\", Group.HOME"));
-        assertFalse(catalog.contains("activity(\"panel_actions\", Group.HOME"));
+        assertTrue(catalog.contains("activity(\"panel_information\", Group.HOME"));
+        assertTrue(catalog.contains("activity(\"panel_actions\", Group.HOME"));
         assertTrue(catalog.contains("activity(\"panel_floating_climate\", Group.PANELS"));
         assertTrue(settings.contains("EXTRA_SHOW_WIDGET_CATALOG"));
         String media = source("MediaPanelSettingsActivity.java");

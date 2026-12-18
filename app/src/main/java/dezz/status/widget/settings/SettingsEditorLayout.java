@@ -25,6 +25,7 @@ public final class SettingsEditorLayout extends LinearLayout {
     private final View scroll;
     private final LinearLayout form;
     private final String owner;
+    private final String screen;
     private final LinearLayout navigation;
     private final LinearLayout bar;
     private final HorizontalScrollView tabs;
@@ -95,6 +96,9 @@ public final class SettingsEditorLayout extends LinearLayout {
         this.scroll = scroll;
         this.form = form;
         this.owner = owner;
+        // Only the root editor follows the screen policy. A nested editor has its own anchors.
+        screen = owner.contains(":") ? "" : owner.replaceFirst("(?:\\.[0-9]+)+$", "")
+                .replace("dezz.status.widget.", "").replace("shade.", "");
         setOrientation(VERTICAL);
         setTag(FORM_TAG);
         setBackgroundColor(SettingsStyle.background(context));
@@ -148,6 +152,29 @@ public final class SettingsEditorLayout extends LinearLayout {
         restorePosition = true;
     }
 
+    /** Expand the actual, interactive preview instead of taking a snapshot of it. */
+    public static void showExpandedPreview(android.app.Activity activity) {
+        expand(activity.findViewById(android.R.id.content));
+    }
+
+    private static boolean expand(View current) {
+        if (current instanceof SettingsEditorLayout) {
+            SettingsEditorLayout editor = (SettingsEditorLayout) current;
+            if (editor.previewPane != null && !Boolean.FALSE.equals(
+                    editor.previewPane.getTag(R.id.settings_editor_preview_available))) {
+                if (editor.previewPane instanceof SettingsPreviewView) return editor.previewPane.performClick();
+                editor.inlinePreview = true;
+                editor.requestLayout();
+                return true;
+            }
+        }
+        if (current instanceof ViewGroup && current.getVisibility() == VISIBLE) {
+            ViewGroup group = (ViewGroup) current;
+            for (int i = 0; i < group.getChildCount(); i++) if (expand(group.getChildAt(i))) return true;
+        }
+        return false;
+    }
+
     private static View takePreview(LinearLayout form) {
         for (int i = 0; i < form.getChildCount(); i++) {
             View child = form.getChildAt(i);
@@ -183,16 +210,16 @@ public final class SettingsEditorLayout extends LinearLayout {
             previewWidth = Math.max(previewWidth, Math.min(width - dp(640), previewPane.getMinimumWidth()));
         }
         boolean compact = hasPreview && previewWidth == 0;
-        if (!compact) inlinePreview = false;
+        if (!hasPreview) inlinePreview = false;
         if (previewPane != null) {
             previewPane.getLayoutParams().width = inlinePreview ? LayoutParams.MATCH_PARENT : previewWidth;
             previewPane.setVisibility(previewWidth > 0 || inlinePreview ? VISIBLE : GONE);
             scroll.setVisibility(inlinePreview ? GONE : VISIBLE);
-            if (compact) updatePreviewButton(widthDp);
+            if (compact || inlinePreview) updatePreviewButton(widthDp);
         }
-        previewButton.setVisibility(compact ? VISIBLE : GONE);
+        previewButton.setVisibility(compact || inlinePreview ? VISIBLE : GONE);
         tabs.setVisibility(available.size() > 1 ? VISIBLE : GONE);
-        bar.setVisibility(available.size() > 1 || compact ? VISIBLE : GONE);
+        bar.setVisibility(available.size() > 1 || compact || inlinePreview ? VISIBLE : GONE);
         super.onMeasure(widthSpec, heightSpec);
     }
 
@@ -285,6 +312,54 @@ public final class SettingsEditorLayout extends LinearLayout {
         return false;
     }
 
+    /** Fold short workflows into a continuous form. Preserve the actual controls, draft and preview. */
+    private SettingsSection pageFor(SettingsSection raw) {
+        switch (screen) {
+            case "LauncherSettingsActivity": case "PassengerLauncherSettingsActivity":
+            case "DriverFavoritesSettingsActivity": case "PassengerFavoritesSettingsActivity":
+            case "SystemShadeSettingsActivity": case "FavoriteRoutesSettingsActivity":
+            case "ScenarioSettingsActivity": case "IntentScenarioSettingsActivity":
+            case "LiveActivityApnsSettingsActivity": case "MqttSettingsActivity":
+                return SettingsSection.MAIN;
+            case "DriverPanelSettingsActivity": case "PassengerPanelSettingsActivity":
+            case "ClimatePanelSettingsActivity": case "NavigationPanelSettingsActivity":
+            case "LauncherShortcutSettingsActivity":
+                return raw == SettingsSection.CONTENT ? SettingsSection.MAIN : raw;
+            case "DimMenuPanelSettingsActivity":
+                if (raw == SettingsSection.POSITION) return SettingsSection.APPEARANCE;
+                if (raw == SettingsSection.CONTENT) return SettingsSection.MAIN;
+                break;
+            case "MediaPanelSettingsActivity":
+                if (raw == SettingsSection.CONTENT) return SettingsSection.MAIN;
+                if (raw == SettingsSection.ADVANCED) return SettingsSection.APPEARANCE;
+                break;
+            case "VisualBrickEditorActivity":
+                if (raw == SettingsSection.CONTENT || raw == SettingsSection.ADVANCED) return SettingsSection.MAIN;
+                break;
+        }
+        return raw;
+    }
+
+    private String pageTitle(SettingsSection page) {
+        if (page == SettingsSection.MAIN) {
+            switch (screen) {
+                case "DriverPanelSettingsActivity": case "PassengerPanelSettingsActivity":
+                case "ClimatePanelSettingsActivity": return "Кнопки";
+                case "DimMenuPanelSettingsActivity": return "Пункты";
+                case "LauncherShortcutSettingsActivity": return "Плитки";
+                case "NavigationPanelSettingsActivity": return "Элементы";
+                case "MediaPanelSettingsActivity": return "Содержимое";
+                case "VisualBrickEditorActivity": return "Данные и правила";
+                case "PhoneConnectorSettingsActivity": return "Подключение";
+            }
+        }
+        if (page == SettingsSection.BEHAVIOR && "DimMenuPanelSettingsActivity".equals(screen)) return "Управление";
+        if (page == SettingsSection.BEHAVIOR && "PhoneConnectorSettingsActivity".equals(screen)) return "Заряд и передача данных";
+        if (page == SettingsSection.ADVANCED && "PhoneConnectorSettingsActivity".equals(screen)) return "Диагностика и APNs";
+        if (page == SettingsSection.POSITION && "LauncherShortcutSettingsActivity".equals(screen)) return "Раскладка";
+        return titles.getOrDefault(page, page.title);
+    }
+
     private void organize() {
         List<View> controls = new ArrayList<>();
         for (int i = 0; i < form.getChildCount(); i++) {
@@ -315,7 +390,7 @@ public final class SettingsEditorLayout extends LinearLayout {
             if (last == null || !input || anchor != null) {
                 section = explicit != null ? explicit.section
                         : SettingsEditorCatalog.section(getContext(), label(control), section);
-                last = new FieldGroup(getContext(), section);
+                last = new FieldGroup(getContext(), pageFor(section));
                 LayoutParams row = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
                 row.bottomMargin = dp(8);
                 form.addView(last, row);
@@ -356,7 +431,7 @@ public final class SettingsEditorLayout extends LinearLayout {
                 SettingsSection section = entry.getKey();
                 Button button = entry.getValue();
                 button.setVisibility(available.contains(section) ? VISIBLE : GONE);
-                button.setText(titles.getOrDefault(section, section.title));
+                button.setText(pageTitle(section));
                 SettingsStyle.tab(button, section == selected);
             }
             revealTab = true;

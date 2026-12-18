@@ -37,17 +37,27 @@ class SettingsSearchTest(unittest.TestCase):
             for field in self.index:
                 if field['activity'] != activity:
                     continue
-                key = (activity, field['text'], field['route'])
+                key = (activity, field.get('variant', ''), field['text'], field['route'])
                 self.assertNotIn(key, seen)
                 seen.add(key)
                 self.assertIn(field['route'], allowed, key)
                 self.assertNotIn(field['text'], {'Готово', 'Сохранить', 'Назад', 'Скрыто'})
 
+    def test_launch_mode_matches_the_owner_of_the_field(self):
+        for owner, label, mode in (
+                ('NavigatorWindow','Плавность основной карты','navigator_map'),
+                ('NavigatorWindow','Зафиксировать окно',''),
+                ('MediaPanel','Всегда управлять выбранным плеером','music_player'),
+                ('PanelElement','Показывать часы на главном экране','home_clock')):
+            self.assertEqual(self.field(owner, label).get('variant', ''), mode)
+        self.assertEqual({hit.get('variant','') for hit in self.fields('ClimatePanel', 'Активный цвет')},
+                         {'', 'home_climate'})
+
     def test_shared_layouts_follow_selected_profile(self):
         for driver, passenger, first, second in (
                 ('DriverPanel', 'PassengerPanel', 'Включить панель водителя', 'Включить панель пассажира'),
                 ('Launcher', 'PassengerLauncher', 'Выбрать домашний экран по умолчанию',
-                 'Автоматически открывать лаунчер пассажира при запуске Natro')):
+                 'Открывать рабочий стол пассажира при запуске Natro')):
             self.field(driver, first)
             self.field(passenger, second)
             self.assertFalse(self.fields(driver, second) or self.fields(passenger, first))

@@ -13,6 +13,7 @@ import dezz.status.widget.launcher.LauncherShortcutStore;
 import dezz.status.widget.launcher.ShortcutActionPicker;
 import dezz.status.widget.media.*;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsStyle;
 
 /** Physical button groups share the same gesture/action editor and Apply lifecycle. */
 public final class MediaButtonsSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
@@ -20,6 +21,8 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
     private MediaButtonController media;
     private ButtonSettingsDraft draft;
     private LinearLayout body;
+    private final java.util.EnumMap<VehicleButton, Button> tabs =
+            new java.util.EnumMap<>(VehicleButton.class);
     private VehicleButton selected = VehicleButton.MEDIA;
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -28,12 +31,19 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
         if (saved != null) try { selected = VehicleButton.valueOf(saved.getString("tab", "MEDIA")); }
         catch (IllegalArgumentException ignored) {}
         LinearLayout content = column(); content.setPadding(24, 18, 24, 24); content.setBackgroundColor(0xFF0B0D12);
-        content.addView(text("Перенесите назначения и отключите соответствующую обработку в MConfig.", 16));
-        LinearLayout tabs = new LinearLayout(this);
-        for (VehicleButton item : VehicleButton.values()) tabs.addView(button(item.title, () -> {
-            selected = item; showTab();
-        }));
-        content.addView(horizontal(tabs)); body = column(); content.addView(body);
+        LinearLayout choices = new LinearLayout(this);
+        for (VehicleButton item : VehicleButton.values()) {
+            Button choice = button(item.title, () -> {
+                selected = item;
+                showTab();
+            });
+            tabs.put(item, choice);
+            SettingsStyle.tab(choice, selected == item);
+            choices.addView(choice);
+        }
+        content.addView(horizontal(choices));
+        body = column();
+        content.addView(body);
         ScrollView scroll = new ScrollView(this); scroll.addView(content); setContentView(scroll);
         SettingsBackNavigation.install(this, scroll);
         body.addView(text("Загрузка настроек…", 16));
@@ -43,8 +53,10 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
         super.onSaveInstanceState(state); state.putString("tab", selected.name());
     }
     private void showTab() {
+        tabs.forEach((item, choice) -> SettingsStyle.tab(choice, selected == item));
         if (!buttons.ready() || !media.isReady()) return;
-        body.removeAllViews(); VehicleButton tab = selected; body.addView(text(tab.title, 21));
+        body.removeAllViews();
+        VehicleButton tab = selected;
         if (tab == VehicleButton.DM) {
             LinearLayout row = new LinearLayout(this);
             Switch volume = toggle("Регулировка громкости", draft.knobVolume());
@@ -74,38 +86,50 @@ public final class MediaButtonsSettingsActivity extends dezz.status.widget.setti
                 else VehicleButtonController.get(app).setDisableDefault(tab,value,callback);
             });
         }); body.addView(disable); body.addView(status);
+        body.addView(text("Отключите обработку этой кнопки в MConfig, чтобы действия не повторялись.", 15));
         if (tab == VehicleButton.MEDIA) {
-            body.addView(text("Назначения работают при включённых MEDIA и «Отключить действие по умолчанию». "
-                    + "Серия нажатий — 600 мс, удержание — от 1 секунды. Ожидание следующего клика добавляется только при его назначении.", 15));
-            String[] groups = {"mediaPrevious", "mediaPlayPause", "mediaNext"};
-            String[] titles = {"Предыдущий трек", "Пуск / пауза", "Следующий трек"};
-            for (int i = 0; i < groups.length; i++) {
-                String group = groups[i], title = titles[i];
-                body.addView(text(title, 18));
-                LinearLayout row = new LinearLayout(this);
-                for (String gesture : new String[]{"1", "2", "3", "long"}) {
-                    String label = "long".equals(gesture) ? "Длинный" : gesture + "X";
-                    row.addView(button(bindingLabel(label, group, gesture),
-                            () -> editBinding(group, gesture, title + " · " + label)));
-                }
-                body.addView(horizontal(row));
-            }
-            body.addView(button("Параметры действий…", this::actionOptions));
-            return;
-        }
-        LinearLayout gestures = new LinearLayout(this);
-        if (tab == VehicleButton.DM) {
-            for (String item : new String[]{"L-1X", "L-2X", "L-3X", "R-3X", "R-2X", "R-1X"}) {
-                String group = item.startsWith("L") ? "knobLeft" : "knobRight", gesture = item.substring(2, 3);
-                gestures.addView(button(bindingLabel(item, group, gesture), () -> editBinding(group, gesture, item)));
-            }
+            body.addView(text("Для своих назначений включите MEDIA и отключите действие по умолчанию.", 15));
+            addGestures("Предыдущий трек", "mediaPrevious", true);
+            addGestures("Пуск / пауза", "mediaPlayPause", true);
+            addGestures("Следующий трек", "mediaNext", true);
+        } else if (tab == VehicleButton.DM) {
+            addGestures("Поворот влево", "knobLeft", false);
+            addGestures("Поворот вправо", "knobRight", false);
         } else {
-            for (String gesture : tab.longPress ? new String[]{"1", "2", "3", "long"} : new String[]{"1", "2", "3"})
-                gestures.addView(button(bindingLabel("long".equals(gesture) ? "Длинный" : gesture + "X", tab.key, gesture),
-                        () -> editBinding(tab.key, gesture, tab.title + " · " + gesture)));
+            addGestures("Назначения", tab.key, tab.longPress);
         }
-        body.addView(horizontal(gestures)); body.addView(button("Параметры действий…", this::actionOptions));
+        body.addView(button("Интервалы и примеры", () -> showIntervals(tab)));
+        body.addView(button("Параметры действий…", this::actionOptions));
     }
+
+    private void addGestures(String title, String group, boolean hold) {
+        body.addView(text(title, 18));
+        String[] names = {"Одно нажатие", "Два нажатия", "Три нажатия", "Удержание"};
+        if (selected == VehicleButton.DM) names = new String[]{"Один шаг", "Два шага", "Три шага"};
+        LinearLayout row = new LinearLayout(this);
+        for (int index = 0; index < (hold ? 4 : 3); index++) {
+            String gesture = index == 3 ? "long" : String.valueOf(index + 1);
+            String name = names[index];
+            row.addView(button(bindingLabel(name, group, gesture),
+                    () -> editBinding(group, gesture, title + " · " + name)));
+        }
+        body.addView(horizontal(row));
+    }
+
+    private void showIntervals(VehicleButton tab) {
+        String explanation = tab == VehicleButton.DM
+                ? "Например, два шага влево подряд вызывают действие «Два шага»."
+                : "Например, два быстрых нажатия вызывают действие «Два нажатия».";
+        if (tab.longPress) explanation += " Для удержания нажмите кнопку на "
+                + ButtonGestureEngine.LONG_PRESS_MS + " мс или дольше.";
+        new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                .setTitle("Интервалы и примеры")
+                .setMessage("Интервал между действиями в серии — до "
+                        + ButtonGestureEngine.MULTI_CLICK_MS + " мс. " + explanation
+                        + " Ожидание добавляется только при назначении более длинной серии.")
+                .setPositiveButton("Понятно", null).show();
+    }
+
     private void editBinding(String group, String gesture, String title) {
         ButtonBinding original = draft.binding(group, gesture);
         LinearLayout fields = column(); fields.setPadding(20, 12, 20, 12);

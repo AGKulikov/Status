@@ -45,6 +45,13 @@ public class AllAppsThemeRegressionTest {
                         ReflectionHelpers.ClassParameter.from(boolean.class,false));
                 ReflectionHelpers.callInstanceMethod(activity,"renderApplications",
                         ReflectionHelpers.ClassParameter.from(List.class,Collections.singletonList(app)));
+                View grid=ReflectionHelpers.getField(activity,"grid");
+                View gridButton=ReflectionHelpers.getField(activity,"gridButton");
+                assertFalse("Opening a catalog must not edit it", SettingsEditSession.find(activity).dirty());
+                assertEquals(View.GONE,grid.getVisibility());
+                gridButton.performClick();
+                assertEquals(View.VISIBLE,grid.getVisibility());
+                assertFalse("Opening the grid must not edit it", SettingsEditSession.find(activity).dirty());
                 LinearLayout rows=ReflectionHelpers.getField(activity,"applications");
                 android.view.ViewParent ancestor=rows.getParent();
                 while(ancestor!=null) {
@@ -69,9 +76,23 @@ public class AllAppsThemeRegressionTest {
                     assertTrue("Switch label must fit at large font",control.getMeasuredHeight()>=
                             control.getLayout().getHeight()+control.getCompoundPaddingTop()+control.getCompoundPaddingBottom());
                 }
+                control.performClick();
+                assertTrue("A deliberate change must enter the draft", SettingsEditSession.find(activity).dirty());
             }
         }
     }
+    @Test public void searchRevealsTheRequestedGridFieldWithoutChangingIt() {
+        android.content.Intent intent = new android.content.Intent().putExtra(
+                SettingsAppearance.EXTRA_FOCUS, "Расстояние между иконками");
+        try (ActivityController<PassengerAllAppsSettingsActivity> controller =
+                     Robolectric.buildActivity(PassengerAllAppsSettingsActivity.class, intent).setup()) {
+            PassengerAllAppsSettingsActivity activity = controller.get();
+            View grid = ReflectionHelpers.getField(activity, "grid");
+            assertEquals(View.VISIBLE, grid.getVisibility());
+            assertFalse(SettingsEditSession.find(activity).dirty());
+        }
+    }
+
     private static CompoundButton findSwitch(View view) {
         if(view instanceof CompoundButton)return (CompoundButton)view;
         if(view instanceof ViewGroup) for(int i=0;i<((ViewGroup)view).getChildCount();i++) {

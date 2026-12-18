@@ -42,6 +42,10 @@ import dezz.status.widget.launcher.vehicle.VehicleDerivedMetrics;
 import dezz.status.widget.launcher.panels.PanelEditScheduler;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsDialogBuilder;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 
 /** Human-friendly, immediate visual editor for the HOME vehicle-information panel. */
 public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProfileActivity {
@@ -104,10 +108,6 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
 
     @NonNull
     private View buildContent() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(14));
-
         ScrollView settingsScroll = new ScrollView(this);
         settingsScroll.setFillViewport(true);
         LinearLayout settings = new LinearLayout(this);
@@ -115,17 +115,16 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         settings.setPadding(dp(10), 0, dp(22), dp(28));
         settingsScroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
 
-        addHint(settings, "Выберите только нужные показатели. Изменения видны в предпросмотре и "
-                + "показываются справа на реальных данных автомобиля.");
-        MaterialSwitch visible = addSwitch(settings, "Показывать блок на HOME",
+        MaterialSwitch visible = addSwitch(settings, "Показывать данные автомобиля на рабочем столе",
                 preferences.launcherVehicleInfoVisible.get(), checked ->
                         preferences.launcherVehicleInfoVisible.set(checked));
         visible.setContentDescription("Показывать блок данных автомобиля на домашнем экране");
-        addButton(settings, "Размер и положение блока на HOME…", v ->
+        SettingsEditorLayout.section(visible, SettingsSection.MAIN, "Показатели");
+        SettingsEditorLayout.section(addButton(settings, "Размер и положение на рабочем столе", v ->
                 startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
+                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true))), SettingsSection.POSITION);
 
-        addTitle(settings, "Сетка и оформление");
+        SettingsEditorLayout.section(addTitle(settings, "Сетка и оформление"), SettingsSection.APPEARANCE);
         addSlider(settings, "Колонки", config.columns, 1, 6,
                 value -> config.columns = value, value -> String.valueOf(value));
         addSlider(settings, "Непрозрачность фона", config.backgroundAlpha, 0, 255,
@@ -149,9 +148,8 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
                     persistAndPreview();
                 });
 
-        addTitle(settings, "Показатели");
-        addHint(settings, "Включайте показатели, меняйте порядок стрелками и размер ползунком. "
-                + "Кнопка «Настроить» меняет подпись, единицы, точность и цвета.");
+        SettingsEditorLayout.section(addTitle(settings, "Датчики автомобиля"), SettingsSection.MAIN, "Показатели");
+        addHint(settings, "Включите нужные показатели. Стрелки меняют порядок, «Настроить» открывает подпись, единицы и цвета.");
         catalogStatus = new TextView(this);
         catalogStatus.setText("Получаем список датчиков автомобиля…");
         catalogStatus.setTextSize(14);
@@ -163,12 +161,13 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         settings.addView(metricList, new LinearLayout.LayoutParams(match(), wrap()));
         rebuildMetricControls();
 
-        addButton(settings, "Вернуть настройки блока по умолчанию", v ->
+        MaterialButton reset = addButton(settings, "Сбросить состав и оформление блока", v ->
                 new dezz.status.widget.settings.SettingsDialogBuilder(this)
                         .setTitle("Сбросить блок?")
                         .setMessage("Состав, порядок и оформление вернутся к исходным. "
-                                + "Положение и размер блока на HOME сохранятся.")
+                                + "Положение и размер на рабочем столе сохранятся.")
                         .setPositiveButton("Сбросить", (dialog, which) -> {
+                            editScheduler.cancel();
                             store.reset();
                             config = store.load();
                             recreate();
@@ -176,15 +175,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
                         .setNegativeButton(android.R.string.cancel, null)
                         .show());
 
-        LinearLayout previewColumn = new LinearLayout(this);
-        previewColumn.setOrientation(LinearLayout.VERTICAL);
-        previewColumn.setPadding(dp(10), 0, 0, 0);
-        TextView previewTitle = new TextView(this);
-        previewTitle.setText("ЖИВОЙ ПРЕДПРОСМОТР");
-        previewTitle.setTextSize(14);
-        previewTitle.setTextColor(Color.rgb(105, 165, 255));
-        previewTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        previewColumn.addView(previewTitle, new LinearLayout.LayoutParams(match(), dp(38)));
+        reset.setTextColor(getColor(R.color.settings_destructive));
 
         FrameLayout previewHost = new FrameLayout(this);
         GradientDrawable hostBackground = new GradientDrawable();
@@ -194,30 +185,24 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         previewHost.setPadding(dp(14), dp(14), dp(14), dp(14));
         preview = new VehicleInfoPanelView(this, integration, store);
         preview.setConfig(config);
+        previewHost.setContentDescription("Предпросмотр данных автомобиля");
+        previewHost.setTag(SettingsEditorLayout.PREVIEW_TAG);
+        preview.setContentVisibilityListener(visibleNow ->
+                SettingsEditorLayout.setPreviewAvailable(previewHost, visibleNow && config.hasEnabledMetrics()));
         previewHost.addView(preview, new FrameLayout.LayoutParams(match(), match()));
-        previewColumn.addView(previewHost, new LinearLayout.LayoutParams(match(), 0, 1f));
-
-        TextView liveHint = new TextView(this);
-        liveHint.setText("Значения поступают из автомобиля");
-        liveHint.setTextSize(13);
-        liveHint.setGravity(Gravity.CENTER);
-        liveHint.setAlpha(.72f);
-        previewColumn.addView(liveHint, new LinearLayout.LayoutParams(match(), dp(42)));
-
-        root.addView(settingsScroll, new LinearLayout.LayoutParams(0, match(), .54f));
-        root.addView(previewColumn, new LinearLayout.LayoutParams(0, match(), .46f));
-        return root;
+        settings.addView(previewHost);
+        return settingsScroll;
     }
 
     private void requestCatalog() {
         if (catalogStatus != null) catalogStatus.setText("Обновляем список датчиков…");
         integration.requestTelemetryCatalog(values -> runOnUiThread(() -> {
             if (destroyed) return;
-            boolean changed = config.mergeCatalog(values);
-            if (changed) store.save(config);
+            // Discovering sensors is not a user edit. Include new entries on the next actual change.
+            config.mergeCatalog(values);
             if (catalogStatus != null) {
                 catalogStatus.setText(values.isEmpty()
-                        ? "Коннектор пока не сообщил доступные датчики. Показан встроенный список."
+                        ? "Автомобиль пока не передал данные. Показаны известные датчики. Повторите проверку позже."
                         : "Получено показателей от автомобиля: " + values.size());
             }
             rebuildMetricControls();
@@ -242,7 +227,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(10), dp(5), dp(10), dp(8));
         GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.argb(35, 120, 170, 230));
+        background.setColor(SettingsStyle.surface(this));
         background.setCornerRadius(dp(10));
         card.setBackground(background);
 
@@ -256,7 +241,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
             metric.enabled = checked;
             persistAndPreview();
         });
-        heading.addView(enabled, new LinearLayout.LayoutParams(0, dp(49), 1f));
+        heading.addView(enabled, new LinearLayout.LayoutParams(0, wrap(), 1f));
         MaterialButton up = compactButton("↑");
         MaterialButton down = compactButton("↓");
         up.setEnabled(position > 0);
@@ -318,6 +303,8 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
     }
 
     private void showMetricDialog(@NonNull VehicleInfoPanelConfig.Metric metric) {
+        editScheduler.flush();
+        VehicleInfoPanelConfig before = config.copy();
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -334,10 +321,21 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         watch(unit, value -> metric.unitOverride = value);
 
         addSection(body, "Цвета");
-        addColor(body, "Значение", () -> metric.valueColor,
+        MaterialButton valueColor = addColor(body, "Значение", () -> metric.valueColor,
                 value -> metric.valueColor = value);
-        addColor(body, "Название", () -> metric.labelColor,
+        MaterialButton labelColor = addColor(body, "Название", () -> metric.labelColor,
                 value -> metric.labelColor = value);
+
+        MaterialButton warningColor = VehicleDerivedMetrics.SPEED_LIMIT_WARNING_ID.equals(metric.id)
+                ? addColor(body, "Цвет превышения", () -> metric.warningColor, value -> metric.warningColor = value)
+                : null;
+        addButton(body, "Сбросить цвета", view -> {
+            resetMetricColors(metric);
+            AppleColorPickerDialog.decorateButton(valueColor, "Значение", metric.valueColor);
+            AppleColorPickerDialog.decorateButton(labelColor, "Название", metric.labelColor);
+            if (warningColor != null) AppleColorPickerDialog.decorateButton(warningColor, "Цвет превышения", metric.warningColor);
+            persistAndPreview();
+        });
 
         if (VehicleDerivedMetrics.REFILL_FUEL_ID.equals(metric.id)) {
             addSection(body, "Расчёт дозаправки");
@@ -381,8 +379,6 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
                         metric.speedLimitWhiteBackground = checked;
                         persistAndPreview();
                     });
-            addColor(body, "Цвет превышения", () -> metric.warningColor,
-                    value -> metric.warningColor = value);
         } else if (VehicleDerivedMetrics.TURN_SIGNALS_ID.equals(metric.id)) {
             addSection(body, "Комбинированный индикатор");
             addHint(body, "← левый · → правый · ↔ аварийная сигнализация. Тёмная фаза "
@@ -396,7 +392,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         addSection(body, "Дополнительно");
         addHint(body, "Формула отображения: значение × множитель + смещение. "
                 + "Обычно эти поля менять не нужно.");
-        addSlider(body, "Знаков после запятой", metric.decimals, 0, 4,
+        SeekBar decimals = addSlider(body, "Знаков после запятой", metric.decimals, 0, 4,
                 value -> metric.decimals = value, String::valueOf);
         EditText multiplier = addInput(body, "Множитель", plainNumber(metric.multiplier),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -407,29 +403,54 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         watchNumber(multiplier, value -> metric.multiplier = value);
         watchNumber(offset, value -> metric.offset = value);
 
-        AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
+        addButton(body, "Сбросить параметры датчика", view -> {
+            int precision = suggestedDecimals(metric.fallbackUnit);
+            new SettingsDialogBuilder(this).plainContent()
+                    .setTitle("Сбросить параметры датчика?")
+                    .setMessage("Название и единицы измерения снова будут взяты из данных автомобиля. "
+                            + "Множитель станет равен 1, смещение — 0. Знаков после запятой — " + precision
+                            + ". Цвета, условия показа и пороги сохранятся.")
+                    .setPositiveButton("Сбросить", (d, which) -> {
+                        resetMetricParameters(metric);
+                        title.setText("");
+                        unit.setText("");
+                        multiplier.setText("1");
+                        offset.setText("0");
+                        decimals.setProgress(metric.decimals);
+                        persistAndPreview();
+                    })
+                    .setNegativeButton("Отмена", null).show();
+        });
+        boolean[] accepted = {false};
+        AlertDialog dialog = new SettingsDialogBuilder(this).plainContent()
                 .setTitle(displayName(metric))
                 .setView(scroll)
-                .setPositiveButton("Готово", null)
-                .setNeutralButton("Сбросить оформление", null)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Готово", (d, which) -> accepted[0] = true)
                 .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-                .setOnClickListener(v -> {
-                    metric.labelOverride = "";
-                    metric.unitOverride = "";
-                    metric.multiplier = 1d;
-                    metric.offset = 0d;
-                    metric.decimals = suggestedDecimals(metric.fallbackUnit);
-                    metric.valueColor = "#FFFFFF";
-                    metric.labelColor = "#AEB9C8";
-                    metric.warningColor = "#FF3B30";
-                    persistAndPreview();
-                    dezz.status.widget.settings.SettingsDialogBuilder.commitAndDismiss(dialog);
-                    rebuildMetricControls();
-                    showMetricDialog(metric);
-                }));
-        dialog.setOnDismissListener(ignored -> rebuildMetricControls());
+        dialog.setOnDismissListener(ignored -> {
+            if (!accepted[0]) {
+                editScheduler.cancel();
+                config = before;
+                preview.setConfig(config);
+            }
+            rebuildMetricControls();
+        });
         dialog.show();
+    }
+
+    static void resetMetricColors(VehicleInfoPanelConfig.Metric metric) {
+        metric.valueColor = "#FFFFFF";
+        metric.labelColor = "#AEB9C8";
+        metric.warningColor = "#FF3B30";
+    }
+
+    static void resetMetricParameters(VehicleInfoPanelConfig.Metric metric) {
+        metric.labelOverride = "";
+        metric.unitOverride = "";
+        metric.multiplier = 1d;
+        metric.offset = 0d;
+        metric.decimals = suggestedDecimals(metric.fallbackUnit);
     }
 
     private void persistAndPreview() {
@@ -451,7 +472,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
 
     private interface BoolChange { void set(boolean value); }
 
-    private void addSlider(@NonNull LinearLayout parent, @NonNull String title, int initial,
+    private SeekBar addSlider(@NonNull LinearLayout parent, @NonNull String title, int initial,
                            int minimum, int maximum, @NonNull IntChange change,
                            @NonNull ValueLabel formatter) {
         LinearLayout block = new LinearLayout(this);
@@ -482,13 +503,14 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         block.addView(heading);
-        block.addView(seek, new LinearLayout.LayoutParams(match(), dp(38)));
+        block.addView(seek, new LinearLayout.LayoutParams(match(), dp(54)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(6);
         parent.addView(block, lp);
+        return seek;
     }
 
-    private void addColor(@NonNull LinearLayout parent, @NonNull String title,
+    private MaterialButton addColor(@NonNull LinearLayout parent, @NonNull String title,
                           @NonNull TextValue current, @NonNull TextChange change) {
         MaterialButton button = new MaterialButton(this);
         AppleColorPickerDialog.decorateButton(button, title, current.get());
@@ -516,6 +538,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(62));
         lp.topMargin = dp(5);
         parent.addView(button, lp);
+        return button;
     }
 
     @NonNull
@@ -575,7 +598,7 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         return button;
     }
 
-    private void addButton(@NonNull LinearLayout parent, @NonNull String label,
+    private MaterialButton addButton(@NonNull LinearLayout parent, @NonNull String label,
                            @NonNull View.OnClickListener listener) {
         MaterialButton button = new MaterialButton(this);
         button.setText(label);
@@ -584,17 +607,19 @@ public final class VehicleInfoPanelSettingsActivity extends SettingsLauncherProf
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), dp(51));
         lp.topMargin = dp(6);
         parent.addView(button, lp);
+        return button;
     }
 
-    private void addTitle(@NonNull LinearLayout parent, @NonNull String value) {
+    private TextView addTitle(@NonNull LinearLayout parent, @NonNull String value) {
         TextView title = new TextView(this);
         title.setText(value);
         title.setTextSize(23);
-        title.setTextColor(Color.rgb(105, 165, 255));
+        title.setTextColor(SettingsStyle.accent(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(match(), wrap());
         lp.topMargin = dp(21);
         lp.bottomMargin = dp(5);
         parent.addView(title, lp);
+        return title;
     }
 
     private void addSection(@NonNull LinearLayout parent, @NonNull String value) {

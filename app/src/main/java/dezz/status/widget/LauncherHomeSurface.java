@@ -4814,16 +4814,12 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
                 break;
             case EDIT_HOME: setEditMode(true); break;
             case HOME_SETTINGS:
-                if (isPassengerLauncherProfile()) {
-                    startActivity(new Intent(this, PassengerLauncherSettingsActivity.class));
-                    break;
-                }
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.HOME));
+                startActivity(new Intent(this, isPassengerLauncherProfile()
+                        ? PassengerLauncherSettingsActivity.class : LauncherSettingsActivity.class));
                 break;
             case WIDGET_SETTINGS:
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.STATUS));
+                startActivity(new Intent(this, SettingsHubActivity.class)
+                        .putExtra(SettingsHubActivity.EXTRA_SHOW_BACK, true));
                 break;
             case POPUP_SETTINGS:
                 startActivity(SettingsHubActivity.intent(this,
@@ -4834,9 +4830,10 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
                         dezz.status.widget.settings.SettingsDestinationCatalog.Group.SMART_HOME));
                 break;
             case SCENARIOS:
+                startActivity(new Intent(this, ScenarioSettingsActivity.class));
+                break;
             case INTENT_SCENARIOS:
-                startActivity(SettingsHubActivity.intent(this,
-                        dezz.status.widget.settings.SettingsDestinationCatalog.Group.AUTOMATION));
+                startActivity(new Intent(this, IntentScenarioSettingsActivity.class));
                 break;
             case NOTIFICATION_ACCESS:
                 startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));

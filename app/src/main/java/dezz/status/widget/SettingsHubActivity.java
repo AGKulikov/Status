@@ -23,6 +23,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.RadioGroup;
+import android.widget.RadioButton;
+import android.widget.SeekBar;
+import dezz.status.widget.settings.SettingsSeekBar;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -73,6 +77,7 @@ import dezz.status.widget.settings.SettingsDialogBuilder;
 import dezz.status.widget.settings.SettingsNestedSearch;
 import dezz.status.widget.settings.SettingsSearchNavigator;
 import dezz.status.widget.settings.SettingsAppearance;
+import dezz.status.widget.launcher.LauncherLayoutStore;
 import androidx.activity.OnBackPressedCallback;
 
 /** The hub owns navigation only. All editable values belong to the linked screens. */
@@ -117,7 +122,11 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     private final ActivityResultLauncher<String[]> importLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
-                if (uri != null) importSettings(uri);
+                if (uri == null || isFinishing() || isDestroyed()) return;
+                new SettingsDialogBuilder(this).setTitle("Заменить настройки из JSON?")
+                        .setMessage("Параметры из файла заменят текущие. Для возврата к прежним значениям сначала создайте полную копию.")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Заменить", (dialog, which) -> importSettings(uri)).show();
             });
 
     @Override
@@ -404,7 +413,21 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         if (contentScroll.getVisibility() != View.VISIBLE) return;
         if (!searching) {
             heading(selectedGroup.title);
-            content.addView(destinationCard(SettingsDestinationCatalog.forGroup(selectedGroup), false), matchWrap());
+            List<Destination> entries = SettingsDestinationCatalog.forGroup(selectedGroup);
+            for (int first = 0; first < entries.size();) {
+                String section = entries.get(first).section;
+                int end = first + 1;
+                while (end < entries.size() && section.equals(entries.get(end).section)) end++;
+                if (!section.isEmpty() && !section.equals(selectedGroup.title)) {
+                    TextView caption = text(section, Math.max(18, textSize - 2), Typeface.BOLD);
+                    caption.setTextColor(SettingsStyle.accent(this));
+                    caption.setPadding(dp(5), first == 0 ? 0 : dp(20), 0, dp(9));
+                    ViewCompat.setAccessibilityHeading(caption, true);
+                    content.addView(caption, matchWrap());
+                }
+                content.addView(destinationCard(entries.subList(first, end), false), matchWrap());
+                first = end;
+            }
             return;
         }
         List<Destination> matches = SettingsDestinationCatalog.search(activeQuery);
@@ -427,7 +450,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
                 item.setOnClickListener(v -> {
                     hideKeyboard();
                     try {
-                        startActivity(new Intent().setClassName(this, field.activity)
+                        startActivity(editorIntent(field.destination)
                                 .putExtra(SettingsAppearance.EXTRA_FOCUS, field.label)
                                 .putExtra(SettingsSearchNavigator.EXTRA_ROUTE, field.route));
                     } catch (RuntimeException error) {
@@ -451,6 +474,12 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         LinearLayout rows = listSurface();
         for (Destination d : destinations) {
             if (rows.getChildCount() != 0) rows.addView(separator(), separatorLp());
+            if (!showGroup && SettingsDestinationCatalog.ACTION_APPEARANCE.equals(d.action)) {
+                View controls = appearanceControls();
+                controls.setTag(d.id);
+                rows.addView(controls, matchWrap());
+                continue;
+            }
             View item = listRow(d.title, (showGroup ? d.group.title + "  ·  " : "") + d.subtitle,
                     summary(d.id), SettingsDestinationCatalog.ACTION_RESET.equals(d.action));
             item.setTag(d.id);
@@ -498,19 +527,37 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         return icon;
     }
 
+    /** Construct from the reviewed catalog only. Never forward incoming intent data or extras. */
+    @NonNull Intent editorIntent(@NonNull Destination destination) {
+        if (destination.activityClassName == null) throw new IllegalArgumentException(destination.id);
+        Intent intent = new Intent().setClassName(this, destination.activityClassName);
+        switch (destination.id) {
+            case "home_clock": return intent.putExtra(PanelElementSettingsActivity.EXTRA_PANEL_ID, LauncherLayoutStore.CLOCK);
+            case "home_elements": return intent.putExtra(PanelElementSettingsActivity.EXTRA_PANEL_ID, LauncherLayoutStore.APPS);
+            case "home_climate": return intent.putExtra(ClimatePanelSettingsActivity.EXTRA_LAUNCHER_ONLY, true);
+            case "navigator_map": return intent.putExtra(NavigatorWindowSettingsActivity.EXTRA_MAP, true);
+            case "music_player": return intent.putExtra(MediaPanelSettingsActivity.EXTRA_PLAYER, true);
+            case "builtin_styles": return intent.putExtra(PresetsActivity.EXTRA_BUILTIN_STYLES, true);
+            default: return intent;
+        }
+    }
+
     private void open(@NonNull Destination destination) {
         if (destination.activityClassName != null) {
             try {
-                Class<?> activity = Class.forName(destination.activityClassName);
-                startActivity(new Intent(this, activity));
-            } catch (ReflectiveOperationException | RuntimeException error) {
+                startActivity(editorIntent(destination));
+            } catch (RuntimeException error) {
                 Log.e(TAG, "Cannot open " + destination.activityClassName, error);
                 Toast.makeText(this, "Не удалось открыть раздел", Toast.LENGTH_LONG).show();
             }
             return;
         }
         String action = destination.action;
-        if (SettingsDestinationCatalog.ACTION_PERMISSIONS.equals(action)) {
+        if (SettingsDestinationCatalog.ACTION_APPEARANCE.equals(action)) {
+            // Search can edit appearance in place without replacing its results.
+            new SettingsDialogBuilder(this).plainContent().setTitle(destination.title)
+                    .setView(appearanceControls()).setNegativeButton("Готово", null).show();
+        } else if (SettingsDestinationCatalog.ACTION_PERMISSIONS.equals(action)) {
             showPermissions();
         } else if (SettingsDestinationCatalog.ACTION_EXPORT.equals(action)) {
             exportSettings();
@@ -519,6 +566,59 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
         } else if (SettingsDestinationCatalog.ACTION_RESET.equals(action)) {
             confirmReset();
         }
+    }
+
+    private View appearanceControls() {
+        android.content.SharedPreferences prefs = SettingsAppearance.preferences(this);
+        LinearLayout appearance = column();
+        int gap = dp(18);
+        appearance.setPadding(gap, dp(10), gap, dp(8));
+        appearance.addView(text("Тема меню", textSize, Typeface.BOLD));
+        RadioGroup modes = new RadioGroup(this);
+        boolean compact = getResources().getConfiguration().screenWidthDp < 1140;
+        modes.setOrientation(compact ? RadioGroup.VERTICAL : RadioGroup.HORIZONTAL);
+        String[] labels = {"Как в системе", "Светлая", "Тёмная"};
+        int[] values = {-1, 1, 2};
+        for (int i = 0; i < values.length; i++) {
+            RadioButton option = new RadioButton(this);
+            option.setId(4100 + i);
+            option.setSaveEnabled(false);
+            option.setText(labels[i]);
+            option.setPaddingRelative(gap/2, 0, gap, 0);
+            modes.addView(option);
+            if (prefs.getInt("theme", -1) == values[i]) option.setChecked(true);
+        }
+        modes.setOnCheckedChangeListener((group, id) -> {
+            if (id < 4100 || id > 4102 || prefs.getInt("theme",-1) == values[id - 4100]) return;
+            prefs.edit().putInt("theme", values[id - 4100]).apply();
+            recreate();
+        });
+        appearance.addView(modes);
+        LinearLayout type = appearance;
+        type.addView(text("Размер текста меню", textSize, Typeface.BOLD));
+        SettingsSeekBar slider = new SettingsSeekBar(this, 18, 1, " sp");
+        slider.setMax(8);
+        slider.setProgress(SettingsStyle.textSp(this) - 18);
+        type.addView(slider, new LinearLayout.LayoutParams(-1, SettingsStyle.dp(this, 56)));
+        TextView sample = new TextView(this);
+        sample.setText("Применяется сразу. Размер текста на HUD, приборной панели и виджетах не изменится.");
+        sample.setTextSize(SettingsStyle.textSp(this));
+        sample.setTextColor(SettingsStyle.muted(this));
+        sample.setPadding(0, gap/2, 0, gap/2);
+        SettingsStyle.keep(sample);
+        type.addView(sample);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onProgressChanged(SeekBar bar, int n, boolean user) { sample.setTextSize(18+n); }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                int value = 18 + bar.getProgress();
+                if (SettingsStyle.textSp(SettingsHubActivity.this) == value) return;
+                prefs.edit().putInt("textSp", value).apply();
+                recreate();
+            }
+        });
+        SettingsAppearance.apply(this, appearance);
+        return appearance;
     }
 
     private void showPermissions() {
@@ -871,8 +971,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
             case VEHICLE: return R.drawable.ic_fluent_vehicle_car;
             case PHONE: return R.drawable.ic_fluent_phone;
             case SMART_HOME: return R.drawable.ic_fluent_home_heart;
-            case AUTOMATION: return R.drawable.ic_fluent_branch_fork;
-            case BACKUP: return R.drawable.ic_fluent_database;
+            case PASSENGER: return R.drawable.ic_fluent_home_person;
             default: return R.drawable.ic_fluent_settings;
         }
     }

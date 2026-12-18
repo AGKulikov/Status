@@ -79,6 +79,8 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
     @Override public View settingsPreview(){return preview;}
     private TextView countLabel;
     private TextView runtimeLabel;
+    private MaterialButton retry;
+    private static final float PREVIEW_SCALE = .90f;
     private MaterialButton addApplication;
     private MaterialButton addFunction;
     private ShortcutActionPicker actionPicker;
@@ -91,13 +93,22 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
     private final Runnable statusRefresh = new Runnable() {
         @Override public void run() {
             if (runtimeLabel == null) return;
-            String detail = passengerPanel() ? dezz.status.widget.driver.PassengerPanelService.getRuntimeDetail() : DriverPanelService.getRuntimeDetail();
-            runtimeLabel.setText(detail == null || detail.trim().isEmpty()
-                    ? "Состояние: панель ещё не запускалась"
-                    : "Состояние: " + detail);
+            updateRuntimeStatus();
             runtimeLabel.postDelayed(this, 1_000L);
         }
     };
+
+    private void updateRuntimeStatus() {
+        boolean enabled = panelEnabled().get();
+        String status = passengerPanel() ? dezz.status.widget.driver.PassengerPanelService.getRuntimeStatus()
+                : DriverPanelService.getRuntimeStatus();
+        String detail = passengerPanel() ? dezz.status.widget.driver.PassengerPanelService.getRuntimeDetail()
+                : DriverPanelService.getRuntimeDetail();
+        retry.setVisibility(enabled && "error".equals(status) ? View.VISIBLE : View.GONE);
+        runtimeLabel.setText(!enabled ? "Панель выключена"
+                : "stopped".equals(status) || detail == null || detail.trim().isEmpty()
+                ? "Панель включена в настройках" : detail);
+    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -109,7 +120,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             refreshButtons();
             applyPanel();
         });
-        setTitle(passengerPanel() ? "Панель пассажира" : "Панель водителя");
+        setTitle(passengerPanel() ? "Боковая панель пассажира" : "Боковая панель водителя");
         View content = buildContent();
         setContentView(content);
         SettingsBackNavigation.install(this, content);
@@ -148,15 +159,31 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         settings.setPadding(dp(16), dp(4), dp(16), dp(16));
         scroll.addView(settings, new ScrollView.LayoutParams(match(), wrap()));
 
-        SettingsEditorLayout.section(hint(settings, passengerPanel()
-                ? "Приложения, избранное и оформление пассажира настраиваются отдельно."
-                : "Панель доступна поверх приложений. До 10 кнопок можно добавить на вкладке «Кнопки»."),
-                SettingsSection.MAIN);
-        addSwitch(settings, passengerPanel() ? "Включить панель пассажира" : "Включить панель водителя",
+        SettingsEditorLayout.section(addSwitch(settings, passengerPanel()
+                        ? "Включить панель пассажира" : "Включить панель водителя",
                 panelEnabled().get(), value -> {
                     panelEnabled().set(value);
                     applyPanel();
-                });
+                    updateRuntimeStatus();
+                }), SettingsSection.MAIN);
+        runtimeLabel = hint(settings, "");
+        retry = button("Повторить запуск панели");
+        retry.setOnClickListener(view -> applyPanel());
+        settings.addView(retry, rowParams());
+        updateRuntimeStatus();
+
+        MaterialButton buttons = link("Настроить кнопки");
+        buttons.setOnClickListener(view -> SettingsEditorLayout.showField(countLabel));
+        settings.addView(buttons, rowParams());
+        MaterialButton allAppsSettings = link(passengerPanel() ? "Приложения боковой панели пассажира" : "Все приложения водителя");
+        allAppsSettings.setOnClickListener(view ->
+                startActivity(new android.content.Intent(this, passengerPanel() ? PassengerAllAppsSettingsActivity.class : AllAppsSettingsActivity.class)));
+        settings.addView(allAppsSettings, rowParams());
+        MaterialButton favoritesSettings = link(passengerPanel() ? "Избранное пассажира" : "Избранное водителя");
+        favoritesSettings.setOnClickListener(view -> startActivity(
+                new android.content.Intent(this, passengerPanel() ? PassengerFavoritesSettingsActivity.class : DriverFavoritesSettingsActivity.class)));
+        settings.addView(favoritesSettings, rowParams());
+
         SettingsEditorLayout.section(addSwitch(settings, "Показывать справа",
                 profile.side.get() == 1, value -> {
                     profile.side.set(value ? 1 : 0);
@@ -265,23 +292,9 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         addRow.addView(addFunction, functionParams);
         settings.addView(addRow, rowParams());
 
-        MaterialButton allAppsSettings = button(passengerPanel() ? "Приложения пассажира" : "Общие настройки меню «Все приложения»");
-        allAppsSettings.setOnClickListener(view ->
-                startActivity(new android.content.Intent(this, passengerPanel() ? PassengerAllAppsSettingsActivity.class : AllAppsSettingsActivity.class)));
-        settings.addView(allAppsSettings, rowParams());
-        MaterialButton favoritesSettings = button(passengerPanel() ? "Настроить «Избранное» пассажира" : "Настроить «Избранное» панели водителя");
-        favoritesSettings.setOnClickListener(view -> startActivity(
-                new android.content.Intent(this, passengerPanel() ? PassengerFavoritesSettingsActivity.class : DriverFavoritesSettingsActivity.class)));
-        settings.addView(favoritesSettings, rowParams());
-
         buttonsHost = new LinearLayout(this);
         buttonsHost.setOrientation(LinearLayout.VERTICAL);
         settings.addView(buttonsHost, new LinearLayout.LayoutParams(match(), wrap()));
-
-        runtimeLabel = SettingsEditorLayout.section(hint(settings, ""), SettingsSection.MAIN);
-        MaterialButton retry = button("Обновить панель поверх приложений");
-        retry.setOnClickListener(view -> applyPanel());
-        settings.addView(retry, rowParams());
 
         preview = new FrameLayout(this);
         preview.setBackground(SettingsStyle.rounded(this, 0xFF05070A, 16));
@@ -374,8 +387,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         header.addView(down, new LinearLayout.LayoutParams(dp(52), dp(46)));
         body.addView(header, new LinearLayout.LayoutParams(match(), wrap()));
 
-        TextView sizeValue = text("Размер иконки: " + shortcut.iconSizePx + " px",
-                13, 0xFFC7C7CC);
+        TextView sizeValue = text("Размер иконки", 13, 0xFFC7C7CC);
         body.addView(sizeValue, topMargin(dp(8)));
         SeekBar size = new dezz.status.widget.settings.SettingsSeekBar(this, LauncherShortcutStore.MIN_ICON_SIZE_PX, 1, " px");
         size.setMax(LauncherShortcutStore.MAX_ICON_SIZE_PX
@@ -386,7 +398,6 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             @Override public void onProgressChanged(SeekBar seekBar, int progress,
                                                     boolean fromUser) {
                 selected = LauncherShortcutStore.MIN_ICON_SIZE_PX + progress;
-                sizeValue.setText("Размер иконки: " + selected + " px");
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {
@@ -1330,8 +1341,8 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         }
         int minimumPanelWidth = DriverPanelLayoutPolicy.referencePanelWidth(
                 profile.style == Preferences.DriverPanelStyle.NEW);
-        int railWidth = Math.max(dp(52), Math.min(dp(100),
-                Math.round(Math.max(minimumPanelWidth, profile.widthPx.get()) * .62f)));
+        int railWidth = Math.max(dp(52), Math.min(width / 2,
+                Math.round(Math.max(minimumPanelWidth, profile.widthPx.get()) * PREVIEW_SCALE)));
         int side = profile.side.get();
         int scaledTop = Math.round(profile.topPaddingPx.get()
                 * height / 1080f);
@@ -1341,6 +1352,10 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                 height, scaledTop, scaledBottom, interactiveCount,
                 false);
         addPreviewSegment(enabled, railWidth, height, layout, side);
+        TextView placement = text(side == 0 ? "Слева" : "Справа", 18, Color.LTGRAY);
+        placement.setGravity(Gravity.CENTER);
+        preview.addView(placement, new FrameLayout.LayoutParams(Math.max(1, width - railWidth),
+                wrap(), Gravity.CENTER_VERTICAL | (side == 0 ? Gravity.RIGHT : Gravity.LEFT)));
     }
 
     private void addPreviewSegment(List<LauncherShortcutStore.Shortcut> values, int width,
@@ -1356,11 +1371,11 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         GradientDrawable background = new GradientDrawable();
         background.setColor(parseColor(profile.backgroundColor.get(),
                 0xFF13171C) | 0xFF000000);
-        float radius = Math.max(dp(20), profile.cornerRadiusPx.get()) * .62f;
+        float radius = Math.max(dp(20), profile.cornerRadiusPx.get()) * PREVIEW_SCALE;
         background.setCornerRadii(panelCornerRadii(radius, side == 1));
         int borderWidth = Math.max(0, profile.borderWidthPx.get());
         if (borderWidth > 0) {
-            background.setStroke(Math.max(1, Math.round(borderWidth * .62f)),
+            background.setStroke(Math.max(1, Math.round(borderWidth * PREVIEW_SCALE)),
                     parseColor(profile.borderColor.get(), Color.TRANSPARENT));
         }
         rail.setBackground(background);
@@ -1396,11 +1411,11 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                     ? 0 : value.buttonHeightPx;
             configuredHeights[index] = configuredHeight;
             naturalHeights[index] = DriverButtonHeightPolicy.resolvedHeight(
-                    Math.max(1, cell.getMeasuredHeight()), configuredHeight, .62f);
+                    Math.max(1, cell.getMeasuredHeight()), configuredHeight, PREVIEW_SCALE);
             int top = value.gapBeforePx < 0 ? -1
-                    : Math.round(value.gapBeforePx * .62f);
+                    : Math.round(value.gapBeforePx * PREVIEW_SCALE);
             int bottom = value.gapAfterPx < 0 ? -1
-                    : Math.round(value.gapAfterPx * .62f);
+                    : Math.round(value.gapAfterPx * PREVIEW_SCALE);
             requestedTop[index] = DriverButtonHeightPolicy.spacingRequest(
                     configuredHeight, top);
             requestedBottom[index] = DriverButtonHeightPolicy.spacingRequest(
@@ -1423,10 +1438,10 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
                     int height = naturalHeights[index];
                     int top = DriverButtonHeightPolicy.internalPadding(
                             configuredHeights[index], value.gapBeforePx,
-                            spacing.topPadding[index], .62f, height);
+                            spacing.topPadding[index], PREVIEW_SCALE, height);
                     int bottom = DriverButtonHeightPolicy.internalPadding(
                             configuredHeights[index], value.gapAfterPx,
-                            spacing.bottomPadding[index], .62f, height);
+                            spacing.bottomPadding[index], PREVIEW_SCALE, height);
                     cell.setPadding(cell.getPaddingLeft(), top,
                             cell.getPaddingRight(), bottom);
                     if (DriverButtonHeightPolicy.isExplicit(configuredHeights[index])) {
@@ -1460,17 +1475,17 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(previewGroupGravity(style));
-            row.setPadding(Math.round(style.informationGroupPaddingLeftPx * .62f),
-                    Math.round(style.informationGroupPaddingTopPx * .62f),
-                    Math.round(style.informationGroupPaddingRightPx * .62f),
-                    Math.round(style.informationGroupPaddingBottomPx * .62f));
+            row.setPadding(Math.round(style.informationGroupPaddingLeftPx * PREVIEW_SCALE),
+                    Math.round(style.informationGroupPaddingTopPx * PREVIEW_SCALE),
+                    Math.round(style.informationGroupPaddingRightPx * PREVIEW_SCALE),
+                    Math.round(style.informationGroupPaddingBottomPx * PREVIEW_SCALE));
             GradientDrawable surface = new GradientDrawable();
             surface.setColor(parseColor(style.informationGroupBackgroundColor,
                     Color.TRANSPARENT));
             surface.setCornerRadius(Math.round(
-                    style.informationGroupCornerRadiusPx * .62f));
+                    style.informationGroupCornerRadiusPx * PREVIEW_SCALE));
             row.setBackground(surface);
-            int gap = Math.round(style.informationGroupGapPx * .62f);
+            int gap = Math.round(style.informationGroupGapPx * PREVIEW_SCALE);
             int contentHeight = 1;
             for (LauncherShortcutStore.Shortcut item : items) {
                 contentHeight = Math.max(contentHeight,
@@ -1478,14 +1493,14 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             }
             int rowHeight = contentHeight
                     + Math.round((style.informationGroupPaddingTopPx
-                    + style.informationGroupPaddingBottomPx) * .62f);
+                    + style.informationGroupPaddingBottomPx) * PREVIEW_SCALE);
             int count = items.size();
             int availableTilesWidth = Math.max(count,
                     railWidth
                             - Math.round((style.informationGroupMarginLeftPx
                             + style.informationGroupMarginRightPx
                             + style.informationGroupPaddingLeftPx
-                            + style.informationGroupPaddingRightPx) * .62f)
+                            + style.informationGroupPaddingRightPx) * PREVIEW_SCALE)
                             - Math.max(0, count - 1) * gap);
             int equalWidth = 1;
             if (style.informationGroupDistribution == 0) {
@@ -1512,11 +1527,11 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             }
             LinearLayout.LayoutParams rowParams =
                     new LinearLayout.LayoutParams(match(), rowHeight);
-            rowParams.leftMargin = Math.round(style.informationGroupMarginLeftPx * .62f);
-            rowParams.topMargin = Math.round(style.informationGroupMarginTopPx * .62f);
-            rowParams.rightMargin = Math.round(style.informationGroupMarginRightPx * .62f);
+            rowParams.leftMargin = Math.round(style.informationGroupMarginLeftPx * PREVIEW_SCALE);
+            rowParams.topMargin = Math.round(style.informationGroupMarginTopPx * PREVIEW_SCALE);
+            rowParams.rightMargin = Math.round(style.informationGroupMarginRightPx * PREVIEW_SCALE);
             rowParams.bottomMargin =
-                    Math.round(style.informationGroupMarginBottomPx * .62f);
+                    Math.round(style.informationGroupMarginBottomPx * PREVIEW_SCALE);
             rail.addView(row, rowParams);
         }
     }
@@ -1527,21 +1542,21 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         if (value.kind == LauncherShortcutStore.Kind.INFO) {
             LauncherShortcutStore.Shortcut scaled = value.copy();
             scaled.informationIconSizePx = Math.max(1,
-                    Math.round(value.informationIconSizePx * .62f));
+                    Math.round(value.informationIconSizePx * PREVIEW_SCALE));
             scaled.informationIconOutlineWidth = Math.max(0,
-                    Math.round(value.informationIconOutlineWidth * .62f));
+                    Math.round(value.informationIconOutlineWidth * PREVIEW_SCALE));
             scaled.informationLabelTextSizeSp = Math.max(1,
-                    Math.round(value.informationLabelTextSizeSp * .62f));
+                    Math.round(value.informationLabelTextSizeSp * PREVIEW_SCALE));
             scaled.informationValueTextSizeSp = Math.max(1,
-                    Math.round(value.informationValueTextSizeSp * .62f));
+                    Math.round(value.informationValueTextSizeSp * PREVIEW_SCALE));
             scaled.informationPaddingLeftPx = Math.round(
-                    value.informationPaddingLeftPx * .62f);
+                    value.informationPaddingLeftPx * PREVIEW_SCALE);
             scaled.informationPaddingTopPx = Math.round(
-                    value.informationPaddingTopPx * .62f);
+                    value.informationPaddingTopPx * PREVIEW_SCALE);
             scaled.informationPaddingRightPx = Math.round(
-                    value.informationPaddingRightPx * .62f);
+                    value.informationPaddingRightPx * PREVIEW_SCALE);
             scaled.informationPaddingBottomPx = Math.round(
-                    value.informationPaddingBottomPx * .62f);
+                    value.informationPaddingBottomPx * PREVIEW_SCALE);
             FrameLayout cell = new FrameLayout(this);
             cell.setClipChildren(false);
             cell.setClipToPadding(false);
@@ -1556,7 +1571,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
             DriverClimateShortcutView climate = new DriverClimateShortcutView(
                     this, CarIntegrations.get(this), value.iconColor,
                     value.extendedClimateInfo,
-                    Math.round(value.climateDetailsGapPx * .62f));
+                    Math.round(value.climateDetailsGapPx * PREVIEW_SCALE));
             climate.showPreviewSample();
             icon = climate;
         } else {
@@ -1567,7 +1582,7 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         }
         int requestedIconSize = value.iconSizePx;
         int iconSize = Math.max(1, Math.min(railWidth,
-                Math.round(requestedIconSize * .62f)));
+                Math.round(requestedIconSize * PREVIEW_SCALE)));
         DriverExactCenterFrameLayout cell = new DriverExactCenterFrameLayout(this);
         cell.addExactlyCentered(icon, iconSize,
                 DriverPanelLayoutPolicy.shortcutIconHeight(iconSize, false));
@@ -1576,12 +1591,12 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
 
     private int previewInformationTileHeight(
             @NonNull LauncherShortcutStore.Shortcut value) {
-        return DriverInformationTileLayoutPolicy.naturalHeight(this, value, .62f);
+        return DriverInformationTileLayoutPolicy.naturalHeight(this, value, PREVIEW_SCALE);
     }
 
     private int previewInformationTileWidth(
             @NonNull LauncherShortcutStore.Shortcut value) {
-        return DriverInformationTileLayoutPolicy.naturalWidth(this, value, .62f);
+        return DriverInformationTileLayoutPolicy.naturalWidth(this, value, PREVIEW_SCALE);
     }
 
     private static int previewGroupGravity(
@@ -1861,6 +1876,14 @@ public class DriverPanelSettingsActivity extends dezz.status.widget.settings.Set
         button.setTextSize(15);
         button.setCornerRadius(dp(14));
         return button;
+    }
+
+    private MaterialButton link(String label) {
+        MaterialButton link = button(label);
+        link.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        link.setIconGravity(MaterialButton.ICON_GRAVITY_END);
+        link.setIconResource(R.drawable.ic_fluent_arrow_right);
+        return link;
     }
 
     private MaterialButton compactButton(String value) {

@@ -34,7 +34,10 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
+import android.text.Editable;
+import android.text.TextWatcher;
+import dezz.status.widget.settings.SettingsActivity;
+import dezz.status.widget.settings.SettingsStyle;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -51,7 +54,7 @@ import dezz.status.widget.databinding.ActivityAppSelectionBinding;
 import dezz.status.widget.ha.HaBrickConfig;
 import dezz.status.widget.ha.HaBrickConfigStore;
 
-public class AppSelectionActivity extends AppCompatActivity {
+public class AppSelectionActivity extends SettingsActivity {
     private static final String TAG = "AppSelectionActivity";
 
     /** SharedPreferences key (StringSet) of the brick-specific or global hide list to edit. */
@@ -67,7 +70,9 @@ public class AppSelectionActivity extends AppCompatActivity {
     @Nullable private Preferences.StringSet target;
     private Set<String> selected = new HashSet<>();
     private final List<AppEntry> apps = new ArrayList<>();
+    private final List<AppEntry> filteredApps = new ArrayList<>();
     private AppAdapter adapter;
+    private boolean loaded;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,18 +81,17 @@ public class AppSelectionActivity extends AppCompatActivity {
         } catch (Throwable t) {
             Log.w(TAG, "EdgeToEdge.enable failed", t);
         }
-        dezz.status.widget.settings.SettingsAppearance.configure(this);
         super.onCreate(savedInstanceState);
         try {
             binding = ActivityAppSelectionBinding.inflate(getLayoutInflater());
+            binding.getRoot().setBackgroundColor(SettingsStyle.background(this));
             setContentView(binding.getRoot());
 
             String customTitle = getIntent().getStringExtra(EXTRA_TITLE);
             String title = customTitle == null || customTitle.isEmpty()
-                    ? getString(R.string.hide_in_apps_title) : customTitle;
+                    ? "Где скрывать строку состояния" : customTitle;
             dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
                     title, this::finish);
-            dezz.status.widget.settings.SettingsAppearance.attach(this);
 
             prefs = new Preferences(this);
             String prefKey = getIntent().getStringExtra(EXTRA_PREF_KEY);
@@ -110,6 +114,11 @@ public class AppSelectionActivity extends AppCompatActivity {
             binding.appList.setLayoutManager(new LinearLayoutManager(this));
             binding.appList.setAdapter(adapter);
 
+            binding.appSearch.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) { filterApps(); }
+                @Override public void afterTextChanged(Editable value) {}
+            });
             new LoadAppsTask().execute();
         } catch (Throwable t) {
             Log.e(TAG, "AppSelectionActivity onCreate failed", t);
@@ -155,18 +164,48 @@ public class AppSelectionActivity extends AppCompatActivity {
         return message != null && !message.isEmpty() ? name + ": " + message : name;
     }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (prefs == null) return;
+    private void filterApps() {
+        String query = binding.appSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
+        filteredApps.clear();
+        for (AppEntry entry : apps) {
+            if (entry.label.toLowerCase(Locale.ROOT).contains(query)
+                    || entry.packageName.toLowerCase(Locale.ROOT).contains(query)) {
+                filteredApps.add(entry);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        updateCount();
+    }
+
+    private void updateCount() {
+        binding.appSelectionCount.setText(!loaded ? "Загрузка приложений…"
+                : filteredApps.isEmpty() ? "Приложения не найдены"
+                : "Скрывать в отмеченных приложениях · выбрано " + selected.size());
+    }
+
+    private void toggle(AppEntry entry, AppViewHolder holder) {
+        boolean checked = !selected.contains(entry.packageName);
+        Set<String> next = new HashSet<>(selected);
+        if (checked) next.add(entry.packageName);
+        else next.remove(entry.packageName);
+        // Only user actions write to the draft. Never overwrite a parent or a cancelled draft on pause.
         if (mainBrickId != null) {
-            saveMainBrickTargets(mainBrickId, selected);
+            if (!saveMainBrickTargets(mainBrickId, next)) {
+                showLoadErrorDialog(new IllegalStateException("Не удалось обновить исключения индикатора"));
+                return;
+            }
         } else if (target != null) {
-            target.set(selected);
+            target.set(next);
         }
-        if (WidgetService.isRunning()) {
-            WidgetService.getInstance().applyPreferences();
-        }
+        selected = next;
+        showSelection(holder, checked);
+        updateCount();
+    }
+
+    private void showSelection(AppViewHolder holder, boolean checked) {
+        holder.checkBox.setChecked(checked);
+        holder.itemView.setSelected(checked);
+        holder.itemView.setBackground(SettingsStyle.row(this, checked));
     }
 
     @NonNull
@@ -177,7 +216,7 @@ public class AppSelectionActivity extends AppCompatActivity {
         throw new IllegalArgumentException("Элемент строки не найден: " + brickId);
     }
 
-    private void saveMainBrickTargets(@NonNull String brickId,
+    private boolean saveMainBrickTargets(@NonNull String brickId,
                                       @NonNull Set<String> targets) {
         HaBrickConfigStore store = new HaBrickConfigStore(prefs);
         List<HaBrickConfig> configs = store.loadMain();
@@ -187,11 +226,13 @@ public class AppSelectionActivity extends AppCompatActivity {
             config.hideInPackages.addAll(targets);
             try {
                 store.saveMain(configs);
+                return true;
             } catch (Exception error) {
                 Log.e(TAG, "Could not save MAIN element hide targets", error);
             }
-            return;
+            return false;
         }
+        return false;
     }
 
     private class LoadAppsTask extends AsyncTask<Void, Void, List<AppEntry>> {
@@ -307,17 +348,23 @@ public class AppSelectionActivity extends AppCompatActivity {
 
         @Override
         protected void onPostExecute(List<AppEntry> result) {
-            apps.clear();
-            apps.addAll(result);
-            adapter.notifyDataSetChanged();
-            binding.appSelectionProgress.setVisibility(View.GONE);
+            if (isDestroyed() || isFinishing()) return;
+            showApps(result);
             if (error != null) {
                 showLoadErrorDialog(error);
             }
         }
     }
 
-    private static final class AppEntry {
+    void showApps(List<AppEntry> result) {
+        loaded = true;
+        apps.clear();
+        apps.addAll(result);
+        filterApps();
+        binding.appSelectionProgress.setVisibility(View.GONE);
+    }
+
+    static final class AppEntry {
         final String packageName;
         final String label;
         final Drawable icon;
@@ -340,24 +387,18 @@ public class AppSelectionActivity extends AppCompatActivity {
 
         @Override
         public void onBindViewHolder(@NonNull AppViewHolder holder, int position) {
-            AppEntry entry = apps.get(position);
+            AppEntry entry = filteredApps.get(position);
             holder.icon.setImageDrawable(entry.icon);
             holder.name.setText(entry.label);
-            holder.checkBox.setChecked(selected.contains(entry.packageName));
-            holder.itemView.setOnClickListener(v -> {
-                boolean nowChecked = !selected.contains(entry.packageName);
-                if (nowChecked) {
-                    selected.add(entry.packageName);
-                } else {
-                    selected.remove(entry.packageName);
-                }
-                holder.checkBox.setChecked(nowChecked);
-            });
+            dezz.status.widget.settings.SettingsAppearance.apply(AppSelectionActivity.this, holder.itemView);
+            holder.name.setTextColor(SettingsStyle.ink(AppSelectionActivity.this));
+            showSelection(holder, selected.contains(entry.packageName));
+            holder.itemView.setOnClickListener(v -> toggle(entry, holder));
         }
 
         @Override
         public int getItemCount() {
-            return apps.size();
+            return filteredApps.size();
         }
     }
 

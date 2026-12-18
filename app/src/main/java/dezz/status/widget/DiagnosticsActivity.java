@@ -44,6 +44,9 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.car.CarIntegrations;
 import dezz.status.widget.diagnostics.ActionRecorder;
 import dezz.status.widget.diagnostics.ActionRecorderOverlayService;
@@ -82,13 +85,16 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         @Override public void run() {
             if (!screenResumed) return;
             dimCaptureState.setText(dezz.status.widget.diagnostics.DimUartCapture.status());
+            refreshSummary();
             dimStatusHandler.postDelayed(this, 1000);
         }
     };
     private File systemDumpFile;
     private boolean dimFilesBusy;
 
-    @Override protected boolean usesEditorSections() { return false; }
+    private TextView reportStatus;
+    private Button haStatus, mqttStatus, sprutStatus;
+    private Button dimRecord;
     private long refreshGeneration;
     private long lifecycleGeneration;
     private List<String> lastComponentChoices = new ArrayList<>();
@@ -164,10 +170,20 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         page.setPadding(dp(20), dp(18), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        page.addView(label("Подробный журнал выключен по умолчанию. При включении он циклически "
-                + "сохраняет действия приложения, предупреждения, ошибки, зависания главного "
-                + "потока и полный стек аварии. Токены, пароли и MAC-адреса скрываются."),
-                topMargin(8));
+        reportStatus = label("");
+        page.addView(SettingsEditorLayout.section(reportStatus, SettingsSection.MAIN, "Отчёт"), matchWrap());
+        Button export = button("Собрать отчёт");
+        SettingsStyle.button(export, true);
+        export.setOnClickListener(view -> exportAsync(3));
+        page.addView(export, topMargin(8));
+        page.addView(label("После подготовки ZIP выберите, кому его передать. Передавайте отчёт лично."));
+        Button incident = button("Отметить проблему сейчас");
+        incident.setOnClickListener(view -> markProblem());
+        page.addView(incident, topMargin(8));
+        page.addView(heading("Подключения", 21), topMargin(12));
+        haStatus = connection(page, HomeAssistantSettingsActivity.class);
+        mqttStatus = connection(page, MqttSettingsActivity.class);
+        sprutStatus = connection(page, SprutHubSettingsActivity.class);
 
         debugEnabled = switchView("Подробный режим отладки",
                 preferences.debugModeEnabled.get());
@@ -177,7 +193,12 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
             MainThreadWatchdog.setEnabled(checked);
             refreshJournal();
         });
-        page.addView(debugEnabled, topMargin(14));
+        page.addView(SettingsEditorLayout.section(debugEnabled, SettingsSection.CONTENT, "Журнал"), matchWrap());
+
+        page.addView(label("Подробный журнал выключен по умолчанию. При включении он циклически "
+                + "сохраняет действия приложения, предупреждения, ошибки, зависания главного "
+                + "потока и полный стек аварии. Токены, пароли и MAC-адреса скрываются."),
+                topMargin(8));
 
         LinearLayout filters = row();
         levelFilter = spinner(new String[]{ALL, "DEBUG", "INFO", "WARN", "ERROR"});
@@ -186,37 +207,106 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         filters.addView(componentFilter, weightedWithMargin(8));
         Button refresh = button("Обновить");
         refresh.setOnClickListener(view -> refreshAll());
-        filters.addView(refresh, new LinearLayout.LayoutParams(dp(140), dp(52)));
+        filters.addView(refresh, weightedWithMargin(8));
         page.addView(filters, topMargin(12));
         levelFilter.setOnItemSelectedListener(new SimpleSelectionListener(this::refreshJournal));
         componentFilter.setOnItemSelectedListener(
                 new SimpleSelectionListener(this::refreshJournal));
 
         journal = logText();
-        page.addView(journal, topMargin(8));
+
 
         LinearLayout journalActions = row();
-        Button copy = button("Копировать");
+        Button copy = button("Копировать журнал");
         copy.setOnClickListener(view -> copyJournal());
         journalActions.addView(copy, weighted());
-        Button export = button("Отчёт ZIP");
-        export.setOnClickListener(view -> exportAsync(3));
-        journalActions.addView(export, weightedWithMargin(8));
-        Button clear = button("Очистить");
-        clear.setOnClickListener(view -> confirmClearJournal());
-        journalActions.addView(clear, weightedWithMargin(8));
-        page.addView(journalActions, topMargin(8));
-        LinearLayout incidentActions = row();
-        Button incident = button("Проблема сейчас");
-        incident.setOnClickListener(view -> markProblem());
-        incidentActions.addView(incident, weighted());
-        Button legacyText = button("Экспорт TXT");
+        Button legacyText = button("Отправить журнал TXT");
         legacyText.setOnClickListener(view -> exportAsync(0));
-        incidentActions.addView(legacyText, weightedWithMargin(8));
-        page.addView(incidentActions, topMargin(8));
+        journalActions.addView(legacyText, weightedWithMargin(8));
+        page.addView(journalActions, topMargin(8));
+        page.addView(journal, topMargin(8));
+        Button clear = button("Очистить журнал");
+        clear.setTextColor(getColor(R.color.settings_destructive));
+        clear.setOnClickListener(view -> confirmClearJournal());
+        page.addView(clear, topMargin(24));
+
+        recorderState = label("");
+        recorderState.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        page.addView(SettingsEditorLayout.section(recorderState, SettingsSection.BEHAVIOR,
+                "Запись действий"), matchWrap());
+
+        LinearLayout recorderActions = row();
+        recorderToggle = button("Начать запись действий");
+        recorderToggle.setOnClickListener(view -> toggleRecorder());
+        recorderActions.addView(recorderToggle, weighted());
+        Button mark = button("Добавить метку");
+        mark.setOnClickListener(view -> addMarker());
+        recorderActions.addView(mark, weightedWithMargin(8));
+        page.addView(recorderActions, topMargin(8));
+
+        markerComment = new EditText(this);
+        markerComment.setHint("Комментарий к следующей метке");
+        markerComment.setSingleLine(true);
+        page.addView(markerComment, topMargin(8));
+
+        page.addView(label("Сессия фиксирует порядок: обычные кнопки руля "
+                + "(keyCode/down/up/long/repeat), а на KX11 также прямые низкоуровневые "
+                + "ECARX-сигналы кнопок ACC/G-Pilot/ограничителя и ответные состояния ADAS; "
+                + "штатное появление окна ecarx.hvac.app и прямой openHvacMain; экраны и "
+                + "нажатия из спецвозможностей, запуск наших сервисов, Intent action без "
+                + "персональных extras и открытие/закрытие оверлеев. Файлы записываются "
+                + "в фоне; при аварийном завершении последние записи могут не сохраниться."),
+                topMargin(6));
+
+        overlayVisible = switchView("Управление записью поверх приложений",
+                preferences.actionRecorderOverlayVisible.get());
+        overlayVisible.setOnCheckedChangeListener((button, checked) -> {
+            if (checked) ActionRecorderOverlayService.show(this);
+            else ActionRecorderOverlayService.hide(this);
+            preferences.actionRecorderOverlayVisible.set(checked);
+        });
+        page.addView(overlayVisible, topMargin(12));
+
+        widthValue = label("");
+        page.addView(widthValue, topMargin(10));
+        SeekBar width = new SeekBar(this);
+        width.setMax(430);
+        width.setProgress(clamp(preferences.actionRecorderOverlayWidth.get(),
+                330, 760) - 330);
+        width.setOnSeekBarChangeListener(new SeekListener(progress -> {
+            preferences.actionRecorderOverlayWidth.set(330 + progress);
+            widthValue.setText("Ширина окна записи: " + (330 + progress) + " px");
+            refreshOverlayIfVisible();
+        }));
+        page.addView(width, matchWrap());
+
+        alphaValue = label("");
+        page.addView(alphaValue, topMargin(6));
+        SeekBar alpha = new SeekBar(this);
+        alpha.setMax(175);
+        alpha.setProgress(clamp(preferences.actionRecorderOverlayAlpha.get(),
+                80, 255) - 80);
+        alpha.setOnSeekBarChangeListener(new SeekListener(progress -> {
+            preferences.actionRecorderOverlayAlpha.set(80 + progress);
+            alphaValue.setText("Непрозрачность окна записи: " + (80 + progress));
+            refreshOverlayIfVisible();
+        }));
+        page.addView(alpha, matchWrap());
+
+        LinearLayout exportActions = row();
+        Button exportText = button("Сессия TXT");
+        exportText.setOnClickListener(view -> exportAsync(1));
+        exportActions.addView(exportText, weighted());
+        Button exportJson = button("Сессия JSON");
+        exportJson.setOnClickListener(view -> exportAsync(2));
+        exportActions.addView(exportJson, weightedWithMargin(8));
+        page.addView(exportActions, topMargin(10));
+
+        timeline = logText();
+        page.addView(timeline, topMargin(8));
 
         LinearLayout dumpActions = row();
-        systemDumpButton = button("Дамп системных файлов");
+        systemDumpButton = button("Собрать системные файлы");
         systemDumpButton.setOnClickListener(view -> {
             if (systemDumpSession != null) {
                 systemDumpSession.cancel("Сбор отменён пользователем");
@@ -224,7 +314,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
             } else confirmSystemDump();
         });
         dumpActions.addView(systemDumpButton, weighted());
-        systemDumpShare = button("Отправить дамп ZIP");
+        systemDumpShare = button("Отправить системный архив ZIP");
         systemDumpShare.setEnabled(false);
         systemDumpShare.setOnClickListener(view -> share(systemDumpFile, "application/zip"));
         dumpActions.addView(systemDumpShare, weightedWithMargin(8));
@@ -232,7 +322,8 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         systemDumpSave.setEnabled(false);
         systemDumpSave.setOnClickListener(view -> confirmDumpToDownloads());
         dumpActions.addView(systemDumpSave, weightedWithMargin(8));
-        page.addView(dumpActions, topMargin(8));
+        page.addView(SettingsEditorLayout.section(dumpActions, SettingsSection.ADVANCED,
+                "Дополнительная диагностика"), matchWrap());
         Button qnxAccess = button("Доступ к QNX");
         qnxAccess.setOnClickListener(v -> dezz.status.widget.qnx.QnxAccessDialog.show(this));
         page.addView(qnxAccess, topMargin(8));
@@ -251,7 +342,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                     .setPositiveButton("Доскачать",(dialog,which)->startSystemDump("full_vehicle")).show();
         });
         page.addView(vehicleArchive, topMargin(8));
-        Button wingsArchive = button("Диагностика крыльев");
+        Button wingsArchive = button("Диагностика «крыльев» приборной панели");
         wingsArchive.setOnClickListener(view -> {
             if (systemDumpSession != null) {
                 systemDumpState.setText("Сбор уже идёт. Для отмены нажмите «Отменить сбор».");
@@ -267,7 +358,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                     .setPositiveButton("Крылья видны", (dialog, which) -> startSystemDump("wings_visible")).show();
         });
         page.addView(wingsArchive, topMargin(8));
-        Button dimRecord = button("Запись обмена DIM: начать / остановить");
+        dimRecord = button("Запись обмена DIM: начать / остановить");
         dimRecord.setOnClickListener(view -> {
             if (dezz.status.widget.diagnostics.DimUartCapture.running()) {
                 dezz.status.widget.diagnostics.DimUartCapture.stop();
@@ -299,84 +390,10 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                 .setMessage("Сначала сохраните выгруженный ZIP. Все три исходные записи будут удалены.")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Удалить", (dialog, which) -> dimRecordingFiles(true)).show());
-        page.addView(dimDelete, topMargin(8));
+        dimDelete.setTextColor(getColor(R.color.settings_destructive));
+        page.addView(dimDelete, topMargin(18));
         systemDumpState = label("Отдельный сбор DIM/UART через ADB: системные файлы, не полный образ прошивки.");
         page.addView(systemDumpState, topMargin(8));
-
-        page.addView(heading("Регистратор воспроизводимых действий", 21), topMargin(28));
-        page.addView(label("Сессия фиксирует порядок: обычные кнопки руля "
-                + "(keyCode/down/up/long/repeat), а на KX11 также прямые низкоуровневые "
-                + "ECARX-сигналы кнопок ACC/G-Pilot/ограничителя и ответные состояния ADAS; "
-                + "штатное появление окна ecarx.hvac.app и прямой openHvacMain; экраны и "
-                + "нажатия из спецвозможностей, запуск наших сервисов, Intent action без "
-                + "персональных extras и открытие/закрытие оверлеев. Файлы записываются "
-                + "в фоне; при аварийном завершении последние записи могут не сохраниться."),
-                topMargin(6));
-
-        recorderState = label("");
-        recorderState.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        page.addView(recorderState, topMargin(10));
-
-        LinearLayout recorderActions = row();
-        recorderToggle = button("Начать запись");
-        recorderToggle.setOnClickListener(view -> toggleRecorder());
-        recorderActions.addView(recorderToggle, weighted());
-        Button mark = button("Добавить метку");
-        mark.setOnClickListener(view -> addMarker());
-        recorderActions.addView(mark, weightedWithMargin(8));
-        page.addView(recorderActions, topMargin(8));
-
-        markerComment = new EditText(this);
-        markerComment.setHint("Комментарий к следующей метке");
-        markerComment.setSingleLine(true);
-        page.addView(markerComment, topMargin(8));
-
-        overlayVisible = switchView("Плавающее управление поверх всех приложений",
-                preferences.actionRecorderOverlayVisible.get());
-        overlayVisible.setOnCheckedChangeListener((button, checked) -> {
-            if (checked) ActionRecorderOverlayService.show(this);
-            else ActionRecorderOverlayService.hide(this);
-            preferences.actionRecorderOverlayVisible.set(checked);
-        });
-        page.addView(overlayVisible, topMargin(12));
-
-        widthValue = label("");
-        page.addView(widthValue, topMargin(10));
-        SeekBar width = new SeekBar(this);
-        width.setMax(430);
-        width.setProgress(clamp(preferences.actionRecorderOverlayWidth.get(),
-                330, 760) - 330);
-        width.setOnSeekBarChangeListener(new SeekListener(progress -> {
-            preferences.actionRecorderOverlayWidth.set(330 + progress);
-            widthValue.setText("Ширина плавающего фрейма: " + (330 + progress) + " px");
-            refreshOverlayIfVisible();
-        }));
-        page.addView(width, matchWrap());
-
-        alphaValue = label("");
-        page.addView(alphaValue, topMargin(6));
-        SeekBar alpha = new SeekBar(this);
-        alpha.setMax(175);
-        alpha.setProgress(clamp(preferences.actionRecorderOverlayAlpha.get(),
-                80, 255) - 80);
-        alpha.setOnSeekBarChangeListener(new SeekListener(progress -> {
-            preferences.actionRecorderOverlayAlpha.set(80 + progress);
-            alphaValue.setText("Непрозрачность фрейма: " + (80 + progress));
-            refreshOverlayIfVisible();
-        }));
-        page.addView(alpha, matchWrap());
-
-        LinearLayout exportActions = row();
-        Button exportText = button("Сессия TXT");
-        exportText.setOnClickListener(view -> exportAsync(1));
-        exportActions.addView(exportText, weighted());
-        Button exportJson = button("Сессия JSON");
-        exportJson.setOnClickListener(view -> exportAsync(2));
-        exportActions.addView(exportJson, weightedWithMargin(8));
-        page.addView(exportActions, topMargin(10));
-
-        timeline = logText();
-        page.addView(timeline, topMargin(8));
 
         page.addView(heading("Расширенный системный захват", 20), topMargin(24));
         page.addView(label("READ_LOGS добавляет фильтрованный след ECARX/ADAS/климата/ввода, "
@@ -444,6 +461,31 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
         return scroll;
     }
 
+    @Override protected void onPostCreate(@Nullable Bundle state) {
+        super.onPostCreate(state);
+        if (state == null && !getIntent().hasExtra(dezz.status.widget.settings.SettingsAppearance.EXTRA_FOCUS))
+            SettingsEditorLayout.showField(reportStatus);
+    }
+
+    private Button connection(LinearLayout page, Class<?> editor) {
+        Button status = button("");
+        status.setOnClickListener(v -> startActivity(new Intent(this, editor)));
+        page.addView(status, topMargin(6));
+        return status;
+    }
+
+    private void refreshSummary() {
+        reportStatus.setText((preferences.debugModeEnabled.get() ? "Подробный журнал включён"
+                : "Подробный журнал выключен") + "  ·  "
+                + (ActionRecorder.isRecording() ? "Идёт запись действий" : "Запись действий остановлена"));
+        haStatus.setText("Home Assistant  ·  " + SmartHomeStatus.homeAssistant(preferences));
+        mqttStatus.setText("MQTT  ·  " + SmartHomeStatus.mqtt(preferences));
+        sprutStatus.setText("Sprut.hub  ·  " + SmartHomeStatus.sprut(preferences));
+        dimRecord.setText(dezz.status.widget.diagnostics.DimUartCapture.running()
+                ? "Остановить запись обмена с приборной панелью (DIM)"
+                : "Начать запись обмена с приборной панелью (DIM)");
+    }
+
     private void toggleRecorder() {
         if (ActionRecorder.isRecording()) {
             ActionRecorder.stop("diagnostics screen");
@@ -464,11 +506,12 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
     }
 
     private void refreshAll() {
+        refreshSummary();
         refreshJournal();
         int width = clamp(preferences.actionRecorderOverlayWidth.get(), 330, 760);
-        widthValue.setText("Ширина плавающего фрейма: " + width + " px");
+        widthValue.setText("Ширина окна записи: " + width + " px");
         int alpha = clamp(preferences.actionRecorderOverlayAlpha.get(), 80, 255);
-        alphaValue.setText("Непрозрачность фрейма: " + alpha);
+        alphaValue.setText("Непрозрачность окна записи: " + alpha);
         if (overlayVisible != null) {
             overlayVisible.setChecked(preferences.actionRecorderOverlayVisible.get());
         }
@@ -582,8 +625,8 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                 journal.setText(text);
                 timeline.setText(tail);
                 recorderState.setText(recording ? "● ИДЁТ ЗАПИСЬ · " + seconds + " сек" : "Запись остановлена");
-                recorderState.setTextColor(recording ? 0xFFFF453A : Color.LTGRAY);
-                recorderToggle.setText(recording ? "Остановить запись" : "Начать запись");
+                recorderState.setTextColor(recording ? getColor(R.color.settings_destructive) : SettingsStyle.muted(this));
+                recorderToggle.setText(recording ? "Остановить запись действий" : "Начать запись действий");
                 // Avoid an adapter/selection refresh loop on every completed background read.
                 if (!choices.equals(lastComponentChoices)) {
                     lastComponentChoices = choices;
@@ -785,7 +828,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
             runOnUiThread(() -> {
                 if (isDestroyed() || systemDumpSession != session) return;
                 systemDumpSession = null;
-                systemDumpButton.setText("Дамп системных файлов");
+                systemDumpButton.setText("Собрать системные файлы");
                 dezz.status.widget.diagnostics.SystemFileDump.Report report = result.get();
                 if (report == null) {
                     systemDumpState.setText("Дамп не создан: ADB недоступен, сбор отменён или произошла ошибка хранения. "
@@ -797,7 +840,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
                     systemDumpState.setText((report.complete && error == null ? "Сбор завершён. " : "Частичный дамп. ")
                             + ((fullVehicle||wings)?report.summary+" ":"Получено "+report.collected+"/"+report.requested+" файлов. ")
                             + (wings?"Время, снимки и пропуски — в manifest.tsv и session.txt. ":fullVehicle?"Охват и пропуски — в qnx/metadata/full-tree.tsv; контрольные суммы — в manifest.tsv. "
-                            :"Причины пропусков — в manifest.tsv, QNX — в qnx-diagnostics.txt. ")+"Нажмите «Отправить дамп ZIP».");
+                            :"Причины пропусков — в manifest.tsv, QNX — в qnx-diagnostics.txt. ")+"Нажмите «Отправить системный архив ZIP».");
                 }
             });
         });
@@ -923,8 +966,10 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
     @NonNull
     private TextView logText() {
         TextView value = label("");
+        SettingsStyle.keep(value);
+        value.setTextColor(0xFFE8E8ED);
         value.setTypeface(Typeface.MONOSPACE);
-        value.setTextSize(14);
+        value.setTextSize(SettingsStyle.textSp(this));
         value.setTextIsSelectable(true);
         value.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable background = new GradientDrawable();
@@ -968,7 +1013,7 @@ public final class DiagnosticsActivity extends dezz.status.widget.settings.Setti
     private TextView label(@NonNull String text) {
         TextView value = new TextView(this);
         value.setText(text);
-        value.setTextColor(0xFFE8E8ED);
+        value.setTextColor(SettingsStyle.ink(this));
         value.setTextSize(16);
         return value;
     }

@@ -21,8 +21,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,29 +101,36 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         super.onPause();
     }
 
+    @Override protected void onPostCreate(@Nullable Bundle state) {
+        super.onPostCreate(state);
+        if (state == null && !getIntent().hasExtra(dezz.status.widget.settings.SettingsAppearance.EXTRA_FOCUS)) {
+            boolean pick = getIntent().getBooleanExtra(AutomationSettingsActivity.EXTRA_PICK_DEVICE, false)
+                    || getIntent().hasExtra(PopupSettingsActivity.EXTRA_OVERLAY_ID) && SmartHomeStatus.homeAssistantReady();
+            SettingsEditorLayout.showField(pick ? search : enabled);
+        }
+    }
+
     private View buildScreen() {
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(48));
         scroll.addView(page, matchWrap());
 
-        page.addView(label("Приложение подключается напрямую к Home Assistant WebSocket API, "
-                + "получает полный актуальный снимок сущностей и затем слушает изменения. "
-                + "Для внешнего адреса используйте HTTPS, VPN или доверенный reverse proxy."),
-                topMargin(8));
-
-        enabled = check("Включить прямой коннектор Home Assistant", prefs.haApiEnabled.get());
+        enabled = check("Использовать Home Assistant", prefs.haApiEnabled.get());
         keepAwake = check("Поддерживать соединение при погасшем экране",
                 prefs.haKeepAwake.get());
-        page.addView(enabled, topMargin(12));
-        baseUrl = field(page, "Адрес HA, например http://homeassistant.local:8123",
-                prefs.haBaseUrl.get());
-        token = field(page, "Новый Long-Lived Access Token (пусто = сохранить текущий)", "");
+        page.addView(SettingsEditorLayout.section(enabled, SettingsSection.MAIN, "Подключение"), matchWrap());
+        status = label("");
+        page.addView(status, topMargin(4));
+        baseUrl = field(page, "Адрес Home Assistant", prefs.haBaseUrl.get());
+        baseUrl.setHint("http://homeassistant.local:8123");
+        page.addView(label("Для внешнего доступа используйте HTTPS, VPN или доверенный обратный прокси."));
+        token = field(page, "Токен доступа Home Assistant", "");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        token.setHint("Оставьте пустым, чтобы сохранить текущий токен");
         page.addView(keepAwake);
 
-        status = label("");
-        page.addView(status, topMargin(8));
         LinearLayout connectionActions = row();
         Button save = new Button(this);
         save.setText("Сохранить и подключиться");
@@ -131,17 +139,15 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         if (session != null && session.isNested()) save.setVisibility(View.GONE);
         save.setOnClickListener(view -> saveConnection());
         connectionActions.addView(save, weighted());
-        Button refresh = new Button(this);
-        refresh.setText("Обновить сущности");
-        refresh.setOnClickListener(view -> refreshCatalog());
-        connectionActions.addView(refresh, weighted());
         page.addView(connectionActions, topMargin(8));
 
-        page.addView(heading("Сущности и значения", 22), topMargin(24));
-        page.addView(label("Для каждого элемента выберите точный источник: основное состояние "
-                + "state либо конкретный атрибут. Цвета и подписи задаются локальными правилами "
-                + "виджета и не зависят от соединения."));
-        search = field(page, "Поиск по entity_id, названию, состоянию или атрибуту", "");
+        LinearLayout devices = column();
+        page.addView(SettingsEditorLayout.section(devices, SettingsSection.CONTENT, "Устройства"), matchWrap());
+        search = field(devices, "Поиск по названию, ID, состоянию или атрибуту", "");
+        Button refresh = smallButton("Обновить устройства");
+        refresh.setOnClickListener(v -> refreshCatalog());
+        devices.addView(refresh, topMargin(8));
+        devices.addView(label("Выберите состояние устройства или отдельный атрибут."), topMargin(8));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence value, int start, int count,
                                                     int after) {}
@@ -169,7 +175,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         String endpoint=text(baseUrl),replacementToken=text(token),preservedToken=prefs.haAccessToken.get();
         if(enabled.isChecked()){
             HaWebSocketConnector.Config.deriveWebSocketUrl(endpoint);
-            if(replacementToken.isEmpty()&&preservedToken.isEmpty())throw new IllegalArgumentException("Укажите Long-Lived Access Token");
+            if(replacementToken.isEmpty()&&preservedToken.isEmpty())throw new IllegalArgumentException("Укажите долгосрочный токен доступа Home Assistant");
         }
         if(!replacementToken.isEmpty()&&!replacementToken.equals(preservedToken))prefs.haAccessToken.set(replacementToken);
         prefs.haApiEnabled.set(enabled.isChecked());prefs.haBaseUrl.set(endpoint);prefs.haKeepAwake.set(keepAwake.isChecked());
@@ -178,7 +184,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
     private void refreshStatus() {
         if (status == null) return;
         String detail = HaApiController.connectionDetail();
-        status.setText("Состояние: " + detail);
+        status.setText(SmartHomeStatus.homeAssistant(prefs));
         boolean newSnapshot = !detail.equals(shownConnectionDetail)
                 && detail.contains(" entities synchronized");
         shownConnectionDetail = detail;
@@ -194,19 +200,19 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
     private void refreshCatalog() {
         HaApiController current = HaApiController.active();
         if (current == null) {
-            Toast.makeText(this, "Коннектор ещё не запущен. Сохраните настройки и дождитесь "
-                    + "подключения.", Toast.LENGTH_LONG).show();
+            SettingsEditorLayout.showField(enabled);
+            Toast.makeText(this, "Сохраните настройки подключения и дождитесь соединения.", Toast.LENGTH_LONG).show();
             return;
         }
         current.refreshCatalog().whenComplete((catalog, failure) -> main.post(() -> {
             if (failure != null) {
-                Toast.makeText(this, "Не удалось обновить: " + safeMessage(rootCause(failure)),
+                Toast.makeText(this, "Не удалось обновить устройства. Проверьте соединение.",
                         Toast.LENGTH_LONG).show();
             } else {
                 shownCatalog = catalog;
                 shownConnectionDetail = HaApiController.connectionDetail();
                 renderCatalog();
-                Toast.makeText(this, "Список сущностей обновлён", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Список устройств обновлён", Toast.LENGTH_SHORT).show();
             }
         }));
     }
@@ -224,7 +230,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         String query = search == null ? "" : text(search).toLowerCase(Locale.ROOT);
         if (shownCatalog.isEmpty()) {
             catalogContainer.addView(label("Каталог пока пуст. Сохраните подключение, дождитесь "
-                    + "ONLINE и нажмите «Обновить сущности»."), topMargin(12));
+                    + "подключения и нажмите «Обновить устройства»."), topMargin(12));
             return;
         }
 
@@ -271,10 +277,10 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
             valueCard.addView(value, matchWrap());
 
             LinearLayout actions = row();
-            Button addMain = smallButton("В основную строку");
+            Button addMain = smallButton("В строку состояния");
             addMain.setOnClickListener(view -> addMain(entity, choice));
             actions.addView(addMain, weighted());
-            Button addPopup = smallButton("Во всплывающий");
+            Button addPopup = smallButton("Во всплывающее окно");
             addPopup.setOnClickListener(view -> addPopup(entity, choice));
             actions.addView(addPopup, weighted());
             valueCard.addView(actions, topMargin(4));
@@ -504,14 +510,20 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         return layout;
     }
 
-    private TextInputEditText field(LinearLayout parent, String hint, String value) {
-        TextInputLayout box = new TextInputLayout(this);
-        box.setHint(hint);
-        TextInputEditText input = new TextInputEditText(this);
+    private EditText field(LinearLayout parent, String title, String value) {
+        TextView caption = label(title);
+        caption.setTextSize(SettingsStyle.textSp(this));
+        caption.setAlpha(1f);
+        caption.setTextColor(SettingsStyle.ink(this));
+        parent.addView(caption, topMargin(10));
+        EditText input = new EditText(this);
+        input.setId(View.generateViewId());
+        input.setSaveEnabled(false);
+        caption.setLabelFor(input.getId());
+        input.setContentDescription(title);
         input.setText(value);
         input.setSingleLine(true);
-        box.addView(input, matchWrap());
-        parent.addView(box, topMargin(8));
+        parent.addView(input, matchWrap());
         return input;
     }
 
@@ -544,7 +556,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(13);
-        view.setAlpha(.75f);
+        view.setTextColor(SettingsStyle.muted(this));
         return view;
     }
 
@@ -577,11 +589,7 @@ public final class HomeAssistantSettingsActivity extends dezz.status.widget.sett
 
     private LinearLayout.LayoutParams cardParams() { return topMargin(12); }
 
-    private int surfaceColor() {
-        android.util.TypedValue value = new android.util.TypedValue();
-        return getTheme().resolveAttribute(com.google.android.material.R.attr.colorSurface,
-                value, true) ? value.data : Color.TRANSPARENT;
-    }
+    private int surfaceColor() { return SettingsStyle.surface(this); }
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);

@@ -17,12 +17,14 @@
 
 package dezz.status.widget;
 
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import dezz.status.widget.settings.SettingsStyle;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -53,6 +55,9 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
     private static final String TAG = "PresetsActivity";
     private static final String EXPORT_MIME_TYPE = "application/json";
 
+    public static final String EXTRA_BUILTIN_STYLES = "dezz.status.widget.BUILTIN_STYLES";
+    private boolean styles;
+    private TextView summary;
     private Preferences prefs;
     private PresetsAdapter adapter;
 
@@ -82,8 +87,17 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_presets);
-        View root = findViewById(R.id.presetsRoot);
-        dezz.status.widget.settings.SettingsBackNavigation.install(this, root);
+        LinearLayout root = findViewById(R.id.presetsRoot);
+        root.setBackgroundColor(SettingsStyle.background(this));
+        styles = getIntent().getBooleanExtra(EXTRA_BUILTIN_STYLES, false);
+        String title = styles ? "Встроенные стили" : "Мои профили Natro";
+        setTitle(title);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, root, title, this::finish);
+        summary = new TextView(this);
+        int gap = SettingsStyle.dp(this, 16);
+        summary.setPadding(gap, gap / 2, gap, gap / 2);
+        summary.setTextColor(SettingsStyle.muted(this));
+        root.addView(summary, 0, new LinearLayout.LayoutParams(-1, -2));
 
         prefs = new Preferences(this);
 
@@ -93,6 +107,9 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
         list.setAdapter(adapter);
 
         MaterialButton saveButton = findViewById(R.id.presetsSaveCurrentButton);
+        View actions = (View) saveButton.getParent();
+        actions.setBackgroundColor(SettingsStyle.background(this));
+        actions.setVisibility(styles ? View.GONE : View.VISIBLE);
         saveButton.setOnClickListener(v -> showSaveCurrentDialog());
 
         MaterialButton importButton = findViewById(R.id.presetsImportButton);
@@ -111,11 +128,13 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
 
     private void refreshList() {
         List<PresetsAdapter.Entry> entries = new ArrayList<>();
-        for (Presets.Preset p : Presets.ALL) {
-            entries.add(PresetsAdapter.Entry.bundled(this, p));
-        }
-        for (UserPresets.UserPreset u : UserPresets.list(this)) {
-            entries.add(PresetsAdapter.Entry.user(this, u));
+        if (styles) {
+            for (Presets.Preset p : Presets.ALL) entries.add(PresetsAdapter.Entry.bundled(this, p));
+            summary.setText("Выберите стиль строки состояния. Перед применением можно проверить изменения.");
+        } else {
+            for (UserPresets.UserPreset u : UserPresets.list(this)) entries.add(PresetsAdapter.Entry.user(this, u));
+            summary.setText((entries.isEmpty() ? "Профилей пока нет. Сохраните текущие настройки или выберите файл. " : "")
+                    + "Профиль содержит экспортируемые настройки Natro. Полная резервная копия создаётся отдельно.");
         }
         adapter.submit(entries);
     }
@@ -148,8 +167,13 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
 
     private void confirmApply(PresetsAdapter.Entry entry) {
         new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
-                .setTitle(R.string.preset_apply_title)
-                .setMessage(getString(R.string.preset_apply_message, entry.name))
+                .setTitle((entry.isUser() ? "Применить профиль «" : "Применить стиль «") + entry.name + "»?")
+                .setMessage(entry.isUser()
+                        ? "Будут заменены экспортируемые настройки Natro, включая рабочий стол, панели, климат и сценарии. "
+                        + "Отсутствующие в профиле параметры вернутся к исходным значениям. "
+                        + "Секреты и настройки, привязанные к устройству, сохранятся. Отменить замену нельзя."
+                        : getString(entry.bundled.descRes) + ". Стиль меняет только указанные в нём параметры строки состояния, "
+                        + "включая её включение, режим, положение и оформление. Другие настройки Natro сохранятся.")
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.preset_apply_confirm, (d, w) -> applyEntry(entry))
                 .show();
@@ -192,18 +216,15 @@ public class PresetsActivity extends dezz.status.widget.settings.SettingsActivit
         } else {
             WidgetServiceStarter.startIfNeeded(this);
         }
-        // A complete user preset may also switch the driver rail profile or disable it.
-        dezz.status.widget.driver.DriverPanelService.apply(this);
-        dezz.status.widget.driver.PassengerPanelService.apply(this);
-        // Applying a complete user preset may switch reserved/compact/off climate modes. Do not
-        // rely on a particular next Activity to reconcile WindowManager state.
-        dezz.status.widget.climate.ClimatePanelService.apply(this);
-        Toast.makeText(this, getString(R.string.preset_applied_toast, entry.name),
-                Toast.LENGTH_SHORT).show();
-        Intent restart = SettingsHubActivity.intent(this,
-                dezz.status.widget.settings.SettingsDestinationCatalog.Group.STATUS);
-        restart.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(restart);
+        if (entry.isUser()) {
+            // A full profile can change either panel and the reserved climate area.
+            dezz.status.widget.driver.DriverPanelService.apply(this);
+            dezz.status.widget.driver.PassengerPanelService.apply(this);
+            dezz.status.widget.climate.ClimatePanelService.apply(this);
+        }
+        Toast.makeText(this, (entry.isUser() ? "Применён профиль «" : "Применён стиль «")
+                + entry.name + "»", Toast.LENGTH_SHORT).show();
+        setResult(RESULT_OK);
         finish();
     }
 

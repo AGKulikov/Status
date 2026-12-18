@@ -23,7 +23,14 @@ import androidx.core.content.ContextCompat;
 
 import java.util.List;
 
+import dezz.status.widget.IntentScenarioSettingsActivity;
+import dezz.status.widget.LauncherActivity;
+import dezz.status.widget.LauncherSettingsActivity;
+import dezz.status.widget.PassengerLauncherSettingsActivity;
 import dezz.status.widget.Preferences;
+import dezz.status.widget.ScenarioSettingsActivity;
+import dezz.status.widget.SettingsHubActivity;
+import dezz.status.widget.launcher.PassengerHomeLauncher;
 import dezz.status.widget.WidgetAccessibilityService;
 import dezz.status.widget.automation.ScenarioTriggerReceiver;
 import dezz.status.widget.car.CarControlCommand;
@@ -252,19 +259,29 @@ public final class DriverPanelActionExecutor {
                 openSettings(SettingsDestinationCatalog.Group.SMART_HOME);
                 return;
             case SCENARIOS:
+                openEditor(ScenarioSettingsActivity.class);
+                return;
             case INTENT_SCENARIOS:
-                openSettings(SettingsDestinationCatalog.Group.AUTOMATION);
+                openEditor(IntentScenarioSettingsActivity.class);
                 return;
             case POPUP_SETTINGS:
                 openSettings(SettingsDestinationCatalog.Group.PANELS);
                 return;
             case EDIT_HOME:
+                Intent edit = new Intent(context, LauncherActivity.class)
+                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true);
+                if (displayId == PassengerHomeLauncher.DISPLAY_ID) PassengerHomeLauncher.open(context, edit);
+                else startActivity(edit.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
             case HOME_SETTINGS:
-                openSettings(SettingsDestinationCatalog.Group.HOME);
+                openEditor(displayId == PassengerHomeLauncher.DISPLAY_ID
+                        ? PassengerLauncherSettingsActivity.class : LauncherSettingsActivity.class);
                 return;
             case WIDGET_SETTINGS:
             default:
-                openSettings(SettingsDestinationCatalog.Group.STATUS);
+                startActivity(new Intent(context, SettingsHubActivity.class)
+                        .putExtra(SettingsHubActivity.EXTRA_SHOW_BACK, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }
 
@@ -290,13 +307,12 @@ public final class DriverPanelActionExecutor {
                 });
     }
 
+    private void openEditor(Class<? extends android.app.Activity> editor) {
+        startActivity(new Intent(context, editor).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     private void openSettings(SettingsDestinationCatalog.Group group) {
-        startActivity(new Intent()
-                .setClassName(context.getPackageName(),
-                        "dezz.status.widget.SettingsHubActivity")
-                .putExtra("dezz.status.widget.extra.SETTINGS_GROUP", group.id)
-                .putExtra("dezz.status.widget.extra.SETTINGS_SHOW_BACK", true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        startActivity(SettingsHubActivity.intent(context, group).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private void launchComponent(String flattened) {

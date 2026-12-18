@@ -37,6 +37,7 @@ public class NavigatorWindowEditorInteractionTest {
         try(ActivityController<NavigatorWindowSettingsActivity> c=Robolectric.buildActivity(NavigatorWindowSettingsActivity.class)){
             NavigatorWindowSettingsActivity a=c.setup().get();
             assertFalse(SettingsEditSession.find(a).dirty());
+            assertNull(ReflectionHelpers.getField(a, "mapEnabled"));
             CompoundButton enabled=ReflectionHelpers.getField(a,"enabled");enabled.setChecked(false);
             SettingsScreensInteractionTest.find(a.getWindow().getDecorView(),"Отмена").performClick();
             c.pause().stop();
@@ -88,8 +89,11 @@ public class NavigatorWindowEditorInteractionTest {
             before.mainMap.enabled = false;
             before.hudMap.enabled = false;
             disk().edit().putString(KEY, before.toJson().toString()).commit();
-            try (ActivityController<NavigatorWindowSettingsActivity> c = Robolectric.buildActivity(NavigatorWindowSettingsActivity.class)) {
+            android.content.Intent intent = new android.content.Intent(RuntimeEnvironment.getApplication(), NavigatorWindowSettingsActivity.class)
+                    .putExtra(NavigatorWindowSettingsActivity.EXTRA_MAP, true);
+            try (ActivityController<NavigatorWindowSettingsActivity> c = Robolectric.buildActivity(NavigatorWindowSettingsActivity.class, intent)) {
                 NavigatorWindowSettingsActivity page = c.setup().get();
+                assertNull(ReflectionHelpers.getField(page, "enabled"));
                 CompoundButton map = ReflectionHelpers.getField(page, "mapEnabled");
                 map.setChecked(true);
                 SettingsScreensInteractionTest.find(page.getWindow().getDecorView(), "Сохранить").performClick();

@@ -249,13 +249,13 @@ public final class LauncherShortcutStore {
         MEDIA_LIKE("media_like", "Лайк / убрать лайк", "favorite"),
         NAVIGATOR_ALICE("navigator_alice", "Алиса в Навигаторе", "media"),
         HWGPS_FIND_ME("hwgps_find_me", "HWGPS · найти меня", "wrong_location"),
-        EDIT_HOME("edit_home", "Изменить HOME", "edit"),
-        HOME_SETTINGS("home_settings", "Настройки HOME", "settings"),
-        WIDGET_SETTINGS("widget_settings", "Настройки Natro", "settings"),
+        EDIT_HOME("edit_home", "Изменить раскладку", "edit"),
+        HOME_SETTINGS("home_settings", "Настройки рабочего стола", "settings"),
+        WIDGET_SETTINGS("widget_settings", "Открыть настройки", "settings"),
         POPUP_SETTINGS("popup_settings", "Плавающие оверлеи", "devices"),
         AUTOMATION_SETTINGS("automation_settings", "Устройства умного дома", "devices"),
-        SCENARIOS("scenarios", "Визуальные сценарии", "scenario"),
-        INTENT_SCENARIOS("intent_scenarios", "Intent-сценарии", "scenario"),
+        SCENARIOS("scenarios", "Сценарии", "scenario"),
+        INTENT_SCENARIOS("intent_scenarios", "Внешние команды", "scenario"),
         NOTIFICATION_ACCESS("notification_access", "Доступ к уведомлениям", "notification");
 
         @NonNull public final String key;

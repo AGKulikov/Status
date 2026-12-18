@@ -45,8 +45,8 @@ public final class SettingsBackNavigationContractTest {
         screens.removeAll(NOT_SETTINGS);
         assertTrue(screens.containsAll(Arrays.asList("SettingsHubActivity", "MainActivity",
                 "shade.SystemShadeSettingsActivity", "shade.SystemShadeEditorActivity",
-                "drivemode.ui.AboutActivity", "drivemode.ui.MainActivity",
-                "servicemode.AboutActivity", "servicemode.MainActivity")));
+                "AboutActivity", "drivemode.ui.MainActivity",
+                "servicemode.MainActivity")));
         return screens;
     }
 
@@ -80,8 +80,7 @@ public final class SettingsBackNavigationContractTest {
             assertFalse(screen, legacy.matcher(page).find());
         }
         for (String layout : Arrays.asList("activity_about", "activity_app_selection", "activity_presets",
-                "section_general", "drive_selector_activity_main", "drive_selector_activity_about",
-                "service_mode_activity_about", "service_mode_activity_main")) {
+                "section_general", "drive_selector_activity_main", "service_mode_activity_main")) {
             String xml = source("res/layout/" + layout + ".xml");
             assertFalse(layout, xml.contains("@+id/backButton") || xml.contains("@+id/detailBackButton")
                     || xml.contains("app:navigationIcon=") || xml.contains("android:contentDescription=\"Назад\""));

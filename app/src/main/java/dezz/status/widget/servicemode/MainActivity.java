@@ -91,11 +91,7 @@ public class MainActivity extends AppCompatActivity {
         // Do not replace the user's global Natro theme when opening this one section.
         binding = ServiceModeActivityMainBinding.inflate(this.getLayoutInflater());
         setContentView(binding.getRoot());
-        binding.getRoot().removeView(binding.serviceActions);
-        String version = VersionGetter.getAppVersionName(this);
-        String title = getString(R.string.service_mode_app_name) + (version == null ? "" : " · " + version);
-        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
-                title, this::finish, binding.serviceActions);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot());
         dezz.status.widget.settings.SettingsAppearance.attach(this);
 
         ensureMainActivityEnabled();
@@ -165,8 +161,6 @@ public class MainActivity extends AppCompatActivity {
         binding.hideAppsButton.setOnClickListener(v -> disableApps());
         binding.restoreAppsButton.setOnClickListener(v -> restoreSelectedApps());
         binding.settingsButton.setOnClickListener(v -> pinDialogs.showSetOrChange());
-        binding.aboutButton.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
-        binding.pinHintRow.setOnClickListener(v -> pinDialogs.showSetOrChange());
         binding.connectionStatusText.setOnClickListener(v -> showConnectionDetailsIfAny());
 
         binding.tabHide.setOnClickListener(v -> {
@@ -427,12 +421,8 @@ public class MainActivity extends AppCompatActivity {
     // ── PIN state ──────────────────────────────────────────────────────
 
     private void updatePinState() {
-        if (pinStorage.hasPin()) {
-            binding.pinHintRow.setVisibility(View.GONE);
-        } else {
-            binding.pinHintRow.setVisibility(View.VISIBLE);
-            binding.pinHintText.setText(getString(R.string.service_mode_default_pin_hint, PinStorage.DEFAULT_PIN));
-        }
+        binding.settingsButton.setText(pinStorage.hasPin()
+                ? R.string.service_mode_change_pin : R.string.service_mode_set_pin);
     }
 
     // ── Launcher icon visibility ──────────────────────────────────────
@@ -467,7 +457,6 @@ public class MainActivity extends AppCompatActivity {
         binding.restoreAppsButton.setAlpha(dimAlpha);
         binding.settingsButton.setEnabled(enabled);
         binding.settingsButton.setAlpha(dimAlpha);
-        binding.pinHintRow.setEnabled(enabled);
 
         // Tabs
         binding.tabHide.setEnabled(enabled);
@@ -534,15 +523,14 @@ public class MainActivity extends AppCompatActivity {
             if (appNames.length() > 0) appNames.append("\n");
             appNames.append("• ").append(app.getAppName());
         }
-        if (packagesToDisable.containsKey(getPackageName())) appNames.append(
-                "\n\nУ Natro будут скрыты значок и вход HOME. Восстановление — через PIN в звонилке "
-                + "или системные настройки приложений → Natro → дополнительные настройки. "
-                + "Службы восстановления остаются включены.");
+        boolean selfSelected = packagesToDisable.containsKey(getPackageName());
+        appNames.insert(0, getString(selfSelected
+                ? R.string.service_mode_natro_selected : R.string.service_mode_natro_visible) + "\n\n");
 
         new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
                 .setTitle(R.string.service_mode_hide_confirm_title)
                 .setMessage(getString(R.string.service_mode_hide_confirm_message, appNames.toString()))
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> performDisableApps(packagesToDisable))
+                .setPositiveButton(R.string.service_mode_tab_hide, (dialog, which) -> performDisableApps(packagesToDisable))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }

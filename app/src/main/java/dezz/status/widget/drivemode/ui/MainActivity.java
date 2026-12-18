@@ -17,20 +17,14 @@
 
 package dezz.status.widget.drivemode.ui;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -47,11 +41,12 @@ import java.util.Locale;
 
 import dezz.status.widget.drivemode.MonjaroSelectorApp;
 import dezz.status.widget.R;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
 import dezz.status.widget.drivemode.car.DriveModeCatalog;
 import dezz.status.widget.drivemode.car.DriveModeDescriptor;
 import dezz.status.widget.drivemode.car.DriveModeRepository;
 import dezz.status.widget.databinding.DriveSelectorActivityMainBinding;
-import dezz.status.widget.drivemode.knob.KnobIntents;
 import dezz.status.widget.drivemode.service.DriveModeOverlayService;
 import dezz.status.widget.drivemode.settings.DriveModeSettings;
 import dezz.status.widget.drivemode.settings.ModeOrderEntry;
@@ -82,11 +77,11 @@ public class MainActivity extends AppCompatActivity {
         }
         binding = DriveSelectorActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        android.widget.Button about = new android.widget.Button(this);
-        about.setText(R.string.drive_selector_about_title);
-        about.setOnClickListener(view -> startActivity(new Intent(this, AboutActivity.class)));
-        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot(),
-                "Режимы вождения", this::finish, about);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, binding.getRoot());
+        SettingsEditorLayout.section(binding.modeOrder, SettingsSection.MAIN, "Порядок режимов");
+        SettingsEditorLayout.section(binding.switchObserve, SettingsSection.CONTENT, "Показ окна");
+        SettingsEditorLayout.section(binding.durationCard, SettingsSection.ADVANCED, "Длительность");
+        SettingsEditorLayout.install(binding.getRoot(), getClass().getName());
         dezz.status.widget.settings.SettingsAppearance.attach(this);
 
         settings = MonjaroSelectorApp.get(this).getSettings();
@@ -195,7 +190,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupControls() {
-        binding.btnShowIntegration.setText("Назначить действия кнопкам Natro");
         binding.btnShowIntegration.setOnClickListener(v -> startActivity(
                 new Intent(this, dezz.status.widget.MediaButtonsSettingsActivity.class)));
         binding.switchObserve.setChecked(settings.isEnabled());
@@ -362,85 +356,6 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         settings.saveOrder(result);
-    }
-
-    private void showIntegrationDialog() {
-        LayoutInflater inf = LayoutInflater.from(this);
-        View root = inf.inflate(R.layout.drive_selector_dialog_mconfig_integration, null);
-        LinearLayout container = root.findViewById(R.id.dialog_container);
-
-        addParagraph(container, getString(R.string.drive_selector_mconfig_intro));
-
-        addSectionHeader(container, R.string.drive_selector_mconfig_section_switch);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_prev, KnobIntents.ACTION_PREV_1);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_next, KnobIntents.ACTION_NEXT_1);
-
-        addSectionHeader(container, R.string.drive_selector_mconfig_section_series);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_prev_2, KnobIntents.ACTION_PREV_2);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_prev_3, KnobIntents.ACTION_PREV_3);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_next_2, KnobIntents.ACTION_NEXT_2);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_next_3, KnobIntents.ACTION_NEXT_3);
-
-        addSectionHeader(container, R.string.drive_selector_mconfig_section_show);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_show_overlay, KnobIntents.ACTION_SHOW);
-
-        addSectionHeader(container, R.string.drive_selector_mconfig_section_package);
-        addCopyableRow(container, R.string.drive_selector_mconfig_label_package, getPackageName());
-
-        addFooter(container, getString(R.string.drive_selector_mconfig_footer));
-
-        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
-                .setTitle(R.string.drive_selector_mconfig_integration_dialog_title)
-                .setView(root)
-                .setPositiveButton(R.string.drive_selector_mconfig_integration_dialog_close, null)
-                .show();
-    }
-
-    private void addSectionHeader(LinearLayout container, int textRes) {
-        TextView tv = new TextView(this);
-        tv.setText(textRes);
-        tv.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        float d = getResources().getDisplayMetrics().density;
-        tv.setPadding((int) (12 * d), (int) (16 * d), (int) (12 * d), (int) (4 * d));
-        container.addView(tv);
-    }
-
-    private void addCopyableRow(LinearLayout container, int labelRes, String value) {
-        View row = LayoutInflater.from(this).inflate(R.layout.drive_selector_item_copyable, container, false);
-        ((TextView) row.findViewById(R.id.copyable_label)).setText(labelRes);
-        ((TextView) row.findViewById(R.id.copyable_value)).setText(value);
-        row.setOnClickListener(v -> copyToClipboard(getString(labelRes), value));
-        container.addView(row);
-    }
-
-    private void addParagraph(LinearLayout container, String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        float d = getResources().getDisplayMetrics().density;
-        tv.setPadding((int) (12 * d), (int) (4 * d), (int) (12 * d), (int) (8 * d));
-        container.addView(tv);
-    }
-
-    private void addFooter(LinearLayout container, String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        tv.setAlpha(0.75f);
-        float d = getResources().getDisplayMetrics().density;
-        tv.setPadding((int) (12 * d), (int) (16 * d), (int) (12 * d), (int) (4 * d));
-        container.addView(tv);
-    }
-
-    private void copyToClipboard(@NonNull String label, @NonNull String value) {
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm == null) return;
-        cm.setPrimaryClip(ClipData.newPlainText(label, value));
-        // On Android 13+ the system shows its own "Copied to clipboard" chip,
-        // so we only emit a Toast on older versions.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(this, R.string.drive_selector_copied_toast, Toast.LENGTH_SHORT).show();
-        }
     }
 
     private boolean hasOverlayPermission() {

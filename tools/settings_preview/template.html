@@ -144,6 +144,7 @@ const $=q=>document.querySelector(q), esc=t=>String(t??'').replaceAll('&','&amp;
 const paths={
 home:'M3 10 12 3l9 7v10H15v-7H9v7H3z',
 hud:'M2 17 4 5Q12 2 20 5L22 17Q12 15 2 17ZM6 20h12M12 13V7m-3 3 3-3 3 3',
+passenger:'M3 4h18v13H3zM8 21h8M12 17v4',
 driver:'M2 18a10 10 0 1 1 20 0H2zM12 15l4-5M6 14h1m5-7v1m5 6h1',
 panels:'M3 4h18v16H3zM8 4v16m8-16v16',
 navigation_media:'M3 5h18M3 12h10M3 19h6m7 0v-9l6 4.5z',
@@ -171,13 +172,14 @@ function search(s){
  const terms=normalize(s).split(/\s+/).filter(Boolean), has=(t,w)=>t.includes(w), matches=t=>terms.every(w=>has(t,w));
  const arr=[];
  for(const p of menu.pages){
-  const owner=normalize(group(p.g)[1]+' '+p.name),base=normalize(owner+' '+p.desc+' '+p.tags);
-  if(matches(base))arr.push({p,score:matches(normalize(p.name))?0:matches(owner)?1:4});
+  const owner=normalize(p.name),base=normalize(owner+' '+p.desc+' '+p.tags+' '+p.section);
+  if(matches(base)||normalize(group(p.g)[1])===normalize(s))arr.push({p,score:matches(normalize(p.name))?0:matches(owner)?1:4});
   for(const [tab,items] of Object.entries(p.sections)){
    const part=normalize(tab);
-   if(matches(part)&&!matches(owner))arr.push({p,tab,score:2});
+   if(matches(part)&&!matches(owner)&&!items.some(t=>normalize(t)===part))arr.push({p,tab,score:2});
    items.forEach((label,i)=>{
     const t=normalize(label);
+    if(p.links[label]||t===owner)return;
     if(!terms.some(w=>has(t,w))||!matches(t+' '+part+' '+base))return;
     arr.push({p,tab,i,label,score:t===normalize(s)?0:matches(t)?2:3});
    })
@@ -187,9 +189,12 @@ function search(s){
 }
 function row(p,i=null,r=null){
  const title=r?.label||r?.tab||p.name;
- const sub=r?[group(p.g)[1],(r.tab?p.name:null),r.label?r.tab:null].filter(Boolean).join(' › '):p.desc;
+ const sub=r?[group(p.g)[1],p.linked?menu.pages.find(o=>Object.values(o.links).includes(p.id))?.name:p.section,(r.tab?p.name:null),r.label?r.tab:null].filter(Boolean).join(' › '):p.desc;
  const status=({settings_appearance:light?'Светлая':'Тёмная',panel_hud:values.panel_hud?.['Включить HUD']===false?'Выкл.':'Вкл.',home_behavior:'По умолчанию'})[p.id];
  return '<button class="row '+(p.id==='app_reset'?'danger':'')+'" '+(r?'data-result="'+i+'"':'data-page="'+p.id+'"')+'><span class="label"><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+(!r&&status?'<span class="muted status">'+status+'</span>':'')+icon('next')+'</button>'
+}
+function appearanceRows(){
+ return '<button class="row" data-act="theme"><span class="label">Тема меню</span><span class="val">'+(light?'Светлая':'Тёмная')+'</span>'+icon('next')+'</button><button class="row" data-act="size"><span class="label">Размер текста меню</span><span class="val">'+sizes[scale]+'</span>'+icon('next')+'</button>'
 }
 function remember(){
  if(editor){editor.y=scroller()?.scrollTop||0;return}
@@ -210,8 +215,12 @@ function render(){
   results=search(text);
   content='<main><div class="bar"><h2>Результаты поиска</h2><span class="muted">'+results.length+'</span></div><div class="card">'+(results.length?results.map((r,i)=>row(r.p,i,r)).join(''):'<div class="empty"><strong>Совпадений нет</strong><span class="muted">Попробуйте другой запрос</span><div class="chips">'+['HUD','iPhone','между строками'].map(s=>'<button class="tab" data-try="'+s+'">'+s+'</button>').join('')+'</div></div>')+'</div></main>'
  }else if(!mobile||depth){
-  const pages=menu.pages.filter(p=>p.g===g&&!p.widget);
-  content+='<main><div class="bar"><h2>'+esc(group(g)[1])+'</h2></div><div class="card">'+pages.map(p=>row(p)).join('')+'</div></main>'
+  const pages=menu.pages.filter(p=>p.g===g&&!p.linked),blocks=[];
+  for(const p of pages){
+   if(!blocks.length||blocks.at(-1).name!==p.section)blocks.push({name:p.section,pages:[]});
+   blocks.at(-1).pages.push(p)
+  }
+  content+='<main><div class="bar"><h2>'+esc(group(g)[1])+'</h2></div>'+blocks.map(b=>(b.name&&b.name!==group(g)[1]?'<div class="path">'+esc(b.name)+'</div>':'')+'<div class="card">'+b.pages.map(p=>p.id==='settings_appearance'?appearanceRows():row(p)).join('')+'</div>').join('')+'</main>'
  }
  stage.innerHTML=content;
  if($('nav'))$('nav').scrollTop=homeY;
@@ -220,18 +229,25 @@ function render(){
 function openPage(p,tab,i){
  remember();q.blur();
  if(editor)stack.push(editor);
- editor={p,tab:tab||Object.keys(p.sections)[0],hit:i,draft:{...values[p.id]},dirty:false,y:0,light,scale};
+ const children={...editor?.children};
+ editor={p,tab:tab||Object.keys(p.sections)[0],hit:i,draft:{...(children[p.id]||values[p.id])},children,dirty:false,y:0,light,scale};
  render()
 }
 function leave(save){
- if(save)values[editor.p.id]={...editor.draft};
- else if(editor.p.id==='settings_appearance'){light=editor.light;scale=editor.scale;appearance()}
- editor=stack.pop()||null;render();
- if(save)toast('Сохранено только в макете')
+ const previous=editor;
+ editor=stack.pop()||null;
+ if(save&&previous.dirty){
+  const updated={...previous.children,[previous.p.id]:previous.draft};
+  if(editor){editor.children=updated;editor.dirty=true}
+  else Object.assign(values,updated)
+ }
+ render();
+ if(save&&previous.dirty)toast(editor?'Изменения добавлены в черновик':'Сохранено только в макете')
 }
 function back(){
  if(modal.open)return modal.close();
  if(editor){
+  if(editor.parentTab){const target=editor.parentTab;editor.parentTab=null;return tabTo(target)}
   if(editor.dirty)return popup('Сохранить изменения?', '<p>Вы изменили параметры в макете. Выберите, что сделать с ними при выходе.</p><div class="line"><button class="btn" data-act="discard">Не сохранять</button><button class="btn primary" data-act="keep">Сохранить</button></div>');
   return leave(false)
  }
@@ -241,20 +257,26 @@ function back(){
 }
 function clearSearch(){q.value='';searchY=0;render();q.blur()}
 function scroller(){return $(phone.matches?'.work':'.scroll')}
-const defaults={'Включить HUD':true,'Запускать HUD после перезагрузки':true,'Между строками':4,'Внутренние поля':8,'Размер шрифта расстояния':34,'Размер шрифта улицы / направления':18,'Размер живых светофоров и плашек секунд':60,'Размер знаков движения по полосам':95,'Живые светофоры и секунды':true,'Полноэкранный режим':true,'Разрешить оконный режим':true,'Размер текста меню':0,'Задержка запуска музыки':3,'Первое предупреждение о заряде':20,'Второе предупреждение о заряде':10,'Предупреждать о низком заряде':true,'Показывать сетку в режиме компоновки':true,'Подключение iPhone':true,'Запоминать положение и размер':true,'Сохранять пропорции при изменении размера':true,'Включить панель водителя':true,'Включить панель пассажира':true};
+const defaults={'Включить HUD':true,'Запускать HUD после перезагрузки':true,'Между строками':4,'Внутренние поля':8,'Размер шрифта расстояния':34,'Размер шрифта улицы / направления':18,'Размер живых светофоров и плашек секунд':60,'Размер знаков движения по полосам':95,'Живые светофоры и секунды':true,'Полноэкранный режим':true,'Разрешить оконный режим':true,'Размер текста меню':0,'Задержка запуска музыки':3,'Первое предупреждение о заряде':20,'Второе предупреждение о заряде':10,'Предупреждать о низком заряде':true,'Показывать сетку при редактировании':true,'Сетка редактирования':true,'Столбцы':5,'Масштаб значков':100,'Расстояние между значками':8,'Точка фокуса по горизонтали':50,'Точка фокуса по вертикали':50,'Размер подписей и объектов карты':100,'Плавность основной карты':30,'Изменять оформление основной карты':true,'Ждать во время камеры 360° или парктроников':true,'Всегда управлять выбранным плеером':false,'Рабочая среда APNs (Production)':false,'Подключение iPhone':true,'Запоминать положение и размер':true,'Сохранять пропорции при изменении размера':true,'Включить панель водителя':true,'Включить панель пассажира':true};
 const colors=['#77baff','#68deb7','#ffbe6c','#f89caa','#ffffff','#1b2739'];
 function kind(t){
  if(t==='Тема меню'||t==='Размер текста меню')return 'theme';
+ if(t==='Скрыть выбранные приложения'||t==='Восстановить выбранные приложения')return 'action';
+ if(editor?.p.links[t]||/^(Размер и положение|Расположение элементов|Включить и запустить|Открывать в$|Показывать приложения$)/.test(t))return 'action';
  if(/^Поворот и полосы 95/.test(t))return 'summary';
  if(/^(Цвет |Фон кнопки|Цвет$)/i.test(t))return 'color';
- if(typeof defaults[t]==='boolean'||/^(Включить |Включать|Запускать |Включено|Разрешить |Зафиксировать|Сохранять|Запоминать|Показывать|Открывать |Авто|Использовать|Отключать|Не |Скрывать|Жирный|Курсив|Отображать|Передавать |Предупреждать|Всегда |Видимость|3D-модели|Парки$|Вода$|Здания$|Подписи$|Полезные места$|Уведомления iPhone)/i.test(t))return 'boolean';
+ if(typeof defaults[t]==='boolean'||/^(Включить |Включать|Запускать |Включено|Разрешить |Зафиксировать|Сохранять|Запоминать|Показывать|Открывать |Авто|По центру экрана|Использовать|Отключать|Не |Скрывать|Жирный|Курсив|Отображать|Передавать |Предупреждать|Всегда |Видимость|3D-модели|Парки$|Вода$|Здания$|Подписи$|Полезные места$|Уведомления iPhone)/i.test(t))return 'boolean';
  if(typeof defaults[t]==='number'||/^(Ширина|Высота|Размер|Масштаб|Задержка|Громкость|Отступ|Толщина|Непрозрачность|Прозрачность|Радиус|Скругление|Шаг |Расстояние между|Столбцов|Слева$|Сверху$|Внутри |Внешний отступ|Внутренний отступ|Верхний отступ|Нижний отступ|Между )/i.test(t))return 'step';
  return 'action'
 }
 function val(t){return editor.draft[t]??defaults[t]??(kind(t)==='step'?(/прозрачност/i.test(t)?90:12):kind(t)==='color'?colors[0]:false)}
-function unit(t){return /заряд|процент|прозрачн|масштаб|светофоров|полосам/i.test(t)?'%':/задерж/i.test(t)?' с':''}
+function unit(t){return /заряд|процент|прозрачн|масштаб|светофоров|полосам|Точка фокуса|объектов карты/i.test(t)?'%':/задерж/i.test(t)?' с':/Плавность/.test(t)?' кадр/с':''}
 function control(t,i){
  const type=kind(t),v=val(t),label='<span class="label">'+esc(t)+'</span>',cl='row '+(editor.hit===i?'hit ':'')+type;
+ if(editor.p.links[t]){
+  const link=page(editor.p.links[t]);
+  return '<button class="'+cl+'" data-page="'+link.id+'" data-label="'+esc(t)+'">'+label+icon('next')+'</button>'
+ }
  let tail=icon('next');
  if(type==='summary')return '<div class="'+cl+' muted">'+summary()+'</div>';
  if(type==='step')return '<div class="'+cl+'">'+label+'<span class="controls"><button class="icon" data-step="-1" data-index="'+i+'" aria-label="Уменьшить '+esc(t)+'">'+icon('minus')+'</button><b>'+v+unit(t)+'</b><button class="icon" data-step="1" data-index="'+i+'" aria-label="Увеличить '+esc(t)+'">'+icon('plus')+'</button></span></div>';
@@ -272,11 +294,10 @@ function demo(){
  return '<div class="speed">68<span>км/ч</span></div><div class="sign" style="padding:'+Math.min(6,.9+get('Внутренние поля')*.22)+'cqw;gap:'+Math.min(5,get('Между строками')*.27)+'cqw"><div class="line" style="font-size:'+Math.min(11,2+get('Размер шрифта расстояния')*.19)+'cqw">'+icon('turn')+'350 <small>м</small></div><div class="road" style="font-size:'+Math.min(5,1+get('Размер шрифта улицы / направления')*.14)+'cqw">Проспект Мира</div></div><div class="signs"><span class="lanes" style="font-size:'+get('Размер знаков движения по полосам')*.055+'cqw">'+icon('straight')+icon('straight')+icon('turn')+'</span>'+(get('Живые светофоры и секунды')?'<span class="traffic" style="font-size:'+get('Размер живых светофоров и плашек секунд')*.055+'cqw">● 24</span>':'')+'</div>'
 }
 function drawEditor(){
- const {p,tab,y,hit}=editor,tabs=Object.keys(p.sections),hud=p.id==='panel_hud';
- const widgets=p.id==='home_behavior'&&tab==='Компоновка'?'<div class="path">Настройки добавленных элементов</div><div class="card">'+menu.pages.filter(o=>o.widget).map(o=>row(o)).join('')+'</div>':'';
- const content='<div class="scroll"><div class="card">'+p.sections[tab].map(control).join('')+'</div>'+widgets+'</div>';
- const actionOnly=['app_reset','app_import','app_export','app_about','app_update','app_diagnostics','app_adb','app_service_mode','app_permissions','vehicle_control','full_backup','hud_lca_patch','file_manager'].includes(p.id)&&!p.sections[tab].some(t=>['step','boolean','color'].includes(kind(t)));
- stage.innerHTML='<div class="editor">'+(tabs.length>1?'<div class="tabbar" aria-label="Группы параметров">'+tabs.map((t,i)=>'<button data-tab="'+i+'" class="tab '+(t===tab?'active':'')+'" aria-pressed="'+(t===tab)+'">'+esc(t)+'</button>').join('')+'</div>':'<div class="path">'+esc(tab)+'</div>')+'<div class="work">'+(hud?'<aside><div class="demo">'+demo()+'</div><small>Пример проекции</small></aside>':'')+content+'</div><footer><small>Демонстрационные данные</small>'+(p.id==='app_reset'?'<button class="btn" data-act="back">Закрыть</button>':actionOnly?'<button class="btn primary" data-act="back">Готово</button>':'<button class="btn" data-act="discard">Отмена</button><button class="btn primary" data-act="keep">Сохранить</button>')+'</footer></div>';
+ const {p,tab,y,hit}=editor,tabs=['automation_visual','automation_intent'].includes(p.id)?[tab]:Object.keys(p.sections),hud=p.id==='panel_hud';
+ const content='<div class="scroll"><div class="card">'+p.sections[tab].map(control).join('')+'</div></div>';
+ const actionOnly=['settings_appearance','phone_app_icons','builtin_styles','status_presets','app_transfer','iphone_renewal','app_reset','app_import','app_export','app_about','app_update','app_diagnostics','app_adb','app_service_mode','app_permissions','vehicle_control','full_backup','hud_lca_patch','file_manager'].includes(p.id);
+ stage.innerHTML='<div class="editor">'+(tabs.length>1?'<div class="tabbar" aria-label="Группы параметров">'+tabs.map((t,i)=>'<button data-tab="'+i+'" class="tab '+(t===tab?'active':'')+'" aria-pressed="'+(t===tab)+'">'+esc(t)+'</button>').join('')+'</div>':'<div class="path">'+esc(tab)+'</div>')+'<div class="work">'+(hud?'<aside><div class="demo">'+demo()+'</div><small>Пример проекции</small></aside>':'')+content+'</div><footer><small>Демонстрационные данные</small>'+(p.id==='app_reset'?'<button class="btn" data-act="back">Закрыть</button>':actionOnly?'<button class="btn primary" data-act="back">Готово</button>':'<button class="btn" data-act="discard">Отмена</button><button class="btn primary" data-act="keep">'+(stack.length?'В общий черновик':'Сохранить')+'</button>')+'</footer></div>';
  const active=$('.tab.active');if(active&&active.offsetLeft+active.offsetWidth>active.parentElement.clientWidth)active.parentElement.scrollLeft=active.offsetLeft-active.parentElement.clientWidth/2+active.offsetWidth/2;
  scroller().scrollTop=y;
  if(hit!=null&&$('.hit'))$('.hit').scrollIntoView({block:'center',inline:'nearest'})
@@ -285,14 +306,24 @@ function change(b){
  const i=+b.dataset.index,t=editor.p.sections[editor.tab][i],v=val(t),type=kind(t);
  if(type==='action'){
   if(t==='Отмена')return leave(false);
-  if(editor.p.id==='panel_hud'&&['+ Элемент','+ Подложка'].includes(t))return tabTo(t.slice(2));
-  if(editor.p.id==='home_behavior'&&t==='Добавить элемент')return $('.scroll .path').scrollIntoView({block:'start'});
-  if(t==='Карта и окно Навигатора')return openPage(page('navigator_window'));
+  const dest={'+ Элемент':'Элемент','+ Подложка':'Подложка','Где скрывать строку':'Где скрывать строку или индикатор','Добавить сценарий':'Новый сценарий','Добавить правило':'Новое правило','Добавить маршрут':'Настройка кнопки','Яндекс Диск':'Подключение Яндекс Диска','Первое уведомление без значка':'Вид уведомления','Повторное уведомление со значком':'Вид уведомления','Настроить рабочий стол':'Раскладка','Настроить рабочий стол пассажира':'Раскладка'}[t];
+  if(dest&&editor.p.sections[dest]){
+   if(['automation_visual','automation_intent'].includes(editor.p.id))editor.parentTab=editor.tab;
+   return tabTo(dest)
+  }
+  if(t==='Показывать приложения')return popup(t,'<div class="card">'+['Навигатор','Музыка','Календарь'].map(name=>'<div class="row"><label class="label"><input type="checkbox" '+(editor.draft['app.'+name]!==false?'checked':'')+' data-phone="'+name+'"> '+name+'</label></div>').join('')+'</div><button class="btn primary" data-act="apps">Применить выбор</button>');
+  if(t==='Расширенный редактор сценариев (JSON)')return popup(t,'<p>Демонстрационный пример. Настройки автомобиля не читаются.</p><textarea id="scenario" aria-label="JSON сценариев">'+esc(editor.draft.raw||'[]')+'</textarea><small id="jsonStatus" role="status"></small><button class="btn primary" data-act="raw">Проверить формат JSON</button>');
+  if(t==='Копировать команду')return popup(t,'<p>Команда содержит секретный код. Копируйте её только в доверенные приложения. В макете код не создаётся.</p>');
+  if(t==='Выбрать приложения iPhone'||(editor.p.id==='connector_phone'&&t==='Приложения'))return appFilter();
+  if(t==='Кнопки и действия'&&editor.p.sections[t])return tabTo(t);
+  if(t==='Добавить приложение'&&editor.p.id==='phone_app_icons')return tabTo('Значок приложения');
+  if(editor.p.sections[t]&&editor.tab!==t)return tabTo(t);
+  if(editor.p.id==='home_behavior'&&t==='Добавить элемент')return popup('Виджеты','<div class="card">'+menu.pages.filter(o=>o.g==='home'&&o.section==='Виджеты').map(o=>row(o)).join('')+'</div>');
   popup(t,'<p>В приложении здесь открывается соответствующая функция. В макете можно оценить её расположение и название. Никакие действия с устройствами и файлами не выполняются.</p><div class="line"><button class="btn" data-act="notes">Замечание</button><button class="btn primary" data-act="dismiss">Понятно</button></div>');return
  }
  if(type==='step'){
-  const max=/светофоров|полосам|масштаб/i.test(t)?200:unit(t)==='%'?100:999;
-  editor.draft[t]=Math.min(max,Math.max(/шрифт|светофоров|полосам/i.test(t)?5:0,v+Number(b.dataset.step)));
+  const max=t==='Плавность основной карты'?60:t==='Размер подписей и объектов карты'?300:/светофоров|полосам|масштаб/i.test(t)?200:unit(t)==='%'?100:999;
+  editor.draft[t]=Math.min(max,Math.max(t==='Размер подписей и объектов карты'?50:t==='Плавность основной карты'||t==='Столбцы'?1:/шрифт|светофоров|полосам/i.test(t)?5:0,v+Number(b.dataset.step)));
   b.parentElement.querySelector('b').textContent=val(t)+unit(t)
  }else if(type==='boolean'){editor.draft[t]=!v;b.setAttribute('aria-checked',!v)}
  else if(type==='color'){editor.draft[t]=colors[(colors.indexOf(v)+1)%colors.length];b.querySelector('.swatch').style.background=val(t)}
@@ -304,7 +335,8 @@ function change(b){
 function toggleTheme(color){
  if(color)light=!light;else scale=(scale+1)%scales.length;
  appearance();
- if(editor?.p.id==='settings_appearance'){editor.dirty=true;remember();drawEditor()}
+ if(editor?.p.id==='settings_appearance'){remember();drawEditor()}
+ if(!editor&&g==='app'){remember();render()}
  if(!color)toast(sizes[scale]+' текст')
 }
 function tabTo(name){editor.tab=name;editor.y=0;editor.hit=null;drawEditor()}
@@ -333,13 +365,26 @@ async function copyNotes(){
  let ok=false;try{await navigator.clipboard.writeText(out.value);ok=true}catch{try{ok=document.execCommand('copy')}catch{}}
  if($('#copied'))$('#copied').textContent=ok?'Скопировано. Вставьте текст в чат.':'Текст выделен. Нажмите «Скопировать» в меню браузера.'
 }
-const actions={back,notes,all:allNotes,copy:copyNotes,note:()=>{saveNote();modal.close();toast('Список замечаний обновлён')},dismiss:()=>modal.close(),discard:()=>{modal.close();leave(false)},keep:()=>{modal.close();leave(true)}};
+function appFilter(){
+ popup('Приложения iPhone','<div class="card">'+['Сообщения','Календарь','Почта'].map(name=>'<div class="row"><label class="label"><input type="checkbox" '+(editor.draft['app.'+name]!==false?'checked':'')+' data-phone="'+name+'"> '+name+'</label><button class="btn" data-page="phone_app_icons">Значок</button></div>').join('')+'</div><button class="btn primary" data-act="apps">Применить выбор</button>')
+}
+const actions={raw:()=>{
+ try{
+  const entries=JSON.parse($('#scenario').value);
+  if(!Array.isArray(entries))throw Error();
+  editor.draft.raw=JSON.stringify(entries,null,2);editor.dirty=true;modal.close();
+  toast('Формат JSON проверен. Правила проверяются в приложении.')
+ }catch{$('#jsonStatus').textContent='Ожидается список сценариев в формате JSON.'}
+},theme:()=>toggleTheme(true),size:()=>toggleTheme(false),apps:()=>{for(const el of sheet.querySelectorAll('[data-phone]'))editor.draft['app.'+el.dataset.phone]=el.checked;editor.dirty=true;modal.close()},back,notes,all:allNotes,copy:copyNotes,note:()=>{saveNote();modal.close();toast('Список замечаний обновлён')},dismiss:()=>modal.close(),discard:()=>{modal.close();leave(false)},keep:()=>{modal.close();leave(true)}};
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
  if(d.act)return actions[d.act]();
  if(d.group){remember();if(g!==d.group)listY=0;g=d.group;depth=true;render();return}
- if(d.page)return openPage(page(d.page));
+ if(d.page){
+  if(modal.open)modal.close();
+  return openPage(page(d.page))
+ }
  if(d.result!=null){const r=results[d.result];return openPage(r.p,r.tab,r.i)}
  if(d.try){q.value=d.try;searchY=0;render();return}
  if(d.tab!=null)return tabTo(Object.keys(editor.p.sections)[d.tab]);

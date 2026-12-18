@@ -33,13 +33,18 @@ public class FileManagerScreenTest {
         try(ActivityController<FileManagerActivity> controller=Robolectric.buildActivity(FileManagerActivity.class)) {
             FileManagerActivity activity=controller.setup().visible().get();
             Object[] panes=ReflectionHelpers.getField(activity,"panes");
+            View selection=ReflectionHelpers.getField(activity,"selectionBar");
+            assertEquals(View.GONE,selection.getVisibility());
             List<FileEntry> entries=Arrays.asList(new FileEntry("/Загрузки","Загрузки",true,0,0),new FileEntry("/Музыка","Музыка",true,0,0),new FileEntry("/Natro-3.4.0.apk","Natro-3.4.0.apk",false,30923456,1793977200000L));
             for(Object pane:panes){java.util.concurrent.Future<?> loading=ReflectionHelpers.getField(pane,"loading");if(loading!=null)loading.cancel(true);long gen=ReflectionHelpers.getField(pane,"generation");ReflectionHelpers.setField(pane,"generation",gen+1);ReflectionHelpers.setField(pane,"entries",entries);
                 ReflectionHelpers.callInstanceMethod(activity,"render",ReflectionHelpers.ClassParameter.from((Class)pane.getClass(),pane));}
             ListView list=ReflectionHelpers.getField(panes[0],"list");assertEquals(3,list.getAdapter().getCount());
             list.getOnItemLongClickListener().onItemLongClick(list,null,0,0);
             assertEquals(1,((Set<?>)ReflectionHelpers.getField(panes[0],"selected")).size());
+            assertEquals(View.VISIBLE,selection.getVisibility());
             click(activity,"Копировать");assertEquals(1,((List<?>)ReflectionHelpers.getField(activity,"clipboard")).size());
+            assertEquals(View.GONE,selection.getVisibility());
+            assertTrue(find(ReflectionHelpers.getField(panes[1],"box"),"Вставить сюда").isShown());
             View decor=activity.getWindow().getDecorView();decor.measure(View.MeasureSpec.makeMeasureSpec(1760,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(656,View.MeasureSpec.EXACTLY));decor.layout(0,0,1760,656);
             for(Object pane:panes){View box=ReflectionHelpers.getField(pane,"box");assertEquals(View.VISIBLE,box.getVisibility());assertTrue(box.getWidth()>600);}
             Bitmap bitmap=Bitmap.createBitmap(1760,656,Bitmap.Config.ARGB_8888);decor.draw(new Canvas(bitmap));
@@ -195,8 +200,13 @@ public class FileManagerScreenTest {
             ListView right = ReflectionHelpers.getField(panes[1], "list");
             awaitCount(right, 1);
             right.performItemClick(null, 0, 0);
-            click(activity, "Вставить");
-            AlertDialog confirmation = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            View rightPaste = find(ReflectionHelpers.getField(panes[1], "box"), "Вставить сюда");
+            assertNotNull(rightPaste);
+            assertTrue(rightPaste.isShown());
+            assertTrue(rightPaste.performClick());
+            androidx.appcompat.app.AlertDialog confirmation = (androidx.appcompat.app.AlertDialog)
+                    org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertTrue(confirmation.isShowing());
             confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             // Robolectric records startForegroundService without dispatching its lifecycle.

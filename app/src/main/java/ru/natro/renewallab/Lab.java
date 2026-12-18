@@ -69,7 +69,6 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         vault=new Vault(this);
         cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setNavigationBarColor(BG);
         try { loadConsent(); }
         catch(Exception e) { storageFault=true; }
@@ -122,17 +121,20 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         // Fixed-size tap targets. A very narrow host can pan the action row without clipping text.
         HorizontalScrollView ribbon=new HorizontalScrollView(this);
         ribbon.setFillViewport(true);
+        ribbon.setScrollbarFadingEnabled(false);
         LinearLayout head=box(true,0,0);
         ribbon.addView(head);
-        scope=text(VERSION+"  •  АВТОЧТЕНИЕ",21,MINT,true);
+        scope=text("Проверка подключения",21,BLUE,true);
         add(head,scope,-2,-2,0,1);
-        autoButton=button("Авто",SUB,v -> autoMenu());
-        add(head,autoButton,-2,-2,12,0);
         allButton=button("Продлить все",MINT,v -> startBatch());
         allButton.setFilterTouchesWhenObscured(true);
         add(head,allButton,-2,-2,8,0);
+        autoButton=button("Настроить автопродление",SUB,v -> autoMenu());
+        add(head,autoButton,-2,-2,8,0);
         mode=button("Режим модема",SUB,v -> networkDialog());
         add(head,mode,-2,-2,8,0);
+        TextView detailsButton=button("Этапы проверки",SUB,null);
+        add(head,detailsButton,-2,-2,8,0);
         add(head,button("Журнал",SUB,v -> logDialog()),-2,-2,8,0);
         add(screen,ribbon,-1,-2,0,0);
 
@@ -167,10 +169,12 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         LinearLayout actions=box(true,0,0);
         pair=button("Создать пару",SUB,v -> pairing());
         compare=button("Сверить метку",SUB,v -> compareDialog());
-        run=button("Проверить",MINT,null);
+        run=button("Проверить",SUB,null);
         add(actions,pair,0,-2,0,1); add(actions,compare,0,-2,8,1); add(actions,run,0,-2,8,1);
         footer=text("",21,DIM,false);
+        final View stagesPane;
         if (compact) {
+            stagesPane=steps;
             // No extra side pane on small displays. A single vertical scroll owns the whole report.
             compactScroll=new ScrollView(this);
             LinearLayout page=box(false,0,0);
@@ -184,16 +188,26 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         } else {
             LinearLayout body=box(true,0,0);
             ScrollView stages=new ScrollView(this);
+            stagesPane=stages;
             stages.setFillViewport(true);
             stages.addView(steps);
             add(body,stages,0,-1,0,1);
+            ((LinearLayout.LayoutParams)stages.getLayoutParams()).rightMargin=px(14);
             add(result,scroll,-1,0,12,1);
             add(result,actions,-1,-2,12,0);
-            add(body,result,0,-1,14,1.2f);
+            add(body,result,0,-1,0,1.2f);
             add(screen,body,-1,0,12,1);
             add(screen,footer,-1,-2,10,0);
         }
-        installScreen(screen,"Автопродление iPhone",px(70));
+        stagesPane.setVisibility(View.GONE);
+        detailsButton.setOnClickListener(v -> {
+            boolean open=stagesPane.getVisibility()!=View.VISIBLE;
+            stagesPane.setVisibility(open?View.VISIBLE:View.GONE);
+            detailsButton.setText(open?"Скрыть этапы":"Этапы проверки");
+            if (compactScroll!=null) compactScroll.post(() ->
+                    compactScroll.smoothScrollTo(0,open?stagesPane.getTop():0));
+        });
+        installScreen(screen,"Продление приложений iPhone");
     }
     private void status(String badge,String title,String body,int color) {
         state.setText(badge); state.setTextColor(color);
@@ -216,8 +230,8 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         footer.setText(automated?(activeBatch!=null?"Обновляются профили приложений выбранной команды. IPA не переустанавливаются.":
                 "Только Natro Test. Служба работает в фоне. Управляйте на стоянке."):
                 "Проверяйте на стоянке. Автопроверка только читает. Установка профиля требует подтверждения.");
-        scope.setText(VERSION+(automated?"  •  АВТО":writing?"  •  УСТАНОВКА":"  •  АВТОЧТЕНИЕ"));
-        scope.setTextColor(writing?AMBER:MINT);
+        scope.setText(automated?"Автопродление включено":writing?"Установка профиля":"Проверка подключения");
+        scope.setTextColor(writing?AMBER:automated?MINT:BLUE);
         run.setEnabled(!importing && !writing);
         run.setAlpha(run.isEnabled()?1f:.55f);
         compare.setVisibility(!importing && !active && fresh!=null ? View.VISIBLE : View.GONE);
@@ -267,7 +281,7 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         }
         if(AutoService.needsLogin) {
             status("АВТО ОТКЛЮЧЕНО","Нужен вход в Apple",
-                "Подключитесь к iPhone и нажмите «Продлить все». Для Natro Test можно выбрать «Авто». Пара сохранена.",AMBER);
+                "Подключитесь к iPhone и нажмите «Продлить все». Для Natro Test можно выбрать «Настроить автопродление». Пара сохранена.",AMBER);
             return;
         }
         if (route==null) status("НЕТ СЕТИ","Подключите магнитолу",
@@ -294,7 +308,7 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         if (old!=null) old.dismiss();
     }
     private TextView dialogTitle(String title) {
-        TextView heading=text(title,29,LIGHT,true);
+        TextView heading=text(title,Math.max(23,labelSp),LIGHT,true);
         heading.setPadding(px(26),px(20),px(26),px(8));
         heading.setBackgroundColor(CARD);
         return heading;
@@ -304,7 +318,7 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
                 .setCustomTitle(dialogTitle(title));
     }
     private void showDialog(AlertDialog dialog,int width) {
-        dialog.getWindow().setBackgroundDrawable(round(CARD,22));
+        dialog.getWindow().setBackgroundDrawable(round(CARD,20));
         dialog.show();
         int available=getResources().getDisplayMetrics().widthPixels-px(32);
         dialog.getWindow().setLayout(Math.min(px(width),available),WindowManager.LayoutParams.WRAP_CONTENT);
@@ -1610,7 +1624,6 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         // ECARX may override the system alert theme. Explicit paired foreground
         // and background colours keep both the transcript and controls legible.
         LinearLayout panel=box(false,CARD,22);
-        add(panel,text("Журнал текущего запуска",29,LIGHT,true),-1,44,0,0);
         ScrollView scroll=new ScrollView(this);
         scroll.setBackground(round(BG,14));
         scroll.setScrollbarFadingEnabled(false);
@@ -1620,7 +1633,7 @@ public final class Lab extends RenewalSettingsScreen implements Attempt.Ui {
         journalText.setLineSpacing(px(6),1);
         scroll.addView(journalText);
         add(panel,scroll,-1,Math.min(330,Math.max(130,getResources().getConfiguration().screenHeightDp-245)),12,0);
-        AlertDialog d=new AlertDialog.Builder(this,alertTheme)
+        AlertDialog d=dialog("Журнал текущего запуска")
             .setView(panel).setPositiveButton("Закрыть",null)
             .setNeutralButton("Скопировать",(dialog,w)->{
                 ClipboardManager c=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);

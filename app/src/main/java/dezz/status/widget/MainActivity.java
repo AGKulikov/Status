@@ -19,6 +19,13 @@ package dezz.status.widget;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.widget.TextView;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -59,6 +66,10 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
     public static final int BACKGROUND_LOCATION_PERMISSION_REQUEST_CODE = 1003;
     public static final int BACKGROUND_LOCATION_SETTINGS_REQUEST_CODE = 1004;
 
+    private final ActivityResultLauncher<Intent> builtinStyles = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) recreate();
+            });
     private Preferences prefs;
     private boolean stockSystemContentChangeInFlight;
 
@@ -111,12 +122,20 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
 
         dezz.status.widget.settings.SettingsBackNavigation.install(this, root);
 
-        final String appVersion = VersionGetter.getAppVersionName(this);
-        if (appVersion != null) {
-            binding.versionText.setText(appVersion);
-        } else {
-            binding.versionText.setVisibility(View.GONE);
+        SettingsEditorLayout.section(binding.sectionGeneral.getRoot(), SettingsSection.MAIN, "Строка");
+        SettingsEditorLayout.section(binding.sectionLayout.getRoot(), SettingsSection.CONTENT, "Индикаторы");
+        SettingsEditorLayout.section(binding.sectionAppearance.getRoot(), SettingsSection.APPEARANCE);
+        SettingsEditorLayout.section(binding.sectionPosition.getRoot(), SettingsSection.POSITION);
+        binding.getRoot().setBackgroundColor(SettingsStyle.background(this));
+        for (com.google.android.material.card.MaterialCardView card : new com.google.android.material.card.MaterialCardView[]{
+                binding.sectionGeneral.getRoot(), binding.sectionLayout.getRoot(),
+                binding.sectionAppearance.getRoot(), binding.sectionPosition.getRoot()}) {
+            card.setCardBackgroundColor(SettingsStyle.surface(this));
+            card.setStrokeColor(SettingsStyle.border(this));
         }
+        binding.sectionGeneral.builtinStyles.setOnClickListener(v -> builtinStyles.launch(
+                new Intent(this, PresetsActivity.class).putExtra(PresetsActivity.EXTRA_BUILTIN_STYLES, true)));
+        SettingsStyle.keep(binding.sectionGeneral.statusExample);
 
         initializeViews();
 
@@ -158,7 +177,7 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
 
         ViewBinder binder = new ViewBinder(this);
 
-        binder.bindCheckbox(binding.sectionGeneral.widgetAlignRightSwitch, prefs.widgetAlignRight);
+        binder.bindCheckbox(binding.sectionPosition.widgetAlignRightSwitch, prefs.widgetAlignRight);
 
         binder.bindColorComponentSlider(binding.sectionAppearance.backgroundAlphaSlider, prefs.backgroundAlpha);
         binder.bindPercentSlider(binding.sectionAppearance.backgroundCornerRadiusSlider, prefs.backgroundCornerRadius);
@@ -223,16 +242,16 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
         int xMax = Math.max(1, dm.widthPixels);
         int yMin = -dm.heightPixels / 2;
         int yMax = Math.max(1, dm.heightPixels);
-        binding.sectionGeneral.widgetPositionXSlider.setValueFrom(xMin);
-        binding.sectionGeneral.widgetPositionXSlider.setValueTo(xMax);
-        binding.sectionGeneral.widgetPositionYSlider.setValueFrom(yMin);
-        binding.sectionGeneral.widgetPositionYSlider.setValueTo(yMax);
-        binder.bindSizeSlider(binding.sectionGeneral.widgetPositionXSlider, prefs.overlayX);
-        binder.bindSizeSlider(binding.sectionGeneral.widgetPositionYSlider, prefs.overlayY);
-        binder.bindSizeSlider(binding.sectionGeneral.widgetPaddingLeftSlider, prefs.paddingLeft);
-        binder.bindSizeSlider(binding.sectionGeneral.widgetPaddingRightSlider, prefs.paddingRight);
-        binder.bindSizeSlider(binding.sectionGeneral.widgetPaddingTopSlider, prefs.paddingTop);
-        binder.bindSizeSlider(binding.sectionGeneral.widgetPaddingBottomSlider, prefs.paddingBottom);
+        binding.sectionPosition.widgetPositionXSlider.setValueFrom(xMin);
+        binding.sectionPosition.widgetPositionXSlider.setValueTo(xMax);
+        binding.sectionPosition.widgetPositionYSlider.setValueFrom(yMin);
+        binding.sectionPosition.widgetPositionYSlider.setValueTo(yMax);
+        binder.bindSizeSlider(binding.sectionPosition.widgetPositionXSlider, prefs.overlayX);
+        binder.bindSizeSlider(binding.sectionPosition.widgetPositionYSlider, prefs.overlayY);
+        binder.bindSizeSlider(binding.sectionPosition.widgetPaddingLeftSlider, prefs.paddingLeft);
+        binder.bindSizeSlider(binding.sectionPosition.widgetPaddingRightSlider, prefs.paddingRight);
+        binder.bindSizeSlider(binding.sectionPosition.widgetPaddingTopSlider, prefs.paddingTop);
+        binder.bindSizeSlider(binding.sectionPosition.widgetPaddingBottomSlider, prefs.paddingBottom);
         refreshFloatingControlsEnabled();
     }
 
@@ -240,9 +259,9 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
     private void refreshFloatingControlsEnabled() {
         boolean floating = prefs.widgetMode.get() != 1;
         boolean backgroundVisible = prefs.backgroundAlpha.get() > 0;
-        binding.sectionGeneral.widgetAlignRightSwitch.setEnabled(floating);
-        binding.sectionGeneral.widgetPositionXSlider.setEnabled(floating);
-        binding.sectionGeneral.widgetPositionYSlider.setEnabled(floating);
+        binding.sectionPosition.widgetAlignRightSwitch.setEnabled(floating);
+        binding.sectionPosition.widgetPositionXSlider.setEnabled(floating);
+        binding.sectionPosition.widgetPositionYSlider.setEnabled(floating);
         // Corner radius is meaningless both in status-bar mode (no rounded corners drawn) and
         // when the background is fully transparent (nothing to round).
         ViewBinder.setSliderEnabledWithLabel(
@@ -301,8 +320,35 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
             chip.setOnClickListener(v -> brickAdapter.addBrick(type));
             chipGroup.addView(chip);
         }
+        updateStatusExample();
         binding.sectionLayout.addBrickLabel.setVisibility(anyMissing ? View.VISIBLE : View.GONE);
         chipGroup.setVisibility(anyMissing ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateStatusExample() {
+        if (brickAdapter == null) return;
+        TextView example = binding.sectionGeneral.statusExample;
+        List<String> values = new java.util.ArrayList<>();
+        for (BrickType type : brickAdapter.getBricks()) {
+            switch (type) {
+                case TIME: values.add("12:45"); break;
+                case DATE: values.add("18 дек"); break;
+                case OUTDOOR_TEMP: values.add("−3 °C"); break;
+                case INDOOR_TEMP: values.add("22 °C"); break;
+                case PHONE_BATTERY: values.add("82%"); break;
+                case PHONE_NETWORK_TYPE: values.add("LTE"); break;
+                default: values.add(brickTitle(type));
+            }
+        }
+        example.setText(values.isEmpty() ? "Добавьте индикаторы" : android.text.TextUtils.join("   ·   ", values));
+        boolean systemDark = (getApplicationContext().getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int theme = prefs.widgetTheme.get();
+        boolean dark = theme == 2 || (theme == 0 && systemDark) || (theme == 3 && !systemDark);
+        example.setTextSize(Math.max(22, SettingsStyle.textSp(this)));
+        example.setTextColor(dark ? 0xfff1f5fb : 0xff182231);
+        example.setBackground(SettingsStyle.rounded(this, dark ? 0xff182231 : 0xffeef3f9,
+                prefs.widgetMode.get() == 1 ? 0 : 14));
     }
 
     private String brickTitle(BrickType type) {
@@ -352,6 +398,7 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
         dropdown.setText(items[current], false);
         dropdown.setOnItemClickListener((parent, view, position, id) -> {
             preference.set(position);
+            updateStatusExample();
             if (WidgetService.isRunning()) {
                 WidgetService.getInstance().applyPreferences();
             }
@@ -393,8 +440,8 @@ public class MainActivity extends dezz.status.widget.settings.SettingsActivity {
 
     private void updatePositionSliders(int x, int y, int w, int h) {
         if (binding == null) return;
-        Slider sx = binding.sectionGeneral.widgetPositionXSlider;
-        Slider sy = binding.sectionGeneral.widgetPositionYSlider;
+        Slider sx = binding.sectionPosition.widgetPositionXSlider;
+        Slider sy = binding.sectionPosition.widgetPositionYSlider;
         // Range was set once in setupPositionSliders; only the current value moves with
         // the widget. Clamp into the slider's bounds defensively in case the overlay
         // position somehow drifted outside (e.g. saved value from a wider previous screen).

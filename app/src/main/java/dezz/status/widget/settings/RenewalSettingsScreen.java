@@ -29,12 +29,11 @@ public abstract class RenewalSettingsScreen extends AppCompatActivity {
                 : android.R.style.Theme_Material_Light_Dialog_Alert;
     }
 
-    protected final void installScreen(View content, String title, int overlay) {
+    protected final void installScreen(View content, String title) {
         setContentView(content);
-        // The live ECARX overlay owner is in another process. Preserve the previous safe inset.
-        View host = findViewById(android.R.id.content);
-        host.setPadding(0, overlay, 0, 0);
-        SettingsBackNavigation.install(this, content, title, this::finish);
+        // Use the same window insets as the hub. A second fixed inset displaces Back.
+        setTitle(title);
+        SettingsBackNavigation.install(this, content);
     }
 
     protected final void styleAction(Button button, boolean primary) {

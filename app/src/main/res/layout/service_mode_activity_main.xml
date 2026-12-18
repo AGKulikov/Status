@@ -24,37 +24,6 @@
     android:background="@color/service_mode_background"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/serviceActions"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageButton
-            android:id="@+id/aboutButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="8dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/service_mode_menu_about"
-            android:scaleType="centerInside"
-            android:src="@drawable/service_mode_ic_info"
-            android:tint="@color/settings_primary_text"
-            tools:ignore="UseAppTint" />
-
-        <ImageButton
-            android:id="@+id/settingsButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/service_mode_settings_description"
-            android:scaleType="centerInside"
-            android:src="@android:drawable/ic_menu_preferences"
-            android:tint="@color/settings_primary_text"
-            tools:ignore="UseAppTint" />
-    </LinearLayout>
-
     <!-- Connection status — single line, tappable for full details -->
     <TextView
         android:id="@+id/connectionStatusText"
@@ -173,34 +142,13 @@
         android:textColor="@color/service_mode_text_secondary"
         android:textSize="14sp" />
 
-    <!-- PIN hint with info icon (only shown when no custom PIN set); tappable to open PIN dialog -->
-    <LinearLayout
-        android:id="@+id/pinHintRow"
+    <Button
+        android:id="@+id/settingsButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16sp"
-        android:paddingVertical="6sp"
-        android:visibility="gone">
-
-        <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginEnd="8sp"
-            android:contentDescription="@null"
-            android:src="@android:drawable/ic_dialog_info"
-            android:tint="@color/service_mode_accent"
-            tools:ignore="UseAppTint" />
-
-        <TextView
-            android:id="@+id/pinHintText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/service_mode_text_secondary"
-            android:textSize="14sp" />
-    </LinearLayout>
+        android:layout_marginHorizontal="16dp"
+        android:text="@string/service_mode_change_pin"
+        android:textAllCaps="false" />
 
     <!-- App list with progress overlay shown during ADB operations -->
     <FrameLayout

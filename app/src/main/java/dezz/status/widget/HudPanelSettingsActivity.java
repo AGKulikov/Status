@@ -184,18 +184,27 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Button backdrop = button("+ Подложка");
         backdrop.setOnClickListener(view -> addBackdrop());
         row.addView(backdrop);
-        Button navigator = button("Основной экран");
-        navigator.setOnClickListener(view -> editNavigatorIntegration());
-        row.addView(navigator);
+        Button hudMap = button("Карта HUD");
+        hudMap.setOnClickListener(view -> openHudMap());
+        row.addView(hudMap);
         Button options = button("Параметры");
         options.setOnClickListener(view -> editGlobalOptions());
         row.addView(options);
+        Button navigator = button("Карта на центральном экране");
+        navigator.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_settings_forward, 0);
+        navigator.setCompoundDrawablePadding(dp(10));
+        navigator.setOnClickListener(view -> editNavigatorIntegration());
+        LinearLayout.LayoutParams link = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        link.setMarginStart(dp(24));
+        row.addView(navigator, link);
         return row;
     }
 
     private View selectionBar() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setVisibility(View.GONE);
         selection = text("Элемент не выбран", 13, 0xFFD5DCE6);
         row.addView(selection, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -208,10 +217,10 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Button duplicate = button("Копия");
         duplicate.setOnClickListener(view -> duplicateSelected());
         row.addView(duplicate);
-        Button down = button("↓ слой");
+        Button down = button("Слой ниже");
         down.setOnClickListener(view -> changeLayer(-1));
         row.addView(down);
-        Button up = button("↑ слой");
+        Button up = button("Слой выше");
         up.setOnClickListener(view -> changeLayer(1));
         row.addView(up);
         Button delete = button("Удалить");
@@ -269,27 +278,42 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
             labels[index] = types.get(index).category + " · " + types.get(index).label;
         }
         new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Добавить на HUD")
-                .setItems(labels, (dialog, which) -> {
-                    HudElementType type = types.get(which);
-                    if (type == HudElementType.NAV_MAP && findMapElement() != null) {
-                        Toast.makeText(this,
-                                "На HUD может быть только одна независимая карта",
-                                Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    int ordinal = 1;
-                    HudElementConfig item;
-                    do {
-                        item = HudElementConfig.create(type, ordinal++,
-                                config.gridColumns, config.gridRows);
-                    } while (containsId(item.id));
-                    item.zIndex = nextLayer();
-                    config.elements.add(item);
-                    canvas.select(item.id);
-                    canvas.updateConfig(config);
-                    persist(false);
-                    editElement(item);
-                }).setNegativeButton("Отмена", null).show();
+                .setItems(labels, (dialog, which) -> addHudElement(types.get(which)))
+                .setNegativeButton("Отмена", null).show();
+    }
+
+    private void openHudMap() {
+        HudElementConfig item = findMapElement();
+        if (item != null) {
+            canvas.select(item.id);
+            editMapSurface(item);
+            return;
+        }
+        new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                .setTitle("Добавить карту HUD?")
+                .setPositiveButton("Добавить", (dialog, which) -> addHudElement(HudElementType.NAV_MAP))
+                .setNegativeButton("Отмена", null).show();
+    }
+
+    private void addHudElement(@NonNull HudElementType type) {
+        if (type == HudElementType.NAV_MAP && findMapElement() != null) {
+            Toast.makeText(this,
+                    "На HUD может быть только одна независимая карта",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int ordinal = 1;
+        HudElementConfig item;
+        do {
+            item = HudElementConfig.create(type, ordinal++,
+                    config.gridColumns, config.gridRows);
+        } while (containsId(item.id));
+        item.zIndex = nextLayer();
+        config.elements.add(item);
+        canvas.select(item.id);
+        canvas.updateConfig(config);
+        persist(false);
+        editElement(item);
     }
 
     private void addBackdrop() {
@@ -1090,7 +1114,8 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
 
     /** A shortcut to the same main-screen profile used by the hub. Keep the HUD map separate. */
     private void editNavigatorIntegration() {
-        startActivity(new Intent(this, NavigatorWindowSettingsActivity.class));
+        startActivity(new Intent(this, NavigatorWindowSettingsActivity.class)
+                .putExtra(NavigatorWindowSettingsActivity.EXTRA_MAP, true));
     }
 
     @NonNull
@@ -1975,6 +2000,9 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
         Button stockHud = button("Штатные режимы и разделы HUD");
         stockHud.setOnClickListener(view -> editStockHudControls());
         form.addView(stockHud, marginTop(10));
+        Button patch = button("Системный патч HUD/LCA");
+        patch.setOnClickListener(view -> startActivity(new Intent(this, HudLcaPatchActivity.class)));
+        form.addView(patch, marginTop(8));
         form.addView(snow);
         form.addView(driveModeNotice);
         form.addView(text("Название нового режима на белой плашке сверху HUD на 3 секунды.",
@@ -2289,6 +2317,7 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
 
     private void updateSelection(@Nullable HudElementConfig item) {
         if (selection == null) return;
+        ((View) selection.getParent()).setVisibility(item == null ? View.GONE : View.VISIBLE);
         selection.setText(item == null ? "Элемент не выбран"
                 : item.title + " · " + item.type.label + " · "
                 + item.x + ":" + item.y + " · " + item.width + "×" + item.height

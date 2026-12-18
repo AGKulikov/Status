@@ -35,7 +35,7 @@ public final class SettingsEditSession {
             "SystemShadeSettingsActivity","SystemShadeEditorActivity","NavigatorWindowSettingsActivity",
             "InformationPanelSettingsActivity","MediaPanelSettingsActivity","FavoriteRoutesSettingsActivity",
             "NavigationPanelSettingsActivity","PanelElementSettingsActivity","PhoneNotificationLayoutEditorActivity",
-            "VisualBrickEditorActivity","PopupSettingsActivity"));
+            "AppSelectionActivity","VisualBrickEditorActivity","PopupSettingsActivity"));
     private static final Set<String> NO_LIVE_PREVIEW=new HashSet<>(Arrays.asList(
             "MqttSettingsActivity","HomeAssistantSettingsActivity","SprutHubSettingsActivity",
             "PhoneConnectorSettingsActivity","LiveActivityApnsSettingsActivity",

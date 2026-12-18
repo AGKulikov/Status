@@ -21,12 +21,14 @@ import dezz.status.widget.phone.PhoneIconImporter;
 
 /** User mappings and local PNG/JPEG replacement without changing ANCS identities. */
 public final class PhoneAppIconsActivity extends dezz.status.widget.settings.SettingsActivity {
+    static final String EXTRA_APP_ID = "dezz.status.widget.extra.IPHONE_APP_ID";
     private static final int PICK_ICON = 71;
     private static final int READ_ICONS = 72;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private PhoneAppIconStore store;
     private final List<PhoneAppIconStore.App> apps = new ArrayList<>(), visible = new ArrayList<>();
     private String pendingId = "", pendingName = "";
+    private String requestedApp;
     private EditText search;
     private TextView summary;
     private IconAdapter adapter;
@@ -38,11 +40,11 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         page.setPadding(dp(20), dp(16), dp(20), dp(16));
         Button add = button("Добавить приложение");
         add.setOnClickListener(v -> addApplication());
-        page.addView(label("Нажмите приложение, чтобы выбрать свой PNG/JPEG или вернуть автоматическую иконку. Здесь показаны приложения, от которых уже приходили уведомления, и добавленные вручную.", 18));
+        if (state == null) requestedApp = getIntent().getStringExtra(EXTRA_APP_ID);
         search = new EditText(this); search.setSingleLine(true); search.setTextSize(20);
         search.setHint("Поиск по названию или ID приложения"); page.addView(search);
         summary = label("Загрузка каталога…", 18); page.addView(summary);
-        Button refresh = button("Скачать недостающие и обновить список");
+        Button refresh = button("Загрузить недостающие значки");
         refresh.setOnClickListener(v -> worker.execute(() -> { store.retryMissingIcons(); reload(); }));
         page.addView(refresh);
         ListView list = new ListView(this); adapter = new IconAdapter(); list.setAdapter(adapter);
@@ -50,7 +52,7 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
         dezz.status.widget.settings.SettingsBackNavigation.install(this, page,
-                "Иконки приложений телефона", this::finish, add);
+                "Значки приложений", this::finish, add);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { filter(); }
@@ -73,6 +75,18 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 apps.clear(); apps.addAll(snapshot); filter();
+                if (requestedApp != null && !requestedApp.isEmpty()) {
+                    String id = requestedApp;
+                    requestedApp = null;
+                    for (PhoneAppIconStore.App app : apps) {
+                        if (id.equalsIgnoreCase(app.identifier)) {
+                            choose(app);
+                            return;
+                        }
+                    }
+                    // Known filter choices can predate the first notification from this app.
+                    choose(id, dezz.status.widget.phone.PhoneAppCatalog.displayNameFallback(id), false);
+                }
             });
         } catch (Exception error) { report(error); }
     }
@@ -80,17 +94,23 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         String query = search.getText().toString().trim().toLowerCase(Locale.ROOT);
         visible.clear();
         for (PhoneAppIconStore.App app : apps) if ((app.name + " " + app.identifier).toLowerCase(Locale.ROOT).contains(query)) visible.add(app);
-        summary.setText("Приложений: " + apps.size() + " · показано: " + visible.size());
+        summary.setText(apps.isEmpty() ? "Добавьте приложение или дождитесь уведомления с iPhone."
+                : visible.isEmpty() ? "Ничего не найдено"
+                : "Показано " + visible.size() + " из " + apps.size());
         adapter.notifyDataSetChanged();
     }
     private void choose(PhoneAppIconStore.App app) {
-        String[] actions = app.customIcon ? new String[]{"Выбрать PNG/JPEG", "Из памяти ГУ или USB", "Вернуть автоматическую иконку"}
-                : new String[]{"Выбрать PNG/JPEG", "Из памяти ГУ или USB"};
-        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle(app.name).setItems(actions, (dialog, which) -> {
-            if (which == 0) pick(app.identifier, app.name);
-            else if(which == 1){pendingId=app.identifier;pendingName=app.name;pickLocal();}
+        choose(app.identifier, app.name, app.customIcon);
+    }
+    private void choose(String id, String name, boolean customIcon) {
+        String[] actions = customIcon
+                ? new String[]{"Выбрать PNG или JPEG", "Из памяти магнитолы или USB", "Вернуть стандартный значок"}
+                : new String[]{"Выбрать PNG или JPEG", "Из памяти магнитолы или USB"};
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle(name).setItems(actions, (dialog, which) -> {
+            if (which == 0) pick(id, name);
+            else if(which == 1){pendingId=id;pendingName=name;pickLocal();}
             else worker.execute(() -> {
-                try { store.overrides().reset(app.identifier); store.requestAutomaticIcon(app.identifier, app.name); reload(); }
+                try { store.overrides().reset(id); store.requestAutomaticIcon(id, name); reload(); }
                 catch (Exception error) { report(error); }
             });
         }).setNegativeButton("Отмена", null).show();
@@ -102,7 +122,7 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
         EditText id = new EditText(this); id.setHint("ID приложения iPhone, например org.telegram.telegram"); id.setSingleLine(true);
         form.addView(name); form.addView(id);
         form.addView(label("Для приложения из списка ID уже известен. При ручном добавлении он должен точно совпадать с ID в уведомлении.", 18));
-        AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Добавить иконку приложения")
+        AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent().setTitle("Добавить значок приложения")
                 .setView(form).setPositiveButton("Выбрать изображение", null).setNegativeButton("Отмена", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String key = id.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -158,7 +178,7 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
                 byte[] png = PhoneIconImporter.read(getApplicationContext(), uri);
                 store.overrides().put(id, name, png);
                 reload();
-                runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) Toast.makeText(this, "Иконка сохранена. Будет использована в следующих уведомлениях.", Toast.LENGTH_LONG).show(); });
+                runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) Toast.makeText(this, "Значок сохранён для следующих уведомлений.", Toast.LENGTH_LONG).show(); });
             } catch (Exception | OutOfMemoryError error) { report(error); }
         });
     }
@@ -169,7 +189,7 @@ public final class PhoneAppIconsActivity extends dezz.status.widget.settings.Set
     @Override protected void onDestroy() { worker.shutdown(); super.onDestroy(); }
     private void report(Throwable error) { runOnUiThread(() -> {
         if (!isDestroyed() && !isFinishing()) Toast.makeText(this,
-                error.getMessage() == null ? "Не удалось сохранить иконку" : error.getMessage(), Toast.LENGTH_LONG).show();
+                error.getMessage() == null ? "Не удалось сохранить значок" : error.getMessage(), Toast.LENGTH_LONG).show();
     }); }
     private TextView label(String text, int size) { TextView view = new TextView(this); view.setText(text); view.setTextSize(size); return view; }
     private Button button(String text) { Button button = new Button(this); button.setText(text); button.setAllCaps(false); button.setTextSize(18); return button; }

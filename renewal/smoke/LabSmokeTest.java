@@ -118,7 +118,10 @@ public class LabSmokeTest {
     @Test public void offlineControlsAndLifecycle() {
         assertEquals(1760, content.getWidth());
         assertEquals(720, content.getHeight());
-        for (String s : new String[]{"Автопродление iPhone","АВТОЧТЕНИЕ","Сеть Wi-Fi","Обнаружение",
+        assertFalse(find(content,"Профили iPhone").isShown());
+        tap("Этапы проверки");
+        main.idleFor(150, TimeUnit.MILLISECONDS);
+        for (String s : new String[]{"Продление приложений iPhone","Проверка подключения","Сеть Wi-Fi","Обнаружение",
                 "Доверие и туннель","Профили iPhone","Продлить все","Подключите магнитолу","Проверяйте на стоянке"}) shown(s);
         tap("Проверить");
         tap("Создать пару");
@@ -370,6 +373,8 @@ public class LabSmokeTest {
         main.idleFor(3,TimeUnit.SECONDS);
         c.get().finish(r.tasks.get(0),0,"UTC sample");
         main.idleFor(100,TimeUnit.MILLISECONDS);
+        tap("Этапы проверки");
+        main.idleFor(150, TimeUnit.MILLISECONDS);
         shown("Профили iPhone");
         net(108,"192.168.1");
         main.idleFor(20,TimeUnit.SECONDS);
@@ -429,7 +434,7 @@ public class LabSmokeTest {
     }
     @Test public void visibleControlsBelowOverlayAndDarkJournal() throws Exception {
         int[] xy=new int[2];
-        for (String label:new String[]{"Автопродление iPhone","ТЕСТ","Журнал","Режим модема"}) {
+        for (String label:new String[]{"Продление приложений iPhone","Проверка подключения","Журнал","Режим модема"}) {
             shown(label).getLocationOnScreen(xy);
             assertTrue("Clear of top overlay: "+label,xy[1]>=66);
         }
@@ -515,6 +520,8 @@ public class LabSmokeTest {
         finish(r,empty);
         assertEquals(0,empty.result());
         shown("ОТВЕТ IPHONE");
+        tap("Этапы проверки");
+        main.idleFor(150, TimeUnit.MILLISECONDS);
         shown("Профили iPhone");
         shown("Устанавливать Natro Test не требуется");
         assertTrue(shown("Продлить все",true).isEnabled());
@@ -1332,7 +1339,7 @@ public class LabSmokeTest {
         testKeys.setup();
         new Vault(c.get()).save(new byte[]{7,8,9});
         Recorder r=inboxSetup(true,false);
-        tap("Авто");
+        tap("Настроить автопродление");
         AlertDialog d=dialog("Сверить метку Natro Test");
         input(d.getWindow().getDecorView()).setText(MARK);
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();

@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.shade;
 
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -35,6 +38,7 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
     private LinearLayout controls;
     @Nullable private SystemShadeConfig.Element selected;
     private boolean rebuildingControls;
+    private MaterialButton brightnessPermission;
 
     @Override protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
@@ -52,7 +56,7 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
         form.addView(SettingsEditorLayout.section(elements, SettingsSection.MAIN, "Элементы"));
         controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
-        form.addView(SettingsEditorLayout.section(controls, SettingsSection.APPEARANCE));
+        form.addView(SettingsEditorLayout.section(controls, SettingsSection.MAIN, "Элементы"));
 
         // Geometry remains in the same logical space as the live shade. Android handles the
         // inverse transform for local hit-testing. Frames also need it for raw screen deltas.
@@ -87,10 +91,17 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
         form.addView(stage);
         setContentView(root);
         dezz.status.widget.settings.SettingsBackNavigation.install(this, root);
-        buildFrames();
         selected = state == null ? config.elements.get(0)
                 : config.element(SystemShadeConfig.Kind.fromId(state.getString("selectedShadeElement")));
+        buildFrames();
         buildControls();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (brightnessPermission != null) {
+            brightnessPermission.setVisibility(Settings.System.canWrite(this) ? View.GONE : View.VISIBLE);
+        }
     }
 
     @Override protected void onSaveInstanceState(@NonNull Bundle state) {
@@ -133,19 +144,25 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
             bg.setCornerRadius(element.cornerRadiusPx);
             preview.setBackground(bg);
             frame.setContent(preview);
-            frame.setEditMode(true, config.editorSnapPx);
+            // The preview must keep the same element order as the live shade. Calling
+            // bringToFront() during a drag changes child indices and the apparent stacking.
+            frame.setStayBehindSiblings(true);
+            frame.setEditMode(element == selected, config.editorSnapPx);
             frame.setMinimumGeometryPx(80, 48);
             frame.setOnClickListener(view -> editElement(element));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(element.width, element.height);
             params.leftMargin = element.x;
             params.topMargin = element.y;
             canvas.addView(frame, params);
+            frame.setSelected(element == selected);
         }
         SettingsEditorLayout.setPreviewAvailable(stage, canvas.getChildCount() != 0);
     }
 
+    @dezz.status.widget.settings.SettingsSearchForm(value="buildControls", choices="config.elements", label="kind.title", inline=true)
     private void editElement(SystemShadeConfig.Element element) {
         selected = element;
+        buildFrames();
         buildControls();
         SettingsEditorLayout.showField(controls);
     }
@@ -154,38 +171,44 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
         if (rebuildingControls) return;
         rebuildingControls = true;
         controls.removeAllViews();
+        brightnessPermission = null;
         elements.removeAllViews();
         TextView hint = new TextView(this);
-        hint.setText("Перетащите элемент на шторке или потяните за угол, чтобы изменить размер.");
+        hint.setText("Выберите блок в списке или на макете. Перетащите за центр, чтобы переместить, или за угол, чтобы изменить размер.");
         hint.setTextColor(SettingsStyle.muted(this));
         hint.setPadding(0, 0, 0, dp(8));
         elements.addView(hint);
         for (SystemShadeConfig.Element element : config.elements) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(SettingsStyle.row(this, element == selected));
+            row.setOnClickListener(view -> editElement(element));
+            TextView label = new TextView(this);
+            label.setText(element.kind.title);
+            label.setTextColor(SettingsStyle.ink(this));
+            label.setTextSize(17);
+            label.setPadding(dp(12), dp(12), dp(12), dp(12));
+            row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
             MaterialSwitch toggle = new MaterialSwitch(this);
-            toggle.setText(element.kind.title);
+            toggle.setContentDescription("Показывать блок «" + element.kind.title + "»");
             toggle.setChecked(element.visible);
             toggle.setOnCheckedChangeListener((button, checked) -> {
                 element.visible = checked;
                 store.save(config);
-                buildFrames();
                 selected = element;
+                buildFrames();
                 buildControls();
             });
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(toggle, new LinearLayout.LayoutParams(0, -2, 1));
-            MaterialButton edit = new MaterialButton(this);
-            edit.setText("Настроить");
-            edit.setContentDescription("Настроить элемент «" + element.kind.title + "»");
-            edit.setOnClickListener(view -> editElement(element));
-            row.addView(edit);
+            row.addView(toggle);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
             params.bottomMargin = dp(6);
             elements.addView(row, params);
+            row.setSelected(element == selected);
         }
         SystemShadeConfig.Element value = selected;
         if (value != null) {
-            title(value.kind.title);
+            title("Настройки блока «" + value.kind.title + "»");
+            if (value.kind == SystemShadeConfig.Kind.BRIGHTNESS) addBrightnessPermission();
             slider("Шрифт", 10, 120, value.textSizeSp, next -> value.textSizeSp = next);
             slider("Размер иконок", 16, 180, value.iconSizePx, next -> value.iconSizePx = next);
             slider("Внутренний отступ", 0, 100, value.paddingPx, next -> value.paddingPx = next);
@@ -195,10 +218,33 @@ public final class SystemShadeEditorActivity extends dezz.status.widget.settings
             slider("Скругление", 0, 120, value.cornerRadiusPx,
                     next -> value.cornerRadiusPx = next);
             if (value.kind == SystemShadeConfig.Kind.ACTIONS) {
-                slider("Столбцы кнопок", 1, 8, value.columns, next -> value.columns = next);
+                addActionColumns(value);
             }
         }
         rebuildingControls = false;
+    }
+
+    @dezz.status.widget.settings.SettingsSearchForm(value="addActionColumns", inline=true)
+    private void editActionColumns() {
+        editElement(config.element(SystemShadeConfig.Kind.ACTIONS));
+    }
+
+    private void addActionColumns(SystemShadeConfig.Element value) {
+        slider("Столбцы кнопок", 1, 8, value.columns, next -> value.columns = next);
+    }
+
+    @dezz.status.widget.settings.SettingsSearchForm(value="addBrightnessPermission", inline=true)
+    private void editBrightness() {
+        editElement(config.element(SystemShadeConfig.Kind.BRIGHTNESS));
+    }
+
+    private void addBrightnessPermission() {
+        if (Settings.System.canWrite(this)) return;
+        brightnessPermission = new MaterialButton(this);
+        brightnessPermission.setText("Разрешить изменение яркости");
+        brightnessPermission.setOnClickListener(view -> startActivity(new Intent(
+                Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName()))));
+        controls.addView(brightnessPermission);
     }
 
     private void slider(String name, int min, int max, int current, Change change) {

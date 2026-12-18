@@ -42,6 +42,8 @@ import dezz.status.widget.launcher.panels.PanelGridLayout;
  * Precise companion controls for the primary, full-size WYSIWYG navigation editor on HOME.
  */
 public final class NavigationPanelSettingsActivity extends SettingsLauncherProfileActivity {
+    static final String EXTRA_POSITION = "dezz.status.widget.settings.NAVIGATION_POSITION";
+    private View placement;
     private interface ValueChange { boolean set(int value); }
     private interface ValueRead { int get(); }
     private interface ValueLabel { String format(int value); }
@@ -98,15 +100,8 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
         root.setPadding(dp(18), dp(8), dp(18), dp(28));
         scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
 
-        SettingsEditorLayout.section(addHint(root,
-                "Перетаскивайте элементы в предпросмотре. Чтобы изменить размер, потяните за угол."),
-                SettingsSection.MAIN);
-        addButton(root, "Редактировать прямо на HOME", v ->
-                startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_NAVIGATION_CONTENT, true)));
-
         MaterialSwitch visible = new MaterialSwitch(this);
-        visible.setText("Показывать «Маршрут и избранное» на HOME");
+        visible.setText("Показывать навигацию и избранное на главном экране");
         visible.setTextSize(16);
         visible.setMinHeight(dp(52));
         visible.setChecked(preferences.launcherNavigationVisible.get()
@@ -115,13 +110,21 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
             preferences.launcherNavigationVisible.set(checked);
             preferences.launcherFavoriteRoutesVisible.set(checked);
         });
-        root.addView(visible, new LinearLayout.LayoutParams(match(), wrap()));
-        addButton(root, "Размер и положение всего блока на HOME…", v ->
-                startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
+        root.addView(SettingsEditorLayout.section(visible, SettingsSection.MAIN),
+                new LinearLayout.LayoutParams(match(), wrap()));
+        addHint(root, "Во время поездки по маршруту подсказки навигации заменяют избранные адреса.");
+        addButton(root, "Избранные маршруты", v ->
+                startActivity(new Intent(this, FavoriteRoutesSettingsActivity.class)));
 
-        SettingsEditorLayout.section(addHint(root, "Чем больше ячеек, тем точнее можно разместить элементы."),
+        placement = SettingsEditorLayout.section(addButton(root, "Размер и положение блока на главном экране", v ->
+                startActivity(new Intent(this, LauncherActivity.class)
+                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true))), SettingsSection.POSITION, "Сетка");
+        SettingsEditorLayout.section(addHint(root,
+                "Внутри блока перетаскивайте элементы за центр, меняйте размер за угол. Чем больше ячеек, тем точнее размещение."),
                 SettingsSection.POSITION, "Сетка");
+        addButton(root, "Расставить элементы на главном экране", v ->
+                startActivity(new Intent(this, LauncherActivity.class)
+                        .putExtra(LauncherActivity.EXTRA_EDIT_NAVIGATION_CONTENT, true)));
         addSlider(root, "Столбцы сетки", 1,
                 NavigationPanelConfig.MIN_GRID_COLUMNS,
                 NavigationPanelConfig.MAX_GRID_COLUMNS,
@@ -135,16 +138,6 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
                 value -> config.setGridSize(config.gridColumns, value),
                 String::valueOf, true);
 
-        SettingsEditorLayout.section(addHint(root,
-                "Стрелку манёвра и полосы движения можно включать, перемещать и масштабировать по отдельности."),
-                SettingsSection.CONTENT);
-        elementHost = new LinearLayout(this);
-        elementHost.setOrientation(LinearLayout.VERTICAL);
-        root.addView(elementHost, new LinearLayout.LayoutParams(match(), wrap()));
-        rebuildElementList();
-
-        SettingsEditorLayout.section(addButton(root, "Кнопки избранных маршрутов", v ->
-                startActivity(new Intent(this, FavoriteRoutesSettingsActivity.class))), SettingsSection.MAIN);
         addButton(root, "Вернуть сетку по умолчанию", v -> new dezz.status.widget.settings.SettingsDialogBuilder(this)
                 .setTitle("Сбросить сетку навигации?")
                 .setMessage("Видимость, положение, размеры и масштаб элементов вернутся "
@@ -156,6 +149,14 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
+
+        SettingsEditorLayout.section(addHint(root,
+                "Стрелку манёвра и полосы движения можно включать, перемещать и масштабировать по отдельности."),
+                SettingsSection.CONTENT);
+        elementHost = new LinearLayout(this);
+        elementHost.setOrientation(LinearLayout.VERTICAL);
+        root.addView(elementHost, new LinearLayout.LayoutParams(match(), wrap()));
+        rebuildElementList();
 
         previewHost = new FrameLayout(this);
         previewHost.setContentDescription("Предпросмотр навигации");
@@ -172,6 +173,10 @@ public final class NavigationPanelSettingsActivity extends SettingsLauncherProfi
         previewHost.addView(previewOverlay, new FrameLayout.LayoutParams(match(), match()));
         root.addView(previewHost);
         renderPreview();
+        if (getIntent().getBooleanExtra(EXTRA_POSITION, false)) {
+            getIntent().removeExtra(EXTRA_POSITION);
+            placement.post(() -> SettingsEditorLayout.showField(placement));
+        }
         return scroll;
     }
 

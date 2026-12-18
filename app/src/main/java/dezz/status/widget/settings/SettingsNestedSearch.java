@@ -29,6 +29,7 @@ public final class SettingsNestedSearch {
     private SettingsNestedSearch() {}
 
     public static final class Match {
+        public final SettingsDestinationCatalog.Destination destination;
         public final String activity;
         public final String label;
         public final String route;
@@ -39,12 +40,17 @@ public final class SettingsNestedSearch {
         private final String labelTerms;
 
         Match(String activity, String label, String route, String resource, List<String> kinds) {
+            this(activity, label, route, resource, kinds, SettingsDestinationCatalog.forActivity(activity));
+        }
+
+        private Match(String activity, String label, String route, String resource, List<String> kinds,
+                      SettingsDestinationCatalog.Destination target) {
+            this.destination = target;
             this.activity = activity;
             this.label = label;
             this.route = route;
             this.resource = resource;
             this.kinds = kinds;
-            SettingsDestinationCatalog.Destination target = SettingsDestinationCatalog.forActivity(activity);
             String title = target == null ? "Настройки" : target.title;
             owner = title + formTitle(route);
             ownerTerms = normalize(owner + " " + (target == null ? "" : aliases(target.id)));
@@ -126,14 +132,17 @@ public final class SettingsNestedSearch {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject item = array.getJSONObject(i);
                 String activity = item.getString("activity");
-                if (SettingsDestinationCatalog.forActivity(activity) == null) continue;
+                String variant = item.optString("variant", "");
+                SettingsDestinationCatalog.Destination destination = variant.isEmpty()
+                        ? SettingsDestinationCatalog.forActivity(activity) : SettingsDestinationCatalog.byId(variant);
+                if (destination == null || !activity.equals(destination.activityClassName)) continue;
                 JSONArray types = item.optJSONArray("kinds");
                 List<String> kinds = new ArrayList<>();
                 if (types != null) {
                     for (int j = 0; j < types.length(); j++) kinds.add(types.getString(j));
                 }
                 result.add(new Match(activity, item.getString("text"), item.optString("route", ""),
-                        item.optString("resource", ""), kinds));
+                        item.optString("resource", ""), kinds, destination));
             }
         } catch (IOException | JSONException error) {
             Log.w("SettingsSearch", "Could not read settings-search.json", error);

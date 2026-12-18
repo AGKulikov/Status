@@ -70,6 +70,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF0B0D12);
         root.setPadding(dp(12), dp(10), dp(12), dp(10));
+        root.addView(launchControls());
         android.widget.HorizontalScrollView tools = new android.widget.HorizontalScrollView(this);
         tools.addView(toolbar());
         root.addView(tools, new LinearLayout.LayoutParams(
@@ -112,19 +113,23 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         super.onStop();
     }
 
-    private View toolbar() {
+    private View launchControls() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        enabled = switchView("Панель", store.isEnabled());
+        Button start = button(store.isEnabled() ? "Запустить" : "Включить и запустить");
+        enabled = switchView("Показывать панель", store.isEnabled());
+        enabled.setVisibility(enabled.isChecked() ? View.VISIBLE : View.GONE);
         enabled.setOnCheckedChangeListener((button, checked) -> {
             store.setEnabled(checked);
+            enabled.setVisibility(checked ? View.VISIBLE : View.GONE);
+            start.setText(checked ? "Запустить" : "Включить и запустить");
             if (checked) InstrumentDisplayLauncher.launch(this);
             else InstrumentDisplayLauncher.close(this);
         });
         row.addView(enabled);
 
-        autostart = switchView("Авто", store.isAutostart());
+        autostart = switchView("Автозапуск", store.isAutostart());
         autostart.setOnCheckedChangeListener((button, checked) -> {
             store.setAutostart(checked);
             if (checked && enabled.isChecked()) InstrumentDisplayLauncher.launch(this);
@@ -132,13 +137,18 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         });
         row.addView(autostart);
 
-        Button start = button("Запустить");
         start.setOnClickListener(view -> {
-            if (!enabled.isChecked()) enabled.setChecked(true);
             persist(false);
-            InstrumentDisplayLauncher.launch(this);
+            if (enabled.isChecked()) InstrumentDisplayLauncher.launch(this);
+            else enabled.setChecked(true);
         });
         row.addView(start);
+        return row;
+    }
+
+    private View toolbar() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         Button add = button("+ Элемент");
         add.setOnClickListener(view -> addElement());
         row.addView(add);
@@ -195,6 +205,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
     private View selectionBar() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setVisibility(View.GONE);
         selection = text("Элемент не выбран", 13, 0xFFD5DCE6);
         row.addView(selection, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -204,10 +215,10 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         Button copy = button("Копия");
         copy.setOnClickListener(view -> duplicateSelected());
         row.addView(copy);
-        Button down = button("↓ слой");
+        Button down = button("Слой ниже");
         down.setOnClickListener(view -> changeLayer(-1));
         row.addView(down);
-        Button up = button("↑ слой");
+        Button up = button("Слой выше");
         up.setOnClickListener(view -> changeLayer(1));
         row.addView(up);
         Button delete = button("Удалить");
@@ -1210,6 +1221,8 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
     }
 
     private void updateSelection(@Nullable InstrumentElementConfig element) {
+        if (selection == null) return;
+        ((View) selection.getParent()).setVisibility(element == null ? View.GONE : View.VISIBLE);
         selection.setText(element == null ? "Элемент не выбран"
                 : element.type.label + " · " + element.style.label
                 + " · " + element.x + "," + element.y

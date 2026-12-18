@@ -52,7 +52,9 @@ final class PinDialogs {
 
     private void showInputDialog(@StringRes int title, @StringRes int message) {
         final EditText input = new EditText(context);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setSaveEnabled(false);
+        input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         input.setHint(R.string.service_mode_pin_hint);
         input.setTextSize(24);
 
@@ -61,7 +63,7 @@ final class PinDialogs {
         container.setPadding(padding, padding / 2, padding, 0);
         container.addView(input);
 
-        new AlertDialog.Builder(context)
+        new dezz.status.widget.settings.SettingsDialogBuilder(context).plainContent()
                 .setTitle(title)
                 .setMessage(message)
                 .setView(container)

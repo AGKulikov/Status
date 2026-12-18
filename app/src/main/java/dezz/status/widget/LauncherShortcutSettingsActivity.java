@@ -132,7 +132,8 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         migrateRuleIcons();
         store.load();
         gridConfig = gridStore.load(store.all());
-        setTitle(systemShadeMode ? "Кнопки системной шторки" : "Кнопки и умный дом");
+        setTitle(systemShadeMode ? "Кнопки системной шторки"
+                : isPassengerLauncherProfile() ? "Кнопки и действия пассажира" : "Кнопки и действия");
         View screen = systemShadeMode ? buildShadeScreen() : buildScreen();
         setContentView(screen);
         dezz.status.widget.settings.SettingsBackNavigation.install(this, screen, getTitle().toString(), this::finish);
@@ -175,16 +176,8 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         content.setPadding(dp(18), dp(8), dp(18), dp(28));
         settingsScroll.addView(content, new ScrollView.LayoutParams(match(), wrap()));
 
-        TextView hint = SettingsEditorLayout.section(text(15, false), SettingsSection.MAIN);
-        hint.setText("Нажмите плитку в предпросмотре, чтобы настроить её. Перетащите плитку, "
-                + "чтобы переместить её, или потяните за угол, чтобы изменить размер.");
-        hint.setAlpha(.75f);
-        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match(), wrap());
-        hintLp.bottomMargin = dp(12);
-        content.addView(hint, hintLp);
-
-        panelVisible = new MaterialSwitch(this);
-        panelVisible.setText("Показывать блок кнопок и умного дома на HOME");
+        panelVisible = SettingsEditorLayout.section(new MaterialSwitch(this), SettingsSection.MAIN);
+        panelVisible.setText("Показывать блок на рабочем столе");
         panelVisible.setTextSize(16);
         panelVisible.setMinHeight(dp(52));
         panelVisible.setChecked(preferences.launcherActionsVisible.get());
@@ -193,7 +186,18 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         });
         content.addView(panelVisible, new LinearLayout.LayoutParams(match(), wrap()));
 
-        tilesVisible = new MaterialSwitch(this);
+        TextView hint = text(15, false);
+        hint.setText("Нажмите плитку в предпросмотре, чтобы настроить её. Перетащите плитку, "
+                + "чтобы переместить её, или потяните за угол, чтобы изменить размер.");
+        hint.setAlpha(.75f);
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(match(), wrap());
+        hintLp.bottomMargin = dp(12);
+        content.addView(hint, hintLp);
+
+        addPageButton(content, "Развернуть предпросмотр",
+                view -> SettingsEditorLayout.showExpandedPreview(this));
+
+        tilesVisible = SettingsEditorLayout.section(new MaterialSwitch(this), SettingsSection.CONTENT, "Плитки");
         tilesVisible.setText("Показывать кнопки и устройства в блоке");
         tilesVisible.setTextSize(16);
         tilesVisible.setMinHeight(dp(50));
@@ -221,17 +225,17 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
         });
         content.addView(addTileVisible, new LinearLayout.LayoutParams(match(), wrap()));
 
-        addPageButton(content, "Размер и положение всего блока на HOME…", view ->
-                startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
-        addPageButton(content, "Расположение плиток внутри блока на HOME…", view ->
-                startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_ACTIONS_CONTENT, true)));
-
         TextView gridHint = SettingsEditorLayout.section(text(14, false), SettingsSection.POSITION, "Сетка");
         gridHint.setText("Если плитки не поместятся, останется прежний размер сетки.");
         gridHint.setAlpha(.72f);
         content.addView(gridHint);
+        addPageButton(content, "Блок на рабочем столе", view ->
+                startActivity(new Intent(this, LauncherActivity.class)
+                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
+        addPageButton(content, "Плитки внутри блока", view ->
+                startActivity(new Intent(this, LauncherActivity.class)
+                        .putExtra(LauncherActivity.EXTRA_EDIT_ACTIONS_CONTENT, true)));
+
         LauncherActionsGridConfig initial = requireGridConfig();
         columnsSlider = addGridSlider(content, "Столбцы",
                 LauncherActionsGridConfig.MIN_COLUMNS,
@@ -261,6 +265,17 @@ public final class LauncherShortcutSettingsActivity extends SettingsLauncherProf
                 requirePanelElements().scale(PanelElementConfigStore.ACTION_ADD), "%",
                 selected -> changeActionElementScale(
                         PanelElementConfigStore.ACTION_ADD, selected));
+
+        addPageButton(content, "Вернуть состав и размеры по умолчанию", view ->
+                new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                        .setTitle("Сбросить видимость и размеры плиток?")
+                        .setMessage("Кнопки и их расположение сохранятся.")
+                        .setPositiveButton("Сбросить", (dialog, which) -> {
+                            panelElementStore.reset(LauncherLayoutStore.ACTIONS);
+                            refresh();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show());
 
         itemsHost = new LinearLayout(this);
         itemsHost.setOrientation(LinearLayout.VERTICAL);

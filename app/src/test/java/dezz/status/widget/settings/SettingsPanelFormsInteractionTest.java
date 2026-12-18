@@ -16,6 +16,9 @@ import androidx.appcompat.app.AlertDialog;
 import dezz.status.widget.FavoriteRoutesSettingsActivity;
 import dezz.status.widget.InformationPanelSettingsActivity;
 import dezz.status.widget.Preferences;
+import dezz.status.widget.PopupSettingsActivity;
+import dezz.status.widget.popup.PopupOverlayConfig;
+import dezz.status.widget.popup.PopupOverlayConfigStore;
 import dezz.status.widget.car.CarIntegrations;
 import dezz.status.widget.car.NoCarIntegration;
 import dezz.status.widget.launcher.information.InformationPanelConfig;
@@ -58,12 +61,14 @@ public final class SettingsPanelFormsInteractionTest {
                      Robolectric.buildActivity(FavoriteRoutesSettingsActivity.class)) {
             FavoriteRoutesSettingsActivity activity = owner.setup().visible().get();
             View root = checkForm(activity);
+            assertNull(find(root, EditText.class, "Домой"));
+            assertNotNull(find(root, Button.class, "Добавить маршрут"));
             View edit = find(root, Button.class, "Изменить Работа");
             assertNotNull(edit);
             assertTrue(edit.isShown());
             edit.performClick();
             layout(root);
-            assertTrue(find(root, Button.class, "Настройка кнопки").isSelected());
+            assertTrue(find(root, Button.class, "Изменить Работа").isShown());
             EditText title = find(root, EditText.class, "Работа");
             assertNotNull(title);
             assertTrue(title.isShown());
@@ -74,6 +79,35 @@ public final class SettingsPanelFormsInteractionTest {
             assertEquals("Домой", saved.load().get(0).title);
             assertEquals("Офис", saved.load().get(1).title);
             assertEquals(work.id, saved.load().get(1).id);
+        }
+    }
+
+    @Test public void oneWindowOpensTilesAndMultipleWindowsOfferNames() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        PopupOverlayConfigStore windows = new PopupOverlayConfigStore(new Preferences(app));
+        PopupOverlayConfig home = PopupOverlayConfig.create("home", "Дом", 0);
+        PopupOverlayConfig work = PopupOverlayConfig.create("work", "Работа", 1);
+        windows.save(java.util.Collections.singletonList(home));
+        try (ActivityController<PopupSettingsActivity> owner =
+                     Robolectric.buildActivity(PopupSettingsActivity.class)) {
+            View root = owner.setup().visible().get().getWindow().getDecorView();
+            layout(root);
+            assertTrue(find(root, Button.class, "Плитки").isSelected());
+            assertTrue(find(root, Button.class, "Добавить окно").isShown());
+            assertTrue(find(root, Button.class, "Меню окна").isShown());
+            assertTrue(find(root, Button.class, "+ MQTT").isShown());
+        }
+        windows.save(Arrays.asList(home, work));
+        try (ActivityController<PopupSettingsActivity> owner =
+                     Robolectric.buildActivity(PopupSettingsActivity.class)) {
+            PopupSettingsActivity activity = owner.setup().visible().get();
+            View root = activity.getWindow().getDecorView();
+            layout(root);
+            assertNull(find(root, Button.class, "+ MQTT"));
+            assertTrue(find(root, Button.class, "Дом").isShown());
+            find(root, Button.class, "Работа").performClick();
+            Intent editor = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertEquals(work.id, editor.getStringExtra(PopupSettingsActivity.EXTRA_OVERLAY_ID));
         }
     }
 

@@ -4,7 +4,7 @@
  */
 package dezz.status.widget;
 
-import android.app.AlertDialog;
+import dezz.status.widget.settings.SettingsDialogBuilder;
 import dezz.status.widget.settings.SettingsStyle;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -26,7 +26,6 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -59,6 +58,14 @@ public final class VehicleControlActivity extends AppCompatActivity {
     private LinearLayout categories;
     private GridLayout controls;
     private TextView status;
+    private Button retry;
+    private int request;
+    private final Runnable timeout = () -> {
+        if (catalog.isEmpty() && !isDestroyed()) {
+            status.setText("Автомобиль пока не ответил. Проверьте связь и повторите запрос.");
+            retry.setEnabled(true);
+        }
+    };
     private String selectedCategory = "Климат";
 
     @Override protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -74,10 +81,12 @@ public final class VehicleControlActivity extends AppCompatActivity {
         View screen = buildScreen();
         setContentView(screen);
         dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
-        car.requestControlCatalog(this::acceptCatalog);
+        requestCatalog();
     }
 
     @Override protected void onDestroy() {
+        request++;
+        if (status != null) status.removeCallbacks(timeout);
         if (car != null) car.unsubscribeControlStates(stateListener);
         super.onDestroy();
     }
@@ -87,31 +96,17 @@ public final class VehicleControlActivity extends AppCompatActivity {
         root.setBackgroundColor(SettingsStyle.background(this));
         root.setPadding(dp(24), dp(16), dp(24), dp(18));
 
-        status = label("Синхронизация функций автомобиля…", 13, muted, false);
-        root.addView(status);
-
-        LinearLayout hero = horizontal();
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(20), dp(10), dp(20), dp(10));
-        hero.setBackground(rounded(cardSurface, 24));
-        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(176));
-        heroParams.topMargin = dp(14);
-        root.addView(hero, heroParams);
-
-        LinearLayout identity = vertical();
-        TextView vehicle = label("GEELY MONJARO", 20, ink, true);
-        TextView caption = label("Центр управления · только подтверждённые возможности",
-                13, muted, false);
-        identity.addView(vehicle);
-        identity.addView(caption);
-        hero.addView(identity, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        ImageView carImage = new ImageView(this);
-        carImage.setImageResource(R.drawable.ic_vehicle_suv_three_quarter_front);
-        carImage.setColorFilter(accent);
-        carImage.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        hero.addView(carImage, new LinearLayout.LayoutParams(dp(280), dp(150)));
+        LinearLayout summary = horizontal();
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        status = label("", 16, ink, false);
+        summary.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        retry = new Button(this);
+        retry.setText("Проверить снова");
+        SettingsStyle.button(retry, false);
+        retry.setOnClickListener(v -> requestCatalog());
+        summary.addView(retry);
+        root.addView(summary);
+        root.addView(label("Команды отправляются сразу после выбора или подтверждения.", 14, muted, false));
 
         HorizontalScrollView categoryScroller = new HorizontalScrollView(this);
         categoryScroller.setHorizontalScrollBarEnabled(false);
@@ -132,38 +127,69 @@ public final class VehicleControlActivity extends AppCompatActivity {
         return root;
     }
 
-    private void acceptCatalog(@NonNull List<CarControlDescriptor> values) {
-        runOnUiThread(() -> {
-            catalog.clear();
-            catalog.addAll(values);
+    private void requestCatalog() {
+        int serial = ++request;
+        status.removeCallbacks(timeout);
+        retry.setEnabled(false);
+        status.setText("Получаем список функций автомобиля…");
+        if (!catalog.isEmpty()) car.unsubscribeControlStates(stateListener);
+        catalog.clear();
+        states.clear();
+        rebuildCategories();
+        rebuildControls();
+        status.postDelayed(timeout, 8000);
+        car.requestControlCatalog(values -> runOnUiThread(() -> {
+            if (serial != request || isDestroyed() || isFinishing()) return;
+            status.removeCallbacks(timeout);
+            retry.setEnabled(true);
             Set<String> ids = new LinkedHashSet<>();
-            for (CarControlDescriptor value : values) ids.add(value.id);
-            car.subscribeControlStates(ids, stateListener);
+            for (CarControlDescriptor value : values) {
+                if (value.availability == CarControlDescriptor.Availability.UNSUPPORTED) continue;
+                if (ids.add(value.id)) catalog.add(value);
+            }
+            if (catalog.isEmpty()) {
+                status.setText(values.isEmpty() ? "Автомобиль не передал список функций."
+                        : "В полученном списке нет поддерживаемых функций.");
+                return;
+            }
             rebuildCategories();
             rebuildControls();
-            status.setText(values.isEmpty()
-                    ? "Автомобиль ещё не вернул каталог функций"
-                    : values.size() + " функций · выберите раздел");
-        });
+            updateStatus();
+            car.subscribeControlStates(ids, stateListener);
+        }));
+    }
+
+    private void updateStatus() {
+        int ready = 0;
+        String reason = "";
+        for (CarControlDescriptor descriptor : catalog) {
+            CarControlState state = states.get(descriptor.id);
+            if (state != null && !state.available) {
+                if (reason.isEmpty()) reason = state.valueLabel;
+            } else if (state != null || descriptor.availability == CarControlDescriptor.Availability.SUPPORTED) {
+                ready++;
+            }
+        }
+        String message = ready == 0 ? "Ожидаем подтверждения функций автомобиля"
+                : "Доступно функций " + ready + " из " + catalog.size();
+        status.setText(reason.isEmpty() ? message : message + " · " + reason);
     }
 
     private void acceptState(@NonNull CarControlState state) {
         runOnUiThread(() -> {
+            if (isDestroyed() || isFinishing() || catalog.isEmpty()) return;
             states.put(state.controlId, state);
             ControlTile tile = tiles.get(state.controlId);
             if (tile != null) tile.bind(state);
-            int known = 0;
-            for (CarControlState value : states.values()) if (value.known) known++;
-            status.setText("Синхронизировано " + known + " из " + catalog.size()
-                    + " · управление локально через ECARX");
+            updateStatus();
         });
     }
 
     private void rebuildCategories() {
         categories.removeAllViews();
         LinkedHashSet<String> names = new LinkedHashSet<>();
-        Collections.addAll(names, "Климат", "Сиденья", "Автомобиль", "Комфорт", "Медиа");
         for (CarControlDescriptor descriptor : catalog) names.add(descriptor.category);
+        categories.setVisibility(names.size() > 1 ? View.VISIBLE : View.GONE);
         if (!names.contains(selectedCategory) && !names.isEmpty()) {
             selectedCategory = names.iterator().next();
         }
@@ -242,7 +268,7 @@ public final class VehicleControlActivity extends AppCompatActivity {
             name.setMaxLines(2);
             value = label(descriptor.availability == CarControlDescriptor.Availability.UNKNOWN
                     ? "Синхронизация…" : "Готово", 12, muted, false);
-            value.setMaxLines(2);
+            value.setMaxLines(3);
             text.addView(name);
             text.addView(value);
             addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -253,10 +279,11 @@ public final class VehicleControlActivity extends AppCompatActivity {
 
         void bind(@NonNull CarControlState state) {
             setEnabled(state.available);
-            setAlpha(state.available ? 1f : .36f);
-            value.setText(!state.available ? "Недоступно в комплектации"
-                    : !state.known ? "Состояние уточняется" : state.valueLabel);
-            active = state.known && state.active;
+            setAlpha(state.available ? 1f : .76f);
+            value.setText(!state.available ? (state.valueLabel.isEmpty() ? "Сейчас недоступно" : state.valueLabel)
+                    : !state.known && descriptor.kind != CarControlDescriptor.Kind.ACTION
+                    ? "Состояние уточняется" : state.valueLabel);
+            active = state.available && state.known && state.active;
             setBackground(rounded(active ? activeSurface : cardSurface, 20));
             icon.setColorFilter(active ? accent : muted);
             if (dezz.status.widget.drivemode.ui.DriveModeIcons.isDrive(descriptor.id)) {
@@ -281,7 +308,7 @@ public final class VehicleControlActivity extends AppCompatActivity {
                             ? CarControlCommand.Operation.ACTIVATE
                             : CarControlCommand.Operation.TOGGLE, 1d);
             if (safety != null && safety.requiresConfirmation) {
-                new AlertDialog.Builder(this)
+                new SettingsDialogBuilder(this).plainContent()
                         .setTitle(descriptor.label)
                         .setMessage("Убедитесь, что рядом с механизмом нет людей и препятствий.")
                         .setNegativeButton("Отмена", null)
@@ -310,14 +337,14 @@ public final class VehicleControlActivity extends AppCompatActivity {
                     row.setMinHeight(dp(64)); return row;
                 }
             };
-            new AlertDialog.Builder(this).setTitle(descriptor.label).setAdapter(adapter,
+            new SettingsDialogBuilder(this).plainContent().setTitle(descriptor.label).setAdapter(adapter,
                     (dialog, which) -> send(descriptor, CarControlCommand.Operation.SET, descriptor.options.get(which).value))
                     .setNegativeButton("Отмена", null).show();
             return;
         }
         String[] labels = new String[descriptor.options.size()];
         for (int i = 0; i < labels.length; i++) labels[i] = descriptor.options.get(i).label;
-        new AlertDialog.Builder(this).setTitle(descriptor.label)
+        new SettingsDialogBuilder(this).plainContent().setTitle(descriptor.label)
                 .setItems(labels, (dialog, which) -> send(descriptor,
                         CarControlCommand.Operation.SET, descriptor.options.get(which).value))
                 .setNegativeButton("Отмена", null).show();
@@ -333,6 +360,7 @@ public final class VehicleControlActivity extends AppCompatActivity {
         TextView readout = label(formatValue(descriptor, initial), 24, accent, true);
         readout.setGravity(Gravity.CENTER);
         SeekBar seek = new SeekBar(this);
+        seek.setMinimumHeight(dp(52));
         seek.setMax(steps);
         seek.setProgress((int) Math.round((initial - descriptor.minimum) / descriptor.step));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -345,7 +373,7 @@ public final class VehicleControlActivity extends AppCompatActivity {
         });
         body.addView(readout);
         body.addView(seek);
-        new AlertDialog.Builder(this).setTitle(descriptor.label).setView(body)
+        new SettingsDialogBuilder(this).plainContent().setTitle(descriptor.label).setView(body)
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Применить", (dialog, which) -> send(descriptor,
                         CarControlCommand.Operation.SET,

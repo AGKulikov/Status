@@ -47,10 +47,12 @@ public class LauncherRoutesInteractionTest {
                 int original = disk.getInt(key, 5);
                 int next = original == 7 ? 6 : 7;
                 Intent intent = click(owner, passenger
-                        ? "Все приложения на экране пассажира" : "Все приложения водителя");
+                        ? "Приложения рабочего стола пассажира" : "Все приложения водителя");
                 assertEquals(apps.getName(), intent.getComponent().getClassName());
                 try (ActivityController<? extends AllAppsSettingsActivity> child = Robolectric.buildActivity(apps, intent).setup()) {
                     assertTrue(SettingsEditSession.find(child.get()).isNested());
+                    View gridButton = ReflectionHelpers.getField(child.get(), "gridButton");
+                    gridButton.performClick();
                     SettingsSeekBar columns = firstSlider(child.get().findViewById(android.R.id.content));
                     assertNotNull(columns);
                     columns.setProgressFromUser(next - 3);
@@ -71,9 +73,22 @@ public class LauncherRoutesInteractionTest {
         }
     }
 
+    @Test public void passengerHomeLinksToTheDistinctPanelList() {
+        try (ActivityController<PassengerHomeAllAppsSettingsActivity> controller =
+                     Robolectric.buildActivity(PassengerHomeAllAppsSettingsActivity.class).setup()) {
+            PassengerHomeAllAppsSettingsActivity home = controller.get();
+            assertEquals("Приложения рабочего стола пассажира", home.getTitle());
+            Intent intent = click(home, "Приложения боковой панели пассажира");
+            assertEquals(PassengerAllAppsSettingsActivity.class.getName(), intent.getComponent().getClassName());
+            assertFalse(SettingsEditSession.find(home).dirty());
+        }
+    }
+
     @Test public void passengerPanelUsesOnlyItsOwnSavedGrid() {
         try (ActivityController<PassengerAllAppsSettingsActivity> c =
                      Robolectric.buildActivity(PassengerAllAppsSettingsActivity.class).setup()) {
+            View gridButton = ReflectionHelpers.getField(c.get(), "gridButton");
+            gridButton.performClick();
             firstSlider(c.get().findViewById(android.R.id.content)).setProgressFromUser(5);
             button(c.get(), "Сохранить").performClick();
             assertEquals(8, disk(c.get()).getInt("passengerAllAppsColumns", 5));
@@ -86,12 +101,34 @@ public class LauncherRoutesInteractionTest {
         for (Class<? extends LauncherSettingsActivity> type :
                 Arrays.asList(LauncherSettingsActivity.class, PassengerLauncherSettingsActivity.class)) {
             try (ActivityController<? extends LauncherSettingsActivity> c = Robolectric.buildActivity(type).setup()) {
-                Intent intent = click(c.get(), "Медиаплеер и автозапуск музыки");
+                Intent intent = click(c.get(), "Плеер и автозапуск музыки · оба экрана");
                 assertEquals(MediaPanelSettingsActivity.class.getName(), intent.getComponent().getClassName());
                 assertEquals(type == PassengerLauncherSettingsActivity.class,
                         intent.getBooleanExtra(LauncherProfileActivity.EXTRA_PASSENGER_PROFILE, false));
-                assertEquals("Всегда управлять выбранным плеером",
-                        intent.getStringExtra(SettingsAppearance.EXTRA_FOCUS));
+                assertTrue(intent.getBooleanExtra(MediaPanelSettingsActivity.EXTRA_PLAYER, false));
+            }
+        }
+    }
+
+    @Test public void playerAndWidgetHaveDifferentControlsAndALinkBack() {
+        try (ActivityController<MediaPanelSettingsActivity> widget =
+                     Robolectric.buildActivity(MediaPanelSettingsActivity.class).setup()) {
+            MediaPanelSettingsActivity page = widget.get();
+            assertNotNull(page.settingsPreview());
+            assertNull(SettingsScreensInteractionTest.find(page.getWindow().getDecorView(),
+                    "Автоматически продолжать музыку после загрузки"));
+            Intent player = click(page, "Плеер и автозапуск музыки");
+            assertTrue(player.getBooleanExtra(MediaPanelSettingsActivity.EXTRA_PLAYER, false));
+            try (ActivityController<MediaPanelSettingsActivity> child =
+                         Robolectric.buildActivity(MediaPanelSettingsActivity.class, player).setup()) {
+                MediaPanelSettingsActivity playback = child.get();
+                assertNull(playback.settingsPreview());
+                assertNotNull(button(playback, "Автоматически продолжать музыку после загрузки"));
+                assertNull(SettingsScreensInteractionTest.find(playback.getWindow().getDecorView(),
+                        "Показывать медиаблок на HOME"));
+                button(playback, "Оформление медиаблока").performClick();
+                assertNull(Shadows.shadowOf(playback).getNextStartedActivity());
+                assertTrue(playback.isFinishing());
             }
         }
     }

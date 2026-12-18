@@ -80,26 +80,14 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
         renderCatalogStatus();
     }
 
+    @Override protected boolean usesEditorSections() { return false; }
+
     @NonNull
     private View buildScreen() {
         NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout page = column();
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
-
-        page.addView(label("Каждое правило сопоставляет Android Intent action с одной командой. "
-                + "Введите понятный префикс, например sh.car.parkovka: приложение добавит к нему "
-                + "секретный суффикс. Затем скопируйте из карточки полное action и укажите его "
-                + "на руле вместе с целевым приложением ru.natro.statuswidget. Extras не нужны "
-                + "и не могут изменить сохранённую команду. Полное action работает как секрет: "
-                + "не публикуйте его и используйте только доверенные приложения магнитолы. "
-                + "Основной виджет должен быть включён, а Sprut.hub — подключён и синхронизирован."),
-                topMargin(10));
-        TextView coldStart = label("Резервный запуск после выгрузки процесса: action "
-                + "ru.natro.statuswidget.SCENARIO_TRIGGER и два строковых extra из карточки: "
-                + "trigger_id и trigger_token. Команда всё равно берётся только из этого экрана.");
-        coldStart.setTextColor(0xFFFFB74D);
-        page.addView(coldStart, topMargin(8));
 
         LinearLayout catalogRow = row();
         catalogRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -122,7 +110,7 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
         listHeader.setGravity(Gravity.CENTER_VERTICAL);
         listHeader.addView(heading("Правила", 20), weighted());
         Button add = new Button(this);
-        add.setText("Добавить");
+        add.setText("Добавить правило");
         add.setEnabled(loadError == null);
         add.setOnClickListener(view -> showEditor(-1));
         listHeader.addView(add);
@@ -134,6 +122,18 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
             error.setTextColor(0xFFFF6B6B);
             page.addView(error, topMargin(8));
         }
+
+        Button help = new Button(this);
+        help.setText("Как настроить внешнюю команду");
+        help.setOnClickListener(view -> new dezz.status.widget.settings.SettingsDialogBuilder(this)
+                .setTitle("Как настроить внешнюю команду")
+                .setMessage("1. Включите основной виджет и подключите Sprut.hub.\n\n"
+                        + "2. Добавьте правило. Задайте префикс команды, например sh.car.parkovka, "
+                        + "и выберите действие. Natro добавит секретный суффикс.\n\n"
+                        + "3. Скопируйте команду в поле action приложения, которое отправляет Android Intent. "
+                        + "Укажите пакет " + getPackageName() + ". Дополнительные параметры не нужны.")
+                .setPositiveButton(android.R.string.ok, null).show());
+        page.addView(help, topMargin(8));
 
         ruleHost = column();
         page.addView(ruleHost, matchWrap());
@@ -175,16 +175,15 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
     private void renderCatalogStatus() {
         if (catalogStatus == null) return;
         if (catalog.accessories().isEmpty()) {
-            catalogStatus.setText("Цели Sprut.hub не загружены.");
-            catalogStatus.setTextColor(0xFFFFB74D);
+            catalogStatus.setText("Sprut.hub · устройства не загружены");
+            catalogStatus.setTextColor(getColor(R.color.settings_warning));
         } else if (catalogFresh) {
-            catalogStatus.setText("Актуальный каталог: " + catalog.accessories().size()
-                    + " устройств");
-            catalogStatus.setTextColor(0xFF66BB6A);
+            catalogStatus.setText("Sprut.hub · подключён. Устройств — " + catalog.accessories().size());
+            catalogStatus.setTextColor(getColor(R.color.settings_success));
         } else {
-            catalogStatus.setText("Показан последний сохранённый каталог: "
-                    + catalog.accessories().size() + " устройств");
-            catalogStatus.setTextColor(0xFFFFB74D);
+            catalogStatus.setText("Sprut.hub · сохранённый список. Устройств — "
+                    + catalog.accessories().size());
+            catalogStatus.setTextColor(getColor(R.color.settings_warning));
         }
     }
 
@@ -212,7 +211,7 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
 
         LinearLayout title = row();
         title.setGravity(Gravity.CENTER_VERTICAL);
-        title.addView(heading(rule.intentAction, 18), weighted());
+        title.addView(heading(IntentActionRule.intentActionPrefix(rule.intentAction), 18), weighted());
         Switch enabled = new Switch(this);
         enabled.setText("Вкл.");
         enabled.setChecked(rule.enabled);
@@ -231,12 +230,14 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
                 + firstNonBlank(rule.characteristicLabel, rule.command.resourceId);
         String command = ActionBinding.OPERATION_TOGGLE.equals(rule.command.operation)
                 ? "TOGGLE" : "SET = " + payloadDisplay(rule.command.payload);
-        card.addView(label("Цель: " + target + "\nКоманда: " + command
-                + "\npath: " + rule.command.resourceId + "  •  ID: " + rule.id
-                + "\nРезервный trigger_token: " + rule.triggerToken), topMargin(6));
+        card.addView(label(target + "\nКоманда: " + command), topMargin(6));
+        TextView warning = label("Полная команда содержит секретный код. "
+                + "Копируйте её только в доверенные приложения.");
+        warning.setTextColor(getColor(R.color.settings_warning));
+        card.addView(warning, topMargin(8));
 
         Button copyAction = new Button(this);
-        copyAction.setText("Копировать полное action");
+        copyAction.setText("Копировать команду");
         copyAction.setOnClickListener(view -> {
             ClipboardManager clipboard = getSystemService(ClipboardManager.class);
             if (clipboard == null) {
@@ -245,9 +246,29 @@ public final class IntentScenarioSettingsActivity extends dezz.status.widget.set
             }
             clipboard.setPrimaryClip(ClipData.newPlainText("Android Intent action",
                     rule.intentAction));
-            Toast.makeText(this, "Полное action скопировано", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Команда скопирована", Toast.LENGTH_SHORT).show();
         });
         card.addView(copyAction, topMargin(8));
+
+        Button fallback = new Button(this);
+        fallback.setText("Резервный запуск");
+        fallback.setOnClickListener(view -> {
+            TextView details = label("Если Natro выгружен из памяти, отправьте Android Intent "
+                    + "в " + getPackageName() + " со следующими строковыми параметрами. "
+                    + "Не передавайте код посторонним.\n\naction = "
+                    + dezz.status.widget.automation.ScenarioTriggerReceiver.ACTION_TRIGGER
+                    + "\ntrigger_id = " + rule.id + "\ntrigger_token = " + rule.triggerToken
+                    + "\n\nПолная команда: " + rule.intentAction
+                    + "\nПуть устройства: " + rule.command.resourceId);
+            details.setTextIsSelectable(true);
+            details.setPadding(dp(18), dp(10), dp(18), dp(10));
+            NestedScrollView scroll = new NestedScrollView(this);
+            scroll.addView(details);
+            new dezz.status.widget.settings.SettingsDialogBuilder(this).plainContent()
+                    .setTitle("Резервный запуск").setView(scroll)
+                    .setPositiveButton(android.R.string.ok, null).show();
+        });
+        card.addView(fallback, topMargin(6));
 
         LinearLayout actions = row();
         Button edit = new Button(this);

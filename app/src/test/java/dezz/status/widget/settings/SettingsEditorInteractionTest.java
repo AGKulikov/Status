@@ -217,25 +217,32 @@ public class SettingsEditorInteractionTest {
         }
     }
 
-    @Test public void homePanelsSwitchWithOnePickerAndUseTheCanonicalActionsEditor() {
-        try (ActivityController<dezz.status.widget.PanelElementSettingsActivity> controller =
-                     Robolectric.buildActivity(dezz.status.widget.PanelElementSettingsActivity.class)) {
-            dezz.status.widget.PanelElementSettingsActivity screen = controller.setup().visible().get();
-            View root = screen.findViewById(android.R.id.content);
-            measure(root);
-            assertTrue(find(root, "Приложения").isSelected());
-            assertTrue(find(root, "Столбцов приложений").isShown());
-            find(root, "Часы").performClick();
-            measure(root);
-            assertTrue(find(root, "Часы").isSelected());
-            assertTrue(find(root, "Показывать часы на главном экране").isShown());
-            assertNull(find(root, "Столбцов приложений"));
-            assertNull(find(root, "Столбцов плиток"));
-            assertNull(find(root, "Столбцов избранного"));
-            find(root, "Иконки и действия").performClick();
-            assertEquals(dezz.status.widget.LauncherShortcutSettingsActivity.class.getName(),
-                    Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
-            SettingsEditSession.find(screen).cancel(screen);
+    @Test public void homePanelsOpenDirectlyWithoutAnIntermediatePicker() {
+        for (boolean clock : new boolean[]{false, true}) {
+            android.content.Intent intent = new android.content.Intent().putExtra(
+                    dezz.status.widget.PanelElementSettingsActivity.EXTRA_PANEL_ID,
+                    clock ? dezz.status.widget.launcher.LauncherLayoutStore.CLOCK
+                            : dezz.status.widget.launcher.LauncherLayoutStore.APPS);
+            try (ActivityController<dezz.status.widget.PanelElementSettingsActivity> controller =
+                         Robolectric.buildActivity(dezz.status.widget.PanelElementSettingsActivity.class, intent)) {
+                dezz.status.widget.PanelElementSettingsActivity screen = controller.setup().visible().get();
+                View root = screen.findViewById(android.R.id.content);
+                measure(root);
+                assertEquals(clock ? "Часы" : "Блок приложений", screen.getTitle());
+                assertNull(find(root, "Иконки и действия"));
+                assertFalse(SettingsEditSession.find(screen).dirty());
+                if (clock) {
+                    assertTrue(find(root, "Показывать часы на главном экране").isShown());
+                    assertNull(find(root, "Столбцов приложений"));
+                } else {
+                    assertTrue(find(root, "Столбцов приложений").isShown());
+                    assertNull(find(root, "Показывать часы на главном экране"));
+                    find(root, "Избранные приложения").performClick();
+                    assertEquals(dezz.status.widget.FavoriteAppsSettingsActivity.class.getName(),
+                            Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
+                }
+                SettingsEditSession.find(screen).cancel(screen);
+            }
         }
     }
     @Test public void shadeStageFitsAndDragMapsBackToLogicalCoordinates() {
@@ -265,9 +272,15 @@ public class SettingsEditorInteractionTest {
             SystemShadeConfig.Element edited = store.load().element(SystemShadeConfig.Kind.BRIGHTNESS);
             assertEquals(source.x + 100, edited.x, initial.editorSnapPx / 2f);
             assertEquals(source.width, edited.width);
-            find(root, "Настроить").performClick();
+            assertTrue(canvas.getChildAt(0).isSelected());
+            canvas.getChildAt(1).performClick();
             measure(root);
-            assertTrue(find(root, "Оформление").isSelected());
+            assertFalse(canvas.getChildAt(0).isSelected());
+            assertTrue(canvas.getChildAt(1).isSelected());
+            assertTrue(((View) find(root, "Громкость").getParent()).isSelected());
+            ((View) find(root, "Яркость").getParent()).performClick();
+            measure(root);
+            assertTrue(canvas.getChildAt(0).isSelected());
             assertTrue(find(root, "Шрифт").isShown());
             SettingsEditSession.find(screen).cancel(screen);
             owner.pause().stop();

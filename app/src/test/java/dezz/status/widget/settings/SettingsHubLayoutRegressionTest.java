@@ -50,7 +50,7 @@ public class SettingsHubLayoutRegressionTest {
                 View decor = activity.getWindow().getDecorView();
                 SettingsScreensInteractionTest.measure(decor);
                 ArrayList<View> rows = new ArrayList<>();
-                decor.findViewsWithText(rows, "Автопродление на iPhone", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                decor.findViewsWithText(rows, "Продление приложений iPhone", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
                 assertEquals(1, rows.size());
                 assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
                 assertTrue(rows.get(0).performClick());

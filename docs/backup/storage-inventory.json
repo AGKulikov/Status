@@ -252,32 +252,32 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/FullBackupActivity.java": {
-      "sha256": "18a095b1d0c8a047826460bc72c620e8c01e337083daecca1f3d2e6ca2640ba7",
+      "sha256": "275081bd0e2db0b53e275a508e54b3dffc47293f85b4d83158b3ebb4e117c267",
       "access_kinds": [
         "external_resource",
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/HudLcaPatchActivity.java": {
-      "sha256": "09e86f997ba41e77133983c71925b8ffdf847d39b334b8468b27b42d7a022725",
+      "sha256": "afbe93285962cd01d16177758662ce6842df89c4ba0a32fc927963d1c7b69b4a",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java": {
-      "sha256": "a4887f56cc02542e17928892344713c073448a49c822b64f336da3f7189372bf",
+      "sha256": "bd7a4c4e40e505f6ef9ae17f7e580e8ebbdcd34d2e7fc295b3c413fa97f90dc3",
       "access_kinds": [
         "external_resource"
       ]
     },
     "app/src/main/java/dezz/status/widget/LiveActivityApnsSettingsActivity.java": {
-      "sha256": "91ae61453a9b0ca83a8bc0cce459b09c4e348b0d95db34f000495a4e4cbfb19d",
+      "sha256": "c2d229aa3c1862c4144c73bcbc49b05d5b2f50c19f78d6b1e381d07216eaa5b8",
       "access_kinds": [
         "external_resource"
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "ca81c32787a34ad6193f5ba18cc8c6fda951393f020228ec12b800712c2d23f6",
+      "sha256": "8631224b9dcb819fc85dd7e50354d30ced50ff1d07f30cae0402baba9cbdbfe4",
       "access_kinds": [
         "files"
       ]
@@ -302,7 +302,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PresetsActivity.java": {
-      "sha256": "5689692571d9078796c7a1cf8965c07d345fa704c31ba35fafd62e33d7c1238b",
+      "sha256": "15419df3226c2a55b981dc555e326823b075fb5f89e2d7627a929b1700a3886e",
       "access_kinds": [
         "external_resource",
         "files"
@@ -321,7 +321,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/SettingsHubActivity.java": {
-      "sha256": "a83982ef98cdff99a32111a19d0573b96e524254e04113d55df2e5c7f26fef91",
+      "sha256": "9cdde2baad556fe35a98d9dc07e1792a7aa6b728f1d51934c5d978e768244f20",
       "access_kinds": [
         "external_resource",
         "files"
@@ -450,7 +450,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/DiagnosticsActivity.java": {
-      "sha256": "e98d930ca56fc3355999f7d265d8ca8d33ad433cf27c960156782ba9ac11fea7",
+      "sha256": "e6be9d22c9b0adc97a37bab0f0f9e0cac3d9b6fbf321101752cdf4541c29172e",
       "access_kinds": [
         "files"
       ]
@@ -663,7 +663,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/servicemode/NatroSelfVisibility.java": {
-      "sha256": "68d2b63a8084434046a9293f8acc96ce912b6614b49999ab87c13b8d23100627",
+      "sha256": "749fc9313eaa2aa8ed05219aaad7884c8eb69a7aadcf16415da5545c8445e056",
       "access_kinds": [
         "preferences"
       ]
@@ -804,7 +804,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/FileManagerActivity.java": {
-      "sha256": "1de859b915d140389116e50e4289688ec8840384e7e4ddf0079f335b4240fc77",
+      "sha256": "33cd0218650b0780c643526f916caacb6c70f3d024eef5b72053ebc5944fa472",
       "access_kinds": [
         "external_resource",
         "files",
@@ -849,7 +849,7 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/Lab.java": {
-      "sha256": "9609dea303eac6cf64ee7b9a8be02f02a5d179e96018e013f0f21e615bba9fb6",
+      "sha256": "152d073e2590a8255e929ae43b561e1b76672d60ebc7ac187c0ebfca0cf30ea2",
       "access_kinds": [
         "external_resource",
         "files"

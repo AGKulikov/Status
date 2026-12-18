@@ -37,6 +37,9 @@ import dezz.status.widget.launcher.LauncherShortcutStore;
 import dezz.status.widget.launcher.ShortcutActionPicker;
 import dezz.status.widget.settings.AppleColorPickerDialog;
 import dezz.status.widget.settings.SettingsBackNavigation;
+import dezz.status.widget.settings.SettingsEditorLayout;
+import dezz.status.widget.settings.SettingsSection;
+import dezz.status.widget.settings.SettingsStyle;
 import dezz.status.widget.settings.VectorIconPickerDialog;
 
 /** Editor for the independent mixed-content Favorites drawer on the driver rail. */
@@ -59,10 +62,9 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         preferences = new Preferences(this);
         panelStore = new DriverFavoritesPanelStore(preferences, passengerPanel());
         panel = panelStore.resolve(selectedPanel().get());
-        selectedPanel().set(panel.id);
         store = LauncherShortcutStore.forPanelFavorites(preferences, panel.id, passengerPanel());
         picker = new ShortcutActionPicker(this, preferences, store, this::changed);
-        setTitle((passengerPanel() ? "Избранное пассажира · " : "Избранное водителя · ") + panel.title);
+        setTitle(profileTitle());
         View content = buildContent();
         setContentView(content);
         SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
@@ -76,6 +78,10 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         refresh();
     }
 
+    private String profileTitle() {
+        return passengerPanel() ? "Избранное пассажира" : "Избранное водителя";
+    }
+
     @NonNull
     private View buildContent() {
         ScrollView scroll = new ScrollView(this);
@@ -83,33 +89,45 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(24), dp(18), dp(24), dp(32));
-        root.setBackgroundColor(0xFF0B0E13);
+        root.setBackgroundColor(SettingsStyle.background(this));
         scroll.addView(root, new ScrollView.LayoutParams(match(), wrap()));
 
-        root.addView(text("Можно создать любое количество независимых компактных панелей. "
-                + "Каждая вызывающая кнопка привязывается к выбранной панели, а автоматизация "
-                + "может адресно показать или скрыть её без нажатия.",
-                14, 0xFF8E8E93), rowParams());
-
+        boolean multiple = panelStore.load().size() > 1;
         LinearLayout panelActions = new LinearLayout(this);
-        MaterialButton select = compact("Выбрать");
-        select.setOnClickListener(view -> choosePanel());
-        panelActions.addView(select, weighted());
-        MaterialButton addPanel = compact("＋ Новая");
-        addPanel.setOnClickListener(view -> createPanel());
-        panelActions.addView(addPanel, weightedMargin());
-        MaterialButton rename = compact("Название");
+        panelActions.setGravity(Gravity.CENTER_VERTICAL);
+        if (multiple) {
+            MaterialButton select = compact(panel.title);
+            select.setIconResource(R.drawable.ic_expand_more);
+            select.setIconGravity(MaterialButton.ICON_GRAVITY_END);
+            select.setContentDescription("Выбрать панель. " + panel.title);
+            select.setOnClickListener(view -> choosePanel());
+            panelActions.addView(select, weighted());
+        } else {
+            panelActions.addView(text(panel.title, 20, SettingsStyle.ink(this)), weighted());
+        }
+        MaterialButton rename = compact("Переименовать");
         rename.setOnClickListener(view -> renamePanel());
         panelActions.addView(rename, weightedMargin());
-        if (panelStore.load().size() > 1) {
-            MaterialButton removePanel = compact("Удалить");
-            removePanel.setTextColor(0xFFFF453A);
+        MaterialButton addPanel = compact("Новая панель");
+        addPanel.setOnClickListener(view -> createPanel());
+        panelActions.addView(addPanel, weightedMargin());
+        if (multiple) {
+            MaterialButton removePanel = compact("Удалить панель");
             removePanel.setOnClickListener(view -> removePanel());
             panelActions.addView(removePanel, weightedMargin());
         }
-        root.addView(panelActions, rowParams());
+        root.addView(SettingsEditorLayout.section(panelActions, SettingsSection.MAIN, "Кнопки"), rowParams());
+        count = text("", 14, 0xFFC7C7CC);
+        root.addView(count, rowParams());
+        MaterialButton add = button("＋ Добавить элемент");
+        add.setOnClickListener(view -> picker.showNew());
+        root.addView(add, rowParams());
+        rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        root.addView(rows, rowParams());
 
-        root.addView(text("Видимая сетка", 19, Color.WHITE), rowParams());
+        root.addView(SettingsEditorLayout.section(text("Видимая сетка", 19, SettingsStyle.ink(this)),
+                SettingsSection.POSITION, "Раскладка"), rowParams());
         settingSlider(root, "Столбцы", DriverFavoritesPanelConfig.MIN_COLUMNS,
                 DriverFavoritesPanelConfig.MAX_COLUMNS, panel.columns, "",
                 value -> panel.columns = value);
@@ -122,10 +140,6 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         settingSlider(root, "Расстояние между ячейками", 0,
                 DriverFavoritesPanelConfig.MAX_GAP_PX, panel.gapPx, " px",
                 value -> panel.gapPx = value);
-        autoCloseSlider(root);
-        root.addView(text("Таймер запускается при открытии этой панели и начинается заново "
-                + "после касания, прокрутки или удержания внутри неё.",
-                13, 0xFF8E8E93), rowParams());
 
         MaterialSwitch border = new MaterialSwitch(this);
         border.setText("Показывать границы ячеек");
@@ -135,12 +149,12 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
             panel.borderEnabled = checked;
             savePanel();
         });
-        root.addView(border, rowParams());
+        root.addView(SettingsEditorLayout.section(border, SettingsSection.APPEARANCE), rowParams());
         settingSlider(root, "Толщина границы", 0,
                 DriverFavoritesPanelConfig.MAX_BORDER_WIDTH_PX,
                 panel.borderWidthPx, " px", value -> panel.borderWidthPx = value);
         MaterialButton borderColor = button("Цвет границы ячеек");
-        AppleColorPickerDialog.decorateButton(borderColor, "Цвет границы",
+        AppleColorPickerDialog.decorateButton(borderColor, "Цвет границы ячеек",
                 panel.borderColor);
         borderColor.setOnClickListener(view -> AppleColorPickerDialog.show(this,
                 "Цвет границы ячеек", panel.borderColor,
@@ -150,7 +164,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
                         if (value == null) return;
                         panel.borderColor = value;
                         AppleColorPickerDialog.decorateButton(borderColor,
-                                "Цвет границы", value);
+                                "Цвет границы ячеек", value);
                     }
 
                     @Override public void onSelected(@Nullable String value) {
@@ -159,26 +173,18 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
                     }
                 }));
         root.addView(borderColor, rowParams());
-        root.addView(text("Фон этой панели всегда совпадает с фоном панели водителя. "
-                + "Если элементов больше видимой сетки, список прокручивается.",
-                13, 0xFF8E8E93), rowParams());
 
-        root.addView(text("Ячейки · без ограничения количества", 19, Color.WHITE), rowParams());
-        count = text("", 14, 0xFFC7C7CC);
-        root.addView(count, rowParams());
-        MaterialButton add = button("＋ Добавить элемент");
-        add.setOnClickListener(view -> picker.showNew());
-        root.addView(add, rowParams());
-        rows = new LinearLayout(this);
-        rows.setOrientation(LinearLayout.VERTICAL);
-        root.addView(rows, rowParams());
+        root.addView(SettingsEditorLayout.section(text(
+                "Отсчёт начинается при открытии панели. Касание, прокрутка или удержание запускают таймер заново.",
+                16, SettingsStyle.muted(this)), SettingsSection.BEHAVIOR, "Автозакрытие"), rowParams());
+        autoCloseSlider(root);
         return scroll;
     }
 
     private void refresh() {
         if (rows == null) return;
         List<LauncherShortcutStore.Shortcut> values = store.all();
-        count.setText(values.size() + " элементов · без лимита");
+        count.setText("Элементов " + values.size() + " · без ограничения количества");
         rows.removeAllViews();
         if (values.isEmpty()) {
             rows.addView(text("Элементов пока нет.", 16, 0xFF8E8E93), rowParams());
@@ -224,8 +230,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         head.addView(down, new LinearLayout.LayoutParams(dp(52), dp(46)));
         body.addView(head);
 
-        TextView sizeLabel = text("Размер иконки: " + shortcut.iconSizePx + " px",
-                13, 0xFFC7C7CC);
+        TextView sizeLabel = text("Размер иконки", 13, 0xFFC7C7CC);
         body.addView(sizeLabel, rowParams());
         SeekBar size = new dezz.status.widget.settings.SettingsSeekBar(this, LauncherShortcutStore.MIN_ICON_SIZE_PX, 1, " px");
         size.setMax(LauncherShortcutStore.MAX_ICON_SIZE_PX
@@ -236,7 +241,6 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 selected = LauncherShortcutStore.MIN_ICON_SIZE_PX + progress;
-                sizeLabel.setText("Размер иконки: " + selected + " px");
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {
@@ -372,10 +376,9 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
         String[] labels = new String[panels.size()];
         for (int index = 0; index < panels.size(); index++) {
             DriverFavoritesPanelConfig value = panels.get(index);
-            labels[index] = value.title + " · " + value.columns + " × "
-                    + value.visibleRows + " [" + value.id + "]";
+            labels[index] = value.title;
         }
-        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle("Избранное водителя")
+        new dezz.status.widget.settings.SettingsDialogBuilder(this).setTitle(profileTitle())
                 .setItems(labels, (dialog, which) -> openPanel(panels.get(which).id))
                 .setNegativeButton("Отмена", null).show();
     }
@@ -436,7 +439,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
     private void settingSlider(@NonNull LinearLayout host, @NonNull String title,
                                int minimum, int maximum, int current,
                                @NonNull String suffix, @NonNull IntSetter setter) {
-        TextView label = text(title + ": " + current + suffix, 14, 0xFFC7C7CC);
+        TextView label = text(title, 14, 0xFFC7C7CC);
         host.addView(label, rowParams());
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
         seek.setMax(Math.max(0, maximum - minimum));
@@ -447,7 +450,6 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 selected = minimum + progress;
-                label.setText(title + ": " + selected + suffix);
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) {
@@ -466,7 +468,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
                                 @NonNull String suffix,
                                 @NonNull LauncherShortcutStore.Shortcut shortcut,
                                 @NonNull IntSetter setter) {
-        TextView label = text(title + ": " + current + suffix, 14, 0xFFC7C7CC);
+        TextView label = text(title, 14, 0xFFC7C7CC);
         host.addView(label, rowParams());
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, minimum, 1, suffix);
         seek.setMax(Math.max(0, maximum - minimum));
@@ -477,7 +479,6 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 selected = minimum + progress;
-                label.setText(title + ": " + selected + suffix);
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) {
@@ -494,7 +495,8 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
 
     private void autoCloseSlider(@NonNull LinearLayout host) {
         int current = panel.autoCloseSeconds;
-        TextView label = text(autoCloseLabel(current), 14, 0xFFC7C7CC);
+        TextView label = text("Автозакрытие без активности", 14, 0xFFC7C7CC);
+        label.setContentDescription(autoCloseLabel(current));
         host.addView(label, rowParams());
         SeekBar seek = new dezz.status.widget.settings.SettingsSeekBar(this, DriverFavoritesPanelConfig.MIN_AUTO_CLOSE_SECONDS - 1, 1, " с").firstValue("Выкл.");
         int maximumProgress = DriverFavoritesPanelConfig.MAX_AUTO_CLOSE_SECONDS
@@ -507,7 +509,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
             @Override public void onProgressChanged(SeekBar bar, int progress,
                                                     boolean fromUser) {
                 selected = autoCloseSeconds(progress);
-                label.setText(autoCloseLabel(selected));
+                label.setContentDescription(autoCloseLabel(selected));
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) {
@@ -613,7 +615,7 @@ public class DriverFavoritesSettingsActivity extends dezz.status.widget.settings
 
     @NonNull
     private LinearLayout.LayoutParams weighted() {
-        return new LinearLayout.LayoutParams(0, dp(46), 1f);
+        return new LinearLayout.LayoutParams(0, wrap(), 1f);
     }
 
     @NonNull

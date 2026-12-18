@@ -53,7 +53,7 @@ CONTROL = re.compile(
     r'numericField|dialogSeek|\w*Slider|color\w*|switch\w*|stringField|add(?!View|Hint|Title|Header|Section)\w*|labeled\w*|'
     r'visual(?:Color|Int|Spinner|Switch)|OptionalColorButton|\w+ColorField)\s*\('
     r'[^;{}]{0,160}?"((?:[^"\\]|\\.)*[А-Яа-яЁё](?:[^"\\]|\\.)*)"')
-EXCLUDE = {'Отмена', 'Применить', 'Назад', 'Готово', 'Удалить', 'Добавить', 'Убрать', 'Обновить',
+EXCLUDE = {'Выбрать элементы', 'Предпросмотр обновлён', 'Приложения боковой панели пассажира', 'Карта на центральном экране', 'Отмена', 'Применить', 'Назад', 'Готово', 'Удалить', 'Добавить', 'Убрать', 'Обновить',
            'Очистить', 'В меню', 'Блок пуст', 'Элемент не выбран', 'Показ уведомлений',
            'Иконки приложений телефона', 'Иконки и действия', 'Приложения пассажира',
            'Общие настройки меню «Все приложения»', 'Настроить «Избранное» пассажира',
@@ -95,7 +95,7 @@ def control_labels(source, screen, passenger):
         if source[max(0, match.start()-28):match.start()].endswith('destinationStatus.'):
             continue
         if screen == 'LauncherSettingsActivity':
-            if ('лаунчер пассажира' in label.lower() and not passenger
+            if ('рабочий стол пассажира' in label.lower() and not passenger
                     or 'домашний экран по умолчанию' in label.lower() and passenger):
                 continue
         start, owner = next(((a, name) for a, b, name in methods if a <= match.start() < b), (0, ''))
@@ -147,6 +147,9 @@ def control_labels(source, screen, passenger):
             if method == 'showInformationGroupSettings' and method in allowed:
                 for label in re.findall(r'compactButton\("(Цвет фона ряда|Состав ряда / сменить группу)"', source[start:end]):
                     yield label, allowed[method], ''
+    if screen == 'SprutHubSettingsActivity':
+        for label in re.findall(r'smallButton\("(Обновить показания автомобиля)"',source):
+            yield label, '', ''
     if screen == 'AllAppsSettingsActivity':
         for label in re.findall(r'text\("(Показывать приложения)"', source):
             yield label, '', ''
@@ -166,7 +169,7 @@ def control_labels(source, screen, passenger):
 
 def resource_keys(source, screen):
     if screen in {'MainActivity', 'PresetsActivity'}:
-        layouts = ['section_general', 'section_appearance', 'section_layout'] if screen == 'MainActivity' else ['activity_presets']
+        layouts = ['section_general', 'section_status_position', 'section_appearance', 'section_layout'] if screen == 'MainActivity' else ['activity_presets']
         for name in layouts:
             for item in ET.parse(MAIN / 'res/layout' / (name+'.xml')).iter():
                 key = item.get('{http://schemas.android.com/apk/res/android}text', '')
@@ -178,10 +181,36 @@ def resource_keys(source, screen):
                 continue
             for key in re.findall(r'R\.string\.(phone_\w+)', source[start:end]):
                 if key.endswith(('_title', '_enable')) or key in {
-                        'phone_choose_device', 'phone_open_bluetooth', 'phone_le_enrollment_start',
+                        'phone_device_title', 'phone_open_bluetooth', 'phone_le_enrollment_start',
                         'phone_le_enrollment_forget', 'phone_notification_delay_external_overlays',
                         'phone_test_ancs', 'phone_sprut_choose', 'phone_sprut_ancs_choose'}:
                     yield key
+
+
+def scoped_labels(source, screen):
+    # Shared editors use the very same launch contexts for catalog rows and search results.
+    methods = {name:source[a:b] for a,b,name in method_ranges(source)}
+    def in_method(name):
+        return {label for label,_,_ in control_labels(methods.get(name, ''), screen, False)}
+    if screen == 'NavigatorWindowSettingsActivity':
+        return {label:['navigator_map'] for label in in_method('addMainMap')}
+    if screen == 'MediaPanelSettingsActivity':
+        return {label:['music_player'] for label in in_method('addPlaybackSettings')}
+    if screen == 'ClimatePanelSettingsActivity':
+        # The shared visual controls are independent in the widget and overlay stores.
+        out = {label:['home_climate'] for label in in_method('addLauncherSettings')}
+        for label in in_method('buildContent'):
+            out.setdefault(label, ['', 'home_climate'])
+        return out
+    if screen == 'PanelElementSettingsActivity':
+        out = {}
+        for label,_,_ in control_labels(source,screen,False):
+            if 'час' in label.lower():
+                out[label] = ['home_clock']
+            elif not ('приложен' in label.lower() or label == 'Приложения'):
+                out[label] = ['', 'home_clock']
+        return out
+    return {}
 
 
 def build():
@@ -190,7 +219,7 @@ def build():
     values = []
     for path in sorted((MAIN / 'java/dezz/status/widget').rglob('*.java')):
         if 'SettingsActivity' not in path.name and path.stem not in {
-                'MainActivity','PresetsActivity','PhoneAppIconsActivity','SettingsAppearanceActivity'}:
+                'MainActivity','PresetsActivity','PhoneAppIconsActivity','SystemShadeEditorActivity'}:
             continue
         if '/servicemode/' in str(path) or '/drivemode/' in str(path):
             continue
@@ -201,6 +230,7 @@ def build():
         for screen in [path.stem] + INHERITED.get(path.stem, []):
             activity = package[1]+'.'+screen
             text = profile_source(source, screen.startswith('Passenger'))
+            scopes = scoped_labels(text, screen)
             labels = defaultdict(set)
             for label, route, kind in control_labels(text, path.stem, screen.startswith('Passenger')):
                 labels[label, route].add(kind)
@@ -215,7 +245,8 @@ def build():
                     item['kinds'] = sorted(kinds)
                 if label in resources:
                     item['resource'] = resources[label]
-                values.append(item)
+                for variant in scopes.get(label, ['']):
+                    values.append(dict(item,variant=variant) if variant else item)
     return json.dumps(values, ensure_ascii=False, indent=2)+'\n'
 
 

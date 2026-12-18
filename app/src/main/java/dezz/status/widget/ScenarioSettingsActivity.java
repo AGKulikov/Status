@@ -36,6 +36,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -145,7 +146,6 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
 
     private Preferences prefs;
     private LinearLayout scenarioHost;
-    private Button addButton;
     private final List<Entry> entries = new ArrayList<>();
     private String loadError;
     @Nullable private TargetScope suggestedTargetScope;
@@ -182,6 +182,8 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         }
     }
 
+    @Override protected boolean usesEditorSections() { return false; }
+
     private void showContent() {
         View screen = buildScreen();
         setContentView(screen);
@@ -194,27 +196,11 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         page.setPadding(dp(20), dp(20), dp(20), dp(40));
         scroll.addView(page, matchWrap());
 
-        TextView explanation = label("Соберите правило из трёх шагов: выберите устройство, "
-                + "задайте понятное условие и выберите, что изменить. Источник и цель могут быть "
-                + "из разных систем — например, датчик Home Assistant может показать плитку "
-                + "Sprut.hub.");
-        page.addView(explanation, topMargin(10));
-
-        Button intentCommands = new Button(this);
-        intentCommands.setText("Намерения руля: Android Intent → команды");
-        intentCommands.setOnClickListener(view -> startActivity(
-                new Intent(this, IntentScenarioSettingsActivity.class)));
-        page.addView(intentCommands, topMargin(14));
-
-        LinearLayout listHeader = row();
-        listHeader.setGravity(Gravity.CENTER_VERTICAL);
-        listHeader.addView(heading("Список", 20), weighted());
-        addButton = new Button(this);
-        addButton.setText("Добавить");
+        Button addButton = new Button(this);
+        addButton.setText("Добавить сценарий");
         addButton.setEnabled(loadError == null);
         addButton.setOnClickListener(view -> showEditor(-1));
-        listHeader.addView(addButton);
-        page.addView(listHeader, topMargin(20));
+        page.addView(addButton, matchWrap());
 
         if (loadError != null) {
             TextView error = label("Конфигурация не открыта: " + loadError
@@ -226,6 +212,17 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         scenarioHost = column();
         page.addView(scenarioHost, matchWrap());
         renderEntries();
+
+        Button advanced = new Button(this);
+        advanced.setText("Расширенный редактор сценариев (JSON)");
+        advanced.setOnClickListener(view -> showRawEditor());
+        page.addView(advanced, topMargin(16));
+
+        Button intentCommands = new Button(this);
+        intentCommands.setText("Внешние команды  ›");
+        intentCommands.setOnClickListener(view -> startActivity(
+                new Intent(this, IntentScenarioSettingsActivity.class)));
+        page.addView(intentCommands, topMargin(8));
         return scroll;
     }
 
@@ -243,12 +240,12 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         scroll.setPadding(dp(12), dp(8), dp(12), dp(8));
         scroll.addView(editor, matchWrap());
         AlertDialog dialog = new dezz.status.widget.settings.SettingsDialogBuilder(this)
-                .setTitle("Расширенный JSON сценариев")
-                .setMessage("Движок поддерживает ALL/ANY, до 128 условий и действий. "
-                        + "Обычные сравнения не срабатывают на stale/unavailable.")
+                .setTitle("Расширенный редактор сценариев (JSON)")
+                .setMessage("Для нескольких условий выберите ALL (все) или ANY (любое). "
+                        + "Устаревшие и недоступные значения пропускаются.")
                 .setView(scroll)
                 .setNegativeButton("Отмена", null)
-                .setPositiveButton("Проверить и сохранить", null)
+                .setPositiveButton("Проверить и применить", null)
                 .create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(view -> {
@@ -257,13 +254,17 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
                         if (array.length() > 128) {
                             throw new IllegalArgumentException("Допускается не более 128 сценариев");
                         }
+                        HashSet<String> ids = new HashSet<>();
                         for (int index = 0; index < array.length(); index++) {
                             JSONObject item = array.optJSONObject(index);
                             if (item == null) {
                                 throw new IllegalArgumentException("Запись " + (index + 1)
                                         + " должна быть объектом");
                             }
-                            Scenario.fromJson(item);
+                            Scenario parsed = Scenario.fromJson(item);
+                            if (!ids.add(parsed.id)) {
+                                throw new IllegalArgumentException("Повторяется ID сценария в записи " + (index + 1));
+                            }
                         }
                         prefs.localScenariosJson.set(array.toString());
                         notifyRuntimeAfterApply();
@@ -272,7 +273,7 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
                         // Rebuild the whole screen so a repaired JSON document also removes the
                         // old error banner and re-enables the Add button immediately.
                         showContent();
-                        Toast.makeText(this, "JSON сценариев сохранён", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Сценарии обновлены в черновике", Toast.LENGTH_SHORT).show();
                     } catch (Exception error) {
                         showValidationError(error);
                     }
@@ -302,7 +303,7 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         if (scenarioHost == null) return;
         scenarioHost.removeAllViews();
         if (entries.isEmpty() && loadError == null) {
-            scenarioHost.addView(label("Сценариев пока нет."), topMargin(12));
+            scenarioHost.addView(label("Сценариев пока нет. Выберите источник, условие и действие."), topMargin(12));
             return;
         }
         for (int index = 0; index < entries.size(); index++) {
@@ -340,8 +341,8 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
                     : hasLegacySingleOutlineAction(entry.scenario)
                     ? "Старый отдельный параметр контура сохранён без изменений. "
                     + "Для нового сценария цвет и толщина выбираются вместе."
-                    : "Сложный сценарий: доступно включение и удаление; содержимое сохранится "
-                    + "без изменений.";
+                    : "Чтобы изменить несколько условий или действий, откройте "
+                    + "расширенный редактор JSON под списком.";
             TextView notice = label(noticeText);
             notice.setTextColor(0xFFFFB74D);
             card.addView(notice, topMargin(6));
@@ -437,8 +438,8 @@ public final class ScenarioSettingsActivity extends dezz.status.widget.settings.
         }
         Entry original = index >= 0 && index < entries.size() ? entries.get(index) : null;
         if (original != null && !original.editorSupported) {
-            Toast.makeText(this, "Этот сложный сценарий доступен только для включения или "
-                    + "удаления", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Используйте расширенный редактор JSON под списком",
+                    Toast.LENGTH_LONG).show();
             return;
         }
         EditorViews views = new EditorViews(original == null ? null : original.scenario);

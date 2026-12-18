@@ -32,7 +32,6 @@ public final class SettingsDestinationCatalogTest {
             "dezz.status.widget.FullBackupActivity",
             "dezz.status.widget.FileManagerActivity",
             "dezz.status.widget.HudLcaPatchActivity",
-            "dezz.status.widget.SettingsAppearanceActivity",
             "dezz.status.widget.MediaPanelSettingsActivity",
             "dezz.status.widget.FavoriteRoutesSettingsActivity",
             "dezz.status.widget.AdbSettingsActivity",
@@ -60,7 +59,10 @@ public final class SettingsDestinationCatalogTest {
             "dezz.status.widget.NavigatorWindowSettingsActivity",
             "dezz.status.widget.PhoneConnectorSettingsActivity",
             "ru.natro.renewallab.Lab",
-            "dezz.status.widget.PhoneAppIconsActivity",
+            "dezz.status.widget.FavoriteAppsSettingsActivity",
+            "dezz.status.widget.LauncherShortcutSettingsActivity",
+            "dezz.status.widget.VehicleInfoPanelSettingsActivity",
+            "dezz.status.widget.InformationPanelSettingsActivity",
             "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",
             "dezz.status.widget.PopupSettingsActivity",
             "dezz.status.widget.PresetsActivity",
@@ -89,7 +91,7 @@ public final class SettingsDestinationCatalogTest {
         Map<String, Integer> occurrences = new HashMap<>();
         for (SettingsDestinationCatalog.Destination destination
                 : SettingsDestinationCatalog.all()) {
-            if (destination.activityClassName == null) continue;
+            if (destination.activityClassName == null || !destination.variant().isEmpty()) continue;
             occurrences.put(destination.activityClassName,
                     occurrences.getOrDefault(destination.activityClassName, 0) + 1);
         }
@@ -163,17 +165,17 @@ public final class SettingsDestinationCatalogTest {
         SettingsDestinationCatalog.Destination launcher =
                 SettingsDestinationCatalog.byId("home_behavior");
         assertNotNull(launcher);
-        assertEquals(7, SettingsDestinationCatalog.forGroup(
+        assertEquals(11, SettingsDestinationCatalog.forGroup(
                 SettingsDestinationCatalog.Group.HOME).size());
         assertNotNull(SettingsDestinationCatalog.byId("vehicle_control"));
-        assertEquals("Лаунчер водителя", launcher.title);
+        assertEquals("Рабочий стол водителя", launcher.title);
         assertTrue(launcher.keywords.contains("размеры"));
         assertTrue(launcher.keywords.contains("позиции кнопок"));
     }
 
-    @Test public void elevenSectionsKeepOldDeepLinksAndMoveOwnership() {
-        assertEquals(11,SettingsDestinationCatalog.Group.values().length);
-        assertEquals(SettingsDestinationCatalog.Group.HOME,SettingsDestinationCatalog.Group.fromId("status"));
+    @Test public void tenSectionsKeepOldDeepLinksAndMoveOwnership() {
+        assertEquals(10,SettingsDestinationCatalog.Group.values().length);
+        assertEquals(SettingsDestinationCatalog.Group.PANELS,SettingsDestinationCatalog.Group.fromId("status"));
         assertEquals(SettingsDestinationCatalog.Group.PHONE,SettingsDestinationCatalog.byId("connector_phone").group);
         assertEquals(SettingsDestinationCatalog.Group.VEHICLE,SettingsDestinationCatalog.byId("media_buttons").group);
         assertEquals(SettingsDestinationCatalog.Group.BACKUP,SettingsDestinationCatalog.byId("full_backup").group);
@@ -191,15 +193,16 @@ public final class SettingsDestinationCatalogTest {
                 assertEquals(entry, SettingsDestinationCatalog.byId(entry.id));
                 assertEquals(entry, SettingsDestinationCatalog.search(entry.title).get(0));
                 if (entry.isActivity()) {
-                    assertTrue(entry.activityClassName, activities.add(entry.activityClassName));
-                    assertEquals(entry, SettingsDestinationCatalog.forActivity(entry.activityClassName));
+                    assertTrue(entry.activityClassName, activities.add(entry.activityClassName + "#" + entry.variant()));
+                    if (entry.variant().isEmpty()) assertEquals(entry, SettingsDestinationCatalog.forActivity(entry.activityClassName));
+                    else assertEquals(entry.id, entry.variant());
                 }
             }
         }
     }
 
     @Test public void searchRanksOwnersAndDoesNotInheritOtherRowsDescriptions() {
-        assertEquals("navigation_media_panel", SettingsDestinationCatalog.search("музыка").get(0).id);
+        assertEquals("music_player", SettingsDestinationCatalog.search("музыка").get(0).id);
         assertEquals("connector_mqtt", SettingsDestinationCatalog.search("MQTT").get(0).id);
         assertEquals("connector_sprut", SettingsDestinationCatalog.search("Sprut.HUB").get(0).id);
         assertEquals("app_transfer", SettingsDestinationCatalog.search("локальный обмен").get(0).id);
@@ -208,7 +211,7 @@ public final class SettingsDestinationCatalogTest {
         assertFalse(SettingsDestinationCatalog.byId("file_manager").matches("уведомления"));
         assertSearchContains("заряд Айфон", "connector_phone");
         assertSearchContains("навигация сетка", "panel_navigation");
-        assertSearchContains("основной экран карта", "navigator_window");
+        assertSearchContains("основной экран карта", "navigator_map");
         assertSearchContains("между иконками", "all_apps");
         assertSearchContains("Масштаб пассажира", "passenger_home_apps");
         assertSearchContains("Масштаб пассажира", "passenger_panel_apps");
@@ -216,15 +219,15 @@ public final class SettingsDestinationCatalogTest {
     }
 
     @Test public void previouslyHiddenEditorsKeepSeparateHomesAndScopes() {
-        assertEquals(SettingsDestinationCatalog.Group.HUD, SettingsDestinationCatalog.byId("hud_lca_patch").group);
+        assertEquals(SettingsDestinationCatalog.Group.APP, SettingsDestinationCatalog.byId("hud_lca_patch").group);
         assertEquals(SettingsDestinationCatalog.Group.HOME, SettingsDestinationCatalog.byId("home_elements").group);
         assertEquals(SettingsDestinationCatalog.Group.PHONE, SettingsDestinationCatalog.byId("phone_live_activity").group);
         assertEquals(SettingsDestinationCatalog.Group.HOME, SettingsDestinationCatalog.byId("all_apps").group);
-        assertEquals(SettingsDestinationCatalog.Group.HOME, SettingsDestinationCatalog.byId("passenger_home_apps").group);
-        assertEquals(SettingsDestinationCatalog.Group.PANELS, SettingsDestinationCatalog.byId("passenger_panel_apps").group);
+        assertEquals(SettingsDestinationCatalog.Group.PASSENGER, SettingsDestinationCatalog.byId("passenger_home_apps").group);
+        assertEquals(SettingsDestinationCatalog.Group.PASSENGER, SettingsDestinationCatalog.byId("passenger_panel_apps").group);
         for (SettingsDestinationCatalog.Destination item : SettingsDestinationCatalog.contextual()) {
             assertFalse(SettingsDestinationCatalog.forGroup(item.group).contains(item));
-            assertTrue(item.subtitle.contains("Лаунчер водителя"));
+            assertTrue(Arrays.asList("phone_app_icons","shade_editor").contains(item.id));
         }
     }
 

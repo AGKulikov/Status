@@ -57,6 +57,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     private FavoriteRoutesConfigStore store;
     private final List<FavoriteRouteConfig> routes = new ArrayList<>();
     private LinearLayout listHost;
+    private TextView selectionCount;
     private LinearLayout editorHost;
     private FrameLayout previewHost;
     @Nullable private FavoriteRouteConfig selected;
@@ -75,15 +76,14 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
             store.save(routes);
             rebuildList();
         });
-        setTitle("Маршрут и избранное HOME");
+        setTitle("Избранные маршруты");
         View content = buildScreen();
         setContentView(content);
         SettingsBackNavigation.install(this, content);
         if (!routes.isEmpty()) {
             String restored = savedInstanceState == null ? null : savedInstanceState.getString(STATE_ROUTE);
-            selected = routes.get(0);
             for (FavoriteRouteConfig route : routes) if (route.id.equals(restored)) selected = route;
-            renderEditor(selected);
+            if (selected != null) renderEditor(selected);
         }
         rebuildList();
         rebuildPreview();
@@ -119,9 +119,17 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
         form.setPadding(dp(16), dp(8), dp(16), dp(12));
         screen.addView(form, new ScrollView.LayoutParams(match(), wrap()));
 
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
         MaterialButton add = button("Добавить маршрут");
+        add.setSingleLine(true);
+        SettingsStyle.button(add, true);
         add.setOnClickListener(v -> chooseRoute());
-        form.addView(SettingsEditorLayout.section(add, SettingsSection.MAIN, "Маршруты"),
+        toolbar.addView(add, new LinearLayout.LayoutParams(wrap(), wrap()));
+        selectionCount = text("", 16, true);
+        selectionCount.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        toolbar.addView(selectionCount, new LinearLayout.LayoutParams(0, wrap(), 1f));
+        form.addView(SettingsEditorLayout.section(toolbar, SettingsSection.MAIN, "Маршруты"),
                 new LinearLayout.LayoutParams(match(), wrap()));
         listHost = column();
         form.addView(listHost, new LinearLayout.LayoutParams(match(), wrap()));
@@ -131,16 +139,16 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                 new LinearLayout.LayoutParams(match(), wrap()));
 
         LinearLayout placement = column();
-        form.addView(SettingsEditorLayout.section(placement, SettingsSection.POSITION),
+        form.addView(SettingsEditorLayout.section(placement, SettingsSection.POSITION, "Раскладка"),
                 new LinearLayout.LayoutParams(match(), wrap()));
         addSlider(placement, "Столбцов в блоке", preferences.launcherFavoriteRoutesColumns.get(),
                 1, 6, value -> {
                     preferences.launcherFavoriteRoutesColumns.set(value);
                     rebuildPreview();
                 }, "");
-        addButton(placement, "Размер и положение объединённой плитки на HOME…", v ->
-                startActivity(new Intent(this, LauncherActivity.class)
-                        .putExtra(LauncherActivity.EXTRA_EDIT_MODE, true)));
+        addButton(placement, "Положение блока в настройках навигации", v ->
+                startActivity(new Intent(this, NavigationPanelSettingsActivity.class)
+                        .putExtra(NavigationPanelSettingsActivity.EXTRA_POSITION, true)));
         addHint(placement, "При активном маршруте место избранных кнопок занимают подсказки навигации.");
 
         previewHost = new FrameLayout(this);
@@ -180,6 +188,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
     private void rebuildList() {
         if (listHost == null) return;
         listHost.removeAllViews();
+        selectionCount.setText("В избранном " + routes.size());
         if (routes.isEmpty()) {
             addHint(listHost, "Добавьте дом, работу или другой адрес. Кнопки появятся на главном экране.");
             return;
@@ -247,7 +256,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                 .setMessage(route.title)
                 .setPositiveButton("Удалить", (dialog, which) -> {
                     routes.remove(route);
-                    if (selected == route) selected = routes.isEmpty() ? null : routes.get(0);
+                    if (selected == route) selected = null;
                     persist();
                     rebuildList();
                     if (selected == null) editorHost.removeAllViews(); else renderEditor(selected);
@@ -257,6 +266,7 @@ public final class FavoriteRoutesSettingsActivity extends SettingsLauncherProfil
                 .show();
     }
 
+    @dezz.status.widget.settings.SettingsSearchForm(value="renderEditor", choices="routes", inline=true)
     private void select(@NonNull FavoriteRouteConfig route) {
         selected = route;
         renderEditor(route);

@@ -10,7 +10,7 @@ import java.util.Collections;
 
 /** Self hiding never disables the package, SettingsHubActivity, PIN receiver or recovery service. */
 final class NatroSelfVisibility {
-    static final String LABEL = "Natro — значок и HOME";
+    static final String LABEL = "Natro — значок и рабочий стол водителя";
     private static final String[] ENTRY_POINTS = {
             "dezz.status.widget.servicemode.LauncherTrampolineActivity",
             "dezz.status.widget.LauncherActivity"

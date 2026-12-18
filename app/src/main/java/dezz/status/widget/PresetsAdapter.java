@@ -108,6 +108,9 @@ final class PresetsAdapter extends RecyclerView.Adapter<PresetsAdapter.Holder> {
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         Entry entry = items.get(position);
+        holder.card.setCardBackgroundColor(dezz.status.widget.settings.SettingsStyle.surface(context));
+        holder.card.setStrokeColor(dezz.status.widget.settings.SettingsStyle.border(context));
+        holder.icon.setColorFilter(dezz.status.widget.settings.SettingsStyle.accent(context));
         holder.name.setText(entry.name);
         if (entry.subtitle == null || entry.subtitle.isEmpty()) {
             holder.subtitle.setVisibility(View.GONE);

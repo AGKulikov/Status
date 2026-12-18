@@ -32,6 +32,8 @@ import dezz.status.widget.settings.SettingsBackNavigation;
 
 /** Human-facing editor for the Navigator window shown on the main KX11 display. */
 public final class NavigatorWindowSettingsActivity extends dezz.status.widget.settings.SettingsActivity {
+    public static final String EXTRA_MAP = "dezz.status.widget.settings.MAIN_MAP";
+    private boolean mapOnly;
     private interface IntValue { int get(); }
 
     private Preferences preferences;
@@ -66,6 +68,8 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
     @Override
     protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
+        mapOnly = getIntent().getBooleanExtra(EXTRA_MAP, false);
+        setTitle(mapOnly ? "Карта на центральном экране" : "Окно Навигатора");
         preferences = new Preferences(this);
         originalRaw = preferences.navigationIntegrationConfigJson.get();
         try {
@@ -77,7 +81,7 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
                     + "Сохранённые данные не изменены. Восстановите совместимую копию настроек.");
             error.setPadding(dp(24), dp(24), dp(24), dp(24));
             setContentView(error);
-            SettingsBackNavigation.install(this, error);
+            SettingsBackNavigation.install(this, error, getTitle().toString(), this::finish);
             return;
         }
         window = navigation.mainFloatingWindow;
@@ -85,7 +89,7 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
         originalResizeLock = window.resizeLocked;
         View content = buildContent();
         setContentView(content);
-        SettingsBackNavigation.install(this, content);
+        SettingsBackNavigation.install(this, content, getTitle().toString(), this::finish);
     }
 
     @NonNull
@@ -98,24 +102,25 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
         page.setBackgroundColor(SettingsStyle.background(this));
         scroll.addView(page, new ScrollView.LayoutParams(match(), wrap()));
 
-        page.addView(SettingsEditorLayout.section(hint(
-                "Изменения относятся к основному экрану. Карта HUD и карта на приборке настраиваются отдельно."),
-                SettingsSection.MAIN, "Окно"));
+        if (mapOnly) {
+            addMainMap(page);
+            return scroll;
+        }
         enabled = toggle("Разрешить оконный режим", window.enabled);
         locked = toggle("Зафиксировать окно",
                 window.movementLocked && window.resizeLocked);
         aspectLocked = toggle("Сохранять пропорции при изменении размера",
                 window.aspectRatioLocked);
         rememberGeometry = toggle("Запоминать положение и размер", window.rememberGeometry);
-        page.addView(enabled, topMargin(5));
+        page.addView(SettingsEditorLayout.section(enabled, SettingsSection.MAIN, "Окно"), topMargin(5));
         page.addView(locked, topMargin(5));
         page.addView(hint("При фиксации одновременно блокируются перемещение и изменение "
                 + "размера. Верхняя ручка и правый нижний уголок скрываются автоматически."),
                 topMargin(2));
-        page.addView(aspectLocked, topMargin(5));
+        page.addView(SettingsEditorLayout.section(aspectLocked, SettingsSection.POSITION,
+                "Размер и положение"), topMargin(5));
         page.addView(rememberGeometry, topMargin(5));
 
-        page.addView(SettingsEditorLayout.section(section("Положение и размер"), SettingsSection.POSITION, "Размер и положение"));
         left = slider(page, "Отступ слева", window.leftPercent, 0, 100, " %");
         top = slider(page, "Отступ сверху", window.topPercent, 0, 100, " %");
         width = slider(page, "Ширина окна", window.widthPercent, 20, 100, " %");
@@ -157,14 +162,13 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
                 + "скрывается вместе с ними в обоих режимах. Размер, фон и прозрачность "
                 + "берутся у штатного блока Навигатора."), topMargin(6));
 
-        addMainMap(page);
         return scroll;
     }
 
     private void addMainMap(LinearLayout page) {
         NavigationIntegrationConfig.MapProfile map = navigation.mainMap;
         mapEnabled = toggle("Изменять оформление основной карты", map.enabled);
-        page.addView(SettingsEditorLayout.section(mapEnabled, SettingsSection.BEHAVIOR, "Основная карта"));
+        page.addView(SettingsEditorLayout.section(mapEnabled, SettingsSection.MAIN, "Карта"));
         page.addView(hint("Маршрут, пробки, стрелка и ведение камеры остаются под управлением Навигатора."));
         mapX = slider(page, "Точка фокуса по горизонтали", map.focusXPercent, 0, 100, " %");
         mapY = slider(page, "Точка фокуса по вертикали", map.focusYPercent, 0, 100, " %");
@@ -180,7 +184,8 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
         dayNight.setSelection(map.automaticDayNight ? 0 : map.nightMode ? 2 : 1);
         dayNight.setMinimumHeight(dp(52));
         page.addView(dayNight, matchWrap());
-        page.addView(showLabels = toggle("Подписи", map.showLabels));
+        showLabels = toggle("Подписи", map.showLabels);
+        page.addView(SettingsEditorLayout.section(showLabels, SettingsSection.CONTENT, "Объекты карты"));
         page.addView(showPois = toggle("Полезные места", map.showPois));
         page.addView(showBuildings = toggle("Здания", map.showBuildings));
         page.addView(showParks = toggle("Парки", map.showParks));
@@ -188,8 +193,7 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
         page.addView(showModels = toggle("3D-модели", map.showModels));
     }
 
-    @Override protected void flushSettingsDraft() {
-        if (window == null || enabled == null) return;
+    private void readMapControls() {
         NavigationIntegrationConfig.MapProfile map = navigation.mainMap;
         map.enabled = mapEnabled.isChecked();
         map.focusXPercent = mapX.value();
@@ -207,6 +211,9 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
         map.showParks = showParks.isChecked();
         map.showWater = showWater.isChecked();
         map.showModels = showModels.isChecked();
+    }
+
+    private void readWindowControls() {
         window.enabled = enabled.isChecked();
         boolean fullyLocked = locked.isChecked();
         // A legacy profile may lock only one handle. Editing an unrelated field must preserve it.
@@ -233,6 +240,12 @@ public final class NavigatorWindowSettingsActivity extends dezz.status.widget.se
         window.dragHandleVisible = dragHandleVisible.isChecked();
         window.resizeHandleVisible = resizeHandleVisible.isChecked();
         window.closeButtonVisible = closeButtonVisible.isChecked();
+    }
+
+    @Override protected void flushSettingsDraft() {
+        if (window == null) return;
+        if (mapOnly) readMapControls();
+        else readWindowControls();
         navigation.normalize();
         try {
             String canonical = navigation.toJson().toString();

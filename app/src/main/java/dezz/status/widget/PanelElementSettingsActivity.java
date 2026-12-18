@@ -12,7 +12,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -43,7 +42,6 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
     private Preferences preferences;
     private PanelElementConfigStore store;
     private LinearLayout editor;
-    private MaterialButton appsTab, clockTab;
     private FrameLayout previewHost;
     @Override public View settingsPreview(){return previewHost;}
     @NonNull private String selectedPanel = LauncherLayoutStore.APPS;
@@ -53,7 +51,8 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        preferences = new Preferences(this);
+        preferences = Preferences.forLauncher(this,
+                getIntent().getBooleanExtra(LauncherProfileActivity.EXTRA_PASSENGER_PROFILE, false), true);
         store = new PanelElementConfigStore(preferences);
         editScheduler = PanelEditScheduler.onMainThread(this::renderPreview, () -> {
             PanelElementConfigStore.Panel panel = current;
@@ -78,10 +77,10 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
                 || "Часы".equals(focus) || "Показывать часы на главном экране".equals(focus)) {
             selectedPanel = LauncherLayoutStore.CLOCK;
         }
-        setTitle("Элементы главного экрана");
+        setTitle(LauncherLayoutStore.CLOCK.equals(selectedPanel) ? "Часы" : "Блок приложений");
         View screen = buildContent();
         setContentView(screen);
-        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen);
+        dezz.status.widget.settings.SettingsBackNavigation.install(this, screen, getTitle().toString(), this::finish);
         showPanel(selectedPanel);
     }
 
@@ -106,27 +105,10 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
 
     @NonNull
     private View buildContent() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(4), dp(16), dp(8));
-
-        HorizontalScrollView picker = new HorizontalScrollView(this);
-        picker.setScrollbarFadingEnabled(false);
-        LinearLayout navigation = new LinearLayout(this);
-        navigation.setGravity(Gravity.CENTER_VERTICAL);
-        navigation.setPadding(0, 0, 0, dp(8));
-        picker.addView(navigation);
-        appsTab = panelButton(navigation, "Приложения", v -> showPanel(LauncherLayoutStore.APPS));
-        clockTab = panelButton(navigation, "Часы", v -> showPanel(LauncherLayoutStore.CLOCK));
-        MaterialButton actions = panelButton(navigation, "Иконки и действия", v ->
-                startActivity(new Intent(this, LauncherShortcutSettingsActivity.class)));
-        SettingsStyle.button(actions, false);
-        root.addView(picker, new LinearLayout.LayoutParams(match(), wrap()));
-
         ScrollView scroll = new ScrollView(this);
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(0, 0, dp(12), dp(16));
+        form.setPadding(dp(16), dp(8), dp(16), dp(16));
         scroll.addView(form, new ScrollView.LayoutParams(match(), wrap()));
         editor = new LinearLayout(this);
         editor.setOrientation(LinearLayout.VERTICAL);
@@ -136,30 +118,15 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
         previewHost.setBackground(SettingsStyle.rounded(this, Color.rgb(12, 17, 25), 16));
         previewHost.setPadding(dp(14), dp(14), dp(14), dp(14));
         form.addView(previewHost);
-        root.addView(scroll, new LinearLayout.LayoutParams(match(), 0, 1));
-        return root;
-    }
-
-    private MaterialButton panelButton(LinearLayout parent, String title, View.OnClickListener click) {
-        MaterialButton button = new MaterialButton(this);
-        button.setText(title);
-        button.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(wrap(), wrap());
-        lp.setMarginEnd(dp(8));
-        parent.addView(button, lp);
-        return button;
+        return scroll;
     }
 
     private void showPanel(@NonNull String panelId) {
         if (editScheduler != null) editScheduler.flush();
-        boolean switched = !selectedPanel.equals(panelId);
         selectedPanel = panelId;
         current = store.load(panelId);
-        SettingsStyle.tab(appsTab, LauncherLayoutStore.APPS.equals(panelId));
-        SettingsStyle.tab(clockTab, LauncherLayoutStore.CLOCK.equals(panelId));
         renderEditor();
         renderPreview();
-        if (switched) SettingsEditorLayout.showField(editor);
     }
 
     private void renderEditor() {
@@ -171,9 +138,14 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
             addColumnsControl(editor, "Столбцов приложений", preferences.launcherAppsColumns, 1, 6);
             MaterialButton favorites = new MaterialButton(this);
             favorites.setAllCaps(false);
-            favorites.setText("Добавить, убрать и переставить приложения…");
+            favorites.setText("Избранные приложения");
+            favorites.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            favorites.setIconResource(R.drawable.ic_fluent_arrow_right);
+            favorites.setIconGravity(MaterialButton.ICON_GRAVITY_END);
             favorites.setOnClickListener(v -> startActivity(
-                    new Intent(this, FavoriteAppsSettingsActivity.class)));
+                    new Intent(this, FavoriteAppsSettingsActivity.class)
+                            .putExtra(LauncherProfileActivity.EXTRA_PASSENGER_PROFILE,
+                                    preferences.isPassengerLauncherProfile())));
             editor.addView(favorites, buttonLp());
         }
         List<PanelElementConfigStore.Element> enabled = panel.enabled();
@@ -327,7 +299,12 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
         for (PanelElementConfigStore.Element element : panel.enabled()) {
             TextView value = new TextView(this);
             value.setGravity(Gravity.CENTER);
-            value.setText(previewText(element.id));
+            if (PanelElementConfigStore.APPS_GRID.equals(element.id)) {
+                int columns = Math.max(1, Math.min(6, preferences.launcherAppsColumns.get()));
+                StringBuilder sample = new StringBuilder();
+                for (int i = 0; i < columns; i++) sample.append(i == 0 ? "▣" : "  ▣");
+                value.setText(sample);
+            } else value.setText(previewText(element.id));
             value.setTextColor(element.id.equals(PanelElementConfigStore.CLOCK_DATE)
                     ? Color.LTGRAY : Color.WHITE);
             value.setTextSize(basePreviewSp(element.id)
@@ -362,7 +339,10 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean user) {
                 int selected = minimum + progress;
-                if (user) preference.set(selected);
+                if (user) {
+                    preference.set(selected);
+                    renderPreview();
+                }
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
@@ -398,7 +378,6 @@ public final class PanelElementSettingsActivity extends dezz.status.widget.setti
 
     @NonNull private static String previewText(@NonNull String elementId) {
         if (PanelElementConfigStore.APPS_HEADING.equals(elementId)) return "Избранное";
-        if (PanelElementConfigStore.APPS_GRID.equals(elementId)) return "▣   ▣   ▣\nПриложения";
         if (PanelElementConfigStore.CLOCK_TIME.equals(elementId)) return "14:56";
         if (PanelElementConfigStore.CLOCK_DATE.equals(elementId)) return "среда, 22 июля";
         return elementId;
