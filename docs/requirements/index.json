@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "47f9b1a1a646af91c3ac86ba5a10bbfd9493a2405e16b910ea98b964be128d2f",
+  "ledger_sha256": "4161d462d59ca751c615ec1460d961951ccbaa7485c4089bb6bc8058e45a699b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6212,9 +6212,19 @@
     {
       "key": "S436",
       "start": 9308,
-      "end": 9310,
+      "end": 9311,
       "level": 2,
       "title": "17.12.2026 · RENEW-001, сборка Lab 0.3.4",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S437",
+      "start": 9312,
+      "end": 9314,
+      "level": 2,
+      "title": "18.12.2026 · RENEW-001, установка на заблокированный iPhone",
       "parents": [
         "S000"
       ]
