@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "4161d462d59ca751c615ec1460d961951ccbaa7485c4089bb6bc8058e45a699b",
+  "ledger_sha256": "caacf50ee0344cd3f7cc56c4019f0576cc9e5b48b654ca575a36070961168bec",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6222,9 +6222,19 @@
     {
       "key": "S437",
       "start": 9312,
-      "end": 9314,
+      "end": 9315,
       "level": 2,
       "title": "18.12.2026 · RENEW-001, установка на заблокированный iPhone",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S438",
+      "start": 9316,
+      "end": 9318,
+      "level": 2,
+      "title": "18.12.2026 · RENEW-001, разделение испытаний повторного продления",
       "parents": [
         "S000"
       ]

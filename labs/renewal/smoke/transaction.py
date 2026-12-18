@@ -46,7 +46,7 @@ def profile_der(fields):
     return tlv(0x31, b"".join(sorted(value([k, v]) for k, v in fields.items())))
 
 
-def fixtures(tmp):
+def fixtures(tmp, *, repeat=False):
     def openssl(*args, data=None):
         run(["openssl", *args], cwd=tmp, input=data, stdout=DEVNULL, stderr=DEVNULL, check=True)
 
@@ -125,6 +125,11 @@ def fixtures(tmp):
 
     dual("dual-reference", old)
     dual("dual-fresh")
+    if repeat:
+        dual("equal-time", dict(current, UUID=str(UUID(int=18))))
+        dual("later", dict(current, UUID=str(UUID(int=19)),
+                           CreationDate=current["CreationDate"] + 3 * day,
+                           ExpirationDate=current["ExpirationDate"] + 3 * day))
     dual("dual-wrong-outer", leaf="other")
     dual("dual-wrong-inner", inner="inner-other")
     dual("dual-broken-inner", corrupt=True)
@@ -157,13 +162,14 @@ def fixtures(tmp):
 def main():
     with TemporaryDirectory(prefix="renewal-trial-") as directory:
         tmp = Path(directory)
-        now = fixtures(tmp)
-        sources = ["Profiles", "Inventory", "ProfileSignature", "ProfilePolicy", "ProfileDer", "Trial"]
+        now = fixtures(tmp, repeat=True)
+        sources = ["Session", "Profiles", "Inventory", "ProfileSignature", "ProfilePolicy", "ProfileDer", "Trial"]
         run(["javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-Xlint:-options",
              "-proc:none", "-d", directory, *["src/" + s + ".java" for s in sources],
-             "smoke/TransactionTest.java"], cwd=ROOT, check=True)
-        run(["java", "-cp", directory, "ru.natro.renewallab.TransactionTest", now, TEAM, DEVICE, OTHER],
-            cwd=tmp, check=True, timeout=60)
+             "smoke/TransactionTest.java", "smoke/RepeatTest.java"], cwd=ROOT, check=True)
+        for suite in ("TransactionTest", "RepeatTest"):
+            run(["java", "-cp", directory, "ru.natro.renewallab." + suite, now, TEAM, DEVICE, OTHER],
+                cwd=tmp, check=True, timeout=60)
 
 
 if __name__ == "__main__":
