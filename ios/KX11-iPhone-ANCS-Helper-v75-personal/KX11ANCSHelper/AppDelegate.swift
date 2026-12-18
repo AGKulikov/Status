@@ -15,6 +15,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Loading the owner during launch lets the selected stable Core Bluetooth restoration
         // namespace exist even when iOS relaunches the app in the background without a UI scene.
         _ = rootViewController.view
+        if #available(iOS 16.0, *) { DailyBackup.shared.start() }
         if #available(iOS 16.2, *) {
             NatroAppShortcuts.updateAppShortcutParameters()
         }

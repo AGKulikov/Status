@@ -67,11 +67,13 @@ def source():
         elif name == "KX11ANCSHelper":
             assert "DriveClient.swift" in swift and "DriveSettingsViewController.swift" in swift
             assert "DriveProvider.swift" not in swift
+            assert {"BackupHistory.swift", "DailyBackupStore.swift", "DailyBackup.swift",
+                    "BackupViewController.swift"}.issubset(swift)
             expected = {value for key, value in targets.items() if key != name}
             assert {ref(graph[dep], "target") for dep in refs(target, "dependencies")} == expected
             assert set(members("CopyFiles")) == {ref(graph[ext], "productReference") for ext in expected}
         else:
-            assert all(not file.startswith("Drive") for file in swift)
+            assert all(not file.startswith("Drive") and "Backup" not in file for file in swift)
         configs = refs(graph[ref(target, "buildConfigurationList")], "buildConfigurations")
         assert len(configs) == 2
         for config in configs:
@@ -104,6 +106,30 @@ def source():
     assert 'displayName: "Natro"' in ui and "NSFileProviderManager.add(domain)" in ui
     assert ui.index(".waitForChanges(") < ui.index("NSFileProviderManager.remove(") < ui.index("DriveClient.unpair()")
     assert "DriveClient.changeHost(" in ui and "signalEnumerator(for: .workingSet)" in ui
+    backup = (ROOT / "KX11ANCSHelper/DailyBackupStore.swift").read_text()
+    controller = (ROOT / "KX11ANCSHelper/BackupViewController.swift").read_text()
+    triggers = (ROOT / "KX11ANCSHelper/DailyBackup.swift").read_text()
+    app_info = plist(ROOT / "KX11ANCSHelper/Info.plist")
+    assert app_info["NSFaceIDUsageDescription"]
+    assert app_info["BGTaskSchedulerPermittedIdentifiers"] == [APP + ".backup"]
+    assert "fetch" in app_info["UIBackgroundModes"]
+    assert "DailyBackup.shared.connection(snapshot.phase == .active && snapshot.peerReady)" in (
+        ROOT / "KX11ANCSHelper/ViewController.swift").read_text()
+    assert "DailyBackup.shared.start()" in (ROOT / "KX11ANCSHelper/AppDelegate.swift").read_text()
+    for code in ("BGAppRefreshTaskRequest", "NWPathMonitor", "NSCalendarDayChanged", "operation?.cancel()"):
+        assert code in triggers
+    for code in ("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", "kSecAttrAccessGroup as String: group",
+                 "isExcludedFromBackup = true", "digest(incoming) == hash", "config() == active",
+                 "reviewTarget(copy) == approved", "NATROBK1", "rename(incoming.path", "try writeIndex(index)"):
+        assert code in backup
+    assert backup.index("digest(incoming) == hash") < backup.index("index.prepare") < backup.index("rename(incoming.path")
+    assert "UserDefaults" not in backup and "print(" not in backup and "UIPasteboard" not in controller
+    assert controller.index("evaluatePolicy(.deviceOwnerAuthentication") < controller.index("shared.returnForReview")
+    for code in ("token != grant.token", "backupToken", 'perform("backup-return"', 'perform("backup"',
+                 'http.value(forHTTPHeaderField: "X-Natro-SHA256")', "password.utf8.count <= 128"):
+        assert code in client
+    assert "backupToken" not in provider and "DailyBackup" not in provider
+    print("PASS: Helper backup wiring, private Keychain, scoped TLS requests, archive validation and local approval")
     print("PASS: Helper 75 target graph, extension membership, local network, pairing and Keychain declarations")
 
 

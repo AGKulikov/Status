@@ -1,0 +1,16 @@
+name: Verify Natro Helper backup
+on:
+  push:
+    branches: [ci/natro-backup-helper]
+permissions:
+  contents: read
+jobs:
+  helper:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Check backup rotation, compile Helper and verify both extensions without signing
+        run: sh ios/KX11-iPhone-ANCS-Helper-v75-personal/verify-v75-personal-contract.sh

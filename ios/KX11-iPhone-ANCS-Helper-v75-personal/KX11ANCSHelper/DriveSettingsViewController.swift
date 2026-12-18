@@ -57,8 +57,15 @@ final class DriveSettingsViewController: UIViewController {
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         }
 
+        let backup = UIButton(type: .system)
+        backup.configuration = .tinted()
+        backup.setTitle("Резервные копии на iPhone", for: .normal)
+        backup.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        backup.addAction(UIAction { [weak self] _ in
+            self?.navigationController?.pushViewController(BackupViewController(), animated: true)
+        }, for: .touchUpInside)
         let list = UIStackView(arrangedSubviews: [
-            description, instructions, fieldTitle, address, action, spinner, status, disconnect
+            description, instructions, fieldTitle, address, action, spinner, status, backup, disconnect
         ])
         list.axis = .vertical
         list.spacing = 16
@@ -157,8 +164,10 @@ final class DriveSettingsViewController: UIViewController {
         if savedHost != nil {
             performStep("Проверяю подключение…") {
                 if self.savedHost != host {
-                    try await DriveClient.changeHost(host)
+                    let certificate = try await DriveClient.changeHost(host)
                     self.savedHost = host
+                    try await DailyBackupStore.shared.changeHost(host, certificate: certificate)
+                    DailyBackup.shared.configurationChanged()
                 }
                 try await self.showStorage()
             }
@@ -205,8 +214,10 @@ final class DriveSettingsViewController: UIViewController {
                     self.report("Подключение изменилось. Откройте настройки хранилища заново.", error: true)
                     return
                 }
-                try await DriveClient.pair(host: host, fingerprint: fingerprint, pin: pin)
+                let grant = try await DriveClient.pair(host: host, fingerprint: fingerprint, pin: pin)
                 self.savedHost = host
+                try await DailyBackupStore.shared.pair(grant)
+                DailyBackup.shared.configurationChanged()
                 try await self.showStorage()
             }
         }
@@ -254,7 +265,7 @@ final class DriveSettingsViewController: UIViewController {
 
     private func confirmDisconnect() {
         let alert = UIAlertController(title: "Отключить Natro?",
-            message: "Место исчезнет из «Файлов». Убедитесь, что копирование завершено. Данные на магнитоле и связь Bluetooth сохранятся.",
+            message: "Место исчезнет из «Файлов». Убедитесь, что копирование завершено. Автокопирование остановится. Сохранённые копии, данные на магнитоле и связь Bluetooth останутся.",
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
         alert.addAction(UIAlertAction(title: "Отключить", style: .destructive) { [weak self] _ in
@@ -274,9 +285,17 @@ final class DriveSettingsViewController: UIViewController {
                     }
                 }
                 self.hasDomain = false
+                var backupDisconnected = true
+                do { try await DailyBackupStore.shared.pair(nil) }
+                catch { backupDisconnected = false }
+                DailyBackup.shared.configurationChanged()
                 do {
                     try await DriveClient.unpair()
-                    self.report("Хранилище отключено.")
+                    if backupDisconnected {
+                        self.report("Хранилище отключено.")
+                    } else {
+                        self.report("Нет доступа к ключу копирования. На магнитоле нажмите «Отозвать доступ к файлам».", error: true)
+                    }
                 } catch {
                     self.report("Место отключено. Отзыв ключа не подтверждён. На магнитоле нажмите «Отозвать доступ к файлам».", error: true)
                 }

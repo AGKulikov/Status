@@ -53,7 +53,13 @@
         </dict>
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Для чтения и записи файлов магнитолы и USB-накопителей через «Файлы» разрешите доступ к магнитоле по Wi-Fi.</string>
+    <string>Для доступа к файлам магнитолы, USB-накопителям и зашифрованным резервным копиям разрешите подключение к магнитоле по Wi-Fi.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Подтвердите отправку резервной копии с паролем на магнитолу.</string>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>ru.natro.kx11ancshelper.backup</string>
+    </array>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Bluetooth нужен для безопасной привязки Natro, ANCS и телеметрии телефона.</string>
     <key>NSBluetoothPeripheralUsageDescription</key>
@@ -104,6 +110,7 @@
     <array>
         <string>bluetooth-central</string>
         <string>bluetooth-peripheral</string>
+        <string>fetch</string>
     </array>
 </dict>
 </plist>
