@@ -1,0 +1,24 @@
+{
+  "version": "3.9.9",
+  "natroVersionCode": 208021432,
+  "navigatorVersionCode": 739564676,
+  "previousNatro": {
+    "filename": "Natro-3.9.8-signed.apk",
+    "sha256": "7633ec48c872013ca9f16b0e66469e5ef4e3bbd8ff929bc746714c6ba64710e8"
+  },
+  "previousNavigator": {
+    "filename": "Navigator-30.3.0-Natro-3.9.8-signed.apk",
+    "sha256": "c7734a557b6639ef092587a767a4628ca2c7b62226531168dfaec1bfdc9c9dfe"
+  },
+  "navigatorPackagingBaseline": {
+    "filename": "Navigator-30.3.0-Natro-3.5.8-signed.apk",
+    "sha256": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+  },
+  "stableSignerSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "androidBuildTools": "36.0.0",
+  "androidPlatform": 36,
+  "javaVersion": 21,
+  "baselineOrchestration": "749bf06ce365cbef4c642265d4448d66f2bee6bd",
+  "musicChanged": false,
+  "helperChanged": false
+}

@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("3.9.9", "3.8.10", "3.6.40", "", None):
+        for version in ("3.10.0", "3.9.10", "3.8.10", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -392,6 +392,21 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                                       ("3.9.8", old, old + 2, digest)]:
                 with self.assertRaises(ValueError):
                     pack.check_version_step(package, v, low, high, sha)
+
+    def test_399_requires_current_bridge_identity_and_exact_published_previous(self):
+        for prefix in ("", "v=1;mod=3.9.7;format=3;role=", "v=1;mod=3.9.8;format=3;role=",
+                       "v=1;mod=3.9.9;format=2;role="):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "identity"):
+                pack.verify_build_identity(dex_fixture([], (prefix,)), "3.9.9")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=3.9.9;format=3;role=",)), "3.9.9")
+        record = pack.provenance(self.args(version="3.9.9"))
+        self.assertEqual((record["versionName"], record["versionCode"]),
+                         ("30.3.0 Natro 3.9.9", 739564676))
+        self.assertEqual((record["previousVersionName"], record["previousVersionCode"]),
+                         ("30.3.0 Natro 3.9.8", 739564675))
+        self.assertEqual(record["previousSha256"],
+                         "c7734a557b6639ef092587a767a4628ca2c7b62226531168dfaec1bfdc9c9dfe")
+        self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
 
     def test_398_requires_current_bridge_identity_and_exact_published_previous(self):
         for prefix in ("", "v=1;mod=3.9.5;format=3;role=", "v=1;mod=3.9.6;format=3;role=", "v=1;mod=3.9.7;format=3;role=", "v=1;mod=3.9.8;format=2;role="):
