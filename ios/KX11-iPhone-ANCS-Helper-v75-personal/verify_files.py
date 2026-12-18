@@ -139,8 +139,12 @@ def built(path, check_signatures):
         identities = [signed_info(bundle, info) for bundle, info in zip(packages, metadata)]
         assert len({row[0] for row in identities}) == 1
         shared = identities[0][1].split(".", 1)[0] + "." + GROUP
-        for _, own, groups in identities[:2]:
-            assert groups[0] == own and shared in groups[1:]
+        for (_, own, groups), base in zip(identities[:2], (APP, APP + ".fileprovider")):
+            # A signing tool may retain the original private group suffix while
+            # rewriting the bundle ID. Check it still belongs to this target.
+            original = own.split(".", 1)[0] + "." + base
+            assert groups and groups[0] in (own, original) and shared in groups[1:]
+            assert len(groups) == 2
         assert shared not in identities[2][2]
         print("PASS: signed app and both extensions, profiles, group order and shared Keychain access")
 

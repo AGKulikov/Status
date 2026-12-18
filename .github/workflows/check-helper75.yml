@@ -1,16 +1,26 @@
-name: Verify Natro Helper 75 and Files
+name: Compile and package Natro Helper 75 for SideStore
 on:
   push:
     branches: [ci/natro-helper-75-files]
 permissions:
   contents: read
 jobs:
-  iphone:
-    runs-on: macos-15
+  package:
+    runs-on: macos-26
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Compile the app and both extensions without device signing
-        run: sh ios/KX11-iPhone-ANCS-Helper-v75-personal/verify-v75-personal-contract.sh
+      - name: Compile and verify both app extensions
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          cd ios/KX11-iPhone-ANCS-Helper-v75-personal
+          bash package-sidestore.sh "$GITHUB_WORKSPACE/Natro-Helper-75-SideStore.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Natro-Helper-75-SideStore
+          path: Natro-Helper-75-SideStore.ipa
+          if-no-files-found: error
+          retention-days: 14

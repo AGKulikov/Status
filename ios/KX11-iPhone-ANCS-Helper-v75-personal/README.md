@@ -10,6 +10,10 @@ The main app and the replicated NatroFiles extension share only the file credent
 Keychain Access Groups. Keep the original private group first when signing. The third bundle
 identifier is ru.natro.kx11ancshelper.fileprovider. Keep both embedded extensions when re-signing.
 A Personal Team or SideStore installation must be checked for compatible entitlements before use.
+The [SideSign revision inspected for this build](https://github.com/SideStore/SideSign/blob/752d1ef602aa792a432ffa1e71646dc1ecf7363c/Sources/CodeSigning/CodeSignerAPI.swift#L95-L124)
+maps the team prefix of existing groups if the profile allows them. A bare unsigned device build
+can lack those entitlement records. Use a build which retains the entitlements or install
+directly with Xcode. The installed signing tool and profiles may differ.
 Read and write access depends on Android permissions and the USB volume. The extension relies
 on the system-managed local cache. A revoked grant cannot erase copies already exported by a user.
 Bluetooth and Safari pairing are independent.
