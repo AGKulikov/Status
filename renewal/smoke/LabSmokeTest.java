@@ -370,7 +370,7 @@ public class LabSmokeTest {
         main.idleFor(3,TimeUnit.SECONDS);
         c.get().finish(r.tasks.get(0),0,"UTC sample");
         main.idleFor(100,TimeUnit.MILLISECONDS);
-        shown("Natro Test");
+        shown("Профили iPhone");
         net(108,"192.168.1");
         main.idleFor(20,TimeUnit.SECONDS);
         assertEquals(1,r.tasks.size());
@@ -515,7 +515,9 @@ public class LabSmokeTest {
         finish(r,empty);
         assertEquals(0,empty.result());
         shown("ОТВЕТ IPHONE");
-        shown("Natro Test");
+        shown("Профили iPhone");
+        shown("Устанавливать Natro Test не требуется");
+        assertTrue(shown("Продлить все",true).isEnabled());
         assertNotNull(find(content,empty.display()));
         assertFalse(find(content,"Сверить метку",true).isShown());
         assertNull(find(content,"КОД 37"));

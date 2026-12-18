@@ -42,7 +42,7 @@ public final class AutoService extends Service {
         try { if(stopped || enabled(vault)) return; }
         catch(Exception unreadable) { return; }
         needsLogin=true;
-        last="Для автопродления войдите в Apple заново через «Авто».";
+        last="Повторите вход в Apple через «Продлить все» или через «Авто» для Natro Test.";
         event("Авто отключено • требуется вход в Apple");
         try {
             PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,Lab.class)

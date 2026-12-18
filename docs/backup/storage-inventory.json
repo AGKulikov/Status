@@ -843,13 +843,13 @@
       ]
     },
     "app/src/main/java/ru/natro/renewallab/AutoService.java": {
-      "sha256": "9c88ae502930eb7700ccbc725594939d9a25716d9f495ae4b6993b837f46a014",
+      "sha256": "23284b23f1f1acfa6f6a3e8a596fced55adf7c655be79a25e136c65c3346f962",
       "access_kinds": [
         "files"
       ]
     },
     "app/src/main/java/ru/natro/renewallab/Lab.java": {
-      "sha256": "94bb217453f4fdbab42c9db0856e30591c5aae0fb94e3c0f4488afe344fafea5",
+      "sha256": "f46c02ea5ee88f5de66d77b9b27fef7ca156e78b0513c04d9f38d6538e39421e",
       "access_kinds": [
         "external_resource",
         "files"

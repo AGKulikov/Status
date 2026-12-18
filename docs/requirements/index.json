@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a942ab793b91baca24ab984dc9bb7a9b6dcaa8cb9ccdc64a38aa92e9b94a958d",
+  "ledger_sha256": "827f447dbdcb38960ddc41d34b19c8a213a8a4e5c96012ac5f892045406cbb92",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6307,7 +6307,7 @@
     {
       "key": "S443",
       "start": 9352,
-      "end": 9356,
+      "end": 9358,
       "level": 2,
       "title": "18.12.2026 · Продлить все совместимые приложения iPhone",
       "parents": [

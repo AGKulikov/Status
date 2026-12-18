@@ -142,11 +142,12 @@ public final class SettingsDestinationCatalogTest {
         assertNotNull(entry);
         assertEquals(SettingsDestinationCatalog.Group.PHONE, entry.group);
         assertEquals("ru.natro.renewallab.Lab", entry.activityClassName);
-        assertTrue(entry.subtitle.contains("Natro Test"));
+        assertTrue(entry.subtitle.contains("Продлить все"));
+        assertTrue(entry.subtitle.contains("профилем разработки"));
         assertEquals("dezz.status.widget.PhoneConnectorSettingsActivity",
                 SettingsDestinationCatalog.byId("connector_phone").activityClassName);
         for (String query : Arrays.asList("Автопродление", "подпись", "Natro Test",
-                "MobileProvision", "срок действия", "Renewal")) {
+                "MobileProvision", "срок действия", "Renewal", "Refresh All", "продлить все", "расширения")) {
             assertSearchContains(query, entry.id);
         }
     }

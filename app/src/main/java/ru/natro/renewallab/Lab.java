@@ -258,7 +258,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         if (route==null) status("НЕТ СЕТИ","Подключите магнитолу",
             "Включите на iPhone режим модема и подключите магнитолу к его Wi-Fi. Нужен частный адрес IPv4 и шлюз.",AMBER);
         else status("WI-FI ПОДКЛЮЧЁН","Готово к проверке",
-            vault.exists()?"Пара сохранена. Проверка начнётся автоматически при новом подключении. Для повторного чтения нажмите «Проверить».":
+            vault.exists()?"Пара сохранена. Нажмите «Продлить все» для поиска приложений и расширений. «Проверить» выполняет диагностику связи.":
             "Для первой связи нажмите «Создать пару». На iPhone откройте настройки режима разработчика.",BLUE);
     }
     private void log(String text) {
@@ -533,13 +533,16 @@ public final class Lab extends Activity implements Attempt.Ui {
             String logged=result==0?"CopyAll и Lookup ответили":result==36?"ошибка разбора списка профилей":
                 result==37?"CopyAll получен • Lookup недоступен":"шаг "+(stage+1);
             log("Итог "+result+" • "+time+" с • "+logged+" • №"+attemptNumber);
+            String heading=fresh==null?"Профили iPhone":"Natro Test";
+            String guide=fresh==null && (result==0 || result==37)
+                    ?"Для поиска приложений и расширений нажмите «Продлить все». Устанавливать Natro Test не требуется.\n\n":"";
             if (result==0) {
                 row(3,"Список профилей получен",MINT);
-                status("ОТВЕТ IPHONE   /   "+time+" С","Natro Test",delta+detail+
+                status("ОТВЕТ IPHONE   /   "+time+" С",heading,guide+delta+detail+
                     "\n\nДата в профиле не подтверждает запуск приложения после продления.",MINT);
             } else if (result==37) {
                 row(3,"Профили прочитаны • установка не проверена",AMBER);
-                status("ПРОФИЛИ ПРОЧИТАНЫ   /   КОД 37   /   "+time+" С","Natro Test",detail,AMBER);
+                status("ПРОФИЛИ ПРОЧИТАНЫ   /   КОД 37   /   "+time+" С",heading,guide+detail,AMBER);
             } else if (result==36) {
                 row(3,"Список разобран не полностью",AMBER);
                 status("ШАГ 04   /   КОД 36   /   "+time+" С","Ошибка разбора профилей",
@@ -566,7 +569,7 @@ public final class Lab extends Activity implements Attempt.Ui {
         sessions.suppressCurrent();
         AlertDialog dialog=dialog(forget?"Забыть пару Natro Auto?":"Создать пару с iPhone?")
             .setMessage(forget?"Магнитола удалит только свою запись Natro Auto. Доверие на iPhone этим действием не отзывается. Связь Helper и SideStore не меняется.":
-                "Подтверждение на iPhone даст магнитоле права доверенного компьютера разработчика. Используйте только свою магнитолу и свою сеть. Запись пары будет зашифрована на магнитоле. Проверки автоматические. Один профиль Natro Test можно установить вручную.")
+                "Подтверждение на iPhone даст магнитоле права доверенного компьютера разработчика. Используйте только свою магнитолу и свою сеть. Запись пары будет зашифрована на магнитоле. Первичная проверка только читает данные. Для включения автопродления нажмите «Продлить все» и подтвердите выбор команды отдельно.")
             .setNegativeButton("Отмена",null)
             .setPositiveButton(forget?"Забыть":"Начать",(d,w) -> {
                 if (!currentDialog(d,offered)) return;
