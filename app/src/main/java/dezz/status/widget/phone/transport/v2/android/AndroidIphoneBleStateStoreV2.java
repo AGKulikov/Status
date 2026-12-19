@@ -3,6 +3,7 @@ package dezz.status.widget.phone.transport.v2.android;
 
 import java.util.Objects;
 
+import dezz.status.widget.RuntimeSnapshotPreferences;
 import dezz.status.widget.Preferences;
 import dezz.status.widget.diagnostics.CausalDiagnostics;
 import dezz.status.widget.phone.transport.v2.IphoneDualTransportStateStoreV2;
@@ -29,6 +30,7 @@ public final class AndroidIphoneBleStateStoreV2 implements IphoneDualTransportSt
         Objects.requireNonNull(encodedSnapshot, "encodedSnapshot");
         CausalDiagnostics.Span trace = CausalDiagnostics.begin("ancs-wal",
                 "snapshot_content=not_logged; effects_wait_for_durability=true", 3000);
+        RuntimeSnapshotPreferences.beginAncsWrite();
         try {
             trace.stage("commit_started", "");
             if (!preferences.commitPhoneBleV2SwitchSnapshot(encodedSnapshot)) {
@@ -42,6 +44,8 @@ public final class AndroidIphoneBleStateStoreV2 implements IphoneDualTransportSt
         } catch (RuntimeException failure) {
             trace.fail("persist", failure);
             throw failure;
+        } finally {
+            RuntimeSnapshotPreferences.endAncsWrite();
         }
     }
 

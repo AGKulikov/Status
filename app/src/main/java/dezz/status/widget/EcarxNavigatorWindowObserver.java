@@ -241,6 +241,8 @@ final class EcarxNavigatorWindowObserver {
         VendorApi current = api;
         if (stopped || current == null) return;
         int displayId = targetDisplayId;
+        long opening = displayId == Display.DEFAULT_DISPLAY
+                ? StatusBarSurfaceContext.driverOpening() : 0;
         long parkingGeneration = parkingObservationGeneration;
         try {
             NavigatorWindowFramePolicy.Frame displayBounds = displayBounds(displayId);
@@ -256,7 +258,7 @@ final class EcarxNavigatorWindowObserver {
                     new ArrayList<>(windows.length);
             ArrayList<EcarxParkingWindowPolicy.WindowSample> parkingSamples = new ArrayList<>();
             for (Object window : windows) {
-                NavigatorWindowFramePolicy.WindowSample sample = sample(current, window);
+                NavigatorWindowFramePolicy.WindowSample sample = sample(current, window, opening != 0);
                 if (sample != null) samples.add(sample);
                 if (parkingObservationNeeded) {
                     // A null entry means the inventory was incomplete, not that parking closed.
@@ -279,6 +281,15 @@ final class EcarxNavigatorWindowObserver {
             // Never publish evidence gathered for a display which ceased to own the overlay
             // while the vendor Binder call was in flight.
             if (displayId != targetDisplayId) return;
+            if (opening != 0 && NavigatorWindowFramePolicy.otherDriverApp(
+                    displayBounds, samples, appContext.getPackageName())) {
+                mainHandler.post(() -> {
+                    if (!stopped && displayId == targetDisplayId
+                            && !StatusBarSurfaceContext.isLauncherHomeForeground()) {
+                        StatusBarSurfaceContext.foreignDriverWindow(opening);
+                    }
+                });
+            }
             publishResult(reason, result, displayId, displayBounds);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             reportFailure("ECARX window snapshot rejected", failure);
@@ -346,7 +357,8 @@ final class EcarxNavigatorWindowObserver {
 
     @Nullable
     private NavigatorWindowFramePolicy.WindowSample sample(@NonNull VendorApi current,
-                                                            @Nullable Object window)
+                                                            @Nullable Object window,
+                                                            boolean checkDriverApps)
             throws ReflectiveOperationException {
         if (window == null) return null;
         String packageName = stringValue(current.getPackage.invoke(window));
@@ -360,7 +372,8 @@ final class EcarxNavigatorWindowObserver {
                 || yandexUids.contains(uid)
                 || containsExactYandexIdentity(identity)
                 || containsExactYandexIdentity(tag);
-        if (!yandexOwned) return null;
+        if (!yandexOwned && (!checkDriverApps || displayId != Display.DEFAULT_DISPLAY
+                || visibility != 0 || (type != 1 && type != 2))) return null;
         Object rawFrame = current.getFrame.invoke(window);
         NavigatorWindowFramePolicy.Frame frame = null;
         if (rawFrame instanceof Rect) {
@@ -369,7 +382,7 @@ final class EcarxNavigatorWindowObserver {
                     rect.left, rect.top, rect.right, rect.bottom);
         }
         return new NavigatorWindowFramePolicy.WindowSample(
-                packageName, displayId, type, visibility, true, frame);
+                packageName, displayId, type, visibility, yandexOwned, frame);
     }
 
     private void publishResult(@NonNull String reason,

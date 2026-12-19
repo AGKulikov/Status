@@ -213,6 +213,25 @@ public class Preferences {
     public static final class Secret extends Preference {
         public Secret(Preferences preferences, String key) { super(preferences, key); }
 
+        private java.lang.ref.WeakReference<String> observed = new java.lang.ref.WeakReference<>(null);
+        private long revision;
+
+        /** Opaque, instance-local change marker. Zero denotes an empty setting. Compare the
+         * stored envelope without opening Keystore or retaining legacy plaintext on removal.
+         * SharedPreferences also covers edits made by a different Preferences instance. */
+        public synchronized long storedRevision() {
+            String stored = preferences.prefs.getString(key, "");
+            if (stored == null || stored.isEmpty()) {
+                observed.clear();
+                return 0L;
+            }
+            if (!stored.equals(observed.get())) {
+                observed = new java.lang.ref.WeakReference<>(stored);
+                revision++;
+            }
+            return revision;
+        }
+
         public String get() {
             String stored = preferences.prefs.getString(key, "");
             try {

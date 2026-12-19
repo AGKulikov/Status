@@ -214,6 +214,15 @@
             android:launchMode="singleTask"
             android:screenOrientation="landscape" />
 
+        <!-- A settings child must stay above its owner. Launching singleTask HOME
+             here would remove the open settings screens from the task. -->
+        <activity
+            android:name=".LauncherLayoutEditorActivity"
+            android:exported="false"
+            android:launchMode="standard"
+            android:resizeableActivity="false"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.StatusWidget.Launcher" />
         <activity
             android:name=".LauncherActivity"
             android:excludeFromRecents="true"

@@ -33,6 +33,14 @@ public abstract class SettingsLauncherProfileActivity extends LauncherProfileAct
         if(settingsSession==null||!settingsSession.requestFinish(this,()->super.finish()))super.finish();
     }
     @Override public void startActivityForResult(Intent intent,int requestCode,Bundle options){
+        // All driver layout routes (widgets, grid, media and navigation) use the
+        // same renderer without relaunching the singleTask owner underneath us.
+        // The passenger canvas is a separate display overlay with its own session.
+        if (!isPassengerLauncherProfile() && intent.getComponent() != null
+                && LauncherActivity.class.getName().equals(intent.getComponent().getClassName())
+                && LauncherHomeSurface.requestsAnyHomeEditor(intent)) {
+            intent = new Intent(intent).setClass(this, LauncherLayoutEditorActivity.class);
+        }
         SettingsEditSession.carry(this,intent);super.startActivityForResult(intent,requestCode,options);
     }
     @Override protected void onDestroy(){

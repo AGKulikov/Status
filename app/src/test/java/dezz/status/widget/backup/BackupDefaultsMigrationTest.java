@@ -17,6 +17,10 @@ public class BackupDefaultsMigrationTest {
         verifyRestoreAndRejection(208021427);
     }
 
+    @Test public void restores401AndOlderDefaultsOn402WithoutMutatingRejectedSnapshots() throws Exception {
+        verifyRestoreAndRejection(208021435);
+    }
+
     @Test public void restores400AndOlderDefaultsOn401WithoutMutatingRejectedSnapshots() throws Exception {
         verifyRestoreAndRejection(208021434);
     }

@@ -22,6 +22,7 @@ public final class HudFactoryPlacement {
         int intermediateMeasurements;
         boolean oversized;
         int width=136, height=75;
+        boolean scaledGaps;
         boolean extra=true;
         boolean allowNewLegs, allowSideReach;
 
@@ -67,6 +68,7 @@ public final class HudFactoryPlacement {
                         : !leg.endsWith("_CENTER") ? corner
                         : variant < 4 ? 16 * (1 + variant) + 6 : variant == 7 ? 18
                         : variant==8 ? 14 : variant==9 ? 78 : 30 + 16 * (variant - 4);
+                if(scaledGaps)gap=Math.round(.75f*gap);
                 TurnBalloonLayout l = new TurnBalloonLayout(oversized && variant>=4 ? 150 : width,height,gap,leg);
                 shapes.add(new MapOverlayPlacementCoordinator.Footprint(leg,l.width,l.height,
                     l.anchorX(),l.anchorY(),new RectF(l.left,l.top,l.right,l.bottom),variant));
@@ -944,6 +946,101 @@ public final class HudFactoryPlacement {
         check(d.contains("slot_veto=") && d.contains("local_route_px=") && d.contains("R"));
     }
 
+    // 4.0.1 before a roundabout. Only projected rectangles, no route identifiers.
+    private void junction(int i,int dw,int now,String event) throws Exception {
+        float[][] frames={
+            {356.5027f,126.52496f,341.69678f,-59.685528f,-775.60077f,461.2717f,318.95563f,74.88667f,
+             322.02188f,81.551605f,318.5581f,78.135666f,303.88733f,57.355194f,333.58536f,38.755672f,337.55377f,-14.16988f},
+            {357.74103f,127.07878f,351.65335f,-58.816525f,-674.8142f,372.63986f,321.65112f,74.502716f,
+             324.59833f,81.24153f,321.39542f,77.66293f,307.9832f,56.159485f,338.82596f,38.906048f,346.5444f,-13.896944f},
+            {363.0581f,138.04582f,412.6458f,-41.42601f,-287.93195f,76.070045f,337.10434f,80.54401f,
+             339.23593f,87.67036f,337.81815f,83.237144f,332.84232f,57.970993f,369.67764f,49.782017f,401.29382f,-.73251534f}};
+        float[] s=frames[i];
+        window.x=s[0];window.y=s[1];
+        if(event.equals("approach"))window.y=136.6f;
+        if(event.equals("edge"))window.y=137.4231f;
+        renderer.width=(i==2?91:73)+dw; renderer.height=i==2?63:90;
+        renderer.allowSideReach=renderer.allowNewLegs=true;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+            new float[]{673.4f,58.899998f,728,110.2f,0,0,101.920006f,38,498.68002f,0,728,34.2f,
+            0,133,313.04f,165.3f,0,157.7f,276.64f,186.2f,0,108.299995f,112.840004f,138.7f,
+            2.2800064f,41.800003f,66.88f,106.399994f,91,0,245,85.5f,91,0,245,85.5f,98,7,238,78.5f});
+        int[][] local={{360,131,359,130,358,129,357,127,357,127,356,126,355,125,355,125,354,124,353,123},
+                {361,131,360,130,359,129,358,128,358,127,358,127,357,126,357,126,356,124,355,123},
+                {364,143,364,142,364,141,363,139,363,138,363,138,363,136,363,136,362,135,362,134}};
+        List<Vertex> route=new ArrayList<>();
+        for(int k=0;k<local[i].length;k+=2)
+            route.add(new Vertex(55+(local[i][k+1]-window.y)/1000d,37+(local[i][k]-window.x)/1000d));
+        if(event.equals("road"))
+            c.updateRoute(10,new Route(new Geometry(List.of(new Vertex(55,37),new Vertex(54.98,37.15)))));
+        else c.updateRoute(11+i,new Route(new Geometry(route)));
+        c.beginLayout();
+        obstacle("cursor",event.equals("cursor")?356:344,124.399994f,40,40);
+        obstacle("destination",s[2],s[3],56,74);
+        for(int k=4;k<8;k+=2)obstacle("route_events",s[k],s[k+1],37,40);
+        for(int k=8;k<12;k+=2)obstacle("speed_bumps",s[k],s[k+1],34,37);
+        for(int k=12;k<18;k+=2)obstacle("route_traffic_lights",s[k],s[k+1],31,41);
+        if(event.equals("tip"))obstacle("cameras",window.x-9,window.y-9,18,18);
+        if(event.equals("stem"))obstacle("traffic_lights",388,window.y-11,18,18);
+        if(event.equals("body"))obstacle("route_traffic_lights",450,window.y-11,31,41);
+        int m=event.equals("late")?17:new int[]{82,77,28}[i];
+        PrimaryTurnSample prev=sample;
+        sample=RecordingMap.nativeInput(prev,m,now);
+        if(prev!=null && ((FactoryTurnArtwork)prev.texture.provider).meters==m)sample.texture=prev.texture;
+        sample.texture.combined=!event.equals("plain");
+        p.show(map,sample,75,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    private void testJunction(int i,int dw,String veto) throws Exception {
+        for(int now:new int[]{1000,1399,1400}) {
+            junction(i,dw,now,veto.equals("plain")?veto:"");
+            if(now<1400 || !hud || veto.equals("plain"))check(map.pins.isEmpty());
+        }
+        if(!hud || veto.equals("plain"))return;
+        RecordingMap.Pin pin=map.pin;
+        check(pin!=null && !pin.visible);
+        pin.loaded.onTaskFinished();
+        junction(i,dw,1590,veto);
+        if(!veto.isEmpty()){
+            check(!pin.visible && !p.replacesCard(sample,c));
+            return;
+        }
+        check(pin.visible && p.replacesCard(sample,c));
+        check(pin.point.x==55 && pin.point.y==37 && pin.style.scale==1f);
+        check(p.transitionState(sample).contains("leg_variant=68;"));
+        List<RectF> boxes=RecordingMap.primaryBounds(c);
+        RectF arm=boxes.get(0), body=boxes.get(1);
+        check(arm.left>=384 && arm.right-arm.left>=18 && body.bottom-8<=169);
+        check(Math.abs(body.right-body.left-16-renderer.width)<.01f);
+        check(Math.abs(body.bottom-body.top-16-renderer.height)<.01f);
+        if(i==0){
+            junction(1,dw,1750,"");
+            check(pin.visible && p.replacesCard(sample,c));
+        }
+        junction(i,dw,1900,"stem");
+        check(!pin.visible && !p.replacesCard(sample,c));
+        junction(i,dw,2450,"late");
+        check(map.pins.isEmpty() && p.placementReason().equals("late_entry"));
+    }
+
+    private void testJunctionHandoff() throws Exception {
+        renderer.scaledGaps=true;
+        junction(2,0,1000,"approach");
+        junction(2,0,1400,"approach");
+        RecordingMap.Pin old=map.pin;
+        old.loaded.onTaskFinished();
+        junction(2,0,1550,"approach");
+        check(old.visible && p.replacesCard(sample,c));
+        junction(2,0,1750,"edge");
+        RecordingMap.Pin replacement=map.pin;
+        check(replacement!=old && !replacement.visible && old.visible);
+        replacement.loaded.onTaskFinished();
+        junction(2,0,1950,"");
+        check(replacement.visible && !old.visible && p.replacesCard(sample,c));
+        check(p.transitionState(sample).contains("leg_variant=68;"));
+    }
+
     private void testAdjacentTurn(String mode) throws Exception {
         // The log shows a 21 m transition and a 166 ms opportunity before late_entry.
         // A free successor must have its own projected history, not the old sign's age.
@@ -1080,6 +1177,22 @@ public final class HudFactoryPlacement {
                 new HudFactoryPlacement().testInterruptedEntry(mode);
             return;
         }
+        if (args.length>0 && args[0].equals("junction")) {
+            for(boolean profile:new boolean[]{false,true}) {
+                hud=profile;
+                for(int i=0;i<3;i++)for(int dw=-1;dw<=0;dw++)
+                    new HudFactoryPlacement().testJunction(i,dw,"");
+            }
+            for(String veto:new String[]{"plain","cursor","stem","body","tip","road"})
+                new HudFactoryPlacement().testJunction(2,0,veto);
+            new HudFactoryPlacement().testJunctionHandoff();
+            for(int i=0;i<3;i++){
+                HudFactoryPlacement scaled=new HudFactoryPlacement();
+                scaled.renderer.scaledGaps=true;
+                scaled.testJunction(i,0,"");
+            }
+            return;
+        }
         if (args.length>0 && args[0].equals("apron")) {
             hud=true;
             for(int delay:new int[]{50,150,250})new HudFactoryPlacement().testEveningMotion(delay);
@@ -1192,6 +1305,9 @@ public final class HudFactoryPlacement {
 
 
 class HudFactoryPlacementTest(unittest.TestCase):
+    def test_roundabout_82_77_28m_at_75_with_all_obstacles(self):
+        self.run_replay("junction")
+
     def test_first_hud_layout_can_finish_across_20m_only_while_uninterrupted(self):
         self.run_replay('entry-boundary')
 

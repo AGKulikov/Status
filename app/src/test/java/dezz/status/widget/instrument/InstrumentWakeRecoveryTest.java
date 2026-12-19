@@ -25,7 +25,7 @@ public final class InstrumentWakeRecoveryTest {
         final List<BooleanSupplier> guards = new ArrayList<>();
         final List<BooleanSupplier> refreshes = new ArrayList<>();
         @Override public boolean requestNavigationEvidence(int display, BooleanSupplier current) {
-            if (!readyWindow || display != 2) return false;
+            if (!wake.evidenceTargetAllowed(display, readyWindow)) return false;
             assertTrue(current.getAsBoolean());
             return refreshes.add(current);
         }
@@ -196,6 +196,143 @@ public final class InstrumentWakeRecoveryTest {
             s.wake.navigationHealth(1, 45_000, 45_050);
             assertEquals(1, s.resumes);
             assertTrue(s.wake.admitLaunch(true, false, RESUME, true, 45_100));
+        }
+    }
+
+    private static Stand coldExit(long host, long drive, long tab5, long receipt, long processed, long boot) {
+        Stand s = new Stand();
+        s.readyWindow = false;
+        s.wake.vendor(null, false, false, false);
+        s.advance(host);
+        assertFalse(s.wake.admitLaunch(true, false, HOST, false, s.time));
+        s.advance(drive - s.time);
+        s.wake.ignition(DRIVE);
+        s.advance(tab5 - s.time);
+        s.wake.vendor(null, true, true); // Tab 5, center unobserved. No confirmed idle pair.
+        s.advance(processed - s.time);
+        s.wake.action(33, receipt);
+        s.advance(boot - s.time);
+        assertFalse(s.wake.admitLaunch(true, false, BOOT, true, s.time));
+        return s;
+    }
+
+    @Test public void kx11Both401ColdStartsAskOnceBeforeWindowAndWaitForBothNewSignals() {
+        // 19 Dec, 14:31 and 16:20. Host, DRIVE, tab 5, exit receipt and dispatch, BOOT, DIM process.
+        for (long[] t : new long[][] {
+                {14_753, 15_069, 15_435, 17_578, 17_709, 21_794, 23_289},
+                {13_654, 14_191, 14_635, 16_771, 16_874, 22_510, 24_361}}) {
+            Stand s = coldExit(t[0], t[1], t[2], t[3], t[4], t[5]);
+            s.advance(t[6] - s.time);
+            s.wake.dimMenuRestarted();
+            assertFalse(s.wake.evidenceTargetAllowed(3, false));
+            s.advance(t[5] + 5_999 - s.time);
+            assertTrue(s.refreshes.isEmpty());
+            s.advance(1);
+            assertEquals(1, s.refreshes.size());
+            assertTrue(s.refreshes.get(0).getAsBoolean());
+            s.wake.action(35, s.time);
+            s.wake.navigationReturned(t[6] - 1, s.time);
+            s.wake.navigationReturned(s.time, t[6]);
+            s.wake.navigationReturned(s.time, -1);
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+            assertFalse(s.wake.permitsRepair());
+            assertEquals(0, s.resumes);
+            assertEquals(0, s.count());
+
+            s.wake.navigationReturned(s.time, s.time);
+            s.wake.navigationReturned(s.time, s.time);
+            assertEquals(1, s.resumes);
+            assertFalse(s.refreshes.get(0).getAsBoolean());
+            assertTrue(s.wake.admitLaunch(true, false, RESUME, true, s.time));
+            assertFalse(s.wake.admitLaunch(true, false, BOOT, true, s.time));
+        }
+    }
+
+    @Test public void silentColdMenuNeverGrantsOrPollsAfterBootOrBudgetExpiry() {
+        Stand s = coldExit(14_753, 15_069, 15_435, 17_578, 17_709, 21_794);
+        for (int i = 0; i < 20; i++) {
+            s.advance(15_000);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+        }
+        s.wake.dimMenuRestarted();
+        assertEquals(1, s.refreshes.size());
+        assertFalse(s.wake.permitsRepair());
+        assertEquals(0, s.resumes);
+        assertEquals(0, s.count());
+    }
+
+    @Test public void exitBeforeDriveWithMissedBootNeedsFreshIdleHealthToAsk() {
+        Stand s = new Stand();
+        s.readyWindow = false;
+        s.advance(12_000);
+        assertFalse(s.wake.admitLaunch(true, false, HOST, false, s.time));
+        s.wake.action(33, s.time);
+        s.advance(10_000);
+        s.wake.ignition(DRIVE);
+        s.advance(10_000);
+        s.wake.navigationHealth(1, 29_999, s.time);
+        s.wake.navigationHealth(1, s.time - 1_501, s.time);
+        s.wake.navigationHealth(3, s.time, s.time);
+        s.advance(7_000);
+        assertTrue(s.refreshes.isEmpty());
+        s.wake.navigationHealth(1, s.time, s.time);
+        s.advance(6_000);
+        assertEquals(1, s.refreshes.size());
+        assertEquals(0, s.resumes);
+        s.wake.navigationReturned(s.time, s.time);
+        assertEquals(1, s.resumes);
+    }
+
+    @Test public void bootBeforeDriveAndAnotherExitRetireTheOldColdRequest() {
+        Stand s = new Stand();
+        s.readyWindow = false;
+        s.advance(14_000);
+        assertFalse(s.wake.admitLaunch(true, false, HOST, false, s.time));
+        s.wake.action(33, s.time);
+        assertFalse(s.wake.admitLaunch(true, false, BOOT, true, s.time));
+        s.advance(7_000);
+        assertTrue(s.refreshes.isEmpty());
+        s.wake.ignition(DRIVE);
+        s.advance(6_000);
+        assertEquals(1, s.refreshes.size());
+        long lastExit = s.time;
+        s.wake.action(33, lastExit);
+        assertFalse(s.refreshes.get(0).getAsBoolean());
+        s.advance(7_000);
+        s.wake.navigationReturned(lastExit, s.time);
+        s.wake.navigationReturned(s.time, lastExit);
+        assertEquals(1, s.refreshes.size());
+        assertEquals(0, s.resumes);
+        s.wake.navigationReturned(s.time, s.time);
+        assertEquals(1, s.resumes);
+    }
+
+    @Test public void coldRequestRechecksPriorityBeforeAndAfterQueueing() {
+        for (boolean queued : new boolean[]{false, true}) {
+            for (String stop : new String[]{"camera", "driver", "menu", "off", "dimOff", "display",
+                    "disconnect", "ar", "mode2", "mode4", "manual"}) {
+                Stand s = coldExit(13_654, 14_191, 14_635, 16_771, 16_874, 22_510);
+                s.advance(queued ? 6_000 : 5_999);
+                switch (stop) {
+                    case "camera": s.wake.vehiclePriority(true); break;
+                    case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                    case "menu": s.wake.vendor(true, false, true); break;
+                    case "off": s.wake.ignition(OFF); break;
+                    case "dimOff": s.wake.vendor(false, false, true); break;
+                    case "display": s.wake.watch(3); break;
+                    case "disconnect": s.wake.vendor(null, false, false, false); break;
+                    case "ar": s.wake.action(36, s.time); break;
+                    case "mode2": s.wake.mode(2, s.time); break;
+                    case "mode4": s.wake.mode(4, s.time); break;
+                    case "manual": assertTrue(s.wake.admitLaunch(false, false, "manual", true, s.time)); break;
+                }
+                s.advance(1_000);
+                assertEquals(stop, queued ? 1 : 0, s.refreshes.size());
+                if (queued) assertFalse(stop, s.refreshes.get(0).getAsBoolean());
+                assertEquals(stop, 0, s.resumes);
+                assertEquals(stop, 0, s.count());
+            }
         }
     }
 

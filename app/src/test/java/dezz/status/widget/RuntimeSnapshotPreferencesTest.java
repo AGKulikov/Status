@@ -16,6 +16,39 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 public final class RuntimeSnapshotPreferencesTest {
+    @Test public void backgroundCheckpointYieldsToAncsAndWritesNewestOnly() {
+        Fixture f = new Fixture();
+        f.store.edit().putLong("position", 1).apply();
+        RuntimeSnapshotPreferences.beginAncsWrite();
+        try {
+            f.tasks.remove(0).run();
+            assertEquals(0, f.commits);
+            assertEquals(1, f.tasks.size());
+            f.store.edit().putLong("position", 2).apply();
+            assertEquals(2, f.store.getLong("position", 0));
+        } finally { RuntimeSnapshotPreferences.endAncsWrite(); }
+        f.tasks.remove(0).run();
+        assertEquals(1, f.commits);
+        assertEquals(2L, f.disk.get("position"));
+        assertTrue(f.tasks.isEmpty());
+    }
+
+    @Test public void blockedAncsCannotStarveCacheOrDeferExplicitCommit() {
+        Fixture f = new Fixture();
+        RuntimeSnapshotPreferences.beginAncsWrite();
+        try {
+            f.store.edit().putLong("position", 1).apply();
+            for (int i = 0; i < 5; i++) f.tasks.remove(0).run();
+            assertEquals(1L, f.disk.get("position"));
+            f.store.edit().putLong("position", 3).apply();
+            f.tasks.remove(0).run();
+            assertTrue(f.store.edit().putLong("position", 4).commit());
+            assertEquals(4L, f.disk.get("position"));
+            f.tasks.remove(0).run();
+            assertEquals(2, f.commits);
+        } finally { RuntimeSnapshotPreferences.endAncsWrite(); }
+    }
+
     @Test public void thousandPositionPacketsStayLiveAndCheckpointOnlyNewest() {
         Fixture f = new Fixture();
         for (int i = 0; i < 1000; i++) f.store.edit().putLong("position", i)

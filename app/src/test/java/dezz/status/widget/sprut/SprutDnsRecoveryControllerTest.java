@@ -256,6 +256,45 @@ public class SprutDnsRecoveryControllerTest {
         assertEquals(1L, oldOpened.getCount());
     }
 
+    @Test public void validationAfterEarlyAvailabilityAdvancesTheNextSampleOnce() throws Exception {
+        beginStartupWatch();
+        controller.onNetworkAvailable();
+        recovery.tasks.get(1).body.run();
+        Task slow = recovery.tasks.get(2);
+        assertEquals(1_000L, slow.delayMillis);
+        assertSame(old, field(controller, "client"));
+        setValidated(true);
+        for (int n = 0; n < 20; n++) controller.onNetworkCapabilitiesChanged();
+        assertEquals(4, recovery.tasks.size());
+        assertTrue(slow.isCancelled());
+        assertEquals(150L, recovery.tasks.get(3).delayMillis);
+        slow.body.run();
+        assertSame(old, field(controller, "client"));
+        recovery.tasks.get(3).body.run();
+        assertNotSame(old, field(controller, "client"));
+        assertEquals(11L, field(controller, "activeConnectionId"));
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        assertEquals(1L, oldOpened.getCount());
+    }
+
+    @Test public void configurationChecksDoNotRequireKeystoreOrExposeThePassword() throws Exception {
+        java.lang.reflect.Method signature = SprutHubController.class.getDeclaredMethod("settingsSignature");
+        java.lang.reflect.Method configured = SprutHubController.class.getDeclaredMethod("isConfigured");
+        signature.setAccessible(true);
+        configured.setAccessible(true);
+        String before = (String) signature.invoke(controller);
+        assertFalse(before.contains("fixture-password"));
+        assertTrue((Boolean) configured.invoke(controller));
+        keys.erase(); // Reading the old envelope now fails; UI checks must not try.
+        assertEquals(before, signature.invoke(controller));
+        assertTrue((Boolean) configured.invoke(controller));
+        Preferences other = new Preferences(RuntimeEnvironment.getApplication());
+        other.sprutPassword.set("replacement");
+        assertNotEquals(before, signature.invoke(controller));
+        other.sprutPassword.set("");
+        assertFalse((Boolean) configured.invoke(controller));
+    }
+
     @Test public void earlyHintCannotInventValidationOrResetAnOccupiedResolverBudget() throws Exception {
         beginStartupWatch();
         controller.onNetworkAvailable();
@@ -264,7 +303,7 @@ public class SprutDnsRecoveryControllerTest {
         assertEquals(0, server.getRequestCount());
         assertTrue(budget.acquire(new Object()));
         setValidated(true);
-        for (int n = 2; n <= 22; n++) {
+        for (int n = 3; n <= 23; n++) {
             controller.onNetworkCapabilitiesChanged();
             assertEquals(n + 1, recovery.tasks.size());
             recovery.tasks.get(n).body.run();

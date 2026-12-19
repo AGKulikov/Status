@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 /** Source gate complements SettingsScreensInteractionTest, including pages outside its matrix. */
 public final class SettingsBackNavigationContractTest {
     private static final Set<String> NOT_SETTINGS = new HashSet<>(Arrays.asList(
-            "LauncherActivity", "PassengerLauncherActivity", "instrument.InstrumentPanelActivity",
+            "LauncherActivity", "LauncherLayoutEditorActivity", "PassengerLauncherActivity", "instrument.InstrumentPanelActivity",
             "launcher.AppUninstallProxyActivity", "media.ButtonPromptActivity",
             "servicemode.LauncherTrampolineActivity"));
 

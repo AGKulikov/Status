@@ -487,6 +487,7 @@
     <string name="phone_diag_ancs_bluetooth">turn Bluetooth on</string>
     <string name="phone_diag_ancs_unavailable">ANCS is not exposed by this iPhone connection</string>
     <string name="phone_diag_ancs_not_published">the iPhone has not published ANCS yet; one clean GATT rediscovery is running before stock pairing must be checked</string>
+    <string name="phone_diag_ancs_enrollment_required">Helper verification failed. Open the linked Helper and tap “Check stock connection and ANCS”. If it fails again, use secure BLE setup and compare the eight digits. Keep the Bluetooth pairing.</string>
     <string name="phone_diag_ancs_stock_pairing_required">the iPhone still did not publish ANCS after clean rediscovery; enable “Show Notifications” or pair again through stock Bluetooth</string>
     <string name="phone_diag_ancs_stock_route">on Android 9, stock Bluetooth pairing creates ANCS publication and authorization; the app cannot force an iPhone prompt</string>
     <string name="phone_diag_ancs_waiting">waiting for ANCS authorization or connection</string>

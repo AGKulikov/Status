@@ -7634,7 +7634,7 @@ public class WidgetService extends Service {
                 prefs.launcherHideTopBarsOnHome.get(), currentOverlayDisplayId(),
                 prefs.widgetMode.get() == WIDGET_MODE_STATUS_BAR,
                 StatusBarSurfaceContext.isLauncherHomeForeground(),
-                StatusBarSurfaceContext.isNavigatorOverHomeForeground());
+                StatusBarSurfaceContext.hideRowForDriverNavigator());
     }
 
     private void hideHomeRow(@NonNull View root) {
@@ -7645,6 +7645,7 @@ public class WidgetService extends Service {
         // Visibility, rather than a permanent zero alpha, hides the row. This leaves the
         // attached shell ready for the normal frame gate and its independent integrations.
         root.setAlpha(1f);
+        DiagnosticJournal.infoAsync("launcher-navigation", "stage=home_row, visibility=gone");
         completeInitialOverlayVisibility(overlayAttachGeneration, root, false);
     }
 
@@ -7673,6 +7674,10 @@ public class WidgetService extends Service {
             // The animate().cancel() above leaves alpha at whatever it was mid-animation;
             // start the fade-in from the current value to its target of 1f.
             root.setVisibility(View.VISIBLE);
+            if (prefs != null && prefs.launcherHideTopBarsOnHome.get()
+                    && prefs.widgetMode.get() == WIDGET_MODE_STATUS_BAR) {
+                DiagnosticJournal.infoAsync("launcher-navigation", "stage=home_row, visibility=visible");
+            }
             root.animate()
                     .alpha(1f)
                     .setDuration(OVERLAY_FADE_DURATION_MS)

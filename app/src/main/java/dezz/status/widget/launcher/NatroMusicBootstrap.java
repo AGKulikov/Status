@@ -89,13 +89,24 @@ final class NatroMusicBootstrap {
             }
             return handler;
         }
+        /** Avoid launching the provider or preparing an unusable session during a route
+         * switch. The final PLAY guard is still mandatory even if these checks passed. */
+        private boolean canPrepare(String stage) {
+            if(!allowed()){finish("cancelled_"+stage);return false;}
+            boolean connected=MediaAutoResumeWifi.connected(context);
+            if(!allowed()){finish("cancelled_"+stage);return false;}
+            if(connected)return true;
+            deferredForWifi=true;
+            MediaAutoResumeController.waitForBrowserWifi(context, this::allowed);
+            finish("waiting_for_wifi_"+stage);
+            return false;
+        }
         void prepare(){
             if(!allowed()){finish("cancelled_before_prepare");return;}
             Handler receiver;
             try { receiver=startReplies(); }
             catch(RuntimeException error){finish("reply_queue_"+error.getClass().getSimpleName());return;}
             if(receiver==null)return;
-            if(!allowed()){finish("cancelled_before_acquire");return;}
             ResultReceiver callback=new ResultReceiver(receiver){
                 @Override protected void onReceiveResult(int code,Bundle data){
                     if(!allowed() || data==null || !id.equals(data.getString("id")))return;
@@ -132,6 +143,7 @@ final class NatroMusicBootstrap {
             try {
                 callback.writeToParcel(parcel,0);parcel.setDataPosition(0);
                 journal("acquire_started,"+MediaAutoResumeWifi.snapshot(context));
+                if(!canPrepare("before_acquire"))return;
                 long acquisitionAt=SystemClock.elapsedRealtime();
                 client=context.getContentResolver().acquireUnstableContentProviderClient(ENDPOINT);
                 long acquiredAt=SystemClock.elapsedRealtime();
@@ -145,6 +157,7 @@ final class NatroMusicBootstrap {
                 args.putBoolean("cold_boot_wave_v1",SystemClock.elapsedRealtime()<=120000);
                 args.putParcelable("callback",ResultReceiver.CREATOR.createFromParcel(parcel));
                 journal("prepare,"+MediaAutoResumeWifi.snapshot(context));
+                if(!canPrepare("before_prepare_call"))return;
                 long callAt=SystemClock.elapsedRealtime();
                 Bundle response=client.call("prepare_v1",id,args);
                 if(response==null || !response.getBoolean("accepted"))finish("prepare_rejected");

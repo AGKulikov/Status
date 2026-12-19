@@ -9,6 +9,31 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class HomeTopBarPolicyTest {
+    @Test public void firstReplyIsNeutralUntilGrantedAndRestoresOnRefusalBlurOrTimeout() {
+        int preserved = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        int restore = preserved | WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN;
+        int hide = preserved | WindowManager.LayoutParams.FLAG_FULLSCREEN;
+        HomeTopBarPolicy policy = new HomeTopBarPolicy();
+        policy.enteringWindow(true, 3, 10);
+        assertEquals(restore, policy.windowFlags(hide, false, true, 11));
+        policy.enteringWindow(true, 0, 20);
+        assertEquals(restore, policy.windowFlags(hide, false, false, 21));
+        assertEquals(preserved, policy.windowFlags(hide, false, true, 21));
+        HomeTopBarPolicy.Request first = policy.update(1, 22);
+        assertFalse(policy.hide(23));
+        assertEquals(preserved, policy.windowFlags(restore, false, true, 23));
+        assertTrue(policy.complete(first, false));
+        assertEquals(restore, policy.windowFlags(preserved, false, true, 24));
+        policy.enteringWindow(true, 0, 25);
+        policy.update(-1, 26);
+        assertEquals(restore, policy.windowFlags(hide, false, true, 27));
+        policy.enteringWindow(true, 0, 30);
+        assertEquals(restore, policy.windowFlags(preserved, false, true, 3030));
+        policy.enteringWindow(true, 0, 4000);
+        assertTrue(policy.complete(policy.update(1, 4001), true));
+        assertEquals(hide, policy.windowFlags(restore, policy.hide(4002), true, 4002));
+    }
+
     @Test public void disabledByDefaultAndConfigurationChangesAreObservable() {
         FloatingWindowProfile old = FloatingWindowProfile.fromConfiguration("{}");
         assertFalse(old.hideTopBarsOnHome);

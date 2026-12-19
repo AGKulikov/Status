@@ -210,7 +210,8 @@ final class FactoryTurnRenderer {
         canvas.drawBitmap(source, 0f, f.bodyOffset, null);
         canvas.restore();
         // The shear is zero at the join. Only the original side tail is tilted.
-        canvas.clipRect(right ? f.split : 0, 0, right ? f.width : f.split, f.height);
+        if (f.cursorSide()) canvas.clipRect(f.sideLeft(), f.sideTop(), f.sideRight(), f.sideBottom());
+        else canvas.clipRect(right ? f.split : 0, 0, right ? f.width : f.split, f.height);
         Matrix tail = new Matrix();
         tail.setValues(new float[]{
                 1f, 0f, 0f,

@@ -73,21 +73,34 @@ final class MediaAutoResumeWifi {
         return false;
     }
 
-    static synchronized void await(Context context,Runnable action) {
+    static synchronized void await(Context context, Runnable action,
+                                   java.util.function.Consumer<Runnable> afterHandover) {
         ready=action;
         if(callback==null) {
             try {
                 manager=context.getSystemService(ConnectivityManager.class);
                 if(manager==null)return;
                 ConnectivityManager.NetworkCallback next=new ConnectivityManager.NetworkCallback() {
-                    private void changed(){
+                    private boolean pending;
+                    private void changed(){ changed(false); }
+                    private void changed(boolean delayed){
                         Runnable run;
                         synchronized(MediaAutoResumeWifi.class){
-                            if(callback!=this || ready==null || !connected(context))return;
+                            if(delayed)pending=false;
+                            if(callback!=this || ready==null)return;
+                            if(!connected(context)){
+                                // On KX11 all three callbacks can precede CONNECTED. Sample
+                                // once more per burst without moving the 5 s fallback alarm.
+                                if(!pending && !delayed) {
+                                    pending=true;
+                                    afterHandover.accept(()->changed(true));
+                                }
+                                return;
+                            }
                             run=ready;
                             ready=null;
                         }
-                        if(run!=null)run.run();
+                        run.run();
                     }
                     @Override public void onAvailable(Network network){changed();}
                     @Override public void onCapabilitiesChanged(Network network,NetworkCapabilities caps){changed();}

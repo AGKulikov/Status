@@ -15,6 +15,7 @@ final class HomeTopBarPolicy {
     private int mode = RELEASE;
     private long permittedAt = -1L;
     private long lastReport = -1L;
+    private long awaitFirstAnswerUntil;
     // Only the worker's identity check crosses threads. All transitions run on the main thread.
     private volatile Request pending;
 
@@ -33,10 +34,29 @@ final class HomeTopBarPolicy {
         return floating ? FLOATING : FULLSCREEN;
     }
 
+    /** Before the first focused reply, do not force the bar back over the underlying
+     * HOME. This neutral interval never grants permission to hide the bar. */
+    void enteringWindow(boolean optedIn, int display, long now) {
+        awaitFirstAnswerUntil = optedIn && display == 0 ? now + VALID_MS : 0;
+    }
+
+    void stopWaiting() {
+        awaitFirstAnswerUntil = 0;
+    }
+
+    int windowFlags(int current, boolean hide, boolean optedIn, long now) {
+        if (optedIn && !hide && now < awaitFirstAnswerUntil) {
+            return current & ~(WindowManager.LayoutParams.FLAG_FULLSCREEN
+                    | WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+        }
+        return statusFlags(current, hide);
+    }
+
     /** A foreground full-screen map keeps its return path, never permission to hide.
      * A transition invalidates even an in-flight reply. */
     Request update(int next, long now) {
         if (next != mode) {
+            if (next != FLOATING) stopWaiting();
             mode = next;
             permittedAt = -1L;
         } else if (mode == RELEASE || pending != null
@@ -54,6 +74,7 @@ final class HomeTopBarPolicy {
 
     boolean complete(Request request, boolean granted) {
         if (!current(request)) return false;
+        stopWaiting();
         pending = null;
         permittedAt = granted && mode == FLOATING ? request.elapsed : -1L;
         return true;

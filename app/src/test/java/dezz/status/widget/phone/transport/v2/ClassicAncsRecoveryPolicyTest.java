@@ -13,6 +13,31 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public final class ClassicAncsRecoveryPolicyTest {
+    @Test public void refusalCancelsQueuedRecoveryEvenWhenClassicOrOwnershipChanges() {
+        ClassicAncsRecoveryPolicy.State armed = observe(ClassicAncsRecoveryPolicy.State.initial(),
+                true, IphoneTransportRecoveryStateV2.OWNER_DOWN, 0).state;
+        assertTrue(armed.hasWakeup());
+        ClassicAncsRecoveryPolicy.Transition block = ClassicAncsRecoveryPolicy.awaitEnrollment(
+                armed, true, IphoneTransportRecoveryStateV2.OWNER_DOWN);
+        assertEquals(1, block.effects.size());
+        assertEquals(CANCEL_WAKEUP, block.effects.get(0).type);
+        assertEquals(armed.timerGeneration, block.effects.get(0).timerGeneration);
+        for (int i = 0; i < 1000; i++) {
+            block = ClassicAncsRecoveryPolicy.awaitEnrollment(block.state, (i & 1) == 0,
+                    (i & 2) == 0 ? IphoneTransportRecoveryStateV2.NO_OWNER
+                            : IphoneTransportRecoveryStateV2.OWNER_DOWN);
+            assertTrue(block.effects.isEmpty());
+            assertFalse(block.state.hasWakeup());
+            assertEquals(ClassicAncsRecoveryPolicy.Phase.WAIT_ENROLLMENT, block.state.phase);
+            assertTrue(ClassicAncsRecoveryPolicy.wakeup(block.state, armed.timerGeneration,
+                    100000L+i).effects.isEmpty());
+        }
+        ClassicAncsRecoveryPolicy.State resumed = observe(block.state, true,
+                IphoneTransportRecoveryStateV2.PROGRESSING, 110000L).state;
+        assertEquals(ClassicAncsRecoveryPolicy.Phase.READY, observe(resumed, true,
+                IphoneTransportRecoveryStateV2.READY, 110100L).state.phase);
+    }
+
     @Test public void initialNoOwnerWhileClassicUpStartsRouteImmediately() {
         ClassicAncsRecoveryPolicy.Transition transition = observe(
                 ClassicAncsRecoveryPolicy.State.initial(), true,

@@ -128,10 +128,10 @@ final class MapOverlayPlacementCoordinator {
     private Footprint lastVisibleTurn;
     private float lastVisibleX, lastVisibleY;
     // One byte per actual candidate. No strings, route IDs or world points on the draw path.
-    private final byte[] rejectedSlots = new byte[(Footprint.LAST_TIP_MASK + 1) * PLACEMENT_LEG_NAMES.length];
+    private final byte[] rejectedSlots = new byte[(Footprint.CURSOR_SIDE + 1) * PLACEMENT_LEG_NAMES.length];
 
     private void rejectSlot(Footprint f, char code) {
-        if (f.variant < 0 || f.variant > Footprint.LAST_TIP_MASK) return;
+        if (f.variant < 0 || f.variant > Footprint.CURSOR_SIDE) return;
         for (int i = 0; i < PLACEMENT_LEG_NAMES.length; i++) {
             if (PLACEMENT_LEG_NAMES[i].equals(f.legName)) {
                 rejectedSlots[f.variant * PLACEMENT_LEG_NAMES.length + i] = (byte) code;
@@ -687,6 +687,35 @@ final class MapOverlayPlacementCoordinator {
             return best == null && occupied > 0;
         }
 
+        // At a junction the geographic tip may already be under the cursor.
+        // Keep the stock side artwork, cutting only its cursor-facing end.
+        // Use the measured outer pair so a substantial part of the arm survives.
+        boolean needsCursorSide() {
+            if (!hud || screen == null || (best != null && !threatened)) return false;
+            for (Reservation item : reservations)
+                if (OWNER_CURSOR.equals(item.owner)
+                        && underCursor(item.bounds, screen[0], screen[1])) return true;
+            return false;
+        }
+
+        List<Footprint> cursorSides(List<Footprint> outer) {
+            List<Footprint> result = new ArrayList<>(2);
+            if (!hud || screen == null || outer == null) return result;
+            for (Footprint source : outer) {
+                if (source.variant != 3 || !lateral(source.legName)) continue;
+                int edge = cursorSideEdge(source, screen[0], screen[1]);
+                if (edge < 0) continue;
+                // Keep the previous raster through subpixel jitter, leaving
+                // at least one sampling texel outside the cursor reservation.
+                if (previous != null && previous.cursorSide() && previous.legName.equals(source.legName)
+                        && source.width == previous.width && Math.abs(edge - previous.sideEdge) <= 2)
+                    edge = previous.sideEdge;
+                Footprint f = source.cursorSide(edge);
+                if (f != null) result.add(f);
+            }
+            return result;
+        }
+
         // If no stock position works, look for a horizontal strip between
         // panels. Use one previously measured pair of side legs, not a grid of
         // trial textures. Positive rise lifts the body while the tip stays put.
@@ -896,7 +925,35 @@ final class MapOverlayPlacementCoordinator {
         return rows == f.maskedRows ? f : new Footprint(rows, f);
     }
 
+    private static boolean underCursor(RectF box, float x, float y) {
+        return x >= box.left + ITEM_MARGIN_PX && x <= box.right - ITEM_MARGIN_PX
+                && y >= box.top - 1f && y <= box.bottom - ITEM_MARGIN_PX;
+    }
+
+    // Integer texture edge with a small allowance for linear filtering and
+    // motion during upload. No other object may be mistaken for the cursor.
+    private int cursorSideEdge(Footprint source, float x, float y) {
+        int edge = -1;
+        float left = x - source.anchorX * source.width;
+        for (Reservation r : reservations) {
+            RectF box = r.bounds;
+            if (OWNER_CURSOR.equals(r.owner)) {
+                if (!underCursor(box, x, y)) continue;
+                edge = "RIGHT_CENTER".equals(source.legName)
+                        ? (int) Math.floor(box.left - left) - 3 : (int) Math.ceil(box.right - left) + 3;
+            } else if (!"primary_turn".equals(r.owner) && x >= box.left && x <= box.right
+                    && y >= box.top && y <= box.bottom) return -1;
+        }
+        return edge;
+    }
+
     private boolean maskCurrent(Footprint f, float[] p) {
+        if (f.cursorSide()) {
+            int edge = cursorSideEdge(f.nativeCorner, p[0], p[1]);
+            // Reuse the bitmap during small projection changes. leaderGuard
+            // still checks every retained pixel against the current obstacles.
+            return edge >= 0 && Math.abs(edge - f.sideEdge) <= 3;
+        }
         if (f.maskedRows == 0) return true;
         int desired = cursorMaskRows(f, p[0], p[1], true);
         return desired > 0 && (f.maskedRows == desired
@@ -906,6 +963,11 @@ final class MapOverlayPlacementCoordinator {
     // The two longer lengths must also clear the path between body and tip.
     // Never permit an arbitrarily long arm on a scaled or cropped map.
     private static RectF leaderGuard(RectF body, float x, float y, Footprint f) {
+        if (f.cursorSide()) {
+            float left = x - f.anchorX * f.width, top = y - f.anchorY * f.height;
+            return new RectF(left + f.sideLeft(), top + f.sideTop(),
+                    left + f.sideRight(), top + f.sideBottom());
+        }
         if (f.tipMasked()) {
             // The renderer clips the tail to these exact integer texture edges.
             // Include every retained row, including fractional projection offsets.
@@ -989,7 +1051,7 @@ final class MapOverlayPlacementCoordinator {
     // A callback can arrive after projection changed. Check the actual retained
     // or loading body against the route as well as the new candidate.
     boolean turnRouteClear(double latitude, double longitude, int segment, double position, Footprint f) {
-        if (f == null || !f.tipMasked() || !routeActive || routePoints.size() < 2) return true;
+        if (f == null || !(f.tipMasked() || f.cursorSide()) || !routeActive || routePoints.size() < 2) return true;
         float[] point = projectOrNull(latitude, longitude);
         RectF body = exactBody(point, f);
         return point != null && body != null
@@ -1759,7 +1821,7 @@ final class MapOverlayPlacementCoordinator {
         final RectF collisionBody;
         final int variant;
         final Footprint nativeCorner;
-        final int bodyOffset, split, maskedRows;
+        final int bodyOffset, split, maskedRows, sideEdge;
         final float shear, stretch;
 
         Footprint(String legName, int width, int height, float anchorX, float anchorY) {
@@ -1781,7 +1843,7 @@ final class MapOverlayPlacementCoordinator {
             this.collisionBody = collisionBody == null ? null : new RectF(collisionBody);
             this.variant = variant;
             nativeCorner = null;
-            bodyOffset = split = maskedRows = 0;
+            bodyOffset = split = maskedRows = sideEdge = 0;
             shear = 0;
             stretch = 1;
         }
@@ -1796,15 +1858,24 @@ final class MapOverlayPlacementCoordinator {
         // an in-flight unmasked upload may satisfy this placement.
         static final int FIRST_TIP_MASK = SIDE_ORIGIN + MAX_RISE + 1;
         static final int LAST_TIP_MASK = FIRST_TIP_MASK + 2;
+        static final int CURSOR_SIDE = LAST_TIP_MASK + 1;
+        private static final int CURSOR_RISE = 12;
 
         boolean tipMasked() {
             return variant >= FIRST_TIP_MASK && variant <= LAST_TIP_MASK && nativeCorner != null;
         }
 
         int sideRise() {
+            if (cursorSide()) return CURSOR_RISE;
             return variant >= 16 && variant < FIRST_TIP_MASK && nativeCorner != null
                     ? variant - SIDE_ORIGIN : 0;
         }
+
+        boolean cursorSide() { return variant == CURSOR_SIDE && nativeCorner != null; }
+        int sideLeft() { return Math.min(sideEdge, split); }
+        int sideRight() { return Math.max(sideEdge, split); }
+        int sideTop() { return Math.max(0, (int) Math.floor(anchorY * height - sideRise() - ITEM_MARGIN_PX)); }
+        int sideBottom() { return Math.min(height, (int) Math.ceil(anchorY * height + ITEM_MARGIN_PX)); }
 
         private float tailJoin() {
             return "BOTTOM_LEFT".equals(legName) ? collisionBody.left + 2 * ITEM_MARGIN_PX
@@ -1825,6 +1896,7 @@ final class MapOverlayPlacementCoordinator {
 
         // Only a raster mask changes. Do not move the tip, artwork, or anchor.
         private Footprint(int rows, Footprint base) {
+            sideEdge = base.sideEdge;
             nativeCorner = base.nativeCorner;
             legName = base.legName;
             variant = base.variant;
@@ -1846,7 +1918,11 @@ final class MapOverlayPlacementCoordinator {
         }
 
         int maxRise() {
-            if (variant != 2 || !lateral(legName) || collisionBody == null || !isUsable()) return 0;
+            return variant == 2 ? sideLimit() : 0;
+        }
+
+        private int sideLimit() {
+            if (!lateral(legName) || collisionBody == null || !isUsable()) return 0;
             boolean right = "RIGHT_CENTER".equals(legName);
             float span = (anchorX * width - sideCut()) * (right ? 1 : -1);
             float endPadding = right ? width * (1f - anchorX) : width * anchorX;
@@ -1857,14 +1933,23 @@ final class MapOverlayPlacementCoordinator {
 
         Footprint tiltSide(int rise) {
             if (rise == 0 || Math.abs(rise) > maxRise()) return null;
-            return new Footprint(this, rise);
+            return new Footprint(this, rise, 0);
         }
 
-        private Footprint(Footprint source, int rise) {
+        private Footprint cursorSide(int edge) {
+            if (variant != 3 || sideLimit() < CURSOR_RISE || edge <= 0 || edge >= width) return null;
+            int direction = "RIGHT_CENTER".equals(legName) ? -1 : 1;
+            float hidden = direction * (edge - anchorX * width);
+            if (hidden <= 0 || hidden > 36 || direction * (sideCut() - edge) < 18) return null;
+            return new Footprint(this, CURSOR_RISE, edge);
+        }
+
+        private Footprint(Footprint source, int rise, int edge) {
             maskedRows = 0;
+            sideEdge = edge;
             nativeCorner = source;
             legName = source.legName;
-            variant = SIDE_ORIGIN + rise;
+            variant = edge > 0 ? CURSOR_SIDE : SIDE_ORIGIN + rise;
             split = source.sideCut();
             shear = rise / (source.anchorX * source.width - split);
             stretch = 1;
@@ -1901,6 +1986,7 @@ final class MapOverlayPlacementCoordinator {
 
         private Footprint(Footprint source, int variant, int cut, float shear, float stretch) {
             maskedRows = 0;
+            sideEdge = 0;
             this.nativeCorner = source;
             this.variant = variant;
             this.legName = source.legName;

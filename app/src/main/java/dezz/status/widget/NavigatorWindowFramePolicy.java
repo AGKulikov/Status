@@ -127,7 +127,7 @@ final class NavigatorWindowFramePolicy {
         if (candidateWithoutFrame) {
             return new Result(State.UNKNOWN, largest, candidates);
         }
-        if (isClearlyWindowed(largest.frame, displayBounds)) {
+        if (isClearlyWindowed(largest.frame, displayBounds, largest.type)) {
             return new Result(State.WINDOWED, largest, candidates);
         }
         return new Result(State.UNKNOWN, largest, candidates);
@@ -146,7 +146,29 @@ final class NavigatorWindowFramePolicy {
                 && Math.abs(frame.bottom - display.bottom) <= verticalTolerance;
     }
 
-    private static boolean isClearlyWindowed(@NonNull Frame frame, @NonNull Frame display) {
+    // A foreign full-size app on the driver display can interrupt an explicit cold launch.
+    // Ignore overlays, background/secondary apps, and unqualified Android 9 package events.
+    static boolean otherDriverApp(@Nullable Frame display, @NonNull List<WindowSample> windows,
+                                  @NonNull String host) {
+        if (display == null || !display.isValid()) return false;
+        boolean other = false;
+        for (WindowSample w : windows) {
+            if (w == null || w.yandexOwned || w.displayId != 0 || w.visibility != VIEW_VISIBLE
+                    || (w.type != 1 && w.type != 2) || w.frame == null || !w.frame.isValid()
+                    || w.packageName.isEmpty() || w.packageName.equals("android")
+                    || w.packageName.equals("com.android.systemui")) continue;
+            Frame f = w.frame;
+            if (Math.abs(f.left - display.left) > display.width() / 25
+                    || Math.abs(f.right - display.right) > display.width() / 25
+                    || Math.abs(f.top - display.top) > display.height() / 8
+                    || Math.abs(f.bottom - display.bottom) > display.height() / 8) continue;
+            if (host.equals(w.packageName)) return false;
+            other = true;
+        }
+        return other;
+    }
+
+    private static boolean isClearlyWindowed(@NonNull Frame frame, @NonNull Frame display, int type) {
         int containmentTolerance = Math.max(16,
                 Math.max(display.width(), display.height()) / 100);
         if (frame.left < display.left - containmentTolerance
@@ -170,8 +192,14 @@ final class NavigatorWindowFramePolicy {
         boolean materiallyShorter = (long) frame.height() * 100L
                 <= (long) display.height() * 90L;
         boolean materiallySmallerArea = frame.area() * 100L <= displayArea * 88L;
-        // A normal full-screen Activity may lose one axis to a persistent system inset. Requiring
-        // both dimensions to be materially bounded keeps that layout out of the floating bucket.
-        return materiallySmallerArea && materiallyNarrower && materiallyShorter;
+        if (materiallySmallerArea && materiallyNarrower && materiallyShorter) return true;
+        // KX11: [182,31][1360,692] on 1760x720. A tall base application window
+        // is unambiguous only with substantial gutters on BOTH sides and both ends inset.
+        return type == FIRST_APPLICATION_WINDOW && !materiallyShorter
+                && frame.width() * 100L <= display.width() * 75L
+                && (frame.left - display.left) * 100L >= display.width() * 5L
+                && (display.right - frame.right) * 100L >= display.width() * 5L
+                && (frame.top - display.top) * 100L >= display.height() * 2L
+                && (display.bottom - frame.bottom) * 100L >= display.height() * 2L;
     }
 }

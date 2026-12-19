@@ -167,9 +167,10 @@ final class InstrumentWakeRecovery {
     }
 
     private void yieldDisplay(String reason, long receivedAt) {
-        // Only an exit during the initial DRIVE window can start a recovery episode.
+        // At cold start the DIM binder may report 33 even before the first DRIVE sample.
+        // Remember the withdrawal, but never ask for new evidence before DRIVE and boot.
         if (!"navigation_mode_1".equals(reason) || !withdrawn)
-            bootExit = driving && !expired() && "sdk_action_33".equals(reason);
+            bootExit = "sdk_action_33".equals(reason) && (driving ? !expired() : coldPending);
         driverChoice |= "driver_choice".equals(reason);
         withdrawn = true;
         deferred = false;
@@ -190,7 +191,21 @@ final class InstrumentWakeRecovery {
         scheduleEvidence();
     }
 
+    private boolean mayRequestEvidence() {
+        if (coldPending && (!bootComplete || ignition != DriverClimateIgnitionPolicy.DRIVE || expired()))
+            return false;
+        return bootExit && driving && withdrawn && permitted && !driverChoice && !vehiclePriority
+                && !conflict && !powerOff && !Boolean.FALSE.equals(dimEngine);
+    }
+
+    /** MAIN. Only a pending cold start can ask without a window. Launch stays
+     * blocked until navigationReturned sees both post-withdrawal menu callbacks. */
+    boolean evidenceTargetAllowed(int target, boolean readyWindow) {
+        return target >= 0 && target == display && (readyWindow || coldPending) && mayRequestEvidence();
+    }
+
     private void scheduleEvidence() {
+        if (coldPending && !mayRequestEvidence()) return;
         if (bootExit && withdrawn && !driverChoice && !bootAnnounced && !evidencePending && !expired()) {
             evidencePending = true;
             long cycle = began;
@@ -209,12 +224,16 @@ final class InstrumentWakeRecovery {
         // A pre-restart tab cannot form a pair with the new process's center, or vice versa.
         processAt = scheduler.now();
         returnMask = -1;
+        if (coldPending && !bootAnnounced) {
+            // The first process appearing during boot is not a second opportunity to send.
+            scheduleEvidence();
+            return;
+        }
         requestEvidence(true);
     }
 
     private void requestEvidence(boolean restart) {
-        if (!bootExit || !driving || !withdrawn || !permitted || driverChoice || conflict || vehiclePriority
-                || powerOff || Boolean.FALSE.equals(dimEngine) || host.launchBusy()
+        if (!mayRequestEvidence() || host.launchBusy()
                 || (restart ? restartAnnounced : bootAnnounced || expired())
                 || lastAnnouncement >= 0 && scheduler.now() - lastAnnouncement < DIM_SETTLE_MS) return;
         long ticket = generation;
@@ -223,7 +242,7 @@ final class InstrumentWakeRecovery {
         if (restart) restartAnnounced = true;
         else bootAnnounced = true;
         host.trace("priority_refresh source=" + (restart ? "dim_process" : "boot_exit")
-                + " withdrawn=true grant=false");
+                + " withdrawn=true grant=false before_first_window=" + coldPending);
     }
 
     void navigationReturned(long tabAt, long centerAt) {
@@ -266,15 +285,27 @@ final class InstrumentWakeRecovery {
             host.interruptLaunch("vehicle_priority");
         } else {
             resume();
+            if (coldPending) scheduleEvidence();
         }
     }
 
     /** Use the existing successful SDK health observation when a boot broadcast was lost.
      * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
     void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
-        if (!coldPending || bootComplete || !deferred || display < 0 || !driving || !permitted
-                || blocked() || (mode != 1 && mode != 3) || checkedAt < EARLY_HOST_MS
+        if (!coldPending || display < 0 || !driving || !permitted
+                || (mode != 1 && mode != 3) || checkedAt < EARLY_HOST_MS
                 || checkedAt > elapsedSinceBoot || elapsedSinceBoot - checkedAt > 1_500) return;
+        if (withdrawn && bootExit && !driverChoice && mode == 1) {
+            // A missing BOOT_COMPLETED must not deadlock a withdrawn cold start.
+            // This health read can open only the inquiry, never clear withdrawn.
+            if (!bootComplete) {
+                bootComplete = true;
+                host.trace("cold_start fallback=dim_health mode=1 withdrawn=true grant=false");
+            }
+            scheduleEvidence();
+            return;
+        }
+        if (bootComplete || !deferred || blocked()) return;
         bootComplete = true;
         host.trace("cold_start fallback=dim_health mode=" + mode);
         resume();
@@ -321,6 +352,7 @@ final class InstrumentWakeRecovery {
         // A confirmed OEM conflict stays latched even when the binding is lost.
         if (!bootComplete || !driving || ignition != DriverClimateIgnitionPolicy.DRIVE || blocked()) {
             deferred = !withdrawn;
+            scheduleEvidence();
             host.trace("cold_start waiting boot_complete=" + bootComplete + " drive=" + driving
                     + " permitted=" + permitted + " withdrawn=" + withdrawn + " reason=" + reason);
             return false;
@@ -381,6 +413,7 @@ final class InstrumentWakeRecovery {
         if (initial && !blocked()) presentation.initialDrive(began);
         else presentation.invalidate(began, "drive_boundary");
         host.trace("armed source=drive vendor_permitted=" + permitted);
+        if (coldPending) scheduleEvidence();
         queue(SETTLE_MS);
     }
 

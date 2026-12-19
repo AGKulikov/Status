@@ -135,6 +135,7 @@ final class PrimaryTurnPlacemark {
                 + "; leg_variant=" + (displayedFootprint == null ? -1 : displayedFootprint.variant)
                 + "; leg=" + (displayedFootprint == null ? "none" : displayedFootprint.legName)
                 + "; tail_mask_rows=" + (displayedFootprint == null ? 0 : displayedFootprint.maskedRows)
+                + "; side_mask_x=" + (displayedFootprint == null ? 0 : displayedFootprint.sideEdge)
                 + "; reposition_pending=" + (displayed != null && loading != null
                         && !sameSlot(displayedFootprint, loadingFootprint))
                 + "; following_room=" + followingRoom
@@ -259,15 +260,21 @@ final class PrimaryTurnPlacemark {
                 && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
         boolean sideStrip = coordinator.isHud()
                 && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
-        if (previous != null && previous.variant >= 10
-                && (previous.sideRise() != 0 ? !sideStrip : !wideLanes)) previous = null;
+        if (previous != null && previous.variant >= 10) {
+            boolean supported = previous.sideRise() != 0 ? sideStrip : wideLanes;
+            if (!supported || (previous.cursorSide() && !wideLanes)) previous = null;
+        }
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
         int priorVariant = previous == null ? 0 : previous.variant;
         List<MapOverlayPlacementCoordinator.Footprint> sides = null;
+        List<MapOverlayPlacementCoordinator.Footprint> outer = null;
         List<MapOverlayPlacementCoordinator.Footprint> prior;
-        if (previous != null && previous.sideRise() != 0) {
+        if (previous != null && previous.cursorSide()) {
+            outer = alternateLegs(coordinator, 3);
+            prior = plan.cursorSides(outer);
+        } else if (previous != null && previous.sideRise() != 0) {
             sides = alternateLegs(coordinator, 2);
             prior = new ArrayList<>(1);
             for (MapOverlayPlacementCoordinator.Footprint f : sides) {
@@ -284,14 +291,15 @@ final class PrimaryTurnPlacemark {
             }
         }
         if (plan.needsAlternative()) plan.consider(candidates);
-        List<MapOverlayPlacementCoordinator.Footprint> outer = null;
         for (int variant = 1; variant <= 3 && plan.needsAlternative(); variant++) {
             // The fourth length is lazy. Do not create a texture to improve a margin
             // or if even the shortest leg clips the viewport in every direction.
             if (variant == 3 && !plan.needsOuterLeg()) break;
-            List<MapOverlayPlacementCoordinator.Footprint> measured =
-                    variant == priorVariant ? prior : variant == 2 && sides != null
-                            ? sides : alternateLegs(coordinator, variant);
+            List<MapOverlayPlacementCoordinator.Footprint> measured;
+            if (variant == priorVariant) measured = prior;
+            else if (variant == 3 && outer != null) measured = outer;
+            else if (variant == 2 && sides != null) measured = sides;
+            else measured = alternateLegs(coordinator, variant);
             if (variant == 2) sides = measured;
             if (variant == 3) outer = measured;
             plan.consider(measured);
@@ -329,6 +337,12 @@ final class PrimaryTurnPlacemark {
                             && plan.needsRaisedCorner(); variant++) {
                 if (variant != priorVariant)
                     plan.consider(raisedCorners(candidates, variant, coordinator.viewportHeight()));
+            }
+            // A clipped side can be lifted even if all of the short stock
+            // positions were outside the viewport and the outer pair was skipped.
+            if (priorVariant != MapOverlayPlacementCoordinator.Footprint.CURSOR_SIDE && plan.needsCursorSide()) {
+                if (outer == null) outer = alternateLegs(coordinator, 3);
+                plan.consider(plan.cursorSides(outer));
             }
         }
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
@@ -620,6 +634,7 @@ final class PrimaryTurnPlacemark {
                 && (!nativeFactory || (displayedFootprint.legName.equals(choice.footprint.legName)
                     && displayedFootprint.variant == choice.footprint.variant
                     && displayedFootprint.maskedRows == choice.footprint.maskedRows
+                    && displayedFootprint.sideEdge == choice.footprint.sideEdge
                     && displayedFootprint.width == choice.footprint.width
                     && displayedFootprint.height == choice.footprint.height))
                 && (nextLayout == null ? displayedLayout == null : nextLayout.sameImage(displayedLayout))) {

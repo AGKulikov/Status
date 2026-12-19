@@ -133,7 +133,43 @@ class HudSidePixelTest(unittest.TestCase):
                         assert !c.reserveExactIfClear("primary_turn","test",55,37,f);
                     }
 
+                    static void maskedSide(boolean right,int pad) {
+                        var c=new MapOverlayPlacementCoordinator(true);
+                        c.attach(new Projection(),728,190);
+                        c.updateNavigationState(true,true,0,0,55.0163,37,24);
+                        c.beginLayout();
+                        int arm=52+pad,w=73+arm,h=90,left=right?0:arm,tip=right?w-pad:pad;
+                        Footprint raw=new Footprint(right?"RIGHT_CENTER":"LEFT_CENTER",w,h,
+                                (float)tip/w,.5f,new RectF(left,0,left+73,h),3);
+                        var plan=c.new TurnPlan("primary_turn",55,37,0,0,null,1000);
+                        assert plan.needsCursorSide();
+                        plan.consider(plan.cursorSides(java.util.List.of(raw)));
+                        Footprint f=plan.finish(false);
+                        assert f!=null && f.cursorSide() && f.sideRise()>0;
+                        assert c.reserveExactIfClear("primary_turn","test",55,37,f);
+                        assert Math.abs(f.anchorX*w-tip)<.001f;
+                        assert Math.abs(f.anchorY*f.height-(45+f.sideRise()))<.001f;
+                        Bitmap src=new Bitmap(w,h);
+                        for(int x=0;x<w;x++)for(int y=0;y<h;y++)src.setRGB(x,y,0xff010100+x*256+y);
+                        Bitmap out=FactoryTurnRenderer.tiltSide(src,f);
+                        for(int x=0;x<w;x++)for(int y=0;y<f.height;y++){
+                            int pixel=out.getRGB(x,y);
+                            if(x>=left && x<left+73 && y<h)assert pixel==src.getRGB(x,y);
+                            else if(x>=f.sideLeft() && x<f.sideRight() && y>=f.sideTop() && y<f.sideBottom()){
+                                assert pixel!=0;
+                                float sx=364-f.anchorX*w+x;
+                                assert right?sx+1<=344:sx>=384;
+                            }else assert pixel==0;
+                        }
+                        c.updateNavigationState(true,true,0,0,55.0163,37.006,24);
+                        c.beginLayout();
+                        assert !c.stillClear("primary_turn",55,37,f);
+                        assert !c.reserveExactIfClear("primary_turn","test",55,37,f);
+                    }
+
                     public static void main(String[] args) {
+                        for(boolean right:new boolean[]{false,true})
+                            for(int pad:new int[]{0,3})maskedSide(right,pad);
                         for(boolean right:new boolean[]{false,true})
                             for(boolean fractional:new boolean[]{false,true})
                                 for(int variant=Footprint.FIRST_TIP_MASK;variant<=Footprint.LAST_TIP_MASK;variant++)

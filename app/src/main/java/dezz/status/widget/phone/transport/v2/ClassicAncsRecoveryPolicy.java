@@ -35,6 +35,7 @@ public final class ClassicAncsRecoveryPolicy {
         ACQUIRING,
         WAIT_SERVICE_CHANGED,
         WAIT_AUTHORIZATION,
+        WAIT_ENROLLMENT,
         READY,
         RECOVERY_SCHEDULED
     }
@@ -148,6 +149,16 @@ public final class ClassicAncsRecoveryPolicy {
             default:
                 throw new AssertionError(route);
         }
+    }
+
+    /**
+     * A typed enrollment refusal is independent of the last GATT lifecycle. An inevitable
+     * FAILED/terminal callback must not turn the refusal into a new dial or timer. Keep
+     * Classic presence live for media and other consumers without manufacturing a BLE owner.
+     */
+    public static Transition awaitEnrollment(State previous, boolean classicConnected,
+                                              IphoneTransportRecoveryStateV2 route) {
+        return settle(previous, Phase.WAIT_ENROLLMENT, classicConnected, route, 0);
     }
 
     public static Transition wakeup(State previous, long timerGeneration, long nowMillis) {

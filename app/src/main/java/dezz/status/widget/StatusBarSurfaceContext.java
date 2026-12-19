@@ -25,31 +25,89 @@ public final class StatusBarSurfaceContext {
 
     private static volatile boolean launcherHomeForeground;
     private static final DriverHomeWindow driverWindow = new DriverHomeWindow();
+    private static String lastFocusResult;
     private static final class Main {
         static final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
         static final Runnable expire = () -> {
-            synchronized (driverWindow) {
-                if (driverWindow.expire(android.os.SystemClock.elapsedRealtime())) notifySurfaceChanged();
+            if (driverWindow.expire(android.os.SystemClock.elapsedRealtime())) {
+                trace("expired");
+                notifySurfaceChanged();
             }
         };
     }
 
-    // A separate short-lived confirmation is needed for our type-2038 MapActivity. Never
-    // classify arbitrary overlay windows or reuse package hide-list decisions as proof.
-    public static boolean isNavigatorOverHomeForeground() {
-        return driverWindow.visible(android.os.SystemClock.elapsedRealtime());
+    // A pending launch can keep the row hidden without claiming actual window focus.
+    // The brief grant to MapActivity itself requires its authenticated report.
+    static boolean hideRowForDriverNavigator() {
+        return driverWindow.hidesRow(android.os.SystemClock.elapsedRealtime());
+    }
+
+    private static void trace(String event) {
+        dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("launcher-navigation",
+                "stage=home_row, " + event);
+    }
+
+    static long beginDriverWindow(Object activity, boolean enabled) {
+        long ticket = driverWindow.begin(activity, enabled, android.os.SystemClock.elapsedRealtime());
+        if (ticket != 0) {
+            trace("opening=" + ticket);
+            Main.handler.postDelayed(Main.expire, DriverHomeWindow.OPENING_MS);
+            notifySurfaceChanged();
+        }
+        return ticket;
+    }
+
+    static long driverOpening() {
+        return driverWindow.opening(android.os.SystemClock.elapsedRealtime());
+    }
+
+    static void cancelDriverOpening(long ticket) {
+        if (driverWindow.cancel(ticket)) {
+            trace("cancelled=" + ticket);
+            notifySurfaceChanged();
+        }
+    }
+
+    static void cancelDriverOpeningByHome(Object activity) {
+        if (driverWindow.cancelByHome(activity)) {
+            trace("manual_cancel");
+            notifySurfaceChanged();
+        }
+    }
+
+    static void endDriverWindow(Object activity) {
+        if (driverWindow.endWindow(activity)) {
+            trace("window_ended");
+            notifySurfaceChanged();
+        }
+    }
+
+    static void foreignDriverWindow(long ticket) {
+        if (driverWindow.leaveIfOpening(ticket)) {
+            trace("other_display0_app, opening=" + ticket);
+            notifySurfaceChanged();
+        }
     }
 
     static void setDriverHomeResumed(android.app.Activity activity, boolean resumed) {
+        boolean before = hideRowForDriverNavigator();
         driverWindow.home(activity, resumed, android.os.SystemClock.elapsedRealtime());
+        trace("resumed=" + resumed + ", opening=" + driverOpening());
+        if (before != hideRowForDriverNavigator()) notifySurfaceChanged();
     }
 
     static void driverHomeDestroyed(android.app.Activity activity) {
-        if (driverWindow.destroy(activity)) notifySurfaceChanged();
+        if (driverWindow.destroy(activity)) {
+            trace("destroyed");
+            notifySurfaceChanged();
+        }
     }
 
     static void onOtherApplication() {
-        if (driverWindow.leave()) notifySurfaceChanged();
+        if (driverWindow.leave()) {
+            trace("other_activity");
+            notifySurfaceChanged();
+        }
     }
 
     /** Called on Binder workers only after the provider has verified Navigator's UID and signer. */
@@ -57,9 +115,16 @@ public final class StatusBarSurfaceContext {
         synchronized (driverWindow) {
             long now = android.os.SystemClock.elapsedRealtime();
             boolean expired = driverWindow.expire(now);
-            boolean before = driverWindow.visible(now);
+            boolean before = driverWindow.hidesRow(now);
+            long opening = driverWindow.opening(now);
             boolean allowed = driverWindow.report(owner, mode, enabled, now);
-            boolean after = driverWindow.visible(now);
+            boolean after = driverWindow.hidesRow(now);
+            String result = "mode=" + mode + ", allowed=" + allowed
+                    + ", reason=" + driverWindow.reportReason();
+            if (opening != 0 || !result.equals(lastFocusResult)) {
+                trace(result + ", opening=" + opening);
+                lastFocusResult = result;
+            }
             if (expired || before != after) Main.handler.post(StatusBarSurfaceContext::notifySurfaceChanged);
             if (allowed) {
                 Main.handler.removeCallbacks(Main.expire);

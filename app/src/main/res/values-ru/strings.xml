@@ -482,6 +482,7 @@
     <string name="phone_diag_ancs_bluetooth">включите Bluetooth</string>
     <string name="phone_diag_ancs_unavailable">ANCS недоступен в этом подключении iPhone</string>
     <string name="phone_diag_ancs_not_published">iPhone пока не опубликовал ANCS; выполняется одно повторное чтение GATT, затем потребуется проверить штатное сопряжение</string>
+    <string name="phone_diag_ancs_enrollment_required">Привязка Helper не подтверждена. Откройте прежний Helper и нажмите «Проверить штатное подключение и ANCS». При повторном отказе настройте безопасную привязку BLE со сверкой восьми цифр. Удалять пару Bluetooth не нужно.</string>
     <string name="phone_diag_ancs_stock_pairing_required">после повторного чтения iPhone не опубликовал ANCS; включите «Показывать уведомления» либо пересопрягите iPhone через штатный Bluetooth</string>
     <string name="phone_diag_ancs_stock_route">на Android 9 публикацию и разрешение ANCS создаёт штатное сопряжение Bluetooth; приложение не может принудительно вызвать запрос на iPhone</string>
     <string name="phone_diag_ancs_waiting">ожидание подключения или разрешения ANCS</string>

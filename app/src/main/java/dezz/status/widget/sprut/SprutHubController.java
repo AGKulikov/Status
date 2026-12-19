@@ -117,6 +117,7 @@ public final class SprutHubController {
     private static final int DNS_ROUTE_RECHECKS = 24;
     private int dnsRouteRechecks;
     private boolean canAdvanceDnsCheck;
+    private boolean awaitingDnsValidation;
     private long dnsLookupStarted;
     private static final long DNS_HINT_DELAY_MS = 150L;
     @Nullable private ScheduledFuture<?> failedRouteWatch;
@@ -557,9 +558,20 @@ public final class SprutHubController {
                 return failedFuture(new IOException("Superseded Sprut.hub authentication"));
             }
             if (authAttempt != null && !authAttempt.isFinished()) return authAttempt.result;
-            // One dialogue must not mix account values if preferences change before reconfigure.
             email = prefs.sprutEmail.get().trim();
-            password = prefs.sprutPassword.get();
+        }
+        // OkHttp's onOpen runs off the UI thread. Keystore may block for seconds. Never
+        // hold the controller lock across that call: stop/reconfigure must still proceed.
+        password = prefs.sprutPassword.get();
+        synchronized (lock) {
+            if (!isCurrent(current, generation) || !current.isOpen()
+                    || !email.equals(prefs.sprutEmail.get().trim())) {
+                return failedFuture(new IOException("Superseded Sprut.hub authentication"));
+            }
+            if (authAttempt != null && !authAttempt.isFinished()) return authAttempt.result;
+            if (password.isEmpty()) {
+                return failedFuture(new IOException("Sprut.hub credential unavailable"));
+            }
             dialogue = new SprutCloudChallenge(password);
             attempt = new SprutAuthAttempt(activeConnectionId, generation,
                     SystemClock::elapsedRealtime,
@@ -1460,7 +1472,7 @@ public final class SprutHubController {
             ticket = reconnectGate.pending();
             if (stopped) return;
             if (client != null) {
-                checkDnsAfterHintLocked(client, expectedGeneration);
+                checkDnsAfterHintLocked(client, expectedGeneration, false);
                 return;
             }
             // On a DNS failure, only a sampled change can advance the retry. A duplicate
@@ -1479,6 +1491,7 @@ public final class SprutHubController {
             dnsLookupStarted = SystemClock.elapsedRealtime();
             dnsRouteRechecks = DNS_ROUTE_RECHECKS;
             canAdvanceDnsCheck = true;
+            awaitingDnsValidation = false;
             scheduleNetworkRecoveryLocked(owner, expectedGeneration);
         }
     }
@@ -1486,16 +1499,18 @@ public final class SprutHubController {
     /** Validation can arrive seconds after onAvailable; it does not bypass reconnect backoff. */
     public void onNetworkCapabilitiesChanged() {
         synchronized (lock) {
-            if (!stopped && client != null) checkDnsAfterHintLocked(client, generation);
+            if (!stopped && client != null) checkDnsAfterHintLocked(client, generation, true);
         }
     }
 
-    /** Bring one pending route sample forward per lookup. A Wi-Fi hint is not proof
-     * of readiness: the recovery worker still samples the default and gates the socket.
-     * Never replenish the process-wide budget wait or move an earlier check backwards. */
-    private void checkDnsAfterHintLocked(SprutHubRpcClient owner, long expectedGeneration) {
-        if (canAdvanceDnsCheck && networkRecoveryFuture != null && owner.dnsResolving()) {
+    /** Availability can precede validation. Allow one early sample for each phase,
+     * without trusting callbacks as proof of a usable route or restarting the DNS budget. */
+    private void checkDnsAfterHintLocked(SprutHubRpcClient owner, long expectedGeneration,
+                                         boolean validated) {
+        if ((canAdvanceDnsCheck || (validated && awaitingDnsValidation))
+                && networkRecoveryFuture != null && owner.dnsResolving()) {
             canAdvanceDnsCheck = false;
+            awaitingDnsValidation = !validated;
             if (networkRecoveryFuture.getDelay(TimeUnit.MILLISECONDS) <= DNS_HINT_DELAY_MS) return;
             if (!networkRecoveryFuture.cancel(false)) return;
             networkRecoveryFuture = null;
@@ -1550,6 +1565,7 @@ public final class SprutHubController {
                     }
                     if (decision == SprutDnsRecovery.Decision.WAITING_FOR_BUDGET) {
                         canAdvanceDnsCheck = false;
+                        awaitingDnsValidation = false;
                         // A second route change can arrive before the previously retired DNS
                         // returns. Preserve that signal without exceeding the process-wide slot.
                         // Every bounded recheck reads the current route, not the old signal.
@@ -1604,6 +1620,7 @@ public final class SprutHubController {
         cancelFailedRouteWatchLocked();
         dnsRouteRechecks = 0;
         canAdvanceDnsCheck = false;
+        awaitingDnsValidation = false;
         networkRecoveryTicket++;
         if (networkRecoveryFuture != null) networkRecoveryFuture.cancel(false);
         networkRecoveryFuture = null;
@@ -1636,12 +1653,12 @@ public final class SprutHubController {
         return prefs.sprutEnabled.get()
                 && !prefs.sprutWebSocketUrl.get().trim().isEmpty()
                 && !prefs.sprutEmail.get().trim().isEmpty()
-                && !prefs.sprutPassword.get().isEmpty();
+                && prefs.sprutPassword.storedRevision() != 0L;
     }
 
     private String settingsSignature() {
         return prefs.sprutEnabled.get() + "|" + prefs.sprutWebSocketUrl.get() + "|"
-                + prefs.sprutEmail.get() + "|" + prefs.sprutPassword.get() + "|"
+                + prefs.sprutEmail.get() + "|" + prefs.sprutPassword.storedRevision() + "|"
                 + prefs.sprutHubSerial.get() + "|" + prefs.sprutKeepAwake.get();
     }
 

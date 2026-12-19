@@ -34,6 +34,32 @@ final class NavigationPositionPolicy {
         return new Position(Double.NaN, Double.NaN, Double.NaN, "NO_FIX");
     }
 
+    /** A delayed SDK update gets a new publisher sequence on arrival. Check its
+     * own monotonic fix time first, in the SDK's units. Equal stamps are normal
+     * for separate maneuver/presenter callbacks on the same position. */
+    static final class FixOrder {
+        private double latest;
+        private boolean delayed;
+
+        void reset() {
+            latest = 0d;
+            delayed = false;
+        }
+
+        boolean delayed() { return delayed; }
+
+        boolean accept(boolean onRoute, double time) {
+            if (!onRoute) {
+                reset();
+                return true;
+            }
+            if (!(time > 0d) || !finite(time)) return true;
+            delayed = time < latest;
+            if (!delayed) latest = time;
+            return !delayed;
+        }
+    }
+
     /** One fence before route installation, both independent maps and snapshot IPC. */
     static final class FrameOrder {
         private long epoch = -1, sequence, sampledAt = -1;

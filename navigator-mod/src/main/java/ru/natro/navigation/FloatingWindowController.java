@@ -487,6 +487,7 @@ final class FloatingWindowController {
 
     void onHostStopped() {
         hostActive = false;
+        homeTopBar.stopWaiting();
         refreshHomeWindow(false);
     }
 
@@ -525,12 +526,13 @@ final class FloatingWindowController {
     private void applyHomeTopBarDecision() {
         if (!floating || destroyed || activity.isFinishing()) return;
         try {
-            boolean hide = homeTopBar.hide(SystemClock.elapsedRealtime());
-            if (homeStatusHidden == hide) return;
+            long now = SystemClock.elapsedRealtime();
+            boolean hide = profile.hideTopBarsOnHome && homeTopBar.hide(now);
             // Touch only the top bar. Replaying the whole type-2038 geometry transaction
             // on every renewal can cause the ECARX compositor to discard the surface.
             WindowManager.LayoutParams params = window.getAttributes();
-            int flags = HomeTopBarPolicy.statusFlags(params.flags, hide);
+            int flags = homeTopBar.windowFlags(params.flags, hide, profile.hideTopBarsOnHome, now);
+            if (homeStatusHidden == hide && params.flags == flags) return;
             if (params.flags != flags) {
                 params.flags = flags;
                 window.setAttributes(params);
@@ -671,6 +673,11 @@ final class FloatingWindowController {
         // onResumeFragments, after the Activity token and MapKit content are attached.
         attributes.type = floatingWindowType();
         attributes.gravity = Gravity.TOP | Gravity.START;
+        if (entering) {
+            homeTopBar.enteringWindow(profile.hideTopBarsOnHome,
+                    activity.getWindowManager().getDefaultDisplay().getDisplayId(),
+                    SystemClock.elapsedRealtime());
+        }
         homeStatusHidden = profile.hideTopBarsOnHome && homeTopBar.hide(SystemClock.elapsedRealtime());
         attributes.flags = floatingFlags(attributes.flags, homeStatusHidden);
         attributes.format = PixelFormat.TRANSLUCENT;
@@ -1465,9 +1472,10 @@ final class FloatingWindowController {
         if (!decor.getClipToOutline()) decor.setClipToOutline(true);
     }
 
-    private static int floatingFlags(int flags, boolean hide) {
-        return HomeTopBarPolicy.statusFlags(
-                (flags | FLOATING_FLAGS) & ~WindowManager.LayoutParams.FLAG_DIM_BEHIND, hide);
+    private int floatingFlags(int flags, boolean hide) {
+        return homeTopBar.windowFlags(
+                (flags | FLOATING_FLAGS) & ~WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+                hide, profile.hideTopBarsOnHome, SystemClock.elapsedRealtime());
     }
 
     /**

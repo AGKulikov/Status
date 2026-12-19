@@ -109,6 +109,26 @@ public final class PhoneConnectorControllerContractTest {
                 < diagnostics.indexOf("runtime.requestSameModeRecovery()"));
     }
 
+    @Test public void rejectedHelperCannotRestartFromTerminalBondOrTimer() throws IOException {
+        String controller = controller();
+        String classic = between(controller, "private void reconcileClassicAncsRecovery",
+                "private void scheduleClassicAncsRecoveryWakeup");
+        assertTrue(classic.contains("blocked = nonRetryableEnrollmentRequired"));
+        assertTrue(classic.contains("ClassicAncsRecoveryPolicy.awaitEnrollment("));
+        assertTrue(classic.contains("!wasClassicConnected && isClassicConnected && !blocked"));
+        String effects = between(classic, "private void applyClassicAncsRecoveryTransition",
+                "for (ClassicAncsRecoveryPolicy.Effect effect");
+        assertTrue(effects.contains("if (nonRetryableEnrollmentRequired)"));
+        assertTrue(effects.contains("cancelClassicAncsRecoveryWakeup();"));
+        assertTrue(controller.contains("!ancsReady && !nonRetryableEnrollmentRequired"));
+        String manual = between(controller, "public boolean reconnectForDiagnostics()",
+                "private void allowManualProofRetry()");
+        assertTrue(manual.indexOf("if (nonRetryableEnrollmentRequired)") >
+                manual.indexOf("allowManualProofRetry();"));
+        assertTrue(manual.indexOf("if (nonRetryableEnrollmentRequired)") <
+                manual.indexOf("runtime.requestSameModeRecovery()"));
+    }
+
     @Test public void manualProofRetryOnlyUsesExactSavedOwnerAndPreservesLiveSession() throws IOException {
         String body = between(controller(), "public boolean reconnectForDiagnostics()",
                 "/** Starts the only permitted first-time LE identity enrollment");

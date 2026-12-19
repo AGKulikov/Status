@@ -1,5 +1,9 @@
 # Natro
 
+## Подготовка [4.0.2](docs/releases/4.0.2/README_RU.md)
+
+[Ветка сборки](https://github.com/AGKulikov/Status/tree/release/natro-4.0.2) содержит изменения для верхних строк при загрузке карты, редактора рабочего стола, приборки, ANCS, навигационных подсказок, SprutHub и автозапуска музыки. [Результаты по двум поездкам и стендовые проверки](docs/tasks/402-fixes.md). До завершения проверки и выпуска в стабильном канале доступна 4.0.1.
+
 ## [Natro и Навигатор 4.0.1](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.1) · стабильный выпуск
 
 [Исходная ветка сборки 4.0.1](https://github.com/AGKulikov/Status/tree/release/natro-4.0.1) объединяет новое [меню](docs/settings/SETTINGS_RU.md) с копиями через Helper и сервисным режимом из 4.0.0. В разделе «Центральный экран → Рабочий стол водителя» появился переключатель «Скрывать строку состояния только на главном экране». По умолчанию выключен. Для работы поверх рабочего стола требуется обновить также оконный Навигатор. Helper 76 без изменений. [Проверки и ограничения](docs/releases/4.0.1/README_RU.md). [Проверка стабильного канала](docs/releases/4.0.1/CHANNEL_RU.md) · [ветка сопровождения](https://github.com/AGKulikov/Status/tree/work/natro-401-publication). [Проверка пары](https://github.com/AGKulikov/Status/tree/work/natro-401-pair-review) содержит результаты [сборки 50357967528](https://github.com/AGKulikov/Status/actions/runs/50357967528) и [сравнение углов карты HUD](docs/diagnostics/hud-tilt-2026-12-18/README_RU.md).

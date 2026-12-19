@@ -127,6 +127,17 @@ public final class DirectCardConsumerReplay {
         repeatedDistance(true);
     }
 
+    private void lostThenSameTarget() throws Exception {
+        CommandsReplay.setup();
+        checkBoth(update(3, CURRENT, 600, 900, ""), 3, CURRENT, 600, false);
+        SystemClock.now += 40;
+        checkHidden(update(3, "", -1, -1, ""), 3);
+        SystemClock.now += 40;
+        checkHidden(update(3, CURRENT, 600, 900, ""), 3);
+        CommandsReplay.send(CommandsReplay.owner);
+        checkBoth(update(3, CURRENT, 600, 900, ""), 3, CURRENT, 600, false);
+    }
+
     private void commandPrecedesGuidance() throws Exception {
         CommandsReplay.setup();
         StockManeuverCommands.onManeuver(CommandsReplay.owner, new CommandsReplay.Description(),
@@ -231,6 +242,9 @@ class DirectCardConsumerTest(unittest.TestCase):
 
     def test_consumed_command_stays_rejected_across_missing_turn(self):
         self.replay("missingTurnBetweenCommands")
+
+    def test_same_turn_after_loss_needs_new_presenter_command(self):
+        self.replay("lostThenSameTarget")
 
     def test_unused_command_precedes_guidance_by_eighty_milliseconds(self):
         self.replay("commandPrecedesGuidance")

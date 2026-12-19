@@ -83,6 +83,22 @@ def verify_extract(root, artifact, archive_name, output_name):
                 totalUncompressedBytes=total, filePermissions='normalized 0644; SDK execution bits set separately')
 
 
+def verify_references(root, version):
+    """The 4.0.2 build also retains the exact two public install-over references."""
+    tools = Path(__file__).resolve().parents[2]
+    inputs = tools / ('release402' if version == '4.0.2' else 'release400') / 'inputs.json'
+    pins = json.loads(inputs.read_text())
+    pin = pins['navigatorPackagingBaseline']
+    baseline = root / 'baseline' / pin['filename']
+    assert list(baseline.parent.iterdir()) == [baseline] and digest(baseline) == pin['sha256']
+    if version == '4.0.2':
+        previous = root / 'candidate' / 'previous'
+        expected = {pins[k]['filename']: pins[k]['sha256'] for k in ('previousNatro', 'previousNavigator')}
+        assert {p.name for p in previous.iterdir()} == set(expected), 'Wrong install-over APK set'
+        for name, sha256 in expected.items():
+            assert digest(previous / name) == sha256, 'Unexpected install-over reference: ' + name
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', type=Path, required=True)
@@ -132,9 +148,7 @@ def main():
         assert archive.stat().st_size == artifact['size_in_bytes']
         assert 'sha256:' + digest(archive) == artifact['digest']
     results = [verify_extract(args.root, artifact, *specs[artifact['name']]) for artifact in artifacts]
-    pin = json.loads((Path(__file__).resolve().parents[1] / 'inputs.json').read_text())['navigatorPackagingBaseline']
-    baseline = args.root / 'baseline' / pin['filename']
-    assert list(baseline.parent.iterdir()) == [baseline] and digest(baseline) == pin['sha256']
+    verify_references(args.root, args.version)
     candidate = json.loads((args.root / 'candidate/candidate.json').read_text())
     wanted = dict(sourceCommit=args.source, sourceTree=args.tree,
                   orchestratorCommit=args.orchestrator, ciRunId=str(args.run))

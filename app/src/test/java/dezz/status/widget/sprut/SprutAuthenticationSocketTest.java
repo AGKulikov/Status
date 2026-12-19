@@ -217,6 +217,14 @@ public class SprutAuthenticationSocketTest {
         assertFalse(lines.toString().contains(new JSONObject(unsafeChallenge).getString("challenge")));
     }
 
+    @Test public void unreadablePasswordNeverBecomesAnEmptyLogin() throws Exception {
+        keys.erase();
+        Throwable failure = assertThrows(ExecutionException.class,
+                () -> authenticate().get(3, TimeUnit.SECONDS)).getCause();
+        assertTrue(failure.getMessage().contains("credential unavailable"));
+        assertEquals(0, totalRequests.get());
+    }
+
     @Test public void wrongPasswordDoesNotRestartOrFallBackToLegacy() throws Exception {
         rejectPassword = true;
         Throwable failure = assertThrows(ExecutionException.class,

@@ -24,6 +24,42 @@ public final class Ha1220NavigatorWindowObserverTest {
     private static final NavigatorWindowFramePolicy.Frame DISPLAY =
             new NavigatorWindowFramePolicy.Frame(0, 0, 1920, 720);
 
+    @Test public void tallKx11BaseWindowSurvivesTheOptimisticDeadline() {
+        NavigatorWindowFramePolicy.Frame display = new NavigatorWindowFramePolicy.Frame(0, 0, 1760, 720);
+        NavigatorWindowFramePolicy.Frame frame = new NavigatorWindowFramePolicy.Frame(182, 31, 1360, 692);
+        NavigatorWindowFramePolicy.Result result = NavigatorWindowFramePolicy.classify(
+                display, 0, Collections.singletonList(sample(0, 1, 0, true, frame)));
+        assertEquals(NavigatorWindowFramePolicy.State.WINDOWED, result.state);
+        assertEquals(NavigatorWindowSourcePolicy.VendorDecision.WINDOWED,
+                NavigatorWindowSourcePolicy.decisionFor(result, false,
+                        NavigatorWindowSourcePolicy.VendorDecision.NONE));
+        assertEquals(NavigatorWindowFramePolicy.State.UNKNOWN, NavigatorWindowFramePolicy.classify(
+                display, 0, Collections.singletonList(sample(0, 2, 0, true, frame))).state);
+        for (NavigatorWindowFramePolicy.Frame invalid : new NavigatorWindowFramePolicy.Frame[]{
+                new NavigatorWindowFramePolicy.Frame(0, 31, 1178, 692),
+                new NavigatorWindowFramePolicy.Frame(182, 0, 1360, 720),
+                new NavigatorWindowFramePolicy.Frame(124, 31, 1636, 692),
+                new NavigatorWindowFramePolicy.Frame(0, 31, 1760, 692)}) {
+            assertEquals(NavigatorWindowFramePolicy.State.UNKNOWN, NavigatorWindowFramePolicy.classify(
+                    display, 0, Collections.singletonList(sample(0, 1, 0, true, invalid))).state);
+        }
+    }
+
+    @Test public void onlyDisplayZeroApplicationCanInterruptTheDriverLaunch() {
+        NavigatorWindowFramePolicy.WindowSample other = new NavigatorWindowFramePolicy.WindowSample(
+                "other", 0, 1, 0, false, new NavigatorWindowFramePolicy.Frame(0, 31, 1920, 680));
+        assertTrue(NavigatorWindowFramePolicy.otherDriverApp(DISPLAY,
+                Collections.singletonList(other), "host"));
+        assertFalse(NavigatorWindowFramePolicy.otherDriverApp(DISPLAY,
+                Arrays.asList(other, new NavigatorWindowFramePolicy.WindowSample(
+                        "host", 0, 1, 0, false, DISPLAY)), "host"));
+        assertFalse(NavigatorWindowFramePolicy.otherDriverApp(DISPLAY, Arrays.asList(
+                sample(0, 1, 0, true, DISPLAY), sample(0, 2038, 0, false, DISPLAY),
+                sample(0, 1, 8, false, DISPLAY), sample(3, 1, 0, false, DISPLAY),
+                sample(0, 1, 0, false, new NavigatorWindowFramePolicy.Frame(0, 0, 120, 120))),
+                "host"));
+    }
+
     @Test public void boundedVisibleApplicationFrameIsWindowed() {
         NavigatorWindowFramePolicy.Result result = classify(sample(
                 0, 1, 0, true,

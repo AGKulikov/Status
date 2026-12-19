@@ -85,6 +85,8 @@ class MusicBootstrapReplayTest(unittest.TestCase):
      }
      playThread=Thread.currentThread().getName();plays++;return result;}}''',
    'dezz/status/widget/launcher/MediaAutoResumeController.java':'''package dezz.status.widget.launcher;public class MediaAutoResumeController {
+    static volatile int waits;
+    static void waitForBrowserWifi(android.content.Context c,java.util.function.BooleanSupplier p){if(p.getAsBoolean())waits++;}
     static MediaResumeCommand.DispatchTrace guardedBrowserDispatch(android.content.Context c,java.util.function.BooleanSupplier p,java.util.function.Supplier<MediaResumeCommand.DispatchTrace>d){return p.getAsBoolean()?d.get():null;}}''',
    'dezz/status/widget/launcher/Replay.java':r'''package dezz.status.widget.launcher;
 import android.content.*;import android.os.*;import java.lang.reflect.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
@@ -204,6 +206,23 @@ public class Replay {
      ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34201,missing);
      await(()->replies().stopped());
      check(NatroMusicBootstrap.blocksColdPlay(),"missing token cannot release barrier");check(MediaResumeCommand.plays==0,"no token no play");break;
+    case "wifi_before_acquire":
+    case "wifi_during_acquire":
+     AtomicInteger opens=new AtomicInteger();
+     context.resolver.acquire=()->{opens.incrementAndGet();MediaAutoResumeWifi.online=false;};
+     boolean initiallyOnline=a[0].equals("wifi_during_acquire");
+     MediaAutoResumeWifi.online=initiallyOnline;
+     req=request(3);invoke(req,"prepare");
+     check(MediaAutoResumeController.waits==1,"no Wi-Fi wait requested");
+     check(opens.get()==(initiallyOnline?1:0),"provider started while offline");
+     check(!initiallyOnline || context.resolver.client.closed,"provider not closed after Wi-Fi loss");
+     check(context.resolver.client.calls==0 && MediaResumeCommand.plays==0,"prepared or played offline");
+     check(NatroMusicBootstrap.blocksColdPlay(),"unprepared session incorrectly allowed");
+     context.resolver.acquire=()->{};MediaAutoResumeWifi.online=true;
+     check(NatroMusicBootstrap.request(context,permit::get).equals("bootstrap_scheduled"),"Wi-Fi loss spent retry");
+     await(()->context.resolver.client.calls==1);
+     callback(context.resolver.client);await(()->MediaResumeCommand.plays==1);
+     check(MediaResumeCommand.plays==1,"one fresh PLAY expected");break;
     case "wifi_lost":
      req=request(3);invoke(req,"prepare");MediaAutoResumeWifi.online=false;
      callback(context.resolver.client);await(()->replies().stopped());
@@ -240,7 +259,7 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_lost','retry','limit','blocked']:
+  for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)
  def test_reply_lifecycle(self):

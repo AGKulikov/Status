@@ -410,6 +410,7 @@ final class NavigatorStatePublisher {
     private final RouteFactoryCard factoryCard = new RouteFactoryCard();
     private final RouteTurnProgress comparison = new RouteTurnProgress();
     private final GuidanceDecision decision = new GuidanceDecision();
+    private final NavigationPositionPolicy.FixOrder fixOrder = new NavigationPositionPolicy.FixOrder();
     private String lastTurnDecision = "";
     private String lastCardRouteStatus = "";
     private PrimaryTurnSample activeTurnSample;
@@ -706,6 +707,7 @@ final class NavigatorStatePublisher {
                 activeJamFingerprint = activeJamStyle.fingerprint;
             }
             SnapshotInputs inputs = readSnapshotInputs(currentGuidance, activeRoute, routeStatus);
+            if (inputs == null) return; // Do not timestamp an older native fix as new on either output.
             long elapsedNow = SystemClock.elapsedRealtime();
             boolean routeAuxiliaryDue = routeChanged || forceRoute
                     || elapsedNow - lastRouteAuxiliaryReadElapsedMs
@@ -836,8 +838,11 @@ final class NavigatorStatePublisher {
     }
 
     private void scheduleRouteReconcile(String eventName) {
-        if ("onRouteLost".equals(eventName) || "onRouteFinished".equals(eventName)) {
-            decision.reset();
+        if ("onRouteLost".equals(eventName)) {
+            decision.routeLost();
+            comparison.reset();
+        } else if ("onRouteFinished".equals(eventName)) {
+            decision.routeFinished(routeEpoch);
             comparison.reset();
         }
         sink.onDiagnostic("Guidance route lifecycle event=" + eventName
@@ -920,6 +925,7 @@ final class NavigatorStatePublisher {
     }
 
     private void resetCardSources() {
+        fixOrder.reset();
         lastCardRouteStatus = "";
         activeTurnSample = null;
         directCard.clear();
@@ -993,6 +999,13 @@ final class NavigatorStatePublisher {
         long sampledAt = SystemClock.elapsedRealtime();
         long sampleSequence = ++sequence;
         Object location = invoke(currentGuidance, "getLocation");
+        boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(route != null, routeStatus);
+        boolean delayed = fixOrder.delayed();
+        if (!fixOrder.accept(onRoute, number(tryInvoke(location, "getRelativeTime"), Double.NaN))) {
+            if (!delayed) sink.onDiagnostic("Guidance ignored older native fix, seq="
+                    + sampleSequence + ", epoch=" + routeEpoch);
+            return null;
+        }
         Object routePosition = null;
         if (route != null) {
             try {
@@ -1232,7 +1245,8 @@ final class NavigatorStatePublisher {
         GuidanceTurn turn = GuidanceTurn.select(currentNaviKitGuidance, routePosition, annotations, activeRouteId);
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(routeActive, routeStatus);
         boolean offRoute = routeActive && "NOT_ON_ROUTE".equals(routeStatus);
-        double separation = offRoute ? liveRouteSeparation(frame) : Double.NaN;
+        double separation = offRoute || (routeActive && "ROUTE_LOST".equals(routeStatus))
+                ? liveRouteSeparation(frame) : Double.NaN;
         long at = frame.sampledAtElapsedMs;
         Manoeuvre candidate = readManoeuvre(turn);
         // The old policy is diagnostic only. An annotation it prefers cannot

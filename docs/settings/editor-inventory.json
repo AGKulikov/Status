@@ -2102,97 +2102,97 @@
         },
         {
           "dialogs": 0,
-          "line": 674,
+          "line": 678,
           "method": "onCreate",
           "numeric_controls": 0
         },
         {
           "dialogs": 8,
-          "line": 2132,
+          "line": 2168,
           "method": "showLauncherWidgetEditor",
           "numeric_controls": 0
         },
         {
           "dialogs": 2,
-          "line": 2455,
+          "line": 2496,
           "method": "showLauncherBackdropEditor",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2564,
+          "line": 2605,
           "method": "createLauncherHorizontalGroup",
           "numeric_controls": 0
         },
         {
           "dialogs": 5,
-          "line": 2635,
+          "line": 2676,
           "method": "showLauncherHorizontalGroupEditor",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2763,
+          "line": 2804,
           "method": "chooseLauncherHorizontalGroupMembers",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2824,
+          "line": 2865,
           "method": "showLauncherWidgetCatalog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2946,
+          "line": 2987,
           "method": "showRemovedLauncherWidgets",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2977,
+          "line": 3018,
           "method": "showFavoriteAppWidgetCatalog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 3010,
+          "line": 3051,
           "method": "showSimpleWidgetCatalog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 3046,
+          "line": 3087,
           "method": "showMediaWidgetCatalog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 3077,
+          "line": 3118,
           "method": "showNavigationWidgetCatalog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 3109,
+          "line": 3150,
           "method": "showClimateWidgetCatalog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 3202,
+          "line": 3243,
           "method": "chooseLauncherWidgetApp",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 4187,
+          "line": 4257,
           "method": "onStopTrackingTouch",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 5468,
+          "line": 5534,
           "method": "showAllApps",
           "numeric_controls": 0
         }
@@ -2208,6 +2208,7 @@
         "HWGPS не установлен или недоступен",
         "Intent отправлен",
         "Без действия",
+        "В общий черновик",
         "В ряду должно остаться минимум два виджета",
         "Вернуть виджет",
         "Виджет ·",
@@ -2337,6 +2338,7 @@
         "Создать",
         "Состав горизонтального ряда",
         "Состав ряда ·",
+        "Сохранить",
         "Сохранять пропорции при изменении размера",
         "Список приложений ещё загружается",
         "Справа",
@@ -2390,7 +2392,17 @@
       ],
       "numeric_controls": 2,
       "path": "app/src/main/java/dezz/status/widget/LauncherHomeSurface.java",
-      "sha256": "c509f9932b5376903cc6c8dfd73dc489cbbece67e16baf477f29d91ec8b7283c"
+      "sha256": "bd5a07e43fe61cd57ea29a0d581014623a3bc1c630aef8a54673a3a85946d03e"
+    },
+    {
+      "class": "dezz.status.widget.LauncherLayoutEditorActivity",
+      "forms": [],
+      "labels": [
+        "Откройте раскладку заново из настроек рабочего стола."
+      ],
+      "numeric_controls": 0,
+      "path": "app/src/main/java/dezz/status/widget/LauncherLayoutEditorActivity.java",
+      "sha256": "c1a961d70a319e783662d2a501686761f0ca2d047a33edf3c9088f8263f44903"
     },
     {
       "class": "dezz.status.widget.LauncherSettingsActivity",
@@ -3440,37 +3452,37 @@
         },
         {
           "dialogs": 2,
-          "line": 1692,
+          "line": 1694,
           "method": "chooseSprutAccessory",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1732,
+          "line": 1734,
           "method": "chooseSprutService",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1757,
+          "line": 1759,
           "method": "chooseSprutCharacteristic",
           "numeric_controls": 0
         },
         {
           "dialogs": 3,
-          "line": 1861,
+          "line": 1863,
           "method": "testAncsConnection",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1966,
+          "line": 1968,
           "method": "showEnrollmentSasDialog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2020,
+          "line": 2022,
           "method": "confirmForgetLeEnrollment",
           "numeric_controls": 0
         }
@@ -3882,7 +3894,7 @@
       ],
       "numeric_controls": 0,
       "path": "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java",
-      "sha256": "8631224b9dcb819fc85dd7e50354d30ced50ff1d07f30cae0402baba9cbdbfe4"
+      "sha256": "9197f51a8be06657d197f0cb45048e02b915f88b9b113ade491426e7bca6a8f0"
     },
     {
       "class": "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",

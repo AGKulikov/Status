@@ -175,7 +175,7 @@ class PublicDownloadTests(unittest.TestCase):
     URL = 'https://github.com/AGKulikov/Status/releases/download/natro-v4.0.0/Natro-4.0.0-source.tar.gz'
     PAYLOAD = b'synthetic source archive bytes'
 
-    def run_download(self, work, url=None, size=None, digest=None):
+    def run_download(self, work, url=None, size=None, digest=None, version=None):
         output = pathlib.Path(work) / 'source.tar.gz'
         receipt = pathlib.Path(work) / 'receipt.json'
         response = io.BytesIO(self.PAYLOAD)
@@ -186,6 +186,8 @@ class PublicDownloadTests(unittest.TestCase):
                 '--size', str(len(self.PAYLOAD) if size is None else size),
                 '--sha256', digest or hashlib.sha256(self.PAYLOAD).hexdigest(),
                 '--output', str(output), '--receipt', str(receipt)]
+        if version is not None:
+            args.extend(['--version', version])
         with mock.patch('sys.argv', args), mock.patch('urllib.request.build_opener', return_value=opener) as factory:
             with contextlib.redirect_stdout(io.StringIO()):
                 try:
@@ -210,6 +212,22 @@ class PublicDownloadTests(unittest.TestCase):
             self.assertEqual(calls, 0)
             opener.open.assert_not_called()
             self.assertFalse(output.exists() or receipt.exists())
+
+    def test_402_url_is_bound_to_version_in_both_tag_and_filename(self):
+        for version, tag, name, expected in [
+                ('4.0.2', '4.0.2', '4.0.2', True), ('4.0.1', '4.0.1', '4.0.1', True),
+                ('4.0.2', '4.0.1', '4.0.2', False), ('4.0.2', '4.0.2', '4.0.1', False),
+                ('4.0.2', '4.0.0', '4.0.0', False), ('4.0.10', '4.0.10', '4.0.10', False)]:
+            with self.subTest(version=version, tag=tag, name=name), tempfile.TemporaryDirectory() as work:
+                url = f'https://github.com/AGKulikov/Status/releases/download/natro-v{tag}/Natro-{name}-source.tar.gz'
+                output, receipt, opener, calls, passed = self.run_download(work, url=url, version=version)
+                self.assertEqual((passed, calls, output.exists(), receipt.exists()),
+                                 (expected, int(expected), expected, expected))
+                if expected:
+                    self.assertEqual(opener.open.call_args.args[0].get_header('User-agent'),
+                                     'Natro-public-source-verification/' + version)
+                else:
+                    opener.open.assert_not_called()
 
     def test_download_size_hash_partial_cleanup_and_no_overwrite_guards(self):
         for options in ({'size': len(self.PAYLOAD) - 1}, {'size': len(self.PAYLOAD) + 1}, {'digest': '0' * 64}):

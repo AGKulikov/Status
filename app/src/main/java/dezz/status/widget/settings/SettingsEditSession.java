@@ -46,6 +46,7 @@ public final class SettingsEditSession {
     private final SettingsEditSession parent;
     private boolean livePreview=true;
     private boolean startRuntimeAfterApply;
+    private boolean tracksLayout;
     private final Map<SharedPreferences,Set<String>> previewSuppressed=new HashMap<>();
     private final Map<String,SettingsFileChange> files=new LinkedHashMap<>();
     private String validationError;
@@ -75,9 +76,7 @@ public final class SettingsEditSession {
         SettingsEditSession session=retained instanceof SettingsEditSession?(SettingsEditSession)retained:null;
         if(session!=null&&session.closed)session=null;
         if(session==null){
-            String parentId=intent==null?null:intent.getStringExtra(EXTRA_PARENT);
-            SettingsEditSession parent=null;
-            for(SettingsEditSession candidate:active)if(candidate.id.equals(parentId)&&!candidate.closed)parent=candidate;
+            SettingsEditSession parent=parentFor(intent);
             session=new SettingsEditSession(parent);active.add(session);
         }
         if(NO_LIVE_PREVIEW.contains(activity.getClass().getSimpleName())){
@@ -85,6 +84,40 @@ public final class SettingsEditSession {
         }
         session.boundActivity = new java.lang.ref.WeakReference<>(activity);
         activities.put(activity,session);return session;
+    }
+    private static SettingsEditSession parentFor(Intent intent) {
+        String parentId=intent==null?null:intent.getStringExtra(EXTRA_PARENT);
+        if(parentId!=null)for(SettingsEditSession candidate:active)
+            if(candidate.id.equals(parentId)&&!candidate.closed)return candidate;
+        return null;
+    }
+    private boolean openChain() {
+        for(SettingsEditSession owner=this;owner!=null;owner=owner.parent)
+            if(owner.closed)return false;
+        return true;
+    }
+    /** A restored in-task layout must not be promoted to a root transaction. */
+    public static synchronized boolean hasOpenParent(Intent intent,Object retained) {
+        SettingsEditSession owner=parentFor(intent);
+        if(owner==null||!owner.openChain())return false;
+        if(!(retained instanceof SettingsEditSession))return true;
+        SettingsEditSession child=(SettingsEditSession)retained;
+        return !child.closed && child.parent==owner;
+    }
+    public void trackLayout() {
+        tracksLayout=true;
+        traceLayout("opened");
+    }
+    public static boolean hasLayoutDraft() {
+        for (SettingsEditSession session : active)
+            if (session.tracksLayout && !session.closed) return true;
+        return false;
+    }
+    private void traceLayout(String event) {
+        if(tracksLayout)dezz.status.widget.diagnostics.DiagnosticJournal.infoAsync("settings-layout",
+                "event="+event+" draft="+id.substring(0,8)
+                        +" parent="+(parent==null?"none":parent.id.substring(0,8))
+                        +" owner_live="+openChain());
     }
     /** Release the old view tree even when the draft survives a configuration change.
      * WeakHashMap alone is insufficient: its value's listeners can retain the key. */
@@ -122,6 +155,13 @@ public final class SettingsEditSession {
     }
     public static void carry(Context context,Intent intent) {
         SettingsEditSession session=find(context);
+        // Ordinary HOME can be reused much later by "Edit layout". It must
+        // never inherit an unrelated settings transaction from its last launch.
+        if(intent.getComponent()!=null&&dezz.status.widget.LauncherActivity.class.getName()
+                .equals(intent.getComponent().getClassName())) {
+            intent.removeExtra(EXTRA_PARENT);
+            return;
+        }
         if(session!=null&&!session.closed&&intent.getComponent()!=null
                 &&context.getPackageName().equals(intent.getComponent().getPackageName()))intent.putExtra(EXTRA_PARENT,session.id);
     }
@@ -222,7 +262,8 @@ public final class SettingsEditSession {
         if(closed)return true;
         if(!flushChanges()){Toast.makeText(activity,validationError,Toast.LENGTH_LONG).show();return false;}
         if(!dirty())return true;
-        if(parent!=null&&parent.closed){
+        if(parent!=null&&!parent.openChain()){
+            traceLayout("rejected_owner");
             Toast.makeText(activity,"Родительский редактор уже закрыт. Откройте настройки заново.",Toast.LENGTH_LONG).show();return false;
         }
         try{
@@ -234,6 +275,7 @@ public final class SettingsEditSession {
         for(Map.Entry<SharedPreferences,SettingsDraft> entry:drafts.entrySet()){
             Map<String,?> current=parent==null?entry.getKey().getAll():parent.read(entry.getKey());
             if(!entry.getValue().conflicts(current).isEmpty()){
+                traceLayout("conflict");
                 new SettingsDialogBuilder(activity).setTitle("Настройки изменились")
                         .setMessage("Эти параметры изменены в другом окне. Закройте черновик через «Отмена» и откройте редактор заново, чтобы не потерять изменения.")
                         .setPositiveButton("Продолжить редактирование",null).show();return false;
@@ -255,8 +297,14 @@ public final class SettingsEditSession {
             changes.put(entry.getKey(),entry.getValue().changes());
         }
         if(parent==null&&!SettingsApplyJournal.commit(activity,changes,files)){
+            traceLayout("commit_failed");
             Toast.makeText(activity,"Не удалось сохранить. Черновик остаётся открыт; повторите после завершения обслуживания.",Toast.LENGTH_LONG).show();return false;
         }
+        if(parent!=null&&tracksLayout){
+            parent.tracksLayout=true;
+            parent.updateState();
+        }
+        traceLayout(parent==null?"saved readback=true":"merged readback=false");
         for(SettingsDraft draft:drafts.values())draft.applied();initialChanges.clear();
         files.clear();
         Map<String,Runnable> commands=new LinkedHashMap<>(applyActions);applyActions.clear();
@@ -273,7 +321,9 @@ public final class SettingsEditSession {
         return true;
     }
     public synchronized void cancel(Context activity){
-        if(closed)return;boolean changed=dirty();closed=true;for(SettingsDraft draft:drafts.values())draft.close();applyActions.clear();actionValues.clear();files.clear();
+        if(closed)return;boolean changed=dirty();
+        traceLayout(changed?"discarded":"closed");
+        closed=true;for(SettingsDraft draft:drafts.values())draft.close();applyActions.clear();actionValues.clear();files.clear();
         active.remove(this);
         try { if(changed&&livePreview)refresh(activity); } finally { releaseViews(); }
     }
@@ -429,7 +479,12 @@ public final class SettingsEditSession {
         if(session==null){activity.finish();return;}
         if(session.apply(activity)){session.cancel(activity);activity.finish();}
     }
-    private void updateState(){if(state!=null)state.setText(dirty()?(parent==null?"Есть несохранённые изменения":"Черновик · сохранение на основном экране"):"Изменений нет");}
+    private void updateState(){
+        if(state==null)return;
+        if(!dirty())state.setText("Изменений нет");
+        else if(parent!=null)state.setText("Черновик · сохранение на основном экране");
+        else state.setText(tracksLayout?"Раскладка в черновике. Нажмите «Сохранить».":"Есть несохранённые изменения");
+    }
     private static void refresh(Context activity){
         WidgetService service=WidgetService.getInstance();if(service!=null)service.applyPreferences();
         String owner=activity.getClass().getSimpleName();

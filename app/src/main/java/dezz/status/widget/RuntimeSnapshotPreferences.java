@@ -31,6 +31,16 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
 public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private static final long NORMAL_SECONDS = 5L, MAX_SECONDS = 20L;
     private static final long SLOW_WRITE_MS = 250L, SLOW_NAVIGATION_MS = 1000L;
+    // Timed telemetry snapshots can yield to the BLE coordinator. Never block a live read,
+    // hold a lock across stores, or postpone explicit commit/backup. Bound starvation if
+    // the device keeps switching roles or the volume is slow.
+    private static final java.util.concurrent.atomic.AtomicInteger activeAncsWrites =
+            new java.util.concurrent.atomic.AtomicInteger();
+    private static final int MAX_YIELDS = 4;
+
+    public static void beginAncsWrite() { activeAncsWrites.incrementAndGet(); }
+    public static void endAncsWrite() { activeAncsWrites.decrementAndGet(); }
+
     private static final Map<String, RuntimeSnapshotPreferences> STORES = new HashMap<>();
     private static final ScheduledExecutorService DISK = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "runtime-snapshot-disk");
@@ -138,14 +148,24 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         if (scheduled || revision == savedRevision) return;
         scheduled = true;
         long token = ++scheduleGeneration;
-        schedule.accept(() -> {
-            try { persistLatest(token); }
-            finally {
-                synchronized (lock) {
-                    if (token == scheduleGeneration) { scheduled = false; scheduleLocked(); }
-                }
+        schedule.accept(() -> checkpoint(token, 0), delaySeconds);
+    }
+
+    private void checkpoint(long token, int yields) {
+        synchronized (lock) {
+            if (token != scheduleGeneration) return;
+            if (activeAncsWrites.get() > 0 && yields < MAX_YIELDS
+                    && savedRevision != revision && resetRevision <= savedRevision) {
+                schedule.accept(() -> checkpoint(token, yields + 1), 1L);
+                return;
             }
-        }, delaySeconds);
+        }
+        try { persistLatest(token); }
+        finally {
+            synchronized (lock) {
+                if (token == scheduleGeneration) { scheduled = false; scheduleLocked(); }
+            }
+        }
     }
 
     // An explicit flush may shorten or extend the interval while a timer is pending.

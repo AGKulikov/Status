@@ -218,8 +218,8 @@ public final class PhoneConnectorController {
     @Nullable private volatile Object enrollmentRequest;
     private volatile boolean enrollmentHfpActive;
     @NonNull private volatile String enrollmentClassicAddress = "";
-    private boolean nonRetryableEnrollmentRequired;
-    @NonNull private String nonRetryableEnrollmentAddress = "";
+    private volatile boolean nonRetryableEnrollmentRequired;
+    @NonNull private volatile String nonRetryableEnrollmentAddress = "";
     private long nextAncsTransportSession;
     private volatile long activeAncsTransportSession;
     private final AncsControllerDiagnostics controllerDiagnostics = new AncsControllerDiagnostics();
@@ -487,6 +487,10 @@ public final class PhoneConnectorController {
                     PhoneConnectionJournal.append("controller",
                             "v2: ручной same-role recovery без cache refresh и сброса пары");
                     allowManualProofRetry();
+                    if (nonRetryableEnrollmentRequired) {
+                        publishSnapshot(token);
+                        return;
+                    }
                     runtime.requestSameModeRecovery();
                     if (classicProfileConnected()) runtime.selectedPhonePresent();
                 }));
@@ -498,6 +502,10 @@ public final class PhoneConnectorController {
             currentWorker.post(() -> runIfCurrent(token, () -> {
                 if (enrollmentRequest != null || leEnrollmentActive || ancsRuntimeV2 != null) return;
                 allowManualProofRetry();
+                if (nonRetryableEnrollmentRequired) {
+                    publishSnapshot(token);
+                    return;
+                }
                 PhoneConnectionJournal.append("controller",
                         "ручное чистое переподключение без сброса пары");
                 String configuredAddress = config == null ? "" : config.deviceAddress;
@@ -684,8 +692,8 @@ public final class PhoneConnectorController {
         if (enrollmentRequest != null || leEnrollmentV2 != null || leEnrollmentActive) return false;
         boolean cleared = prefs.clearPhoneBleV2EnrollmentRecord();
         if (!cleared) return false;
-        nonRetryableEnrollmentRequired = true;
         nonRetryableEnrollmentAddress = prefs.phoneDeviceAddress.get().trim();
+        nonRetryableEnrollmentRequired = true;
         signature = "";
         Handler currentWorker = worker;
         long token = generation;
@@ -927,7 +935,9 @@ public final class PhoneConnectorController {
                 IphoneDualTransportRuntimeV2 runtime = ancsRuntimeV2;
                 if (runtime != null) {
                     if (selectedDevice == null) selectAndConnect(token);
-                    else if (!ancsReady) runtime.requestSameModeRecovery();
+                    else if (!ancsReady && !nonRetryableEnrollmentRequired) {
+                        runtime.requestSameModeRecovery();
+                    }
                 } else {
                     selectAndConnect(token);
                 }
@@ -1831,11 +1841,13 @@ public final class PhoneConnectorController {
                     ancsStatus = "failed_closed";
                     if (error.kind == IphoneTransportErrorV2.Kind.BOND_TRANSPORT_UNAVAILABLE
                             || error.kind == IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED) {
-                        nonRetryableEnrollmentRequired = true;
                         nonRetryableEnrollmentAddress = config == null
                                 ? "" : config.deviceAddress;
+                        nonRetryableEnrollmentRequired = true;
                         ancsStatus = "le_enrollment_required";
-                        cancelClassicAncsRecoveryWakeup();
+                        reconcileClassicAncsRecovery(token);
+                        PhoneConnectionJournal.append("classic-ancs",
+                                "automatic recovery suspended; check saved Helper or enroll explicitly");
                     }
                 }
                 publishSnapshot(token);
@@ -2960,8 +2972,11 @@ public final class PhoneConnectorController {
         boolean wasClassicConnected = classicAncsRecovery.classicConnected;
         boolean isClassicConnected = classicProfileConnected();
         boolean drained133 = latestV2RouteStatus != null && latestV2RouteStatus.drainedAfter133;
-        ClassicAncsRecoveryPolicy.Transition transition =
-                ClassicAncsRecoveryPolicy.observe(
+        boolean blocked = nonRetryableEnrollmentRequired;
+        ClassicAncsRecoveryPolicy.Transition transition = blocked
+                ? ClassicAncsRecoveryPolicy.awaitEnrollment(
+                        classicAncsRecovery, isClassicConnected, ancsRecoveryRoute)
+                : ClassicAncsRecoveryPolicy.observe(
                         classicAncsRecovery,
                         isClassicConnected,
                         ancsRecoveryRoute,
@@ -2978,7 +2993,7 @@ public final class PhoneConnectorController {
             liveActivityPush.onClassicConnectionChanged(isClassicConnected);
             carRemote.setLiveActivityProviderReady(liveActivityPush.isReady());
         }
-        if (!wasClassicConnected && isClassicConnected) {
+        if (!wasClassicConnected && isClassicConnected && !blocked) {
             IphoneDualTransportRuntimeV2 runtime = ancsRuntimeV2;
             if (runtime != null) {
                 PhoneConnectionJournal.append("classic-ancs",
@@ -2995,6 +3010,13 @@ public final class PhoneConnectorController {
     private void applyClassicAncsRecoveryTransition(
             long token, @NonNull ClassicAncsRecoveryPolicy.Transition transition) {
         if (!isCurrent(token)) return;
+        // A queued timer can reach this point after a terminal refusal or explicit forget.
+        if (nonRetryableEnrollmentRequired) {
+            classicAncsRecovery = ClassicAncsRecoveryPolicy.awaitEnrollment(
+                    classicAncsRecovery, transition.state.classicConnected, ancsRecoveryRoute).state;
+            cancelClassicAncsRecoveryWakeup();
+            return;
+        }
         classicAncsRecovery = transition.state;
         for (ClassicAncsRecoveryPolicy.Effect effect : transition.effects) {
             switch (effect.type) {
@@ -3590,7 +3612,11 @@ public final class PhoneConnectorController {
         }
         snapshot.add(value("diagnostics.last_app", lastApp, !lastApp.isEmpty(),
                 "object", "", now));
-        snapshot.add(value("diagnostics.ancs", ancsStatus, true,
+        // Preserve the actionable reason even after the ordinary FAILED/CLOSED callbacks.
+        boolean needsEnrollment = nonRetryableEnrollmentRequired && !leEnrollmentActive
+                && config != null && config.transportNeeded()
+                && config.deviceAddress.equalsIgnoreCase(nonRetryableEnrollmentAddress);
+        snapshot.add(value("diagnostics.ancs", needsEnrollment ? "le_enrollment_required" : ancsStatus, true,
                 "string", "", now));
         snapshot.add(value("diagnostics.sms", smsStatus, true,
                 "string", "", now));

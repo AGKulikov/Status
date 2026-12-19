@@ -1,0 +1,8 @@
+A operations.log matching lines []
+B operations.log matching lines [91, 344, 395, 597, 616, 630, 659, 673]
+Measured dispatch to first ECARX frame, ms 21071
+earlyPause=true releaseOnReturn=true hiddenThroughColdAndWarmHandoffs=true observedCallbacks=10 syntheticFirstGrantAfterMs=21957
+earlyPause=false releaseOnReturn=true hiddenThroughColdAndWarmHandoffs=true observedCallbacks=10 syntheticFirstGrantAfterMs=21957
+earlyPause=false releaseOnReturn=false hiddenThroughColdAndWarmHandoffs=true observedCallbacks=9 syntheticFirstGrantAfterMs=21957
+Fullscreen, foreign app, disabled, passenger, non-row and expired launch restored
+UNKNOWN -> WINDOWED records outside optimistic grace check=8

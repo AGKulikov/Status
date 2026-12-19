@@ -18,7 +18,7 @@ BASE = 'dezz.status.widget.'
 CATALOG = MAIN / 'java/dezz/status/widget/settings/SettingsDestinationCatalog.java'
 OUTPUT = ROOT / 'docs/settings/SETTINGS_RU.md'
 # These activities either display the UI itself or are system hand-offs, never settings pages.
-NON_MENU = {'SettingsHubActivity', 'LauncherActivity', 'PassengerLauncherActivity',
+NON_MENU = {'SettingsHubActivity', 'LauncherActivity', 'LauncherLayoutEditorActivity', 'PassengerLauncherActivity',
             'instrument.InstrumentPanelActivity', 'launcher.AppUninstallProxyActivity',
             'servicemode.LauncherTrampolineActivity', 'media.ButtonPromptActivity'}
 # Context-required screens cannot be opened with a generic Intent from the catalog.

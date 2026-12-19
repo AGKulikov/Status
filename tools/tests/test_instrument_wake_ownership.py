@@ -160,8 +160,30 @@ final class InstrumentOemController implements InstrumentPanelLaunchCoordinator.
         void subscribeTelemetry(Set<String> ids, Object o) { signals=ids; }
         void unsubscribeTelemetry(Object o) { signals=Collections.emptySet(); }
     }
-    static class Monitor { void stop() { } }
-    Object context, ignition;
+    static class Monitor {
+        BooleanSupplier live;
+        void stop() {}
+        String navigationEvidence(){return "unknown";}
+        boolean requestNavigationEvidence(BooleanSupplier current){
+            if(live!=null || !current.getAsBoolean()) throw new AssertionError("duplicate or expired inquiry");
+            live=current;
+            return true;
+        }
+    }
+    static class DiagnosticJournal { static boolean isEnabled(){return true;} }
+    static class SystemClock { static long elapsedRealtime(){return instance.clock;} }
+    static class InstrumentPanelActivity {
+        static InstrumentPanelActivity windowState(){return new InstrumentPanelActivity();}
+        boolean readyFor(int display){return false;}
+    }
+    static class PrivilegedShell {
+        static PrivilegedShell get(Object context){throw new AssertionError("shell before first window");}
+        void runCommand(Supplier<String> command, BiConsumer<String,String> done){}
+    }
+    static class Context { String getPackageName(){return "ru.natro.statuswidget";} }
+    Context context;
+    Object ignition;
+    long repairEpoch;
     Monitor priorityMonitor;
     boolean watchingPanel, retainedNavigationPriority, ignitionSubscribed, whiteBarEnabled;
     int lastIgnition=-1, calls, resumes;
@@ -193,6 +215,26 @@ final class InstrumentOemController implements InstrumentPanelLaunchCoordinator.
     }
     void sensor(){onIgnition(new CarIntegration.TelemetryValue(InstrumentWakeRecovery.IGNITION, DRIVE));}
     void gear(double value){onIgnition(new CarIntegration.TelemetryValue("ISensor.gear",value));}
+    void beforeFirstWindow(){
+        instance=this;
+        priorityMonitor=new Monitor();
+        watchPanel(2,false);
+        advance(14753);
+        wake.admitLaunch(true,false,"integration-host",false,clock);
+        sensor();
+        advance(2956);
+        wake.action(33,17578);
+        advance(4085);
+        wake.admitLaunch(true,false,"boot:android.intent.action.BOOT_COMPLETED",true,clock);
+        advance(6000);
+        BooleanSupplier live=priorityMonitor.live;
+        if(live==null || !live.getAsBoolean() || calls!=0 || resumes!=0)
+            throw new AssertionError("expected only one live DIM inquiry");
+        advance(3001);
+        if(live.getAsBoolean()) throw new AssertionError("expired inquiry");
+        wake.navigationReturned(clock,clock);
+        if(resumes!=1 || calls!=0) throw new AssertionError("expected launch re-evaluation");
+    }
     void parking(){
         instance=this;
         watchPanel(2,false);
@@ -251,16 +293,20 @@ final class InstrumentOemController implements InstrumentPanelLaunchCoordinator.
         new InstrumentOemController().run(false);
         new InstrumentOemController().run(true);
         new InstrumentOemController().parking();
+        new InstrumentOemController().beforeFirstWindow();
     }
 }"""
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "IgnitionReplay.java"
             callbacks = "\n".join(method(source, signature) for signature in (
                 "void watchPanel(", "private void reconcileIgnition(",
-                "public static void setVehicleOverlayActive(", "private void onIgnition("))
+                "public static void setVehicleOverlayActive(", "private void onIgnition(",
+                "public boolean requestNavigationEvidence("))
             path.write_text(replay.replace("WATCH_PANEL", callbacks), encoding="utf-8")
             sources = [PANEL / ("Instrument" + name + ".java") for name in (
-                "WakeRecovery", "Presentation", "PanelLaunchCoordinator")]
+                "WakeRecovery", "Presentation", "PanelLaunchCoordinator", "DisplayOwner",
+                "PanelCloseCoordinator", "OwnerQuery")]
+            sources.append(WIDGET / "adb/AdbShellResult.java")
             subprocess.run(["java", "com.sun.tools.javac.Main", "-d", temp, path,
                             WIDGET / "driver/DriverClimateIgnitionPolicy.java",
                             WIDGET / "car/EcarxSignalDecoder.java", *sources], check=True, timeout=30)

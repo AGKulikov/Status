@@ -135,20 +135,27 @@ public final class MediaAutoResumeController {
         synchronized (EXECUTION_LOCK) {
             if (!permit.getAsBoolean()) return null;
             MediaResumeCommand.DispatchTrace trace = dispatch.get();
-            if (trace.result == MediaResumeCommand.Result.WAITING_FOR_WIFI && permit.getAsBoolean()) {
-                Context app = applicationContext(context);
-                SharedPreferences plan = state(app);
-                long token = plan.getLong(KEY_BOOT_TOKEN, Long.MIN_VALUE);
-                if (token == Long.MIN_VALUE || token != plan.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)
-                        || plan.getBoolean(KEY_COMPLETED, true)) return null;
-                // The browser connection will be closed. A future callback must be allowed
-                // to acquire a fresh token instead of reusing a stale MediaSession.
-                plan.edit().putBoolean(KEY_YANDEX_BROWSER_BOOTSTRAP_REQUESTED, false).apply();
-                waitForWifi(app, plan, token, plan.getInt(KEY_NEXT_ATTEMPT, 0), YANDEX_MUSIC_PACKAGE);
+            if (trace.result == MediaResumeCommand.Result.WAITING_FOR_WIFI) {
+                waitForBrowserWifi(context, permit);
             } else {
                 onYandexBrowserSessionDispatch(context, trace.result);
             }
             return trace;
+        }
+    }
+
+    /** A lost connection invalidates preparation, not the original startup deadline.
+     * A superseded request must not arm callbacks for a newer plan or manual playback. */
+    static void waitForBrowserWifi(Context context, java.util.function.BooleanSupplier permit) {
+        synchronized (EXECUTION_LOCK) {
+            if (!permit.getAsBoolean()) return;
+            Context app = applicationContext(context);
+            SharedPreferences plan = state(app);
+            long token = plan.getLong(KEY_BOOT_TOKEN, Long.MIN_VALUE);
+            if (token == Long.MIN_VALUE || token != plan.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)
+                    || plan.getBoolean(KEY_COMPLETED, true)) return;
+            plan.edit().putBoolean(KEY_YANDEX_BROWSER_BOOTSTRAP_REQUESTED, false).apply();
+            waitForWifi(app, plan, token, plan.getInt(KEY_NEXT_ATTEMPT, 0), YANDEX_MUSIC_PACKAGE);
         }
     }
 
@@ -372,7 +379,8 @@ public final class MediaAutoResumeController {
                     "trace event=waiting_for_wifi, token="+bootToken+", configured_delay_elapsed=true");
         }
         // Re-arm even after a transient connection that vanished before dispatch.
-        MediaAutoResumeWifi.await(app, () -> EXACT_TIMER.execute(() -> execute(app, bootToken, attempt)));
+        MediaAutoResumeWifi.await(app, () -> EXACT_TIMER.execute(() -> execute(app, bootToken, attempt)),
+                probe -> EXACT_TIMER.schedule(probe, 350L, TimeUnit.MILLISECONDS));
         if (wait == MediaAutoResumeWifi.Wait.FIRST && YANDEX_MUSIC_PACKAGE.equals(target)) {
             DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_wait_started, since_capture_ms="
                     + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));

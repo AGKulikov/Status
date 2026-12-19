@@ -3,6 +3,8 @@ package ru.natro.navigation;
 
 import org.json.JSONObject;
 
+import java.util.regex.Pattern;
+
 /**
  * Authorizes only the current NaviKit choice. Never substitutes another annotation,
  * keeps an SDK object or generates distance from a previous frame.
@@ -10,17 +12,36 @@ import org.json.JSONObject;
 final class GuidanceDecision {
     private static final long SAMPLE_MS = 250L;
     private static final double STEP_M = 0.5d;
+    private static final Pattern SEGMENT = Pattern.compile("maneuver:[0-9]+:[0-9]+:[0-9]+:[A-Z0-9_]+");
     private long epoch = -1, lastAt = -1, gapAt = -1, progressAt = -1;
     private long commandFloor, commandAt = -1, commandOwner;
-    private String previous = "", confirmed = "", reason = "";
-    private double remainingMark, turnMark, closestMeters;
-    private boolean active, fixedOnly;
+    private String onRouteTarget = "", previous = "", confirmed = "", reason = "";
+    private double remainingMark, turnMark, directedMark, closestMeters;
+    private boolean recovering, finished, fixedOnly;
 
     void reset() {
         epoch = lastAt = gapAt = progressAt = commandAt = -1;
         commandFloor = commandOwner = 0;
-        previous = confirmed = reason = "";
-        active = fixedOnly = false;
+        onRouteTarget = previous = confirmed = reason = "";
+        recovering = finished = fixedOnly = false;
+    }
+
+    /** A delayed callback can still expose the previous route wrapper. */
+    void routeFinished(long routeEpoch) {
+        reset();
+        epoch = routeEpoch;
+        finished = true;
+        reason = "ROUTE_FINISHED";
+    }
+
+    /** Keep only the identity to check against. No pre-loss measurement, command
+     * or progress can authorize a row after the native route-loss callback. */
+    void routeLost() {
+        recovering = true;
+        fixedOnly = false;
+        previous = confirmed = "";
+        gapAt = progressAt = commandAt = -1;
+        commandOwner = 0;
     }
 
     boolean fixedOnly() { return fixedOnly; }
@@ -31,15 +52,19 @@ final class GuidanceDecision {
     boolean accept(long routeEpoch, long now, boolean onRoute, String status,
                    GuidanceTurn turn, String identity, double remaining, double separation,
                    String fixed, String expectedImage) {
+        fixedOnly = false;
+        if (routeEpoch < epoch || now < 0 || now < lastAt) {
+            reason = "out_of_order";
+            return false;
+        }
         if (routeEpoch != epoch) {
             reset();
             epoch = routeEpoch;
         }
-        fixedOnly = false;
-        if (now < 0 || now < lastAt) {
-            reason = "out_of_order";
-            return false;
-        }
+        if ("ROUTE_FINISHED".equals(status)) routeFinished(routeEpoch);
+        if (finished) return false;
+        boolean lost = "ROUTE_LOST".equals(status);
+        if (lost && !recovering) routeLost();
         boolean continuous = lastAt >= 0 && now >= lastAt && now - lastAt <= SAMPLE_MS;
         lastAt = now;
         boolean selected = turn.manoeuvre != null && !identity.isEmpty()
@@ -50,25 +75,31 @@ final class GuidanceDecision {
         boolean forward = same && turn.meters <= closestMeters - STEP_M
                 && remaining <= remainingMark - 0.1d;
         if (onRoute) {
-            active = true;
+            onRouteTarget = precise ? identity : "";
+            recovering = false;
             gapAt = commandAt = -1;
             confirmed = "";
             commandOwner = 0;
             if (!same || remaining > remainingMark + 5d || turn.meters > turnMark + 5d) {
                 progressAt = -1;
                 closestMeters = turn.meters;
-                mark(identity, precise, remaining, turn.meters);
+                mark(identity, precise, remaining, turn);
             } else if (forward) {
                 progressAt = now;
                 closestMeters = turn.meters;
-                mark(identity, true, remaining, turn.meters);
+                mark(identity, true, remaining, turn);
             }
             reason = turn.reason;
             return selected;
         }
-        if (!"NOT_ON_ROUTE".equals(status) || !active) {
+        if ((!lost && !"NOT_ON_ROUTE".equals(status)) || onRouteTarget.isEmpty()) {
             reset();
             reason = status;
+            return false;
+        }
+        if (selected && !identity.equals(onRouteTarget)) {
+            reset();
+            reason = "target_changed";
             return false;
         }
         boolean entering = gapAt < 0;
@@ -79,6 +110,9 @@ final class GuidanceDecision {
         String rejection = null;
         if (!selected || !"matched".equals(turn.reason)) rejection = turn.reason;
         else if (!precise) rejection = "remaining_unavailable";
+        else if (!identity.startsWith("maneuver:" + epoch + ":") || !SEGMENT.matcher(identity).matches())
+            rejection = "segment_unavailable";
+        else if (recovering && near) rejection = "lost_junction";
         else if (!(separation >= 0d && separation <= limit)) rejection = "position";
         else if (turn.meters < STEP_M || turn.directedMeters < STEP_M) rejection = "crossing";
         else if (near && Math.abs(turn.directedMeters - turn.meters) > 1d) rejection = "direction";
@@ -99,37 +133,51 @@ final class GuidanceDecision {
         // A repeated poll, jitter or the recovery half of a rewind cannot renew it.
         boolean coherent = same && remaining <= remainingMark + 0.1d
                 && turn.meters <= turnMark + 0.1d
+                && (!recovering || turn.directedMeters <= directedMark + 0.1d)
                 && Math.abs((remaining - remainingMark) - (turn.meters - turnMark)) <= (near ? 1d : 6d);
-        boolean distanceAdvanced = !near && same && turn.meters <= closestMeters - STEP_M
+        boolean distanceAdvanced = !recovering && !near && same && turn.meters <= closestMeters - STEP_M
                 && remaining <= remainingMark && turn.directedMeters >= STEP_M;
+        // After a real loss require independent progress in *new* native
+        // measurements. A retained position or a presenter poll is insufficient.
+        boolean advanced = recovering
+                ? forward && remaining <= remainingMark - STEP_M
+                        && turn.directedMeters <= directedMark - STEP_M
+                : forward || distanceAdvanced;
         if (!coherent) {
             if (!same) closestMeters = turn.meters;
             else closestMeters = Math.min(closestMeters, turn.meters);
             progressAt = commandAt = -1;
             confirmed = "";
-            mark(identity, true, remaining, turn.meters);
-        } else if (forward || distanceAdvanced) {
+            mark(identity, true, remaining, turn);
+        } else if (advanced) {
             progressAt = now;
             closestMeters = turn.meters;
-            mark(identity, true, remaining, turn.meters);
+            mark(identity, true, remaining, turn);
+        }
+        if (lost) {
+            progressAt = -1;
+            reason = status;
+            return false;
         }
         // Even a recent pre-transition observation expires at its original deadline.
         // Re-reading unchanged measurements never refreshes either timestamp.
         boolean moving = progressAt >= 0 && now - progressAt <= SAMPLE_MS;
-        boolean command = corroborated(fixed, expectedImage, turn, identity, now);
+        boolean command = !recovering && corroborated(fixed, expectedImage, turn, identity, now);
         if (moving || command) {
             fixedOnly = true;
-            reason = command ? "new_command" : entering ? "continuing" : "progress";
+            reason = recovering ? "reconfirmed_after_loss"
+                    : command ? "new_command" : entering ? "continuing" : "progress";
             return true;
         }
         reason = coherent ? "stalled" : "unconfirmed";
         return false;
     }
 
-    private void mark(String identity, boolean valid, double remaining, double meters) {
+    private void mark(String identity, boolean valid, double remaining, GuidanceTurn turn) {
         previous = valid ? identity : "";
         remainingMark = remaining;
-        turnMark = meters;
+        turnMark = turn.meters;
+        directedMark = turn.directedMeters;
     }
 
     private boolean corroborated(String fixed, String expectedImage, GuidanceTurn turn,

@@ -34,7 +34,9 @@ final class DirectManeuverCard {
         }
         if (turn == null || !turn.startsWith("maneuver:" + epoch + ":")
                 || !POSITION.matcher(turn).matches() || meters < 0) {
-            bound = "";
+            // A return to the very same maneuver after a gap still needs a
+            // fresh presenter command. Retain consumed revisions across it.
+            identity = bound = "";
             return hidden("MANEUVER_PENDING");
         }
         if (!turn.equals(identity)) {

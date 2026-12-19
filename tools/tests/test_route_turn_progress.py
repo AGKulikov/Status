@@ -753,6 +753,73 @@ public final class RouteProgressReplay {
         check(!gap(2400,12065,564,2.4,command(2390,17,564),right),"no resurrection after finish");
     }
 
+    void lost(long at,Turn target,int meters,int remaining,boolean callback) {
+        if(callback)live.routeLost();
+        At cursor=new At(0,target.position.offset-meters);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(meters),cursor,Collections.singletonList(target));
+        check(!live.accept(epoch,at,false,"ROUTE_LOST",raw,id(target),remaining,3,"","")
+                && !live.fixedOnly(),"real route loss must clear the current row");
+    }
+
+    void routeLoss401() {
+        // 16:22:02.532 to 16:22:04.155. The two endpoint distances came from
+        // the trace. Intermediate progress and separation are simulated.
+        Turn t=new Turn(178,14427,Action.RIGHT);
+        nativeChoice(0,13400,t,t);
+        nativeChoice(100,13401,t,t);
+        lost(200,t,1026,1599,true);
+        check(!gap(277,1599,1026,3,command(260,1,1026),t),"do not hold pre-loss values");
+        for(int i=1;i<=14;i++){
+            check(gap(277+i*100,1599-i,1026-i,3,"",new Turn(178,14427,Action.RIGHT)),
+                    "new coherent measurements "+i);
+            check("reconfirmed_after_loss".equals(live.reason()),"wrong gap evidence");
+        }
+        nativeChoice(1761,13416,t,t);
+        // 16:21:33.305. Old 1185 m was replaced by a 12 m turn on
+        // another route. No presenter, even a fresh one, can bridge epochs.
+        nativeChoice(2000,13242,t,t);
+        lost(2100,t,1185,1758,false);
+        check(!gap(2200,1758,1185,3,"",t),"frozen old distance");
+        epoch++;
+        Turn replacement=new Turn(1,13023,Action.RIGHT);
+        check(!gap(3150,1989,12,3,command(3140,2,12),replacement),"await confirmed new route");
+        nativeChoice(3250,13011,replacement,replacement);
+        At cursor=new At(0,13242);
+        GuidanceTurn stale=GuidanceTurn.select(new Guidance(1185),cursor,Collections.singletonList(t));
+        check(!live.accept(epoch-1,3300,true,"ON_ROUTE",stale,"maneuver:7:178:500000:RIGHT",
+                1758,3,"",""),"late old epoch with newer arrival");
+        nativeChoice(3350,13012,replacement,replacement);
+        check(!live.accept(epoch,3400,false,"ROUTE_FINISHED",stale,id(t),1758,3,"",""),"finish");
+        check(!gap(3500,1987,10,3,"",replacement),"no restart after finish");
+        check(!live.accept(epoch,3600,true,"ON_ROUTE",stale,id(t),1758,3,"",""),
+                "stale on-route wrapper cannot reactivate a finished epoch");
+        epoch++;
+        nativeChoice(3700,13012,replacement,replacement);
+        live.routeFinished(epoch);
+        check(!live.accept(epoch,3800,true,"ON_ROUTE",stale,id(t),1758,3,"",""),
+                "finish callback fences same epoch even before status changes");
+    }
+
+    void routeLossGuards401() {
+        Turn t=new Turn(178,14427,Action.RIGHT);
+        nativeChoice(0,13400,t,t);
+        live.routeLost(); // A callback can jump directly to NOT_ON_ROUTE.
+        check(!gap(100,1599,1026,3,"",t),"baseline only");
+        check(!gap(200,1599,1025,3,"",t),"distance alone cannot recover after loss");
+        check(gap(300,1597,1024,3,"",t),"fixed row re-proven");
+        check(!gap(551,1597,1024,3,command(540,1,1024),t),"expired, no polling or presenter extension");
+        check(!gap(650,1596,1023,12,"",t),"too far from progress point");
+        check(!gap(750,1595,1022,3,"",t),"require new baseline after invalid data");
+        check(gap(850,1594,1021,3,"",t),"valid progress after invalid data");
+        check(!gap(950,1593,1020,3,"",new Turn(179,14427,Action.RIGHT)),"different segment");
+        check(!gap(1050,1592,1019,3,"",t) && !gap(1150,1591,1018,3,"",t),
+                "no resurrection after a target change");
+        nativeChoice(1250,14405,t,t);
+        lost(1350,t,21,594,true);
+        check(!gap(1450,593,20,3,"",t) && !gap(1550,592,19,3,"",t),
+                "no speculative arrow at a junction");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -790,6 +857,8 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().noReselection();
         new RouteProgressReplay().status399();
         new RouteProgressReplay().freshEvidence();
+        new RouteProgressReplay().routeLoss401();
+        new RouteProgressReplay().routeLossGuards401();
         new RouteProgressReplay().drive();
     }
 }

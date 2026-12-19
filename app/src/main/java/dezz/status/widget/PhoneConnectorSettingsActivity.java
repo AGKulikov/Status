@@ -1571,6 +1571,8 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                 return getString(R.string.phone_diag_ancs_unavailable);
             case "service_not_published":
                 return getString(R.string.phone_diag_ancs_not_published);
+            case "le_enrollment_required":
+                return getString(R.string.phone_diag_ancs_enrollment_required);
             case "stock_pairing_required":
                 return getString(R.string.phone_diag_ancs_stock_pairing_required);
             case "connecting":

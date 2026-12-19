@@ -181,14 +181,15 @@ public final class InstrumentOemController {
             }
 
             @Override public boolean requestNavigationEvidence(int display, BooleanSupplier current) {
-                if (!watchingPanel || priorityMonitor == null
-                        || !InstrumentPanelActivity.windowState().readyFor(display)) return false;
+                if (!watchingPanel || priorityMonitor == null) return false;
+                boolean ready = InstrumentPanelActivity.windowState().readyFor(display);
+                if (!wake.evidenceTargetAllowed(display, ready)) return false;
                 long epoch = repairEpoch;
                 long deadline = SystemClock.elapsedRealtime() + 3_000;
                 BooleanSupplier live = () -> current.getAsBoolean() && epoch == repairEpoch
                         && SystemClock.elapsedRealtime() <= deadline;
                 boolean queued = priorityMonitor.requestNavigationEvidence(live);
-                if (queued && DiagnosticJournal.isEnabled()) {
+                if (queued && ready && DiagnosticJournal.isEnabled()) {
                     // Capture current ownership even if the two OEM callbacks stay silent.
                     // Never reuse this snapshot later to authorize a mode change.
                     InstrumentOwnerQuery query = new InstrumentOwnerQuery();

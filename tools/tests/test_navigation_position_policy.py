@@ -130,6 +130,24 @@ public final class PositionReplay {
                 || !order.accept(2,4,1602,1602,1500)) throw new AssertionError("frame order");
     }
 
+    void sourceFixBeforeFrameSequence() {
+        NavigationPositionPolicy.FixOrder fixes = new NavigationPositionPolicy.FixOrder();
+        // The recorded RIGHT 12 / HARD_LEFT 39 / RIGHT 12 / HARD_LEFT 33
+        // sequence, with simulated source times. Arrival is always ordered.
+        if (!fixes.accept(true,93427) || !fixes.accept(true,95947)
+                || fixes.accept(true,93427) || !fixes.delayed()
+                || fixes.accept(true,95000) || !fixes.accept(true,98836)
+                || fixes.delayed()) throw new AssertionError("out of order source");
+        // A fresh reading can legitimately return to an earlier route position.
+        if (!fixes.accept(true,98836) || !fixes.accept(true,98900)
+                || !fixes.accept(true,NAN) || !fixes.accept(true,0)
+                || fixes.accept(true,93000)) throw new AssertionError("optional fix time");
+        if (!fixes.accept(false,93000) || !fixes.accept(true,500))
+            throw new AssertionError("route loss is immediate");
+        fixes.reset();
+        if (!fixes.accept(true,200)) throw new AssertionError("route reset");
+    }
+
     void stationaryLocationIsNotInventedMotion() {
         sample("ON_ROUTE", 1000, 55, 37, 0, 56, 38, 90);
         for (int i = 1; i <= 20; i++) {
@@ -171,7 +189,7 @@ class NavigationPositionReplayTest(unittest.TestCase):
 for case in ("offRouteSequence", "gapCannotSurviveDeparture", "onRouteParallelStreetDrift",
              "returnAndReroute", "noActiveRouteOrUnknownStatus", "missingPointUsesCurrentFix",
              "invalidMatchingAndIndependentHeading", "noHeadingOrFix", "forwardBackwardAndOldFrame",
-             "stationaryLocationIsNotInventedMotion"):
+             "stationaryLocationIsNotInventedMotion", "sourceFixBeforeFrameSequence"):
     setattr(NavigationPositionReplayTest, "test_" + case,
             lambda self, name=case: self.replay(name))
 

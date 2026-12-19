@@ -552,6 +552,10 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
     }
     void cancelAutomaticNavigatorRecovery(String reason) {
         if (automaticNavigatorStartedAt >= 0) traceAutomaticNavigator("cancelled_"+reason);
+        if (isDriverHome() && (reason.startsWith("touch_down") || reason.startsWith("navigation_key_down")
+                || "manual_interaction".equals(reason))) {
+            StatusBarSurfaceContext.cancelDriverOpeningByHome(host.context());
+        }
         automaticNavigatorStartedAt = -1L;
         navigationUiHandler.removeCallbacks(automaticNavigatorCheck);
         navigationUiHandler.removeCallbacks(automaticNavigatorFreshCheck);
@@ -685,6 +689,7 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         if(requestsAnyHomeEditor(getIntent()) || retainedDraft instanceof dezz.status.widget.settings.SettingsEditSession
                 && !((dezz.status.widget.settings.SettingsEditSession)retainedDraft).isClosed()) {
             homeDraft=dezz.status.widget.settings.SettingsEditSession.beginEditor(draftOwner(),getIntent(),retainedDraft);
+            homeDraft.trackLayout();
         }
         // Opening SharedPreferences is asynchronous, but the default constructor immediately
         // performs JSON migrations and synchronous commit(). HOME needs none of that to attach its
@@ -804,6 +809,8 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
     }
 
     private void handleStagedOrHomeNavigation(@Nullable Intent intent) {
+        // The settings canvas shares the renderer, never a HOME launch request.
+        if (host instanceof LauncherLayoutEditorActivity) return;
         if (!launcherBootstrapReady) return;
         String staged = intent == null ? null
                 : intent.getStringExtra(YandexWindowLauncher.EXTRA_STAGED_PRODUCT);
@@ -1014,7 +1021,8 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         launcherRoot.addView(editorGrid, 0, match());
 
         doneButton = new MaterialButton(this);
-        doneButton.setText("Применить");
+        doneButton.setAllCaps(false);
+        doneButton.setText(homeDraft != null && homeDraft.isNested() ? "В общий черновик" : "Сохранить");
         doneButton.setOnClickListener(v -> finishActiveEditor());
         doneButton.setVisibility(View.GONE);
         FrameLayout.LayoutParams doneLp = new FrameLayout.LayoutParams(dp(220), dp(56),
@@ -1044,7 +1052,9 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
     }
 
     private boolean isDriverHome() {
-        return HomeTopBarPolicy.driverHome(isPassengerLauncherProfile(),
+        // The nested layout editor shares the surface implementation, never HOME ownership.
+        return host.context().getClass() == LauncherActivity.class
+                && HomeTopBarPolicy.driverHome(isPassengerLauncherProfile(),
                 getWindowManager().getDefaultDisplay().getDisplayId());
     }
 
@@ -1056,6 +1066,9 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
 
     private void applyConfiguredWindowMode() {
         boolean driver = isDriverHome();
+        if (driver && !preferences.launcherHideTopBarsOnHome.get()) {
+            StatusBarSurfaceContext.endDriverWindow(host.context());
+        }
         HomeTopBarPolicy.apply(getWindow(), driver, preferences.launcherImmersive.get(),
                 driver && preferences.launcherHideTopBarsOnHome.get());
     }
@@ -1287,6 +1300,8 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         // underneath Navigator, but it regains window focus only after that window is gone.
         if (isDriverHome()) {
             if (hasFocus && launcherBootstrapReady) applyConfiguredWindowMode();
+            DiagnosticJournal.infoAsync("launcher-navigation", "stage=home_row, focused="
+                    + hasFocus + ", opening=" + StatusBarSurfaceContext.driverOpening());
             StatusBarSurfaceContext.setLauncherHomeForeground(hasFocus);
         }
     }
@@ -1503,11 +1518,19 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
             ids.addAll(globalElementProxies.keySet());
             for (String id : ids) removeGlobalElement(id);
             globalElementSources.clear();
+            globalElementLayoutStore.load(workspace.getWidth(), workspace.getHeight());
             globalElementsActivated = false;
             suppressSourcePanels();
             workspace.post(this::activateGlobalElements);
         } else {
             applyStoredGlobalGeometry();
+            // The existing HOME can resume with the same widget IDs. Refresh
+            // their appearance as well as positions, without writing it back.
+            for (Map.Entry<String, LauncherElementFrame> entry : globalElementFrames.entrySet()) {
+                LauncherGlobalElementLayoutStore.Appearance appearance =
+                        globalElementLayoutStore.getAppearance(entry.getKey());
+                showWidgetAppearance(entry.getKey(), appearance);
+            }
         }
         appliedGlobalElementsJson = raw;
     }
@@ -1685,6 +1708,12 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
     private void activateGlobalElements() {
         if (workspace == null || globalElementLayoutStore == null
                 || workspace.getWidth() <= 0 || workspace.getHeight() <= 0) return;
+        if (globalElementsActivated && homeDraft == null) {
+            // A HOME intent can arrive before onResume. Do not mark an external
+            // save as applied while the old frames are still on screen.
+            reconcileGlobalElementLayoutPreference();
+            if (!globalElementsActivated) return; // a reset scheduled reactivation
+        }
         if (!globalElementsActivated) {
             String raw = preferences.launcherGlobalElementsJson.get();
             if (!Objects.equals(appliedGlobalElementsJson, raw)) {
@@ -2062,8 +2091,15 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
                         sourceLocation[0] - workspaceLocation[0],
                         sourceLocation[1] - workspaceLocation[1],
                         width, height);
+        // Discovering a new source in a background HOME must not serialize a
+        // preview or an older copy of the whole document over a newer save.
+        if (homeDraft == null && (dezz.status.widget.settings.SettingsEditSession.hasLayoutDraft()
+                || !Objects.equals(appliedGlobalElementsJson, preferences.launcherGlobalElementsJson.get()))) {
+            return geometry;
+        }
         globalElementLayoutStore.put(
                 LauncherGlobalElementTag.from(source).id, geometry);
+        appliedGlobalElementsJson = preferences.launcherGlobalElementsJson.get();
         return globalElementLayoutStore.get(LauncherGlobalElementTag.from(source).id);
     }
 
@@ -2427,6 +2463,11 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
             @NonNull String id,
             @NonNull LauncherGlobalElementLayoutStore.Appearance appearance) {
         globalElementLayoutStore.putAppearance(id, appearance);
+        showWidgetAppearance(id, appearance);
+    }
+
+    private void showWidgetAppearance(@NonNull String id,
+            @NonNull LauncherGlobalElementLayoutStore.Appearance appearance) {
         LauncherGlobalElementProxyView proxy = globalElementProxies.get(id);
         if (proxy != null) proxy.setAppearance(appearance);
         LauncherElementFrame frame = globalElementFrames.get(id);
@@ -3310,12 +3351,19 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
     }
 
     private void leaveHomeEditor(boolean apply) {
+        if (editorRestartPending || isFinishing() || isDestroyed()) return;
         if(homeDraft!=null) {
             if(apply&&!homeDraft.apply(this))return;
             homeDraft.cancel(this);
         }
         clearHomeEditorRequest();
         editorRestartPending=true;
+        if (host instanceof LauncherLayoutEditorActivity) {
+            // Popping this plain activity reveals the exact form that owns the
+            // shared draft. Recreating HOME would leave the user in preview.
+            finish();
+            return;
+        }
         recreate();
     }
 
@@ -3355,7 +3403,29 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
 
     public void startActivityForResult(Intent intent,int requestCode,Bundle options){
         dezz.status.widget.settings.SettingsEditSession.carry(this,intent);
-        host.launch(intent,requestCode,options);
+        if (!isDriverHome() || options != null || intent == null) {
+            host.launch(intent,requestCode,options);
+            return;
+        }
+        // Includes automatic, manual and favourite routes. Arm before startActivity:
+        // the launcher publishes lost HOME focus synchronously on successful handoff.
+        String target = intent.getComponent() == null
+                ? intent.getPackage() : intent.getComponent().getPackageName();
+        boolean navigator = "ru.yandex.yandexnavi".equals(target);
+        boolean window = navigator && intent.getBooleanExtra("ddnavwin", false)
+                && !intent.getBooleanExtra("ddnavforcewinfull", false);
+        long ticket = window ? StatusBarSurfaceContext.beginDriverWindow(host.context(),
+                preferences != null && preferences.launcherHideTopBarsOnHome.get()) : 0;
+        try {
+            host.launch(intent,requestCode,options);
+        } catch (RuntimeException failure) {
+            StatusBarSurfaceContext.cancelDriverOpening(ticket);
+            throw failure;
+        }
+        if (!window && !getPackageName().equals(target)) {
+            if (navigator) StatusBarSurfaceContext.endDriverWindow(host.context());
+            else StatusBarSurfaceContext.onOtherApplication();
+        }
     }
 
     private Drawable buildBackground() {
@@ -4867,7 +4937,6 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
         editorGrid.setStepPx(snap);
         editorGrid.setVisibility(enabled && preferences.launcherShowGrid.get()
                 ? View.VISIBLE : View.GONE);
-        doneButton.setText("Применить");
         doneButton.setVisibility(enabled || navigationContentEditMode || mediaContentEditMode
                 || actionsContentEditMode ? View.VISIBLE : View.GONE);
         cancelEditorButton.setVisibility(doneButton.getVisibility());
@@ -4907,7 +4976,6 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
             navigationContentEditOverlay.setEditing(enabled);
         }
         editorGrid.setVisibility(View.GONE);
-        doneButton.setText("Применить");
         doneButton.setVisibility(enabled || editMode || mediaContentEditMode
                 || actionsContentEditMode ? View.VISIBLE : View.GONE);
         cancelEditorButton.setVisibility(doneButton.getVisibility());
@@ -4946,7 +5014,6 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
             mediaPanel.setInPlaceEditMode(enabled);
         }
         editorGrid.setVisibility(View.GONE);
-        doneButton.setText("Применить");
         doneButton.setVisibility(enabled || editMode || navigationContentEditMode
                 || actionsContentEditMode ? View.VISIBLE : View.GONE);
         cancelEditorButton.setVisibility(doneButton.getVisibility());
@@ -4981,7 +5048,6 @@ public final class LauncherHomeSurface extends android.content.ContextWrapper im
             actionsContentEditOverlay.setEditing(enabled);
         }
         editorGrid.setVisibility(View.GONE);
-        doneButton.setText("Применить");
         doneButton.setVisibility(enabled || editMode || navigationContentEditMode
                 || mediaContentEditMode ? View.VISIBLE : View.GONE);
         cancelEditorButton.setVisibility(doneButton.getVisibility());

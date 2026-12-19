@@ -8,6 +8,102 @@ public class DriverHomeWindowTest {
     private final Object home = new Object();
     private final DriverHomeWindow scope = new DriverHomeWindow();
 
+    @Test public void coldKx11HandoffKeepsRowHiddenWithoutPretendingFocus() {
+        scope.home(home, true, 0);
+        long ticket = scope.begin(home, true, 1);
+        assertNotEquals(0, ticket);
+        assertTrue(scope.hidesRow(161)); // startActivity accepted, HOME flag cleared
+        scope.home(home, false, 855);
+        for (long t = 855; t < 21_956; t += 10) {
+            assertEquals(ticket, scope.opening(t));
+            assertTrue(scope.hidesRow(t));
+            assertFalse(scope.visible(t));
+        }
+        assertTrue(scope.report("map", 1, true, 21_956));
+        assertEquals(0, scope.opening(21_956));
+        assertTrue(scope.hidesRow(21_956));
+        assertFalse(scope.leaveIfOpening(ticket));
+        assertTrue(scope.visible(25_955));
+        assertTrue(scope.expire(25_956));
+        assertFalse(scope.hidesRow(25_956));
+    }
+
+    @Test public void lostLaunchOrPlainPauseNeverGivesUnboundedPermission() {
+        scope.home(home, true, 1);
+        assertEquals(0, scope.begin(home, false, 2));
+        assertEquals(0, scope.begin(new Object(), true, 2));
+        scope.home(home, false, 3);
+        assertEquals(0, scope.begin(home, true, 4));
+        assertFalse(scope.report("late", 1, true, 15_003));
+        scope.home(home, true, 20_000);
+        scope.begin(home, true, 20_001);
+        scope.home(home, false, 20_002);
+        long deadline = 20_001 + DriverHomeWindow.OPENING_MS;
+        assertTrue(scope.hidesRow(deadline - 1));
+        assertFalse(scope.hidesRow(deadline));
+        assertTrue(scope.expire(deadline));
+        assertFalse(scope.report("late", 1, true, deadline));
+    }
+
+    @Test public void rejectedReplacedAndForeignLaunchesCannotRetainTheOpening() {
+        scope.home(home, true, 1);
+        long first = scope.begin(home, true, 2);
+        assertTrue(scope.cancel(first));
+        assertFalse(scope.hidesRow(3));
+        long next = scope.begin(home, true, 4);
+        assertFalse(scope.leaveIfOpening(first));
+        assertFalse(scope.cancel(first));
+        assertTrue(scope.hidesRow(5));
+        assertTrue(scope.leaveIfOpening(next));
+        assertFalse(scope.hidesRow(6));
+        assertFalse(scope.report("old", 1, true, 8));
+        scope.home(home, true, 10);
+        scope.begin(home, true, 11);
+        scope.home(new Object(), true, 12);
+        assertFalse(scope.hidesRow(12));
+    }
+
+    @Test public void onlyCurrentHomeMayCancelOnUserInput() {
+        Object replacement = new Object();
+        scope.home(home, true, 1);
+        scope.home(replacement, true, 2);
+        assertNotEquals(0, scope.begin(replacement, true, 3));
+        assertFalse(scope.cancelByHome(home));
+        assertTrue(scope.hidesRow(4));
+        assertTrue(scope.cancelByHome(replacement));
+        scope.home(replacement, false, 5);
+        assertFalse(scope.hidesRow(6));
+        assertFalse(scope.report("window", 1, true, 21_000));
+        assertEquals("handoff_expired", scope.reportReason());
+    }
+
+    @Test public void earlyReleaseAndTransientHomeFocusDoNotCancelPendingOwner() {
+        scope.home(home, true, 1);
+        assertTrue(scope.report("previous", 1, true, 2));
+        long ticket = scope.begin(home, true, 3);
+        scope.home(home, false, 4);
+        assertFalse(scope.report("previous", -1, true, 5));
+        scope.home(home, true, 6);
+        scope.home(home, false, 7);
+        assertEquals(ticket, scope.opening(21_000));
+        assertFalse(scope.report("full", 0, true, 21_001));
+        assertFalse(scope.hidesRow(21_001));
+        assertTrue(scope.report("window", 1, true, 21_002));
+        assertTrue(scope.endWindow(home));
+        assertFalse(scope.hidesRow(21_003));
+    }
+
+    @Test public void disabledOrDestroyedHomeEndsUnconfirmedLaunch() {
+        scope.home(home, true, 1);
+        scope.begin(home, true, 2);
+        assertFalse(scope.report("map", 1, false, 3));
+        assertFalse(scope.hidesRow(3));
+        scope.begin(home, true, 4);
+        assertTrue(scope.destroy(home));
+        assertFalse(scope.hidesRow(5));
+        assertFalse(scope.report("map", 1, true, 6));
+    }
+
     @Test public void focusNeedsOptInAndDriverHome() {
         assertFalse(scope.report("w", 1, true, 1));
         scope.home(home, true, 10);
