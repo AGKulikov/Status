@@ -3313,6 +3313,20 @@
       "evidence": "docs/diagnostics/FIELD_4_0_1_2026_12_19_RU.md",
       "status": "SOURCE, FIELD failed, acceptance OPEN",
       "finding": "Владелец открыл прежний Helper. После появления обоих сервисов 15 проверок привязки завершились отказом с автоматическим повтором. По журналу магнитолы нельзя определить, что хранилось на iPhone. Проверить остановку повторов, ручную проверку прежней копии и доставку контрольного уведомления."
+    },
+    {
+      "scope": "DIM_WHITE_BAR_RESET",
+      "date": "2026-12-19",
+      "evidence": "docs/diagnostics/FIELD_4_0_1_LAUNCHER_2026_12_19_RU.md",
+      "status": "FIELD failed, acceptance OPEN",
+      "finding": "Повторный ранний 33 до первого окна, затем шесть проверок с withdrawn=true. Отказ начался до редактирования HOME."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-19",
+      "evidence": "docs/diagnostics/FIELD_4_0_1_LAUNCHER_2026_12_19_RU.md",
+      "status": "FIELD failed, acceptance OPEN",
+      "finding": "В следующем холодном запуске 11 попыток завершились отказом проверки Helper. Сбой начался до открытия настроек рабочего стола."
     }
   ]
 }
