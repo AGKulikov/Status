@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "69e1cab80202bd19cdfbb20284aeb32c00b9e3e66d4e5e0621cc3c2443d7a244",
+  "ledger_sha256": "c2f7c2fc19df98e7e5d94779b548c09f927d69fe1d68c7e4f42f10b36f6f2955",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6496,9 +6496,19 @@
     {
       "key": "S459",
       "start": 9489,
-      "end": 9493,
+      "end": 9494,
       "level": 2,
       "title": "18.12.2026 · Публикация готовой пары 4.0.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S460",
+      "start": 9495,
+      "end": 9497,
+      "level": 2,
+      "title": "19.12.2026 · Проверка приборки и ANCS на 4.0.1",
       "parents": [
         "S000"
       ]
