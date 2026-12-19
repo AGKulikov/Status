@@ -1,0 +1,42 @@
+Recorded elapsed ms: 13782 13943 14637 16277 34853 35738 54913 55236 55237 55253 55654 55718 55784 55968
+earlyPause=true releaseOnReturn=true
+HOME hideRow=true
+accepted launch, before map confirmation hideRow=false
+focus returns hideRow=true
+HOME loses focus, no report yet hideRow=false
+early pause, synthetic first report hideRow=false
+synthetic reports before HOME hideRow=false
+explicit HOME returns focus hideRow=true
+second handoff before confirmation hideRow=false
+warm launch, synthetic floating report hideRow=true
+fullscreen control hideRow=false
+other activity control hideRow=false
+earlyPause=false releaseOnReturn=true
+HOME hideRow=true
+accepted launch, before map confirmation hideRow=false
+focus returns hideRow=true
+HOME loses focus, no report yet hideRow=false
+late pause, synthetic first report hideRow=true
+synthetic reports before HOME hideRow=true
+explicit HOME returns focus hideRow=true
+second handoff before confirmation hideRow=false
+warm launch, synthetic floating report hideRow=true
+fullscreen control hideRow=false
+other activity control hideRow=false
+earlyPause=false releaseOnReturn=false
+HOME hideRow=true
+accepted launch, before map confirmation hideRow=false
+focus returns hideRow=true
+HOME loses focus, no report yet hideRow=false
+late pause, synthetic first report hideRow=true
+synthetic reports before HOME hideRow=true
+explicit HOME returns focus hideRow=true
+second handoff before confirmation hideRow=true
+warm launch, synthetic floating report hideRow=true
+fullscreen control hideRow=false
+other activity control hideRow=false
+pause to first report 14999 ms grant=true
+pause to first report 15000 ms grant=false
+pause to first report 15001 ms grant=false
+Overdue ANCS commits, ms at capture: before update 3353 after [3087, 3024, 3245, 3295]
+Editor stack, ANCS readback, music and SprutHub markers verified.

@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "86360d8cda4647ec3048e98f228b200e730bfceb5c60bc459993d14f14c03453",
+  "ledger_sha256": "4e15afebfbabce1d2421ca18d1a37b5aaed7484921493d6ff4a67128b23dd1ce",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6526,9 +6526,19 @@
     {
       "key": "S462",
       "start": 9503,
-      "end": 9505,
+      "end": 9506,
       "level": 2,
       "title": "19.12.2026 · Навигатор и HUD 4.0.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S463",
+      "start": 9507,
+      "end": 9509,
+      "level": 2,
+      "title": "19.12.2026 · Повторный вход на HOME и сопутствующие задержки 4.0.1",
       "parents": [
         "S000"
       ]
