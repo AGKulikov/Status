@@ -3327,6 +3327,13 @@
       "evidence": "docs/diagnostics/FIELD_4_0_1_LAUNCHER_2026_12_19_RU.md",
       "status": "FIELD failed, acceptance OPEN",
       "finding": "В следующем холодном запуске 11 попыток завершились отказом проверки Helper. Сбой начался до открытия настроек рабочего стола."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-19",
+      "evidence": "docs/diagnostics/navigation-401-2026-12-19/README_RU.md",
+      "status": "SOURCE, TEST, FIELD partial, acceptance OPEN",
+      "finding": "Две выгрузки 4.0.1. Проверить экран и команду при смене маршрута, выбор позиции знака полос у круга и подтверждение окна высотой 661 пиксель. Две из пяти пауз данных совпали с onRouteLost. Восемь наблюдений UNKNOWN воспроизводятся при пороге 648."
     }
   ]
 }

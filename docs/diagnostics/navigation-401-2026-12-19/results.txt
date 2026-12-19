@@ -1,0 +1,24 @@
+HUD visibility 19 22 816 ms
+HUD visibility 96 99 1098 ms
+HUD visibility 12 17 1575 ms
+HUD visibility 431 435 1121 ms
+HUD visibility 457 464 1556 ms
+661 UNKNOWN NOT_WINDOWED
+649 UNKNOWN NOT_WINDOWED
+648 WINDOWED WINDOWED
+recorded 133 {'V': 42, 'B': 16, 'S': 2}
+recorded 131 {'V': 24, 'B': 8}
+recorded 82 {'V': 30, 'B': 2}
+recorded 77 {'V': 29, 'B': 3}
+recorded 28 {'V': 14, 'B': 6, 'C': 6}
+133 nearest shown minimal omissions: -
+133 floor shown minimal omissions: -
+131 nearest shown minimal omissions: -
+131 floor shown minimal omissions: -
+82 nearest blocked minimal omissions: ['cursor']
+82 floor blocked minimal omissions: ['cursor']
+77 nearest blocked minimal omissions: ['cursor+speed_bumps', 'route_traffic_lights']
+77 floor blocked minimal omissions: ['cursor+speed_bumps', 'route_traffic_lights']
+28 nearest blocked minimal omissions: ['app', 'cursor', 'route_traffic_lights']
+28 floor blocked minimal omissions: ['app', 'cursor', 'route_traffic_lights']
+896 static trials
