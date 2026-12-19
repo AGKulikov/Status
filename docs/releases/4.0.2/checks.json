@@ -1,0 +1,92 @@
+{
+  "repository": "AGKulikov/Status",
+  "sourceCommit": "a8447e2424bbef11c3071bfe1223941a34bea55f",
+  "sourceTree": "aabba0b907a791d0670b901212eb2d0c7d86ae5c",
+  "orchestratorCommit": "81b591511b2df1b7d15cdc32da39775c30fe1d89",
+  "ciRun": 50498903457,
+  "ciAttempt": 1,
+  "conclusion": "success",
+  "evidence": "Full Android XML independently recounted in two artifact copies. Python test IDs and mandatory regression cases checked. Signed payloads compared with CI.",
+  "android": {
+    "tests": 3364,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "python": {
+    "tests": 767,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "androidXMLCopiesIdentical": true,
+  "signatureHandoffsReconstructed": true,
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "pairVerified": true,
+  "archives": [
+    {
+      "id": 17315205144,
+      "name": "Natro-4.0.2-packaging-reference-1",
+      "digest": "sha256:9b1e93db41059e3de35edf2698c5b47db0d36ad6c0171e1d75b06a5dc612ac38",
+      "sizeBytes": 156509994
+    },
+    {
+      "id": 17315170333,
+      "name": "Natro-4.0.2-offline-signing-1",
+      "digest": "sha256:006540b79cd76e93165b9039931548236b6f946ccf95dd59c65e532551fc7791",
+      "sizeBytes": 348126396
+    },
+    {
+      "id": 17314378626,
+      "name": "Natro-4.0.2-test-reports-1",
+      "digest": "sha256:7f1ce14811407381df7186a0c289f7f9a2bc98c964875718d22bae580d8ec00d",
+      "sizeBytes": 1379639
+    },
+    {
+      "id": 17314179422,
+      "name": "Natro-4.0.2-signing-tools-1",
+      "digest": "sha256:abbf4ce515d8adb187e671a541ea63eef891ca00095e7db709a965945736fbda",
+      "sizeBytes": 27727471
+    }
+  ],
+  "apks": [
+    {
+      "file": "Natro-4.0.2-signed.apk",
+      "size": 37493655,
+      "sha256": "e8b2faad6656f1cbaf8e34709d3620f1be61f7e9aa1564b558ed3e79fd1a0b32",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021435,
+      "versionName": "4.0.2",
+      "signatureV2": true,
+      "signatureV3": true,
+      "zipalign16KiB": true,
+      "permissionsUnchangedFromPrevious": true,
+      "exactApi28SignatureVerified": true,
+      "previousSha256": "ae87d7adab151641a0a7c84dd17948cfbf53780dcf4bf6ce1666335eda12e471"
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-4.0.2-signed.apk",
+      "size": 156530282,
+      "sha256": "49aa73bd95b263b026b44a0adfc02e710781cf5be830fdb7c4976d2b0141d765",
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564679,
+      "versionName": "30.3.0 Natro 4.0.2",
+      "signatureV2": true,
+      "signatureV3": true,
+      "zipalign16KiB": true,
+      "permissionsUnchangedFromPrevious": true,
+      "exactApi28SignatureVerified": true,
+      "previousSha256": "e7b9ff6600192b7fcbc8e1d4f2237de1d8afc59d86adc3e7108013c84bdf2f50"
+    }
+  ],
+  "physicalKx11Verification": "pending",
+  "publish": {
+    "publisherRunId": 50500815216,
+    "publisherCommit": "aa1cc4063b1c6de87936cafb005cb9fee43e0f87",
+    "releaseId": 489170565,
+    "tag": "natro-v4.0.2",
+    "publishedAt": "2026-12-19T14:49:48Z",
+    "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.2",
+    "latest": true
+  }
+}

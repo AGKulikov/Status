@@ -2,7 +2,18 @@
 
 [Изменения и порядок установки](release-notes.md) · [Навигатор](navigator-release-notes.md) · [Условия выпуска](../../tasks/402-fixes.md) · [Проверки сборки](../../../tools/release402/README.md)
 
-Подготовка пары 208021435 и 739564679 для обновления поверх стабильной 4.0.1. Проверены локальные сценарии. Проверка подписанных APK и публикация открыты.
+[Выпуск 4.0.2](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.2) открыт 19.12.2026 в 17:49:48 МСК. [Исходники a8447e2](https://github.com/AGKulikov/Status/commit/a8447e2424bbef11c3071bfe1223941a34bea55f) · [сборка 50498903457](https://github.com/AGKulikov/Status/actions/runs/50498903457) · [публикация 50500815216](https://github.com/AGKulikov/Status/actions/runs/50500815216).
+
+[Проверки](checks.json) подтвердили 3 364 теста Android и 767 тестов Python без ошибок и пропусков. Сверены две копии результатов Android, исходные архивы сборки и контрольные суммы. [Проверка подписанных APK](independent-apk-verification.json) подтвердила одинаковый с 4.0.1 сертификат, подписи v2/v3, один сертификат на Android 9, сохранение разрешений, версий SDK и идентификаторов пакетов. [Обмен данными для размещения знаков](map-protected-pair-verification.json) проверен в обоих установочных файлах. Установка на реальной магнитоле остаётся открытой.
+
+| Приложение | Код | Размер в байтах | SHA-256 |
+|---|---:|---:|---|
+| [Natro-4.0.2-signed.apk](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.2/Natro-4.0.2-signed.apk) | 208021435 | 37493655 | `e8b2faad6656f1cbaf8e34709d3620f1be61f7e9aa1564b558ed3e79fd1a0b32` |
+| [Navigator-30.3.0-Natro-4.0.2-signed.apk](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.2/Navigator-30.3.0-Natro-4.0.2-signed.apk) | 739564679 | 156530282 | `49aa73bd95b263b026b44a0adfc02e710781cf5be830fdb7c4976d2b0141d765` |
+
+## Стабильный канал
+
+[Проверка публикации](publication-verification.json) подтверждает 14 файлов. [Контрольные суммы](SHA256SUMS.txt) охватывают остальные 13 файлов. [Проверка загрузки без авторизации](publisher-anonymous-channel-verification.json) подтверждает выбор версии 4.0.2 для обеих программ, загрузку APK и соответствие их содержимого проверенным файлам. [Архив исходников](source-publication-verification.json) сверен с Git по содержимому и правам на исполнение. [Архивы публикации](publisher-archive-verification.json) проверены отдельно.
 
 ## Что проверить на KX11
 
