@@ -1,0 +1,58 @@
+{
+  "versionName": "4.0.2",
+  "versionCode": 208021435,
+  "package": "ru.natro.statuswidget",
+  "ciRunId": "50498903457",
+  "unitTests": {
+    "tests": 3364,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "unsignedSha256": "b7526808971f86a40a3e726c588607b89049eef697895a3e5da7ecf1cd205b30",
+  "helperChanged": false,
+  "physicalKx11Verification": "pending",
+  "browserVisualVerification": "pending",
+  "sourceCommit": "a8447e2424bbef11c3071bfe1223941a34bea55f",
+  "sourceTree": "aabba0b907a791d0670b901212eb2d0c7d86ae5c",
+  "orchestratorCommit": "81b591511b2df1b7d15cdc32da39775c30fe1d89",
+  "standalone": true,
+  "navigator": {
+    "pairRequired": true,
+    "versionName": "30.3.0 Natro 4.0.2",
+    "versionCode": 739564679
+  },
+  "signedApk": "Natro-4.0.2-signed.apk",
+  "signedSha256": "e8b2faad6656f1cbaf8e34709d3620f1be61f7e9aa1564b558ed3e79fd1a0b32",
+  "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "signatureV2": true,
+  "signatureV3": true,
+  "signerCount": 1,
+  "zipalign16KiB": true,
+  "payloadEntriesUnchanged": 1521,
+  "previous": {
+    "package": "ru.natro.statuswidget",
+    "versionCode": 208021434,
+    "versionName": "4.0.1",
+    "sha256": "ae87d7adab151641a0a7c84dd17948cfbf53780dcf4bf6ce1666335eda12e471"
+  },
+  "installOverMetadataVerified": true,
+  "navigatorPairRequired": true,
+  "signingScriptSha256": "ce97adc72dce791497ba885fe6d12ff751105edf77cb399544666b083a24a9cd",
+  "toolSha256": {
+    "aapt": "c076aeeee8bd3ce58395a093747202265ab80c6c12e59358f598a30a81fde13b",
+    "apksigner": "b47549e373b895ce6ca620d0c7887e674d9615ffa837a86ac601dcfd04adb0f0",
+    "cmdline-tools/verification/guava-32.0.1-jre.jar": "bd7fa227591fb8509677d0d1122cf95158f3b8a9f45653f58281d879f6dc48c5",
+    "cmdline-tools/verification/jsr305-3.0.2.jar": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7",
+    "cmdline-tools/verification/smali-dexlib2-3.0.3.jar": "11cc5e7b75b23feb65e41e28e5c225b4a77dbf7210d6cedd4bdb3f04c1f6ea24",
+    "dexdump": "0944161e1e453ac40a16362ab42f4b1ee5e60eccf503cd87f4a6040c78247d02",
+    "lib/apksigner.jar": "3716d9311e55d2b0918a2fd9d54ba9e406c5f6abeea700b287f11259bc163dec",
+    "lib64/libLLVM_android.so": "f35907663f0069916f86aaafceadc55698f02a8f8cfc21bcd91833f849b2dc09",
+    "lib64/libbcc.so": "f69fd124a305f6d9774e62759e21f6aeea7f12745189d9d4b4ae99977761d83b",
+    "lib64/libbcinfo.so": "ff584620b65dfee59bcb5050c692398cf03fe9326b1e6daf1a92f1f30ac24cc6",
+    "lib64/libc++.so": "96a19cd2154a4423a61f8444e5d3148a608fa3033bc1a22285d19855a950d05a",
+    "lib64/libc++.so.1": "7eb2812ec39ab5c31f2fc9f906f412c713e76e0d07d6a6911108c7f886e24945",
+    "lib64/libclang_android.so": "f18899cc604a3a1a9b836804cdfeb1ff96b25faff2b75f5ff451037a4308660f",
+    "zipalign": "c5f559e946de5a9e7d58792181db20383b228877812136bc469d97ae00a43b0a"
+  }
+}
