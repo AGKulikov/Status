@@ -14,7 +14,8 @@ class LanCoreReplay(unittest.TestCase):
         cls.classes = pathlib.Path(cls.temp.name)
         base = ROOT / "app/src/main/java/dezz/status/widget"
         sources = [base / (path + ".java") for path in (
-            "transfer/LanHttpServer", "transfer/LanFileStore", "transfer/LanPairing",
+            "transfer/LanHttpServer", "transfer/DriveStage", "transfer/DriveTls",
+            "transfer/LanFileStore", "transfer/LanPairing",
             "adb/AdbShellResult", "adb/AdbCommandCatalog")]
         compiler = ["javac"] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
         result = subprocess.run([*compiler, "-encoding", "UTF-8", "-d", str(cls.classes),

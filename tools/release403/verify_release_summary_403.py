@@ -17,6 +17,8 @@ renewal_evidence, verify_summary = prior.renewal_evidence, prior.verify_summary
 RENEWAL_FILES, RENEWAL_CHECKS = prior.RENEWAL_FILES, prior.RENEWAL_CHECKS
 
 REQUIRED_REGRESSION_TESTS = prior.REQUIRED_REGRESSION_TESTS + (
+    "test_lan_core_replay.LanCoreReplay.test_http_origin_boundaries_and_shutdown",
+    "test_lan_core_replay.LanCoreReplay.test_pairing_expiry_limits_and_revoke",
     "test_map_direction_blocks.DirectionBlockTest.test_multi_part_sign_uses_one_surface",
     "test_route_primary_signs.RoutePrimarySignTest.test_direct_labels_and_invalidation",
     "test_ancs_enrollment_load.EnrollmentLoadTest.test_load_retry_terminal_and_redacted_diagnostics",
