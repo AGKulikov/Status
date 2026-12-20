@@ -10,6 +10,8 @@ import android.os.Looper;
 import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextClock;
+import java.util.Locale;
 import dezz.status.widget.LauncherActivity;
 import dezz.status.widget.LauncherHomeSurface;
 import dezz.status.widget.Preferences;
@@ -104,6 +106,34 @@ public class Kx11HomeCaptureTest {
         assertTrue("No HOME panels " + state, workspace.getChildCount()>0);
     }
 
+    // Drive wall time separately from the scheduler. Jumping the uptime clock by minutes
+    // would execute unrelated periodic work on a head unit that has no actual radio or modem.
+    private static int clock(View root, int elapsed) {
+        int count = 0;
+        if (root instanceof TextClock text) {
+            String format = String.valueOf(text.getFormat24Hour());
+            if ("HH:mm".equals(format)) {
+                text.setText(String.format(Locale.ROOT, "12:%02d", elapsed/60));
+                count++;
+            } else if ("EEE, d MMMM".equals(format)) text.setText("Вс, 20 декабря");
+        }
+        if (root instanceof ViewGroup group)
+            for (int i=0; i<group.getChildCount(); i++) count += clock(group.getChildAt(i),elapsed);
+        return count;
+    }
+
+    private static void sample(LauncherHomeSurface surface, View root, int width, int elapsed,
+                               String file) throws Exception {
+        LauncherMediaController.Snapshot synthetic = new LauncherMediaController.Snapshot(
+                "Тестовый трек","Natro","","",null,340000L,elapsed*1000L,
+                elapsed<340,true,false,null,0);
+        ReflectionHelpers.callInstanceMethod(surface,"updateMedia",
+                ReflectionHelpers.ClassParameter.from(LauncherMediaController.Snapshot.class,synthetic));
+        assertTrue("Missing clock in HOME",clock(root,elapsed)>0);
+        layout(root,width);
+        capture(root,width,file);
+    }
+
     @Test public void bothHomeWindowsInOneSession() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         ShadowChoreographer.setPaused(true);
@@ -115,6 +145,8 @@ public class Kx11HomeCaptureTest {
         Display passenger = app.getSystemService(DisplayManager.class).getDisplay(3);
         Preferences prefs = new Preferences(app);
         prefs.launcherHideTopBarsOnHome.set(true);
+        prefs.launcherNavigationVisible.set(false);
+        prefs.launcherFavoriteRoutesVisible.set(false);
         LauncherLayoutStore saved = new LauncherLayoutStore(prefs);
         saved.load(1760, 720);
         saved.put(LauncherLayoutStore.CLOCK, new LauncherLayoutStore.Geometry(1220, 16, 510, 155));
@@ -140,8 +172,12 @@ public class Kx11HomeCaptureTest {
                 assertFalse(driver.isPassengerLauncherProfile());
                 assertTrue(rider.isPassengerLauncherProfile());
                 prepare(rider, 1920);
-                capture(driverRoot, 1760, "main.png");
-                capture(riderRoot, 1920, "passenger.png");
+                int end = System.getenv("KX11_FRAMES")==null ? 0 : 340;
+                for (int elapsed=0; elapsed<=end; elapsed+=10) {
+                    String suffix = elapsed==0 ? ".png" : "-"+elapsed+".png";
+                    sample(driver,driverRoot,1760,elapsed,"main"+suffix);
+                    sample(rider,riderRoot,1920,elapsed,"passenger"+suffix);
+                }
                 assertFalse(main.isFinishing());
                 assertTrue(pass.isShowing());
             } finally {

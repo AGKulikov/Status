@@ -80,12 +80,14 @@ def main():
     results = read_results(ROOT / 'app/build/test-results/testGeelyDebugUnitTest')
     if not frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
         raise ValueError('Missing composite frame')
-    for file in ['main.png','passenger.png']+[f'{layer}/{row[0]}.png' for layer in ('dim','hud') for row in samples]:
+    homes = [f'{name}{suffix}.png' for name in ('main','passenger')
+             for suffix in ['']+['-'+str(t) for t in range(10,341,10)]]
+    for file in ['main-shell.png',*homes]+[f'{layer}/{row[0]}.png' for layer in ('dim','hud') for row in samples]:
         png = target/file
         with png.open('rb') as stream:
             header = stream.read(24)
         size = (int.from_bytes(header[16:20],'big'), int.from_bytes(header[20:24],'big'))
-        expected = (728,190) if file.startswith('hud/') else (1760,720) if file=='main.png' else (1920,720)
+        expected = (728,190) if file.startswith('hud/') else (1760,720) if file.startswith('main') else (1920,720)
         if header[:8]!=b'\x89PNG\r\n\x1a\n' or size!=expected:
             raise ValueError(f'Invalid recording {file} {size}')
     count = sum(map(len,results.values()))
