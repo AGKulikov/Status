@@ -17,6 +17,7 @@ import dezz.status.widget.car.CarIntegrations;
 import dezz.status.widget.car.NoCarIntegration;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
@@ -74,18 +75,33 @@ public class Kx11HomeCaptureTest {
     private static void prepare(LauncherHomeSurface surface, int width) throws Exception {
         View root = ReflectionHelpers.getField(surface, "launcherRoot");
         ExecutorService worker = ReflectionHelpers.getField(surface, "launcherWorker");
-        layout(root, width);
-        // Paused choreographer. Notify the actual first-draw listener and wait for the
-        // preference and geometry workers before capturing either HOME.
-        ReflectionHelpers.callInstanceMethod(root.getViewTreeObserver(), "dispatchOnDraw");
-        for (int i=0; i<5; i++) {
-            worker.submit(() -> {}).get(10, TimeUnit.SECONDS);
-            Shadows.shadowOf(Looper.getMainLooper()).idle();
-            layout(root, width);
-        }
-        assertTrue("HOME did not finish", (boolean) ReflectionHelpers.getField(surface, "panelsInitialized"));
         ViewGroup workspace = ReflectionHelpers.getField(surface, "workspace");
-        assertTrue("No HOME panels", workspace.getChildCount()>0);
+        String label = surface.isPassengerLauncherProfile() ? "passenger" : "driver";
+        layout(root, width);
+        // A synchronous idle() cannot cross ViewRootImpl's traversal barrier without
+        // vsync. Drive actual frame callbacks and drain the single worker in between.
+        // The first draw can precede attach on a manually measured Presentation.
+        ReflectionHelpers.callInstanceMethod(root.getViewTreeObserver(), "dispatchOnDraw");
+        ShadowChoreographer.setPaused(false);
+        for (int i=0; i<24; i++) {
+            worker.submit(() -> {}).get(10, TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32));
+            layout(root, width);
+            ReflectionHelpers.callInstanceMethod(surface, "applyPendingLauncherBootstrapAfterFirstDraw");
+            if ((boolean) ReflectionHelpers.getField(surface, "panelsInitialized")) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(64));
+                layout(root, width);
+                break;
+            }
+        }
+        StringBuilder state = new StringBuilder(label + " HOME " + workspace.getWidth() + "x" + workspace.getHeight());
+        for (String key : new String[]{"activityStarted","launcherFirstDrawCompleted","launcherBootstrapReady",
+                "panelsInitializing","panelGeometryReady","panelInitializationStage","panelsInitialized"}) {
+            Object value = ReflectionHelpers.getField(surface, key);
+            state.append(" ").append(key).append("=").append(value);
+        }
+        assertTrue(state.toString(), (boolean) ReflectionHelpers.getField(surface, "panelsInitialized"));
+        assertTrue("No HOME panels " + state, workspace.getChildCount()>0);
     }
 
     @Test public void bothHomeWindowsInOneSession() throws Exception {
@@ -112,6 +128,7 @@ public class Kx11HomeCaptureTest {
             LauncherHomeSurface driver = ReflectionHelpers.getField(main, "surface");
             View driverRoot = ReflectionHelpers.getField(driver, "launcherRoot");
             capture(driverRoot, 1760, "main-shell.png");
+            prepare(driver, 1760);
             PassengerHomeWindow pass = new PassengerHomeWindow(app, passenger,
                     new Intent(Intent.ACTION_MAIN), null, new Owner());
             try {
@@ -122,7 +139,6 @@ public class Kx11HomeCaptureTest {
                 assertEquals(3, pass.windowManager().getDefaultDisplay().getDisplayId());
                 assertFalse(driver.isPassengerLauncherProfile());
                 assertTrue(rider.isPassengerLauncherProfile());
-                prepare(driver, 1760);
                 prepare(rider, 1920);
                 capture(driverRoot, 1760, "main.png");
                 capture(riderRoot, 1920, "passenger.png");

@@ -94,7 +94,7 @@ public final class Kx11ClusterCaptureTest {
             int ratio = Math.min(8, 1 + speed / 13);
             int gear = speed == 0 && (metres == 0 || metres == 5000) ? 2097712 : 2097664 + ratio;
             float rpm = speed == 0 ? 780 : 970 + speed * 85f / ratio;
-            time += 100_000_000L;
+            time = 100_000_000L + Math.round(id*4_000_000_000.0/3.0);
             listener.onRealtimeTelemetry("ISensor.speed", speed / 3.72f, time);
             listener.onRealtimeTelemetry("ISensor.gear", gear, time);
             listener.onRealtimeTelemetry("ISensor.rpm", rpm, time);

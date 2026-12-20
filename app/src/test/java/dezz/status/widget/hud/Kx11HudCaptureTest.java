@@ -112,7 +112,7 @@ public class Kx11HudCaptureTest {
                 int i=v[0], travelled=v[1], kmh=v[2], turn=v[3], which=v[4]+1;
                 int left = 5000-travelled;
                 NavigationSnapshotV2 snapshot = new NavigationSnapshotV2(
-                        i+1L,1,1000L+i*1000L,true,0,0,0,kmh,
+                        i+1L,1,1000L+Math.round(i*4000.0/3.0),true,0,0,0,kmh,
                         types[which],labels[which],"","","Финиш",turn,
                         5000,left,left/12,-1,-1,-1,-1,-1,"[]","[]",
                         "bench:"+types[which]+":"+(travelled+turn),labels[which],"[]","","","",-1);
