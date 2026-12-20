@@ -19,6 +19,12 @@ final class DriverHomeWindow {
     private long handoffUntil;
     private String owner;
     private long visibleUntil;
+    // Only presentation continuity. Never use this as evidence of actual window focus.
+    // In two KX11 handoffs the next signed report followed expiry by 587 ms or
+    // owner release by 162 ms. Explicit exits terminate both timers immediately.
+    private static final long RENEWAL_GRACE_MS = 850L;
+    private static final long REPLACEMENT_GRACE_MS = 350L;
+    private long rowUntil;
     private long sequence;
     private long opening;
     private long openingUntil;
@@ -76,7 +82,8 @@ final class DriverHomeWindow {
     }
 
     private boolean clear() {
-        boolean changed = cancel(opening);
+        boolean changed = cancel(opening) || rowUntil != 0;
+        rowUntil = 0;
         return clearLease() || changed;
     }
 
@@ -98,7 +105,10 @@ final class DriverHomeWindow {
         if (mode == -1) {
             // The old Activity may release while its successor is still opening.
             reason = id.equals(owner) ? "released" : "stale_release";
-            if (id.equals(owner)) clearLease();
+            if (id.equals(owner)) {
+                rowUntil = Math.min(rowUntil, now + REPLACEMENT_GRACE_MS);
+                clearLease();
+            }
             return false;
         }
         if (home.get() == null || (!resumed && now >= handoffUntil && opening(now) == 0)) {
@@ -113,6 +123,7 @@ final class DriverHomeWindow {
         handoffUntil = now + HANDOFF_MS;
         owner = id;
         visibleUntil = mode == 1 ? now + LEASE_MS : 0;
+        rowUntil = mode == 1 ? visibleUntil + RENEWAL_GRACE_MS : 0;
         return mode == 1;
     }
 
@@ -128,8 +139,21 @@ final class DriverHomeWindow {
         return opening(now) != 0 || visible(now);
     }
 
+    synchronized boolean keepRowHidden(long now) {
+        return hidesRow(now) || (home.get() != null && now < rowUntil);
+    }
+
+    synchronized long nextRowCheck(long now) {
+        long next = Math.max(rowUntil, openingUntil);
+        return next > now ? next - now : 0;
+    }
+
     synchronized boolean expire(long now) {
         boolean changed = now >= openingUntil && cancel(opening);
+        if (rowUntil != 0 && now >= rowUntil) {
+            rowUntil = 0;
+            changed = true;
+        }
         return (visibleUntil != 0 && now >= visibleUntil && clearLease()) || changed;
     }
 }

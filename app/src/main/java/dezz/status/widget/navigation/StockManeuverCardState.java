@@ -60,8 +60,8 @@ public final class StockManeuverCardState {
             kind = value.getString("kind"); text = label(value.optString("text"));
             image = resource(value.optString("image"));
             background = value.getInt("bg"); color = value.getInt("color");
-            if ((!kind.equals("Icon") && !kind.equals("Road") && !kind.equals("Toponym")
-                    && !kind.equals("Exit")) || (text.isEmpty() && image.isEmpty())) throw new IllegalArgumentException();
+            if (!kind.equals("Icon") && !kind.equals("Road") && !kind.equals("Toponym")
+                    && !kind.equals("Exit")) throw new IllegalArgumentException();
         }
     }
     private StockManeuverCardState(boolean enabled) {
@@ -130,7 +130,7 @@ public final class StockManeuverCardState {
     private static String auxiliaryCaption(String kind, String text) {
         if (!"NEXT_UPCOMING_MANEUVER".equals(kind) && !"NEXT_UPCOMING_LANES".equals(kind)
                 && !"NEXT_MANEUVER".equals(kind)) return text;
-        return THEN_PREFIX.matcher(text).replaceFirst("");
+        return label(THEN_PREFIX.matcher(text).replaceFirst(""));
     }
 
     /** Older snapshots send the next maneuver description and distance separately. */
@@ -217,7 +217,11 @@ public final class StockManeuverCardState {
         ArrayList<Sign> result = new ArrayList<>();
         if (source != null) {
             limit(source);
-            for (int i = 0; i < source.length(); i++) result.add(new Sign(source.getJSONObject(i)));
+            for (int i = 0; i < source.length(); i++) {
+                Sign sign = new Sign(source.getJSONObject(i));
+                // Ignore empty labels, preserving every other block in source order.
+                if (!sign.text.isEmpty() || !sign.image.isEmpty()) result.add(sign);
+            }
         }
         return Collections.unmodifiableList(result);
     }
@@ -228,7 +232,15 @@ public final class StockManeuverCardState {
     }
     private static String label(String value) {
         if (value.length() > 4096) throw new IllegalArgumentException();
-        return value.trim();
+        // Match the map's missing-caption rule before sizing, caching and drawing.
+        // Keep formatting and non-breaking spaces within an actual label.
+        for (int i = 0; i < value.length();) {
+            int cp = value.codePointAt(i);
+            if (!Character.isWhitespace(cp) && !Character.isSpaceChar(cp)
+                    && Character.getType(cp) != Character.FORMAT) return value.trim();
+            i += Character.charCount(cp);
+        }
+        return "";
     }
     private static int dimension(int value, boolean negative) {
         if (value < (negative ? -4096 : 1) || value > 4096) throw new IllegalArgumentException();

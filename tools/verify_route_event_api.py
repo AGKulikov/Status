@@ -5,6 +5,8 @@ import zipfile
 from inspect_dex_declarations import inspect
 P = 'Lcom/yandex/mapkit/'
 REQUIRED = {
+    P+'styling/automotivenavigation/balloons/DirectionSignView;': {('getItems','()Ljava/util/List;')},
+    P+'styling/automotivenavigation/DayNightRes;': {('get','(Z)I')},
     P+'road_events_layer/RoadEventStylingProperties;': {
         ('getTags', '()Ljava/util/List;'), ('isOnRoute', '()Z'),
         ('hasSignificanceGreaterOrEqual', '('+P+'road_events_layer/RoadEventSignificance;)Z'),

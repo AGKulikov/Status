@@ -42,6 +42,8 @@ public final class ManeuverCardAutoSizer {
         result = mix(result, options.optBoolean("autoHeight", false) ? 1 : 0);
         result = mix(result, options.optBoolean("showDirection", true) ? 1 : 0);
         result = mix(result, options.optBoolean("showRoadBadge", true) ? 1 : 0);
+        result = mix(result, options.optString("sourceTextColor", "").hashCode());
+        result = mix(result, options.optString("sourceSignColor", "").hashCode());
         result = mix(result, options.optInt("distanceFontSizeSp", fallbackFontSizeSp));
         result = mix(result, options.optInt("directionFontSizeSp",
                 Math.max(8, fallbackFontSizeSp / 2)));
@@ -161,8 +163,10 @@ public final class ManeuverCardAutoSizer {
         } else if (options.optBoolean("showRoadBadge", true)) {
             measure.setTextSize(badgeSize);
             badgeWidth = Math.max(
-                    badgeRowWidth(measure, content.commands.signs, badgeSize, componentGap),
-                    badgeRowWidth(measure, content.commands.followingSigns, badgeSize, componentGap));
+                    badgeRowWidth(measure, StockManeuverCardRenderer.visibleSigns(
+                            content.commands.signs, options), badgeSize, componentGap),
+                    badgeRowWidth(measure, StockManeuverCardRenderer.visibleSigns(
+                            content.commands.followingSigns, options), badgeSize, componentGap));
         } else {
             badgeWidth = 0;
         }
@@ -217,9 +221,11 @@ public final class ManeuverCardAutoSizer {
 
         if (!autoHeight) return;
         float innerWidth = Math.max(1f, resolvedWidth - outerLeft - outerRight);
+        float availableHeight = Math.max(1f, bottomLimit - maximum.top);
         float desiredInnerHeight = content.commands != null
                 ? new StockManeuverCardRenderer.CardPlan(content.commands, options, innerWidth,
-                Float.MAX_VALUE, px, textPx, fallbackFontSizeSp, content.weight, hud).rows.height
+                Math.max(1f, availableHeight - outerTop - outerBottom), px, textPx, fallbackFontSizeSp,
+                content.weight, hud, !hud || !content.direction.isEmpty()).rows.height
                 : content.horizontalPrimary
                 ? horizontalHeight(options, measure, content, distance, innerWidth, px,
                 distanceSize, directionSize, badgeSize, auxiliarySize,
@@ -230,7 +236,6 @@ public final class ManeuverCardAutoSizer {
                 textHorizontal, textVertical, badgePaddingHorizontal,
                 badgePaddingVertical, rowGap);
         float desiredHeight = outerTop + desiredInnerHeight + outerBottom;
-        float availableHeight = Math.max(1f, bottomLimit - maximum.top);
         out.bottom = out.top + Math.min(desiredHeight, availableHeight);
     }
 

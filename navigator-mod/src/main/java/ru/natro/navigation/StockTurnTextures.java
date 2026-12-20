@@ -410,7 +410,9 @@ public final class StockTurnTextures {
         // Identical complete commands can feed one immutable main card. Equal content
         // does not identify a unique source for an additional sign on the map.
         DirectCandidate oldest = matching.get(0);
+        long signsRevision = oldest.signsRevision;
         for (DirectCandidate card : matching) {
+            signsRevision = Math.min(signsRevision, card.signsRevision);
             card.source.assignedIdentity = identity;
             card.source.directDistanceRevision = card.distanceRevision;
             if (card.updated < oldest.updated || card.updated == oldest.updated
@@ -428,19 +430,20 @@ public final class StockTurnTextures {
         diagnosticProofAge = nowMs - oldest.updated;
         selectionReason = directSource == null ? "DIRECT_EQUIVALENT" : "DIRECT_READY";
         return StockManeuverCommands.mapCard(oldest.payload, oldest.revision, epoch, identity,
-                oldest.updated, nowMs, oldest.distanceRevision);
+                oldest.updated, nowMs, oldest.distanceRevision, signsRevision);
     }
 
     private static final class DirectCandidate {
         final Source source;
         final String payload;
-        final long revision, distanceRevision, updated;
+        final long revision, distanceRevision, signsRevision, updated;
 
         DirectCandidate(Source source, String payload) {
             this.source = source;
             this.payload = payload;
             revision = source.commands.revision();
             distanceRevision = source.commands.distanceRevision();
+            signsRevision = source.commands.signsRevision();
             updated = source.commands.distanceUpdatedAtMs();
         }
     }

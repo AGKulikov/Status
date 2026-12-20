@@ -39,7 +39,7 @@ public final class StatusBarSurfaceContext {
     // A pending launch can keep the row hidden without claiming actual window focus.
     // The brief grant to MapActivity itself requires its authenticated report.
     static boolean hideRowForDriverNavigator() {
-        return driverWindow.hidesRow(android.os.SystemClock.elapsedRealtime());
+        return driverWindow.keepRowHidden(android.os.SystemClock.elapsedRealtime());
     }
 
     private static void trace(String event) {
@@ -115,10 +115,10 @@ public final class StatusBarSurfaceContext {
         synchronized (driverWindow) {
             long now = android.os.SystemClock.elapsedRealtime();
             boolean expired = driverWindow.expire(now);
-            boolean before = driverWindow.hidesRow(now);
+            boolean before = driverWindow.keepRowHidden(now);
             long opening = driverWindow.opening(now);
             boolean allowed = driverWindow.report(owner, mode, enabled, now);
-            boolean after = driverWindow.hidesRow(now);
+            boolean after = driverWindow.keepRowHidden(now);
             String result = "mode=" + mode + ", allowed=" + allowed
                     + ", reason=" + driverWindow.reportReason();
             if (opening != 0 || !result.equals(lastFocusResult)) {
@@ -126,10 +126,11 @@ public final class StatusBarSurfaceContext {
                 lastFocusResult = result;
             }
             if (expired || before != after) Main.handler.post(StatusBarSurfaceContext::notifySurfaceChanged);
-            if (allowed) {
-                Main.handler.removeCallbacks(Main.expire);
-                Main.handler.postDelayed(Main.expire, DriverHomeWindow.LEASE_MS);
-            }
+            // A release can shorten the presentation hold. Stale reports must not
+            // restart it. Timers do not grant a new lease to the foreground app.
+            Main.handler.removeCallbacks(Main.expire);
+            long delay = driverWindow.nextRowCheck(now);
+            if (delay > 0) Main.handler.postDelayed(Main.expire, delay);
             return allowed;
         }
     }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_diag_ancs_storage_unavailable">Natro не удалось прочитать сохранённую привязку Helper. Сохраните её и после загрузки магнитолы нажмите «Проверить штатное подключение и ANCS».</string>
+</resources>

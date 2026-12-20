@@ -303,6 +303,65 @@ public final class InstrumentDisplayLauncher {
         });
     }
 
+    private static boolean coldDisplayOn(Context app, int displayId) {
+        DisplayManager manager = app.getSystemService(DisplayManager.class);
+        Display display = manager == null ? null : manager.getDisplay(displayId);
+        return display != null && display.isValid() && display.getState() == Display.STATE_ON;
+    }
+
+    /** One read-only snapshot taken off MAIN after a pre-boot withdrawal.
+     * Only the coordinator may switch mode and launch the actual task. */
+    static void tryFirstWindow(Context app, int display, BooleanSupplier current,
+            Consumer<InstrumentWakeRecovery.FirstWindow> result) {
+        if (display != 2 || coordinator == null || !canRefresh(app, display, true)
+                || InstrumentPanelActivity.windowState().alive || !current.getAsBoolean()) {
+            result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+            return;
+        }
+        long epoch = panelEpoch;
+        long deadline = SystemClock.elapsedRealtime() + 4_000;
+        BooleanSupplier valid = () -> epoch == panelEpoch && current.getAsBoolean()
+                && SystemClock.elapsedRealtime() <= deadline;
+        InstrumentColdWindowQuery query = new InstrumentColdWindowQuery();
+        Runnable unavailable = () -> result.accept(InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
+        // The shell queue may be occupied by unrelated boot work. A delayed response
+        // cannot consume the next sample or leave this controller permanently busy.
+        MAIN.postDelayed(() -> {
+            if (current.getAsBoolean() && !coordinator.firstWindowPending()) unavailable.run();
+        }, 4_100);
+        try {
+            dezz.status.widget.shell.PrivilegedShell.get(app).runCommand(
+                    () -> valid.getAsBoolean() ? query.command(SystemClock.elapsedRealtime()) : null,
+                    (output, error) -> {
+                if (!valid.getAsBoolean()) { unavailable.run(); return; }
+                execute(() -> {
+                    InstrumentColdWindowQuery.Result proof = query.finish(output, error,
+                            SystemClock.elapsedRealtime());
+                    trace("cold_window evidence=" + proof + " display=" + display);
+                    MAIN.post(() -> {
+                        if (!valid.getAsBoolean()) { unavailable.run(); return; }
+                        if (proof != InstrumentColdWindowQuery.Result.VACANT) {
+                            if (proof == InstrumentColdWindowQuery.Result.OCCUPIED)
+                                result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                            else unavailable.run();
+                            return;
+                        }
+                        // Every worker check uses only the two generation fences and clocks.
+                        BooleanSupplier fresh = () -> valid.getAsBoolean()
+                                && query.fresh(SystemClock.elapsedRealtime());
+                        if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)
+                                || !coordinator.requestFirstWindow(display, fresh, ok -> result.accept(ok
+                                        ? InstrumentWakeRecovery.FirstWindow.READY
+                                        : InstrumentWakeRecovery.FirstWindow.FAILED)))
+                            result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                    });
+                }, unavailable);
+            });
+        } catch (RejectedExecutionException busy) {
+            unavailable.run();
+        }
+    }
+
     /** A late ignition may leave the live Android window invisible on the physical panel.
      * Refresh only mode 3. A missing window additionally requires a vacant panel region,
      * confirmed navigation tab and confirmed closed control center. */
@@ -510,10 +569,13 @@ public final class InstrumentDisplayLauncher {
 
         @Override public void prepareDim(BooleanSupplier allowed, Consumer<Boolean> completion) {
             int target = coordinator.automaticPending() ? watchedDisplayId : -1;
+            boolean firstWindow = coordinator.firstWindowPending();
             execute(() -> {
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
                 Integer before = target < 0 ? null : readDimMode(app);
                 if (Integer.valueOf(2).equals(before) || Integer.valueOf(4).equals(before)
+                        || firstWindow && (!Integer.valueOf(DIM_STOCK_MODE).equals(before)
+                                || !autoEnabled(app, target) || !coldDisplayOn(app, target))
                         || foreignDashboard(target) || callActive(app) || !allowed.getAsBoolean()) {
                     trace("dim prepare deferred mode=" + before + " reason=priority_or_stale");
                     MAIN.post(() -> completion.accept(false));
@@ -523,7 +585,13 @@ public final class InstrumentDisplayLauncher {
                 boolean switched = switchDimMode(app, DIM_NAVIGATION_MODE);
                 SystemClock.sleep(DIM_MODE_TO_WAKE_MS);
                 if (!allowed.getAsBoolean()) { MAIN.post(() -> completion.accept(false)); return; }
-                boolean blocked = callActive(app) || foreignDashboard(target);
+                // Layout readback can lag switchNaviMode until the normal presentation
+                // send. During transition accept only the original or requested mode.
+                Integer during = firstWindow ? readDimMode(app) : null;
+                boolean blocked = callActive(app) || foreignDashboard(target)
+                        || firstWindow && (!autoEnabled(app, target) || !coldDisplayOn(app, target)
+                                || !Integer.valueOf(DIM_NAVIGATION_MODE).equals(during)
+                                    && !(switched && Integer.valueOf(DIM_STOCK_MODE).equals(during)));
                 boolean wakeSent = !blocked && allowed.getAsBoolean() && sendDimPresentation(app, true);
                 observation.result(wakeSent);
                 SystemClock.sleep(DIM_WAKE_TO_TASK_RESET_MS);
@@ -533,6 +601,7 @@ public final class InstrumentDisplayLauncher {
                 // Only layout readiness admits the window. A failed optional send remains
                 // unconfirmed and cannot suppress the independent DRIVE recovery.
                 boolean ready = !blocked && !callActive(app) && !foreignDashboard(target)
+                        && (!firstWindow || wakeSent && Integer.valueOf(DIM_NAVIGATION_MODE).equals(actual))
                         && InstrumentPanelLaunchCoordinator.dimPrepared(switched, actual);
                 MAIN.post(() -> completion.accept(ready));
             }, () -> completion.accept(false));
@@ -541,6 +610,7 @@ public final class InstrumentDisplayLauncher {
         @Override public void startPanel(int displayId, BooleanSupplier current, BooleanSupplier allowed,
                                          Consumer<Boolean> completion) {
             int target = coordinator.automaticPending() ? displayId : -1;
+            boolean firstWindow = coordinator.firstWindowPending();
             if (!allowed.getAsBoolean() || !usableDisplay(app, displayId)) {
                 completion.accept(false);
                 return;
@@ -558,10 +628,18 @@ public final class InstrumentDisplayLauncher {
                     MAIN.post(() -> completion.accept(false));
                     return;
                 }
+                // Keep vendor and audio Binder reads off MAIN. A call or mode change
+                // while the token was persisted must prevent a first-window submission.
+                if (firstWindow && (!current.getAsBoolean() || callActive(app)
+                        || !Integer.valueOf(DIM_NAVIGATION_MODE).equals(readDimMode(app)))) {
+                    MAIN.post(() -> completion.accept(false));
+                    return;
+                }
                 MAIN.post(() -> {
                     // Check again after durable I/O: close, a new display or another request may
                     // have superseded this one while the worker was writing the capability.
-                    if (!allowed.getAsBoolean() || !usableDisplay(app, displayId) || foreignDashboard(target)) {
+                    if (!allowed.getAsBoolean() || !usableDisplay(app, displayId) || foreignDashboard(target)
+                            || firstWindow && !coldDisplayOn(app, displayId)) {
                         completion.accept(false);
                         return;
                     }

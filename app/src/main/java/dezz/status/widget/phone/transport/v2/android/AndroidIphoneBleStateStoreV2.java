@@ -65,6 +65,15 @@ public final class AndroidIphoneBleStateStoreV2 implements IphoneDualTransportSt
         return preferences.commitPhoneBleV2HelperInstallationId(canonicalUuid);
     }
 
+    // Preferences returns an empty string during a temporary Keystore failure. Never use
+    // that as evidence for the no-enrollment path. The adapter still checks the selected
+    // phone, local installation, both saved slots and the remote C4/H exchange.
+    @Override public boolean requiresRouteAEnrollmentCheck(String selectedClassicAddress,
+                                                           String androidInstallationId) {
+        return preferences.hasPhoneBleV2PendingEnrollmentRecord()
+                || preferences.hasPhoneBleV2EnrollmentRecord();
+    }
+
     @Override public boolean hasRouteAEnrollment(String selectedClassicAddress,
                                                  String androidInstallationId) {
         IphoneLeEnrollmentRecordV2 pending = IphoneLeEnrollmentRecordV2.validForSelectedClassic(

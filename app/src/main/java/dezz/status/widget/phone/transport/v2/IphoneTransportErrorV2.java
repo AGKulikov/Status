@@ -9,6 +9,8 @@ public final class IphoneTransportErrorV2 {
         RADIO,
         ADVERTISEMENT_MISMATCH,
         PEER_PROOF_REJECTED,
+        /** The encrypted local record could not be read before opening GATT. */
+        ENROLLMENT_UNAVAILABLE,
         /** The selected Classic facade has no usable LE identity/transport on this Android. */
         BOND_TRANSPORT_UNAVAILABLE,
         GATT,

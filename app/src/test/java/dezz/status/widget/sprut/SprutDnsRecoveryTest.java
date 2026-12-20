@@ -16,6 +16,33 @@ public class SprutDnsRecoveryTest {
         return new SprutDnsRecovery.Route(true, network, true);
     }
 
+    @Test public void wifiLossDoesNotRepeatPendingEthernetLookupAndReturnWakesRetry() throws Exception {
+        SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();
+        SprutCloudTransport.Endpoint bound = new SprutCloudTransport.Endpoint() {
+            public List<InetAddress> lookup(String host) { throw new AssertionError("extra lookup"); }
+            public java.net.Socket socket() { throw new AssertionError("extra socket"); }
+            public boolean gone() { return false; }
+            public boolean alternate() { return false; }
+        };
+        SprutDnsRecovery.Route wired = new SprutDnsRecovery.Route(true, "wired", true,
+                true, Collections.emptyList(), bound);
+        try (Blocked lookup = new Blocked(() -> wired, budget, false)) {
+            assertNull(budget.drainingEthernet());
+            assertTrue(lookup.recovery.retireIfNetworkImproved(ready("wifi")));
+            assertSame(wired, budget.drainingEthernet());
+            assertFalse(SprutDnsRecovery.resumeAfterDrop(wired, budget.drainingEthernet(),
+                    ready("wifi"), 200L, 981L));
+            // KX11 20 December. The first lookup was still running 11 s into the outage.
+            assertFalse(SprutDnsRecovery.resumeAfterDrop(wired, budget.drainingEthernet(),
+                    wired, 11_000L, 981L));
+            assertTrue(SprutDnsRecovery.resumeAfterDrop(wired, budget.drainingEthernet(),
+                    ready("wifi-returned"), 11_100L, 981L));
+        }
+        assertNull(budget.drainingEthernet());
+        assertTrue(SprutDnsRecovery.resumeAfterDrop(wired, budget.drainingEthernet(),
+                wired, 1_100L, 981L));
+    }
+
     @Test public void ordinaryResultAndExceptionArePreserved() throws Exception {
         SprutDnsRecovery recovery = new SprutDnsRecovery(() -> ready("A"));
         List<InetAddress> result = Collections.singletonList(InetAddress.getLoopbackAddress());

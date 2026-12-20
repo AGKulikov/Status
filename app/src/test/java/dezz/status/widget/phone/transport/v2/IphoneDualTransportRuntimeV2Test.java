@@ -608,6 +608,18 @@ public final class IphoneDualTransportRuntimeV2Test {
         assertEquals(1, fixture.factory.created.get(1).startCount);
     }
 
+    @Test public void unreadableSavedRecordStillRequiresPinnedRouteAfterReplacement() {
+        Fixture fixture = new Fixture(false, "");
+        fixture.store.requireEnrollmentCheck = true;
+        fixture.startProduction();
+        fixture.scheduler.advanceBy(10L);
+        FakeTransport target = fixture.factory.created.get(1);
+        assertEquals(IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY,
+                target.startRequest.acquisitionMode);
+        assertEquals("", target.startRequest.helperInstallationId);
+        assertEquals(0, fixture.store.helperReads);
+    }
+
     @Test public void productionRejectsRouteBQueuedBeforeStart() {
         Fixture fixture = new Fixture(false, "");
 
@@ -846,6 +858,12 @@ public final class IphoneDualTransportRuntimeV2Test {
         String helperId = "";
         final List<String> writes = new ArrayList<>();
         boolean failSwitchCommit;
+        boolean requireEnrollmentCheck;
+        int helperReads;
+
+        @Override public boolean requiresRouteAEnrollmentCheck(String selected, String localId) {
+            return requireEnrollmentCheck;
+        }
 
         FakeStore(boolean present, String snapshot) {
             this.present = present;
@@ -865,7 +883,7 @@ public final class IphoneDualTransportRuntimeV2Test {
             androidId = value;
             return true;
         }
-        @Override public String helperInstallationId() { return helperId; }
+        @Override public String helperInstallationId() { helperReads++; return helperId; }
         @Override public boolean commitHelperInstallationId(String value) {
             helperId = value;
             return true;

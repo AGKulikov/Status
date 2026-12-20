@@ -90,9 +90,32 @@ final class SprutDnsRecovery {
             return true;
         }
 
+        // Only an actual lookup which still occupies the single retirement slot
+        // qualifies. This reference disappears on return, even on DNS failure.
+        synchronized Route drainingEthernet() {
+            if (!(owner instanceof Lookup)) return null;
+            Route origin = ((Lookup) owner).origin;
+            return origin.known && origin.ethernet && origin.network != null && origin.endpoint != null
+                    ? origin : null;
+        }
+
         synchronized void release(Object candidate) {
             if (owner == candidate) owner = null;
         }
+    }
+
+    static Route drainingEthernet() { return PROCESS_BUDGET.drainingEthernet(); }
+
+    /** An earlier, abandoned Ethernet lookup can still occupy the only slot
+     * when Wi-Fi drops during authentication. Do not immediately enter another
+     * non-retirable lookup on the same Ethernet while Wi-Fi is coming back. */
+    static boolean resumeAfterDrop(Route draining, Route pending, Route latest,
+                                   long elapsed, long normalDelay) {
+        // A still-visible Wi-Fi socket may be the one that just failed.
+        // Never convert that stale reading into an immediate reconnect loop.
+        if (elapsed < normalDelay) return false;
+        return pending != draining || !latest.known || latest.network == null
+                || latest.replaces(draining);
     }
 
     private final Supplier<Route> route;

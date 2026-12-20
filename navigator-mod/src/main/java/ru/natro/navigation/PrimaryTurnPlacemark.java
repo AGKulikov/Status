@@ -275,9 +275,12 @@ final class PrimaryTurnPlacemark {
             outer = alternateLegs(coordinator, 3);
             prior = plan.cursorSides(outer);
         } else if (previous != null && previous.sideRise() != 0) {
-            sides = alternateLegs(coordinator, 2);
+            int sourceVariant = previous.nativeCorner.variant;
+            List<MapOverlayPlacementCoordinator.Footprint> base = alternateLegs(coordinator, sourceVariant);
+            if (sourceVariant == 3) outer = base;
+            else sides = base;
             prior = new ArrayList<>(1);
-            for (MapOverlayPlacementCoordinator.Footprint f : sides) {
+            for (MapOverlayPlacementCoordinator.Footprint f : base) {
                 if (!previous.legName.equals(f.legName)) continue;
                 MapOverlayPlacementCoordinator.Footprint kept = f.tiltSide(previous.sideRise());
                 if (kept != null) prior.add(kept);
@@ -345,6 +348,9 @@ final class PrimaryTurnPlacemark {
                 plan.consider(plan.cursorSides(outer));
             }
         }
+        // Only when every earlier slot failed, reuse the measured fourth side pair.
+        // No extra factory invocation, weaker collision check or change of scale.
+        if (sideStrip && outer != null) plan.considerOuterSideStrip(outer);
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);

@@ -506,7 +506,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         Objects.requireNonNull(epoch, "epoch");
         Objects.requireNonNull(reason, "reason");
         main.post(() -> {
-            enrollmentLoadGeneration++;
+            retirePendingEnrollmentLoad(epoch);
             stopOnMain(epoch, reason);
         });
     }
@@ -555,6 +555,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     @Override public void radioOff(BleRouteEpoch epoch) {
         Objects.requireNonNull(epoch, "epoch");
         main.post(() -> {
+            if (startRequest != null && !epoch.equals(startRequest.epoch)) return;
+            retirePendingEnrollmentLoad(epoch);
             enrolledRecovery.clearFor(epoch);
             radioResetProven = true;
             ingressFrozen = true;
@@ -817,7 +819,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     /**
-     * Reads the encrypted LE enrollment exactly once per route epoch on a private worker.
+     * Loads one validated snapshot on a private worker. Only a temporarily unavailable
+     * encrypted slot is reread, before any GATT or proof has been attempted.
      *
      * <p>The field log captured Android Keystore blocking the main looper for eight seconds from
      * {@code handleScanResult}. Besides freezing the UI, that also delayed GATT deadlines. Route
@@ -834,32 +837,74 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             apply(AndroidCentralRoute.start(request));
             return;
         }
+        enrollmentReadPending = true;
+        loadEnrollmentAttempt(request, exactListener, generation, 0);
+    }
+
+    private void loadEnrollmentAttempt(IphoneTransportStartRequest request,
+                                       IphoneTransportSessionListenerV2 exactListener,
+                                       long generation, int attempt) {
+        if (!currentEnrollmentLoad(request, exactListener, generation)) return;
         try {
-            enrollmentReadPending = true;
             enrollmentIo.execute(() -> {
                 EnrollmentRecords records = readEnrollmentRecords(
                         request.selectedSystemBondAddress, request.helperInstallationId);
                 main.post(() -> {
-                    if (closed || generation != enrollmentLoadGeneration
-                            || startRequest != request || listener != exactListener) return;
+                    if (!currentEnrollmentLoad(request, exactListener, generation)) return;
+                    long delay = EnrolledHelperRecovery.retryDelay(records.failure, attempt);
+                    try {
+                        exactListener.onPlatformDiagnostic(mode(), request.epoch,
+                                "enrollment_load attempt=" + (attempt + 1)
+                                + ", result=" + (records.failure.isEmpty() ? "available" : records.failure)
+                                + ", retry_ms=" + delay);
+                    } catch (RuntimeException ignored) {
+                        diagnosticSinkFailures.incrementAndGet();
+                    }
+                    if (delay > 0L && main.postDelayed(
+                            () -> loadEnrollmentAttempt(request, exactListener, generation, attempt + 1),
+                            delay)) return;
                     enrollmentReadPending = false;
-                    if (!records.failure.isEmpty()) enrollmentPresenceAt = -1L;
+                    if (!records.failure.isEmpty()) {
+                        enrollmentLoadFailed(request, exactListener, records.failure);
+                        return;
+                    }
                     installEnrollmentRecords(records);
                     apply(AndroidCentralRoute.start(request));
-                    if (!records.failure.isEmpty()) {
-                        reportError(IphoneTransportErrorV2.Kind.PROTOCOL,
-                                "encrypted LE enrollment read failed: " + records.failure,
-                                false);
-                    }
                 });
             });
         } catch (RuntimeException unavailable) {
             enrollmentReadPending = false;
-            enrollmentPresenceAt = -1L;
-            installEnrollmentRecords(new EnrollmentRecords(null, null,
-                    unavailable.getClass().getSimpleName()));
-            apply(AndroidCentralRoute.start(request));
+            enrollmentLoadFailed(request, exactListener, EnrolledHelperRecovery.UNAVAILABLE);
         }
+    }
+
+    private boolean currentEnrollmentLoad(IphoneTransportStartRequest request,
+                                          IphoneTransportSessionListenerV2 exactListener,
+                                          long generation) {
+        return !closed && !ingressFrozen && enrollmentReadPending && generation == enrollmentLoadGeneration
+                && startRequest == request && listener == exactListener;
+    }
+
+    private void enrollmentLoadFailed(IphoneTransportStartRequest request,
+                                      IphoneTransportSessionListenerV2 exactListener, String reason) {
+        enrollmentPresenceAt = -1L;
+        // The coordinator treats a terminal error from the current STARTING slot as a
+        // failed target. Never create a GATT, perform a blind scan or replace either slot.
+        exactListener.onError(new IphoneTransportErrorV2(mode(), request.epoch,
+                EnrolledHelperRecovery.UNAVAILABLE.equals(reason)
+                        ? IphoneTransportErrorV2.Kind.ENROLLMENT_UNAVAILABLE
+                        : IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED,
+                "enrollment_load " + reason, false));
+    }
+
+    private void retirePendingEnrollmentLoad(BleRouteEpoch epoch) {
+        if (!enrollmentReadPending || startRequest == null || !epoch.equals(startRequest.epoch)) return;
+        enrollmentLoadGeneration++;
+        enrollmentReadPending = false;
+        enrollmentPresenceAt = -1L;
+        // No route effects have run yet. Supply just the reducer state so the ordinary
+        // stop/radio-off path can still prove zero owners and terminate this exact slot.
+        state = AndroidCentralRoute.start(startRequest).state;
     }
 
     private void apply(BleRouteTransition<AndroidCentralRoute.State> transition) {
@@ -3243,21 +3288,28 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             String selectedClassicAddress, String helperInstallationId) {
         try {
             String androidInstallationId = preferences.phoneBleV2AndroidInstallationId();
-            IphoneLeEnrollmentRecordV2 pending =
-                    IphoneLeEnrollmentRecordV2.validForSelectedClassic(
-                            preferences.phoneBleV2PendingEnrollmentRecord(),
-                            selectedClassicAddress);
-            if (!recordMatchesEnrollmentContext(pending, selectedClassicAddress,
-                    helperInstallationId, androidInstallationId)) pending = null;
-            IphoneLeEnrollmentRecordV2 active =
-                    IphoneLeEnrollmentRecordV2.validForSelectedClassic(
-                            preferences.phoneBleV2EnrollmentRecord(), selectedClassicAddress);
+            boolean hasPending = preferences.hasPhoneBleV2PendingEnrollmentRecord();
+            boolean hasActive = preferences.hasPhoneBleV2EnrollmentRecord();
+            String pendingValue = hasPending ? preferences.phoneBleV2PendingEnrollmentRecord() : "";
+            String activeValue = hasActive ? preferences.phoneBleV2EnrollmentRecord() : "";
+            if (hasPending != preferences.hasPhoneBleV2PendingEnrollmentRecord()
+                    || hasActive != preferences.hasPhoneBleV2EnrollmentRecord()) {
+                return new EnrollmentRecords(null, null, EnrolledHelperRecovery.UNAVAILABLE);
+            }
+            String issue = EnrolledHelperRecovery.readIssue(hasPending, pendingValue, hasActive, activeValue);
+            if (!issue.isEmpty()) return new EnrollmentRecords(null, null, issue);
+            IphoneLeEnrollmentRecordV2 pending = IphoneLeEnrollmentRecordV2.parse(pendingValue);
+            IphoneLeEnrollmentRecordV2 active = IphoneLeEnrollmentRecordV2.parse(activeValue);
+            if (pending != null && !recordMatchesEnrollmentContext(pending, selectedClassicAddress,
+                    helperInstallationId, androidInstallationId)) {
+                return new EnrollmentRecords(null, null, EnrolledHelperRecovery.CONTEXT);
+            }
             if (!recordMatchesEnrollmentContext(active, selectedClassicAddress,
                     helperInstallationId, androidInstallationId)) active = null;
-            return new EnrollmentRecords(pending, active, "");
+            return new EnrollmentRecords(pending, active, pending == null && active == null
+                    ? EnrolledHelperRecovery.CONTEXT : "");
         } catch (RuntimeException failure) {
-            return new EnrollmentRecords(null, null,
-                    failure.getClass().getSimpleName());
+            return new EnrollmentRecords(null, null, EnrolledHelperRecovery.UNAVAILABLE);
         }
     }
 
@@ -4330,7 +4382,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             matching = verified == null ? null : activeEnrollmentRecord;
         }
         if (verified == null || matching == null) {
-            failRoutine("routine C4 Helper key/identity proof rejected");
+            String reason = EnrolledHelperRecovery.rejection(value, owner.device.getAddress(),
+                    pendingEnrollmentRecord, activeEnrollmentRecord);
+            reportPlatformDiagnostic(routineRouteToken, "routine_proof rejected=" + reason
+                    + ", pending=" + (pendingEnrollmentRecord != null)
+                    + ", active=" + (activeEnrollmentRecord != null));
+            failRoutine("routine C4 Helper key/identity proof rejected: " + reason);
             return;
         }
         routineSession = verified;
@@ -4427,7 +4484,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         pendingGatt = null;
         if (token != null) {
             failEnrolledRoute(token, IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED,
-                    detail + "; explicit re-enroll required");
+                    detail + "; manual check required");
         }
     }
 

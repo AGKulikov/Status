@@ -82,18 +82,19 @@ final class MediaAutoResumeWifi {
                 if(manager==null)return;
                 ConnectivityManager.NetworkCallback next=new ConnectivityManager.NetworkCallback() {
                     private boolean pending;
-                    private void changed(){ changed(false); }
-                    private void changed(boolean delayed){
+                    private void changed(){ changed(0); }
+                    private void changed(int sample){
                         Runnable run;
                         synchronized(MediaAutoResumeWifi.class){
-                            if(delayed)pending=false;
+                            if(sample > 0)pending=false;
                             if(callback!=this || ready==null)return;
                             if(!connected(context)){
-                                // On KX11 all three callbacks can precede CONNECTED. Sample
-                                // once more per burst without moving the 5 s fallback alarm.
-                                if(!pending && !delayed) {
+                                // All three callbacks can precede CONNECTED on KX11.
+                                // Bound the burst to 2.1 s, sharing one pending check
+                                // and leaving the existing 5 s fallback alarm in place.
+                                if(!pending && sample < 6) {
                                     pending=true;
-                                    afterHandover.accept(()->changed(true));
+                                    afterHandover.accept(()->changed(sample + 1));
                                 }
                                 return;
                             }

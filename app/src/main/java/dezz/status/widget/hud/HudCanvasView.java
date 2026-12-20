@@ -206,6 +206,12 @@ public final class HudCanvasView extends View {
         return resolved;
     }
 
+    private boolean roadLabelVisible(HudElementConfig item) {
+        int color = parseColor(null, config.syncElementColors ? config.globalUnitColor : item.unitColor,
+                0xCCFFFFFF);
+        return Math.round(Color.alpha(color) * Math.round(255f * item.brightness / 100f) / 255f) > 0;
+    }
+
     /** Hashes only text/graphic inputs which can change measured card size. */
     private long maneuverCardContentFingerprint(@NonNull HudElementConfig item,
                                                 @Nullable HudNavigationState nav) {
@@ -218,7 +224,7 @@ public final class HudCanvasView extends View {
             StockManeuverCardState card = nav.stockCard.forHudCard();
             result = fingerprintMix(result, card.distanceOnly ? 1 : 0);
             result = fingerprintMix(result, card.distance.hashCode());
-            result = fingerprintMix(result, card.nextRoad.hashCode());
+            result = fingerprintMix(result, roadLabelVisible(item) ? card.nextRoad.hashCode() : 0);
             result = fingerprintMix(result, card.hasAuxiliary() ? 1 : 0);
             result = fingerprintMix(result, card.auxiliaryImage.isEmpty() ? 0 : 1);
             result = fingerprintMix(result, card.auxiliaryLanes.isEmpty() ? 0 : 1);
@@ -226,10 +232,14 @@ public final class HudCanvasView extends View {
             result = fingerprintMix(result, card.signs.size());
             for (StockManeuverCardState.Sign sign : card.signs) {
                 result = fingerprintMix(result, sign.text.hashCode());
+                result = fingerprintMix(result, sign.image.isEmpty() ? 0 : 1);
+                result = fingerprintMix(result, sign.color >>> 24 == 0 ? 0 : 1);
             }
             result = fingerprintMix(result, card.followingSigns.size());
             for (StockManeuverCardState.Sign sign : card.followingSigns) {
                 result = fingerprintMix(result, sign.text.hashCode());
+                result = fingerprintMix(result, sign.image.isEmpty() ? 0 : 1);
+                result = fingerprintMix(result, sign.color >>> 24 == 0 ? 0 : 1);
             }
             return result;
         }
@@ -267,7 +277,7 @@ public final class HudCanvasView extends View {
                 addStockBadgeRow(badgeRows, card.signs);
                 addStockBadgeRow(badgeRows, card.followingSigns);
             }
-            String direction = item.options.optBoolean("showDirection", true)
+            String direction = item.options.optBoolean("showDirection", true) && roadLabelVisible(item)
                     ? card.nextRoad : "";
             String auxiliary = card.hasAuxiliary()
                     ? nonEmptyMeasurementText(card.displayAuxiliaryText) : "";

@@ -189,8 +189,9 @@ final class FactoryTurnRenderer {
         if (prepared == null || !footprints.contains(footprint))
             throw new IllegalStateException("Maneuver texture changed before draw");
         Object anchor = anchors.get(footprint.legName);
-        if (style.cornerRadius >= 0 || style.cardColor != null)
-            style.configureView((View) anchored("getView", anchor));
+        View turnView = (View) anchored("getView", anchor);
+        style.configureView(turnView);
+        style.configureDirectionBlocks(turnView, factory, night);
         Object provider = style.createImage(texture, anchor, scale);
         Bitmap bitmap = (Bitmap) get(provider, "getImage");
         if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() != footprint.width

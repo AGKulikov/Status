@@ -128,10 +128,10 @@ final class MapOverlayPlacementCoordinator {
     private Footprint lastVisibleTurn;
     private float lastVisibleX, lastVisibleY;
     // One byte per actual candidate. No strings, route IDs or world points on the draw path.
-    private final byte[] rejectedSlots = new byte[(Footprint.CURSOR_SIDE + 1) * PLACEMENT_LEG_NAMES.length];
+    private final byte[] rejectedSlots = new byte[(Footprint.LAST_SIDE + 1) * PLACEMENT_LEG_NAMES.length];
 
     private void rejectSlot(Footprint f, char code) {
-        if (f.variant < 0 || f.variant > Footprint.CURSOR_SIDE) return;
+        if (f.variant < 0 || f.variant > Footprint.LAST_SIDE) return;
         for (int i = 0; i < PLACEMENT_LEG_NAMES.length; i++) {
             if (PLACEMENT_LEG_NAMES[i].equals(f.legName)) {
                 rejectedSlots[f.variant * PLACEMENT_LEG_NAMES.length + i] = (byte) code;
@@ -732,6 +732,10 @@ final class MapOverlayPlacementCoordinator {
                     break;
                 }
             }
+        }
+
+        void considerOuterSideStrip(List<Footprint> outer) {
+            if (best == null) considerSideStrip(outer);
         }
 
         private void sideStrip(List<Footprint> measured, boolean request) {
@@ -1860,6 +1864,9 @@ final class MapOverlayPlacementCoordinator {
         static final int LAST_TIP_MASK = FIRST_TIP_MASK + 2;
         static final int CURSOR_SIDE = LAST_TIP_MASK + 1;
         private static final int CURSOR_RISE = 12;
+        // A longer measured leg has a different raster even for the same rise.
+        private static final int OUTER_SIDE_ORIGIN = CURSOR_SIDE + 1 + MAX_RISE;
+        static final int LAST_SIDE = OUTER_SIDE_ORIGIN + MAX_RISE;
 
         boolean tipMasked() {
             return variant >= FIRST_TIP_MASK && variant <= LAST_TIP_MASK && nativeCorner != null;
@@ -1867,6 +1874,8 @@ final class MapOverlayPlacementCoordinator {
 
         int sideRise() {
             if (cursorSide()) return CURSOR_RISE;
+            if (variant > CURSOR_SIDE && variant <= LAST_SIDE && nativeCorner != null)
+                return variant - OUTER_SIDE_ORIGIN;
             return variant >= 16 && variant < FIRST_TIP_MASK && nativeCorner != null
                     ? variant - SIDE_ORIGIN : 0;
         }
@@ -1918,7 +1927,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         int maxRise() {
-            return variant == 2 ? sideLimit() : 0;
+            return variant == 2 || variant == 3 ? sideLimit() : 0;
         }
 
         private int sideLimit() {
@@ -1949,7 +1958,8 @@ final class MapOverlayPlacementCoordinator {
             sideEdge = edge;
             nativeCorner = source;
             legName = source.legName;
-            variant = edge > 0 ? CURSOR_SIDE : SIDE_ORIGIN + rise;
+            variant = edge > 0 ? CURSOR_SIDE
+                    : (source.variant == 3 ? OUTER_SIDE_ORIGIN : SIDE_ORIGIN) + rise;
             split = source.sideCut();
             shear = rise / (source.anchorX * source.width - split);
             stretch = 1;

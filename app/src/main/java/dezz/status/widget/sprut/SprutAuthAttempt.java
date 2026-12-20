@@ -116,11 +116,13 @@ final class SprutAuthAttempt {
     void fail(Throwable failure, String category) {
         if (!terminal.compareAndSet(false, true)) return;
         cleanup();
+        if (failure instanceof SprutTransportLoss) category = "network_lost";
         record("complete", "outcome=" + category + ", exception="
                 + failure.getClass().getSimpleName());
         // Preserve the cause for callers without echoing a server message/proof into the UI log.
-        result.completeExceptionally(new IOException("Sprut.hub authentication failed: "
-                + category, failure));
+        result.completeExceptionally(failure instanceof SprutTransportLoss
+                ? new SprutTransportLoss(failure)
+                : new IOException("Sprut.hub authentication failed: " + category, failure));
     }
 
     static final class RetryLimitException extends IOException {

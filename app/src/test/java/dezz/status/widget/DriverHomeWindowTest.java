@@ -161,4 +161,44 @@ public class DriverHomeWindowTest {
         assertFalse(scope.visible(4950));
         assertFalse(scope.report("late", 1, true, 18_000));
     }
+
+    @Test public void kx11RowContinuityIsBoundedAcrossBoth402Gaps() {
+        scope.home(home, true, 480000);
+        scope.home(home, false, 480001);
+        assertTrue(scope.report("map", 1, true, 486640));
+        assertTrue(scope.expire(490640));
+        assertFalse(scope.visible(490640));
+        assertTrue(scope.keepRowHidden(491226));
+        assertTrue(scope.report("map", 1, true, 491227));
+        assertFalse(scope.report("map", -1, true, 492000));
+        assertFalse(scope.visible(492001));
+        assertTrue(scope.keepRowHidden(492161));
+        assertTrue(scope.report("new", 1, true, 492162));
+        assertFalse(scope.report("map", -1, true, 492163));
+        assertTrue(scope.visible(492164));
+        long limit = scope.nextRowCheck(492164) + 492164;
+        assertTrue(limit <= 497162);
+        assertTrue(scope.expire(limit));
+        assertFalse(scope.keepRowHidden(limit));
+        assertEquals(0, scope.nextRowCheck(limit));
+    }
+
+    @Test public void explicitExitAlwaysCancelsRowGrace() {
+        for (int mode = 0; mode < 5; mode++) {
+            scope.home(home, true, 1);
+            scope.report("map", 1, true, 2);
+            scope.report("map", -1, true, 3);
+            assertFalse(scope.report("map", -1, true, 300));
+            assertEquals(53, scope.nextRowCheck(300));
+            assertTrue(scope.keepRowHidden(301));
+            switch (mode) {
+                case 0: scope.report("full", 0, true, 302); break;
+                case 1: scope.report("map", 1, false, 302); break;
+                case 2: scope.leave(); break;
+                case 3: scope.destroy(home); break;
+                default: scope.endWindow(home);
+            }
+            assertFalse(scope.keepRowHidden(303));
+        }
+    }
 }

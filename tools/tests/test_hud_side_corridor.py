@@ -14,9 +14,10 @@ CORRIDOR = """
     // A 125 x 62 px sign between two panels, with three pixels of vertical slack.
     // The usual horizontal arm would put its bottom through the lower panel.
     private boolean lowerBody;
+    private boolean outerOnly;
 
     private void corridorFrame(int now, boolean mirror, String obstacle) throws Exception {
-        window.x=364; window.y=lowerBody ? 90 : 112;
+        window.x=364; window.y=lowerBody ? (outerOnly ? 94 : 90) : 112;
         renderer.width=125; renderer.height=62;
         renderer.allowNewLegs=renderer.allowSideReach=true;
         PrimaryTurnSample prior=sample;
@@ -29,7 +30,10 @@ CORRIDOR = """
                     new Vertex(55,37),new Vertex(55,36.80)))));
         }
         float lower=obstacle.equals("narrow") ? 129 : 133;
-        float[] walls={0,0,326,68, 0,lower,326,190, 386,0,728,190};
+        // A short ledge intercepts the 54 px body but leaves room for the 70 px one.
+        float[] walls=outerOnly
+                ? new float[]{0,0,326,68, 0,lower,326,190, 386,0,728,190, 298,0,320,85}
+                : new float[]{0,0,326,68, 0,lower,326,190, 386,0,728,190};
         if(mirror) for(int i=0; i<walls.length; i+=4) {
             float x=walls[i];
             walls[i]=728-walls[i+2]; walls[i+2]=728-x;
@@ -59,7 +63,7 @@ CORRIDOR = """
         check(body.top+8>=68 && body.bottom-8<=133);
         float join=mirror ? body.left+8 : body.right-8;
         float middle=(body.top+body.bottom)*.5f;
-        check(Math.abs(Math.abs(join-364)-54)<.01f);
+        check(Math.abs(Math.abs(join-364)-(outerOnly ? 70 : 54))<.01f);
         check(mirror ? join>364 : join<364);
         check(arm.left<=Math.min(join,364) && arm.right>=Math.max(join,364));
         check(lowerBody ? middle>window.y : middle<window.y);
@@ -92,7 +96,9 @@ CORRIDOR = """
         String state=p.transitionState(sample);
         check(state.contains("leg="+(mirror ? "LEFT_CENTER" : "RIGHT_CENTER")));
         int variant=Integer.parseInt(state.split("leg_variant=")[1].split(";")[0]);
-        check(variant>=16 && variant<=64);
+        if(outerOnly) check(variant>MapOverlayPlacementCoordinator.Footprint.CURSOR_SIDE
+                && variant<=MapOverlayPlacementCoordinator.Footprint.LAST_SIDE);
+        else check(variant>=16 && variant<=64);
         check(pin.style.anchor.x==(mirror ? 0f : 1f));
         // Two passes with identical samples must not queue a duplicate bitmap.
         corridorFrame(1600,mirror,"");
@@ -137,12 +143,12 @@ CORRIDOR = """
 
     private static void checkRiseLimit() {
         for(String leg:new String[]{"RIGHT_CENTER","LEFT_CENTER"}) {
-            for(int span:new int[]{10,32,54}) {
+            for(int span:new int[]{10,32,54,70}) {
                 boolean right=leg.equals("RIGHT_CENTER");
                 int x=right ? 0 : span;
                 MapOverlayPlacementCoordinator.Footprint source=
                         new MapOverlayPlacementCoordinator.Footprint(leg,125+span,62,right?1:0,.5f,
-                                new RectF(x,0,x+125,62),2);
+                                new RectF(x,0,x+125,62),span==70 ? 3 : 2);
                 int bound=span==10 ? 0 : Math.min(24,span/2);
                 check(source.tiltSide(0)==null);
                 for(int sign:new int[]{-1,1}) {
@@ -151,6 +157,7 @@ CORRIDOR = """
                     int delta=sign*bound;
                     MapOverlayPlacementCoordinator.Footprint f=source.tiltSide(delta);
                     check(f!=null && f.sideRise()==delta && f.nativeCorner==source);
+                    check((f.variant>MapOverlayPlacementCoordinator.Footprint.CURSOR_SIDE)==(span==70));
                     check(f.width==source.width && f.height>=source.height+bound);
                     float centre=(f.collisionBody.top+f.collisionBody.bottom)*.5f;
                     check(Math.abs(f.anchorY*f.height-centre-delta)<.01f);
@@ -171,8 +178,17 @@ CORRIDOR = """
             HudFactoryPlacement other=new HudFactoryPlacement();
             other.lowerBody=true;
             other.corridorPass(side,false);
+            for(boolean lower:new boolean[]{false,true}) {
+                HudFactoryPlacement outer=new HudFactoryPlacement();
+                outer.outerOnly=true;
+                outer.lowerBody=lower;
+                outer.corridorPass(side,false);
+            }
         }
         new HudFactoryPlacement().corridorPass(false,true);
+        HudFactoryPlacement blocked=new HudFactoryPlacement();
+        blocked.outerOnly=true;
+        blocked.corridorPass(false,true);
         for(String reason:new String[]{"tip","arm","narrow","road"})
             new HudFactoryPlacement().corridorBlocked(reason);
         hud=false;

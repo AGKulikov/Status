@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "4.0.2 workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
+  "scope": "4.0.3 workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -277,7 +277,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "9197f51a8be06657d197f0cb45048e02b915f88b9b113ade491426e7bca6a8f0",
+      "sha256": "b1071a3900b163cd9e2c955527036a851236d353ff6b45f58e7b86e518496714",
       "access_kinds": [
         "files"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "9fd364be11b7f0599a342cf3b000a1d5fc91099fe0408cb3635beece71036e1b",
+      "sha256": "bdbbb25e13d022e11d9835a2b55cb19f69699caa8462daf8c98e64554ce9bed2",
       "access_kinds": [
         "files"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "c2c792d3c29bc3a0451a2e990be5b9a09c734506ae54e837ed224e3552cc3e3e",
+      "sha256": "0c037fc83c35f2011ad130d0c6d9d523f80d9ceaea93131667a51daaf2022eca",
       "access_kinds": [
         "external_resource"
       ]
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "8c48393d48b959179d0f70e0664410a61592cd261a12478bb86ee7bba3ede5ba",
+      "sha256": "f3c4332cb9c142808d03cae4fef5aa819c635b4c31c9262d1f18db9c9a4eafd8",
       "access_kinds": [
         "preferences"
       ]
@@ -510,7 +510,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/launcher/MediaAutoResumeController.java": {
-      "sha256": "f7131fe02533bf0129b56047b3c956e258766000b66085927fe2277eac3172f5",
+      "sha256": "97b1e6018cbb1fa0f51612c9c2b3b39affd623d343d9b91c80284d5e396baeb6",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "2b05b5e791ac4590ddc2a81eb07087d69dc790b98ca2b717217fe98d1aca3bcd",
+      "sha256": "10497e87c0deeeed4ae2080eb0589103343ff2f122638a3b07a9eecbfbeca82f",
       "access_kinds": [
         "keystore"
       ]
@@ -863,7 +863,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/transfer/DriveIdentity.java": {
-      "sha256": "a50f473d328afc0906ae2242232573a4198aa4f42946b08ba267a11e03c15935",
+      "sha256": "e42265d5eccb94e4c539d4157c420f45f23977d683c7c8328b16a2554e5db213",
       "access_kinds": [
         "keystore"
       ]
@@ -918,7 +918,7 @@
     "physical_restore": "OPEN"
   },
   "iphone_files": {
-    "identity": "natro.files.local.v1 in AndroidKeyStore, non-exportable TLS private key. iPhone stores the pinned grant in the Keychain of the app and file provider only.",
+    "identity": "natro.files.local.v1 (paired or compatible) or natro.files.local.v2 (new or explicitly repaired unpaired service) in AndroidKeyStore, non-exportable TLS private key. iPhone stores the pinned grant in the Keychain of the app and file provider only.",
     "restore_policy": "Never activate imported LAN trust. PIN and sessions in memory only. Shared and removable files stay outside settings backups. No browser or ADB permissions derived from Files."
   },
   "helper_daily_backup": {

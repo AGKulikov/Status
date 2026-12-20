@@ -101,6 +101,20 @@ final class LaneGuidanceAppearance {
         view.setBackground(background);
     }
 
+    // Only the detached map texture. A factory may expose different views for
+    // left, right and compact anchors. Apply after measurement to the one drawn.
+    void configureDirectionBlocks(View view, Object factory, boolean night) {
+        try {
+            UniformDirectionBlocks.apply(view, () -> {
+                Object palette = field(factory, "textColor").get(factory);
+                return (Integer) call(palette, "get", new Class<?>[]{boolean.class}, night);
+            });
+        } catch (Exception | LinkageError unknownLayout) {
+            // Do not lose the turn if a future version changes its private layout.
+            Log.w(TAG, "Native direction sign layout unavailable", unknownLayout);
+        }
+    }
+
     Object createImage(Object texture, Object anchor, float scale) throws Exception {
         Object provider = call(texture, "create", new Class<?>[]{anchor.getClass()}, anchor);
         if (borderWidth <= 0) return provider;

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_diag_ancs_storage_unavailable">Natro could not read the saved Helper binding. Keep it and tap “Check stock connection and ANCS” after the head unit finishes starting.</string>
+</resources>

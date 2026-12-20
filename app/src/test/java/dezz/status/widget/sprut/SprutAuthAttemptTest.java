@@ -14,6 +14,22 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.Assert.*;
 
 public class SprutAuthAttemptTest {
+    @Test public void droppedSocketRetainsTransportTypeAndDoesNotImplyCredentialFailure() {
+        for (IOException problem : new IOException[] {new SprutTransportLoss(),
+                new IOException("private-server-echo")}) {
+            List<String> lines = new ArrayList<>();
+            SprutAuthAttempt auth = new SprutAuthAttempt(1, 1, () -> 1L, lines::add, () -> {});
+            auth.fail(problem, "auth_failed");
+            Throwable cause = assertThrows(CompletionException.class, auth.result::join).getCause();
+            boolean lost = problem instanceof SprutTransportLoss;
+            assertSame(problem, cause.getCause());
+            assertEquals(lost, cause instanceof SprutTransportLoss);
+            assertEquals(!lost, cause.getMessage().contains("authentication failed"));
+            assertEquals(lost, lines.toString().contains("outcome=network_lost"));
+            assertFalse(lines.toString().contains("private-server-echo"));
+        }
+    }
+
     @Test public void moreThanSixRejectionsRemainOneBoundedDialogue() throws Exception {
         AtomicLong clock = new AtomicLong(100);
         AtomicInteger disposed = new AtomicInteger();

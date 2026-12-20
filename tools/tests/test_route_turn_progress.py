@@ -820,6 +820,33 @@ public final class RouteProgressReplay {
                 "no speculative arrow at a junction");
     }
 
+    void recovery403() {
+        Turn t=new Turn(178,14427,Action.RIGHT);
+        // Repeat the recorded loss at 9 m. Simulated times and the replacement
+        // target prove that even an identical fresh-looking arrow cannot cross epochs.
+        GuidanceTurn prior=nativeChoice(0,14417,t,t);
+        nativeChoice(100,14418,t,t);
+        check(!gap(200,582,9,15.7,"",t) && live.reason().equals("position"),"junction offset");
+        live.routeLost();
+        check(!gap(16100,582,9,3,command(16099,1,9),t),"no replay at a lost junction");
+        check(!gap(16200,582,9,3,"",new Turn(179,14427,Action.RIGHT)),"changed target");
+        check(!live.accept(epoch,100,true,"ON_ROUTE",prior,id(t),583,3,"",""),
+                "old timestamp cannot restore previous target");
+        check(!live.accept(epoch-1,16300,true,"ON_ROUTE",prior,id(t),583,3,"",""),
+                "old epoch cannot restore previous target");
+        check(!gap(16400,582,9,3,"",t),"no target");
+        check(!live.accept(epoch,100,true,"ON_ROUTE",prior,id(t),583,3,"",""),
+                "timestamp fence survives an empty target");
+        nativeChoice(16500,14310,t,t);
+        nativeChoice(16600,14311,t,t);
+        check(gap(16700,689,116,3,"",t) && live.progressAgeMs(16700)==100,"new baseline");
+        check(!gap(16950,689,116,3,"",t) && live.progressAgeMs(16950)==350,"stalled");
+        String wrong=command(16990,2,116).replace("'schema':1","'schema':1,'maneuverIdentity':'maneuver:7:179:500000:RIGHT'");
+        check(!gap(17000,689,116,3,wrong,t),"other turn with identical distance and image");
+        check(gap(17100,689,116,3,command(17090,3,116),t),"fresh command reauthorizes fixed row");
+        check(!gap(17200,689,116,12,"",t) && live.progressAgeMs(17200)==-1,"separation invalidates proof");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -859,6 +886,7 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().freshEvidence();
         new RouteProgressReplay().routeLoss401();
         new RouteProgressReplay().routeLossGuards401();
+        new RouteProgressReplay().recovery403();
         new RouteProgressReplay().drive();
     }
 }

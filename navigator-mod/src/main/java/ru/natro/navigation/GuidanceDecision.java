@@ -44,6 +44,17 @@ final class GuidanceDecision {
         commandOwner = 0;
     }
 
+    // An unavailable target cannot undo the timestamp, route or command
+    // fences: older callbacks can still arrive while a replacement is pending.
+    private void discardTarget() {
+        routeLost();
+        onRouteTarget = "";
+    }
+
+    long progressAgeMs(long now) {
+        return progressAt < 0 || now < progressAt ? -1 : now - progressAt;
+    }
+
     boolean fixedOnly() { return fixedOnly; }
     String reason() { return reason; }
 
@@ -93,12 +104,12 @@ final class GuidanceDecision {
             return selected;
         }
         if ((!lost && !"NOT_ON_ROUTE".equals(status)) || onRouteTarget.isEmpty()) {
-            reset();
+            discardTarget();
             reason = status;
             return false;
         }
         if (selected && !identity.equals(onRouteTarget)) {
-            reset();
+            discardTarget();
             reason = "target_changed";
             return false;
         }
@@ -194,6 +205,7 @@ final class GuidanceDecision {
                 int meters = (int) Math.round(turn.meters);
                 if (owner > 0 && at > gapAt && at <= now && now - at <= SAMPLE_MS
                         && revision == commandFloor && card.optLong("routeEpoch", -1) == epoch
+                        && identity.equals(card.optString("maneuverIdentity", identity))
                         && card.optInt("schema") == 1 && card.optBoolean("visible")
                         && "fixed_command".equals(card.optString("source"))
                         && "ru.yandex.yandexnavi".equals(card.optString("package"))

@@ -18,12 +18,25 @@ public final class ManeuverCardSpacing {
     /** A row can contain adjacent graphics, single-line labels and two-line labels. */
     static final class Block {
         float fixed, wrapped;
+        private final Block[] rows;
 
         Block(float fixed) {
             this.fixed = fixed;
+            this.rows = null;
         }
 
+        Block(Block[] rows) {
+            this.rows = rows;
+        }
+
+        boolean flexible() { return wrapped > 0 || rows != null; }
+
         float height(float gap) {
+            if (rows != null) {
+                float total = (rows.length - 1) * gap;
+                for (Block row : rows) total += row.height(gap);
+                return total;
+            }
             // StaticLayout rounds extra line spacing to physical pixels.
             return wrapped > 0 ? Math.max(fixed, wrapped + Math.round(gap)) : fixed;
         }
@@ -46,8 +59,8 @@ public final class ManeuverCardSpacing {
                     + (badges.height(0) > 0 ? 1 : 0) + (extra.height(0) > 0 ? 1 : 0)
                     + (nextBadges.height(0) > 0 ? 1 : 0);
             float room = Math.max(0f, maxHeight);
-            boolean wrapped = primary.wrapped > 0 || direction.wrapped > 0 || badges.wrapped > 0
-                    || extra.wrapped > 0 || nextBadges.wrapped > 0;
+            boolean wrapped = primary.flexible() || direction.flexible() || badges.flexible()
+                    || extra.flexible() || nextBadges.flexible();
             if (wrapped) {
                 // Test only arithmetic on previously measured lines. Never rebuild Android
                 // layouts while searching for the largest common interval that will fit.
@@ -56,7 +69,9 @@ public final class ManeuverCardSpacing {
                     float needed = icon + primary.height(test) + direction.height(test)
                             + badges.height(test) + extra.height(test) + nextBadges.height(test)
                             + gaps * test;
-                    if (needed <= room) low = test;
+                    // The second pass subtracts fractional frame insets. Ignore a subpixel
+                    // rounding residue rather than dropping one pixel from every row gap.
+                    if (needed <= room + .001f) low = test;
                     else high = (float) Math.ceil(test) - 1;
                     test = (float) Math.ceil((low + high) / 2);
                 }

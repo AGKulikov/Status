@@ -78,6 +78,20 @@ public class ManeuverCardSpacingTest {
         assertEquals(78, rows.height, 0);
     }
 
+    @Test public void secondPassKeepsMeasuredGapAtFractionalInset() {
+        ManeuverCardSpacing.Block empty = new ManeuverCardSpacing.Block(0);
+        ManeuverCardSpacing.Block badges = new ManeuverCardSpacing.Block(
+                new ManeuverCardSpacing.Block[] {
+                        new ManeuverCardSpacing.Block(16), new ManeuverCardSpacing.Block(24)
+                });
+        float room = Math.nextDown(96f);
+        ManeuverCardSpacing.Rows rows = new ManeuverCardSpacing.Rows(room, 8, 0,
+                new ManeuverCardSpacing.Block(40), empty, badges, empty, empty);
+        assertEquals(8, rows.gap, 0f);
+        assertEquals(48, rows.signs, 0f);
+        assertEquals(room, rows.height, 0f);
+    }
+
     @Test public void legacyProfileKeepsUniformInsetsWithoutAddingNestedPadding() {
         assertEquals(0, ManeuverCardSpacing.legacyInset(0, 0, 0, 0));
         assertEquals(13, ManeuverCardSpacing.legacyInset(13, 13, 13, 13));

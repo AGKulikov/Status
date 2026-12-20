@@ -57,13 +57,13 @@ class StockTurnTexturesTest(unittest.TestCase):
             "ru.natro.navigation.StockManeuverCommands": """
                 final class StockManeuverCommands {
                   static final long COMMAND_FRESH_MS=1500;static void changed(){}
-                  static String mapCard(String p,long r,long e,String i,long u,long n,long c){return p;}
+                  static String mapCard(String p,long r,long e,String i,long u,long n,long c,long... signs){return p;}
                   static String freshest(String a,String b){return b;}
                   static boolean sameManeuverImage(String a,String b){return true;}
                   static class MapCard {
                     String text="";boolean observe(String name,Object[] args,Object view){
                       if(name.equals("setDistance"))text=args[0]+" "+args[1];return true;}
-                    long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}
+                    long revision(){return 1;}long distanceUpdatedAtMs(){return 1;}long distanceRevision(){return 1;}long signsRevision(){return 1;}
                     long distanceCallbacks(){return 0;}int requiredFieldMask(boolean combined){return 0;}
                     long associationRevision(boolean combined){return 0;}long nonRoadAssociationRevision(){return 0;}long contentRevision(){return 1;}
                     boolean invalidateNativeCommand(String name){return false;}

@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package dezz.status.widget.instrument;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.Test;
+
+import static dezz.status.widget.instrument.InstrumentColdWindowQuery.Result.*;
+import static org.junit.Assert.*;
+
+public final class InstrumentColdWindowQueryTest {
+    private static String activity(int id, String pkg, String name, String bounds) {
+        return "  Window #" + id + " Window{abc u0 " + pkg + "/" + pkg + name + "}:\n"
+                + "    mDisplayId=2 stackId=" + id + " mSession=Session{abc}\n"
+                + "    mOwnerUid=1000 package=" + pkg + " appop=NONE\n"
+                + "    mAttrs={(0,0) ty=BASE_APPLICATION fmt=TRANSLUCENT}\n"
+                + "    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false\n"
+                + "    mFrame=" + bounds + " last=[0,0][0,0]\n    isOnScreen=true\n";
+    }
+
+    // Reconstructed only from the two lower window frames observed on KX11.
+    private static final String START = "WINDOW MANAGER WINDOWS (dumpsys window windows)\n";
+    private static final String HUD = activity(0, "com.ecarx.hud", ".hud.HomeActivity", "[0,720][728,906]");
+    private static final String MENU = activity(1, "com.ecarx.dimmenu", ".MainActivity", "[728,720][1568,1032]");
+    private static final String END = "  mSystemBooted=true mDisplayEnabled=true\n"
+            + "  mDisplayFrozen=false windows=0 client=false apps=0 waitingForConfig=false\n";
+    private static final String CLEAR = START + HUD + MENU + END;
+
+    @Test public void onlyBothExactLowerActivitiesConfirmVacancy() {
+        assertEquals(VACANT, InstrumentColdWindowQuery.inspect(CLEAR));
+        assertEquals(VACANT, InstrumentColdWindowQuery.inspect(CLEAR.replace("\n", "\r\n")));
+        for (String bad : new String[]{
+                START + HUD + END, START + MENU + END, START + END, "",
+                CLEAR.replace("mDisplayId=2", "mDisplayId=3"),
+                CLEAR.replace("mDisplayFrozen=false", "mDisplayFrozen=true"),
+                CLEAR.replace("mSystemBooted=true", "mSystemBooted=false"),
+                CLEAR.replace("mDisplayEnabled=true", "mDisplayEnabled=false"),
+                CLEAR.replace("isOnScreen=true", "isOnScreen=false"),
+                CLEAR.replace("mHasSurface=true", "mHasSurface=false"),
+                CLEAR.replace("Window #1", "Window #2"),
+                CLEAR.replace("[0,720]", "[0,719]"),
+                CLEAR.replace("[728,720]", "[728,719]"),
+                CLEAR.replace(".MainActivity", ".CallActivity"),
+                CLEAR.replace("package=com.ecarx.hud", "package=other"),
+                CLEAR.replace(END, activity(2, "foreign", ".Camera", "[0,0][1920,720]") + END),
+                CLEAR.replace(END, activity(2, "other", ".Menu", "[0,0][1920,720]")
+                        .replace(" stackId=2", "").replace("BASE_APPLICATION", "APPLICATION_OVERLAY") + END),
+                CLEAR.replace(END, activity(2, "ru.natro.statuswidget", ".Panel", "[0,0][1920,720]") + END)})
+            assertFalse(bad, VACANT == InstrumentColdWindowQuery.inspect(bad));
+    }
+
+    @Test public void fullFreshFramedResultIsRequiredAndCannotBeReusedAfterExpiry() {
+        for (int i = 0; i < 7; i++) {
+            InstrumentColdWindowQuery q = new InstrumentColdWindowQuery();
+            Matcher token = Pattern.compile("NATRO_EXIT_[a-f0-9]{32}").matcher(q.command(1_000));
+            assertTrue(token.find());
+            String raw = (i == 1 ? "" : token.group() + "_BEGIN\n") + CLEAR
+                    + (i == 2 ? "" : token.group() + (i == 3 ? ":1" : ":0"));
+            long now = i == 4 ? 999 : i == 5 ? 2_501 : 2_500;
+            assertEquals(i == 0, q.finish(raw, i == 6 ? "failed" : null, now) == VACANT);
+            assertFalse(q.fresh(2_501));
+        }
+    }
+}

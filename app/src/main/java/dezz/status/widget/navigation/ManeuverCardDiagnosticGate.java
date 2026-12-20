@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package dezz.status.widget.navigation;
 
-/** Fixed-size gate: eight consumer slots plus separate cluster layout slots; no route/text keys. */
+/** Fixed-size gate: eight consumer slots plus separate layout slots; no route/text keys. */
 final class ManeuverCardDiagnosticGate {
     static final int CLUSTER_LAYOUT_SLOT = 8;
     static final int CLUSTER_COMPOSITE_LAYOUT_SLOT = 9;
-    static final int SLOT_COUNT = 10;
+    static final int CARD_LAYOUT_SLOT = 10;
+    static final int SLOT_COUNT = CARD_LAYOUT_SLOT + 2;
     static final long MIN_INTERVAL_MS = 2_000L;
     static final long HEARTBEAT_MS = 30_000L;
     static final int CONSUMER_SLOT_COUNT = 8;

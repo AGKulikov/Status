@@ -86,7 +86,10 @@ class MusicBootstrapReplayTest(unittest.TestCase):
      playThread=Thread.currentThread().getName();plays++;return result;}}''',
    'dezz/status/widget/launcher/MediaAutoResumeController.java':'''package dezz.status.widget.launcher;public class MediaAutoResumeController {
     static volatile int waits;
-    static void waitForBrowserWifi(android.content.Context c,java.util.function.BooleanSupplier p){if(p.getAsBoolean())waits++;}
+    static Runnable onWait=()->{};
+    static void waitForBrowserWifi(android.content.Context c,java.util.function.BooleanSupplier p){
+      if(p.getAsBoolean()) { waits++; onWait.run(); }
+    }
     static MediaResumeCommand.DispatchTrace guardedBrowserDispatch(android.content.Context c,java.util.function.BooleanSupplier p,java.util.function.Supplier<MediaResumeCommand.DispatchTrace>d){return p.getAsBoolean()?d.get():null;}}''',
    'dezz/status/widget/launcher/Replay.java':r'''package dezz.status.widget.launcher;
 import android.content.*;import android.os.*;import java.lang.reflect.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
@@ -130,6 +133,39 @@ public class Replay {
      String log=dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString();
      check(log.contains("request_no=1") && log.contains("request_no=2")
             && !log.contains(first) && !log.contains(context.resolver.client.id),"no wire IDs in retained logs");
+     break;
+    case "wave_handover":
+     SystemClock.now=18774;req=request(1);context.resolver.acquire=()->SystemClock.now=21429;
+     invoke(req,"prepare");
+     check(context.resolver.client.args.getBoolean("cold_boot_wave_v1"),"cold window must be armed");
+     check(context.resolver.client.args.getLong("deadline")==41429,"20 s Music 8 provider budget");
+     check(context.resolver.client.args.getLong("deadline")-36054>=5000,"room at Wi-Fi return");
+     check(MediaResumeCommand.plays==0,"window cannot issue PLAY");break;
+    case "reconnect_during_wait":
+    case "manual_during_wait":
+     boolean pause=a[0].equals("manual_during_wait");
+     AtomicInteger acquisitionsAfterDrop=new AtomicInteger();
+     context.resolver.acquire=()->{
+       if(acquisitionsAfterDrop.incrementAndGet()==1)MediaAutoResumeWifi.online=false;
+     };
+     AtomicReference<String> rearmed=new AtomicReference<>();
+     MediaAutoResumeController.onWait=()->{
+       MediaAutoResumeWifi.online=true;
+       rearmed.set(NatroMusicBootstrap.request(context,permit::get));
+       if(pause)permit.set(false);
+     };
+     check(NatroMusicBootstrap.request(context,permit::get).equals("bootstrap_scheduled"),"first prepare");
+     await(()->rearmed.get()!=null && context.resolver.client.closed);
+     check("bootstrap_scheduled".equals(rearmed.get()),"worker lost Wi-Fi wake");
+     if(pause){
+       await(()->dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("cancelled_before_prepare"));
+       check(context.resolver.client.calls==0 && MediaResumeCommand.plays==0,"pause must revoke queued work");
+     } else {
+       await(()->context.resolver.client.calls==1);
+       check(acquisitionsAfterDrop.get()==2 && MediaAutoResumeController.waits==1,"one fresh prepare");
+       callback(context.resolver.client);await(()->MediaResumeCommand.plays==1);
+       check(MediaResumeCommand.plays==1,"one PLAY after prompt handover");
+     }
      break;
     case "cold":
      req=request(1);context.resolver.acquire=()->SystemClock.now=30000;invoke(req,"prepare");
@@ -259,7 +295,7 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['local','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
+  for case in ['local','wave_handover','reconnect_during_wait','manual_during_wait','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)
  def test_reply_lifecycle(self):

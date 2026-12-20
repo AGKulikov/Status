@@ -101,14 +101,32 @@ public class MediaAutoResumeWifiTest {
         MediaAutoResumeWifi.await(context,()->starts++,probes::add);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
-        probes.get(0).run();
-        assertEquals(1,probes.size());
+        for (int i=0; i<6; i++) {
+            assertEquals(i+1,probes.size());
+            probes.get(i).run();
+        }
+        assertEquals(6,probes.size());
         cb.onAvailable(wifi);
+        assertEquals(7,probes.size());
         MediaAutoResumeWifi.stop();
         MediaAutoResumeWifi.await(context,()->starts+=10,probes::add);
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
-        probes.get(1).run();
+        probes.get(6).run();
         assertEquals(0,starts);
+    }
+    @Test public void kx11LateConnectedAfterOneSecondDoesNotWaitForFiveSecondAlarm(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        probes.get(0).run();
+        cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+        probes.get(1).run();
+        assertEquals(3,probes.size());
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(2).run();
+        cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
+        assertEquals(1,starts);
+        assertEquals(3,probes.size());
     }
     @Test public void callbackBurstIsOneShotAndTransientLossCanRearm(){
         MediaAutoResumeWifi.await(context,()->starts++,probes::add);

@@ -18,6 +18,8 @@ final class InstrumentWakeRecovery {
     private static final long EARLY_HOST_MS = 30_000;
     private static final long MISSING_BOOT_HOST_MS = 45_000;
 
+    enum FirstWindow { UNAVAILABLE, BLOCKED, FAILED, READY }
+
     interface Host {
         boolean mayProbe(int display);
         void present(int display, BooleanSupplier current, Consumer<Boolean> complete);
@@ -29,6 +31,10 @@ final class InstrumentWakeRecovery {
         default void checkNavigationReturn() {}
         /** Ask the existing menu binding to announce readiness. Never implies a grant. */
         default boolean requestNavigationEvidence(int display, BooleanSupplier current) { return false; }
+        /** A fresh, independently vacant driver region is required before any command. */
+        default void tryFirstWindow(int display, BooleanSupplier current, Consumer<FirstWindow> result) {
+            result.accept(FirstWindow.BLOCKED);
+        }
     }
 
     private final InstrumentPanelLaunchCoordinator.Scheduler scheduler;
@@ -49,6 +55,8 @@ final class InstrumentWakeRecovery {
     private boolean driverChoice, awaitingInitialIgnition;
     private boolean bootExit, bootAnnounced, restartAnnounced, evidencePending;
     private long lastAnnouncement = -1, processAt = -1;
+    private boolean beforeBootExit, firstWindowPending;
+    private int firstWindowChecks;
     private Boolean dimEngine;
     private long ignition = -1;
     private boolean startupClassified, coldPending, bootComplete, vehiclePriority;
@@ -143,7 +151,7 @@ final class InstrumentWakeRecovery {
         if (action == 35) {
             if (receivedAt < cycleAt) host.trace("sdk_action=35 unmatched=true reason=prior_cycle uptime="
                     + receivedAt + " cycle_at=" + cycleAt);
-            else if (!blocked()) presentation.permission(receivedAt);
+            else if (!blocked() || firstWindowPending) presentation.permission(receivedAt);
         } else if ((action == 33 || action == 36) && currentWithdrawal(receivedAt)) {
             yieldDisplay("sdk_action_" + action, receivedAt);
         }
@@ -171,12 +179,20 @@ final class InstrumentWakeRecovery {
         // Remember the withdrawal, but never ask for new evidence before DRIVE and boot.
         if (!"navigation_mode_1".equals(reason) || !withdrawn)
             bootExit = "sdk_action_33".equals(reason) && (driving ? !expired() : coldPending);
+        // A single exit before BOOT_COMPLETED cannot have withdrawn our full-screen
+        // task if no request was ever admitted. Never generalize to a second exit,
+        // an active presentation, an explicit choice or a mode change.
+        boolean firstExit = "sdk_action_33".equals(reason) && coldPending && !bootComplete
+                && !withdrawn && !driverChoice && !vehiclePriority && !conflict && !powerOff
+                && attempts == 0 && !host.launchBusy() && !presentation.observing()
+                && !presentation.matched() && display == 2;
         driverChoice |= "driver_choice".equals(reason);
         withdrawn = true;
         deferred = false;
         withdrawalReason = reason;
         boolean confirmed = presentation.matched(), inProbe = probing;
         invalidate(reason);
+        beforeBootExit = firstExit;
         // Keep cycleAt at processing time for command/permission and draw fences.
         // Menu callbacks use the same Binder uptime as the exit callback. A fresh
         // idle pair queued behind it may already have arrived before MAIN ran.
@@ -198,8 +214,8 @@ final class InstrumentWakeRecovery {
                 && !conflict && !powerOff && !Boolean.FALSE.equals(dimEngine);
     }
 
-    /** MAIN. Only a pending cold start can ask without a window. Launch stays
-     * blocked until navigationReturned sees both post-withdrawal menu callbacks. */
+    /** MAIN. Only a pending cold start can ask without a window. Readiness
+     * alone cannot clear a withdrawal or submit a panel request. */
     boolean evidenceTargetAllowed(int target, boolean readyWindow) {
         return target >= 0 && target == display && (readyWindow || coldPending) && mayRequestEvidence();
     }
@@ -221,6 +237,10 @@ final class InstrumentWakeRecovery {
      * request callbacks, but cannot reopen that budget or lift a withdrawal. */
     void dimMenuRestarted() {
         if (!bootExit || !withdrawn) return;
+        if (firstWindowPending) {
+            invalidate("dim_process_restart");
+            host.interruptLaunch("dim_process_restart");
+        }
         // A pre-restart tab cannot form a pair with the new process's center, or vice versa.
         processAt = scheduler.now();
         returnMask = -1;
@@ -262,7 +282,14 @@ final class InstrumentWakeRecovery {
             }
             return;
         }
+        // A fresh pair arriving during an authorized launch can only strengthen
+        // its evidence. Do not interrupt a launch and submit a competing task.
+        if (firstWindowPending && host.launchBusy()) {
+            host.trace("priority_return confirmed_during_first_window=true");
+            return;
+        }
         generation++; // Also retire a pending menu request when the wake budget has expired.
+        beforeBootExit = firstWindowPending = false;
         withdrawn = bootExit = false;
         host.trace("priority_return confirmed_navigation=true after=" + withdrawalReason
                 + " tab_after_ms=" + (tabAt - after) + " center_after_ms=" + (centerAt - after)
@@ -292,6 +319,8 @@ final class InstrumentWakeRecovery {
     /** Use the existing successful SDK health observation when a boot broadcast was lost.
      * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
     void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
+        if (beforeBootExit && !firstWindowPending && mode != 1 && checkedAt <= elapsedSinceBoot
+                && elapsedSinceBoot - checkedAt <= 1_500) beforeBootExit = false;
         if (!coldPending || display < 0 || !driving || !permitted
                 || (mode != 1 && mode != 3) || checkedAt < EARLY_HOST_MS
                 || checkedAt > elapsedSinceBoot || elapsedSinceBoot - checkedAt > 1_500) return;
@@ -303,12 +332,42 @@ final class InstrumentWakeRecovery {
                 host.trace("cold_start fallback=dim_health mode=1 withdrawn=true grant=false");
             }
             scheduleEvidence();
+            // checkedAt is elapsedRealtime, lastAnnouncement is uptime. Compare ages.
+            if (bootAnnounced && scheduler.now() - lastAnnouncement > elapsedSinceBoot - checkedAt)
+                tryFirstWindow();
             return;
         }
         if (bootComplete || !deferred || blocked()) return;
         bootComplete = true;
         host.trace("cold_start fallback=dim_health mode=" + mode);
         resume();
+    }
+
+    /** A stock-mode sample can ask WindowManager for independent evidence, never
+     * release the latch. Only unavailable snapshots may retry on later real samples.
+     * Once a command is attempted it cannot spend this exemption again. */
+    private void tryFirstWindow() {
+        if (!beforeBootExit || firstWindowPending || !feedback || !mayRequestEvidence()
+                || host.launchBusy() || firstWindowChecks >= MAX_ATTEMPTS) return;
+        firstWindowPending = true;
+        long ticket = ++generation;
+        host.trace("cold_window check=" + ++firstWindowChecks + " withdrawn=true");
+        host.tryFirstWindow(display, () -> generation == ticket, outcome -> {
+            if (generation != ticket || !firstWindowPending) return;
+            firstWindowPending = false;
+            generation++;
+            host.trace("cold_window result=" + outcome + " physical_effect=unobserved");
+            if (outcome != FirstWindow.UNAVAILABLE) beforeBootExit = false;
+            if (outcome != FirstWindow.READY) {
+                // A genuine tab/center pair may have arrived while the task was preparing.
+                if (outcome == FirstWindow.FAILED) host.checkNavigationReturn();
+                return;
+            }
+            coldPending = bootExit = withdrawn = deferred = false;
+            // The coordinator already submitted the sole task and observed the
+            // window. Do not schedule another launch or claim a physical frame.
+            sent = true;
+        });
     }
 
     private boolean blocked() {
@@ -419,6 +478,7 @@ final class InstrumentWakeRecovery {
 
     private void invalidate(String reason) {
         generation++;
+        beforeBootExit = firstWindowPending = false;
         pending = probing = sent = sentBeforeFeedback = waitingForPanel = false;
         cycleAt = scheduler.now();
         returnAfter = -1;
@@ -431,7 +491,7 @@ final class InstrumentWakeRecovery {
         driving = feedback = false;
         bootExit = bootAnnounced = restartAnnounced = evidencePending = false;
         lastAnnouncement = processAt = -1;
-        attempts = 0;
+        attempts = firstWindowChecks = 0;
     }
 
     private boolean expired() {

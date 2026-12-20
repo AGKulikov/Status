@@ -42,7 +42,7 @@ final class RouteFactoryCard {
                 == Math.round(turn.routeSegmentPosition * 1_000_000d);
     }
 
-    /** Only the presentation mode is borrowed from a tablet command. No unbound second row. */
+    /** The auxiliary row always comes from the current route series. */
     private static boolean screenSaver(String command, String identity, long epoch) {
         if (command == null || command.isEmpty()) return false;
         try {
@@ -54,6 +54,107 @@ final class RouteFactoryCard {
                     && value.optBoolean("screenSaver");
         } catch (Exception unavailable) {
             return false;
+        }
+    }
+
+    private String labelEvidence = "";
+
+    private static String label(String text) {
+        if (text == null || text.length() > 4096) return "";
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            if (!Character.isWhitespace(cp) && !Character.isSpaceChar(cp)
+                    && Character.getType(cp) != Character.FORMAT) return text.trim();
+            i += Character.charCount(cp);
+        }
+        return "";
+    }
+
+    private static boolean includes(JSONArray signs, String road) {
+        if (road.isEmpty()) return false;
+        for (int i = 0; i < signs.length(); i++) {
+            JSONObject item = signs.optJSONObject(i);
+            if (item != null && road.equalsIgnoreCase(label(item.optString("text")))) return true;
+        }
+        return false;
+    }
+
+    /** Compare the ordered current sign block. No text or icons from a following
+     * maneuver, and no concatenation of parts from distinct sources. */
+    private static boolean extendsSign(JSONArray route, JSONArray fixed) throws Exception {
+        if (fixed == null || fixed.length() < route.length()
+                || fixed.length() > 16) return false;
+        int matched = 0;
+        for (int i = 0; i < fixed.length(); i++) {
+            JSONObject item = fixed.getJSONObject(i);
+            String type = item.getString("kind");
+            boolean icon = "Icon".equals(type);
+            if (!icon && !"Road".equals(type) && !"Toponym".equals(type) && !"Exit".equals(type))
+                return false;
+            String key = icon ? "image" : "text";
+            String value = label(item.getString(key));
+            if (value.isEmpty() || (icon && !value.matches("[a-z0-9_]{1,160}"))) return false;
+            item.getInt("bg");
+            item.getInt("color");
+            if (matched < route.length()) {
+                JSONObject part = route.getJSONObject(matched);
+                if (type.equals(part.getString("kind"))
+                        && value.equalsIgnoreCase(label(part.optString(key)))) matched++;
+            }
+        }
+        return matched == route.length();
+    }
+
+    /** Only an independently matched presenter command may extend a partial
+     * route block. Keep graphics, progress, lane projection and map input intact. */
+    private void selectLabels(JSONObject card, JSONObject main, JSONArray route, String street,
+                              JSONObject[] candidates, long epoch, String identity, long now) {
+        String road = label(street);
+        int size = route.length();
+        int best = size + (road.isEmpty() || includes(route, road) ? 0 : 1);
+        labelEvidence = ", primary_signs=" + size + ", road=" + !road.isEmpty()
+                + ", labels=route";
+        if (best == 0) return;
+        long bestAt = -1, bestRevision = 0;
+        for (JSONObject candidate : candidates) {
+            if (candidate == null || !candidate.optBoolean("visible")
+                    || candidate.optLong("routeEpoch", -1) != epoch
+                    || !identity.equals(candidate.optString("maneuverIdentity"))) continue;
+            String source = candidate.optString("source");
+            boolean fixed = "fixed_command".equals(source);
+            if (!fixed && !"route_balloon".equals(source)) continue;
+            long at = candidate.optLong("sourceUpdatedAtElapsedMs", -1);
+            if (at < 0 || at > now || now - at > 1500L
+                    || candidate.optLong("sourceAgeMs", -1) != now - at) continue;
+            try {
+                JSONObject primary = candidate.getJSONObject("main");
+                String caption = label(primary.optString("nextRoad"));
+                JSONArray signs = candidate.optJSONArray("signs");
+                if (signs == null) continue;
+                int count = signs.length() + (caption.isEmpty() || includes(signs, caption) ? 0 : 1);
+                // Some versions expose the badge as nextRoad, or repeat it both
+                // there and in signs. The native group still has to contain it.
+                long revision = candidate.optLong("sourceCommandRevision", 0);
+                boolean newer = at > bestAt || at == bestAt && revision > bestRevision;
+                if (count < best || count == best && (bestAt < 0 || !newer)
+                        || (!road.isEmpty() && !road.equalsIgnoreCase(caption) && !includes(signs, road))
+                        || !extendsSign(route, signs)) continue;
+                String image = primary.optString("image");
+                // Combined balloons can have only lanes and no maneuver image.
+                // A supplied arrow must agree with the route's own resource.
+                if (image.isEmpty() ? fixed || primary.optJSONArray("lanes") == null
+                        || primary.optJSONArray("lanes").length() == 0
+                        : !image.equals(main.optString("image"))) continue;
+                card.put("signs", signs);
+                main.put("nextRoad", caption);
+                best = count;
+                bestAt = at;
+                bestRevision = revision;
+                labelEvidence = ", primary_signs=" + signs.length() + ", road=" + !caption.isEmpty()
+                        + ", labels=" + source + ", route_signs=" + size;
+            } catch (Exception invalid) {
+                // Malformed optional components must never invalidate the route card.
+            }
         }
     }
 
@@ -123,7 +224,8 @@ final class RouteFactoryCard {
                 + ", kind=" + row.auxiliary.optString("kind", "none")
                 + ", following=" + row.following.length()
                 + ", current=" + Integer.toHexString(identity.hashCode())
-                + ", next=" + (row.next < 0 ? "-" : Integer.toHexString((identity + "/" + row.next).hashCode()));
+                + ", next=" + (row.next < 0 ? "-" : Integer.toHexString((identity + "/" + row.next).hashCode()))
+                + ("factory".equals(source) ? labelEvidence : "");
     }
 
     /** Count short-lived transitions even when the row returns before the next log window.
@@ -177,7 +279,7 @@ final class RouteFactoryCard {
     String update(Context context, long epoch, String identity, String action, int meters,
                   String formatted, String street, RouteCardDetails details, Object direction, JSONArray signs,
                   NavigatorStatePublisher.LaneGuidanceFrame lane, NavigatorStatePublisher.RouteTurnFrame turn,
-                  String command, long now) {
+                  String command, long now, JSONObject... matchedLabels) {
         sample = null;
         if (meters < 0 || !identity.startsWith("maneuver:" + epoch + ":")
                 || !identity.matches("maneuver:[0-9]+:[0-9]+:[0-9]+:[A-Z0-9_]+")
@@ -229,6 +331,7 @@ final class RouteFactoryCard {
                     .put("sourceUpdatedAtElapsedMs", now).put("progressAtElapsedMs", now)
                     .put("primaryVisible", true).put("screenSaver", screenSaver)
                     .put("main", main).put("signs", signs);
+            selectLabels(card, main, signs, road, matchedLabels, epoch, identity, now);
             status = laneMissing ? "route_no_lane" : "route";
             if (turn != null && meters <= 800 && action.equals(turn.action) &&
                     identity.equals("maneuver:" + epoch + ":" + turn.routeSegmentIndex + ":"

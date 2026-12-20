@@ -10,14 +10,30 @@ import java.util.regex.Pattern;
 final class DirectManeuverCard {
     private static final Pattern POSITION = Pattern.compile("maneuver:[0-9]+:[0-9]+:[0-9]+:[A-Z0-9_]+");
     private long epoch = -1, fixedFloor, mapFloor, fixedConsumed, mapConsumed, revision;
+    private long signsFloor, signsConsumed;
+    // A current presenter match is useful even when the map command won on time.
+    // Bound/replayed commands cannot populate this slot.
+    private JSONObject currentFixed, currentBalloon;
+
+    JSONObject currentFixed() { return currentFixed; }
+    JSONObject currentBalloon() { return currentBalloon; }
+
     private String identity = "", bound = "";
     private String reason = "INACTIVE", lastDiagnostic = "";
     private long diagnosticAt = -1;
 
+    /** A loss callback can be followed immediately by the same on-route wrapper,
+     * without an intermediate empty update. Keep the consumed revision floors. */
+    void routeGap() {
+        currentFixed = currentBalloon = null;
+        identity = bound = "";
+    }
+
     void clear() {
         epoch = -1;
+        routeGap();
+        signsFloor = signsConsumed = 0;
         fixedFloor = mapFloor = fixedConsumed = mapConsumed = 0;
-        identity = bound = "";
         reason = "INACTIVE";
     }
 
@@ -28,15 +44,14 @@ final class DirectManeuverCard {
 
     String update(long routeEpoch, String turn, int meters, int nextMeters, int otherMeters,
                   String displayDistance, String fixed, String map, long nowMs) {
+        currentFixed = currentBalloon = null;
         if (routeEpoch != epoch) {
             clear();
             epoch = routeEpoch;
         }
         if (turn == null || !turn.startsWith("maneuver:" + epoch + ":")
                 || !POSITION.matcher(turn).matches() || meters < 0) {
-            // A return to the very same maneuver after a gap still needs a
-            // fresh presenter command. Retain consumed revisions across it.
-            identity = bound = "";
+            routeGap();
             return hidden("MANEUVER_PENDING");
         }
         if (!turn.equals(identity)) {
@@ -44,6 +59,7 @@ final class DirectManeuverCard {
             // One callback cannot be consumed by two different route positions.
             fixedFloor = fixedConsumed;
             mapFloor = mapConsumed;
+            signsFloor = signsConsumed;
             identity = turn;
             bound = "";
         }
@@ -81,12 +97,31 @@ final class DirectManeuverCard {
             String json = previous.put("maneuverIdentity", identity).put("revision", ++revision)
                     .put("sourceAgeMs", nowMs - previous.getLong("sourceUpdatedAtElapsedMs"))
                     .put("progressAtElapsedMs", nowMs).toString();
-            if (json.length() <= 32768) return json;
+            if (json.length() <= 32768) {
+                currentFixed = matchLabels(a, "fixed_command", nowMs);
+                currentBalloon = matchLabels(b, "route_balloon", nowMs);
+                return json;
+            }
             bound = "";
             return hidden("PAYLOAD_LIMIT");
         } catch (Exception malformed) {
             bound = "";
             return hidden("COMMAND_INVALID");
+        }
+    }
+
+    // Sign callbacks and distance callbacks are independent. Fence the whole
+    // sign group at identity changes even when the same presenter is reused.
+    private JSONObject matchLabels(JSONObject card, String source, long now) {
+        if (card == null || !source.equals(card.optString("source"))) return null;
+        long signsRevision = card.optLong("signsRevision", 0);
+        signsConsumed = Math.max(signsConsumed, Math.max(signsRevision, commandId(card)));
+        if (signsRevision <= signsFloor) return null;
+        try {
+            return card.put("maneuverIdentity", identity)
+                    .put("sourceAgeMs", now - card.getLong("sourceUpdatedAtElapsedMs"));
+        } catch (Exception ignored) {
+            return null;
         }
     }
 

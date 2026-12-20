@@ -12,6 +12,12 @@ public interface IphoneDualTransportStateStoreV2 extends IphoneBleIdentityRegist
         return false;
     }
 
+    /** True only to require the pinned route. This hint never authenticates a record. */
+    default boolean requiresRouteAEnrollmentCheck(String selectedClassicAddress,
+                                                   String androidInstallationId) {
+        return hasRouteAEnrollment(selectedClassicAddress, androidInstallationId);
+    }
+
     /** Distinguishes first migration from a present-but-empty/corrupt snapshot. */
     boolean hasSwitchSnapshot();
 

@@ -57,6 +57,43 @@ public final class ManeuverCardDiagnostics {
                 (clipVisible ? 1 : 0) | (alphaVisible ? 2 : 0), editor ? 1 : 0);
     }
 
+    /** Independent budget for geometry; never record names, absolute positions or text hashes. */
+    public static void drawn(Target target, StockManeuverCardState state,
+                             boolean clipVisible, boolean alphaVisible, boolean editor,
+                             boolean automatic, boolean showRoad, boolean showSigns,
+                             boolean roadInk, boolean lowContrast, boolean constrained,
+                             int signRows, int followingRows, float innerWidth, float innerHeight,
+                             float primary, float road, float signs, float auxiliary,
+                             float following, float gap) {
+        drawn(target, state, clipVisible, alphaVisible, editor);
+        try {
+            if (!DiagnosticJournal.isEnabled()) return;
+            int key = (automatic ? 1 : 0) | (showRoad ? 2 : 0) | (showSigns ? 4 : 0)
+                    | (roadInk ? 8 : 0) | (lowContrast ? 16 : 0) | (constrained ? 32 : 0)
+                    | (state.nextRoad.isEmpty() ? 0 : 64) | (editor ? 128 : 0);
+            key = 31 * key + state.signs.size();
+            key = 31 * key + state.followingSigns.size();
+            key = 31 * key + signRows;
+            key = 31 * key + followingRows;
+            key = 31 * key + Math.round(innerHeight);
+            int skipped = GATE.admit(ManeuverCardDiagnosticGate.CARD_LAYOUT_SLOT + target.ordinal(),
+                    key, SystemClock.elapsedRealtime());
+            if (skipped < 0) return;
+            DiagnosticJournal.info("maneuver-consumer", "target=" + target.name() + " stage=CARD_LAYOUT"
+                    + " generation=" + state.generation + " revision=" + state.revision
+                    + " auto_height=" + automatic + " show_road=" + showRoad + " show_signs=" + showSigns
+                    + " has_road=" + !state.nextRoad.isEmpty() + " road_ink=" + roadInk
+                    + " signs=" + state.signs.size() + " following=" + state.followingSigns.size()
+                    + " sign_rows=" + signRows + " following_rows=" + followingRows
+                    + " sign_color_risk=" + lowContrast + " sign_width_limited=" + constrained
+                    + " inner_px=" + Math.round(innerWidth) + "x" + Math.round(innerHeight)
+                    + " rows_px=" + Math.round(primary) + "/" + Math.round(road) + "/"
+                    + Math.round(signs) + "/" + Math.round(auxiliary) + "/" + Math.round(following)
+                    + " gap_px=" + Math.round(gap) + " editor=" + (editor ? 1 : 0)
+                    + " suppressed=" + skipped + " physical_pixels=unverified");
+        } catch (Throwable ignored) { /* Observation cannot affect drawing. */ }
+    }
+
     public static void emptyBounds(Target target, StockManeuverCardState state, boolean editor) {
         record(target, Stage.DRAW, "EMPTY_BOUNDS", 1, 0, state, 0, editor ? 1 : 0);
     }

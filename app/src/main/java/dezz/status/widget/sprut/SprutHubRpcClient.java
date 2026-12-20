@@ -716,7 +716,9 @@ public final class SprutHubRpcClient implements Closeable {
                 socket = null;
                 open = false;
             }
-            failPending(new IOException("Sprut.hub disconnected: " + detail));
+            // Completion can synchronously finish the whole authentication chain before
+            // the listener runs. Preserve the transport category even on that path.
+            failPending(new SprutTransportLoss());
             DiagnosticJournal.warn("spruthub.transport",
                     "WebSocket disconnected: " + detail);
             if (!stopped) {

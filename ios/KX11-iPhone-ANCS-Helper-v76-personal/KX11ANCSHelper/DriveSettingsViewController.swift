@@ -16,6 +16,17 @@ final class DriveSettingsViewController: UIViewController {
     private var hasDomain = false
     private var busy = false
 
+    private enum Stage: String {
+        case probe, received, cancelled, pair, saved, folders, provider, ready, failed
+    }
+
+    // The existing local connection journal receives only enum cases, never
+    // localized messages, host, identifiers, secrets or an underlying NSError.
+    private func record(_ stage: Stage, failure: DriveClient.Failure? = nil) {
+        let suffix = failure.map { " reason=" + $0.rawValue } ?? ""
+        ANCSConnectionJournal.shared.append("files-drive", "stage=" + stage.rawValue + suffix)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Хранилище Natro"
@@ -119,7 +130,7 @@ final class DriveSettingsViewController: UIViewController {
         let paired = savedHost != nil
         instructions.text = paired
             ? "Откройте «Файлы» → «Обзор» → Natro. Если место скрыто, нажмите «…» → «Править» и включите Natro. При смене адреса введите новый IP той же магнитолы."
-            : "Подключите магнитолу к режиму модема iPhone или к той же сети Wi-Fi. В «Локальном обмене» включите сервер и нажмите «Подключить „Файлы“ iPhone». Введите адрес без порта."
+            : "Подключите магнитолу к режиму модема iPhone или к той же сети Wi-Fi. В «Локальном обмене» включите сервер и нажмите «Подключить „Файлы“ iPhone». Дождитесь четырёх групп символов и PIN. Введите адрес без порта, пока идёт отсчёт."
         action.setTitle(paired ? (savedHost == enteredHost ? "Обновить" : "Проверить новый адрес")
                                : "Сверить код магнитолы", for: .normal)
         action.isEnabled = !busy && !enteredHost.isEmpty && (paired || !hasDomain)
@@ -147,9 +158,12 @@ final class DriveSettingsViewController: UIViewController {
             catch {
                 // Do not surface raw network URLs, tokens or server payloads.
                 let issue = error as NSError
-                let reason = issue.domain == NSFileProviderError.errorDomain
-                    ? issue.userInfo[NSLocalizedDescriptionKey] as? String : nil
-                self.report(reason ?? "Проверьте Wi-Fi, разрешение «Локальная сеть» и адрес. В Helper должны сохраниться оба расширения и общая группа Связки ключей.", error: true)
+                let known = issue.domain == NSFileProviderError.errorDomain
+                    && (issue.userInfo["NatroDriveMessage"] as? Bool) == true
+                let reason = known ? issue.userInfo[NSLocalizedDescriptionKey] as? String : nil
+                let category = issue.userInfo["NatroDriveFailure"] as? String
+                self.record(.failed, failure: category.flatMap { DriveClient.Failure(rawValue: $0) })
+                self.report(reason ?? "Не удалось проверить место Natro в «Файлах». Проверьте расширение NatroFiles и общую группу Связки ключей в подписи Helper.", error: true)
             }
         }
     }
@@ -175,7 +189,9 @@ final class DriveSettingsViewController: UIViewController {
                     self.report("Подключение изменилось. Откройте настройки хранилища заново.", error: true)
                     return
                 }
+                self.record(.probe)
                 let identity = try await DriveClient.fingerprint(host: host)
+                self.record(.received)
                 guard self.viewIfLoaded?.window != nil else { return }
                 self.confirmIdentity(host: host, fingerprint: identity)
             }
@@ -183,11 +199,11 @@ final class DriveSettingsViewController: UIViewController {
     }
 
     private func confirmIdentity(host: String, fingerprint: String) {
-        let digits = Array(fingerprint.uppercased())
-        guard digits.count == 16, digits.allSatisfy({ $0.isHexDigit }) else {
+        guard fingerprint.utf8.count == 64, fingerprint.allSatisfy({ $0.isHexDigit }) else {
             report("Магнитола не передала код сверки. Повторите подключение.", error: true)
             return
         }
+        let digits = Array(fingerprint.prefix(16).uppercased())
         let code = stride(from: 0, to: 16, by: 4).map { String(digits[$0..<($0 + 4)]) }.joined(separator: " ")
         let alert = UIAlertController(title: code, message:
             "Сравните все четыре группы с экраном магнитолы. Только если они совпали, введите отдельный восьмизначный PIN для «Файлов». Он действует 5 минут.",
@@ -200,6 +216,7 @@ final class DriveSettingsViewController: UIViewController {
             field.textContentType = .oneTimeCode
         }
         alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { [weak self] _ in
+            self?.record(.cancelled)
             self?.report("Привязка отменена. PIN не отправлен.")
         })
         guard let field = alert.textFields?.first else { return }
@@ -212,8 +229,11 @@ final class DriveSettingsViewController: UIViewController {
                     self.report("Подключение изменилось. Откройте настройки хранилища заново.", error: true)
                     return
                 }
+                self.record(.pair)
                 let grant = try await DriveClient.pair(host: host, fingerprint: fingerprint, pin: pin)
+                self.record(.saved)
                 self.savedHost = host
+                self.report("Привязка сохранена. Проверяю доступ к папкам…")
                 var backupNotice: String?
                 do { try await DailyBackupStore.shared.pair(grant) }
                 catch { backupNotice = "Копии недоступны. Проверьте Связку ключей и повторите привязку по PIN." }
@@ -234,6 +254,7 @@ final class DriveSettingsViewController: UIViewController {
     }
 
     private func showStorage(backupNotice: String? = nil) async throws {
+        record(.folders)
         let page = try await DriveClient.list(id: "root", offset: 0)
         var notice = backupNotice
         if notice == nil {
@@ -246,6 +267,7 @@ final class DriveSettingsViewController: UIViewController {
                 notice = "Адрес копирования не подтверждён. Проверьте привязку и Связку ключей, затем нажмите «Обновить»."
             }
         }
+        record(.provider)
         let domain: NSFileProviderDomain
         let identity = NSFileProviderDomainIdentifier(rawValue: try DriveClient.domainID())
         if let existing = try await activeDomain() {
@@ -258,17 +280,20 @@ final class DriveSettingsViewController: UIViewController {
             domain = NSFileProviderDomain(identifier: identity, displayName: "Natro")
             do { try await NSFileProviderManager.add(domain) }
             catch {
+                record(.failed)
                 report("Адрес и ключ сохранены. iOS не добавила место Natro. Проверьте расширение NatroFiles в подписи Helper и нажмите «Обновить».", error: true)
                 return
             }
         }
         hasDomain = true
         guard let manager = NSFileProviderManager(for: domain) else {
+            record(.failed)
             report("iOS пока не открыла место Natro. Включите его в «Файлах» и нажмите «Обновить».", error: true)
             return
         }
         try await manager.signalEnumerator(for: .workingSet)
         try await manager.signalEnumerator(for: .rootContainer)
+        record(.ready)
         let count = page.items.count
         let result = count == 0 ? "Подключено. Проверьте разрешение на доступ к памяти на магнитоле."
                           : "Подключено. Доступно накопителей — \(count). Откройте «Файлы» → «Обзор» → Natro."

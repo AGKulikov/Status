@@ -120,6 +120,42 @@ SOURCES = {
   map.observe("setItems",new Object[]{java.util.Collections.singletonList(new Object())},view);
   check(map.freeze(view,true).isEmpty());
  }
+ public static class Item {
+  boolean road;
+  Item(boolean road){this.road=road;}
+  public Item getStyle(){return this;}
+  public int getBgColor(){return -123;}public int getTextColor(){return -1;}
+  public Object getIcon(){return null;} public Item getRoad(){return road?this:null;}
+  public Item getToponym(){return road?null:this;}
+  public String getText(){return "Новорязанское шоссе";}public String getName(){return "М5";}
+  public android.view.View getView(){return owner;}
+ }
+ static void separateSignCommands()throws Exception{
+  setup();
+  java.util.List<Item> items=java.util.Arrays.asList(new Item(true),new Item(false));
+  StockManeuverCommands.onSigns(owner,items);
+  JSONObject card=new JSONObject(StockManeuverCommands.directSnapshot(3));
+  long first=card.getLong("signsRevision");
+  check(first>0 && card.getJSONArray("signs").length()==2);
+  check(card.getJSONArray("signs").getJSONObject(1).getString("text").equals("Новорязанское шоссе"));
+  send(owner);
+  StockManeuverCommands.onFollowingSigns(owner,items);
+  check(new JSONObject(StockManeuverCommands.directSnapshot(3)).getLong("signsRevision")==first);
+  StockManeuverCommands.onSigns(owner,items);
+  check(new JSONObject(StockManeuverCommands.directSnapshot(3)).getLong("signsRevision")>first);
+  StockManeuverCommands.MapCard map=new StockManeuverCommands.MapCard();
+  map.observe("setManeuverImage",new Object[]{new Resource()},owner);
+  map.observe("setNextRoadName",new Object[]{"Текущая дорога"},owner);
+  map.observe("setDirectionSignItems",new Object[]{items},items.get(0));
+  map.observe("setDistance",new Object[]{"200","м"},owner);
+  first=map.signsRevision();
+  check(first>0 && new JSONObject(map.directPayload(false)).getJSONArray("signs").length()==2);
+  map.observe("setDistance",new Object[]{"150","м"},owner);
+  map.observe("setDirectionSignItems",new Object[]{items},items.get(0));
+  check(map.signsRevision()==first);
+  map.observe("setNextRoadName",new Object[]{""},owner);
+  check(map.signsRevision()>first);
+ }
  static void mapCardKeepsSingleNativeRevision()throws Exception{
   setup();StockManeuverCommands.MapCard map=new StockManeuverCommands.MapCard();
   map.observe("setManeuverImage",new Object[]{new Resource()},owner);
@@ -320,6 +356,7 @@ class StockManeuverCommandsTest(unittest.TestCase):
     def replay(self, name): subprocess.run(['java','-cp',self.classpath,'ru.natro.navigation.CommandsReplay',name],check=True)
     def test_hidden_reasons(self): self.replay('hiddenReasonsPreserveOwnerRouteAndIdentityGuards')
     def test_map_card_lanes(self): self.replay('combinedCardUsesItsOwnLaneLayout')
+    def test_separate_sign_commands(self): self.replay('separateSignCommands')
     def test_map_card_snapshot(self): self.replay('mapCardKeepsSingleNativeRevision')
     def test_epoch(self): self.replay('routeNeedsFreshCommand')
     def test_background_visibility(self): self.replay('backgroundWindowKeepsContentButNativeHideClears')

@@ -127,4 +127,54 @@ public class ManeuverCardMeasurementTest {
         assertEquals(3, plan.gap, .01f);
         assertEquals(0, plan.block.wrapped, 0);
     }
+
+    @Test public void autoHeightKeepsCompleteSignBlocksWhenThereIsRoomForTwoRows() throws Exception {
+        StockManeuverCardState card = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        TextPaint paint = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(StockManeuverCardRenderer.face(600));
+        float size = 18;
+        paint.setTextSize(size);
+        float first = StockManeuverCardRenderer.BadgePlan.naturalWidth(paint, card.signs.get(0), size, 3);
+        float second = StockManeuverCardRenderer.BadgePlan.naturalWidth(paint, card.signs.get(1), size, 3);
+        float width = Math.max(first, second);
+        JSONObject opts = new JSONObject().put("showDirection", false).put("autoHeight", true)
+                .put("textRowGapPx", 5).put("roadBadgeFontSizeSp", 18);
+        for (boolean hud : new boolean[]{false, true}) {
+            StockManeuverCardRenderer.CardPlan plan = new StockManeuverCardRenderer.CardPlan(
+                    card, opts, width, 900, 1, 1, 32, 600, hud);
+            assertEquals(2, plan.signs.rows.length);
+            assertEquals(0, plan.signs.line[0]);
+            assertEquals(1, plan.signs.line[1]);
+            assertEquals(first, plan.signs.widths[0], .01f);
+            assertEquals(second, plan.signs.widths[1], .01f);
+            assertEquals(plan.signs.rows[0].height(0) + 5 + plan.signs.rows[1].height(0),
+                    plan.rows.signs, .01f);
+            StockManeuverCardRenderer.CardPlan small = new StockManeuverCardRenderer.CardPlan(
+                    card, opts, width, 20, 1, 1, 32, 600, hud);
+            assertEquals(1, small.signs.rows.length);
+            assertEquals(2, small.signs.items.size());
+            assertTrue(small.rows.height <= 20);
+            assertTrue(small.signs.widths[0] + small.signs.widths[1] <= width + .01f);
+            opts.put("autoHeight", false);
+            StockManeuverCardRenderer.CardPlan fixed = new StockManeuverCardRenderer.CardPlan(
+                    card, opts, width, 900, 1, 1, 32, 600, hud);
+            assertEquals(1, fixed.signs.rows.length);
+            opts.put("autoHeight", true);
+        }
+    }
+
+    @Test public void transparentFieldsConsumeNoRowAndVisibleLabelsRegainTheirHeight() throws Exception {
+        StockManeuverCardState card = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        JSONObject opts = new JSONObject().put("autoHeight", true);
+        float full = autoHeight(card, opts, 1, 1);
+        opts.put("sourceTextColor", 0);
+        float hidden = autoHeight(card, opts, 1, 1);
+        assertTrue(hidden < full);
+        opts.put("sourceTextColor", -1);
+        assertEquals(full, autoHeight(card, opts, 1, 1), .01f);
+        StockManeuverCardRenderer.CardPlan plan = new StockManeuverCardRenderer.CardPlan(
+                card, opts, 900, 900, 1, 1, 32, 600, true, false);
+        assertEquals(0f, plan.rows.road, 0f);
+        assertEquals(2, plan.signs.items.size());
+    }
 }

@@ -220,6 +220,7 @@ public final class PhoneConnectorController {
     @NonNull private volatile String enrollmentClassicAddress = "";
     private volatile boolean nonRetryableEnrollmentRequired;
     @NonNull private volatile String nonRetryableEnrollmentAddress = "";
+    private volatile boolean enrollmentStorageUnavailable;
     private long nextAncsTransportSession;
     private volatile long activeAncsTransportSession;
     private final AncsControllerDiagnostics controllerDiagnostics = new AncsControllerDiagnostics();
@@ -692,6 +693,7 @@ public final class PhoneConnectorController {
         if (enrollmentRequest != null || leEnrollmentV2 != null || leEnrollmentActive) return false;
         boolean cleared = prefs.clearPhoneBleV2EnrollmentRecord();
         if (!cleared) return false;
+        enrollmentStorageUnavailable = false;
         nonRetryableEnrollmentAddress = prefs.phoneDeviceAddress.get().trim();
         nonRetryableEnrollmentRequired = true;
         signature = "";
@@ -1840,14 +1842,19 @@ public final class PhoneConnectorController {
                 if (!error.retryable) {
                     ancsStatus = "failed_closed";
                     if (error.kind == IphoneTransportErrorV2.Kind.BOND_TRANSPORT_UNAVAILABLE
+                            || error.kind == IphoneTransportErrorV2.Kind.ENROLLMENT_UNAVAILABLE
                             || error.kind == IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED) {
+                        enrollmentStorageUnavailable =
+                                error.kind == IphoneTransportErrorV2.Kind.ENROLLMENT_UNAVAILABLE;
                         nonRetryableEnrollmentAddress = config == null
                                 ? "" : config.deviceAddress;
                         nonRetryableEnrollmentRequired = true;
                         ancsStatus = "le_enrollment_required";
                         reconcileClassicAncsRecovery(token);
                         PhoneConnectionJournal.append("classic-ancs",
-                                "automatic recovery suspended; check saved Helper or enroll explicitly");
+                                enrollmentStorageUnavailable
+                                        ? "local enrollment read unavailable; preserve binding, retry manually"
+                                        : "automatic recovery suspended; check saved Helper or enroll explicitly");
                     }
                 }
                 publishSnapshot(token);
@@ -3616,7 +3623,9 @@ public final class PhoneConnectorController {
         boolean needsEnrollment = nonRetryableEnrollmentRequired && !leEnrollmentActive
                 && config != null && config.transportNeeded()
                 && config.deviceAddress.equalsIgnoreCase(nonRetryableEnrollmentAddress);
-        snapshot.add(value("diagnostics.ancs", needsEnrollment ? "le_enrollment_required" : ancsStatus, true,
+        String blockedStatus = enrollmentStorageUnavailable
+                ? "le_enrollment_storage_unavailable" : "le_enrollment_required";
+        snapshot.add(value("diagnostics.ancs", needsEnrollment ? blockedStatus : ancsStatus, true,
                 "string", "", now));
         snapshot.add(value("diagnostics.sms", smsStatus, true,
                 "string", "", now));

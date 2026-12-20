@@ -44,7 +44,7 @@ public final class StockManeuverCommands {
     private static final class State {
         final long generation = ++StockManeuverCommands.generation;
         final WeakReference<Object> presenter;
-        long revision;
+        long revision, signsRevision;
         long maneuverUpdatedAtMs = -1, maneuverRevision, maneuverAttemptRevision;
         int invalidFields;
         boolean maneuverReceived;
@@ -118,7 +118,10 @@ public final class StockManeuverCommands {
         observe(owner, INVALID_LANES, value -> value.lanes = lanes(items));
     }
     public static void onSigns(Object owner, Object items) {
-        observe(owner, INVALID_SIGNS, value -> value.signs = signs((View) owner, items));
+        observe(owner, INVALID_SIGNS, value -> {
+            value.signs = signs((View) owner, items);
+            value.signsRevision = value.revision;
+        });
     }
     public static void onFollowingSigns(Object owner, Object items) {
         observe(owner, INVALID_FOLLOWING_SIGNS, value -> value.followingSigns = signs((View) owner, items));
@@ -161,7 +164,7 @@ public final class StockManeuverCommands {
         private JSONArray laneItems = new JSONArray(), signItems = new JSONArray();
         private boolean screenSaver;
         private Object resources;
-        private long revision, distanceRevision, distanceUpdatedAtMs = -1, distanceCallbacks;
+        private long revision, distanceRevision, signsRevision, roadRevision, distanceUpdatedAtMs = -1, distanceCallbacks;
         private long associationRevision;
         // Road text may change during rendering; all other structural mutations,
         // including ABA and failed native setters, keep an independent hard fence.
@@ -220,6 +223,7 @@ public final class StockManeuverCommands {
                     case "setNextRoadName":
                         road = null;
                         road = bounded(args[0]);
+                        roadRevision = revision;
                         break;
                     case "setManeuverImage":
                         image = "";
@@ -235,6 +239,7 @@ public final class StockManeuverCommands {
                         signItems = null;
                         signItems = args[0] == null || ((List<?>) args[0]).isEmpty()
                                 ? new JSONArray() : signs((View) call(container(view), "getView"), args[0]);
+                        signsRevision = revision;
                         break;
                     case "setScreenSaverModeEnabled":
                         screenSaver = Boolean.TRUE.equals(args[0]);
@@ -281,6 +286,10 @@ public final class StockManeuverCommands {
         synchronized long distanceRevision() { return distanceRevision; }
         synchronized long associationRevision(boolean combined) { return associationRevision; }
         synchronized long nonRoadAssociationRevision() { return nonRoadAssociationRevision; }
+        synchronized long signsRevision() {
+            // A separate road setter can still carry the preceding turn's caption.
+            return road == null || road.isEmpty() ? signsRevision : Math.min(signsRevision, roadRevision);
+        }
         synchronized long contentRevision() { return contentRevision; }
         synchronized String associationKey() { return structure; }
         synchronized int takeStructuralFields() { int value = structuralFields; structuralFields = 0; return value; }
@@ -367,9 +376,14 @@ public final class StockManeuverCommands {
 
     static String mapCard(String payload, long revision, long epoch, String identity,
                           long updatedAtMs, long nowMs, long commandRevision) {
+        return mapCard(payload, revision, epoch, identity, updatedAtMs, nowMs, commandRevision, 0);
+    }
+
+    static String mapCard(String payload, long revision, long epoch, String identity,
+                          long updatedAtMs, long nowMs, long commandRevision, long signsRevision) {
         try {
             return timing(new JSONObject(mapCard(payload, revision, epoch, identity)),
-                    updatedAtMs, nowMs, commandRevision).toString();
+                    updatedAtMs, nowMs, commandRevision).put("signsRevision", signsRevision).toString();
         } catch (Exception invalid) { return ""; }
     }
 
@@ -442,6 +456,7 @@ public final class StockManeuverCommands {
                     .put("package", "ru.yandex.yandexnavi").put("source", "fixed_command")
                     .put("screenSaver", field(owner, "screenSaverMode"))
                     .put("main", main).put("signs", selected.signs)
+                    .put("signsRevision", selected.signsRevision)
                     .put("followingSigns", selected.followingSigns).put("auxiliary", aux);
             String json = card.toString();
             return json.length() < 32000 ? json : hidden(epoch, "PAYLOAD_LIMIT");

@@ -371,10 +371,14 @@ public final class InstrumentClusterView extends View implements Choreographer.F
             result = fingerprintMix(result, card.signs.size());
             for (StockManeuverCardState.Sign sign : card.signs) {
                 result = fingerprintMix(result, sign.text.hashCode());
+                result = fingerprintMix(result, sign.image.isEmpty() ? 0 : 1);
+                result = fingerprintMix(result, sign.color >>> 24 == 0 ? 0 : 1);
             }
             result = fingerprintMix(result, card.followingSigns.size());
             for (StockManeuverCardState.Sign sign : card.followingSigns) {
                 result = fingerprintMix(result, sign.text.hashCode());
+                result = fingerprintMix(result, sign.image.isEmpty() ? 0 : 1);
+                result = fingerprintMix(result, sign.color >>> 24 == 0 ? 0 : 1);
             }
             return result;
         }

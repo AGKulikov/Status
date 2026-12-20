@@ -9,6 +9,10 @@ import javax.net.ssl.*;
 import java.io.*;
 import java.nio.file.Files;
 import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
@@ -20,6 +24,7 @@ public final class DriveHostTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
     private static final String DRIVE = "X-Natro-Drive: 1\r\n";
     private SSLContext tls;
+    private X509Certificate leaf;
 
     @Test public void oneUseExpiryAndIndependentGrant() {
         AtomicReference<String> disk = new AtomicReference<>("");
@@ -70,6 +75,7 @@ public final class DriveHostTest {
         assertEquals(0,proc.waitFor());
         KeyStore keys = KeyStore.getInstance("PKCS12");
         try(InputStream in = Files.newInputStream(file.toPath())) { keys.load(in,pass.toCharArray()); }
+        leaf = (X509Certificate) keys.getCertificate("local");
         KeyManagerFactory km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         km.init(keys,pass.toCharArray());
         TrustManagerFactory tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
@@ -96,6 +102,78 @@ public final class DriveHostTest {
             return parts[1];
         }
     }
+    @Test public void legacyUpgradeRequiresFailedCheckAndExplicitUnpairedWindow() {
+        SSLException failure = new SSLHandshakeException("server signing");
+        assertTrue(DriveTls.mayUpgrade(failure, false, true, true));
+        assertFalse(DriveTls.mayUpgrade(new java.net.BindException(), false, true, true));
+        assertFalse(DriveTls.mayUpgrade(new java.net.SocketTimeoutException(), false, true, true));
+        assertFalse(DriveTls.mayUpgrade(failure, true, true, true));
+        assertFalse(DriveTls.mayUpgrade(failure, false, false, true));
+        assertFalse(DriveTls.mayUpgrade(failure, false, true, false));
+    }
+
+    @Test public void handshakeRequiresOurLeafAndWorkingServerKey() throws Exception {
+        tls = fixture();
+        DriveTls.check(tls.getServerSocketFactory(), leaf);
+        SSLContext missingKey = SSLContext.getInstance("TLS");
+        missingKey.init(new KeyManager[0], null, null);
+        Exception failure = assertThrows(Exception.class,
+                () -> DriveTls.check(missingKey.getServerSocketFactory(), leaf));
+        assertTrue(DriveTls.mayUpgrade(failure, false, true, true));
+        X509Certificate original = leaf;
+        assertTrue(new File(folder.getRoot(), "tls.p12").delete());
+        fixture();
+        assertNotEquals(original, leaf);
+        assertThrows(Exception.class, () -> DriveTls.check(tls.getServerSocketFactory(), leaf));
+    }
+
+    @Test public void failedProbeDoesNotConsumePinOrStopThePort() throws Exception {
+        tls = fixture();
+        DrivePairing access = new DrivePairing("", ignored -> true);
+        access.start(0);
+        String pin = access.pin(1);
+        CopyOnWriteArrayList<DriveStage> recorded = new CopyOnWriteArrayList<>();
+        CountDownLatch incomplete = new CountDownLatch(1);
+        LanHttpServer server = new LanHttpServer(0,
+                (r,out) -> DriveHost.dispatch(r,out,access,null,()->5,null,recorded::add),
+                tls.getServerSocketFactory(), stage -> {
+                    recorded.add(stage);
+                    if (stage == DriveStage.TLS_INCOMPLETE) incomplete.countDown();
+                });
+        int port = server.port();
+        try (server) {
+            assertTrue(server.serving());
+            assertThrows(IOException.class, () -> new LanHttpServer(port,
+                    (r,out) -> {}, tls.getServerSocketFactory()));
+            // Like an unconfirmed iPhone probe, this client does not trust the leaf.
+            SSLContext probe = SSLContext.getInstance("TLS");
+            probe.init(null, null, null);
+            try (SSLSocket socket = (SSLSocket) probe.getSocketFactory().createSocket("127.0.0.1",port)) {
+                socket.setEnabledProtocols(new String[]{"TLSv1.2"});
+                socket.setSoTimeout(5000);
+                assertThrows(SSLException.class, socket::startHandshake);
+            }
+            assertTrue(incomplete.await(5, TimeUnit.SECONDS));
+            assertTrue(server.serving());
+            assertEquals(pin, access.pin(3));
+            assertFalse(recorded.contains(DriveStage.PAIR_REQUEST));
+            request(port, "GET /v1/hello", DRIVE, "", 200);
+            request(port, "POST /v1/pair", DRIVE, "{}", 400);
+            request(port, "POST /v1/pair", DRIVE, new JSONObject().put("pin", "wrong").toString(), 401);
+            request(port, "POST /v1/pair", DRIVE, new JSONObject().put("pin", pin).toString(), 200);
+            assertEquals("", access.pin(6));
+            for (DriveStage event : new DriveStage[]{DriveStage.ACCEPTED, DriveStage.TLS_READY,
+                    DriveStage.HELLO, DriveStage.PAIR_REQUEST, DriveStage.PAIR_INVALID,
+                    DriveStage.PAIR_DENIED, DriveStage.PAIR_SAVED, DriveStage.PAIR_REPLY_SENT})
+                assertTrue(event.name(), recorded.contains(event));
+        }
+        assertFalse(server.serving());
+        try (LanHttpServer reopened = new LanHttpServer(port, (r,out) ->
+                LanHttpServer.respond(out,200,"application/json","{}"), tls.getServerSocketFactory())) {
+            request(reopened.port(), "GET /v1/hello", DRIVE, "", 200);
+        }
+    }
+
     @Test public void pinnedRouteSeparatesFilesAndBackupsAndRevokesBoth() throws Exception {
         tls = fixture();
         AtomicReference<String> files = new AtomicReference<>("");

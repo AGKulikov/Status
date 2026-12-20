@@ -207,6 +207,20 @@ public final class InstrumentOemController {
                 return queued;
             }
 
+            @Override public void tryFirstWindow(int display, BooleanSupplier current,
+                    java.util.function.Consumer<InstrumentWakeRecovery.FirstWindow> result) {
+                // MAIN. Tab 5 means the menu closed, never an inferred center callback.
+                // Any later conflict/disconnect invalidates the wake ticket in syncVendorState.
+                if (!watchingPanel || priorityMonitor == null || !priorityMonitor.permitsCurrentPresentation()
+                        || priorityMonitor.navigationTabAt() < 0 || reverse || vehicleOverlay) {
+                    result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                    return;
+                }
+                long epoch = repairEpoch;
+                InstrumentDisplayLauncher.tryFirstWindow(context, display,
+                        () -> current.getAsBoolean() && epoch == repairEpoch, result);
+            }
+
             @Override public void resumeLaunch() {
                 main.post(() -> {
                     if (watchingPanel && !InstrumentDisplayLauncher.launchPending())

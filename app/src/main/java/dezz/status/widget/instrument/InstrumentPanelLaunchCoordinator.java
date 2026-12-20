@@ -82,6 +82,7 @@ final class InstrumentPanelLaunchCoordinator {
         int displayRetries, attempts, phaseVersion;
         long windowDeadline;
         BooleanSupplier recoveryAllowed;
+        Consumer<Boolean> firstWindowResult;
         Phase phase = Phase.DISPLAY;
 
         Request(long id, Settings settings, boolean automatic, boolean reassertDim,
@@ -142,10 +143,35 @@ final class InstrumentPanelLaunchCoordinator {
         return true;
     }
 
+    /** Unlike late-wake, DIM still needs preparation. A single attempt owns
+     * the fresh authorization through mode setup and durable token issuance.
+     * Waiting for the frame after submission no longer spends that authorization. */
+    boolean requestFirstWindow(int display, BooleanSupplier fresh, Consumer<Boolean> result) {
+        Settings settings = host.settings();
+        if (pending != null || !settings.enabled || !settings.autostart || display != 2
+                || settings.displayId != display || !host.displayAvailable(display)
+                || host.window().alive || !fresh.getAsBoolean()) return false;
+        Request request = new Request(++nextRequest, settings, true, true, "cold-vacant");
+        request.recoveryAllowed = fresh;
+        request.firstWindowResult = result;
+        pending = request;
+        trace(request, "first_window verified_vacancy=true display=" + display);
+        checkDisplay(request);
+        return true;
+    }
+
+    boolean firstWindowPending() {
+        Request current = pending;
+        return current != null && current.firstWindowResult != null;
+    }
+
     void cancel(String reason) {
         Request old = pending;
         pending = null;
-        if (old != null) trace(old, "cancelled reason=" + reason);
+        if (old != null) {
+            trace(old, "cancelled reason=" + reason);
+            if (old.firstWindowResult != null) old.firstWindowResult.accept(false);
+        }
     }
 
     void windowChanged() {
@@ -153,7 +179,7 @@ final class InstrumentPanelLaunchCoordinator {
         if (current != null && current.phase == Phase.WINDOW && allowed(current)
                 && host.displayAvailable(current.displayId)
                 && host.window().readyFor(current.displayId)) {
-            finish(current, "window-ready " + host.window());
+            finish(current, "window-ready " + host.window(), true);
         }
     }
 
@@ -168,7 +194,8 @@ final class InstrumentPanelLaunchCoordinator {
 
     private boolean allowed(Request request) {
         if (pending != request) return false;
-        if (request.recoveryAllowed != null && request.phase == Phase.START
+        if (request.recoveryAllowed != null && (request.phase == Phase.START
+                || request.firstWindowResult != null && request.phase != Phase.WINDOW)
                 && !request.recoveryAllowed.getAsBoolean()) {
             finish(request, "cancelled expired wake authorization");
             return false;
@@ -210,7 +237,8 @@ final class InstrumentPanelLaunchCoordinator {
         scheduler.after(READY_TIMEOUT_MS, () -> {
             if (inPhase(request, Phase.PREPARE, phaseVersion)) finish(request, "dim-timeout");
         });
-        host.prepareDim(() -> pending == request, success -> {
+        host.prepareDim(() -> pending == request && (request.firstWindowResult == null
+                || request.recoveryAllowed.getAsBoolean()), success -> {
             if (!inPhase(request, Phase.PREPARE, phaseVersion)) return;
             if (!success) {
                 retry(request, "dim-not-ready");
@@ -250,7 +278,7 @@ final class InstrumentPanelLaunchCoordinator {
         if (!allowed(request) || request.phase != Phase.WINDOW) return;
         if (host.displayAvailable(request.displayId)
                 && host.window().readyFor(request.displayId)) {
-            finish(request, "window-ready " + host.window());
+            finish(request, "window-ready " + host.window(), true);
         } else if (scheduler.now() >= request.windowDeadline) {
             retry(request, "window-not-ready " + host.window());
         } else {
@@ -263,7 +291,7 @@ final class InstrumentPanelLaunchCoordinator {
         request.phase = Phase.DISPLAY;
         request.phaseVersion++;
         trace(request, reason);
-        if (request.attempts >= MAX_LAUNCH_ATTEMPTS) {
+        if (request.firstWindowResult != null || request.attempts >= MAX_LAUNCH_ATTEMPTS) {
             finish(request, "launch-exhausted " + host.window());
         } else {
             scheduler.after(DISPLAY_RETRY_MS, () -> checkDisplay(request));
@@ -275,9 +303,14 @@ final class InstrumentPanelLaunchCoordinator {
     }
 
     private void finish(Request request, String outcome) {
+        finish(request, outcome, false);
+    }
+
+    private void finish(Request request, String outcome, boolean ready) {
         if (pending != request) return;
         pending = null;
         trace(request, outcome);
+        if (request.firstWindowResult != null) request.firstWindowResult.accept(ready);
     }
 
     private void trace(Request request, String message) {

@@ -51,13 +51,18 @@ final class NatroMusicBootstrap {
     static synchronized String request(Context context,BooleanSupplier permit){
         if (!permit.getAsBoolean()) return "permit_revoked";
         Request previous=current;
-        if(previous!=null && previous.allowed()) return "bootstrap_scheduled";
+        boolean resumingWifi = previous != null && previous.deferredForWifi;
+        if(!resumingWifi && previous!=null && previous.allowed()) return "bootstrap_scheduled";
         // A dropped network invalidates the token, not a preparation attempt.
         int attempt=previous!=null && previous.permit.getAsBoolean()
                 ? previous.attempt+(previous.deferredForWifi?0:1) : 1;
         if(attempt>3) return "attempt_limit";
         // A blocked Binder cannot be interrupted safely. Do not queue expired requests behind it.
-        if(IPC.getActiveCount()!=0 || !IPC.getQueue().isEmpty()) return "worker_busy";
+        // Wi-Fi can return inside waitForBrowserWifi(), before the old worker
+        // unwinds. That worker has already abandoned its token. Serialize one
+        // fresh preparation behind it, never reuse the stale session or spend a retry.
+        if(!IPC.getQueue().isEmpty() || (IPC.getActiveCount()!=0 && !resumingWifi))
+            return "worker_busy";
         if(previous!=null)previous.finish("superseded");
         Request next=new Request(context.getApplicationContext(),permit,attempt);current=next;
         try { IPC.execute(next::prepare); }
@@ -152,13 +157,18 @@ final class NatroMusicBootstrap {
                 journal("acquired, acquisition_ms="+(acquiredAt-acquisitionAt));
                 // Provider acquisition includes cold Application startup. Start its short
                 // preparation budget only now; never extend the overall request/boot permit.
-                Bundle args=new Bundle();args.putLong("deadline",Math.min(deadline,SystemClock.elapsedRealtime()+15000));
+                Bundle args=new Bundle();
                 args.putBoolean("progress_v2",true);
-                args.putBoolean("cold_boot_wave_v1",SystemClock.elapsedRealtime()<=120000);
                 args.putParcelable("callback",ResultReceiver.CREATOR.createFromParcel(parcel));
                 journal("prepare,"+MediaAutoResumeWifi.snapshot(context));
                 if(!canPrepare("before_prepare_call"))return;
                 long callAt=SystemClock.elapsedRealtime();
+                boolean cold = callAt <= 120000;
+                // Music 8's one-shot grace is clamped to this preparation deadline.
+                // A late native bind must not consume its entire online window.
+                // Preserve native cancellation, explicit offline mode and the 45 s cap.
+                args.putLong("deadline", Math.min(deadline, callAt + (cold ? 20000 : 15000)));
+                args.putBoolean("cold_boot_wave_v1", cold);
                 Bundle response=client.call("prepare_v1",id,args);
                 if(response==null || !response.getBoolean("accepted"))finish("prepare_rejected");
                 else journal("prepare_accepted, call_ms="+(SystemClock.elapsedRealtime()-callAt));

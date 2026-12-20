@@ -50,7 +50,7 @@ public class ManeuverCardLayoutJournalTest {
             assertEquals(emitted.length, keys.length);
             assertEquals(emitted.length, suppressed.length);
             assertEquals(emitted.length, times.length);
-            for (int layoutSlot : new int[]{slot, ManeuverCardDiagnosticGate.CLUSTER_COMPOSITE_LAYOUT_SLOT}) {
+            for (int layoutSlot = slot; layoutSlot < ManeuverCardDiagnosticGate.SLOT_COUNT; layoutSlot++) {
                 emitted[layoutSlot] = false;
                 keys[layoutSlot] = suppressed[layoutSlot] = 0;
                 times[layoutSlot] = 0L;
@@ -160,5 +160,25 @@ public class ManeuverCardLayoutJournalTest {
         ManeuverCardDiagnostics.clusterCompositeLayout(composite, true, true, true, false);
         assertEquals(2, entries("COMPOSITE_LAYOUT").size());
         assertTrue(entries("COMPOSITE_LAYOUT").get(1).contains("suppressed=1000"));
+    }
+
+    @Test public void geometryIsOptInRateLimitedAndContainsNoLabels() {
+        StockManeuverCardState card = dezz.status.widget.hud.StockManeuverCardRenderer.EDITOR_PREVIEW;
+        assertTrue(card.hasMain());
+        Runnable emit = () -> ManeuverCardDiagnostics.drawn(ManeuverCardDiagnostics.Target.HUD, card,
+                true, true, false, true, true, true, true, false, true,
+                2, 0, 108, 86, 40, 0, 34, 8, 0, 2);
+        emit.run();
+        assertTrue(entries("CARD_LAYOUT").isEmpty());
+        enable();
+        for (int i = 0; i < 100; i++) emit.run();
+        List<String> logs = entries("CARD_LAYOUT");
+        assertEquals(1, logs.size());
+        String entry = logs.get(0);
+        assertTrue(entry, entry.contains("signs=2 following=0 sign_rows=2"));
+        assertTrue(entry, entry.contains("rows_px=40/0/34/8/0"));
+        assertFalse(entry.contains(card.nextRoad));
+        assertFalse(entry.contains(card.signs.get(0).text));
+        assertFalse(entry.contains(card.distance));
     }
 }

@@ -1,0 +1,7 @@
+# Natro 4.0.3 paired update
+
+Pin the source branch release/natro-4.0.3 and its Git tree in docs/releases/4.0.3/build-input.json on the separate ci/natro-4.0.3 branch. Install only the [build workflow](template/.github/workflows/build-natro-4.0.3.yml) for the first run. Run all tests and verify the four compressed archives using [the archive verifier](../release400/verification/verify_ci_archives.py) with --version 4.0.3.
+
+Use [the offline procedure](../release400/README.md#local-signing) with sign_release.py and independent_apk_review.py in this directory. Keep both 4.0.2 APKs from candidate/previous and the 3.5.8 packaging reference in a separate directory. Verify all three against [inputs.json](inputs.json). Recount tests using --version 4.0.3 --version-code 208021436 --migration-case restores402AndOlderDefaultsOn403WithoutMutatingRejectedSnapshots. Confirm the exact pair, stable certificate, manifest, permissions and protocol before publication.
+
+The [separate publisher](template/.github/workflows/publish-natro-4.0.3.yml) requires approval of both signed APKs. Populate the six pins from verified evidence and install the publisher and the two scripts in a later CI commit. Stage only manifests, reports, notes, public signature handoffs and publish-input.json. Confirm the exact tag, both anonymous updater downloads and the [release evidence](../../docs/releases/4.0.3/README_RU.md). Device acceptance remains separate.

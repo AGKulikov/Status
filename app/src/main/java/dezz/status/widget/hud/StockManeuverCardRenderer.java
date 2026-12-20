@@ -84,10 +84,12 @@ public final class StockManeuverCardRenderer {
         int alpha = Color.alpha(color);
         color |= 0xFF000000;
         float px = target == ManeuverCardDiagnostics.Target.CLUSTER ? 1f : scale;
-        long key = planKey(state, options, bounds, px, scale, fontSize, weight);
+        boolean allowRoad = !hud || Color.alpha(detailColor) > 0;
+        long key = 31 * planKey(state, options, bounds, px, scale, fontSize, weight)
+                + (allowRoad ? 1 : 0);
         if (lastPlan == null || key != lastPlanKey || !state.distance.equals(lastPlan.rawDistance)) {
             lastPlan = new CardPlan(state, options, bounds.width(), bounds.height(),
-                    px, scale, fontSize, weight, hud);
+                    px, scale, fontSize, weight, hud, allowRoad);
             lastPlanKey = key;
         }
         CardPlan plan = lastPlan;
@@ -120,6 +122,7 @@ public final class StockManeuverCardRenderer {
         }
         int saved = canvas.save();
         boolean clipVisible;
+        boolean signColorRisk = false;
         try {
             clipVisible = canvas.clipRect(bounds);
             if (!icon.isEmpty()) drawMain(canvas, state, icon, alpha, signTint, textTint);
@@ -137,7 +140,7 @@ public final class StockManeuverCardRenderer {
                 y += rows.road + gap;
             }
             if (rows.signs > 0) {
-                drawSigns(canvas, state.signs, plan.signs,
+                signColorRisk |= drawSigns(canvas, plan.signs.items, plan.signs,
                         new RectF(bounds.left, y, bounds.right, y + rows.signs),
                         options, scale, fontSize, weight, alpha);
                 y += rows.signs + gap;
@@ -183,26 +186,46 @@ public final class StockManeuverCardRenderer {
                 y += rows.auxiliary + gap;
             }
             if (rows.following > 0) {
-                drawSigns(canvas, state.followingSigns, plan.followingSigns,
+                signColorRisk |= drawSigns(canvas, plan.followingSigns.items, plan.followingSigns,
                         new RectF(bounds.left, y, bounds.right, y + rows.following),
                         options, scale, fontSize, weight, alpha);
             }
         } finally { canvas.restoreToCount(saved); }
-        ManeuverCardDiagnostics.drawn(target, state, clipVisible, alpha > 0, editor);
+        ManeuverCardDiagnostics.drawn(target, state, clipVisible, alpha > 0, editor,
+                options.optBoolean("autoHeight", false), options.optBoolean("showDirection", true),
+                options.optBoolean("showRoadBadge", true), Color.alpha(detailColor) > 0,
+                signColorRisk || (options.optBoolean("showRoadBadge", true)
+                        && (plan.signs.items.size() < state.signs.size()
+                        || plan.followingSigns.items.size() < state.followingSigns.size())),
+                plan.signs.constrained || plan.followingSigns.constrained,
+                plan.signs.rows.length, plan.followingSigns.rows.length, bounds.width(), bounds.height(),
+                rows.main, rows.road, rows.signs, rows.auxiliary, rows.following, rows.gap);
     }
-    private void drawSigns(Canvas canvas, List<StockManeuverCardState.Sign> signs, BadgePlan plan, RectF bounds,
+    private boolean drawSigns(Canvas canvas, List<StockManeuverCardState.Sign> signs, BadgePlan plan, RectF bounds,
                            JSONObject options, float scale, int size, int weight, int alpha) {
-        if (bounds.isEmpty()) return;
+        if (bounds.isEmpty()) return false;
+        boolean colorRisk = false;
         float font = options.optInt("roadBadgeFontSizeSp", Math.max(8, size / 2)) * scale;
-        float x = bounds.left;
+        float x = bounds.left, y = bounds.top;
+        float ratio = Math.min(1f, bounds.height() / Math.max(1f, plan.block.height(wrappedGap)));
         for (int i = 0; i < signs.size(); i++) {
+            int line = plan.line[i];
+            if (i > 0 && line != plan.line[i - 1]) {
+                x = bounds.left;
+                y += (plan.rows[line - 1].height(wrappedGap) + wrappedGap) * ratio;
+            }
             StockManeuverCardState.Sign sign = signs.get(i);
             float padding = plan.padding(i);
             int background = optionColor(options, "sourceBadgeColor", sign.background);
             int textColor = optionColor(options, "sourceTextColor", sign.color);
             Integer signColor = optionalColor(options, "sourceSignColor");
+            int ink = sign.image.isEmpty() ? textColor : (signColor == null ? sign.color : signColor);
+            colorRisk |= Color.alpha(ink) == 0
+                    || (Color.alpha(background) == 255 && (ink & 0xFFFFFF) == (background & 0xFFFFFF));
             float width = plan.widths[i];
-            RectF box = new RectF(x, bounds.top, x + width, bounds.bottom);
+            RectF box = new RectF(x, y, Math.min(bounds.right, x + width),
+                    Math.min(bounds.bottom, y + plan.rows[line].height(wrappedGap) * ratio));
+            if (box.isEmpty()) continue;
             paint.setColor((background & 0xFFFFFF) | Math.round(Color.alpha(background) * alpha / 255f) << 24);
             canvas.drawRoundRect(box, Math.min(5 * scale, bounds.height() / 5), Math.min(5 * scale, bounds.height() / 5), paint);
             if (!sign.image.isEmpty()) {
@@ -217,6 +240,7 @@ public final class StockManeuverCardRenderer {
                     Layout.Alignment.ALIGN_CENTER);
             x += width + plan.gap;
         }
+        return colorRisk;
     }
     private void label(Canvas canvas, String value, RectF bounds, int color, int alpha,
                        float size, int weight, int lines, Layout.Alignment alignment) {
@@ -285,29 +309,63 @@ public final class StockManeuverCardRenderer {
         key = key * 31 + state.displayAuxiliaryText.hashCode();
         key = key * 31 + (state.auxiliaryImage.isEmpty() ? 0 : 1);
         key = key * 31 + (state.auxiliaryLanes.isEmpty() ? 0 : 1);
-        key = key * 31 + state.signs.size();
-        for (StockManeuverCardState.Sign sign : state.signs) {
+        return signKey(signKey(key, state.signs), state.followingSigns);
+    }
+
+    // A plan retains the visible sign objects used for drawing, including image and paint.
+    private static long signKey(long key, List<StockManeuverCardState.Sign> signs) {
+        key = key * 31 + signs.size();
+        for (StockManeuverCardState.Sign sign : signs) {
             key = key * 31 + sign.text.hashCode();
-            key = key * 31 + (sign.image.isEmpty() ? 0 : 1);
-        }
-        key = key * 31 + state.followingSigns.size();
-        for (StockManeuverCardState.Sign sign : state.followingSigns) {
-            key = key * 31 + sign.text.hashCode();
-            key = key * 31 + (sign.image.isEmpty() ? 0 : 1);
+            key = key * 31 + sign.image.hashCode();
+            key = key * 31 + sign.color;
+            key = key * 31 + sign.background;
         }
         return key;
     }
 
+    /** Honor explicit transparent foregrounds without leaving an empty badge or line. */
+    static List<StockManeuverCardState.Sign> visibleSigns(List<StockManeuverCardState.Sign> source,
+                                                          JSONObject options) {
+        if (source.isEmpty() || !options.optBoolean("showRoadBadge", true)) {
+            return java.util.Collections.emptyList();
+        }
+        Integer text = optionalColor(options, "sourceTextColor");
+        Integer icon = optionalColor(options, "sourceSignColor");
+        java.util.ArrayList<StockManeuverCardState.Sign> filtered = null;
+        for (int i = 0; i < source.size(); i++) {
+            StockManeuverCardState.Sign sign = source.get(i);
+            Integer tint = sign.image.isEmpty() ? text : icon;
+            if (Color.alpha(tint == null ? sign.color : tint) == 0) {
+                if (filtered == null) filtered = new java.util.ArrayList<>(source.subList(0, i));
+            } else if (filtered != null) {
+                filtered.add(sign);
+            }
+        }
+        return filtered == null ? source : filtered;
+    }
+
     /** Measure and draw each road label at the same width, including mixed icon/text rows. */
     static final class BadgePlan {
-        final Block block = new Block(0);
+        final List<StockManeuverCardState.Sign> items;
+        final Block block;
+        final Block[] rows;
+        final int[] line;
         final float[] widths;
         final float gap, maxPadding;
+        final boolean constrained;
 
         BadgePlan(TextPaint paint, List<StockManeuverCardState.Sign> signs, float width,
                   float size, float px, int lines) {
+            this(paint, signs, width, size, px, lines, false);
+        }
+
+        BadgePlan(TextPaint paint, List<StockManeuverCardState.Sign> signs, float width,
+                  float size, float px, int lines, boolean reflow) {
+            items = signs;
             maxPadding = 3 * px;
             widths = new float[signs.size()];
+            line = new int[signs.size()];
             paint.setTextSize(size);
             float total = 0;
             for (int i = 0; i < signs.size(); i++) {
@@ -316,17 +374,36 @@ public final class StockManeuverCardRenderer {
             }
             float space = Math.min(3 * px, width / Math.max(1, signs.size() * 4));
             int spaces = Math.max(0, signs.size() - 1);
-            gap = total + space * spaces > width ? 0 : space;
-            float factor = Math.min(1, Math.max(0, width - gap * spaces) / Math.max(1, total));
+            gap = total + space * spaces <= width || (reflow && total > width) ? space : 0;
+            float factor = reflow ? 1 : Math.min(1, Math.max(0, width - gap * spaces) / Math.max(1, total));
+            // Preserve whole signs and their order. The line limit applies to text inside
+            // one sign, independently from the number of sign rows on an auto-height card.
+            float used = 0;
+            int row = 0;
+            boolean clipped = factor < 1;
             for (int i = 0; i < signs.size(); i++) {
-                widths[i] *= factor;
+                if (reflow && i > 0 && used + gap + widths[i] > width) {
+                    row++;
+                    used = 0;
+                }
+                line[i] = row;
+                clipped |= widths[i] > width;
+                widths[i] = Math.min(width, widths[i] * factor);
+                used += (used == 0 ? 0 : gap) + widths[i];
+            }
+            constrained = clipped;
+            rows = new Block[signs.isEmpty() ? 0 : row + 1];
+            for (int i = 0; i < rows.length; i++) rows[i] = new Block(0);
+            for (int i = 0; i < signs.size(); i++) {
                 StockManeuverCardState.Sign sign = signs.get(i);
+                Block badge = rows[line[i]];
                 if (sign.image.isEmpty()) {
-                    measureLabel(block, paint, sign.text, widths[i] - 2 * padding(i), size, lines);
+                    measureLabel(badge, paint, sign.text, widths[i] - 2 * padding(i), size, lines);
                 } else {
-                    block.fixed = Math.max(block.fixed, size * 1.25f);
+                    badge.fixed = Math.max(badge.fixed, size * 1.25f);
                 }
             }
+            block = rows.length == 0 ? new Block(0) : rows.length == 1 ? rows[0] : new Block(rows);
         }
 
         static float naturalWidth(TextPaint paint, StockManeuverCardState.Sign sign,
@@ -356,6 +433,11 @@ public final class StockManeuverCardRenderer {
 
         CardPlan(StockManeuverCardState state, JSONObject options, float width, float height,
                  float px, float textScale, int font, int weight, boolean hud) {
+            this(state, options, width, height, px, textScale, font, weight, hud, true);
+        }
+
+        CardPlan(StockManeuverCardState state, JSONObject options, float width, float height,
+                 float px, float textScale, int font, int weight, boolean hud, boolean allowRoad) {
             if (hud) state = state.forHudCard();
             rawDistance = state.distance;
             distance = hud ? HudManeuverDistance.format(rawDistance,
@@ -387,17 +469,16 @@ public final class StockManeuverCardRenderer {
                     maxLines(options, "distanceSingleLine"));
             measure.setTypeface(face(weight));
             Block road = new Block(0);
-            if (options.optBoolean("showDirection", true)) {
+            if (allowRoad && options.optBoolean("showDirection", true)) {
                 measureLabel(road, measure, state.nextRoad, width, directionSize,
                         maxLines(options, "directionSingleLine"));
             }
-            boolean showSigns = options.optBoolean("showRoadBadge", true);
             int lines = maxLines(options, "roadBadgeSingleLine");
-            signs = new BadgePlan(measure, showSigns ? state.signs : java.util.Collections.emptyList(),
-                    width, badgeSize, px, lines);
-            followingSigns = new BadgePlan(measure,
-                    showSigns ? state.followingSigns : java.util.Collections.emptyList(),
-                    width, badgeSize, px, lines);
+            List<StockManeuverCardState.Sign> current = visibleSigns(state.signs, options);
+            List<StockManeuverCardState.Sign> following = visibleSigns(state.followingSigns, options);
+            boolean reflow = options.optBoolean("autoHeight", false);
+            BadgePlan badges = new BadgePlan(measure, current, width, badgeSize, px, lines, reflow);
+            BadgePlan next = new BadgePlan(measure, following, width, badgeSize, px, lines, reflow);
             boolean lanes = !state.auxiliaryLanes.isEmpty();
             auxIconSize = state.auxiliaryImage.isEmpty() && !lanes ? 0f
                     : Math.min(width * .3f, auxSize * 1.25f);
@@ -405,6 +486,16 @@ public final class StockManeuverCardRenderer {
             Block extra = new Block(auxIconSize);
             measureLabel(extra, measure, state.displayAuxiliaryText, auxWidth, auxSize,
                     maxLines(options, "auxiliarySingleLine"));
+            // Do not sacrifice the primary arrow or the distance for extra rows when
+            // the display is too short. Both measurement and drawing use the same limit.
+            float minimum = (vertical ? iconSize : 0) + primary.height(0) + road.height(0)
+                    + badges.block.height(0) + extra.height(0) + next.block.height(0);
+            if (minimum > height + .01f && (badges.rows.length > 1 || next.rows.length > 1)) {
+                badges = new BadgePlan(measure, current, width, badgeSize, px, lines);
+                next = new BadgePlan(measure, following, width, badgeSize, px, lines);
+            }
+            signs = badges;
+            followingSigns = next;
             rows = new ManeuverCardSpacing.Rows(height, requestedGap, vertical ? iconSize : 0,
                     primary, road, signs.block, extra, followingSigns.block);
             arrowGap = vertical && !state.distanceOnly && !state.distance.isEmpty() ? rows.gap : horizontalGap;

@@ -84,14 +84,14 @@ def verify_extract(root, artifact, archive_name, output_name):
 
 
 def verify_references(root, version):
-    """The 4.0.2 build also retains the exact two public install-over references."""
+    """The 4.0.2 and 4.0.3 builds also retain the exact two public install-over references."""
     tools = Path(__file__).resolve().parents[2]
-    inputs = tools / ('release402' if version == '4.0.2' else 'release400') / 'inputs.json'
+    inputs = tools / ('release' + version.replace('.', '') if version in ('4.0.2', '4.0.3') else 'release400') / 'inputs.json'
     pins = json.loads(inputs.read_text())
     pin = pins['navigatorPackagingBaseline']
     baseline = root / 'baseline' / pin['filename']
     assert list(baseline.parent.iterdir()) == [baseline] and digest(baseline) == pin['sha256']
-    if version == '4.0.2':
+    if version in ('4.0.2', '4.0.3'):
         previous = root / 'candidate' / 'previous'
         expected = {pins[k]['filename']: pins[k]['sha256'] for k in ('previousNatro', 'previousNavigator')}
         assert {p.name for p in previous.iterdir()} == set(expected), 'Wrong install-over APK set'

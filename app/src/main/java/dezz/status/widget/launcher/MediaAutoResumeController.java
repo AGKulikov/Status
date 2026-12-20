@@ -349,6 +349,10 @@ public final class MediaAutoResumeController {
                 StartupWorkCoordinator.mediaAutoResumeMinimumDelayMillis());
         long delayMillis = Math.max(0L, targetElapsed - SystemClock.elapsedRealtime());
         schedule(app, captureToken, 0, delayMillis, "initial_plan");
+        // Warm only local code and one random request ID during the user's delay.
+        // No player, provider, token or network is touched before the actual gate.
+        if (delayMillis > 0 && YANDEX_MUSIC_PACKAGE.equals(target))
+            java.util.concurrent.CompletableFuture.runAsync(NatroMusicBootstrap::prepareLocal);
         Log.i(TAG, "Scheduled auto-resume for " + target
                 + " after " + (delayMillis / 1_000L) + " s");
         PhoneConnectionJournal.append("media-auto-resume",
@@ -384,9 +388,6 @@ public final class MediaAutoResumeController {
         if (wait == MediaAutoResumeWifi.Wait.FIRST && YANDEX_MUSIC_PACKAGE.equals(target)) {
             DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_wait_started, since_capture_ms="
                     + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));
-            // No player process, provider, package checks, or media commands on this path.
-            // Leave the timer and the bounded IPC worker free if Wi-Fi connects now.
-            java.util.concurrent.CompletableFuture.runAsync(NatroMusicBootstrap::prepareLocal);
         }
     }
 

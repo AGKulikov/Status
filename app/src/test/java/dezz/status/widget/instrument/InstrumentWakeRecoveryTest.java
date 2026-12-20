@@ -30,6 +30,15 @@ public final class InstrumentWakeRecoveryTest {
             return refreshes.add(current);
         }
         final List<Consumer<Boolean>> completions = new ArrayList<>();
+        final List<BooleanSupplier> coldGuards = new ArrayList<>();
+        final List<Consumer<InstrumentWakeRecovery.FirstWindow>> coldResults = new ArrayList<>();
+        @Override public void tryFirstWindow(int display, BooleanSupplier current,
+                Consumer<InstrumentWakeRecovery.FirstWindow> complete) {
+            assertEquals(2, display);
+            assertTrue(current.getAsBoolean());
+            coldGuards.add(current);
+            coldResults.add(complete);
+        }
         final List<String> journal = new ArrayList<>();
         boolean hold, accept = true, readyWindow = true, idleNavigation, busy;
         long tabAt = -1, centerAt = -1;
@@ -1091,6 +1100,75 @@ public final class InstrumentWakeRecoveryTest {
             s.advance(60000);
             assertFalse(s.wake.admit(true, true));
             assertEquals(0, s.count());
+        }
+    }
+
+    @Test public void both402BootsNeedIndependentVacancyBeforeFirstWindow() {
+        // 20 Dec. Host, DRIVE, closed menu, 33 receipt, 33 dispatch, boot, first retained DIM read.
+        for (long[] t : new long[][] {
+                {14_575, 14_791, 15_052, 17_408, 17_428, 21_970, 30_029},
+                {14_289, 14_602, 14_763, 17_379, 17_417, 23_491, 44_771}}) {
+            for (InstrumentWakeRecovery.FirstWindow outcome : InstrumentWakeRecovery.FirstWindow.values()) {
+                Stand s = coldExit(t[0], t[1], t[2], t[3], t[4], t[5]);
+                s.advance(t[6] - s.time);
+                assertEquals(1, s.refreshes.size());
+                assertTrue(s.coldResults.isEmpty());
+                s.wake.navigationHealth(1, s.time, s.time);
+                assertEquals(1, s.coldResults.size());
+                assertFalse(s.wake.permitsRepair());
+                assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+                s.coldResults.get(0).accept(outcome);
+                assertEquals(outcome == InstrumentWakeRecovery.FirstWindow.READY, s.wake.permitsRepair());
+                assertFalse(s.coldGuards.get(0).getAsBoolean());
+                for (int i = 1; i < 46; i++) {
+                    s.advance(15_000);
+                    int before = s.coldResults.size();
+                    s.wake.navigationHealth(1, s.time, s.time);
+                    if (before < s.coldResults.size()) s.coldResults.get(before).accept(outcome);
+                }
+                assertEquals(outcome == InstrumentWakeRecovery.FirstWindow.UNAVAILABLE ? 3 : 1,
+                        s.coldResults.size());
+                assertEquals(0, s.resumes);
+                assertEquals(0, s.count());
+            }
+        }
+    }
+
+    @Test public void noFirstWindowAfterPriorityChangesEvenWithALateSuccessfulReply() {
+        for (String event : new String[]{"second33", "ar", "menu", "camera", "driver",
+                "stock", "disconnected", "off", "display", "process"}) {
+            Stand s = coldExit(14_575, 14_791, 15_052, 17_408, 17_428, 21_970);
+            s.advance(30_029 - s.time);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertTrue(s.coldGuards.get(0).getAsBoolean());
+            switch (event) {
+                case "second33": s.wake.action(33, s.time); break;
+                case "ar": s.wake.action(36, s.time); break;
+                case "menu": s.wake.vendor(null, false, true); break;
+                case "camera": s.wake.vehiclePriority(true); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "stock": s.wake.mode(1, s.time); break;
+                case "disconnected": s.wake.vendor(null, false, false, false); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "display": s.wake.watch(-1); break;
+                case "process": s.wake.dimMenuRestarted(); break;
+            }
+            assertFalse(event, s.coldGuards.get(0).getAsBoolean());
+            s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.READY);
+            assertFalse(event, s.wake.permitsRepair());
+            assertEquals(0, s.resumes);
+        }
+    }
+
+    @Test public void firstWindowDoesNotUseStaleModeOrSecondExitOrPostBootRevocation() {
+        for (int i = 0; i < 4; i++) {
+            Stand s = coldExit(14_575, 14_791, 15_052, 17_408, 17_428, 21_970);
+            s.advance(30_029 - s.time);
+            if (i == 0) s.wake.action(33, s.time);
+            if (i == 1) s.wake.navigationHealth(2, s.time, s.time);
+            if (i == 2) s.wake.yieldDisplay("driver_choice");
+            s.wake.navigationHealth(1, i == 3 ? s.time - 1_501 : s.time, s.time);
+            assertTrue(s.coldGuards.isEmpty());
         }
     }
 }

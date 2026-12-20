@@ -127,4 +127,27 @@ public final class StockManeuverCardStateTest {
         state = HudNavigationState.fromBridge(NavigationSnapshotV2.fromJson(root.toString()), null, state);
         assertFalse(state.hasDataFor(HudElementType.NAV_COMBINED)); assertEquals("", state.turnDistance);
     }
+
+    @Test public void blankRowsDoNotDisplaceTheOtherPartsOfAnInstruction() throws Exception {
+        String formatted = "\u200eМ-4\u00a0Дон";
+        for (String invisible : new String[]{"", "  ", "\u00a0", "\u202f", "\u200b\u200e\ufeff"}) {
+            JSONObject card = frame();
+            card.getJSONObject("main").put("nextRoad", invisible);
+            card.put("auxiliary", new JSONObject().put("kind", "NEXT_UPCOMING_MANEUVER")
+                    .put("prefix", "Затем").put("text", invisible));
+            card.put("signs", new JSONArray()
+                    .put(new JSONObject().put("kind", "Road").put("text", "М5").put("bg", -2).put("color", -1))
+                    .put(new JSONObject().put("kind", "Toponym").put("text", invisible).put("bg", -2).put("color", -1))
+                    .put(new JSONObject().put("kind", "Toponym").put("text", formatted).put("bg", -3).put("color", -2)));
+            StockManeuverCardState result = parse(card);
+            assertTrue(result.hasMain());
+            assertTrue(result.nextRoad.isEmpty());
+            assertFalse(result.hasAuxiliary());
+            assertEquals(2, result.signs.size());
+            assertEquals("М5", result.signs.get(0).text);
+            assertEquals(formatted, result.forHudCard().signs.get(1).text);
+            assertEquals(-3, result.signs.get(1).background);
+            assertEquals(-2, result.signs.get(1).color);
+        }
+    }
 }

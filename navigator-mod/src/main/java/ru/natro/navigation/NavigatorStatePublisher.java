@@ -413,6 +413,7 @@ final class NavigatorStatePublisher {
     private final NavigationPositionPolicy.FixOrder fixOrder = new NavigationPositionPolicy.FixOrder();
     private String lastTurnDecision = "";
     private String lastCardRouteStatus = "";
+    private long turnRejectedAt = -1;
     private PrimaryTurnSample activeTurnSample;
     private Object cameraListener;
     private WeakReference<Object> cameraListenerReference;
@@ -839,9 +840,11 @@ final class NavigatorStatePublisher {
 
     private void scheduleRouteReconcile(String eventName) {
         if ("onRouteLost".equals(eventName)) {
+            directCard.routeGap();
             decision.routeLost();
             comparison.reset();
         } else if ("onRouteFinished".equals(eventName)) {
+            directCard.routeGap();
             decision.routeFinished(routeEpoch);
             comparison.reset();
         }
@@ -1267,6 +1270,7 @@ final class NavigatorStatePublisher {
                 || (!onRoute && comparison.fixedRowDuringGap() != decision.fixedOnly());
         String state = routeStatus + "/" + decision.reason() + "/" + accepted
                 + "/" + candidate.identity + "/" + differs;
+        if (!accepted && routeActive && (turnRejectedAt < 0 || turnRejectedAt > at)) turnRejectedAt = at;
         if (!state.equals(lastTurnDecision)) {
             lastTurnDecision = state;
             sink.onDiagnostic("maneuver-choice status=" + routeStatus + ", reason=" + decision.reason()
@@ -1274,8 +1278,13 @@ final class NavigatorStatePublisher {
                     + ", raw=" + Integer.toHexString(candidate.identity.hashCode())
                     + ", selected=" + Integer.toHexString(manoeuvre.identity.hashCode())
                     + ", raw_m=" + candidate.distanceMeters + ", selected_m=" + manoeuvre.distanceMeters
-                    + ", remaining_m=" + remainingDistance + ", old_filter_differs=" + differs);
+                    + ", remaining_m=" + remainingDistance + ", old_filter_differs=" + differs
+                    + ", separation_dm=" + (finite(separation) ? Math.round(separation * 10d) : -1)
+                    + ", directed_dm=" + (finite(turn.directedMeters) ? Math.round(turn.directedMeters * 10d) : -1)
+                    + ", progress_age_ms=" + decision.progressAgeMs(at) + ", fixed_only=" + decision.fixedOnly()
+                    + ", gap_ms=" + (turnRejectedAt < 0 ? 0 : Math.max(0L, at - turnRejectedAt)));
         }
+        if (accepted || !routeActive) turnRejectedAt = -1;
         JSONArray trafficLightJson = new JSONArray();
         if (routeActive) {
             for (TrafficLightFrame light : trafficLights) trafficLightJson.put(light.toJson());
@@ -1505,7 +1514,8 @@ final class NavigatorStatePublisher {
         String card = factoryCard.update(context, routeEpoch, fixedOnly ? manoeuvre.identity : identity,
                 manoeuvre.type, fixedOnly ? manoeuvre.distanceMeters : meters,
                 manoeuvre.displayDistance, manoeuvre.nextRoad, details, sign, signs, onRoute ? lane : null,
-                onRoute ? anchor : null, onRoute ? direct : "", now);
+                onRoute ? anchor : null, onRoute ? direct : "", now,
+                directCard.currentFixed(), directCard.currentBalloon());
         activeTurnSample = factoryCard.sample;
         String event = directCard.diagnostic(onRoute ? turn.reason + "/" + factoryCard.status
                         : fixedOnly ? "status_gap/" + factoryCard.status : "inactive",

@@ -495,7 +495,9 @@ public final class SprutHubController {
                                     SourceBinding.DEFAULT_CONNECTOR_ID);
                             markBoundStatesStale();
                             updateState(State.ERROR, "disconnected: " + detail);
-                            scheduleReconnect(expectedGeneration, dns.failedRoute(), handover);
+                            scheduleReconnect(expectedGeneration, dns.failedRoute(), handover,
+                                    dns.failedRoute() == null && source.hasBoundNetwork()
+                                            && !source.usesEthernet() && !source.usedAlternateNetwork());
                         }
                     }, new SprutTransportTrace(expectedGeneration, connectionId,
                             SystemClock::elapsedRealtime, DiagnosticJournal::recordingState,
@@ -768,7 +770,7 @@ public final class SprutHubController {
                 if (!loss.confirmed(current.boundNetworkGone())) return;
                 synchronized (lock) {
                     if (authenticationCurrent(current, attempt))
-                        attempt.fail(new IOException("Sprut authentication network lost"), "network_lost");
+                        attempt.fail(new SprutTransportLoss(), "network_lost");
                 }
             }, 1_500L, 1_500L, TimeUnit.MILLISECONDS);
             attempt.result.whenComplete((value, error) -> watch.cancel(false));
@@ -1315,6 +1317,11 @@ public final class SprutHubController {
 
     private void scheduleReconnect(long expectedGeneration, @Nullable SprutDnsRecovery.Route failed,
                                    @Nullable SprutDnsRecovery.Route handover) {
+        scheduleReconnect(expectedGeneration, failed, handover, false);
+    }
+
+    private void scheduleReconnect(long expectedGeneration, @Nullable SprutDnsRecovery.Route failed,
+                                   @Nullable SprutDnsRecovery.Route handover, boolean wifiDrop) {
         synchronized (lock) {
             if (stopped || expectedGeneration != generation || !isConfigured() || client != null) return;
             long ticket = reconnectGate.arm();
@@ -1324,15 +1331,21 @@ public final class SprutHubController {
             long jitter = (long) (base * (Math.random() * 0.4d - 0.2d));
             long normalDelay = Math.max(500L, base + jitter);
             long routeDelay = failed == null ? normalDelay : failed.retryDelay(normalDelay, handover);
-            long delayMs = cloudPolicy == null ? routeDelay : cloudPolicy.retryDelay(failed, routeDelay);
+            long retryDelay = cloudPolicy == null ? routeDelay : cloudPolicy.retryDelay(failed, routeDelay);
+            SprutDnsRecovery.Route draining = wifiDrop && cloudPolicy != null
+                    ? SprutDnsRecovery.drainingEthernet() : null;
+            // Keep a single reconnect ticket. Even a hung platform lookup must not
+            // stall a later attempt indefinitely. A new route wakes us immediately.
+            long delayMs = draining == null ? retryDelay : Math.max(retryDelay, 12_000L);
             long scheduledAt = SystemClock.elapsedRealtime();
             DiagnosticJournal.info("spruthub.recovery", "reconnect scheduled; delay_ms=" + delayMs
                     + ", previous_connection_id=" + activeConnectionId + ", generation="
                     + expectedGeneration + ", reconnect_ticket=" + ticket
                     + ", dns_failure=" + (failed != null)
-                    + ", dns_backoff_added_ms=" + Math.max(0L, delayMs - normalDelay)
-                    + ", ethernet_repeat_added_ms=" + (delayMs - routeDelay)
-                    + ", handover_backoff_saved_ms=" + Math.max(0L, normalDelay - delayMs));
+                    + ", dns_backoff_added_ms=" + Math.max(0L, retryDelay - normalDelay)
+                    + ", ethernet_repeat_added_ms=" + (retryDelay - routeDelay)
+                    + ", waiting_for_prior_ethernet=" + (draining != null)
+                    + ", handover_backoff_saved_ms=" + Math.max(0L, normalDelay - retryDelay));
             try {
                 reconnectFuture = recoveryScheduler.schedule(() -> {
                     synchronized (lock) {
@@ -1351,7 +1364,20 @@ public final class SprutHubController {
                 reconnectGate.take(ticket);
                 return; // A late disconnect raced with service shutdown.
             }
-            if (failed != null) {
+            if (draining != null) {
+                // Off the controller lock. The default may change with no new onAvailable.
+                try {
+                    failedRouteWatch = recoveryScheduler.scheduleWithFixedDelay(() -> {
+                        SprutDnsRecovery.Route latest = readRecoveryRoute();
+                        if (SprutDnsRecovery.resumeAfterDrop(draining,
+                                SprutDnsRecovery.drainingEthernet(), latest,
+                                SystemClock.elapsedRealtime() - scheduledAt, retryDelay)) {
+                            advanceReconnect(expectedGeneration, ticket,
+                                    latest.improvesOn(draining) ? latest : null);
+                        }
+                    }, 200L, 250L, TimeUnit.MILLISECONDS);
+                } catch (RejectedExecutionException ignored) { /* Original timer remains armed. */ }
+            } else if (failed != null) {
                 // Android's Wi-Fi callback can arrive before default publication, or not at all.
                 // Bounded by the original reconnect timer on this same executor. No extra DNS
                 // request or endpoint ping. The actual system lookup remains the connectivity test.
@@ -1602,6 +1628,9 @@ public final class SprutHubController {
 
     private void failCurrentSession(@NonNull SprutHubRpcClient current,
                                     long expectedGeneration, @NonNull Throwable failure) {
+        Throwable reason = unwrap(failure);
+        boolean wifiDrop = reason instanceof SprutTransportLoss && current.hasBoundNetwork()
+                && !current.usesEthernet() && !current.usedAlternateNetwork();
         synchronized (lock) {
             if (!isCurrent(current, expectedGeneration)) return;
             if (cloudPolicy != null && current.usedAlternateNetwork()) cloudPolicy.clear();
@@ -1612,8 +1641,9 @@ public final class SprutHubController {
         values.markConnectorStale(ConnectorType.SPRUTHUB,
                 SourceBinding.DEFAULT_CONNECTOR_ID);
         markBoundStatesStale();
-        updateState(State.ERROR, "sync failed: " + safeMessage(unwrap(failure)));
-        scheduleReconnect(expectedGeneration);
+        updateState(State.ERROR, reason instanceof SprutTransportLoss
+                ? "disconnected: transport lost" : "sync failed: " + safeMessage(reason));
+        scheduleReconnect(expectedGeneration, null, null, wifiDrop);
     }
 
     private void closeClientLocked() {

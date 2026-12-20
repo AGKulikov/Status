@@ -102,6 +102,23 @@ def source():
     assert "http://" not in client and "UserDefaults" not in client
     assert "try DriveClient.domainID()" in ui and "existing.identifier == identity" in ui
     assert "DriveClient.fingerprint(host:" in ui and "DriveClient.pair(host:" in ui
+    # The human compares four groups. Only the full leaf from the rejected
+    # discovery challenge may authorize the subsequent PIN-bearing POST.
+    probe = client[client.index("private static func probe("):client.index("static func pair(host:")]
+    pair = client[client.index("static func pair(host:"):client.index("static func confirmPairing(")]
+    assert "expected: nil" in probe and "request.httpBody" not in probe and "Authorization" not in probe
+    assert "return digest" in probe and "prefix(16)" not in probe and "fingerprint.prefix(16)" in ui
+    assert "hex(fingerprint, 64)" in pair and "expected: fingerprint" in pair
+    assert pair.count('perform("pair"') == 1
+    assert "let accept = expected == full && !rejected && !invalid" in client
+    assert "site.host == host" in client and "site.port == DriveClient.port" in client
+    assert 'site.protocol == "https"' in client and "completionHandler(.cancelAuthenticationChallenge, nil)" in client
+    assert "Сверка кода до ввода PIN" in client and "Привязка после ввода PIN" in client
+    assert 'issue.userInfo["NatroDriveMessage"]' in ui and "issue.localizedDescription" not in ui
+    assert ui.index("self.record(.probe)") < ui.index("self.record(.received)") < ui.index("self.record(.pair)")
+    assert ui.index("self.record(.pair)") < ui.index("self.record(.saved)") < ui.index("record(.ready)")
+    assert 'DriveClient.Failure(rawValue: $0)' in ui
+    assert 'ANCSConnectionJournal.shared.append("files-drive", "stage=" + stage.rawValue + suffix)' in ui
     assert 'displayName: "Natro"' in ui and "NSFileProviderManager.add(domain)" in ui
     assert ui.index(".waitForChanges(") < ui.index("NSFileProviderManager.remove(") < ui.index("DriveClient.unpair()")
     assert "DriveClient.changeHost(" in ui and "signalEnumerator(for: .workingSet)" in ui

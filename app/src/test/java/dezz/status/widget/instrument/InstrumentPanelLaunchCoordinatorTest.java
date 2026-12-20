@@ -298,6 +298,44 @@ public final class InstrumentPanelLaunchCoordinatorTest {
         assertEquals(0, f.host.preparations);
     }
 
+    @Test public void vacantColdWindowSpendsProofOnceAndStillWaitsForAndroidFrame() {
+        Fixture f = new Fixture();
+        List<Boolean> results = new ArrayList<>();
+        boolean[] fresh = {true};
+        assertTrue(f.launch.requestFirstWindow(2, () -> fresh[0], results::add));
+        assertFalse(f.launch.requestFirstWindow(2, () -> true, results::add));
+        assertTrue(f.launch.firstWindowPending());
+        assertEquals(1, f.host.preparations);
+        assertEquals(1, f.host.starts);
+        fresh[0] = false;
+        f.clock.advance(4_000);
+        assertTrue(results.isEmpty());
+        f.host.window = visible(2);
+        f.launch.windowChanged();
+        assertEquals(java.util.Collections.singletonList(true), results);
+        assertFalse(f.launch.firstWindowPending());
+        assertFalse(f.launch.requestFirstWindow(2, () -> true, results::add));
+    }
+
+    @Test public void revokedColdProofCannotAllowWindowOrRetryEvenAfterTimeout() {
+        for (boolean preparing : new boolean[]{false, true}) {
+            Fixture f = new Fixture();
+            f.host.holdDim = preparing;
+            f.host.holdStart = !preparing;
+            boolean[] fresh = {true};
+            List<Boolean> results = new ArrayList<>();
+            assertTrue(f.launch.requestFirstWindow(2, () -> fresh[0], results::add));
+            fresh[0] = false;
+            assertFalse(f.host.dimGuards.get(0).getAsBoolean());
+            if (preparing) f.host.dimCompletions.get(0).accept(true);
+            else f.host.startCompletions.get(0).run();
+            f.clock.advance(30_000);
+            assertEquals(0, f.host.starts);
+            assertEquals(1, f.host.preparations);
+            assertEquals(java.util.Collections.singletonList(false), results);
+        }
+    }
+
     private static final class Fixture {
         final Clock clock = new Clock();
         final FakeHost host = new FakeHost();

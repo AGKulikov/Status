@@ -654,9 +654,12 @@ public final class IphoneDualTransportRuntimeV2 implements AutoCloseable, Effect
         Slot fresh = new Slot(transport, target, false);
         slot = fresh;
         try {
-            boolean enrolled = store.hasRouteAEnrollment(
-                    config.selectedSystemBondAddress, androidInstallationId.toString());
-            UUID helper = identities.learnedHelperIdentity();
+            boolean enrolled = mode(target.role()) == IphoneBleMode.ANDROID_CENTRAL
+                    ? store.requiresRouteAEnrollmentCheck(
+                            config.selectedSystemBondAddress, androidInstallationId.toString())
+                    : store.hasRouteAEnrollment(
+                            config.selectedSystemBondAddress, androidInstallationId.toString());
+            UUID helper = enrolled ? null : identities.learnedHelperIdentity();
             String helperId = enrolled || helper == null ? "" : helper.toString();
             // iOS moves service UUIDs into an Apple-only overflow area while a peripheral app is
             // backgrounded, so Android cannot make a filtered F201 scan a production bootstrap

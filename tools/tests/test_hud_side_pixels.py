@@ -73,6 +73,7 @@ class HudSidePixelTest(unittest.TestCase):
                     boolean same(Object o){return false;}
                     void configureTurnFactory(Object f,float a,float b){}
                     void configureView(android.view.View v){}
+                    void configureDirectionBlocks(android.view.View v,Object f,boolean night){}
                     Object createImage(Object t,Object a,float scale){return null;}
                 }
             """,
@@ -177,13 +178,13 @@ class HudSidePixelTest(unittest.TestCase):
                         int count=0;
                         for(boolean right:new boolean[]{false,true})
                         for(int w:new int[]{102,125,154})
-                        for(int reach:new int[]{36,40,54})
+                        for(int reach:new int[]{36,40,54,70})
                         for(int pad:new int[]{0,3})
                         for(int rise:new int[]{-18,-11,11,18}) {
                             int tail=reach+pad, left=right?0:tail, width=w+tail, h=62;
                             int split=right?w:tail, tip=right?width-pad:pad;
                             Footprint f=new Footprint(right?"RIGHT_CENTER":"LEFT_CENTER",width,h,
-                              (float)tip/width,.5f,new RectF(left+.2f,.1f,left+w-.3f,h-.2f),2);
+                              (float)tip/width,.5f,new RectF(left+.2f,.1f,left+w-.3f,h-.2f),reach==70 ? 3 : 2);
                             Footprint n=f.tiltSide(rise);
                             assert n!=null && n.sideRise()==rise && n.split==split;
                             Bitmap input=new Bitmap(width,h);
@@ -204,7 +205,7 @@ class HudSidePixelTest(unittest.TestCase):
                             }
                             count++;
                         }
-                        assert count==144;
+                        assert count==192;
                     }
                 }
             """
