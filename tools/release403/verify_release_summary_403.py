@@ -26,6 +26,7 @@ REQUIRED_REGRESSION_TESTS = prior.REQUIRED_REGRESSION_TESTS + (
     "test_navigation_startup_candidate.NavigatorStartupReleaseTest.test_403_requires_exact_402_and_new_bridge",
 )
 REQUIRED_ANDROID_TESTS = prior.REQUIRED_ANDROID_TESTS + (
+    ("ru.natro.navigation.UniformDirectionBlocksTest", "multiPartMapLabelsKeepOneBackingAndNativeInsets"),
     ("dezz.status.widget.DriverHomeWindowTest", "cancellingReplacementRestoresOriginalReleaseDeadline"),
     ("dezz.status.widget.instrument.InstrumentWakeRecoveryTest", "both402BootsTolerateCameraBeforeFirstCheckOnlyWithIndependentVacancy"),
     ("dezz.status.widget.instrument.InstrumentWakeRecoveryTest", "eachCameraReleaseRejectsEarlierSdkReadsAndIdleCallbacks"),

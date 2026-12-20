@@ -120,7 +120,7 @@ jobs:
           mkdir -p .github
           ln -s ../tests/fixtures/release-workflows .github/workflows
           trap 'unlink .github/workflows' EXIT
-          ./gradlew clean --no-daemon --no-configuration-cache
+          ./gradlew clean :app:compileGeelyDebugUnitTestJavaWithJavac --no-daemon --no-configuration-cache --max-workers=2
           ./gradlew :app:prepareNatroRenewal --no-daemon --no-configuration-cache --max-workers=2
           # Preparation and host tests share generated source directories.
           checks="$RUNNER_TEMP/renewal-passed"

@@ -191,6 +191,7 @@ def prepareNavigatorAliceTests = tasks.register("prepareNavigatorAliceTests", Co
         include "ru/natro/navigation/TurnBalloonLayout.java"
         include "ru/natro/navigation/BalloonGeometry.java"
         include "ru/natro/navigation/LaneGuidanceAppearance.java"
+        include "ru/natro/navigation/UniformDirectionBlocks.java"
         include "ru/natro/navigation/NavigationMapProfile.java"
         include "ru/natro/navigation/FloatingWindowProfile.java"
         include "ru/natro/navigation/HomeTopBarPolicy.java"
