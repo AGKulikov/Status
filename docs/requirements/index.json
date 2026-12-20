@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "841954498a8914d9075ea8b850db645ab7c36efe273e59172fb80a3e879c5ed6",
+  "ledger_sha256": "b4e78597de8041b0d089a3eaa3d650d99d96152609f846698229ebfa66bb4b05",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6660,7 +6660,7 @@
     {
       "key": "S475",
       "start": 9574,
-      "end": 9576,
+      "end": 9578,
       "level": 3,
       "title": "20.12.2026 · Видеозапись BENCH-001",
       "parents": [
