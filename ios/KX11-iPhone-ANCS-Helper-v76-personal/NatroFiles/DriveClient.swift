@@ -54,17 +54,39 @@ enum DriveClient {
     static func fingerprint(host: String) async throws -> String {
         guard !isExtension else { throw failure(403, "hello") }
         let address = try localIP(host)
+        do {
+            return try await probe(address)
+        } catch let problem as URLError {
+            // A permission prompt or a change of network can interrupt the
+            // first attempt. Only the credential-free probe may be retried.
+            switch problem.code {
+            case .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost:
+                try await Task.sleep(nanoseconds: 800_000_000)
+                do { return try await probe(address) }
+                catch let retry as URLError { throw transport(retry, operation: "hello") }
+            default:
+                throw transport(problem, operation: "hello")
+            }
+        }
+    }
+
+    private static func probe(_ address: String) async throws -> String {
+        try Task.checkCancellation()
         let verifier = Verifier(host: address, expected: nil)
         let session = makeSession(verifier)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: try endpoint(address, "hello"))
+        request.timeoutInterval = 10
         request.setValue("1", forHTTPHeaderField: "X-Natro-Drive")
         do {
             _ = try await session.data(for: request)
         } catch {
             try Task.checkCancellation()
-            if let digest = verifier.observed { return String(digest.prefix(16)) }
-            throw offline
+            if verifier.mismatch { throw wrongCertificate }
+            if verifier.invalidChallenge { throw challengeFailed("hello") }
+            if let digest = verifier.observed { return digest }
+            if let problem = error as? URLError { throw problem }
+            throw challengeFailed("hello")
         }
         throw invalidResponse
     }
@@ -72,19 +94,22 @@ enum DriveClient {
     static func pair(host: String, fingerprint: String, pin: String) async throws -> BackupGrant? {
         guard !isExtension else { throw failure(403, "pair") }
         let address = try localIP(host)
-        let short = fingerprint.filter { !$0.isWhitespace && $0 != "-" }.lowercased()
-        guard hex(short, 16), pin.utf8.count == 8, pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
+        // The UI shows the first 16 hex digits. Bind the POST to all 64
+        // digits observed before the user approved the comparison.
+        guard hex(fingerprint, 64), pin.utf8.count == 8, pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
             throw error(.notAuthenticated, "Проверьте код сертификата и восемь цифр PIN.")
         }
         let previous = try Vault.load()
-        if let saved = previous, !saved.certificate.hasPrefix(short) {
+        if let saved = previous, saved.certificate != fingerprint {
             throw error(.notAuthenticated, "Сначала отключите прежнюю магнитолу.")
         }
-        let verifier = Verifier(host: address, expected: previous?.certificate ?? short)
+        let verifier = Verifier(host: address, expected: fingerprint)
         let body = try JSONEncoder().encode(["pin": pin])
         let response = try await perform("pair", verifier: verifier, token: nil, body: body)
         let result: PairResult = try decode(response)
-        guard let digest = verifier.observed, hex(result.token, 64) else { throw invalidResponse }
+        guard let digest = verifier.observed, digest == fingerprint, hex(result.token, 64) else {
+            throw invalidResponse
+        }
         let grant = Grant(host: address, certificate: digest, token: result.token)
         do {
             try Task.checkCancellation()
@@ -275,8 +300,8 @@ enum DriveClient {
         } catch let problem as URLError {
             try Task.checkCancellation()
             if verifier.mismatch { throw wrongCertificate }
-            if problem.code == .cancelled { throw CancellationError() }
-            throw offline
+            if verifier.invalidChallenge { throw challengeFailed(operation) }
+            throw transport(problem, operation: operation)
         }
     }
 
@@ -302,6 +327,8 @@ enum DriveClient {
         private let lock = NSLock()
         private var digest: String?
         private var rejected = false
+        private var invalid = false
+        var invalidChallenge: Bool { lock.lock(); defer { lock.unlock() }; return invalid }
         var observed: String? { lock.lock(); defer { lock.unlock() }; return digest }
         var mismatch: Bool { lock.lock(); defer { lock.unlock() }; return rejected }
 
@@ -318,18 +345,21 @@ enum DriveClient {
                   site.host == host, site.port == DriveClient.port, site.protocol == "https",
                   let trust = site.serverTrust, let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
                   let leaf = chain.first else {
+                lock.lock()
+                invalid = true
+                lock.unlock()
                 completionHandler(.cancelAuthenticationChallenge, nil)
                 return
             }
             let bytes = SecCertificateCopyData(leaf) as Data
             let full = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             lock.lock()
-            // The short code is accepted exclusively for the first pairing.
-            // For ordinary requests expected is always the 64-digit Keychain pin.
-            let matches = (digest == nil || digest == full) && (expected == full || expected == String(full.prefix(16)))
+            // Discovery records the leaf and deliberately refuses the challenge.
+            // Only an identical, previously observed full leaf digest can send data.
+            if let previous = digest, previous != full { rejected = true }
+            if let expected = expected, expected != full { rejected = true }
             digest = full
-            rejected = rejected || !matches
-            let accept = !rejected
+            let accept = expected == full && !rejected && !invalid
             lock.unlock()
             if accept { completionHandler(.useCredential, URLCredential(trust: trust)) }
             else { completionHandler(.cancelAuthenticationChallenge, nil) }
@@ -347,7 +377,7 @@ enum DriveClient {
     }
 
     private static func validate(_ response: URLResponse, verifier: Verifier, url: URL, operation: String) throws {
-        guard !verifier.mismatch, verifier.observed != nil else { throw wrongCertificate }
+        guard !verifier.mismatch, !verifier.invalidChallenge, verifier.observed != nil else { throw wrongCertificate }
         guard let http = response as? HTTPURLResponse, response.url == url else { throw invalidResponse }
         guard http.statusCode == 200 else { throw failure(http.statusCode, operation) }
     }
@@ -422,17 +452,69 @@ enum DriveClient {
         return value
     }
 
-    private static func error(_ code: NSFileProviderError.Code, _ text: String, _ status: Int? = nil) -> NSError {
-        var info: [String: Any] = [NSLocalizedDescriptionKey: text]
+    enum Failure: String {
+        case unavailable, timeout, network, disconnected, tls, certificate, rejected, storage, protocolError
+    }
+
+    private static func error(_ code: NSFileProviderError.Code, _ text: String, _ status: Int? = nil,
+                              reason: Failure = .protocolError) -> NSError {
+        var info: [String: Any] = [NSLocalizedDescriptionKey: text, "NatroDriveMessage": true,
+                                   "NatroDriveFailure": reason.rawValue]
         if let status = status { info["NatroHTTPStatus"] = status }
         return NSError(domain: NSFileProviderError.errorDomain, code: code.rawValue, userInfo: info)
     }
     private static var invalidResponse: NSError { error(.cannotSynchronize, "Некорректный ответ магнитолы.") }
-    private static var wrongCertificate: NSError { error(.notAuthenticated, "Код сертификата магнитолы не совпал. Проверьте адрес и код.") }
-    private static var offline: NSError { error(.serverUnreachable, "Нет соединения с магнитолой. Проверьте Wi-Fi, доступ к локальной сети и службу «Файлы».") }
+    private static var wrongCertificate: NSError { error(.notAuthenticated, "Код сертификата магнитолы не совпал. Проверьте адрес и код.", reason: .certificate) }
+    private static func step(_ operation: String) -> String {
+        switch operation {
+        case "hello": return "Сверка кода до ввода PIN"
+        case "pair": return "Привязка после ввода PIN"
+        case "list": return "Получение списка папок"
+        case "backup", "backup-return": return "Передача резервной копии"
+        default: return "Обмен с «Файлами»"
+        }
+    }
+
+    private static func challengeFailed(_ operation: String) -> NSError {
+        error(.notAuthenticated, step(operation) + ". Не удалось проверить сертификат TLS службы «Файлы».", reason: .tls)
+    }
+
+    // Keep URLs, address, request body and underlying OS diagnostics out of UI and logs.
+    private static func transport(_ issue: URLError, operation: String) -> NSError {
+        let detail: String
+        let reason: Failure
+        switch issue.code {
+        case .cannotConnectToHost:
+            reason = .unavailable
+            detail = "Порт 8766 недоступен. Проверьте службу «Файлы» на магнитоле. Для Safari используется другой порт."
+        case .timedOut:
+            reason = .timeout
+            detail = "Служба «Файлы» не ответила вовремя. Проверьте адрес и состояние службы на магнитоле."
+        case .networkConnectionLost:
+            reason = .disconnected
+            detail = "Соединение прервалось. Проверьте, что магнитола осталась в той же сети."
+        case .notConnectedToInternet, .dataNotAllowed, .cannotFindHost:
+            reason = .network
+            detail = "Нет пути к магнитоле. Проверьте сеть, адрес и разрешение «Локальная сеть» для Natro."
+        case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
+             .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRejected,
+             .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection,
+             .userCancelledAuthentication, .userAuthenticationRequired:
+            return challengeFailed(operation)
+        default:
+            reason = .protocolError
+            detail = "Обмен с защищённой службой прерван. Проверьте состояние «Файлов» на магнитоле."
+        }
+        let recovery = operation == "pair" ? " Результат неизвестен. Откройте новый PIN и повторите сверку." : ""
+        return error(.serverUnreachable, step(operation) + ". " + detail + recovery, reason: reason)
+    }
 
     private static func failure(_ status: Int, _ operation: String) -> NSError {
         switch status {
+        case 503 where operation == "pair":
+            return error(.cannotSynchronize, "Магнитола не смогла сохранить привязку. Проверьте память магнитолы и откройте новый PIN.", status, reason: .storage)
+        case 400 where operation == "pair", 403 where operation == "pair":
+            return error(.cannotSynchronize, "Служба «Файлы» отклонила запрос привязки. Проверьте версии Natro и Helper.", status)
         case 424 where operation == "backup":
             return error(.serverUnreachable, "Нет ответа модуля Навигатора. Копия не создана. Откройте Навигатор на магнитоле и повторите проверку.", status)
         case 422 where operation == "backup":
@@ -443,7 +525,7 @@ enum DriveClient {
             return error(.cannotSynchronize, "Обновите Natro на магнитоле и подключите «Файлы» заново.", status)
         case 409 where operation.hasPrefix("backup"):
             return error(.cannotSynchronize, "Магнитола занята проверкой или копированием. Повторите позже.", status)
-        case 401: return error(.notAuthenticated, operation == "pair" ? "PIN неверен или устарел." : "Подключите магнитолу в Natro заново.", status)
+        case 401: return error(.notAuthenticated, operation == "pair" ? "PIN неверен или устарел." : "Подключите магнитолу в Natro заново.", status, reason: .rejected)
         case 403: return error(.cannotSynchronize, "Нет прав на это действие.", status)
         case 404: return error(.noSuchItem, "Файл или папка не найдены.", status)
         case 409 where operation == "delete": return error(.directoryNotEmpty, "Папка не пуста.", status)
@@ -464,7 +546,7 @@ enum DriveClient {
         private static let lock = NSLock()
         private static var accessGroup: String?
         private static var denied: NSError {
-            error(.notAuthenticated, "Нет доступа к общей связке ключей. Проверьте подпись Natro и расширения «Файлы».")
+            error(.notAuthenticated, "Нет доступа к общей связке ключей. Проверьте подпись Natro и расширения «Файлы».", reason: .storage)
         }
 
         private static func query() throws -> [String: Any] {
