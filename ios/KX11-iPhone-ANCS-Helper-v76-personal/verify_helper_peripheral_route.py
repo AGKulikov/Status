@@ -134,6 +134,24 @@ def verify_routine_recovery(route: str) -> None:
                   "self.routineSession?.proofRead == true", "self.routineSession?.generation == generation",
                   "self.preauthenticatedCentral == nil", "self.pendingEnrollmentBinding == nil"):
         assert check in begin
+    # CONFIRM already removed the routine session. The protected interval must
+    # be guarded unconditionally before any replacement or new proof is created.
+    confirm = route.split("private func handleRoutineConfirm(", 1)[1].split(
+        "private func clearEnrollmentSession(", 1)[0]
+    assert confirm.index("preauthenticatedCentral = PreauthenticatedCentral(") < confirm.index(
+        "HelperEnrollmentV1.makeRoutineAck(") < confirm.index("routineSession = nil")
+    protection, rest = hello.split("if let existing = routineSession", 1)
+    for check in ("if let proof = preauthenticatedCentral", "RoutineHelloDecision.mustKeepConfirmation(",
+                  "deadline: proof.deadlineUptimeNanoseconds", "sameGeneration: proof.generation == generation",
+                  "otherCentral: proof.centralID != centralID",
+                  "sameInstallation: proof.androidInstallationID == hello.androidInstallationID",
+                  "ackRead: proof.didReadAuthenticatedC4Ack", "encryptedHRead: proof.didReadEncryptedH",
+                  'tracePreHello("C4 exchange busy")'):
+        assert check in protection
+    assert "preauthenticatedCentral = nil" not in protection
+    busy = protection.split('tracePreHello("C4 exchange busy")', 1)[1].split("}", 1)[0]
+    assert "withResult: .requestNotSupported" in busy and "return" in busy
+    assert rest.index("try HelperEnrollmentV1.makeRoutineExchange(") < rest.index("preauthenticatedCentral = nil")
     assert hello.index("RoutineHelloDecision.decide(") < hello.index("guard lastRoutineHello") \
         < hello.index("try HelperEnrollmentV1.makeRoutineExchange(") < hello.index("let token = UUID()") \
         < hello.index("routineSession = RoutineSession(")
@@ -159,6 +177,18 @@ def verify_routine_recovery(route: str) -> None:
     with tempfile.TemporaryDirectory() as temp:
         test = Path(temp) / "main.swift"
         test.write_text(policy + r"""
+// Before expiry only the same generation, central and installation can start
+// a new HELLO, and only after BOTH reads. Preserve the enrollment-to-routine handoff.
+for input in 0..<32 {
+    for instant in [UInt64(99), 100, 101] {
+        let protect = RoutineHelloDecision.mustKeepConfirmation(
+            now: instant, deadline: 100, sameGeneration: input & 1 != 0,
+            otherCentral: input & 2 != 0, sameInstallation: input & 4 != 0,
+            ackRead: input & 8 != 0, encryptedHRead: input & 16 != 0
+        )
+        precondition(protect == (instant == 99 && input != 29))
+    }
+}
 for input in 0..<64 {
     let decision = RoutineHelloDecision.decide(
         sameGeneration: input & 1 != 0, sameCentral: input & 2 != 0,
@@ -173,7 +203,7 @@ for input in 0..<64 {
 }
 """)
         subprocess.run(["swift", str(test)], check=True)
-    print("PASS: 64 combinations of routine HELLO, proof delivery and protected exchange")
+    print("PASS: 64 routine HELLO combinations and 96 protected ACK/H combinations")
 
 
 def main() -> None:

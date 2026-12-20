@@ -17,6 +17,16 @@ enum EnrollmentReplayDecision {
 /// connection context after it was read. No authority or confirmation carries over.
 enum RoutineHelloDecision: Equatable {
     case reject, replay, replace
+
+    // CONFIRM retires RoutineSession. Its ACK and encrypted H now belong to
+    // PreauthenticatedCentral and must survive even an identical HELLO.
+    static func mustKeepConfirmation(now: UInt64, deadline: UInt64, sameGeneration: Bool,
+                                     otherCentral: Bool, sameInstallation: Bool,
+                                     ackRead: Bool, encryptedHRead: Bool) -> Bool {
+        guard now < deadline else { return false }
+        return !sameGeneration || otherCentral || !sameInstallation || !ackRead || !encryptedHRead
+    }
+
     static func decide(sameGeneration: Bool, sameCentral: Bool, sameInstallation: Bool,
                        sameHello: Bool, proofRead: Bool, protectedExchange: Bool) -> Self {
         guard sameGeneration, sameCentral, sameInstallation, !protectedExchange else { return .reject }
@@ -1095,11 +1105,15 @@ public enum HelperPeripheralRoute {
                 peripheral.respond(to: request, withResult: .requestNotSupported)
                 return
             }
-            // A plain HELLO must not displace an authenticated exchange from another
-            // central while Android is reading its ACK or proving encrypted H.
+            // Check before consulting routineSession, which is nil after CONFIRM.
             if let proof = preauthenticatedCentral,
-               Self.monotonicNow() < proof.deadlineUptimeNanoseconds,
-               proof.centralID != centralID || proof.androidInstallationID != hello.androidInstallationID {
+               RoutineHelloDecision.mustKeepConfirmation(
+                   now: Self.monotonicNow(), deadline: proof.deadlineUptimeNanoseconds,
+                   sameGeneration: proof.generation == generation,
+                   otherCentral: proof.centralID != centralID,
+                   sameInstallation: proof.androidInstallationID == hello.androidInstallationID,
+                   ackRead: proof.didReadAuthenticatedC4Ack, encryptedHRead: proof.didReadEncryptedH
+               ) {
                 tracePreHello("C4 exchange busy")
                 peripheral.respond(to: request, withResult: .requestNotSupported)
                 return
