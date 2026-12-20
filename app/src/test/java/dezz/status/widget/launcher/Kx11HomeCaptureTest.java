@@ -82,7 +82,7 @@ public class Kx11HomeCaptureTest {
         // vsync. Drive actual frame callbacks and drain the single worker in between.
         // The first draw can precede attach on a manually measured Presentation.
         ReflectionHelpers.callInstanceMethod(root.getViewTreeObserver(), "dispatchOnDraw");
-        ShadowChoreographer.setPaused(false);
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         for (int i=0; i<24; i++) {
             worker.submit(() -> {}).get(10, TimeUnit.SECONDS);
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32));
