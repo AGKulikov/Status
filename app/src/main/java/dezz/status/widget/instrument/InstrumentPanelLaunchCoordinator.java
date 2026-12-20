@@ -21,7 +21,7 @@ final class InstrumentPanelLaunchCoordinator {
         Settings settings();
         boolean displayAvailable(int displayId);
         WindowState window();
-        void prepareDim(BooleanSupplier allowed, Consumer<Boolean> completion);
+        void prepareDim(BooleanSupplier allowed, Runnable beforeSwitch, Consumer<Boolean> completion);
         void startPanel(int displayId, BooleanSupplier current, BooleanSupplier allowed,
                         Consumer<Boolean> completion);
         void reloadPanel();
@@ -82,6 +82,7 @@ final class InstrumentPanelLaunchCoordinator {
         int displayRetries, attempts, phaseVersion;
         long windowDeadline;
         BooleanSupplier recoveryAllowed;
+        Runnable beforeSwitch = () -> {};
         Consumer<Boolean> firstWindowResult;
         Phase phase = Phase.DISPLAY;
 
@@ -146,13 +147,14 @@ final class InstrumentPanelLaunchCoordinator {
     /** Unlike late-wake, DIM still needs preparation. A single attempt owns
      * the fresh authorization through mode setup and durable token issuance.
      * Waiting for the frame after submission no longer spends that authorization. */
-    boolean requestFirstWindow(int display, BooleanSupplier fresh, Consumer<Boolean> result) {
+    boolean requestFirstWindow(int display, BooleanSupplier fresh, Runnable beforeSwitch, Consumer<Boolean> result) {
         Settings settings = host.settings();
         if (pending != null || !settings.enabled || !settings.autostart || display != 2
                 || settings.displayId != display || !host.displayAvailable(display)
                 || host.window().alive || !fresh.getAsBoolean()) return false;
         Request request = new Request(++nextRequest, settings, true, true, "cold-vacant");
         request.recoveryAllowed = fresh;
+        request.beforeSwitch = beforeSwitch;
         request.firstWindowResult = result;
         pending = request;
         trace(request, "first_window verified_vacancy=true display=" + display);
@@ -238,7 +240,7 @@ final class InstrumentPanelLaunchCoordinator {
             if (inPhase(request, Phase.PREPARE, phaseVersion)) finish(request, "dim-timeout");
         });
         host.prepareDim(() -> pending == request && (request.firstWindowResult == null
-                || request.recoveryAllowed.getAsBoolean()), success -> {
+                || request.recoveryAllowed.getAsBoolean()), request.beforeSwitch, success -> {
             if (!inPhase(request, Phase.PREPARE, phaseVersion)) return;
             if (!success) {
                 retry(request, "dim-not-ready");

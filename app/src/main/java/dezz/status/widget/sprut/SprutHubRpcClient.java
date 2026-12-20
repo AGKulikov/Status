@@ -177,6 +177,8 @@ public final class SprutHubRpcClient implements Closeable {
 
     boolean usesEthernet() { return cloudTransport != null && cloudTransport.ethernet(); }
 
+    boolean usesWifi() { return cloudTransport != null && cloudTransport.wifi(); }
+
     boolean usedAlternateNetwork() { return cloudTransport != null && cloudTransport.alternate(); }
 
     public boolean isOpen() {

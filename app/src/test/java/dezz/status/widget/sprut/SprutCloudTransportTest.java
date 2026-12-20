@@ -53,6 +53,25 @@ public final class SprutCloudTransportTest {
         return new SprutDnsRecovery.Route(true, network, true, wired, ANSWER, target);
     }
 
+    @Test public void bothDefaultAndAlternateWifiAreEligibleForTheDrainingEthernetGuard()
+            throws Exception {
+        assertFalse(transport.wifi());
+        for (boolean alternate : new boolean[]{false, true}) {
+            endpoint.alternate = alternate;
+            route.set(selected("wifi", false, endpoint));
+            recovery.observe(transport).lookup(HOST);
+            assertTrue(transport.wifi());
+        }
+        endpoint.alternate = false;
+        route.set(selected("wired", true, endpoint));
+        recovery.observe(transport).lookup(HOST);
+        assertFalse(transport.wifi());
+        route.set(new SprutDnsRecovery.Route(true, "system", true));
+        recovery.observe(transport).lookup(HOST);
+        assertFalse(transport.wifi());
+        assertEquals(0, endpoint.sockets);
+    }
+
     @Test public void lookupAndEveryRawSocketUseTheSameSelectedNetwork() throws Exception {
         endpoint.alternate = true;
         route.set(selected("sensitive", false, endpoint));

@@ -61,4 +61,37 @@ public final class InstrumentColdWindowQueryTest {
             assertFalse(q.fresh(2_501));
         }
     }
+
+    private static InstrumentColdWindowQuery.Result framed(InstrumentColdWindowQuery q, String dump) {
+        Matcher token = Pattern.compile("NATRO_EXIT_[a-f0-9]{32}").matcher(q.command(1_000));
+        assertTrue(token.find());
+        return q.finish(token.group() + "_BEGIN\n" + dump + token.group() + ":0", null, 2_499);
+    }
+
+    @Test public void expiryWhileQueuedOnMainIsNotAConfirmedConflict() {
+        InstrumentColdWindowQuery q = new InstrumentColdWindowQuery();
+        InstrumentColdWindowQuery.Result parsed = framed(q, CLEAR);
+        assertEquals(VACANT, q.atAdmission(parsed, 2_200, 300));
+        assertEquals(EXPIRED, q.atAdmission(parsed, 2_201, 300));
+        assertEquals(VACANT, q.atAdmission(parsed, 2_500, 0));
+        assertEquals(EXPIRED, q.atAdmission(parsed, 2_501, 0));
+        assertEquals(OCCUPIED, q.atAdmission(OCCUPIED, 2_501, 300));
+        assertEquals(TRANSPORT, q.atAdmission(TRANSPORT, 2_501, 300));
+    }
+
+    @Test public void completeLargeSnapshotStillChecksTheLastWindowAndRejectsOverflow() {
+        StringBuilder dump = new StringBuilder(START).append(HUD).append(MENU);
+        // Other displays can push a valid KX11 dump past the generic shell cap.
+        String padding = new String(new char[2500]).replace('\0', 'x');
+        for (int i = 2; i < 60; i++) {
+            dump.append(activity(i, "test", ".Main", "[0,0][1920,720]")
+                    .replace("mDisplayId=2", "mDisplayId=0")).append("    ").append(padding).append('\n');
+        }
+        assertTrue(dump.length() > 128 * 1024);
+        assertEquals(VACANT, framed(new InstrumentColdWindowQuery(), dump.toString() + END));
+        String conflict = activity(60, "foreign", ".Camera", "[0,0][1920,720]");
+        assertEquals(OCCUPIED, framed(new InstrumentColdWindowQuery(), dump.toString() + conflict + END));
+        while (dump.length() <= 1024 * 1024) dump.append("    ").append(padding).append('\n');
+        assertNotEquals(VACANT, framed(new InstrumentColdWindowQuery(), dump.toString() + END));
+    }
 }

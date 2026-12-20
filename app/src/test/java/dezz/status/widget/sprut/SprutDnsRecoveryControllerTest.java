@@ -392,6 +392,80 @@ public class SprutDnsRecoveryControllerTest {
         assertEquals(11L, field(controller, "activeConnectionId"));
     }
 
+    private static SprutCloudTransport.Endpoint binding(boolean alternate) {
+        return new SprutCloudTransport.Endpoint() {
+            public List<InetAddress> lookup(String host) {
+                return Collections.singletonList(InetAddress.getLoopbackAddress());
+            }
+            public java.net.Socket socket() { throw new AssertionError("unwanted socket"); }
+            public boolean gone() { return true; }
+            public boolean alternate() { return alternate; }
+        };
+    }
+
+    @Test public void alternateWifiTransportLossWaitsForValidationThenOpensOnlyOnce() throws Exception {
+        release.countDown();
+        assertTrue(oldOpened.await(3, TimeUnit.SECONDS));
+        assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+        // Simulate the network binding independently of the real loopback WebSocket.
+        SprutDnsRecovery.Route wifi = new SprutDnsRecovery.Route(true, defaultNetwork, true,
+                false, null, binding(true));
+        SprutDnsRecovery wifiDns = new SprutDnsRecovery(() -> wifi);
+        SprutCloudTransport transport = new SprutCloudTransport(wifiDns,
+                host -> { throw new AssertionError("unwanted DNS"); }, ignored -> { });
+        wifiDns.observe(transport).lookup("fixture.invalid");
+        set(old, "cloudTransport", transport);
+        set(controller, "cloudPolicy", new SprutCloudTransport.Policy());
+
+        // Leave a real retired resolver in the process-wide retirement slot.
+        SprutDnsRecovery.Route wired = new SprutDnsRecovery.Route(true, "wired", true,
+                true, null, binding(false));
+        SprutDnsRecovery previous = new SprutDnsRecovery(() -> wired);
+        CountDownLatch blocked = new CountDownLatch(1), drain = new CountDownLatch(1);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        Future<?> stale = worker.submit(() -> previous.observe(host -> {
+            blocked.countDown();
+            try { assertTrue(drain.await(10, TimeUnit.SECONDS)); }
+            catch (InterruptedException e) { throw new AssertionError(e); }
+            return Collections.singletonList(InetAddress.getLoopbackAddress());
+        }).lookup("fixture.invalid"));
+        try {
+            assertTrue(blocked.await(2, TimeUnit.SECONDS));
+            assertTrue(previous.retireIfNetworkImproved(wifi));
+            assertSame(wired, SprutDnsRecovery.drainingEthernet());
+            recovery.expectedWatchPeriod = 250L;
+            java.lang.reflect.Method fail = SprutHubController.class.getDeclaredMethod(
+                    "failCurrentSession", SprutHubRpcClient.class, long.class, Throwable.class);
+            fail.setAccessible(true);
+            fail.invoke(controller, old, 7L, new SprutTransportLoss());
+            assertEquals(2, recovery.tasks.size());
+            Task retry = recovery.tasks.get(0), monitor = recovery.tasks.get(1);
+            assertEquals(12_000L, retry.delayMillis);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));
+            controller.onNetworkAvailable();
+            monitor.body.run();
+            assertNull(field(controller, "client"));
+            assertFalse(retry.isCancelled());
+            assertEquals(1, server.getRequestCount());
+
+            setValidated(true);
+            monitor.body.run();
+            assertTrue(retry.isCancelled());
+            assertTrue(monitor.isCancelled());
+            assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+            retry.body.run();
+            monitor.body.run();
+            assertEquals(11L, field(controller, "activeConnectionId"));
+            assertEquals(2, server.getRequestCount());
+        } finally {
+            drain.countDown();
+            worker.shutdown();
+            assertTrue(worker.awaitTermination(3, TimeUnit.SECONDS));
+        }
+        assertTrue(assertThrows(ExecutionException.class, stale::get).getCause()
+                instanceof java.net.UnknownHostException);
+    }
+
     @Test public void pausedFailedDnsRetryCannotRestartEvenOnReadyRoute() throws Exception {
         scheduleFailure(new SprutDnsRecovery.Route(true, "wired", true, true, null));
         Task retry = recovery.tasks.get(0), monitor = recovery.tasks.get(1);
@@ -433,13 +507,14 @@ public class SprutDnsRecoveryControllerTest {
     }
     private static final class ManualScheduler extends ScheduledThreadPoolExecutor {
         final List<Task> tasks = new CopyOnWriteArrayList<>();
+        long expectedWatchPeriod = 1_000L;
         ManualScheduler() { super(1); }
         @Override public ScheduledFuture<?> schedule(Runnable command, long delay, TimeUnit unit) {
             Task task = new Task(command, unit.toMillis(delay)); tasks.add(task); return task;
         }
         @Override public ScheduledFuture<?> scheduleWithFixedDelay(Runnable command, long initial,
                                                                     long period, TimeUnit unit) {
-            assertEquals(1_000L, unit.toMillis(period));
+            assertEquals(expectedWatchPeriod, unit.toMillis(period));
             return schedule(command, initial, unit);
         }
     }

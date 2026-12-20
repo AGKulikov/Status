@@ -30,6 +30,8 @@ public final class InstrumentWakeRecoveryTest {
             return refreshes.add(current);
         }
         final List<Consumer<Boolean>> completions = new ArrayList<>();
+        long observedTabAt = -1;
+        @Override public long firstWindowTabAt() { return observedTabAt; }
         final List<BooleanSupplier> coldGuards = new ArrayList<>();
         final List<Consumer<InstrumentWakeRecovery.FirstWindow>> coldResults = new ArrayList<>();
         @Override public void tryFirstWindow(int display, BooleanSupplier current,
@@ -217,6 +219,7 @@ public final class InstrumentWakeRecoveryTest {
         s.advance(drive - s.time);
         s.wake.ignition(DRIVE);
         s.advance(tab5 - s.time);
+        s.observedTabAt = s.time;
         s.wake.vendor(null, true, true); // Tab 5, center unobserved. No confirmed idle pair.
         s.advance(processed - s.time);
         s.wake.action(33, receipt);
@@ -1262,6 +1265,54 @@ public final class InstrumentWakeRecoveryTest {
             if (i == 2) s.wake.yieldDisplay("driver_choice");
             s.wake.navigationHealth(1, i == 3 ? s.time - 1_501 : s.time, s.time);
             assertTrue(s.coldGuards.isEmpty());
+        }
+    }
+
+    @Test public void centerBeforeTabConsumesNoColdChecksAndWaitsForNewerHealth() {
+        for (long[] t : new long[][] {
+                {14_575, 14_791, 15_052, 17_408, 17_428, 21_970, 30_029},
+                {14_289, 14_602, 14_763, 17_379, 17_417, 23_491, 44_771}}) {
+            // Model the observed menu event as center=0 only. The independent
+            // tab notification is deliberately delayed past three health reads.
+            Stand s = coldExit(t[0], t[1], t[2], t[3], t[4], t[5]);
+            s.observedTabAt = -1;
+            s.advance(t[6] - s.time);
+            long elapsedOffset = 8_000;
+            for (int n = 0; n < 3; n++) {
+                s.wake.navigationHealth(1, s.time + elapsedOffset, s.time + elapsedOffset);
+                assertTrue(s.coldResults.isEmpty());
+                s.advance(15_000);
+            }
+            s.observedTabAt = s.time;
+            s.wake.vendor(null, true, true);
+            s.advance(200);
+            for (long at : new long[] {s.observedTabAt - 1, s.observedTabAt})
+                s.wake.navigationHealth(1, at + elapsedOffset, s.time + elapsedOffset);
+            assertTrue(s.coldResults.isEmpty());
+            s.wake.navigationHealth(1, s.time + elapsedOffset, s.time + elapsedOffset);
+            assertEquals(1, s.coldResults.size());
+            assertFalse(s.wake.permitsRepair());
+            s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.READY);
+            assertTrue(s.wake.permitsRepair());
+            assertEquals(0, s.resumes);
+        }
+    }
+
+    @Test public void conflictingFreshHealthCancelsInFlightColdSnapshotEvenWithoutModeCallback() {
+        for (int mode : new int[] {2, 4}) {
+            Stand s = coldExit(14_575, 14_791, 15_052, 17_408, 17_428, 21_970);
+            s.advance(30_029 - s.time);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertTrue(s.coldGuards.get(0).getAsBoolean());
+            s.advance(100);
+            s.wake.navigationHealth(mode, s.time, s.time);
+            assertFalse(s.coldGuards.get(0).getAsBoolean());
+            s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.READY);
+            s.advance(15_000);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertEquals(1, s.coldResults.size());
+            assertFalse(s.wake.permitsRepair());
+            assertEquals(0, s.resumes);
         }
     }
 }

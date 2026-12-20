@@ -113,9 +113,14 @@ final class SprutDnsRecovery {
                                    long elapsed, long normalDelay) {
         // A still-visible Wi-Fi socket may be the one that just failed.
         // Never convert that stale reading into an immediate reconnect loop.
-        if (elapsed < normalDelay) return false;
-        return pending != draining || !latest.known || latest.network == null
-                || latest.replaces(draining);
+        // Android can publish no default, a new unvalidated network, or fail a
+        // capabilities read during handover. None is a reason to spend the one
+        // retry early. The controller's independent fallback timer still runs.
+        if (elapsed < normalDelay || !latest.known || latest.network == null || !latest.ready)
+            return false;
+        // A different lookup can occupy the slot between samples. Compare the
+        // actual routes, not the identities of the resolver request objects.
+        return pending == null || (latest.replaces(draining) && latest.replaces(pending));
     }
 
     private final Supplier<Route> route;

@@ -118,8 +118,12 @@ public final class MediaAutoResumeController {
 
     static java.util.function.BooleanSupplier browserPlayPermit(Context context, boolean boot) {
         Context app = applicationContext(context);
+        return browserPlayPermit(app, boot, state(app).getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE));
+    }
+
+    private static java.util.function.BooleanSupplier browserPlayPermit(Context app, boolean boot,
+                                                                        long capture) {
         long manual = MANUAL_GENERATION.get();
-        long capture = state(app).getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE);
         java.util.function.BooleanSupplier owner = () -> manual == MANUAL_GENERATION.get() && (!boot
                 || (captureManualGeneration == manual
                 && state(app).getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE) == capture
@@ -133,8 +137,13 @@ public final class MediaAutoResumeController {
             java.util.function.BooleanSupplier permit,
             java.util.function.Supplier<MediaResumeCommand.DispatchTrace> dispatch) {
         synchronized (EXECUTION_LOCK) {
+            SharedPreferences plan = state(applicationContext(context));
+            long owner = plan.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE);
             if (!permit.getAsBoolean()) return null;
             MediaResumeCommand.DispatchTrace trace = dispatch.get();
+            // Session / transport Binder calls can outlive their boot and manual owner.
+            if (owner != plan.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)
+                    || captureManualGeneration != MANUAL_GENERATION.get()) return trace;
             if (trace.result == MediaResumeCommand.Result.WAITING_FOR_WIFI) {
                 waitForBrowserWifi(context, permit);
             } else {
@@ -478,19 +487,19 @@ public final class MediaAutoResumeController {
                         yandexReceiverGraceActive, yandexBrowserBootstrapRequested,
                         yandexSessionPlayAttempted,
                         state.getInt(KEY_YANDEX_RECEIVER_ATTEMPTS, yandexReceiverCommandSent ? 1 : 0)),
-                browserPlayPermit(app, true));
-        if (trace.result == MediaResumeCommand.Result.PLAY_CANCELLED) return;
+                browserPlayPermit(app, true, bootToken));
+        if (trace.result == MediaResumeCommand.Result.PLAY_CANCELLED
+                || bootToken != state.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)
+                || bootToken != state.getLong(KEY_BOOT_TOKEN, Long.MIN_VALUE)
+                || state.getBoolean(KEY_COMPLETED, true)
+                || captureManualGeneration != MANUAL_GENERATION.get()) return;
         if (trace.result == MediaResumeCommand.Result.WAITING_FOR_WIFI) {
             waitForWifi(app, state, bootToken, attempt, target);
             return;
         }
         long dispatchFinishedAt = SystemClock.elapsedRealtime();
-        long firstCommandAt = state.getLong(KEY_FIRST_COMMAND_ELAPSED, Long.MIN_VALUE);
-        SharedPreferences.Editor commandTiming = state.edit()
-                .putLong(KEY_LAST_COMMAND_ELAPSED, dispatchFinishedAt);
-        if (firstCommandAt == Long.MIN_VALUE) {
-            commandTiming.putLong(KEY_FIRST_COMMAND_ELAPSED, dispatchStartedAt);
-        }
+        SharedPreferences.Editor commandTiming = state.edit();
+        recordPlayReturn(state, commandTiming, trace.result, dispatchFinishedAt);
         if (YANDEX_MUSIC_PACKAGE.equals(target)
                 && trace.result == MediaResumeCommand.Result.RECEIVER_COMMAND) {
             // Retry only after the grace period when no usable browser endpoint exists.
@@ -644,6 +653,17 @@ public final class MediaAutoResumeController {
         }
     }
 
+    /** Preparation and observation are not commands. Use the return of the actual
+     * dispatch on either path, never a network poll, a bind, or an already-playing session. */
+    static void recordPlayReturn(SharedPreferences plan, SharedPreferences.Editor timing,
+                                 MediaResumeCommand.Result result, long now) {
+        if (result != MediaResumeCommand.Result.SESSION_COMMAND
+                && result != MediaResumeCommand.Result.RECEIVER_COMMAND) return;
+        if (plan.getLong(KEY_FIRST_COMMAND_ELAPSED, Long.MIN_VALUE) == Long.MIN_VALUE)
+            timing.putLong(KEY_FIRST_COMMAND_ELAPSED, now);
+        timing.putLong(KEY_LAST_COMMAND_ELAPSED, now);
+    }
+
     /** Records the exact-session PLAY issued from a MediaBrowser callback. */
     static void onYandexBrowserSessionDispatch(@NonNull Context context,
                                                @NonNull MediaResumeCommand.Result result) {
@@ -653,7 +673,9 @@ public final class MediaAutoResumeController {
                 || !YANDEX_MUSIC_PACKAGE.equals(snapshot.getString(
                 KEY_TARGET_PACKAGE, "").trim())) return;
         if (result == MediaResumeCommand.Result.SESSION_COMMAND) {
-            snapshot.edit().putBoolean(KEY_YANDEX_SESSION_PLAY_ATTEMPTED, true).apply();
+            SharedPreferences.Editor timing = snapshot.edit();
+            recordPlayReturn(snapshot, timing, result, SystemClock.elapsedRealtime());
+            timing.putBoolean(KEY_YANDEX_SESSION_PLAY_ATTEMPTED, true).apply();
             onPlaybackObservation(app, YANDEX_MUSIC_PACKAGE, false);
         } else if (result == MediaResumeCommand.Result.ALREADY_PLAYING) {
             onPlaybackObservation(app, YANDEX_MUSIC_PACKAGE, true);
@@ -675,7 +697,7 @@ public final class MediaAutoResumeController {
                 DiagnosticJournal.infoAsync("music-bootstrap", "stage=playing_observed, since_capture_ms="
                         + elapsedSince(state, KEY_CAPTURE_ELAPSED, observedAt)
                         + ", since_first_dispatch_ms=" + elapsedSince(state, KEY_FIRST_COMMAND_ELAPSED, observedAt)
-                        + ", wave_mode=unknown, audio_output=unobserved");
+                        + ", timing_point=play_dispatch_returned, wave_mode=unknown, audio_output=unobserved");
             }
             PhoneConnectionJournal.append("media-auto-resume",
                     "trace event=playing_observed, target=" + target

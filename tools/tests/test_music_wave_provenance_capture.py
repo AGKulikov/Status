@@ -84,7 +84,41 @@ STUBS = {
             includes(MusicWaveDiagnostics.state(),"wave_return=READER_STOPPED");
             System.out.println("production offline network return PASS");
         }
+        static void lateReturn() {
+            generation=MusicWaveDiagnostics.captureGeneration();
+            android.content.Context context=new android.content.Context();
+            android.os.SystemClock.now=1001;
+            check(feed(8,1000,1,"QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE"),"offline");
+            android.os.SystemClock.now=181010;
+            MusicWaveDiagnostics.pollReturn(context);
+            includes(MusicWaveDiagnostics.state(),"wave_return=UNCONFIRMED_TIMEOUT");
+            android.os.SystemClock.now=200002;
+            check(feed(8,200001,2,"ONLINE_RETRY_FAILED reason=KEEP_OFFLINE_RESULT"),"retry after timeout");
+            includes(MusicWaveDiagnostics.state(),"wave_return=UNCONFIRMED_TIMEOUT");
+            includes(MusicWaveDiagnostics.state(),"wave_start_ms=1000,");
+            android.os.SystemClock.now=305674;
+            check(feed(8,305673,3,"NATIVE_SERVICE_AVAILABILITY reason=FULL"),"native full");
+            check(feed(8,305673,4,"ONLINE_MIGRATION_STARTED reason=ONLINE_SESSION_AVAILABLE"),"migration");
+            includes(MusicWaveDiagnostics.state(),"wave_first_full_after_start_ms=304673");
+            includes(MusicWaveDiagnostics.state(),"wave_commit_after_migration_ms=-1");
+            android.os.SystemClock.now=306582;
+            check(feed(8,306581,5,"QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=ONLINE"),"commit");
+            includes(MusicWaveDiagnostics.state(),"wave_return=LATE_ONLINE_COMMIT");
+            includes(MusicWaveDiagnostics.state(),"wave_commit_after_migration_ms=908");
+            includes(MusicWaveDiagnostics.state(),"wave_commit_after_start_ms=305581");
+            includes(MusicWaveDiagnostics.state(),"current_playback_queue_mode=UNKNOWN");
+            check(feed(8,306582,6,"QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE"),"next");
+            includes(MusicWaveDiagnostics.state(),"wave_first_full_after_start_ms=-1");
+            android.os.SystemClock.now=306600;
+            check(feed(8,306590,7,"ONLINE_MIGRATION_STARTED reason=ONLINE_SESSION_AVAILABLE"),"next migration");
+            check(feed(8,306593,8,"NATIVE_SERVICE_AVAILABILITY reason=OUTAGE"),"migration interrupted");
+            check(feed(8,306599,9,"QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=ONLINE"),"fresh commit");
+            includes(MusicWaveDiagnostics.state(),"wave_commit_after_migration_ms=-1");
+            includes(MusicWaveDiagnostics.state(),"wave_commit_after_start_ms=17");
+            System.out.println("late native queue recovery PASS");
+        }
         public static void main(String[] ignored)throws Exception {
+            if(ignored.length>0 && ignored[0].equals("late")){lateReturn();return;}
             if(ignored.length>0){returnToOnline(); return;}
             generation=MusicWaveDiagnostics.captureGeneration();
             check(feed(10,1000,1,"QUEUE_APPLIED reason=NATIVE_STATE_COMMITTED queue_mode=OFFLINE"),"old native commit");
@@ -116,6 +150,9 @@ STUBS = {
 }
 
 class MusicWaveProvenanceCaptureTest(unittest.TestCase):
+    def test_commit_after_timeout_preserves_origin_and_separates_native_migration(self):
+        self.run_replay(["late"], "late native queue recovery PASS")
+
     def test_production_capture_keeps_queue_history_separate_from_current_process(self):
         self.run_replay([], "production capture/summary chronology PASS")
 

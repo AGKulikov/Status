@@ -74,6 +74,12 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
         return selected != null && selected.ethernet;
     }
 
+    /** Both default and fallback Wi-Fi can be replacing an unfinished Ethernet lookup. */
+    boolean wifi() {
+        SprutDnsRecovery.Route selected = resolved;
+        return selected != null && !selected.ethernet;
+    }
+
     boolean bound() { return resolved != null; }
 
     boolean networkGone() {

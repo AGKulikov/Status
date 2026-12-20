@@ -16,6 +16,24 @@ public class SprutDnsRecoveryTest {
         return new SprutDnsRecovery.Route(true, network, true);
     }
 
+    @Test public void transientRouteReadingsCannotConsumeWifiDropRetry() {
+        SprutDnsRecovery.Route wired = new SprutDnsRecovery.Route(true, "wired", true, true, null);
+        for (SprutDnsRecovery.Route latest : new SprutDnsRecovery.Route[]{
+                SprutDnsRecovery.Route.unknown(), new SprutDnsRecovery.Route(true, null, false),
+                new SprutDnsRecovery.Route(true, "wifi", false)}) {
+            assertFalse(SprutDnsRecovery.resumeAfterDrop(wired, wired, latest, 1_500L, 981L));
+            assertFalse(SprutDnsRecovery.resumeAfterDrop(wired, null, latest, 1_500L, 981L));
+        }
+        assertTrue(SprutDnsRecovery.resumeAfterDrop(wired, wired, ready("wifi"), 2_000L, 981L));
+    }
+
+    @Test public void replacementOfDrainingLookupIsNotAFreeSlotOnSameEthernet() {
+        SprutDnsRecovery.Route wired = new SprutDnsRecovery.Route(true, "wired", true, true, null);
+        SprutDnsRecovery.Route replacement = new SprutDnsRecovery.Route(true, "wired", true, true, null);
+        assertFalse(SprutDnsRecovery.resumeAfterDrop(wired, replacement, wired, 2_000L, 981L));
+        assertTrue(SprutDnsRecovery.resumeAfterDrop(wired, null, wired, 2_000L, 981L));
+    }
+
     @Test public void wifiLossDoesNotRepeatPendingEthernetLookupAndReturnWakesRetry() throws Exception {
         SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();
         SprutCloudTransport.Endpoint bound = new SprutCloudTransport.Endpoint() {

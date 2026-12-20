@@ -221,6 +221,7 @@ public final class PhoneConnectorController {
     private volatile boolean nonRetryableEnrollmentRequired;
     @NonNull private volatile String nonRetryableEnrollmentAddress = "";
     private volatile boolean enrollmentStorageUnavailable;
+    private volatile boolean enrollmentOtherHelperClaim;
     private long nextAncsTransportSession;
     private volatile long activeAncsTransportSession;
     private final AncsControllerDiagnostics controllerDiagnostics = new AncsControllerDiagnostics();
@@ -694,6 +695,7 @@ public final class PhoneConnectorController {
         boolean cleared = prefs.clearPhoneBleV2EnrollmentRecord();
         if (!cleared) return false;
         enrollmentStorageUnavailable = false;
+        enrollmentOtherHelperClaim = false;
         nonRetryableEnrollmentAddress = prefs.phoneDeviceAddress.get().trim();
         nonRetryableEnrollmentRequired = true;
         signature = "";
@@ -1846,6 +1848,10 @@ public final class PhoneConnectorController {
                             || error.kind == IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED) {
                         enrollmentStorageUnavailable =
                                 error.kind == IphoneTransportErrorV2.Kind.ENROLLMENT_UNAVAILABLE;
+                        // A claim alone is untrusted. This flag only selects guidance.
+                        enrollmentOtherHelperClaim = error.kind == IphoneTransportErrorV2.Kind.PEER_PROOF_REJECTED
+                                && (error.detail.contains("rejected: other_helper_claim;")
+                                || error.detail.contains("rejected: previous_helper_claim_during_replacement;"));
                         nonRetryableEnrollmentAddress = config == null
                                 ? "" : config.deviceAddress;
                         nonRetryableEnrollmentRequired = true;
@@ -3624,7 +3630,8 @@ public final class PhoneConnectorController {
                 && config != null && config.transportNeeded()
                 && config.deviceAddress.equalsIgnoreCase(nonRetryableEnrollmentAddress);
         String blockedStatus = enrollmentStorageUnavailable
-                ? "le_enrollment_storage_unavailable" : "le_enrollment_required";
+                ? "le_enrollment_storage_unavailable"
+                : enrollmentOtherHelperClaim ? "le_enrollment_other_helper" : "le_enrollment_required";
         snapshot.add(value("diagnostics.ancs", needsEnrollment ? blockedStatus : ancsStatus, true,
                 "string", "", now));
         snapshot.add(value("diagnostics.sms", smsStatus, true,

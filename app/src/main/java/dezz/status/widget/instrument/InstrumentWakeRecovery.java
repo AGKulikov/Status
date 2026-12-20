@@ -31,6 +31,8 @@ final class InstrumentWakeRecovery {
         default void checkNavigationReturn() {}
         /** Ask the existing menu binding to announce readiness. Never implies a grant. */
         default boolean requestNavigationEvidence(int display, BooleanSupplier current) { return false; }
+        /** Uptime of a real tab observation in this binding. A center callback alone is insufficient. */
+        default long firstWindowTabAt() { return -1; }
         /** A fresh, independently vacant driver region is required before any command. */
         default void tryFirstWindow(int display, BooleanSupplier current, Consumer<FirstWindow> result) {
             result.accept(FirstWindow.BLOCKED);
@@ -338,8 +340,16 @@ final class InstrumentWakeRecovery {
     /** Use the existing successful SDK health observation when a boot broadcast was lost.
      * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
     void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
-        if (beforeBootExit && !firstWindowPending && mode != 1 && checkedAt <= elapsedSinceBoot
-                && elapsedSinceBoot - checkedAt <= 1_500) beforeBootExit = false;
+        if (beforeBootExit && mode != 1 && checkedAt >= 0 && checkedAt <= elapsedSinceBoot
+                && elapsedSinceBoot - checkedAt <= 1_500) {
+            // A competing mode can surface via polling before its change callback.
+            // Mode 3 during our own preparation is expected and must not revoke it.
+            if (firstWindowPending && (mode == 2 || mode == 4)) {
+                yieldDisplay("health_mode_" + mode);
+                return;
+            }
+            if (!firstWindowPending) beforeBootExit = false;
+        }
         if (!coldPending || display < 0 || !driving || !permitted
                 || (mode != 1 && mode != 3) || checkedAt < EARLY_HOST_MS
                 || checkedAt > elapsedSinceBoot || elapsedSinceBoot - checkedAt > 1_500) return;
@@ -353,8 +363,11 @@ final class InstrumentWakeRecovery {
             scheduleEvidence();
             // SDK read start is elapsedRealtime, both barriers use uptime. Compare ages
             // strictly so a sample started during the camera cannot pass after release.
-            long after = Math.max(lastAnnouncement, vehicleReleasedAt);
-            if (bootAnnounced && scheduler.now() - after > elapsedSinceBoot - checkedAt)
+            // A center callback sets feedback too. Do not spend a snapshot or
+            // latch BLOCKED while the first tab is still in the callback queue.
+            long tabAt = host.firstWindowTabAt();
+            long after = Math.max(Math.max(lastAnnouncement, vehicleReleasedAt), tabAt);
+            if (bootAnnounced && tabAt >= 0 && scheduler.now() - after > elapsedSinceBoot - checkedAt)
                 tryFirstWindow();
             return;
         }

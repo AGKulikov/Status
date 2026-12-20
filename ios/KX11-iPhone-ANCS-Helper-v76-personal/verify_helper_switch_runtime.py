@@ -354,6 +354,7 @@ def verify_app_and_single_owner() -> None:
         "tests/LateStopRecoveryTests.swift",
         "tests/PublicationRecoveryTests.swift",
         "tests/BackupHistoryTests.swift",
+        "tests/DriveReadRecoveryTests.swift",
         "KX11ANCSHelper/BackupHistory.swift",
         "KX11ANCSHelper/DailyBackupStore.swift",
         "KX11ANCSHelper/DailyBackup.swift",

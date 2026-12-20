@@ -99,6 +99,34 @@ public class DriveStoreTest {
         assertEquals("снимок ①.jpg", json(200, "item", null, "id", id(photo)).getString("name"));
     }
 
+    @Test public void unplugBetweenDiscoveryAndRootListKeepsMainMemory() throws Exception {
+        // USB mounts are enumerated first. Remove one after it has passed
+        // validation but before the response is built, without relying on timing.
+        drive = new DriveStore(() -> new AbstractList<DriveStore.Volume>() {
+            @Override public int size() { return volumes.size(); }
+            @Override public DriveStore.Volume get(int index) {
+                if (index == 1 && usb.isDirectory()) assertTrue(usb.delete());
+                return volumes.get(index);
+            }
+        });
+        JSONArray page = json(200, "list", null, "id", "root").getJSONArray("items");
+        assertEquals(1, page.length());
+        assertEquals(MEMORY, id(page.getJSONObject(0)));
+        json(503, "item", null, "id", USB);
+        assertEquals(MEMORY, id(json(200, "item", null, "id", MEMORY)));
+        drive = new DriveStore(() -> volumes);
+        assertTrue(usb.mkdir());
+        assertEquals(2, json(200, "list", null, "id", "root").getJSONArray("items").length());
+    }
+
+    @Test public void revocationWhileEnumeratingVolumesStillRejectsRootRequest() throws Exception {
+        drive = new DriveStore(() -> {
+            allowed = () -> false;
+            return volumes;
+        });
+        json(401, "list", null, "id", "root");
+    }
+
     @Test public void streamingRoundTripEditsAndMovesKeepConflictingFiles() throws Exception {
         JSONObject folder = create(MEMORY, "Проекты", null);
         byte[] payload = new byte[155555];

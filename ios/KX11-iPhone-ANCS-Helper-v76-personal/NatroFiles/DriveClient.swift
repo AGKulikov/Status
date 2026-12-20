@@ -55,25 +55,16 @@ enum DriveClient {
         guard !isExtension else { throw failure(403, "hello") }
         let address = try localIP(host)
         do {
-            return try await probe(address)
+            return try await DriveReadRecovery.run(.probe) { try await probe(address) }
         } catch let problem as URLError {
-            // A permission prompt or a change of network can interrupt the
-            // first attempt. Only the credential-free probe may be retried.
-            switch problem.code {
-            case .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost:
-                try await Task.sleep(nanoseconds: 800_000_000)
-                do { return try await probe(address) }
-                catch let retry as URLError { throw transport(retry, operation: "hello") }
-            default:
-                throw transport(problem, operation: "hello")
-            }
+            throw transport(problem, operation: "hello")
         }
     }
 
     private static func probe(_ address: String) async throws -> String {
         try Task.checkCancellation()
         let verifier = Verifier(host: address, expected: nil)
-        let session = makeSession(verifier)
+        let session = makeSession(verifier, operation: "hello")
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: try endpoint(address, "hello"))
         request.timeoutInterval = 10
@@ -145,7 +136,7 @@ enum DriveClient {
         guard !isExtension else { throw failure(403, "list") }
         let old = try requiredGrant()
         let new = Grant(host: try localIP(host), certificate: old.certificate, token: old.token)
-        let _: DrivePage = try decode(await request("list", grant: new, headers: ["Id": "root", "Offset": "0"]))
+        _ = try await rootPage(using: new, saved: old)
         try Task.checkCancellation()
         try Vault.save(new, replacing: old)
         return new.certificate
@@ -186,7 +177,21 @@ enum DriveClient {
 
     static func list(id: String, offset: Int) async throws -> DrivePage {
         guard offset >= 0 else { throw invalidResponse }
-        let page: DrivePage = try decode(await request("list", headers: ["Id": id, "Offset": String(offset)]))
+        let grant = try requiredGrant()
+        if id == "root" && offset == 0 { return try await rootPage(using: grant, saved: grant) }
+        return try await page(id: id, offset: offset, grant: grant)
+    }
+
+    private static func rootPage(using grant: Grant, saved: Grant) async throws -> DrivePage {
+        try await DriveReadRecovery.run(.root) {
+            // A different domain or a revoked/replaced grant cancels even a pending retry.
+            guard try requiredGrant() == saved else { throw failure(401, "list") }
+            return try await page(id: "root", offset: 0, grant: grant)
+        }
+    }
+
+    private static func page(id: String, offset: Int, grant: Grant) async throws -> DrivePage {
+        let page: DrivePage = try decode(await request("list", grant: grant, headers: ["Id": id, "Offset": String(offset)]))
         guard page.items.count <= 100, page.items.allSatisfy({ valid($0) && $0.parent == id }),
               Set(page.items.map { $0.id }).count == page.items.count else { throw invalidResponse }
         if let next = page.next, next <= offset || next - offset != page.items.count { throw invalidResponse }
@@ -264,7 +269,7 @@ enum DriveClient {
         // A fresh, non-persistent session binds one TLS challenge to one operation.
         let backup = operation == "backup" || operation == "backup-return"
         if backup { request.timeoutInterval = 180 }
-        let session = makeSession(verifier, backup: backup)
+        let session = makeSession(verifier, operation: operation)
         defer { session.invalidateAndCancel() }
         do {
             if let destination = destination {
@@ -305,16 +310,20 @@ enum DriveClient {
         }
     }
 
-    private static func makeSession(_ verifier: Verifier, backup: Bool = false) -> URLSession {
+    private static func makeSession(_ verifier: Verifier, operation: String) -> URLSession {
+        let backup = operation == "backup" || operation == "backup-return"
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.urlCredentialStorage = nil
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.connectionProxyDictionary = [:]
-        config.waitsForConnectivity = false
+        // A Wi-Fi route may arrive after the local-network prompt. Bound this wait
+        // independently of large file transfers. Never queue a PIN or mutation.
+        let wait = DriveReadRecovery.connectionWait(operation)
+        config.waitsForConnectivity = wait != nil
         config.timeoutIntervalForRequest = backup ? 180 : 30
-        config.timeoutIntervalForResource = backup ? 180 : 7200
+        config.timeoutIntervalForResource = wait ?? (backup ? 180 : (operation == "pair" ? 30 : 7200))
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
         return URLSession(configuration: config, delegate: verifier, delegateQueue: nil)
     }
@@ -452,9 +461,47 @@ enum DriveClient {
         return value
     }
 
+    // BEGIN drive read recovery
     enum Failure: String {
         case unavailable, timeout, network, disconnected, tls, certificate, rejected, storage, protocolError
     }
+
+    enum DriveReadRecovery {
+        enum Step { case probe, root }
+
+        static func connectionWait(_ operation: String) -> TimeInterval? {
+            switch operation {
+            case "hello": return 12
+            case "list": return 30
+            default: return nil
+            }
+        }
+
+        static func run<T>(_ step: Step, _ read: () async throws -> T) async throws -> T {
+            try Task.checkCancellation()
+            do { return try await read() }
+            catch {
+                try Task.checkCancellation()
+                switch step {
+                case .probe:
+                    let transient: [URLError.Code] = [.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost]
+                    guard let problem = error as? URLError, transient.contains(problem.code) else { throw error }
+                case .root:
+                    let issue = error as NSError
+                    let transient: [Failure] = [.unavailable, .network, .disconnected]
+                    guard issue.userInfo["NatroDriveMessage"] as? Bool == true,
+                          let category = issue.userInfo["NatroDriveFailure"] as? String,
+                          let failure = Failure(rawValue: category),
+                          transient.contains(failure) else { throw error }
+                }
+            }
+            // A fresh verifier and a new TLS connection. Never loop on a second error.
+            try await Task.sleep(nanoseconds: 800_000_000)
+            try Task.checkCancellation()
+            return try await read()
+        }
+    }
+    // END drive read recovery
 
     private static func error(_ code: NSFileProviderError.Code, _ text: String, _ status: Int? = nil,
                               reason: Failure = .protocolError) -> NSError {
@@ -505,7 +552,12 @@ enum DriveClient {
             reason = .protocolError
             detail = "Обмен с защищённой службой прерван. Проверьте состояние «Файлов» на магнитоле."
         }
-        let recovery = operation == "pair" ? " Результат неизвестен. Откройте новый PIN и повторите сверку." : ""
+        let recovery: String
+        switch operation {
+        case "pair": recovery = " Результат неизвестен. Откройте новый PIN и повторите сверку."
+        case "list": recovery = " Привязка сохранена. Проверьте адрес и повторите обновление без нового PIN."
+        default: recovery = ""
+        }
         return error(.serverUnreachable, step(operation) + ". " + detail + recovery, reason: reason)
     }
 

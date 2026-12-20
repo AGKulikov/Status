@@ -207,6 +207,11 @@ public final class InstrumentOemController {
                 return queued;
             }
 
+            @Override public long firstWindowTabAt() {
+                return watchingPanel && priorityMonitor != null && priorityMonitor.permitsCurrentPresentation()
+                        ? priorityMonitor.navigationTabAt() : -1;
+            }
+
             @Override public void tryFirstWindow(int display, BooleanSupplier current,
                     java.util.function.Consumer<InstrumentWakeRecovery.FirstWindow> result) {
                 // MAIN. Tab 5 means the menu closed, never an inferred center callback.

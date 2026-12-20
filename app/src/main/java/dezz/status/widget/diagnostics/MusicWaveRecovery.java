@@ -14,6 +14,7 @@ final class MusicWaveRecovery {
     private long revision, episode, pid = -1, originPid = -1, start = -1, lastOffline, failedAt = -1;
     private long changedAt = -1, end = -1, due, firstSampleAt = -1, lastSampleAt = -1;
     private long lastNative = -1, lastSeq = -1;
+    private long firstFull = -1, migration = -1;
     private boolean watching, timedOut, lastValidated;
     private String result = "NONE", trigger = "NONE";
     private int firstMask = -1, lastMask = -1, changeMask = -1;
@@ -77,7 +78,9 @@ final class MusicWaveRecovery {
         boolean offline = applied && "OFFLINE".equals(mode);
         boolean failed = "ONLINE_RETRY_FAILED".equals(event) && "KEEP_OFFLINE_RESULT".equals(reason);
         if (offline || failed) {
-            if (!watching) {
+            // Further retries are part of this unresolved episode. In particular,
+            // they must not restart polling or move its origin after a timeout.
+            if (!watching && !timedOut) {
                 episode++;
                 originPid = sourcePid;
                 watching = true;
@@ -85,13 +88,28 @@ final class MusicWaveRecovery {
                 result = "AWAITING_COMMIT";
                 trigger = offline ? "OFFLINE_COMMIT" : "KEEP_OFFLINE_RESULT";
                 start = due = at;
-                firstSampleAt = lastSampleAt = failedAt = changedAt = end = -1;
+                firstSampleAt = lastSampleAt = failedAt = changedAt = end = firstFull = -1;
                 firstMask = lastMask = changeMask = -1;
                 lastValidated = false;
                 lastNetwork = null;
             }
             if (failed) failedAt = at;
+            migration = -1;
             lastOffline = at;
+            revision++;
+        } else if ((watching || timedOut) && "NATIVE_SERVICE_AVAILABILITY".equals(event)) {
+            // FULL is the player's report, not a successful queue change or a
+            // network test. Preserve its first observation, including late replies.
+            if ("FULL".equals(reason) && firstFull < 0) {
+                firstFull = at;
+                revision++;
+            } else if (!"FULL".equals(reason) && migration >= 0) {
+                migration = -1;
+                revision++;
+            }
+        } else if ((watching || timedOut) && "ONLINE_MIGRATION_STARTED".equals(event)
+                && "ONLINE_SESSION_AVAILABLE".equals(reason)) {
+            migration = at;
             revision++;
         } else if (applied && (watching || timedOut)) {
             if (!"ONLINE".equals(mode) || at <= lastOffline) {
@@ -139,6 +157,10 @@ final class MusicWaveRecovery {
                 + ", wave_end_ms=" + end
                 + ", wave_commit_after_change_ms=" + (result.endsWith("ONLINE_COMMIT")
                     && changedAt >= 0 && end > changedAt ? end - changedAt : -1)
+                + ", wave_first_full_after_start_ms=" + (firstFull < 0 ? -1 : firstFull - start)
+                + ", wave_commit_after_migration_ms=" + (result.endsWith("ONLINE_COMMIT")
+                    && migration >= 0 && end >= migration ? end - migration : -1)
+                + ", wave_commit_after_start_ms=" + (result.endsWith("ONLINE_COMMIT") ? end - start : -1)
                 + ", wave_scope=observed_queue_only";
     }
 }

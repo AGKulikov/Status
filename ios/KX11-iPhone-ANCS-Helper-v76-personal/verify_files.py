@@ -5,6 +5,8 @@ import datetime
 import fnmatch
 import plistlib
 import re
+import shutil
+import tempfile
 import subprocess
 import struct
 from pathlib import Path
@@ -33,6 +35,30 @@ def validate_plists(app, files):
         assert ats["NSExceptionDomains"] == {
             host: {"NSExceptionAllowsInsecureHTTPLoads": True} for host in NETWORKS
         }
+
+
+def recovery(client):
+    assert client.count("DriveReadRecovery.run(") == 2
+    assert 'DriveReadRecovery.run(.probe)' in client and 'DriveReadRecovery.run(.root)' in client
+    assert "guard try requiredGrant() == saved" in client
+    assert "config.waitsForConnectivity = wait != nil" in client
+    assert "config.timeoutIntervalForResource = wait ??" in client
+    assert 'makeSession(verifier, operation: "hello")' in client
+    assert "makeSession(verifier, operation: operation)" in client
+    pair = client[client.index("static func pair(host:"):client.index("static func confirmPairing(")]
+    assert "DriveReadRecovery" not in pair
+    # Run the actual Swift read-only retry code independently of UIKit and real credentials.
+    policy = client.split("// BEGIN drive read recovery", 1)[1].split("// END drive read recovery", 1)[0]
+    if not shutil.which("swiftc"):
+        print("SKIP: Swift compiler unavailable. Run Drive read recovery on macOS.")
+        return
+    with tempfile.TemporaryDirectory() as temp:
+        src = Path(temp) / "Policy.swift"
+        executable = Path(temp) / "verify"
+        src.write_text("import Foundation\n" + policy)
+        cases = ROOT / "tests/DriveReadRecoveryTests.swift"
+        subprocess.run(["swiftc", "-parse-as-library", str(src), str(cases), "-o", str(executable)], check=True)
+        subprocess.run([str(executable)], check=True)
 
 
 def source():
@@ -93,6 +119,7 @@ def source():
             ]}
     validate_plists(plist(ROOT / "KX11ANCSHelper/Info.plist"), plist(ROOT / "NatroFiles/Info.plist"))
     client = (ROOT / "NatroFiles/DriveClient.swift").read_text()
+    recovery(client)
     ui = (ROOT / "KX11ANCSHelper/DriveSettingsViewController.swift").read_text()
     provider = (ROOT / "NatroFiles/DriveProvider.swift").read_text()
     assert "NSFileProviderReplicatedExtension" in provider and "class DriveProvider" in provider
@@ -122,6 +149,8 @@ def source():
     assert 'displayName: "Natro"' in ui and "NSFileProviderManager.add(domain)" in ui
     assert ui.index(".waitForChanges(") < ui.index("NSFileProviderManager.remove(") < ui.index("DriveClient.unpair()")
     assert "DriveClient.changeHost(" in ui and "signalEnumerator(for: .workingSet)" in ui
+    assert ui.index("signalEnumerator(for: .rootContainer)") < ui.index("signalEnumerator(for: .workingSet)")
+    assert ui.index("record(.root)") < ui.index("record(.recentsPending)") < ui.index("record(.ready)")
     print("PASS: Helper 76 target graph, extension membership, local network, pairing and Keychain declarations")
 
 

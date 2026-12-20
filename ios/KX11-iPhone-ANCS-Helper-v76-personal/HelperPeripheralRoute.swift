@@ -12,6 +12,20 @@ enum EnrollmentReplayDecision {
 }
 // END enrollment replay policy
 
+// BEGIN routine proof recovery policy
+/// A new challenge can replace an abandoned *unverified* proof only for the same
+/// connection context after it was read. No authority or confirmation carries over.
+enum RoutineHelloDecision: Equatable {
+    case reject, replay, replace
+    static func decide(sameGeneration: Bool, sameCentral: Bool, sameInstallation: Bool,
+                       sameHello: Bool, proofRead: Bool, protectedExchange: Bool) -> Self {
+        guard sameGeneration, sameCentral, sameInstallation, !protectedExchange else { return .reject }
+        if sameHello { return .replay }
+        return proofRead ? .replace : .reject
+    }
+}
+// END routine proof recovery policy
+
 // BEGIN publication recovery policy
 /// A quiet car is normal. Only an ambiguous restoration or an explicit foreground
 /// transition can justify a single local retry while waiting for authenticated CONTROL.
@@ -279,6 +293,7 @@ public enum HelperPeripheralRoute {
             let centralID: UUID
             let exchange: HelperEnrollmentV1.RoutineExchange
             let bindingSource: BindingSource
+            var proofRead = false
         }
 
         private struct PendingEnrollmentResponse {
@@ -438,7 +453,8 @@ public enum HelperPeripheralRoute {
                       self.acceptingIngress,
                       self.controlSubscriberID == nil,
                       self.enrollmentSession == nil,
-                      self.routineSession == nil,
+                      (self.routineSession == nil || (self.routineSession?.proofRead == true
+                        && self.routineSession?.generation == generation)),
                       self.preauthenticatedCentral == nil,
                       self.pendingEnrollmentBinding == nil else {
                     self.diagnostic("запрос привязки отклонён текущим состоянием BLE")
@@ -1105,22 +1121,33 @@ public enum HelperPeripheralRoute {
             }
             let now = Self.monotonicNow()
             if let existing = routineSession, now < existing.deadlineUptimeNanoseconds {
-                guard existing.generation == generation,
-                      existing.centralID == centralID,
-                      existing.exchange.hello == hello else {
+                switch RoutineHelloDecision.decide(
+                    sameGeneration: existing.generation == generation,
+                    sameCentral: existing.centralID == centralID,
+                    sameInstallation: existing.exchange.hello.androidInstallationID == hello.androidInstallationID,
+                    sameHello: existing.exchange.hello == hello,
+                    proofRead: existing.proofRead,
+                    protectedExchange: preauthenticatedCentral != nil || controlSubscriberID != nil
+                ) {
+                case .reject:
                     tracePreHello("routine HELLO rejected: conflicting exchange")
                     peripheral.respond(to: request, withResult: .requestNotSupported)
                     return
+                case .replay:
+                    pendingEnrollmentResponse = PendingEnrollmentResponse(
+                        generation: generation,
+                        deadlineUptimeNanoseconds: existing.deadlineUptimeNanoseconds,
+                        centralID: centralID,
+                        data: existing.exchange.response
+                    )
+                    tracePreHello("routine response replayed")
+                    peripheral.respond(to: request, withResult: .success)
+                    return
+                case .replace:
+                    // Keep the current session until rate limiting and construction have
+                    // succeeded. A new token also invalidates the previous expiry task.
+                    tracePreHello("routine HELLO after unconfirmed proof")
                 }
-                pendingEnrollmentResponse = PendingEnrollmentResponse(
-                    generation: generation,
-                    deadlineUptimeNanoseconds: existing.deadlineUptimeNanoseconds,
-                    centralID: centralID,
-                    data: existing.exchange.response
-                )
-                tracePreHello("routine response replayed")
-                peripheral.respond(to: request, withResult: .success)
-                return
             }
             guard lastRoutineHelloUptimeNanoseconds.map({ now >= $0 &+ 1_000_000_000 }) ?? true else {
                 tracePreHello("routine HELLO rejected: rate limited")
@@ -2614,6 +2641,12 @@ extension HelperPeripheralRoute.Coordinator: CBPeripheralManagerDelegate {
                     pending.data[1] == HelperEnrollmentV1.Kind.routineAck.rawValue)
             request.value = pending.data.subdata(in: request.offset..<pending.data.count)
             peripheral.respond(to: request, withResult: .success)
+            if request.offset == 0, let session = routineSession,
+               session.generation == generation, session.centralID == request.central.identifier,
+               session.deadlineUptimeNanoseconds == pending.deadlineUptimeNanoseconds,
+               session.exchange.response == pending.data {
+                routineSession?.proofRead = true
+            }
             if isAuthenticatedPreauthAck,
                var preauthenticated = preauthenticatedCentral,
                preauthenticated.generation == generation,

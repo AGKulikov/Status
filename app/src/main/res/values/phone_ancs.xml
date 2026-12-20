@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="phone_diag_ancs_storage_unavailable">Natro could not read the saved Helper binding. Keep it and tap “Check stock connection and ANCS” after the head unit finishes starting.</string>
+    <string name="phone_diag_ancs_other_helper">The reply does not match the linked Helper installation. Open the linked copy and tap “Check stock connection and ANCS”. If you switched Helper, compare all eight BLE digits on both screens again. Keep the system pairing.</string>
+    <string name="phone_binding_checking">Checking the saved binding…</string>
+    <string name="phone_binding_other_owner">The saved binding belongs to another phone or Natro installation. Check the selected phone.</string>
+    <string name="phone_binding_saved">Helper binding saved for the selected phone. Check diagnostics for the live ANCS status.</string>
 </resources>

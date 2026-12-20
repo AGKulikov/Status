@@ -107,6 +107,9 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     @Nullable private Object enrollmentRequest;
     @NonNull private String enrollmentAddress = "";
     private TextView leEnrollmentStatus;
+    private long bindingSummaryGeneration;
+    private final java.util.concurrent.ExecutorService bindingReader =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private MaterialSwitch notificationsEnabled;
     private MaterialSwitch messagesEnabled;
     private MaterialSwitch includeNotificationText;
@@ -227,6 +230,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         super.onResume();
         if (preferences == null) return;
         journalUi.resume();
+        refreshBindingSummary();
         reloadSprutCatalog();
         refreshDeviceSummary();
         refreshSprutSummary();
@@ -248,6 +252,8 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
     protected void onDestroy() {
         journalUi.close();
         journalWorker.shutdownNow();
+        bindingSummaryGeneration++;
+        bindingReader.shutdownNow();
         cancelOwnEnrollment();
         super.onDestroy();
     }
@@ -297,7 +303,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
         page.addView(actionButton(getString(R.string.phone_open_bluetooth),
                 this::openBluetoothSettings), topMargin(10));
 
-        leEnrollmentStatus = secondary(leEnrollmentSummary(), 13);
+        leEnrollmentStatus = secondary("", 13);
         leEnrollmentStatus.setPadding(dp(16), dp(12), dp(16), dp(12));
         LinearLayout enrollmentStatusCard = column();
         enrollmentStatusCard.addView(leEnrollmentStatus, matchWrap());
@@ -1067,6 +1073,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                         cancelOwnEnrollment();
                     }
                     selectedDeviceAddress = devices.get(position).address;
+                    refreshBindingSummary();
                     dezz.status.widget.settings.SettingsDialogBuilder.commitAndDismiss(dialog);
                     refreshDeviceSummary();
                     refreshDiagnostics();
@@ -1571,6 +1578,8 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                 return getString(R.string.phone_diag_ancs_unavailable);
             case "service_not_published":
                 return getString(R.string.phone_diag_ancs_not_published);
+            case "le_enrollment_other_helper":
+                return getString(R.string.phone_diag_ancs_other_helper);
             case "le_enrollment_storage_unavailable":
                 return getString(R.string.phone_diag_ancs_storage_unavailable);
             case "le_enrollment_required":
@@ -1936,6 +1945,7 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                     Toast.LENGTH_LONG).show();
             return;
         }
+        bindingSummaryGeneration++;
         enrollmentRequest = request;
         enrollmentAddress = selected;
         if (leEnrollmentStatus != null) {
@@ -2041,20 +2051,51 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
             Toast.makeText(this, R.string.phone_le_enrollment_forget_failed,
                     Toast.LENGTH_LONG).show();
         }
-        if (leEnrollmentStatus != null) leEnrollmentStatus.setText(leEnrollmentSummary());
+        refreshBindingSummary();
     }
 
-    @NonNull
-    private String leEnrollmentSummary() {
-        if (IphoneLeEnrollmentRecordV2.parse(
-                preferences.phoneBleV2PendingEnrollmentRecord()) != null) {
-            return getString(R.string.phone_le_enrollment_pending);
+    private void refreshBindingSummary() {
+        if (leEnrollmentStatus == null || enrollmentRequest != null || bindingReader.isShutdown()) return;
+        String address = selectedDeviceAddress;
+        long generation = ++bindingSummaryGeneration;
+        if (address.isEmpty()) {
+            leEnrollmentStatus.setText(R.string.phone_choose_device);
+            return;
         }
-        if (IphoneLeEnrollmentRecordV2.parse(
-                preferences.phoneBleV2EnrollmentRecord()) == null) {
-            return getString(R.string.phone_le_enrollment_not_configured);
+        leEnrollmentStatus.setText(R.string.phone_binding_checking);
+        bindingReader.execute(() -> {
+            int status = bindingSummaryResource(address);
+            diagnosticsHandler.post(() -> {
+                if (generation == bindingSummaryGeneration && enrollmentRequest == null
+                        && sameAddress(address, selectedDeviceAddress) && !isFinishing() && !isDestroyed()) {
+                    leEnrollmentStatus.setText(status);
+                }
+            });
+        });
+    }
+
+    // Storage is not live proof. Never show an old phone's record as the selected binding.
+    private int bindingSummaryResource(String address) {
+        try {
+            boolean pending = preferences.hasPhoneBleV2PendingEnrollmentRecord();
+            boolean active = preferences.hasPhoneBleV2EnrollmentRecord();
+            if (!pending && !active) return R.string.phone_le_enrollment_not_configured;
+            IphoneLeEnrollmentRecordV2 next = pending ? IphoneLeEnrollmentRecordV2.parse(
+                    preferences.phoneBleV2PendingEnrollmentRecord()) : null;
+            IphoneLeEnrollmentRecordV2 saved = active ? IphoneLeEnrollmentRecordV2.parse(
+                    preferences.phoneBleV2EnrollmentRecord()) : null;
+            if (pending && next == null || active && saved == null
+                    || pending != preferences.hasPhoneBleV2PendingEnrollmentRecord()
+                    || active != preferences.hasPhoneBleV2EnrollmentRecord()) {
+                return R.string.phone_diag_ancs_storage_unavailable;
+            }
+            IphoneLeEnrollmentRecordV2 record = pending ? next : saved;
+            if (!record.matchesBinding(address, record.helperInstallationId.toString(),
+                    preferences.phoneBleV2AndroidInstallationId())) return R.string.phone_binding_other_owner;
+            return pending ? R.string.phone_le_enrollment_pending : R.string.phone_binding_saved;
+        } catch (RuntimeException unavailable) {
+            return R.string.phone_diag_ancs_storage_unavailable;
         }
-        return getString(R.string.phone_le_enrollment_configured);
     }
 
     @NonNull

@@ -302,8 +302,8 @@ public final class InstrumentPanelLaunchCoordinatorTest {
         Fixture f = new Fixture();
         List<Boolean> results = new ArrayList<>();
         boolean[] fresh = {true};
-        assertTrue(f.launch.requestFirstWindow(2, () -> fresh[0], results::add));
-        assertFalse(f.launch.requestFirstWindow(2, () -> true, results::add));
+        assertTrue(f.launch.requestFirstWindow(2, () -> fresh[0], () -> {}, results::add));
+        assertFalse(f.launch.requestFirstWindow(2, () -> true, () -> {}, results::add));
         assertTrue(f.launch.firstWindowPending());
         assertEquals(1, f.host.preparations);
         assertEquals(1, f.host.starts);
@@ -314,7 +314,7 @@ public final class InstrumentPanelLaunchCoordinatorTest {
         f.launch.windowChanged();
         assertEquals(java.util.Collections.singletonList(true), results);
         assertFalse(f.launch.firstWindowPending());
-        assertFalse(f.launch.requestFirstWindow(2, () -> true, results::add));
+        assertFalse(f.launch.requestFirstWindow(2, () -> true, () -> {}, results::add));
     }
 
     @Test public void revokedColdProofCannotAllowWindowOrRetryEvenAfterTimeout() {
@@ -324,7 +324,7 @@ public final class InstrumentPanelLaunchCoordinatorTest {
             f.host.holdStart = !preparing;
             boolean[] fresh = {true};
             List<Boolean> results = new ArrayList<>();
-            assertTrue(f.launch.requestFirstWindow(2, () -> fresh[0], results::add));
+            assertTrue(f.launch.requestFirstWindow(2, () -> fresh[0], () -> {}, results::add));
             fresh[0] = false;
             assertFalse(f.host.dimGuards.get(0).getAsBoolean());
             if (preparing) f.host.dimCompletions.get(0).accept(true);
@@ -389,11 +389,11 @@ public final class InstrumentPanelLaunchCoordinatorTest {
         }
         @Override public boolean displayAvailable(int id) { return display && id == target; }
         @Override public InstrumentPanelLaunchCoordinator.WindowState window() { return window; }
-        @Override public void prepareDim(BooleanSupplier allowed, Consumer<Boolean> completion) {
+        @Override public void prepareDim(BooleanSupplier allowed, Runnable beforeSwitch, Consumer<Boolean> completion) {
             preparations++;
             dimGuards.add(allowed);
             dimCompletions.add(completion);
-            if (!holdDim) completion.accept(dimReady);
+            if (!holdDim) { beforeSwitch.run(); completion.accept(dimReady); }
         }
         @Override public void startPanel(int displayId, BooleanSupplier current,
                                          BooleanSupplier allowed, Consumer<Boolean> completion) {

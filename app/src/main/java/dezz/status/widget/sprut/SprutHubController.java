@@ -496,8 +496,7 @@ public final class SprutHubController {
                             markBoundStatesStale();
                             updateState(State.ERROR, "disconnected: " + detail);
                             scheduleReconnect(expectedGeneration, dns.failedRoute(), handover,
-                                    dns.failedRoute() == null && source.hasBoundNetwork()
-                                            && !source.usesEthernet() && !source.usedAlternateNetwork());
+                                    dns.failedRoute() == null && source.usesWifi());
                         }
                     }, new SprutTransportTrace(expectedGeneration, connectionId,
                             SystemClock::elapsedRealtime, DiagnosticJournal::recordingState,
@@ -1629,8 +1628,7 @@ public final class SprutHubController {
     private void failCurrentSession(@NonNull SprutHubRpcClient current,
                                     long expectedGeneration, @NonNull Throwable failure) {
         Throwable reason = unwrap(failure);
-        boolean wifiDrop = reason instanceof SprutTransportLoss && current.hasBoundNetwork()
-                && !current.usesEthernet() && !current.usedAlternateNetwork();
+        boolean wifiDrop = reason instanceof SprutTransportLoss && current.usesWifi();
         synchronized (lock) {
             if (!isCurrent(current, expectedGeneration)) return;
             if (cloudPolicy != null && current.usedAlternateNetwork()) cloudPolicy.clear();

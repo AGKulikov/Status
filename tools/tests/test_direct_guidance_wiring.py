@@ -39,6 +39,14 @@ class DirectGuidanceWiring(unittest.TestCase):
                          'anchor = currentTurnAnchor(identity, cursor, bearingDegrees, turn.manoeuvre)']:
             self.assertIn(required, card)
         self.assertNotIn('StockTurnTextures.directSample(', card)
+        # A route loss can be followed by the same turn without an empty frame.
+        reconcile = body('NavigatorStatePublisher.java', 'private void scheduleRouteReconcile(')
+        for callback in ('onRouteLost', 'onRouteFinished'):
+            branch = reconcile.split('"'+callback+'"', 1)[1].split('}', 1)[0]
+            self.assertIn('directCard.routeGap();', branch)
+            self.assertIn('factoryCard.clearLabels();', branch)
+        self.assertLess(card.index('if (!onRoute) factoryCard.clearLabels();'),
+                        card.index('factoryCard.update('))
         self.assertIn('factoryCard.reset();', body('NavigatorStatePublisher.java', 'private void resetCardSources('))
         self.assertIn('resetCardSources();', body('NavigatorStatePublisher.java', 'private boolean updateRoute('))
 

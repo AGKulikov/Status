@@ -220,8 +220,16 @@ public final class ManeuverCardAutoSizer {
         out.right = out.left + resolvedWidth;
 
         if (!autoHeight) return;
-        float innerWidth = Math.max(1f, resolvedWidth - outerLeft - outerRight);
         float availableHeight = Math.max(1f, bottomLimit - maximum.top);
+        if (content.commands != null) {
+            // Match the renderer's clamped inset, including narrow editor bounds.
+            inset = Math.min(inset, Math.max(0f, (Math.min(out.width(), availableHeight) - 1f) / 2));
+            outerLeft = outerRight = outerTop = outerBottom = inset;
+        }
+        // Measure the very same edges that the two canvases will subtract. At a
+        // fractional HUD origin, (width - 2 * inset) can be one float smaller,
+        // enough to wrap a badge in measurement but draw it on the first line.
+        float innerWidth = Math.max(1f, (out.right - outerRight) - (out.left + outerLeft));
         float desiredInnerHeight = content.commands != null
                 ? new StockManeuverCardRenderer.CardPlan(content.commands, options, innerWidth,
                 Math.max(1f, availableHeight - outerTop - outerBottom), px, textPx, fallbackFontSizeSp,

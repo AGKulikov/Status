@@ -36,11 +36,13 @@ public class SignReplay {
     }
     final DirectManeuverCard direct=new DirectManeuverCard();
     final RouteFactoryCard producer=new RouteFactoryCard();
+    int meters=150;
     String capture(String id,JSONObject fixed,JSONObject map,int rival,long now,
                    JSONArray route,String road) throws Exception {
-        String cmd=direct.update(7,id,150,rival,"150 м",fixed==null?"":fixed.toString(),
+        String distance=meters+" м";
+        String cmd=direct.update(7,id,meters,rival,distance,fixed==null?"":fixed.toString(),
                 map==null?"":map.toString(),now);
-        return producer.update(new Context(),7,id,"RIGHT",150,"150 м",road,null,route,route,
+        return producer.update(new Context(),7,id,"RIGHT",meters,distance,road,null,route,route,
                 null,new NavigatorStatePublisher.RouteTurnFrame(),cmd,now,direct.currentFixed(),
                 direct.currentBalloon());
     }
@@ -48,7 +50,7 @@ public class SignReplay {
         for(String dest:new String[]{"hud","cluster"}) {
             StockManeuverCardState state=StockManeuverCardState.parse(card,7,true,dest);
             if(dest.equals("hud"))state=state.forHudCard();
-            if(!state.hasMain() || !state.image.equals("native_right") || !state.distance.equals("150 м")
+            if(!state.hasMain() || !state.image.equals("native_right") || !state.distance.equals(meters+" м")
                     || state.hasAuxiliary() || !state.followingSigns.isEmpty()
                     || state.signs.size()!=(full&&badge?2:1)
                     || !state.signs.get(0).text.equals(NUMBER) || state.signs.get(0).background!=-123
@@ -67,7 +69,9 @@ public class SignReplay {
         String evidence=producer.detailDiagnostic(1000,"");
         if(!evidence.contains("labels="+(full?"route":map?"route_balloon":"fixed_command"))
             || evidence.contains(ROAD) || evidence.contains(NUMBER))throw new AssertionError(evidence);
-        check(capture(TURN,null,null,-1,1010,signs(false),""),badge,false);
+        // A changed route group supersedes a full route. An unchanged partial
+        // route must keep the extra label it acquired from a native command.
+        check(capture(TURN,null,null,-1,1010,signs(false),""),badge,!full);
         check(capture(NEXT,map?null:nativeCard,map?nativeCard:null,-1,1020,signs(false),""),badge,false);
         nativeCard.put("sourceCommandRevision",12);
         check(capture(NEXT,map?null:nativeCard,map?nativeCard:null,-1,1030,signs(false),""),badge,false);
@@ -77,13 +81,63 @@ public class SignReplay {
         nativeCard.getJSONObject("main").put("nextRoad","");
         check(capture(NEXT,map?null:nativeCard,map?nativeCard:null,-1,1050,signs(false),""),badge,false);
     }
+    void paused(boolean map,boolean badge,boolean missing) throws Exception {
+        JSONObject group=command(map,badge,10,9);
+        for(int age:new int[]{10,20,500,1499,1500,1501,1700,2000,7000,22000}) {
+            if(age>1501)meters-=10;
+            JSONObject freshOrStale=missing && age>10?null:group;
+            check(capture(TURN,map?null:freshOrStale,map?freshOrStale:null,-1,
+                    990L+age,signs(false),""),badge,true);
+            FactoryTurnArtwork output=(FactoryTurnArtwork)producer.sample.texture.provider;
+            if(output.meters!=meters || !("RIGHT "+meters+" м ").equals(output.balloon))
+                throw new AssertionError("stale distance or changed map");
+        }
+        String diagnostic=producer.detailDiagnostic(22990L,"");
+        if(!diagnostic.contains("labels=retained_") || diagnostic.contains(ROAD)
+                || diagnostic.contains(NUMBER))throw new AssertionError(diagnostic);
+        // A new, short label group is different from a pause in delivery.
+        JSONObject shortCard=command(map,true,11,11).put("signs",signs(false))
+                .put("sourceUpdatedAtElapsedMs",23000L);
+        shortCard.getJSONObject("main").put("distance",meters+" м");
+        check(capture(TURN,map?null:shortCard,map?shortCard:null,-1,23000,signs(false),""),badge,false);
+        check(capture(TURN,null,null,-1,23010,signs(false),""),badge,false);
+        group.put("sourceCommandRevision",12).put("signsRevision",12).put("sourceUpdatedAtElapsedMs",23100L);
+        group.getJSONObject("main").put("distance",meters+" м");
+        check(capture(TURN,map?null:group,map?group:null,-1,23100,signs(false),""),badge,true);
+        check(capture(NEXT,null,null,-1,23110,signs(false),""),badge,false);
+        check(capture(TURN,null,null,-1,23120,signs(false),""),badge,false);
+    }
     void loss() throws Exception {
         JSONObject fixed=command(false,true,10,9);
         check(capture(TURN,fixed,null,-1,1000,signs(false),""),true,true);
         direct.routeGap();
+        producer.clearLabels();
         check(capture(TURN,fixed,null,-1,1010,signs(false),""),true,false);
         check(capture(TURN,fixed.put("sourceCommandRevision",11),null,-1,1020,signs(false),""),true,false);
         check(capture(TURN,fixed.put("signsRevision",12),null,-1,1030,signs(false),""),true,true);
+    }
+    void changedAnchor(boolean map,int variant) throws Exception {
+        JSONObject group=command(map,true,10,9);
+        check(capture(TURN,map?null:group,map?group:null,-1,1000,signs(false),""),true,true);
+        JSONArray route=signs(false);
+        String road="";
+        JSONObject replacement=null;
+        if(variant==0)route.getJSONObject(0).put("text","М4");
+        if(variant==1)road="Другая дорога";
+        if(variant==2)route=new JSONArray();
+        if(variant==3)route.getJSONObject(0).put("bg",-99);
+        if(variant==4)replacement=command(!map,true,11,11).put("signs",new JSONArray());
+        if(variant==5)replacement=command(!map,true,11,11).put("signs",signs(false));
+        String raw=capture(TURN,map?replacement:null,map?null:replacement,-1,1010,route,road);
+        for(String dest:new String[]{"hud","cluster"}) {
+            StockManeuverCardState state=StockManeuverCardState.parse(raw,7,true,dest);
+            if(dest.equals("hud"))state=state.forHudCard();
+            if(!state.hasMain() || !state.nextRoad.equals(road) || state.signs.size()!=route.length()
+                    || (!state.signs.isEmpty() && (!state.signs.get(0).text.equals(variant==0?"М4":NUMBER)
+                    || state.signs.get(0).background!=(variant==3?-99:-123))))
+                throw new AssertionError("old group survived "+variant+" "+raw);
+        }
+        check(capture(TURN,null,null,-1,1020,signs(false),""),true,false);
     }
     void invalid(int variant) throws Exception {
         JSONObject fixed=command(false,true,10,9);
@@ -100,9 +154,13 @@ public class SignReplay {
     }
     public static void main(String[] args) throws Exception {
         for(boolean map:new boolean[]{false,true})
-            for(boolean badge:new boolean[]{false,true})
+            for(boolean badge:new boolean[]{false,true}) {
                 for(boolean full:new boolean[]{false,true})new SignReplay().labels(map,badge,full);
+                for(boolean missing:new boolean[]{false,true})new SignReplay().paused(map,badge,missing);
+            }
         for(int i=1;i<=11;i++)new SignReplay().invalid(i);
+        for(boolean map:new boolean[]{false,true})
+            for(int variant=0;variant<6;variant++)new SignReplay().changedAnchor(map,variant);
         new SignReplay().loss();
         for(boolean badge:new boolean[]{true,false}) {
             SignReplay same=new SignReplay();
@@ -113,6 +171,11 @@ public class SignReplay {
         SignReplay test=new SignReplay();
         JSONObject shortMap=command(true,true,12,11).put("signs",signs(false)).put("sourceUpdatedAtElapsedMs",999);
         test.check(test.capture(TURN,command(false,true,10,9),shortMap,-1,1000,signs(false),""),true,true);
+        // The shorter runner-up may outlive the complete source. Reading that
+        // same snapshot again is not an explicit abbreviation.
+        test.check(test.capture(TURN,null,shortMap,-1,1010,signs(false),""),true,true);
+        test.check(test.capture(TURN,null,shortMap.put("signsRevision",13),-1,1020,signs(false),""),true,false);
+        test=new SignReplay();
         JSONObject newer=command(true,true,14,13).put("sourceUpdatedAtElapsedMs",999);
         test.check(test.capture(TURN,command(false,false,10,9),newer,-1,1000,signs(false),""),true,true);
     }

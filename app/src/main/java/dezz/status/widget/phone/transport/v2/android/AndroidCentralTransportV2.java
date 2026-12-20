@@ -4069,9 +4069,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                                     BluetoothGattCharacteristic characteristic,
                                                     int status) {
             long receivedAt = SystemClock.elapsedRealtime();
-            byte[] value = characteristic == null || characteristic.getValue() == null
-                    ? null : characteristic.getValue().clone();
             PendingGattOperation slot = pendingGatt;
+            byte[] raw = characteristic == null ? null : characteristic.getValue();
+            byte[] value = raw == null ? null : raw.clone();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ, gatt, characteristic,
                     status, value == null ? -1 : value.length, 0, receivedAt,
                     () -> handleCharacteristicRead(gatt, characteristic, value, status, slot));
@@ -4081,8 +4081,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                                                     BluetoothGattCharacteristic characteristic,
                                                     byte[] value, int status) {
             long receivedAt = SystemClock.elapsedRealtime();
-            byte[] exactValue = value == null ? null : value.clone();
             PendingGattOperation slot = pendingGatt;
+            byte[] exactValue = value == null ? null : value.clone();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.READ, gatt, characteristic,
                     status, exactValue == null ? -1 : exactValue.length, 0, receivedAt,
                     () -> handleCharacteristicRead(gatt, characteristic, exactValue, status, slot));
@@ -4397,7 +4397,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 && pendingEnrollmentRecord != null;
         try {
             routineConfirm = verified.encodeConfirm();
-            routineStage = RoutineStage.CONFIRM_WRITE;
+            advanceRoutineStage(RoutineStage.CONFIRM_WRITE);
             if (writeRoutineC4(c4, routineConfirm)) return;
         } catch (RuntimeException | GeneralSecurityException rejected) {
             failRoutine("routine C4 confirmation construction failed");
@@ -4450,7 +4450,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         }
         routineSession.destroy();
         routineSession = null;
-        routineStage = RoutineStage.PROVEN;
+        advanceRoutineStage(RoutineStage.PROVEN);
         owner.bondAttribution = SelectedBondIdentityResolverV2.beginEnrolled(
                 startRequest.selectedSystemBondAddress,
                 selectedSystemBondMatchCount(startRequest.selectedSystemBondAddress),
@@ -4512,6 +4512,18 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     : block == AndroidCentralRoute.HelperBlock.HELLO_STATUS_242
                     ? ", stage=routine_hello_write, status=242, cause=unknown" : ""));
         apply(wait);
+    }
+
+    /**
+     * C4 HELLO, proof, confirm, ACK and encrypted H share a route deadline and owner.
+     * Give each step its own callback identity. A duplicate queued during proof must
+     * never be consumed as an ACK after the handler advances, even on the same GATT.
+     */
+    private void advanceRoutineStage(RoutineStage next) {
+        PendingGattOperation pending = pendingGatt;
+        routineStage = next;
+        pendingGatt = new PendingGattOperation(RawOperation.READ_PEER_PROOF,
+                pending.routeToken, null, pending.characteristic, null);
     }
 
     private boolean currentRoutineCallback(BluetoothGatt callbackGatt,
@@ -4683,7 +4695,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             }
             if (owner != null && owner.gatt == callbackGatt
                     && status == BluetoothGatt.GATT_SUCCESS) {
-                routineStage = RoutineStage.PROOF_READ;
+                advanceRoutineStage(RoutineStage.PROOF_READ);
                 if (readRoutineC4(characteristic)) return;
                 failRoutineTransport("routine C4 proof read was not queued");
                 return;
@@ -4694,7 +4706,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.CONFIRM_WRITE) {
             if (owner != null && owner.gatt == callbackGatt
                     && status == BluetoothGatt.GATT_SUCCESS) {
-                routineStage = RoutineStage.ACK_READ;
+                advanceRoutineStage(RoutineStage.ACK_READ);
                 if (readRoutineC4(characteristic)) return;
                 failRoutineTransport("routine C4 ACK read was not queued");
                 return;

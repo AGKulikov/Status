@@ -61,8 +61,12 @@ public final class DriveStore {
         if (storage == null) return result;
         File directory = new File("/storage");
         Set<File> candidates = new TreeSet<>();
-        File[] paths = directory.listFiles();
-        if (paths != null) Collections.addAll(candidates, paths);
+        try {
+            File[] paths = directory.listFiles();
+            if (paths != null) Collections.addAll(candidates, paths);
+        } catch (SecurityException restricted) {
+            // The per-volume API may still report authorized mounts.
+        }
         // Some OEMs disallow enumerating /storage but permit opening /storage/<UUID>.
         List<StorageVolume> reported;
         try { reported = storage.getStorageVolumes(); }
@@ -145,12 +149,16 @@ public final class DriveStore {
         }
     }
 
-    private List<Volume> roots() throws IOException {
+    private List<Volume> roots() {
         List<Volume> roots = new ArrayList<>();
         for (Volume volume : mounted.get()) {
-            if (!Files.isDirectory(volume.base, NOFOLLOW_LINKS) || !Files.isReadable(volume.base)) continue;
-            if (!volume.base.toFile().getCanonicalFile().toPath().equals(volume.base)) continue;
-            roots.add(volume);
+            try {
+                if (!Files.isDirectory(volume.base, NOFOLLOW_LINKS) || !Files.isReadable(volume.base)) continue;
+                if (!volume.base.toFile().getCanonicalFile().toPath().equals(volume.base)) continue;
+                roots.add(volume);
+            } catch (IOException | SecurityException inaccessible) {
+                // A failing mount must not prevent access to a different, healthy volume.
+            }
         }
         roots.sort(Comparator.comparing(v -> v.key));
         return roots;
@@ -186,6 +194,7 @@ public final class DriveStore {
             top = volume.base.equals(path);
             require(path.startsWith(volume.base) && path.toFile().getCanonicalFile().toPath().equals(path), 403);
             info = attributes(path);
+            require(!top || info.isDirectory(), 503);
             require(Files.isReadable(path), 403);
             writable = volume.writable && Files.isWritable(path)
                     && (top || info.isDirectory() || Files.isWritable(path.getParent()));
@@ -258,9 +267,18 @@ public final class DriveStore {
         JSONObject result = new JSONObject().put("items", page);
         if (ROOT.equals(id)) {
             for (Volume volume : roots()) {
+                check(allowed);
+                Entry entry;
+                try {
+                    entry = new Entry(volume, volume.base);
+                } catch (IOException | SecurityException unavailable) {
+                    // The drive can disappear between discovery and metadata lookup.
+                    // File Provider retains an offline placeholder for detached roots.
+                    continue;
+                }
                 if (skip-- > 0) continue;
                 if (page.length() == PAGE) return result.put("next", offset + PAGE);
-                page.put(new Entry(volume, volume.base).item());
+                page.put(entry.item());
             }
         } else {
             Entry parent = resolve(id);

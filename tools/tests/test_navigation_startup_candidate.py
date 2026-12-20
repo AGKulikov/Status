@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("4.0.4", "3.10.0", "3.9.10", "3.8.10", "3.6.40", "", None):
+        for version in ("4.0.5", "3.10.0", "3.9.10", "3.8.10", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -407,6 +407,18 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                          "f67e59fd1394edd3dc09974e2607c749d702581fa1d51412127cb9615a1314cb")
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
         self.assertEqual(record["stagingReference"]["sha256"], pack.PREVIOUS_399_SHA)
+
+    def test_404_requires_exact_403_and_new_bridge(self):
+        previous = "4528b6fdb1bb270c46ecfdc096a6dc5c9da71b8a959025b6c2b38f78779dddc9"
+        info = pack.provenance(self.args(version="4.0.4"))
+        self.assertEqual(info["previousSha256"], previous)
+        self.assertNotIn("stagingReference", info)
+        self.assertEqual((info["previousVersionCode"], info["versionCode"]), (739564680, 739564681))
+        self.assertEqual(info["versionName"], "30.3.0 Natro 4.0.4")
+        self.assertEqual(info["packagingBaseline"]["sha256"], pack.BASE_SHA)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            pack.verify_build_identity(dex_fixture([], ("v=1;mod=4.0.3;format=3;role=",)), "4.0.4")
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=4.0.4;format=3;role=",)), "4.0.4")
 
     def test_403_requires_exact_402_and_new_bridge(self):
         previous = "49aa73bd95b263b026b44a0adfc02e710781cf5be830fdb7c4976d2b0141d765"

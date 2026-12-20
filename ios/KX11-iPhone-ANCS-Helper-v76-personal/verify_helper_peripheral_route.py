@@ -3,6 +3,9 @@
 
 from itertools import permutations
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 
 
 ROOT = Path(__file__).parent
@@ -121,6 +124,56 @@ def verify_disconnect_replays() -> None:
                             assert retain
                         checked += 1
     assert checked == 384
+
+
+def verify_routine_recovery(route: str) -> None:
+    hello = route.split("private func handleRoutineHello(", 1)[1].split(
+        "private func handleEnrollmentConfirm(", 1)[0]
+    begin = route.split("public func beginEnrollment(", 1)[1].split("let expiresAt", 1)[0]
+    for check in ("self.controlSubscriberID == nil", "self.enrollmentSession == nil",
+                  "self.routineSession?.proofRead == true", "self.routineSession?.generation == generation",
+                  "self.preauthenticatedCentral == nil", "self.pendingEnrollmentBinding == nil"):
+        assert check in begin
+    assert hello.index("RoutineHelloDecision.decide(") < hello.index("guard lastRoutineHello") \
+        < hello.index("try HelperEnrollmentV1.makeRoutineExchange(") < hello.index("let token = UUID()") \
+        < hello.index("routineSession = RoutineSession(")
+    for check in ("guard enrollmentSession == nil", "existing.generation == generation",
+                  "existing.centralID == centralID", "existing.exchange.hello == hello",
+                  "existing.exchange.hello.androidInstallationID == hello.androidInstallationID",
+                  "protectedExchange: preauthenticatedCentral != nil || controlSubscriberID != nil",
+                  "proofRead: existing.proofRead", "current.token == token", "current.generation == generation",
+                  "helperNonce: HelperEnrollmentV1.randomNonce()", "existing.exchange.response"):
+        assert check in hello
+    read = route.split("didReceiveRead request:", 1)[1].split("routineSession?.proofRead = true", 1)
+    assert len(read) == 2
+    for check in ("request.offset == 0", "session.generation == generation",
+                  "session.centralID == request.central.identifier",
+                  "session.deadlineUptimeNanoseconds == pending.deadlineUptimeNanoseconds",
+                  "session.exchange.response == pending.data"):
+        assert check in read[0]
+    if not shutil.which("swift"):
+        print("SKIP: Swift routine recovery policy replay requires a Swift runtime")
+        return
+    policy = route.split("// BEGIN routine proof recovery policy", 1)[1].split(
+        "// END routine proof recovery policy", 1)[0]
+    with tempfile.TemporaryDirectory() as temp:
+        test = Path(temp) / "main.swift"
+        test.write_text(policy + r"""
+for input in 0..<64 {
+    let decision = RoutineHelloDecision.decide(
+        sameGeneration: input & 1 != 0, sameCentral: input & 2 != 0,
+        sameInstallation: input & 4 != 0, sameHello: input & 8 != 0,
+        proofRead: input & 16 != 0, protectedExchange: input & 32 != 0
+    )
+    switch input {
+    case 15, 31: precondition(decision == .replay)
+    case 23: precondition(decision == .replace)
+    default: precondition(decision == .reject)
+    }
+}
+""")
+        subprocess.run(["swift", str(test)], check=True)
+    print("PASS: 64 combinations of routine HELLO, proof delivery and protected exchange")
 
 
 def main() -> None:
@@ -311,6 +364,7 @@ def main() -> None:
     assert "self.publicationCheckToken == token" in route
     assert route.count("revisitIdlePublication()") >= 4
     assert route.count("cancelPublicationWork()") >= 7
+    verify_routine_recovery(route)
     verify_disconnect_replays()
     verify_stop_boundary_replays()
     print("PASS: 384 disconnect order / subscriber combinations, one ATT batch reply, "

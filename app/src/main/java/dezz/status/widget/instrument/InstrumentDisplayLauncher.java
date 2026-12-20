@@ -20,6 +20,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -335,25 +336,43 @@ public final class InstrumentDisplayLauncher {
                     (output, error) -> {
                 if (!valid.getAsBoolean()) { unavailable.run(); return; }
                 execute(() -> {
-                    InstrumentColdWindowQuery.Result proof = query.finish(output, error,
+                    InstrumentColdWindowQuery.Result parsed = query.finish(output, error,
                             SystemClock.elapsedRealtime());
-                    trace("cold_window evidence=" + proof + " display=" + display);
                     MAIN.post(() -> {
                         if (!valid.getAsBoolean()) { unavailable.run(); return; }
+                        // Both existing DIM waits must fit before Activity submission.
+                        // Starting any later would change the mode with no usable proof
+                        // left for the task, even on an otherwise idle device.
+                        long waits = DIM_MODE_TO_WAKE_MS + DIM_WAKE_TO_TASK_RESET_MS;
+                        InstrumentColdWindowQuery.Result proof = query.atAdmission(parsed,
+                                SystemClock.elapsedRealtime(), waits);
+                        trace("cold_window evidence=" + proof + " display=" + display);
                         if (proof != InstrumentColdWindowQuery.Result.VACANT) {
                             if (proof == InstrumentColdWindowQuery.Result.OCCUPIED)
                                 result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
                             else unavailable.run();
                             return;
                         }
-                        // Every worker check uses only the two generation fences and clocks.
+                        // Reserve the two waits through the last worker check, then
+                        // continue to enforce the original expiration until submission.
+                        AtomicBoolean attempted = new AtomicBoolean();
                         BooleanSupplier fresh = () -> valid.getAsBoolean()
-                                && query.fresh(SystemClock.elapsedRealtime());
-                        if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)
-                                || !coordinator.requestFirstWindow(display, fresh, ok -> result.accept(ok
-                                        ? InstrumentWakeRecovery.FirstWindow.READY
-                                        : InstrumentWakeRecovery.FirstWindow.FAILED)))
+                                && query.atAdmission(parsed, SystemClock.elapsedRealtime(), attempted.get() ? 0 : waits)
+                                    == InstrumentColdWindowQuery.Result.VACANT;
+                        if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)) {
                             result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                            return;
+                        }
+                        if (!coordinator.requestFirstWindow(display, fresh, () -> attempted.set(true), ok -> {
+                            if (ok) result.accept(InstrumentWakeRecovery.FirstWindow.READY);
+                            else if (!attempted.get() && !fresh.getAsBoolean()) unavailable.run();
+                            else result.accept(InstrumentWakeRecovery.FirstWindow.FAILED);
+                        })) {
+                            // No command was attempted. A proof that expired while
+                            // reading settings may retry only on a newer SDK sample.
+                            result.accept(fresh.getAsBoolean() ? InstrumentWakeRecovery.FirstWindow.BLOCKED
+                                    : InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
+                        }
                     });
                 }, unavailable);
             });
@@ -567,7 +586,7 @@ public final class InstrumentDisplayLauncher {
                     && !"com.ecarx.hud".equals(owner) && !"com.ecarx.dimmenu".equals(owner);
         }
 
-        @Override public void prepareDim(BooleanSupplier allowed, Consumer<Boolean> completion) {
+        @Override public void prepareDim(BooleanSupplier allowed, Runnable beforeSwitch, Consumer<Boolean> completion) {
             int target = coordinator.automaticPending() ? watchedDisplayId : -1;
             boolean firstWindow = coordinator.firstWindowPending();
             execute(() -> {
@@ -581,6 +600,7 @@ public final class InstrumentDisplayLauncher {
                     MAIN.post(() -> completion.accept(false));
                     return;
                 }
+                beforeSwitch.run();
                 PresentationAttempt observation = new PresentationAttempt("launch", allowed);
                 boolean switched = switchDimMode(app, DIM_NAVIGATION_MODE);
                 SystemClock.sleep(DIM_MODE_TO_WAKE_MS);

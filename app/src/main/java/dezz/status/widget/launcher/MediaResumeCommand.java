@@ -179,6 +179,38 @@ final class MediaResumeCommand {
         return Result.NO_TARGET;
     }
 
+    /** The restored and live tokens can coexist during a cold start. Prefer PLAYING
+     * over a paused token, then a usable exact token over an unready one. An unrelated
+     * player must not delay bootstrap or abort this lookup via getPlaybackState(). */
+    private static final class ExactSession {
+        final MediaController controller;
+        final PlaybackState state;
+
+        ExactSession(MediaController controller, PlaybackState state) {
+            this.controller = controller;
+            this.state = state;
+        }
+
+        static ExactSession find(List<MediaController> controllers, String target) {
+            ExactSession best = null;
+            if (controllers == null) return null;
+            for (MediaController controller : controllers) {
+                if (controller == null) continue;
+                try {
+                    if (!target.equals(controller.getPackageName())) continue;
+                    PlaybackState state = controller.getPlaybackState();
+                    if (state != null && state.getState() == PlaybackState.STATE_PLAYING)
+                        return new ExactSession(controller, state);
+                    if (best == null || (!isUsablePlaySession(best.state) && isUsablePlaySession(state)))
+                        best = new ExactSession(controller, state);
+                } catch (RuntimeException staleSession) {
+                    // A token may have disappeared since getActiveSessions().
+                }
+            }
+            return best;
+        }
+    }
+
     /**
      * mSaver re-addresses the exact package session from both MediaBrowser success and failure
      * callbacks. This helper deliberately has no receiver/browser fallback, so the callback can
@@ -198,9 +230,10 @@ final class MediaResumeCommand {
                     MediaNotificationListener.class);
             List<MediaController> controllers = sessions.getActiveSessions(listener);
             if (controllers == null) controllers = Collections.emptyList();
-            for (MediaController controller : controllers) {
-                if (!target.equals(controller.getPackageName())) continue;
-                PlaybackState state = controller.getPlaybackState();
+            ExactSession selected = ExactSession.find(controllers, target);
+            if (selected != null) {
+                MediaController controller = selected.controller;
+                PlaybackState state = selected.state;
                 int playbackState = state == null ? -1 : state.getState();
                 long actions = state == null ? 0L : state.getActions();
                 if (playbackState == PlaybackState.STATE_PLAYING) {
@@ -266,10 +299,8 @@ final class MediaResumeCommand {
                     "route=observe_only, session=manager_unavailable, wave_mode=unknown");
             List<MediaController> controllers = manager.getActiveSessions(
                     new ComponentName(context, MediaNotificationListener.class));
-            if (controllers != null) for (MediaController controller : controllers) {
-                if (target.equals(controller.getPackageName()))
-                    return observePlaybackState(controller.getPlaybackState());
-            }
+            ExactSession selected = ExactSession.find(controllers, target);
+            if (selected != null) return observePlaybackState(selected.state);
             return trace(Result.WAITING_FOR_SESSION,
                     "route=observe_only, session=absent, wave_mode=unknown");
         } catch (RuntimeException error) {
@@ -314,11 +345,17 @@ final class MediaResumeCommand {
             boolean retryReceiverIfBrowserUnavailable, BooleanSupplier permit) {
         String target = targetPackage.trim();
         if (target.isEmpty()) return trace(Result.NO_TARGET, "target=empty");
-        String targetProcessState = processState(context, target);
-        if (coldStartEscalation && YANDEX_MUSIC_PACKAGE.equals(target)
-                && command == Command.PLAY && NatroMusicBootstrap.blocksColdPlay()) {
-            String preparation = NatroMusicBootstrap.request(context,
-                    MediaAutoResumeController.browserPlayPermit(context, true));
+        boolean yandexColdPlay = coldStartEscalation
+                && YANDEX_MUSIC_PACKAGE.equals(target) && command == Command.PLAY;
+        // Capture once. Re-reading the owner after a Binder call can silently
+        // transfer an older request to a new QuickBoot plan.
+        if (yandexColdPlay && permit == null)
+            permit = MediaAutoResumeController.browserPlayPermit(context, true);
+        if (permit != null && !permit.getAsBoolean())
+            return trace(Result.PLAY_CANCELLED, "plan_or_manual_change");
+        String targetProcessState = yandexColdPlay ? "not_queried" : processState(context, target);
+        if (yandexColdPlay && NatroMusicBootstrap.blocksColdPlay()) {
+            String preparation = NatroMusicBootstrap.request(context, permit);
             return trace(Result.WAITING_FOR_SESSION,
                     "route=paired_prepare_barrier, status=" + preparation);
         }
@@ -335,21 +372,29 @@ final class MediaResumeCommand {
                 List<MediaController> controllers = sessions.getActiveSessions(listener);
                 if (controllers == null) controllers = Collections.emptyList();
                 activeSessionCount = controllers.size();
-                StringBuilder inventory = new StringBuilder("[");
-                int inventoryCount = 0;
-                for (MediaController controller : controllers) {
-                    if (inventoryCount >= 6) break;
-                    PlaybackState itemState = controller.getPlaybackState();
-                    if (inventoryCount++ > 0) inventory.append(';');
-                    inventory.append(controller.getPackageName())
-                            .append(':')
-                            .append(itemState == null ? -1 : itemState.getState());
+                ExactSession selected = null;
+                if (yandexColdPlay) {
+                    selected = ExactSession.find(controllers, target);
+                    controllers = selected == null ? Collections.emptyList()
+                            : Collections.singletonList(selected.controller);
+                    sessionInventory = selected == null ? "[]" : "[target_only]";
+                } else {
+                    StringBuilder inventory = new StringBuilder("[");
+                    int inventoryCount = 0;
+                    for (MediaController controller : controllers) {
+                        if (inventoryCount >= 6) break;
+                        PlaybackState itemState = controller.getPlaybackState();
+                        if (inventoryCount++ > 0) inventory.append(';');
+                        inventory.append(controller.getPackageName())
+                                .append(':')
+                                .append(itemState == null ? -1 : itemState.getState());
+                    }
+                    if (controllers.size() > inventoryCount) inventory.append(";...");
+                    sessionInventory = inventory.append(']').toString();
                 }
-                if (controllers.size() > inventoryCount) inventory.append(";...");
-                sessionInventory = inventory.append(']').toString();
                 for (MediaController controller : controllers) {
-                    if (!target.equals(controller.getPackageName())) continue;
-                    PlaybackState state = controller.getPlaybackState();
+                    if (selected == null && !target.equals(controller.getPackageName())) continue;
+                    PlaybackState state = selected == null ? controller.getPlaybackState() : selected.state;
                     boolean playing = state != null
                             && state.getState() == PlaybackState.STATE_PLAYING;
                     int playbackState = state == null ? -1 : state.getState();
@@ -416,11 +461,8 @@ final class MediaResumeCommand {
             sessionError = "manager_unavailable";
         }
 
-        boolean yandexColdPlay = coldStartEscalation
-                && YANDEX_MUSIC_PACKAGE.equals(target) && command == Command.PLAY;
         if (yandexColdPlay && !yandexSessionPlayAttempted && NatroMusicBootstrap.available(context)) {
-            String bootstrap = NatroMusicBootstrap.request(context,
-                    MediaAutoResumeController.browserPlayPermit(context, true));
+            String bootstrap = NatroMusicBootstrap.request(context, permit);
             return trace("bootstrap_scheduled".equals(bootstrap) ? Result.PAIRED_BOOTSTRAP : Result.WAITING_FOR_SESSION,
                     "route=paired_music_bootstrap, status=" + bootstrap);
         }
@@ -429,7 +471,7 @@ final class MediaResumeCommand {
             // Give the one-shot foreground receiver time to create the exact MediaSession. The
             // controller requests this browser fallback only after that grace and only once.
             if (requestYandexBrowserBootstrap) {
-                yandexBootstrap = requestYandexBrowserIfUseful(context, target, command, coldStartEscalation);
+                yandexBootstrap = requestYandexBrowserIfUseful(context, target, command, coldStartEscalation, permit);
                 if ("bootstrap_scheduled".equals(yandexBootstrap)) {
                     return trace(Result.BROWSER_BOOTSTRAP,
                             "route=exact_media_browser_retry, process="
@@ -542,7 +584,7 @@ final class MediaResumeCommand {
                             + ", dispatchError=" + emptyAsNone(dispatchError));
         }
         String browser = "not_requested".equals(yandexBootstrap)
-                ? requestYandexBrowserIfUseful(context, target, command, coldStartEscalation)
+                ? requestYandexBrowserIfUseful(context, target, command, coldStartEscalation, permit)
                 : yandexBootstrap;
         if ("bootstrap_scheduled".equals(browser)) {
             return trace(Result.BROWSER_BOOTSTRAP,
@@ -699,9 +741,10 @@ final class MediaResumeCommand {
     @NonNull
     private static String requestYandexBrowserIfUseful(@NonNull Context context,
                                                         @NonNull String target,
-                                                        @NonNull Command command, boolean boot) {
+                                                        @NonNull Command command, boolean boot,
+                                                        BooleanSupplier permit) {
         if (!YANDEX_MUSIC_PACKAGE.equals(target) || command != Command.PLAY) return "not_used";
         return YandexMusicBrowserStarter.requestGuardedPlay(context,
-                MediaAutoResumeController.browserPlayPermit(context, boot));
+                permit != null ? permit : MediaAutoResumeController.browserPlayPermit(context, boot));
     }
 }

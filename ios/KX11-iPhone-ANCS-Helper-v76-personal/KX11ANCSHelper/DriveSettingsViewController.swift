@@ -17,7 +17,7 @@ final class DriveSettingsViewController: UIViewController {
     private var busy = false
 
     private enum Stage: String {
-        case probe, received, cancelled, pair, saved, folders, provider, ready, failed
+        case probe, received, cancelled, pair, saved, folders, provider, root, recentsPending, ready, failed
     }
 
     // The existing local connection journal receives only enum cases, never
@@ -291,8 +291,20 @@ final class DriveSettingsViewController: UIViewController {
             report("iOS пока не открыла место Natro. Включите его в «Файлах» и нажмите «Обновить».", error: true)
             return
         }
-        try await manager.signalEnumerator(for: .workingSet)
-        try await manager.signalEnumerator(for: .rootContainer)
+        // The root is required to browse storage. A separate failure refreshing
+        // recent documents must not block it or be shown as a signing error.
+        record(.root)
+        do { try await manager.signalEnumerator(for: .rootContainer) }
+        catch {
+            record(.failed)
+            report("Магнитола ответила. iOS пока не обновила список накопителей. Включите Natro в «Файлах» и нажмите «Обновить». Новый PIN не нужен.", error: true)
+            return
+        }
+        do { try await manager.signalEnumerator(for: .workingSet) }
+        catch {
+            record(.recentsPending)
+            notice = [notice, "Список недавних документов пока не обновился."].compactMap { $0 }.joined(separator: " ")
+        }
         record(.ready)
         let count = page.items.count
         let result = count == 0 ? "Подключено. Проверьте разрешение на доступ к памяти на магнитоле."

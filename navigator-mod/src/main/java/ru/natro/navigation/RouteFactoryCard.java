@@ -18,6 +18,7 @@ final class RouteFactoryCard {
     String status = "inactive";
 
     void reset() {
+        clearLabels();
         bound = structure = label = "";
         owner = null;
         texture = null;
@@ -58,6 +59,31 @@ final class RouteFactoryCard {
     }
 
     private String labelEvidence = "";
+    private ConfirmedLabels confirmed;
+
+    // A label belongs to one uninterrupted, accepted route position. Neither
+    // the presenter command nor any part of its progress or artwork is replayed.
+    private static final class ConfirmedLabels {
+        final String routeSigns, road, image, caption, source;
+        final JSONArray signs;
+        final long at;
+        long otherRevision;
+
+        ConfirmedLabels(JSONArray route, String road, String image, String caption,
+                        JSONArray signs, String source, long at) {
+            this.routeSigns = route.toString();
+            this.road = road;
+            this.image = image;
+            this.caption = caption;
+            this.signs = signs;
+            this.source = source;
+            this.at = at;
+        }
+    }
+
+    void clearLabels() {
+        confirmed = null;
+    }
 
     private static String label(String text) {
         if (text == null || text.length() > 4096) return "";
@@ -108,14 +134,17 @@ final class RouteFactoryCard {
     /** Only an independently matched presenter command may extend a partial
      * route block. Keep graphics, progress, lane projection and map input intact. */
     private void selectLabels(JSONObject card, JSONObject main, JSONArray route, String street,
-                              JSONObject[] candidates, long epoch, String identity, long now) {
+                              JSONObject[] candidates, long epoch, String identity, long now) throws Exception {
         String road = label(street);
         int size = route.length();
         int best = size + (road.isEmpty() || includes(route, road) ? 0 : 1);
         labelEvidence = ", primary_signs=" + size + ", road=" + !road.isEmpty()
                 + ", labels=route";
+        ConfirmedLabels previous = confirmed;
+        clearLabels();
         if (best == 0) return;
         long bestAt = -1, bestRevision = 0;
+        long fixedRevision = 0, balloonRevision = 0;
         for (JSONObject candidate : candidates) {
             if (candidate == null || !candidate.optBoolean("visible")
                     || candidate.optLong("routeEpoch", -1) != epoch
@@ -126,6 +155,15 @@ final class RouteFactoryCard {
             long at = candidate.optLong("sourceUpdatedAtElapsedMs", -1);
             if (at < 0 || at > now || now - at > 1500L
                     || candidate.optLong("sourceAgeMs", -1) != now - at) continue;
+            // Both callback counters use the same increasing sequence. The
+            // shorter runner-up can outlive the complete source. Seeing its
+            // unchanged snapshot again is not a new command to shorten the sign.
+            long revision = candidate.optLong("sourceCommandRevision", 0);
+            long observed = Math.max(revision, candidate.optLong("signsRevision", 0));
+            if (fixed) fixedRevision = observed;
+            else balloonRevision = observed;
+            if (previous != null && (source.equals(previous.source)
+                    || observed <= 0 || observed != previous.otherRevision)) previous = null;
             try {
                 JSONObject primary = candidate.getJSONObject("main");
                 String caption = label(primary.optString("nextRoad"));
@@ -134,7 +172,6 @@ final class RouteFactoryCard {
                 int count = signs.length() + (caption.isEmpty() || includes(signs, caption) ? 0 : 1);
                 // Some versions expose the badge as nextRoad, or repeat it both
                 // there and in signs. The native group still has to contain it.
-                long revision = candidate.optLong("sourceCommandRevision", 0);
                 boolean newer = at > bestAt || at == bestAt && revision > bestRevision;
                 if (count < best || count == best && (bestAt < 0 || !newer)
                         || (!road.isEmpty() && !road.equalsIgnoreCase(caption) && !includes(signs, road))
@@ -145,16 +182,31 @@ final class RouteFactoryCard {
                 if (image.isEmpty() ? fixed || primary.optJSONArray("lanes") == null
                         || primary.optJSONArray("lanes").length() == 0
                         : !image.equals(main.optString("image"))) continue;
-                card.put("signs", signs);
-                main.put("nextRoad", caption);
+                confirmed = new ConfirmedLabels(route, road, main.optString("image"),
+                        caption, signs, source, at);
                 best = count;
                 bestAt = at;
                 bestRevision = revision;
-                labelEvidence = ", primary_signs=" + signs.length() + ", road=" + !caption.isEmpty()
-                        + ", labels=" + source + ", route_signs=" + size;
             } catch (Exception invalid) {
                 // Malformed optional components must never invalidate the route card.
             }
+        }
+        // update() resets this object on every epoch/identity change. Require
+        // the exact same partial input as well, including item order and style.
+        if (confirmed != null) {
+            confirmed.otherRevision = "fixed_command".equals(confirmed.source) ? balloonRevision : fixedRevision;
+        } else if (previous != null && now >= previous.at && road.equals(previous.road)
+                && previous.image.equals(main.optString("image"))
+                && previous.routeSigns.equals(route.toString())) {
+            confirmed = previous;
+        }
+        if (confirmed != null) {
+            card.put("signs", confirmed.signs);
+            main.put("nextRoad", confirmed.caption);
+            labelEvidence = ", primary_signs=" + confirmed.signs.length()
+                    + ", road=" + !confirmed.caption.isEmpty()
+                    + ", labels=" + (confirmed == previous ? "retained_" : "")
+                    + confirmed.source + ", route_signs=" + size;
         }
     }
 

@@ -841,10 +841,12 @@ final class NavigatorStatePublisher {
     private void scheduleRouteReconcile(String eventName) {
         if ("onRouteLost".equals(eventName)) {
             directCard.routeGap();
+            factoryCard.clearLabels();
             decision.routeLost();
             comparison.reset();
         } else if ("onRouteFinished".equals(eventName)) {
             directCard.routeGap();
+            factoryCard.clearLabels();
             decision.routeFinished(routeEpoch);
             comparison.reset();
         }
@@ -1511,6 +1513,8 @@ final class NavigatorStatePublisher {
         }
         LaneGuidanceFrame lane = lanes == null || now < activeLaneSampleElapsedMs
                 || now - activeLaneSampleElapsedMs >= PrimaryTurnSample.FRESH_MS ? null : lanes.mapFrame;
+        // A confirmed fixed row during NOT_ON_ROUTE must never reuse extra labels.
+        if (!onRoute) factoryCard.clearLabels();
         String card = factoryCard.update(context, routeEpoch, fixedOnly ? manoeuvre.identity : identity,
                 manoeuvre.type, fixedOnly ? manoeuvre.distanceMeters : meters,
                 manoeuvre.displayDistance, manoeuvre.nextRoad, details, sign, signs, onRoute ? lane : null,

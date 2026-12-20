@@ -163,6 +163,47 @@ public class ManeuverCardMeasurementTest {
         }
     }
 
+    @Test public void fractionalOriginDoesNotReserveAnUnusedSignRow() throws Exception {
+        StockManeuverCardState card = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        TextPaint measure = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ManeuverCardAutoSizer.Content content = new ManeuverCardAutoSizer.Content(
+                card.distance, "", Collections.emptyList(), card.displayAuxiliaryText,
+                true, false, card, 600);
+        JSONObject opts = new JSONObject().put("autoHeight", true).put("showDirection", false)
+                .put("roadBadgeFontSizeSp", 16).put("cardPaddingPx", 8);
+        for (boolean hud : new boolean[]{true, false}) {
+            for (float scale : new float[]{.67f, .93f, 1.17f, 1.33f, 1.82f}) {
+                float px = hud ? scale : 1f;
+                float inset = 8 * px;
+                measure.setTypeface(StockManeuverCardRenderer.face(600));
+                measure.setTextSize(16 * scale);
+                float exact = 0;
+                for (StockManeuverCardState.Sign sign : card.signs) {
+                    exact += StockManeuverCardRenderer.BadgePlan.naturalWidth(
+                            measure, sign, 16 * scale, 3 * px);
+                }
+                for (float x : new float[]{4.25f, 106.8f, 405.67f, 514.282f}) {
+                    for (float delta : new float[]{0, -1, 1, 0}) {
+                        RectF max = new RectF(x, 19, x + (exact + delta) + 2 * inset, 92);
+                        RectF frame = new RectF();
+                        ManeuverCardAutoSizer.resolve(max, 900, opts, px, scale, measure,
+                                Typeface.DEFAULT, 32, content, frame, hud);
+                        assertEquals(x, frame.left, 0f);
+                        assertEquals(19, frame.top, 0f);
+                        assertTrue(frame.right <= max.right + .001f);
+                        frame.inset(inset, inset);
+                        StockManeuverCardRenderer.CardPlan draw =
+                                new StockManeuverCardRenderer.CardPlan(card, opts,
+                                        frame.width(), frame.height(), px, scale, 32, 600, hud);
+                        assertEquals(frame.height(), draw.rows.height, .01f);
+                        if (delta < 0) assertEquals(2, draw.signs.rows.length);
+                        if (delta > 0) assertEquals(1, draw.signs.rows.length);
+                    }
+                }
+            }
+        }
+    }
+
     @Test public void transparentFieldsConsumeNoRowAndVisibleLabelsRegainTheirHeight() throws Exception {
         StockManeuverCardState card = StockManeuverCardRenderer.EDITOR_PREVIEW;
         JSONObject opts = new JSONObject().put("autoHeight", true);

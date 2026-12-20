@@ -19,7 +19,9 @@ final class InstrumentColdWindowQuery {
     private static final Pattern HEADER = Pattern.compile("(?m)^  Window #(\\d+) Window\\{[^\\r\\n]+\\}:$");
     private static final Pattern DISPLAY = Pattern.compile(
             "(?m)^    mDisplayId=(\\d+)( stackId=\\d+)? mSession=");
-    private final AdbShellResult frame = new AdbShellResult();
+    // Match the graphics collector's bound for the same full WindowManager dump.
+    // The generic 128 KiB limit can discard the last windows on a busy head unit.
+    private final AdbShellResult frame = new AdbShellResult(1024 * 1024);
     private volatile long startedAt = -1;
 
     String command(long now) {
@@ -29,6 +31,14 @@ final class InstrumentColdWindowQuery {
 
     boolean fresh(long now) {
         return startedAt >= 0 && now >= startedAt && now - startedAt <= InstrumentOwnerQuery.MAX_AGE_MS;
+    }
+
+    /** Worker parsing and the MAIN queue also spend the freshness budget. Never
+     * turn a known conflict into a retry merely because its callback was late. */
+    Result atAdmission(Result parsed, long now, long minimumPreparationMs) {
+        if (parsed != Result.VACANT) return parsed;
+        return fresh(now) && now - startedAt <= InstrumentOwnerQuery.MAX_AGE_MS - minimumPreparationMs
+                ? Result.VACANT : Result.EXPIRED;
     }
 
     Result finish(String output, String error, long now) {

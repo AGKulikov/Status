@@ -312,3 +312,145 @@ final class InstrumentOemController implements InstrumentPanelLaunchCoordinator.
                             WIDGET / "car/EcarxSignalDecoder.java", *sources], check=True, timeout=30)
             subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.InstrumentOemController"],
                            check=True, timeout=15)
+
+
+COLD_REPLAY = r'''package dezz.status.widget.instrument;
+import java.util.*;
+import java.util.function.*;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.nio.file.*;
+import dezz.status.widget.shell.PrivilegedShell;
+import static dezz.status.widget.instrument.InstrumentWakeRecovery.FirstWindow.*;
+
+final class ColdSnapshotReplay {
+    static class Context {}
+    static class SystemClock {
+        static long now;
+        static long elapsedRealtime() { return now; }
+    }
+    static class Handler {
+        long mainDelay;
+        void post(Runnable task) { SystemClock.now += mainDelay; task.run(); }
+        void postDelayed(Runnable task, long delay) { /* shell always answers in this fixture */ }
+    }
+    static class InstrumentPanelActivity {
+        static InstrumentPanelLaunchCoordinator.WindowState windowState() { return state; }
+    }
+    static final long DIM_MODE_TO_WAKE_MS = 100, DIM_WAKE_TO_TASK_RESET_MS = 200;
+    static InstrumentPanelLaunchCoordinator.WindowState state;
+    static final Handler MAIN = new Handler();
+    static InstrumentPanelLaunchCoordinator coordinator;
+    static long panelEpoch;
+    static int watchedDisplayId = 2;
+    static void trace(String details) {}
+    static void execute(Runnable op, Runnable rejected) { op.run(); }
+    static boolean autoEnabled(Context c, int display) { return true; }
+    static boolean usableDisplay(Context c, int display) { return true; }
+    static boolean coldDisplayOn(Context c, int display) { return true; }
+    PRODUCTION_METHODS
+
+    static final class Host implements InstrumentPanelLaunchCoordinator.Host,
+            InstrumentPanelLaunchCoordinator.Scheduler {
+        int preparations, starts;
+        long settingsDelay, workerDelay;
+        public long now() { return SystemClock.now; }
+        public void after(long delay, Runnable task) { /* synchronous fake DIM and Activity */ }
+        public InstrumentPanelLaunchCoordinator.Settings settings() {
+            SystemClock.now += settingsDelay;
+            settingsDelay = 0;
+            return new InstrumentPanelLaunchCoordinator.Settings(true,true,2);
+        }
+        public boolean displayAvailable(int d) { return d == 2; }
+        public InstrumentPanelLaunchCoordinator.WindowState window() { return state; }
+        public void reloadPanel() { throw new AssertionError("unexpected prior panel"); }
+        public void prepareDim(BooleanSupplier current, Runnable beforeSwitch, Consumer<Boolean> done) {
+            SystemClock.now += workerDelay;
+            if (!current.getAsBoolean()) { done.accept(false); return; }
+            beforeSwitch.run();
+            preparations++;
+            SystemClock.now += DIM_MODE_TO_WAKE_MS + DIM_WAKE_TO_TASK_RESET_MS;
+            done.accept(current.getAsBoolean());
+        }
+        public void startPanel(int d, BooleanSupplier current, BooleanSupplier allowed, Consumer<Boolean> done) {
+            if (d != 2 || !current.getAsBoolean() || !allowed.getAsBoolean()) throw new AssertionError("stale");
+            starts++;
+            state = new InstrumentPanelLaunchCoordinator.WindowState(true,true,true,true,true,2,1920,720);
+            done.accept(true);
+        }
+        public void trace(String details) {}
+        void check(String body, long queue, long settings, long worker, InstrumentWakeRecovery.FirstWindow expected) {
+            SystemClock.now = 7_000;
+            MAIN.mainDelay = queue;
+            settingsDelay = settings;
+            workerDelay = worker;
+            preparations = starts = 0;
+            state = InstrumentPanelLaunchCoordinator.WindowState.absent();
+            coordinator = new InstrumentPanelLaunchCoordinator(this, this);
+            PrivilegedShell.body = body;
+            List<InstrumentWakeRecovery.FirstWindow> results = new ArrayList<>();
+            tryFirstWindow(new Context(), 2, () -> true, results::add);
+            int count = expected == READY ? 1 : 0;
+            if (!results.equals(Collections.singletonList(expected)) || starts != count || preparations != count
+                    || coordinator.isPending()) throw new AssertionError(expected + " " + results + " " + starts);
+        }
+    }
+    public static void main(String[] args) throws Exception {
+        Host replay = new Host();
+        for (int i = 0; i < args.length; i += 2) {
+            String clear = new String(Files.readAllBytes(Paths.get(args[i])), "UTF-8");
+            String occupied = new String(Files.readAllBytes(Paths.get(args[i + 1])), "UTF-8");
+            replay.check(clear, 1200, 0, 0, READY);
+            replay.check(clear, 1201, 0, 0, UNAVAILABLE);
+            replay.check(clear, 1501, 0, 0, UNAVAILABLE);
+            replay.check(clear, 1199, 302, 0, UNAVAILABLE);
+            replay.check(clear, 1199, 2, 0, UNAVAILABLE);
+            replay.check(clear, 1199, 0, 2, UNAVAILABLE);
+            replay.check(occupied, 0, 0, 0, BLOCKED);
+            replay.check(occupied, 1501, 0, 0, BLOCKED);
+            replay.check(clear.substring(0, clear.lastIndexOf("  mSystemBooted=")), 0, 0, 0, UNAVAILABLE);
+        }
+    }
+}'''
+
+
+class InstrumentColdSnapshotTest(unittest.TestCase):
+    def test_snapshot_expiry_before_admission_spends_no_dim_attempt(self):
+        def activity(i, package, name, bounds):
+            return (f"  Window #{i} Window{{abc u0 {package}/{package}.{name}}}:\n"
+                    f"    mDisplayId=2 stackId={i} mSession=Session{{abc}}\n"
+                    f"    mOwnerUid=1000 package={package} appop=NONE\n"
+                    "    mAttrs={(0,0) ty=BASE_APPLICATION fmt=TRANSLUCENT}\n"
+                    "    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false\n"
+                    f"    mFrame={bounds} last=[0,0][0,0]\n    isOnScreen=true\n")
+        lower = ("WINDOW MANAGER WINDOWS (dumpsys window windows)\n"
+                 + activity(0, "com.ecarx.hud", "hud.HomeActivity", "[0,720][728,906]")
+                 + activity(1, "com.ecarx.dimmenu", "MainActivity", "[728,720][1568,1032]"))
+        end = ("  mSystemBooted=true mDisplayEnabled=true\n"
+               "  mDisplayFrozen=false windows=0 client=false apps=0 waitingForConfig=false\n")
+        self.replay([(lower + end, lower + activity(2, "other", "Camera", "[0,0][1920,720]") + end)])
+
+    @staticmethod
+    def replay(pairs):
+        source = (PANEL / "InstrumentDisplayLauncher.java").read_text()
+        methods = "\n".join(method(source, key) for key in (
+            "static void tryFirstWindow(", "private static boolean canRefresh("))
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            shell, replay = folder / "PrivilegedShell.java", folder / "ColdSnapshotReplay.java"
+            shell.write_text(SHELL, encoding="utf-8")
+            replay.write_text(COLD_REPLAY.replace("PRODUCTION_METHODS", methods), encoding="utf-8")
+            sources = [PANEL / ("Instrument" + name + ".java") for name in (
+                "OwnerQuery", "DisplayOwner", "PanelLaunchCoordinator", "PanelCloseCoordinator",
+                "ColdWindowQuery", "WakeRecovery", "Presentation")]
+            subprocess.run(["java", "com.sun.tools.javac.Main", "-d", temp, replay, shell,
+                            WIDGET / "adb/AdbShellResult.java", WIDGET / "driver/DriverClimateIgnitionPolicy.java",
+                            *sources], check=True, timeout=30)
+            paths = []
+            for pair in pairs:
+                for body in pair:
+                    path = folder / str(len(paths))
+                    path.write_text(body, encoding="utf-8")
+                    paths.append(path)
+            subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.ColdSnapshotReplay", *paths],
+                           check=True, timeout=15)
