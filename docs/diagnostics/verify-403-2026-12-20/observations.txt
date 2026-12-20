@@ -1,0 +1,13 @@
+original SignReplay passed
+fullRoute fixed 10=full 20=full 500=full 1499=full 1500=full 1501=full 1700=full 2000=full
+fullRoute map 10=full 20=full 500=full 1499=full 1500=full 1501=full 1700=full 2000=full
+ageOnly fixed 10=full 20=full 500=full 1499=full 1500=full 1501=M5 1700=M5 2000=M5
+ageOnly map 10=full 20=full 500=full 1499=full 1500=full 1501=M5 1700=M5 2000=M5
+missingBoth fixed 10=full 20=M5 500=M5 1499=M5 1500=M5 1501=M5 1700=M5 2000=M5
+missingBoth map 10=full 20=M5 500=M5 1499=M5 1500=M5 1501=M5 1700=M5 2000=M5
+nextTurn fixed 10=full 20=M5 500=M5 1499=M5 1500=M5 1501=M5 1700=M5 2000=M5
+nextTurn map 10=full 20=M5 500=M5 1499=M5 1500=M5 1501=M5 1700=M5 2000=M5
+refreshedFull fixed 10=full 20=full 500=full 1499=full 1500=full 1501=M5 1700=full 2000=full
+refreshedFull map 10=full 20=full 500=full 1499=full 1500=full 1501=M5 1700=full 2000=full
+refreshedShort fixed 10=full 20=full 500=full 1499=full 1500=full 1501=M5 1700=M5 2000=M5
+refreshedShort map 10=full 20=full 500=full 1499=full 1500=full 1501=M5 1700=M5 2000=M5
