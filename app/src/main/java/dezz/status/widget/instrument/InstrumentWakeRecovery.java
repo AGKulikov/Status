@@ -54,7 +54,7 @@ final class InstrumentWakeRecovery {
     private String withdrawalReason = "none";
     private boolean driverChoice, awaitingInitialIgnition;
     private boolean bootExit, bootAnnounced, restartAnnounced, evidencePending;
-    private long lastAnnouncement = -1, processAt = -1;
+    private long lastAnnouncement = -1, processAt = -1, vehicleReleasedAt = -1;
     private boolean beforeBootExit, firstWindowPending;
     private int firstWindowChecks;
     private Boolean dimEngine;
@@ -268,6 +268,10 @@ final class InstrumentWakeRecovery {
     void navigationReturned(long tabAt, long centerAt) {
         if (!withdrawn) return;
         long after = Math.max(processAt, returnAfter >= 0 ? returnAfter : cycleAt);
+        if (beforeBootExit) {
+            if (vehiclePriority) return;
+            after = Math.max(after, vehicleReleasedAt);
+        }
         long now = scheduler.now();
         boolean tabFresh = tabAt > after && tabAt <= now;
         boolean centerFresh = centerAt > after && centerAt <= now;
@@ -304,13 +308,28 @@ final class InstrumentWakeRecovery {
 
     void vehiclePriority(boolean active) {
         if (vehiclePriority == active) return;
+        // A temporary camera/reverse hold may postpone only an untouched cold
+        // inquiry. Never preserve a pending snapshot, launch or retry budget.
+        boolean untouched = active && coldPending && beforeBootExit && !firstWindowPending
+                && firstWindowChecks == 0 && !host.launchBusy() && mayRequestEvidence()
+                && !presentation.observing() && !presentation.matched();
         vehiclePriority = active;
         if (display < 0) return;
         host.trace("vehicle_priority active=" + active);
         if (active) {
+            long exitAt = returnAfter;
             invalidate("vehicle_priority");
+            if (untouched) {
+                beforeBootExit = true;
+                // A second exit queued before the camera must still cancel this inquiry.
+                returnAfter = exitAt;
+            }
             host.interruptLaunch("vehicle_priority");
         } else {
+            if (beforeBootExit) {
+                vehicleReleasedAt = scheduler.now();
+                host.trace("cold_window waiting_for_post_vehicle_health=true withdrawn=true");
+            }
             resume();
             if (coldPending) scheduleEvidence();
         }
@@ -332,8 +351,10 @@ final class InstrumentWakeRecovery {
                 host.trace("cold_start fallback=dim_health mode=1 withdrawn=true grant=false");
             }
             scheduleEvidence();
-            // checkedAt is elapsedRealtime, lastAnnouncement is uptime. Compare ages.
-            if (bootAnnounced && scheduler.now() - lastAnnouncement > elapsedSinceBoot - checkedAt)
+            // SDK read start is elapsedRealtime, both barriers use uptime. Compare ages
+            // strictly so a sample started during the camera cannot pass after release.
+            long after = Math.max(lastAnnouncement, vehicleReleasedAt);
+            if (bootAnnounced && scheduler.now() - after > elapsedSinceBoot - checkedAt)
                 tryFirstWindow();
             return;
         }
@@ -490,7 +511,7 @@ final class InstrumentWakeRecovery {
         invalidate(reason);
         driving = feedback = false;
         bootExit = bootAnnounced = restartAnnounced = evidencePending = false;
-        lastAnnouncement = processAt = -1;
+        lastAnnouncement = processAt = vehicleReleasedAt = -1;
         attempts = firstWindowChecks = 0;
     }
 

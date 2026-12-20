@@ -201,4 +201,21 @@ public class DriverHomeWindowTest {
             assertFalse(scope.keepRowHidden(303));
         }
     }
+
+    @Test public void cancellingReplacementRestoresOriginalReleaseDeadline() {
+        for (boolean byHome : new boolean[] {true, false}) {
+            scope.home(home, true, 10);
+            assertTrue(scope.report("previous", 1, true, 20));
+            long ticket = scope.begin(home, true, 50);
+            assertFalse(scope.report("previous", -1, true, 60));
+            assertTrue(scope.nextRowCheck(70) > 340);
+            assertTrue(byHome ? scope.cancelByHome(home) : scope.cancel(ticket));
+            assertEquals(340, scope.nextRowCheck(70));
+            assertTrue(scope.keepRowHidden(409));
+            assertFalse(scope.visible(409));
+            assertTrue(scope.expire(410));
+            assertFalse(scope.keepRowHidden(410));
+            assertEquals(0, scope.nextRowCheck(410));
+        }
+    }
 }

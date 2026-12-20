@@ -251,6 +251,25 @@ jobs:
           python3 .github/scripts/read_back_public_351.py --version 4.0.3 \
             --sdk "$RUNNER_TEMP/signing-tools" --verified "$RUNNER_TEMP/release" --source "$SOURCE_SHA" \
             --output "$RUNNER_TEMP/public-channel-verification.json"
+      - name: Compare anonymously downloaded source with the archive from the verified commit
+        run: |
+          set -euo pipefail
+          archive="Natro-4.0.3-source.tar.gz"
+          expected="$RUNNER_TEMP/release/$archive"
+          receipt="$RUNNER_TEMP/source-receipt.json"
+          for delay in 0 5 15 30; do
+            sleep "$delay"
+            if python3 -B source/tools/release400/verification/download_public_source.py --version 4.0.3 \
+              --url "https://github.com/AGKulikov/Status/releases/download/$TAG/$archive" \
+              --size "$(stat -c %s "$expected")" --sha256 "$(sha256sum "$expected" | cut -d' ' -f1)" \
+              --output "$RUNNER_TEMP/$archive" --receipt "$receipt"; then
+              break
+            fi
+          done
+          cmp "$expected" "$RUNNER_TEMP/$archive"
+          jq -e --slurpfile source "$receipt" '. + {anonymousSourceDownload: $source[0]}' \
+            "$RUNNER_TEMP/public-channel-verification.json" > "$RUNNER_TEMP/complete.json"
+          mv "$RUNNER_TEMP/complete.json" "$RUNNER_TEMP/public-channel-verification.json"
       - name: Retain the public channel readback
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -1134,6 +1134,99 @@ public final class InstrumentWakeRecoveryTest {
         }
     }
 
+    @Test public void both402BootsTolerateCameraBeforeFirstCheckOnlyWithIndependentVacancy() {
+        for (long[] t : new long[][] {
+                {14_575, 14_791, 15_052, 17_408, 17_428, 21_970, 30_029},
+                {14_289, 14_602, 14_763, 17_379, 17_417, 23_491, 44_771}}) {
+            for (long[] hold : new long[][] {{24_000, 26_000}, {29_560, 29_910}}) {
+                for (boolean free : new boolean[]{true, false}) {
+                    Stand s = coldExit(t[0], t[1], t[2], t[3], t[4], t[5]);
+                    s.advance(hold[0] - s.time);
+                    s.wake.vehiclePriority(true);
+                    s.advance(hold[1] - s.time);
+                    s.wake.vehiclePriority(false);
+                    s.advance(t[6] - s.time);
+                    assertEquals(1, s.refreshes.size());
+                    assertTrue(s.coldResults.isEmpty());
+                    assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+                    s.wake.navigationHealth(1, s.time, s.time);
+                    assertEquals(1, s.coldResults.size());
+                    assertFalse(s.wake.permitsRepair());
+                    s.coldResults.get(0).accept(free ? InstrumentWakeRecovery.FirstWindow.READY
+                            : InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                    assertEquals(free, s.wake.permitsRepair());
+                    s.advance(15_000);
+                    s.wake.navigationHealth(1, s.time, s.time);
+                    assertEquals(1, s.coldResults.size());
+                    assertEquals(0, s.resumes);
+                    assertEquals(0, s.count());
+                }
+            }
+        }
+    }
+
+    @Test public void eachCameraReleaseRejectsEarlierSdkReadsAndIdleCallbacks() {
+        Stand s = coldExit(14_575, 14_791, 15_052, 17_408, 17_428, 21_970);
+        s.advance(30_000 - s.time);
+        long elapsedOffset = 8_000;
+        for (int n = 0; n < 2; n++) {
+            s.wake.vehiclePriority(true);
+            s.advance(100);
+            s.wake.navigationHealth(1, s.time + elapsedOffset, s.time + elapsedOffset);
+            s.wake.navigationReturned(s.time, s.time);
+            s.advance(100);
+            s.wake.vehiclePriority(false);
+            long release = s.time;
+            s.advance(300);
+            s.wake.navigationReturned(release, s.time);
+            s.wake.navigationReturned(s.time, release - 1);
+            for (long at : new long[]{release - 100, release})
+                s.wake.navigationHealth(1, at + elapsedOffset, s.time + elapsedOffset);
+            assertTrue(s.coldResults.isEmpty());
+            assertEquals(0, s.resumes);
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+        }
+        s.wake.navigationHealth(1, s.time + elapsedOffset - 299, s.time + elapsedOffset);
+        assertEquals(1, s.coldResults.size());
+    }
+
+    @Test public void cameraReleaseCannotReviveRevokedBusyOrAlreadyTriedColdInquiry() {
+        for (String stop : new String[]{"queued33", "second33", "ar", "menu", "driver", "mode",
+                "disconnected", "busy", "pending", "unavailable", "expired"}) {
+            Stand s = coldExit(14_575, 14_791, 15_052, 17_408, 17_428, 21_970);
+            s.advance(30_029 - s.time);
+            if (stop.equals("busy")) s.busy = true;
+            if (stop.equals("pending") || stop.equals("unavailable")) {
+                s.wake.navigationHealth(1, s.time, s.time);
+                if (stop.equals("unavailable"))
+                    s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
+            }
+            int checks = s.coldResults.size();
+            s.wake.vehiclePriority(true);
+            s.advance(100);
+            switch (stop) {
+                case "queued33": s.wake.action(33, s.time - 200); break;
+                case "second33": s.wake.action(33, s.time); break;
+                case "ar": s.wake.action(36, s.time); break;
+                case "menu": s.wake.vendor(null, false, true); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "mode": s.wake.mode(2, s.time); break;
+                case "disconnected": s.wake.vendor(null, false, false, false); break;
+                case "expired": s.advance(120_000); break;
+            }
+            s.busy = false;
+            s.wake.vendor(null, true, true);
+            s.wake.vehiclePriority(false);
+            if (stop.equals("pending"))
+                s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.READY);
+            s.advance(15_000);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertEquals(stop, checks, s.coldResults.size());
+            assertFalse(stop, s.wake.permitsRepair());
+            assertEquals(stop, 0, s.resumes);
+        }
+    }
+
     @Test public void noFirstWindowAfterPriorityChangesEvenWithALateSuccessfulReply() {
         for (String event : new String[]{"second33", "ar", "menu", "camera", "driver",
                 "stock", "disconnected", "off", "display", "process"}) {

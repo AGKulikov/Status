@@ -34,6 +34,14 @@ public final class StatusBarSurfaceContext {
                 notifySurfaceChanged();
             }
         };
+
+        static void schedule(long now) {
+            synchronized (driverWindow) {
+                handler.removeCallbacks(expire);
+                long delay = driverWindow.nextRowCheck(now);
+                if (delay > 0) handler.postDelayed(expire, delay);
+            }
+        }
     }
 
     // A pending launch can keep the row hidden without claiming actual window focus.
@@ -63,6 +71,9 @@ public final class StatusBarSurfaceContext {
 
     static void cancelDriverOpening(long ticket) {
         if (driverWindow.cancel(ticket)) {
+            // A pending opening can outlive the previous map's brief release hold.
+            // If it is cancelled, wake at that hold's original deadline.
+            Main.schedule(android.os.SystemClock.elapsedRealtime());
             trace("cancelled=" + ticket);
             notifySurfaceChanged();
         }
@@ -70,6 +81,7 @@ public final class StatusBarSurfaceContext {
 
     static void cancelDriverOpeningByHome(Object activity) {
         if (driverWindow.cancelByHome(activity)) {
+            Main.schedule(android.os.SystemClock.elapsedRealtime());
             trace("manual_cancel");
             notifySurfaceChanged();
         }
@@ -128,9 +140,7 @@ public final class StatusBarSurfaceContext {
             if (expired || before != after) Main.handler.post(StatusBarSurfaceContext::notifySurfaceChanged);
             // A release can shorten the presentation hold. Stale reports must not
             // restart it. Timers do not grant a new lease to the foreground app.
-            Main.handler.removeCallbacks(Main.expire);
-            long delay = driverWindow.nextRowCheck(now);
-            if (delay > 0) Main.handler.postDelayed(Main.expire, delay);
+            Main.schedule(now);
             return allowed;
         }
     }
