@@ -1,0 +1,53 @@
+{
+  "cluster": [
+    "cluster.first_402",
+    "cluster.second_402",
+    "cluster.late_tab",
+    "cluster.camera_present",
+    "cluster.reverse_released",
+    "cluster.reverse_during_prepare",
+    "cluster.mode_2",
+    "cluster.mode_4",
+    "cluster.off",
+    "cluster.exit_twice",
+    "cluster.display_absent",
+    "cluster.lost_reply",
+    "cluster.lost_frame",
+    "cluster.snapshot_budget",
+    "cluster.expiry_1201",
+    "cluster.expiry_1200",
+    "cluster.white_bar"
+  ],
+  "home": [
+    "home.geometry",
+    "home.cold",
+    "home.timeout",
+    "home.renewal",
+    "home.exit",
+    "home.replacement",
+    "home.disabled",
+    "service.components",
+    "service.recovery"
+  ],
+  "vehicle": [
+    "car.unavailable",
+    "hud.guard",
+    "hud.feedback",
+    "hud.disconnect",
+    "signals.boot",
+    "signals.camera",
+    "signals.gear",
+    "signals.selector_epoch",
+    "signals.retry",
+    "signals.release",
+    "parking.target",
+    "parking.freshness"
+  ],
+  "contracts": [
+    "contract.signatures",
+    "contract.subscriptions",
+    "contract.catalogs",
+    "contract.commands",
+    "contract.coverage"
+  ]
+}
