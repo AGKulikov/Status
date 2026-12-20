@@ -93,7 +93,7 @@ jobs:
           gh release download natro-v3.2.5 --repo "$GITHUB_REPOSITORY" --pattern "$fixture" --dir "$RUNNER_TEMP"
           echo "d3fed86ca73c76d1ff10eb3a89a22a731abc50df33ab1782e0986aa164a2daf6  $RUNNER_TEMP/$fixture" | sha256sum -c -
           echo "NATRO_UPDATER_FIXTURE_APK=$RUNNER_TEMP/$fixture" >> "$GITHUB_ENV"
-      - name: Test the application and build its unsigned release APK
+      - name: Check source, version, storage, settings and release contracts
         working-directory: source
         run: |
           set -euo pipefail
@@ -111,6 +111,10 @@ jobs:
           node --check app/src/main/assets/lan/client.js
           bash ios/KX11-iPhone-ANCS-Helper-v76-personal/verify-v76-personal-contract.sh
 
+      - name: Prepare native iPhone renewal and run host and smoke tests
+        working-directory: source
+        run: |
+          set -euo pipefail
           # Historical Android and Python tests both read these files at their former paths.
           test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219
           mkdir -p .github
@@ -129,7 +133,19 @@ jobs:
             python3 -B "$script"
             echo "$script" >> "$checks"
           done
+      - name: Test the Android application and build its unsigned release APK
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
           ./gradlew testGeelyDebugUnitTest assembleGeelyRelease --no-daemon --no-configuration-cache --max-workers=2
+      - name: Run the full Python and JVM replay suite and verify required test IDs
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
           JSON_JAR=$(find "$HOME/.gradle/caches" -path '*/org.json/json/20240303/*/*.jar' -print -quit)
           test -s "$JSON_JAR"
           export JSON_JAR NATRO_ANDROID_JSON_JAR="$JSON_JAR"
