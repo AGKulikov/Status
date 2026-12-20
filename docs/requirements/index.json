@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "744a90149d024a718501e055d0a49bc736aeef94ff6de6b0bb18ebf2cb208983",
+  "ledger_sha256": "d6edaf80773f0ae81ca959b4eda74ef075555c7de7fc78cc5f2d95e9be31503f",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6566,9 +6566,19 @@
     {
       "key": "S466",
       "start": 9519,
-      "end": 9521,
+      "end": 9522,
       "level": 2,
       "title": "19.12.2026 · Результат выпуска 4.0.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S467",
+      "start": 9523,
+      "end": 9529,
+      "level": 2,
+      "title": "20.12.2026 · Наблюдения на KX11 после выпуска 4.0.2",
       "parents": [
         "S000"
       ]
