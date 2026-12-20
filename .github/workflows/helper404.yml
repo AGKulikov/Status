@@ -1,0 +1,116 @@
+name: Verify final iPhone Helper 76.2 for SideStore
+on:
+  push:
+    branches: [ci/natro-helper-404-sidestore]
+    paths: ['docs/releases/4.0.4/build-input.json', '.github/workflows/helper404.yml']
+permissions:
+  contents: read
+jobs:
+  helper:
+    runs-on: macos-26
+    timeout-minutes: 24
+    env:
+      HELPER: ios/KX11-iPhone-ANCS-Helper-v76-personal
+      IPA: Natro-Helper-76.2-SideStore.ipa
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: request
+          persist-credentials: false
+          sparse-checkout: docs/releases/4.0.4/build-input.json
+          sparse-checkout-cone-mode: false
+      - id: source
+        run: |
+          set -euo pipefail
+          request=request/docs/releases/4.0.4/build-input.json
+          echo "sha=$(jq -er '.sourceCommit | select(test("^[0-9a-f]{40}$"))' "$request")" >> "$GITHUB_OUTPUT"
+          echo "tree=$(jq -er '.sourceTree | select(test("^[0-9a-f]{40}$"))' "$request")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+      - name: Run Helper Swift tests and Xcode build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ steps.source.outputs.sha }}"
+          test "$(git rev-parse 'HEAD^{tree}')" = "${{ steps.source.outputs.tree }}"
+          git rev-parse "HEAD:$HELPER"
+          xcodebuild -version
+          cd "$HELPER"
+          bash verify-v76-personal-contract.sh
+      - name: Change only the staged CFBundleVersion before ad hoc signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir out
+          stage=$(mktemp -d "$RUNNER_TEMP/Helper76.XXXXXX")
+          trap 'rm -rf "$stage"' EXIT
+          cp -R "$HELPER"/. "$stage"/
+          python3 -B - "$stage/package-sidestore.sh" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          text = path.read_text()
+          mark = "    info=plistlib.loads((bundle/'Info.plist').read_bytes())\n"
+          assert text.count(mark) == 1
+          assert text.index('verify_files.py --built') < text.index(mark) < text.index("'codesign'")
+          patch = """    assert info['CFBundleVersion']=='76' and info['CFBundleShortVersionString']=='76.0'
+              info['CFBundleVersion']='76.2'
+              (bundle/'Info.plist').write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+          """
+          path.write_text(text.replace(mark, mark+patch))
+          PY
+          bash "$stage/package-sidestore.sh" "$PWD/out/$IPA"
+          git diff --exit-code -- "$HELPER"
+      - name: Verify the archived application and both embedded extensions
+        shell: bash
+        run: |
+          set -euo pipefail
+          check=$(mktemp -d "$RUNNER_TEMP/Check76.XXXXXX")
+          trap 'rm -rf "$check"' EXIT
+          unzip -tq "out/$IPA"
+          unzip -q "out/$IPA" -d "$check"
+          PYTHONPATH="$PWD/$HELPER" python3 -B - "$check/Payload" <<'PY'
+          import pathlib, subprocess, sys
+          from verify_files import APP, GROUP, plist, signed_rights, validate_plists
+          payload = pathlib.Path(sys.argv[1])
+          app = payload / "KX11ANCSHelper.app"
+          files = app / "PlugIns/NatroFiles.appex"
+          live = app / "PlugIns/NatroLiveActivityExtension.appex"
+          assert set(payload.rglob("*.app")) == {app}
+          assert set(payload.rglob("*.appex")) == {files, live}
+          assert not list(payload.rglob("*.mobileprovision"))
+          validate_plists(plist(app/"Info.plist"), plist(files/"Info.plist"))
+          assert plist(files/"Info.plist")["NSExtension"]["NSExtensionPrincipalClass"] == "NatroFiles.DriveProvider"
+          assert plist(live/"Info.plist")["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension"
+          for bundle, suffix in [(files,".fileprovider"), (live,".liveactivity"), (app,"")]:
+              info = plist(bundle / "Info.plist")
+              assert info["CFBundleVersion"] == "76.2"
+              assert info["CFBundleShortVersionString"] == "76.0"
+              assert info["CFBundleIdentifier"] == APP + suffix
+              assert info["CFBundleExecutable"] == bundle.stem
+              binary = bundle / info["CFBundleExecutable"]
+              assert b"arm64" in subprocess.check_output(["lipo", "-archs", str(binary)]).split()
+              subprocess.run(["codesign", "--verify", "--strict", str(bundle)], check=True)
+              signing = subprocess.check_output(["codesign", "-dvv", str(bundle)], stderr=subprocess.STDOUT)
+              assert b"Signature=adhoc" in signing
+              if bundle != live:
+                  groups = signed_rights(bundle, info)["keychain-access-groups"]
+                  assert groups == ["LOCALBUILD." + APP + suffix, "LOCALBUILD." + GROUP]
+              else:
+                  ent = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", str(bundle)])
+                  assert b"keychain-access-groups" not in ent
+              print("Verified", info["CFBundleIdentifier"], info["CFBundleVersion"])
+          PY
+          git rev-parse HEAD > out/source-commit.txt
+          git rev-parse "HEAD:$HELPER" > out/helper-tree.txt
+          (cd out && shasum -a 256 "$IPA" | tee SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-Helper-76.2-SideStore
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
