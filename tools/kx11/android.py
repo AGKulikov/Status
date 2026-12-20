@@ -4,10 +4,15 @@ import json
 import os
 import subprocess
 from pathlib import Path
+import shutil
+from route import generate
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 FOCUS = """instrument.Kx11ScreensTest
+launcher.Kx11HomeCaptureTest
+hud.Kx11HudCaptureTest
+instrument.Kx11ClusterCaptureTest
 instrument.InstrumentWakeRecoveryTest
 instrument.InstrumentPanelLaunchCoordinatorTest
 instrument.InstrumentColdWindowQueryTest
@@ -51,11 +56,12 @@ def read_results(directory):
 def main():
     os.chdir(ROOT)
     target = ROOT / 'build/kx11/android'
-    target.mkdir(exist_ok=True, parents=True)
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    samples = generate(target)
     summary = target / 'android.json'
     frame = target / 'display-2.png'
-    for item in (summary, frame):
-        item.unlink(missing_ok=True)
     env = dict(os.environ, KX11_FRAMES=str(target))
     if not env.get('VERSION_NAME') and not env.get('VERSION_CODE'):
         manifests = [json.loads(p.read_text()) for p in ROOT.glob('tools/release[0-9]*/inputs.json')]
@@ -74,10 +80,18 @@ def main():
     results = read_results(ROOT / 'app/build/test-results/testGeelyDebugUnitTest')
     if not frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
         raise ValueError('Missing composite frame')
+    for file in ['main.png','passenger.png']+[f'{layer}/{row[0]}.png' for layer in ('dim','hud') for row in samples]:
+        png = target/file
+        with png.open('rb') as stream:
+            header = stream.read(24)
+        size = (int.from_bytes(header[16:20],'big'), int.from_bytes(header[20:24],'big'))
+        expected = (728,190) if file.startswith('hud/') else (1760,720) if file=='main.png' else (1920,720)
+        if header[:8]!=b'\x89PNG\r\n\x1a\n' or size!=expected:
+            raise ValueError(f'Invalid recording {file} {size}')
     count = sum(map(len,results.values()))
     commit = subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
     summary.write_text(json.dumps(dict(commit=commit, version=env['VERSION_NAME'], code=env['VERSION_CODE'],
-                                       passed=count, classes=results, physical=False), indent=2)+'\n')
+                                       passed=count, classes=results, physical=False, samples=len(samples), meters=5000), indent=2)+'\n')
     print('KX11 Android PASS', count, 'tests in',len(results),'classes')
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:

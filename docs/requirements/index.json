@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "22150a234be87f4aa8d3fa936ca761201aa5cd0a8cd8fbe26a9d7d7b94c22b66",
+  "ledger_sha256": "841954498a8914d9075ea8b850db645ab7c36efe273e59172fb80a3e879c5ed6",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6650,11 +6650,22 @@
     {
       "key": "S474",
       "start": 9566,
-      "end": 9572,
+      "end": 9573,
       "level": 2,
       "title": "20.12.2026 · Автоматическая проверка сборок на стенде KX11",
       "parents": [
         "S000"
+      ]
+    },
+    {
+      "key": "S475",
+      "start": 9574,
+      "end": 9576,
+      "level": 3,
+      "title": "20.12.2026 · Видеозапись BENCH-001",
+      "parents": [
+        "S000",
+        "S474"
       ]
     }
   ]

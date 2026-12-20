@@ -23,6 +23,7 @@ jobs:
       - name: Check KX11 windows and render a shared DIM and HUD frame
         run: python3 tools/kx11/android.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: kx11-android
           path: build/kx11/android/
