@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "dcadb478c94b756565abaf136e11dfac4b0bc892771121f27bf6db70c6edbfd1",
+  "ledger_sha256": "22150a234be87f4aa8d3fa936ca761201aa5cd0a8cd8fbe26a9d7d7b94c22b66",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -1836,6 +1836,10 @@
     "MAP-073": {
       "line": 9485,
       "module": "modules/MAP.md"
+    },
+    "BENCH-001": {
+      "line": 9572,
+      "module": "modules/BENCH.md"
     }
   },
   "sections": [
@@ -6636,9 +6640,19 @@
     {
       "key": "S473",
       "start": 9562,
-      "end": 9564,
+      "end": 9565,
       "level": 2,
       "title": "20.12.2026 · Статус проверок 4.0.4",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S474",
+      "start": 9566,
+      "end": 9572,
+      "level": 2,
+      "title": "20.12.2026 · Автоматическая проверка сборок на стенде KX11",
       "parents": [
         "S000"
       ]

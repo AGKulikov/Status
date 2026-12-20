@@ -28,6 +28,7 @@
 | Продление iOS с магнитолы | [RENEW](modules/RENEW.md) | BASE, REL, ANCS, проверка Live Activity, локальная сеть |
 | Файлы, обновления | [FILES](modules/FILES.md) | NATRO, REL; поиск UPDATE-CENTER, обновлен, Диск; требования обновлений есть вне таблиц |
 | Пассажирский экран | [PASSHOME](modules/PASSHOME.md) | NATRO, WIN, SETUI, BASE |
+| Автоматический стенд KX11 | [BENCH](modules/BENCH.md) | BASE, REL, KNOW, CLUSTER, DIM, PASSHOME, WIN, SERVICE, проверки затронутых API |
 | Диагностика, QNX, автомобиль | [ADB](modules/ADB.md), [KNOW](modules/KNOW.md), [DRIVE](modules/DRIVE.md) | CLUSTER, DIM, BASE; база Geely, конкретный каталог и открытый вопрос |
 | Backup, умный дом, интеграции без отдельного семейства | Поиск backup, restore, копи, настрой, MQTT, Sprut, Home Assistant | NATRO, SETUI, BASE; контракт backup и профильная инструкция из README |
 
