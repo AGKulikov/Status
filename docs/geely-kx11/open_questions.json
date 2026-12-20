@@ -3481,6 +3481,13 @@
       "evidence": "docs/tasks/404-fixes.md",
       "status": "SOURCE + local TEST, FIELD OPEN",
       "finding": "Проверить время звука, онлайн-очередь и восстановление SprutHub при смене сети."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-20",
+      "evidence": "docs/releases/4.0.4/README_RU.md",
+      "status": "APK + IPA verified, FIELD OPEN",
+      "finding": "Проверить передачу уведомления с заблокированного iPhone после повторного HELLO и после перезапуска. Модель и проверки на macOS не включают радиоканал автомобиля."
     }
   ]
 }
