@@ -1,0 +1,18 @@
+4.0.3 2c8367fc412de0845a5ddbebf79d99a65c420597
+PASS observed 23x ANCS visible / F201 absent / Service Changed CCCD OK, 22 timer expiries (536000 ms nominal), WAIT_HELPER_PUBLICATION, same owner, no proof/notifications, next 30000 ms
+PASS synthetic late F201 after timer -> VERIFYING_PEER -> valid proof + subscriptions -> READY; no proof -> blocked
+PASS synthetic late F201 on Service Changed -> VERIFYING_PEER -> valid proof + subscriptions -> READY; no proof -> blocked
+PASS synthetic F201 2200 ms after Service Changed -> VERIFYING_PEER -> valid proof + subscriptions -> READY; no proof -> blocked
+synthetic windows: stock=VACANT alteredFrame=OCCUPIED extraTask=OCCUPIED
+VACANT->READY: checks=1 matched=true repair=true
+OCCUPIED->BLOCKED: laterMode1=35 checks=1 resumes=0 probes=0 repair=false
+UNAVAILABLE-control: laterMode1=35 checks=3 resumes=0 probes=0 repair=false
+4.0.4 cb5e48ec0aafaff66f5792959ac573c428228896
+PASS observed 23x ANCS visible / F201 absent / Service Changed CCCD OK, 22 timer expiries (536000 ms nominal), WAIT_HELPER_PUBLICATION, same owner, no proof/notifications, next 30000 ms
+PASS synthetic late F201 after timer -> VERIFYING_PEER -> valid proof + subscriptions -> READY; no proof -> blocked
+PASS synthetic late F201 on Service Changed -> VERIFYING_PEER -> valid proof + subscriptions -> READY; no proof -> blocked
+PASS synthetic F201 2200 ms after Service Changed -> VERIFYING_PEER -> valid proof + subscriptions -> READY; no proof -> blocked
+synthetic windows: stock=VACANT alteredFrame=OCCUPIED extraTask=OCCUPIED
+VACANT->READY: checks=1 matched=true repair=true
+OCCUPIED->BLOCKED: laterMode1=35 checks=1 resumes=0 probes=0 repair=false
+UNAVAILABLE-control: laterMode1=35 checks=3 resumes=0 probes=0 repair=false
