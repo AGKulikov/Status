@@ -1,0 +1,16 @@
+3.8.9 checks=2 firstClose=2000ms phase=RETRY_DRAINING afterDrain=RETRY_WAIT
+3.9.0 checks=2 firstClose=2000ms phase=RETRY_DRAINING afterDrain=RETRY_WAIT
+3.9.1 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.2 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.3 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.4 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.5 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.6 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.7 checks=23 nominal=1262000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 60000, 60000, 60000, 60000, 60000, 60000] next=60000ms
+3.9.8 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms
+3.9.9 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms
+4.0.0 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms
+4.0.1 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms
+4.0.2 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms
+4.0.3 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms
+4.0.4 checks=23 nominal=536000ms phase=WAIT_HELPER_PUBLICATION sameOwner=true firstDelays=[2000, 4000, 6000, 9000, 15000, 20000, 30000] next=30000ms

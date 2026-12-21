@@ -1,0 +1,42 @@
+15 archives 22125 rows 3109 merged 51 process sessions
+full 51
+DRIVE-first 18 new_window=11 match=7 dim_restore=3 grant35=8 exit33=15 withdraw=15 mode1=9 mode3=2 priority_refresh=7
+OFF-DRIVE 3 new_window=3 match=2 dim_restore=2 grant35=2 exit33=1 withdraw=0 mode1=0 mode3=1 priority_refresh=0
+OFF-only 8 new_window=2 match=0 dim_restore=2 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-host 11 new_window=11 match=8 dim_restore=0 grant35=9 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-replaced 11 new_window=11 match=8 dim_restore=0 grant35=9 exit33=2 withdraw=2 mode1=0 mode3=7 priority_refresh=0
+tail 41
+DRIVE-first 15 new_window=8 match=7 dim_restore=0 grant35=8 exit33=15 withdraw=15 mode1=9 mode3=1 priority_refresh=7
+OFF-DRIVE 2 new_window=2 match=2 dim_restore=1 grant35=2 exit33=1 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+OFF-only 6 new_window=0 match=0 dim_restore=0 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-host 9 new_window=9 match=8 dim_restore=0 grant35=9 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-replaced 9 new_window=9 match=8 dim_restore=0 grant35=9 exit33=2 withdraw=2 mode1=0 mode3=6 priority_refresh=0
+callback-era 41
+DRIVE-first 15 new_window=8 match=7 dim_restore=0 grant35=8 exit33=15 withdraw=15 mode1=9 mode3=1 priority_refresh=7
+OFF-DRIVE 2 new_window=2 match=2 dim_restore=1 grant35=2 exit33=1 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+OFF-only 6 new_window=0 match=0 dim_restore=0 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-host 9 new_window=9 match=8 dim_restore=0 grant35=9 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-replaced 9 new_window=9 match=8 dim_restore=0 grant35=9 exit33=2 withdraw=2 mode1=0 mode3=6 priority_refresh=0
+pre-callback 10
+DRIVE-first 3 new_window=3 match=0 dim_restore=3 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=1 priority_refresh=0
+OFF-DRIVE 1 new_window=1 match=0 dim_restore=1 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=1 priority_refresh=0
+OFF-only 2 new_window=2 match=0 dim_restore=2 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-host 2 new_window=2 match=0 dim_restore=0 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=0 priority_refresh=0
+warm-replaced 2 new_window=2 match=0 dim_restore=0 grant35=0 exit33=0 withdraw=0 mode1=0 mode3=1 priority_refresh=0
+UNRESOLVED 12-15 18:55:25.226 116 0
+UNRESOLVED 12-18 16:26:37.020 1828 0
+UNRESOLVED 12-21 07:49:26.808 2846 0
+UNRESOLVED 12-21 08:01:41.076 2874 0
+tab counters Counter({'5': 27})
+center_observed=true 0
+callback=onControlCenterStateChanged 0
+priority_refresh ready_sent=true 7
+driver_choice=true 0
+priority_return confirmed_navigation=true 0
+first DRIVE ms 15 12599 15069
+first 33 receipt ms 15 14792 17940
+33 minus first DRIVE ms 15 1749 2982
+35 before 33 7 windows 7 matches 6 DIM-1 102 DIM-3 0
+35 after 33 or no 35 8 windows 1 matches 1 DIM-1 149 DIM-3 1
+33 receipt ms minus prior SDK+drawn 6 150 998
+Pre-callback cold dim restores [3, 3, 3, 4, 4, 3]

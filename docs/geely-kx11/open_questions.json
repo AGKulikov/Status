@@ -3516,6 +3516,20 @@
       "evidence": "docs/diagnostics/drive-403-2026-12-21/README_RU.md",
       "status": "FIELD 4.0.3 partial, FIELD 4.0.4 OPEN",
       "finding": "После перезагрузки ожидание Wi-Fi заняло 44,5 с, playing через 69 с от загрузки. SprutHub восстановился после DNS и обрыва транспорта. Фактическая слышимость открыта."
+    },
+    {
+      "scope": "DIM_WHITE_BAR_RESET",
+      "date": "2026-12-21",
+      "evidence": "docs/diagnostics/recheck-2026-12-21/README_RU.md",
+      "status": "SOURCE + TEST + historical FIELD, recovery OPEN",
+      "finding": "Сравнение запусков показывает 15 из 15 ранних DRIVE с 33. Ни разу не наблюдалась пара признаков возврата. Для проверки нужны раздельные сценарии раннего 33, позднего DRIVE, устойчивого и временного препятствия, контроль физической видимости после первого кадра."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-21",
+      "evidence": "docs/diagnostics/recheck-2026-12-21/README_RU.md",
+      "status": "SOURCE + TEST + historical FIELD, recovery OPEN",
+      "finding": "На 3.9.0 за 14 декабря 56 выдач без Helper даже при 26 принятых запросах обновления кэша. С 3.9.1 появился другой отказ, долгое ожидание на том же подключении. Проверить ограниченное восстановление на обеих сторонах без сброса доверия."
     }
   ]
 }
