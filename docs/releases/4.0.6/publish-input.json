@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "f7280c28ef1e2b308d583aece71e960237f5e6a6",
+  "sourceTree": "c3c0910650bf6145397f77b2775f64068df889b3",
+  "orchestratorCommit": "f44f8132ea0e801c68d330ccad12e92dc02b2f3c",
+  "natroSignedSha256": "01019a112279db681bcbbfcf31fc247d8fc8d0e8c2cf5008474191154b494afc",
+  "navigatorSignedSha256": "46968b057f8e37ce167fb8c0e21d2ecaa3b82b25061854cfa9a3261d3d3a3989",
+  "runId": 50861578359,
+  "runNumber": 1,
+  "artifactHashes": {
+    "Natro-4.0.6-packaging-reference-1": "sha256:c8631c80484204ded91d0f40dd25968012dfc012a36a13734bafb900ff519c66",
+    "Natro-4.0.6-test-reports-1": "sha256:1d6dc1b204ea529cb5d7013a03661a06beeef94bdab3086b76668935eaab1e42",
+    "Natro-4.0.6-offline-signing-1": "sha256:948892608f2dafe97b101675a85e5f5081d04524e6587bccb7a01a4d9add5bf9",
+    "Natro-4.0.6-signing-tools-1": "sha256:e981ad41ad1cfc738dfd6f63a014d13739a3504605150ae7ccb9af1d7ece3fd6"
+  }
+}
