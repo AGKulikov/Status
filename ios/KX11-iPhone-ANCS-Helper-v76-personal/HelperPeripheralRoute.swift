@@ -37,11 +37,13 @@ enum RoutineHelloDecision: Equatable {
 // END routine proof recovery policy
 
 // BEGIN publication recovery policy
-/// A quiet car is normal. Only an ambiguous restoration or an explicit foreground
-/// transition can justify a single local retry while waiting for authenticated CONTROL.
+/// A quiet publisher gets no periodic work. A lost authenticated owner, state
+/// restoration or explicit foreground can request one inspection. Only a new
+/// authenticated CONTROL session replenishes the budget across managers.
 struct HelperPublicationRecovery {
     static let delaySeconds = 15
-    private var ambiguousRestore = false
+    private(set) var cause: String?
+    private var needsCheck: Bool { cause != nil || foregroundPending }
     private var consumed = false
     private var waitingSince: UInt64?
     private var foregroundPending = false
@@ -51,10 +53,16 @@ struct HelperPublicationRecovery {
     // outstanding request, not permission to cycle an owner over and over.
     mutating func delayNs(nowNs: UInt64, foreground: Bool) -> UInt64? {
         if foreground && !consumed { foregroundPending = true }
-        guard !consumed, foregroundPending || ambiguousRestore,
+        guard !consumed, needsCheck,
               let since = waitingSince, nowNs >= since else { return nil }
         let grace = UInt64(Self.delaySeconds) * 1_000_000_000
         return grace - min(grace, nowNs - since)
+    }
+
+    // A retained manager can be reused across peers. Check the timer identity
+    // as well as the owning manager and the switch generation.
+    static func currentInspection(sameGeneration: Bool, sameManager: Bool, sameTicket: Bool) -> Bool {
+        sameGeneration && sameManager && sameTicket
     }
 
     static func canRetain(verifiedSession: Bool, published: Bool, transitioning: Bool,
@@ -62,11 +70,13 @@ struct HelperPublicationRecovery {
         verifiedSession && published && !transitioning && !trackedSubscribers && !liveSubscribers
     }
 
-    mutating func noteAmbiguousRestoration() { ambiguousRestore = true }
+    mutating func noteAmbiguousRestoration() { cause = "ambiguous_restore" }
+    mutating func noteRestoredWithoutPeer() { cause = "restored_without_peer" }
+    mutating func notePeerLoss() { cause = "control_lost" }
 
     mutating func beginWait(nowNs: UInt64) -> Bool {
         waitingSince = nowNs
-        return (ambiguousRestore || foregroundPending) && !consumed
+        return needsCheck && !consumed
     }
 
     // A new manager invalidates the timer, but cannot replenish the retry budget.
@@ -80,7 +90,7 @@ struct HelperPublicationRecovery {
 
     mutating func claim(nowNs: UInt64, foreground: Bool, bound: Bool,
                         busy: Bool, subscribers: Bool) -> Bool {
-        guard !consumed, ambiguousRestore || foregroundPending || foreground, bound, !subscribers,
+        guard !consumed, needsCheck || foreground, bound, !subscribers,
               let since = waitingSince, nowNs >= since,
               nowNs - since >= UInt64(Self.delaySeconds) * 1_000_000_000 else { return false }
         deferred = busy
@@ -180,6 +190,11 @@ public enum HelperPeripheralRoute {
         func helperPeripheralRoute(
             _ route: Coordinator,
             didBecomeOperational generation: BleRoleSwitchPolicy.Sequence
+        )
+        func helperPeripheralRoute(
+            _ route: Coordinator,
+            publicationCheck ticket: UUID, scheduled: Bool,
+            generation: BleRoleSwitchPolicy.Sequence
         )
         func helperPeripheralRoute(
             _ route: Coordinator,
@@ -2252,7 +2267,7 @@ public enum HelperPeripheralRoute {
         private func emitReadyOnce(generation: BleRoleSwitchPolicy.Sequence) {
             guard readyEmittedGeneration != generation else { return }
             readyEmittedGeneration = generation
-            publicationCheckToken = nil
+            finishScheduledCheck()
             publicationRecovery.authenticated()
             diagnostic("CONTROL owner прошёл аутентификацию; защищённый маршрут готов")
             observer?.helperPeripheralRoute(self, didBecomeReady: generation)
@@ -2267,7 +2282,7 @@ public enum HelperPeripheralRoute {
             observer?.helperPeripheralRoute(self, didBecomeOperational: generation)
             guard readyEmittedGeneration != generation,
                   publicationRecovery.beginWait(nowNs: Self.monotonicNow()) else { return }
-            diagnostic("F201: отложенная проверка после восстановления или возврата")
+            diagnostic("F201: проверка после события " + (publicationRecovery.cause ?? "foreground"))
             settlePublicationCheck(generation: generation, foreground: false)
         }
 
@@ -2278,17 +2293,28 @@ public enum HelperPeripheralRoute {
                   readyEmittedGeneration != generation || peerReleaseToken != nil,
                   let remaining = publicationRecovery.delayNs(
                     nowNs: Self.monotonicNow(), foreground: foreground
-                  ), publicationCheckToken == nil else { return }
+                  ), publicationCheckToken == nil, enrollmentBinding != nil,
+                  pendingEnrollmentBinding == nil else { return }
             let token = UUID()
             publicationCheckToken = token
+            observer?.helperPeripheralRoute(self, publicationCheck: token,
+                                            scheduled: true, generation: generation)
+            let scheduledAt = Self.monotonicNow()
             // Never poll. Re-evaluate once after the grace and pending ATT callbacks.
             let delay = DispatchTimeInterval.nanoseconds(Int(remaining + 500_000_000))
             diagnostic("F201 check scheduled foreground=\(foreground) delayMs=\(remaining / 1_000_000 + 500)")
             queue.asyncAfter(deadline: .now() + delay) { [weak self, weak manager] in
-                guard let self, let manager, self.manager === manager,
-                      self.publicationCheckToken == token else { return }
-                self.publicationCheckToken = nil
+                guard let self, let manager, HelperPublicationRecovery.currentInspection(
+                    sameGeneration: self.generation == generation, sameManager: self.manager === manager,
+                    sameTicket: self.publicationCheckToken == token
+                ) else { return }
+                let now = Self.monotonicNow()
+                let elapsed = now >= scheduledAt ? (now - scheduledAt) / 1_000_000 : 0
+                self.diagnostic("F201 check fired elapsedMs=\(elapsed)")
+                // The retry event precedes completion so that freeze can take over
+                // the existing short background task without a protection gap.
                 self.checkIdlePublication(generation: generation, foreground: foreground)
+                self.finishScheduledCheck()
             }
         }
 
@@ -2303,8 +2329,17 @@ public enum HelperPeripheralRoute {
             didPublishCurrentService = false
         }
 
-        private func cancelPublicationWork() {
+        private func finishScheduledCheck() {
+            guard let token = publicationCheckToken else { return }
             publicationCheckToken = nil
+            if let generation {
+                observer?.helperPeripheralRoute(self, publicationCheck: token,
+                                                scheduled: false, generation: generation)
+            }
+        }
+
+        private func cancelPublicationWork() {
+            finishScheduledCheck()
             peerReleaseToken = nil
             publicationRecovery.invalidateWait()
         }
@@ -2510,6 +2545,7 @@ extension HelperPeripheralRoute.Coordinator: CBPeripheralManagerDelegate {
                 )
                 releaseAllOwners(epoch: epoch, generation: generation)
             } else if case .active = lifecycle {
+                if readyEmittedGeneration == generation { publicationRecovery.notePeerLoss() }
                 releaseUnexpectedOwner(generation: generation)
                 observer?.helperPeripheralRoute(self, didLoseExactLink: generation)
             } else {
@@ -2541,6 +2577,9 @@ extension HelperPeripheralRoute.Coordinator: CBPeripheralManagerDelegate {
               waitingGeneration == generation else { return }
         restorationCallbackObserved = true
         let topology = bindRestoredService(from: dict)
+        if controlSubscriberID == nil, restorationDisposition == .resumeSelectedRoute {
+            publicationRecovery.noteRestoredWithoutPeer()
+        }
         switch topology {
         case .exactV2:
             diagnostic("Core Bluetooth восстановил точную F201 v2 топологию")
@@ -3007,6 +3046,10 @@ extension HelperPeripheralRoute.Coordinator: CBPeripheralManagerDelegate {
                 return
             }
             guard controlSubscriberID == central.identifier else { return }
+            if characteristic === controlCharacteristic,
+               lifecycle == .active(generation: generation), readyEmittedGeneration == generation {
+                publicationRecovery.notePeerLoss()
+            }
             if settleVerifiedDisconnect(on: peripheral, central: central,
                                         characteristic: characteristic, generation: generation) {
                 return

@@ -87,3 +87,53 @@ for mask in 0..<32 {
     precondition(keep == (mask == 3))
 }
 print("PASS: early foreground, C4 expiry, 32 disconnect combinations")
+
+// Simulate missing F201 from either side of the same-role release barrier.
+// The actual policy is compiled from the production source, not copied here.
+for peerLoss in [false, true] {
+    for release in [false, true] {
+        for mask in 0..<8 {
+            policy.authenticated()
+            if peerLoss { policy.notePeerLoss() } else { policy.noteRestoredWithoutPeer() }
+            if release { policy.invalidateWait() }
+            precondition(policy.beginWait(nowNs: start))
+            precondition(policy.delayNs(nowNs: start, foreground: false) == grace)
+            precondition(!retry(grace - 1))
+            let bound = mask & 1 != 0
+            let busy = mask & 2 != 0
+            let subscribed = mask & 4 != 0
+            let claimed = retry(grace, bound: bound, busy: busy, subscribers: subscribed)
+            precondition(claimed == (mask == 1))
+            if !claimed {
+                if busy && bound && !subscribed { precondition(policy.deferred) }
+                precondition(retry(grace + 1))
+            }
+            for _ in 0..<23 {
+                policy.invalidateWait()
+                policy.notePeerLoss()
+                policy.noteAmbiguousRestoration()
+                precondition(!policy.beginWait(nowNs: start))
+                precondition(!retry(2 * grace, foreground: true))
+            }
+        }
+    }
+}
+for mask in 0..<8 {
+    precondition(HelperPublicationRecovery.currentInspection(
+        sameGeneration: mask & 1 != 0, sameManager: mask & 2 != 0, sameTicket: mask & 4 != 0
+    ) == (mask == 7))
+}
+
+// A successful reconnect while the timer is queued cancels the old check.
+// The next verified disconnect gets a fresh grace, even under a reused manager.
+policy.authenticated()
+policy.notePeerLoss()
+precondition(policy.beginWait(nowNs: start))
+policy.authenticated()
+precondition(!retry(2 * grace))
+precondition(policy.cause == nil)
+policy.notePeerLoss()
+precondition(policy.beginWait(nowNs: start + 2 * grace))
+precondition(!retry(2 * grace))
+precondition(retry(3 * grace))
+print("PASS: 32 F201 recovery cases, 8 callback fences, 23 stale waits per case, verified rearm")

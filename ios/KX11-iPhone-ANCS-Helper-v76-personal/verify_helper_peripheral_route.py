@@ -394,6 +394,38 @@ def main() -> None:
     assert "self.publicationCheckToken == token" in route
     assert route.count("revisitIdlePublication()") >= 4
     assert route.count("cancelPublicationWork()") >= 7
+    # The iPhone can still appear locally operational during the head-unit wait.
+    # Verified loss and restoration now arm a bounded inspection without foreground.
+    disconnect = route.split("didUnsubscribeFrom characteristic:", 1)[1]
+    assert disconnect.index("guard controlSubscriberID == central.identifier") < disconnect.index(
+        "publicationRecovery.notePeerLoss()") < disconnect.index("settleVerifiedDisconnect(")
+    assert "readyEmittedGeneration == generation" in disconnect
+    assert "publicationRecovery.noteRestoredWithoutPeer()" in route
+    assert "publicationRecovery.beginWait(nowNs:" in route
+    inspection = route.split("private func settlePublicationCheck(", 1)[1].split(
+        "private func revisitIdlePublication()", 1)[0]
+    for marker in ("HelperPublicationRecovery.currentInspection(", "self.manager === manager",
+                   "self.generation == generation", "self.publicationCheckToken == token",
+                   "publicationCheck: token", "enrollmentBinding != nil"):
+        assert marker in inspection, marker
+    assert inspection.index("self.checkIdlePublication(") < inspection.index("self.finishScheduledCheck()")
+    assert "onEvent?(.routeAPublicationCheck(" in owner
+    task = runtime.split("case .routeAPublicationCheck(let ticket,", 1)[1].split(
+        "case .routeAIdlePublicationRetry(let generation):", 1)[0]
+    for marker in ("!peerReady", "policy.state.phase == .active",
+                   "policy.state.activeRole == .helperPeripheralAndroidCentral",
+                   "policy.state.activeGeneration == generation",
+                   "recoveryBackgroundTask == .invalid", "publicationWaitTicket = ticket",
+                   "HelperPublicationRecovery.delaySeconds + 2", "publication_deadline",
+                   "finishPublicationWait(ticket: ticket"):
+        assert marker in task, marker
+    assert "guard publicationWaitTicket == ticket" in runtime
+    handover = runtime.split("private func beginRecoveryBackgroundTask(", 1)[1]
+    assert handover.index("publicationWaitTicket = nil") < handover.index("guard recoveryBackgroundTask == .invalid")
+    assert "UIApplication.protectedDataDidBecomeAvailableNotification" in view
+    assert "guard retryBLEOnUnlock, switchRuntime == nil, UIApplication.shared.isProtectedDataAvailable" in view
+    assert "if !afterUnlock && protectedAtStart" in view
+    assert view.count("HelperSwitchRuntimeCoordinator()") == 1
     verify_routine_recovery(route)
     verify_disconnect_replays()
     verify_stop_boundary_replays()

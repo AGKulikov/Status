@@ -137,6 +137,7 @@ public final class HelperSwitchRuntimeCoordinator {
     /// last local manager has been released.
     private var recoveryBackgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var recoveryTaskToken: UUID?
+    private var publicationWaitTicket: UUID?
     private var pendingPublicationCheck = false
     private var recoveryBackgroundTaskStartedAtMs: UInt64?
     private var recoveryStartedAtMs: UInt64?
@@ -581,6 +582,28 @@ public final class HelperSwitchRuntimeCoordinator {
                 generation: generation
             )
 
+        case .routeAPublicationCheck(let ticket, let scheduled, let generation):
+            if scheduled {
+                guard runtimeFailure == nil, !peerReady, policy.state.phase == .active,
+                      policy.state.activeRole == .helperPeripheralAndroidCentral,
+                      policy.state.activeGeneration == generation,
+                      recoveryBackgroundTask == .invalid else { return }
+                beginRecoveryBackgroundTask(reason: "publication_grace", epoch: policy.state.epoch,
+                                            generation: generation)
+                guard recoveryBackgroundTask != .invalid else {
+                    resetRecoveryTiming()
+                    return
+                }
+                publicationWaitTicket = ticket
+                // A delayed or lost completion cannot keep UIKit work alive indefinitely.
+                queue.asyncAfter(deadline: .now() + .seconds(HelperPublicationRecovery.delaySeconds + 2)) {
+                    [weak self] in
+                    self?.finishPublicationWait(ticket: ticket, outcome: "publication_deadline")
+                }
+            } else {
+                finishPublicationWait(ticket: ticket, outcome: "publication_checked")
+            }
+
         case .routeAIdlePublicationRetry(let generation):
             guard !peerReady else { return }
             recoverAttachedActiveOwner(
@@ -882,6 +905,8 @@ public final class HelperSwitchRuntimeCoordinator {
         _ event: HelperBleRuntimeCoordinator.Event
     ) -> String {
         switch event {
+        case .routeAPublicationCheck(_, let scheduled, _):
+            return scheduled ? "Route A: запланирована проверка F201" : "Route A: ожидание проверки F201 завершено"
         case .routeAIdlePublicationRetry:
             return "Route A: запрос однократной повторной публикации F201"
         case .routeAPeerEnded:
@@ -1677,12 +1702,23 @@ public final class HelperSwitchRuntimeCoordinator {
         }
     }
 
+    private func finishPublicationWait(ticket: UUID, outcome: String) {
+        guard publicationWaitTicket == ticket else { return }
+        endRecoveryBackgroundTask(outcome: outcome)
+    }
+
     private func beginRecoveryBackgroundTask(
         reason: String,
         epoch: BleRoleSwitchPolicy.Sequence,
         generation: BleRoleSwitchPolicy.Sequence
     ) {
         let now = Self.nowMs()
+        // A real owner transition takes over the short protection window.
+        // Its release/drain must not be interrupted by an old grace timer.
+        if publicationWaitTicket != nil {
+            publicationWaitTicket = nil
+            resetRecoveryTiming()
+        }
         if recoveryStartedAtMs == nil { recoveryStartedAtMs = now }
         guard recoveryBackgroundTask == .invalid else { return }
         let token = UUID()
@@ -1727,6 +1763,10 @@ public final class HelperSwitchRuntimeCoordinator {
         guard identifier != .invalid else { return }
         recoveryBackgroundTask = .invalid
         recoveryTaskToken = nil
+        if publicationWaitTicket != nil {
+            publicationWaitTicket = nil
+            resetRecoveryTiming()
+        }
         let duration = Self.elapsed(
             from: recoveryBackgroundTaskStartedAtMs,
             to: Self.nowMs()

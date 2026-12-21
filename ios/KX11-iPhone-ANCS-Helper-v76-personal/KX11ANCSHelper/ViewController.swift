@@ -21,6 +21,7 @@ final class HelperSettingsViewController: UIViewController {
     private let exportJournalButton = UIButton(type: .system)
     private let clearJournalButton = UIButton(type: .system)
     private var switchRuntime: HelperSwitchRuntimeCoordinator?
+    private var retryBLEOnUnlock = false
     private var telemetrySource: HelperTelemetrySource?
     private var enrollmentTimer: Timer?
     private var enrollmentExpiresAt: Date?
@@ -76,6 +77,24 @@ final class HelperSettingsViewController: UIViewController {
         // "XPC connection invalid" console line.
         renderSimulatorUnavailable()
 #else
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(resumeBLEAfterUnlock),
+            name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil
+        )
+        constructBLEIfNeeded(afterUnlock: false)
+#endif
+    }
+
+    @objc private func resumeBLEAfterUnlock() {
+        guard retryBLEOnUnlock, switchRuntime == nil, UIApplication.shared.isProtectedDataAvailable else { return }
+        retryBLEOnUnlock = false
+        ANCSConnectionJournal.shared.append("BLE", "данные iPhone доступны, повторяем запуск BLE")
+        constructBLEIfNeeded(afterUnlock: true)
+    }
+
+    private func constructBLEIfNeeded(afterUnlock: Bool) {
+        guard switchRuntime == nil else { return }
+        let protectedAtStart = !UIApplication.shared.isProtectedDataAvailable
         do {
             let runtime = try HelperSwitchRuntimeCoordinator()
             let telemetry = HelperTelemetrySource()
@@ -116,8 +135,16 @@ final class HelperSettingsViewController: UIViewController {
                 "не удалось создать runtime: \(error.localizedDescription)"
             )
             renderConstructionFailure(error)
+            // The first unlock after reboot may be required for Keychain or
+            // protected snapshots. A failed constructor never called start().
+            if !afterUnlock && protectedAtStart {
+                retryBLEOnUnlock = true
+                detailLabel.text = "Дождитесь разблокировки iPhone. Helper повторит запуск Bluetooth."
+                ANCSConnectionJournal.shared.append("BLE", "запуск не завершён, ждём доступ к данным")
+                // Cover the transition during construction itself.
+                DispatchQueue.main.async { [weak self] in self?.resumeBLEAfterUnlock() }
+            }
         }
-#endif
     }
 
     deinit {
@@ -381,6 +408,7 @@ final class HelperSettingsViewController: UIViewController {
     }
 
     @objc func applicationWillEnterForeground() {
+        resumeBLEAfterUnlock()
         switchRuntime?.checkRouteAPublication()
     }
 

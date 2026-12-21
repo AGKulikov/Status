@@ -10,6 +10,7 @@ public final class HelperBleRuntimeCoordinator {
     }
 
     public enum Event: Equatable {
+        case routeAPublicationCheck(ticket: UUID, scheduled: Bool, generation: BleRoleSwitchPolicy.Sequence)
         case routeAIdlePublicationRetry(generation: BleRoleSwitchPolicy.Sequence)
         case routeAPeerEnded(generation: BleRoleSwitchPolicy.Sequence)
         case routeALocalOperational(generation: BleRoleSwitchPolicy.Sequence)
@@ -361,6 +362,13 @@ extension HelperBleRuntimeCoordinator: HelperPeripheralRoute.Observer {
         didEndPeerSession generation: BleRoleSwitchPolicy.Sequence
     ) {
         onEvent?(.routeAPeerEnded(generation: generation))
+    }
+
+    public func helperPeripheralRoute(
+        _ route: HelperPeripheralRoute.Coordinator, publicationCheck ticket: UUID,
+        scheduled: Bool, generation: BleRoleSwitchPolicy.Sequence
+    ) {
+        onEvent?(.routeAPublicationCheck(ticket: ticket, scheduled: scheduled, generation: generation))
     }
 
     public func helperPeripheralRoute(
