@@ -1,6 +1,17 @@
-# Natro и Навигатор 4.0.6 для ручной установки
+# Natro и Навигатор 4.0.6
 
-21 декабря 2026 года. Подготовлены оба подписанных APK. В [стабильном канале](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.5) остаётся версия 4.0.5. На KX11 с реальным iPhone новая пара ещё не проверена.
+[Стабильный выпуск](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.6) опубликован 21.12.2026 в 21:30:33 МСК. В канал вошли те же подписанные APK, которые были проверены и подготовлены для ручной установки. Если обе программы уже обновлены до 4.0.6, повторная установка не нужна. Работа на KX11 и iPhone требует проверки на устройствах.
+
+## Подтверждение публикации
+
+| Приложение | Переход с 4.0.5 | Манифест |
+|---|---|---|
+| [Natro](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.6/Natro-4.0.6-signed.apk) | 208021438 → 208021439 | [natro-update.json](natro-update.json) |
+| [Навигатор](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.6/Navigator-30.3.0-Natro-4.0.6-signed.apk) | 739564682 → 739564683 | [navigator-update.json](navigator-update.json) |
+
+[Задание публикации](https://github.com/AGKulikov/Status/actions/runs/50869374529) восстановило оба APK без пересборки. До открытия выпуска все вложения были скачаны из черновика и побайтно сверены. После публикации [проверка обновлятора](publisher-anonymous-channel-verification.json) без авторизации выбрала обе версии 4.0.6 среди 77 подходящих манифестов Natro и 49 манифестов Навигатора. Скачанные APK прошли проверку сертификата, схем v2 и v3, пакетов и выравнивания для Android 9.
+
+[Сверка всех 14 вложений](publication-verification.json) · [контрольные суммы выпуска](channel-SHA256SUMS.txt) · [архивы задания](publisher-archive-verification.json) · [сверка 7 253 файлов исходников](source-publication-verification.json) · [описание обновления](release-notes.md) · [изменения Навигатора](navigator-release-notes.md)
 
 ## Установка
 
