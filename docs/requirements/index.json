@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f03774b92a55f8c9c8e64fb964f75c99b1e3b80e9f24d90bb1f50206095609d1",
+  "ledger_sha256": "a10dc16f437b64d91774c8bbef54d7db35aff0a21edaf51d849c33e9e222ac70",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6666,9 +6666,19 @@
     {
       "key": "S476",
       "start": 9576,
-      "end": 9582,
+      "end": 9583,
       "level": 2,
       "title": "21.12.2026 · Восстановление подключения и первого окна в 4.0.5",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S477",
+      "start": 9584,
+      "end": 9588,
+      "level": 2,
+      "title": "21.12.2026 · Проверка подписанных APK 4.0.5 и Helper 76.3",
       "parents": [
         "S000"
       ]

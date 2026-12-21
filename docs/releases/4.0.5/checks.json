@@ -1,0 +1,108 @@
+{
+  "repository": "AGKulikov/Status",
+  "status": "PASS",
+  "sourceCommit": "a673875052d1adc4d9c690f41d6e40f563cf6fcb",
+  "sourceTree": "9584efa850635184b7bb6d0898b23b170f0f253f",
+  "ciRunId": 50742984198,
+  "ciRunAttempt": 1,
+  "ciConclusion": "success",
+  "orchestratorCommit": "0aed4362d7dab1deb2c5d8b20d6c09c97a8e7aa9",
+  "candidateProvenanceMatched": true,
+  "verifierSha256": "9ad1c2fcff8ad7950858c16aab61c90b0210cec4b74879294f17a22dd02bf091",
+  "artifacts": [
+    {
+      "id": 17414596471,
+      "name": "Natro-4.0.5-test-reports-1",
+      "sizeBytes": 1390135,
+      "sha256": "8365272dabf1d28b08b62c6653fd786c71c6edb70604db537652de856a1a703d",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "files": 1235
+    },
+    {
+      "id": 17414184517,
+      "name": "Natro-4.0.5-offline-signing-1",
+      "sizeBytes": 348188547,
+      "sha256": "3c945e7b3222456646ecd1e631fb08e0d6750001df133dd310d2cfc71ce03407",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "files": 607
+    },
+    {
+      "id": 17414022456,
+      "name": "Natro-4.0.5-packaging-reference-1",
+      "sizeBytes": 156509994,
+      "sha256": "b297196f60c7fcf1b7a2a1ea4d77869592fb17a442ee614ec03bb9dd71046ff4",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "files": 1
+    },
+    {
+      "id": 17413933719,
+      "name": "Natro-4.0.5-signing-tools-1",
+      "sizeBytes": 27727471,
+      "sha256": "0310e4ba71c83e5d298eb4bc25c7e6f23036bb01ff9cdaa99e9850d03b769606",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "files": 14
+    }
+  ],
+  "androidXml": {
+    "reports": 591,
+    "identicalCopies": 2,
+    "uniqueTests": 3417
+  },
+  "uniquePythonTestIds": 779,
+  "maneuverIpc": {
+    "reviewerSha256": "9454f97c40ca05795136a748f7adfe5446aca4d4f76ece15a8f75e14e931ed0d",
+    "result": "PASS capabilities=0x3bfe7, command bit=0x8000, schema=1 writers=3 readers=1, wrappers=14"
+  },
+  "helper": {
+    "sourceCommit": "95a540264fe27b3bb1d55eae8cc5119b7c9983cf",
+    "ciRunId": 50742050688,
+    "build": "76.3",
+    "helperDirectoryTree": "0ad8a41c0b40d827697dda4e72bb1167d130eae6",
+    "sameHelperTreeAtAndroidCommit": true,
+    "sha256": "cfdee7e1c67528cc15db6f4508f5740c4c2e4aa449df683809890a4554a6f3c7",
+    "extensions": [
+      "fileprovider",
+      "liveactivity"
+    ],
+    "signature": "ad hoc",
+    "installation": "SideStore"
+  },
+  "hudLaneReplay": {
+    "inputVersion": "4.0.3",
+    "independentPositions": 12,
+    "variantsPerPosition": 4,
+    "visibleMeters": {
+      "4.0.4": [],
+      "4.0.5": [
+        120,
+        93,
+        90,
+        86,
+        57,
+        54,
+        37,
+        26
+      ]
+    },
+    "hiddenMeters405": [
+      79,
+      74,
+      72,
+      67
+    ]
+  },
+  "physicalKx11Verification": "pending",
+  "physicalIphoneVerification": "pending"
+}
