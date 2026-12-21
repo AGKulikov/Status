@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "a10dc16f437b64d91774c8bbef54d7db35aff0a21edaf51d849c33e9e222ac70",
+  "ledger_sha256": "d88c721d96a746d70290986ab46404ab875e997c4bc510e404ac9084c5aabe65",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6676,9 +6676,19 @@
     {
       "key": "S477",
       "start": 9584,
-      "end": 9588,
+      "end": 9589,
       "level": 2,
       "title": "21.12.2026 · Проверка подписанных APK 4.0.5 и Helper 76.3",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S478",
+      "start": 9590,
+      "end": 9592,
+      "level": 2,
+      "title": "21.12.2026 · Публикация Natro и Навигатора 4.0.5",
       "parents": [
         "S000"
       ]
