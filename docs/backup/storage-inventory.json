@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "4.0.5 QA workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
+  "scope": "4.0.6 QA workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "bdbbb25e13d022e11d9835a2b55cb19f69699caa8462daf8c98e64554ce9bed2",
+      "sha256": "57396dd16288e9c88a5593dc42d7bc96fa00938c109e88413d0c97e0d0e2a2d9",
       "access_kinds": [
         "files"
       ]
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "b1a3479dc4691d68e2c4227dae9193e4beb1fce1f7393ce2c35125ab916d6525",
+      "sha256": "1a81f10ea2bbe147816eea9d4735e190083c6a075cedbfb1047640215384d39e",
       "access_kinds": [
         "preferences"
       ]
@@ -510,7 +510,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/launcher/MediaAutoResumeController.java": {
-      "sha256": "3bbf721bd22ee9ffa459c9eb9fff3ad0e62481c06288b8c7f86c59da1ba8ef32",
+      "sha256": "4829b2e57e3d748fca0d471e92d7560de0ee2975f4faa4314bb22f9e7747f06f",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "0fc77b9121e56852685933406ebc993eb8ac7960bacb06f27e016bba89924263",
+      "sha256": "10863b8fb3643de2006ffcd0c2b906672c11aba855e6acd967762dcb59785deb",
       "access_kinds": [
         "keystore"
       ]

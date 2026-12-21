@@ -15,9 +15,11 @@ final class RouteFactoryCard {
     private long revision, generation, structureRevision;
     private StockTurnTextures.Texture texture;
     PrimaryTurnSample sample;
+    boolean supplied;
     String status = "inactive";
 
     void reset() {
+        supplied = false;
         clearLabels();
         bound = structure = label = "";
         owner = null;
@@ -325,6 +327,7 @@ final class RouteFactoryCard {
             result = card.put("auxiliary", row.auxiliary).put("followingSigns", row.following).toString();
         }
         note(identity, row, source);
+        supplied = true;
         return result;
     }
 
@@ -333,6 +336,7 @@ final class RouteFactoryCard {
                   NavigatorStatePublisher.LaneGuidanceFrame lane, NavigatorStatePublisher.RouteTurnFrame turn,
                   String command, long now, JSONObject... matchedLabels) {
         sample = null;
+        supplied = false;
         if (meters < 0 || !identity.startsWith("maneuver:" + epoch + ":")
                 || !identity.matches("maneuver:[0-9]+:[0-9]+:[0-9]+:[A-Z0-9_]+")
                 || !identity.endsWith(":" + action)) {

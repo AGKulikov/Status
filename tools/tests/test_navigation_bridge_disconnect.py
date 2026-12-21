@@ -84,7 +84,12 @@ public class BridgeDisconnectReplay {
         void removeCallbacks(Runnable r) { queued.remove(r); }
         void postDelayed(Runnable r, long d) { queued.add(r); posts++; delay=d; }
     }
+    static class Publisher {
+        boolean debug = true;
+        void setGapDiagnostics(boolean enabled) { debug = enabled; }
+    }
     static class Client {
+        final Publisher statePublisher = new Publisher();
         static final String KEY_SESSION_ID="session", KEY_SURFACE_GENERATION="generation",
                 KEY_ERROR_DETAIL="detail";
         static final String BIND_ACTION="bind", NATRO_PACKAGE="package", NATRO_SERVICE="service";
@@ -129,6 +134,7 @@ public class BridgeDisconnectReplay {
                 check(c.context.unbinds==1 && c.main.posts==1 && c.main.queued.size()==1,
                         "one unbind and one retry");
                 check(c.remote==null && !c.bound && !c.binding, "endpoint detached");
+                check(!c.statePublisher.debug, "old endpoint may not retain gap diagnostics");
                 break;
             case "duplicate_disconnect":
                 c.disconnectAndRetry();
@@ -142,6 +148,7 @@ public class BridgeDisconnectReplay {
                 dead.duringSend=()->c.remote=replacement;
                 c.sendDiagnostic("fixture");
                 check(c.remote==replacement && c.bound, "old failure must preserve new endpoint");
+                check(c.statePublisher.debug, "late failure must not revoke replacement debug");
                 check(c.hudMapRenderer.stops==0 && c.main.posts==0, "no teardown of new endpoint");
                 c.sendState(1, "snapshot", "new");
                 check(replacement.sends==1, "new endpoint remains usable");

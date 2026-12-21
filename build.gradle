@@ -43,6 +43,7 @@ int getVersionCode() {
     if (version == '4.0.0') { return 208021433 }
     if (version == '4.0.1') { return 208021434 }
     if (version == '4.0.2') { return 208021435 }
+    if (version == '4.0.6') { return 208021439 }
     if (version == '4.0.5') { return 208021438 }
     if (version == '4.0.4') { return 208021437 }
     if (version == '4.0.3') { return 208021436 }

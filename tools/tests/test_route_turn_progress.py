@@ -847,6 +847,51 @@ public final class RouteProgressReplay {
         check(!gap(17200,689,116,12,"",t) && live.progressAgeMs(17200)==-1,"separation invalidates proof");
     }
 
+    boolean rounded(long at, Turn target, double directed, double remaining, boolean on) {
+        At here = new At(0,target.position.offset-directed);
+        GuidanceTurn raw=GuidanceTurn.select(new Guidance(Math.round(directed)),here,
+                Collections.singletonList(target));
+        boolean accepted=live.accept(epoch,at,on,on?"ON_ROUTE":"NOT_ON_ROUTE",raw,id(target),
+                remaining,3,"","");
+        if(accepted) {
+            check(on != live.fixedOnly(), "status gap may only supply the fixed row");
+            card(at,raw,target,(int)Math.round(directed),!on);
+        }
+        return accepted;
+    }
+
+    void rounded406(){
+        Turn t = new Turn(11,1000,Action.RIGHT);
+        check(rounded(0,t,388.4,3587.4,true),"baseline");
+        check(rounded(100,t,387.8,3586.8,false),"two coherent fresh distances, one rounded metre");
+        check(rounded(350,t,387.8,3586.8,false),"exact deadline");
+        check(!rounded(351,t,387.8,3586.8,false),"poll cannot extend");
+        check(!rounded(450,t,388.4,3587.4,false),"rewind");
+        check(!rounded(550,t,387.8,3586.8,false),"jitter is not new evidence");
+        live.reset();
+        rounded(0,t,388.4,3587.4,true);
+        check(!rounded(100,t,387.8,3587.4,false),"only one measurement advanced");
+        check(!rounded(200,t,387.8,3586.2,false),"different amounts of progress");
+        live.reset();
+        rounded(0,t,20.4,66.4,true);
+        check(!rounded(100,t,19.8,65.8,false),"near junction still requires explicit progress");
+        live.reset();
+        rounded(0,t,388.4,3587.4,true);
+        live.routeLost();
+        check(!rounded(100,t,388.4,3587.4,false) && !rounded(200,t,387.8,3586.8,false),
+                "route loss still needs all three measurements");
+        live.reset();
+        rounded(0,t,388.4,3587.4,true);
+        check(!rounded(251,t,387.8,3586.8,false),"stale baseline");
+        live.reset();
+        rounded(0,t,388.4,3587.4,true);
+        check(!rounded(100,new Turn(12,1000,Action.RIGHT),387.8,3586.8,false),"new segment");
+        live.reset();
+        rounded(0,t,388.4,3587.4,true);
+        epoch++;
+        check(!rounded(100,t,387.8,3586.8,false),"no carry into new epoch");
+    }
+
     void drive(){
         int[] ends={2680,2740,4520,4640,7980,9000,9150,12450,12510,15000};
         Action[] actions={Action.LEFT, Action.RIGHT, Action.ENTER_ROUNDABOUT, Action.LEAVE_ROUNDABOUT,
@@ -887,6 +932,7 @@ public final class RouteProgressReplay {
         new RouteProgressReplay().routeLoss401();
         new RouteProgressReplay().routeLossGuards401();
         new RouteProgressReplay().recovery403();
+        new RouteProgressReplay().rounded406();
         new RouteProgressReplay().drive();
     }
 }

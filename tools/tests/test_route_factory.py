@@ -113,6 +113,7 @@ public class RouteFactoryReplay {
         check(card.hasMain()&&card.image.equals("native_right")&&card.nextRoad.equals("Первая"),"main lost "+m);
         check(card.distance.equals(m+" м"),"stale "+m);
       }
+      check(p.supplied, "fixed source independent of map readiness");
       check((m<=800)==(p.sample!=null),"800 boundary");
       if(p.sample!=null){
         check(p.sample.maneuverIdentity().equals(key),"key");
@@ -152,9 +153,9 @@ public class RouteFactoryReplay {
     check(((FactoryTurnArtwork)p.sample.texture.provider).balloon.toString().endsWith("3-й съезд"),"map exit");
     RouteBalloonFactory.fail=true;
     String lost=p.update(c,7,key,turn.action,20,"20 м","",RouteCardDetails.EMPTY,null,new JSONArray(),null,turn,"",++at);
-    check(p.sample==null&&StockManeuverCardState.parse(lost,7,true).hasMain(),"no map fallback");
+    check(p.supplied&&p.sample==null&&StockManeuverCardState.parse(lost,7,true).hasMain(),"no map fallback");
     check(!new JSONObject(p.update(c,8,old,"RIGHT",20,"20 м","",RouteCardDetails.EMPTY,null,
-            new JSONArray(),null,turn,"hidden",++at)).getBoolean("visible")&&p.sample==null,"old epoch");
+            new JSONArray(),null,turn,"hidden",++at)).getBoolean("visible")&&p.sample==null&&!p.supplied,"old epoch");
   }
 }
 """

@@ -190,6 +190,72 @@ public class GuidanceTurnReplay {
             }, selected), "read_error");
             reject(GuidanceTurn.fallback(CURSOR, Arrays.asList(selected), null), "unavailable");
             break;
+        case "refresh": {
+            // Reproduce a transient zero on one source in the same SDK update.
+            // A second, explicit 38m target can replace it. The old filter's 39m
+            // estimate, list order and previous target are never inputs.
+            Entry left = new Entry(0.3, NEAR), right = new Entry(38.5, FAR);
+            int[] calls = {0};
+            Guidance transientZero = new Guidance(0, CROSSING) {
+                public Guidance getNextManeuver() {
+                    return ++calls[0] == 1 ? this : new Guidance(38, FAR);
+                }
+            };
+            List<Entry> latest = Arrays.asList(right);
+            int[] reads = {0};
+            GuidanceTurn.Reading updated = GuidanceTurn.select(transientZero, CURSOR, "A", true,
+                    () -> ++reads[0] == 1 ? Arrays.asList(left) : latest, () -> true);
+            expect(updated.turn.manoeuvre == right && updated.turn.meters == 38
+                    && calls[0] == 2 && reads[0] == 2 && updated.annotations == latest
+                    && updated.turn.nextMeters == -1, "coherent current annotation");
+            Guidance confirmed = new Guidance(0, CROSSING);
+            GuidanceTurn.Reading stable = GuidanceTurn.select(confirmed, CURSOR, "A", true,
+                    () -> Arrays.asList(right, left), () -> true);
+            expect(stable.turn.manoeuvre == left && stable.turn.meters == 0, "real zero accepted");
+            int[] wrappers = {0,0};
+            Entry mutable = new Entry(100, NEAR) {
+                public RoutePosition getPosition(){return ++wrappers[0]==1?position:left.position;}
+                public Object getAnnotation(){return ++wrappers[1]==1?right:left;}
+            };
+            GuidanceTurn captured=select(guidance,mutable);
+            expect(captured.position==mutable.position && captured.annotation==right
+                    && wrappers[0]==1 && wrappers[1]==1, "no second read of a mutable wrapper");
+            reject(GuidanceTurn.select(confirmed, CURSOR, "A", true,
+                    () -> Arrays.asList(left), () -> false).turn, "route_changed");
+            int[] gaps = {0};
+            GuidanceTurn.Reading restored = GuidanceTurn.select(guidance, CURSOR, "A", true,
+                    () -> ++gaps[0] == 1 ? Arrays.asList(left) : Arrays.asList(selected), () -> true);
+            expect(gaps[0] == 2 && restored.turn.manoeuvre == selected, "temporary list gap");
+            gaps[0] = 0;
+            reject(GuidanceTurn.select(guidance, CURSOR, "A", true,
+                    () -> { gaps[0]++; return Arrays.asList(left); }, () -> true).turn, "unmatched");
+            expect(gaps[0] == 2, "at most one retry");
+            gaps[0] = 0;
+            reject(GuidanceTurn.select(guidance, CURSOR, "A", false,
+                    () -> { gaps[0]++; return Arrays.asList(left); }, () -> true).turn, "unmatched");
+            expect(gaps[0] == 1, "off-route never manufactures progress");
+            gaps[0] = 0;
+            reject(GuidanceTurn.select(guidance, CURSOR, "A", true,
+                    () -> { gaps[0]++; return Arrays.asList(selected, new Entry(102, NEAR)); },
+                    () -> true).turn, "ambiguous");
+            expect(gaps[0] == 1, "never resolve rivals by list churn");
+            int[] routeChecks = {0};
+            Guidance sameStatusReroute = new Guidance(0, CROSSING) {
+                public String getRouteId() { return ++routeChecks[0] == 3 ? "B" : "A"; }
+            };
+            reject(GuidanceTurn.select(sameStatusReroute, CURSOR, "A", true,
+                    () -> Arrays.asList(left), () -> true).turn, "route_changed");
+            reject(GuidanceTurn.select(confirmed, CURSOR, "A", true,
+                    () -> null, () -> true).turn, "unmatched");
+            reject(GuidanceTurn.select(confirmed, CURSOR, "", false,
+                    () -> {throw new AssertionError("inactive route read");}, () -> true).turn, "unavailable");
+            reject(GuidanceTurn.select(confirmed, null, "A", false,
+                    () -> {throw new AssertionError("missing cursor read");}, () -> true).turn, "unavailable");
+            reject(stable.checkedAt(2, 1, 1500).turn, "out_of_order");
+            reject(stable.checkedAt(2, 1502, 1500).turn, "out_of_order");
+            expect(stable.checkedAt(2, 1501, 1500) == stable, "readback not restamped");
+            break;
+        }
         case "format":
             expect(GuidanceTurn.displayDistance(125.25).equals("native 125.25\u00a0ед."),
                     "retain native formatting");
@@ -219,7 +285,7 @@ class GuidanceTurnTest(unittest.TestCase):
             subprocess.run(['java', 'com.sun.tools.javac.Main', '-source', '8', '-target', '8',
                             '-Xlint:-options', '-d', out,
                             *sources, replay], check=True, timeout=30)
-            for scenario in ['loop', 'ambiguity', 'invalid', 'rivals', 'missing', 'format']:
+            for scenario in ['loop', 'ambiguity', 'invalid', 'rivals', 'missing', 'format', 'refresh']:
                 with self.subTest(scenario=scenario):
                     subprocess.run(['java', '-cp', out, 'ru.natro.navigation.GuidanceTurnReplay',
                                     scenario], check=True, timeout=10)

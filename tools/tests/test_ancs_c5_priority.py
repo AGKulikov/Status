@@ -19,6 +19,7 @@ class AncsC5PriorityReplay(unittest.TestCase):
             "private void clearCarRemoteChannel()",
             "private void scheduleCarRemoteDrain(",
             "private void drainCarRemoteWrites()",
+            "private void preemptCarRemoteWriteForAncs()",
         ])
         bodies += "\n" + "\n".join(line for line in source.splitlines()
                                   if "private static final" in line and " CAR_REMOTE_" in line)
@@ -38,11 +39,13 @@ public class C5PriorityReplay {
  static class Gatt {
   long busyUntil;boolean throwsWrite;int acceptedValue;
   List<Long> calls=new ArrayList<>();
+  List<Long> sequences=new ArrayList<>();
   boolean writeCharacteristic(BluetoothGattCharacteristic c){
    calls.add(SystemClock.now);
    if(throwsWrite)throw new IllegalStateException();
    if(SystemClock.now<busyUntil)return false;
    acceptedValue=IphoneCarRemoteProtocolV1.decode(c.frame).value;
+   sequences.add(IphoneCarRemoteProtocolV1.decode(c.frame).sequence);
    return true;
   }
  }
@@ -142,6 +145,61 @@ public class C5PriorityReplay {
    check(g.calls.size()==6&&t.carRemoteRetryNotBeforeMillis==7200,"second backoff unchanged");
   }
  }
+ static byte[] bootstrapFrame(int n){
+  boolean end=n==58;
+  return IphoneCarRemoteProtocolV1.encode(new IphoneCarRemoteProtocolV1.Frame(
+    end?IphoneCarRemoteProtocolV1.Type.SYNC_COMPLETE:IphoneCarRemoteProtocolV1.Type.CATALOG,
+    end?0:n+1,end?0:1,n<57?IphoneCarRemoteProtocolV1.FLAG_MORE:0,0,n+1,0,0));
+ }
+ static Transport bootstrap(long busyUntil){
+  Transport t=ready(busyUntil);
+  t.carRemoteWrites.clear();
+  for(int i=0;i<59;i++)t.carRemoteWrites.offer(bootstrapFrame(i));
+  for(int i=0;i<31;i++)t.carRemoteWrites.offer(IphoneCarRemoteProtocolV1.encode(
+    new IphoneCarRemoteProtocolV1.Frame(IphoneCarRemoteProtocolV1.Type.STATE,11+i,0,
+      IphoneCarRemoteProtocolV1.FLAG_AVAILABLE,0,60+i,1,0)));
+  t.drainCarRemoteWrites();Handler.advance(1200);return t;
+ }
+ static void catalog405(){
+  Transport t=bootstrap(3000);Gatt g=t.owner.gatt;
+  check(t.carRemoteWrites.size()==90&&t.pendingGatt==null,"lost rejected catalog head or its 89 followers");
+  check(g.calls.size()==5&&t.carRemoteRetryNotBeforeMillis==3200,"must wait full quarantine");
+  t.carRemoteWrites.offer(snapshot(91));t.deferredAncsRequest=REQUEST;
+  Handler.advance(3550);
+  check(g.calls.size()==5&&t.pendingGatt==null,"ANCS must win after quarantine");
+  t.deferredAncsRequest=null;
+  Handler.advance(16000);
+  check(g.sequences.size()==90&&t.carRemoteWrites.isEmpty(),"missing catalog or state");
+  for(int i=0;i<59;i++) check(g.sequences.get(i)==i+1,"incomplete or duplicate catalog");
+  check(!g.sequences.contains(60L)&&g.sequences.get(89)==91L,"stale state not coalesced");
+ }
+ static void catalogStop(){
+  for(int mode=0;mode<5;mode++){
+   Transport t=bootstrap(10000);Gatt g=t.owner.gatt;
+   if(mode==0)t.clearCarRemoteChannel();
+   if(mode==1)t.owner=new GattOwner(new BleRouteToken(TOKEN.mode,EPOCH,4,1));
+   if(mode==2)t.ingressFrozen=true;
+   if(mode==3)t.deferredAncsRequest=REQUEST;
+   Handler.advance(11000);
+   t.deferredAncsRequest=null;Handler.advance(18000);
+   check(g.calls.size()==(mode==4?6:5)&&g.sequences.isEmpty(),"stale or unbounded catalog retry");
+   check(t.carRemoteWrites.isEmpty()&&t.owner.gatt.sequences.isEmpty(),"retained after expiry or owner change");
+  }
+ }
+ static void boundaryOnly(){
+  Transport t=ready(3000);t.carRemoteWrites.clear();t.carRemoteWrites.offer(bootstrapFrame(58));
+  t.drainCarRemoteWrites();Handler.advance(6000);
+  check(t.owner.gatt.sequences.equals(List.of(59L)),"missing or duplicated SYNC_COMPLETE");
+ }
+ static void preemptAfterRecovery(){
+  Transport t=bootstrap(3000);Gatt g=t.owner.gatt;
+  Handler.advance(3200);check(t.pendingGatt!=null,"C5 never recovered");
+  t.preemptCarRemoteWriteForAncs();
+  g.busyUntil=3310;Handler.advance(3260);
+  check(t.carRemoteWriteTimeouts==1&&t.carRemoteWrites.size()==89,"new failure inherits old burst");
+  Handler.advance(16000);
+  check(g.sequences.size()==90,"catalog incomplete after priority ANCS");
+ }
  static void ancsPreemptsRetry(){
   Transport t=ready(50);Gatt g=t.owner.gatt;t.drainCarRemoteWrites();
   t.deferredAncsRequest=REQUEST;Handler.advance(1500);
@@ -195,3 +253,15 @@ public class C5PriorityReplay {
 
     def test_close_freeze_not_ready_and_replaced_owner_reject_late_retry(self):
         self.replay("closeFreezeOwner")
+
+    def test_field405_preserves_89_followers_and_priority(self):
+        self.replay("catalog405")
+
+    def test_field405_bounded_catalog_recovery_or_teardown(self):
+        self.replay("catalogStop")
+
+    def test_field405_protects_sync_boundary(self):
+        self.replay("boundaryOnly")
+
+    def test_priority_after_recovery_cannot_inherit_rejections(self):
+        self.replay("preemptAfterRecovery")

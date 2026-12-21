@@ -1406,4 +1406,87 @@ public final class InstrumentWakeRecoveryTest {
             assertEquals(0, s.resumes);
         }
     }
+
+    private static Stand prepared405(int occupied, boolean sent, long permissionDelay) {
+        Stand s = coldExit(14_424, 14_926, 14_929, 17_343, 17_518, 20_453);
+        s.advance(30_148 - s.time);
+        for (int i = 0; i < occupied; i++) {
+            s.wake.navigationHealth(1, s.time - 4, s.time);
+            s.coldResults.get(i).accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
+            s.advance(15_000);
+        }
+        s.wake.navigationHealth(1, s.time - 4, s.time);
+        assertEquals(occupied + 1, s.coldGuards.size());
+        s.busy = true;
+        s.advance(408);
+        long at = s.time;
+        long id = s.wake.presentation.begin(at, "launch", s.coldGuards.get(occupied));
+        assertTrue(id > 0);
+        s.advance(125);
+        s.wake.presentation.sent(id, sent);
+        s.advance(89);
+        if (permissionDelay >= 0) s.wake.action(35, at + permissionDelay);
+        s.advance(31_848 - 30_770);
+        return s;
+    }
+
+    @Test public void prepared405RecheckSharesColdBudgetAndRequiresOwnAck() {
+        for (int prior = 0; prior <= 2; prior++) {
+            Stand s = prepared405(prior, true, 178);
+            assertFalse(s.wake.reservePreparedRead(1));
+            assertEquals(prior < 2, s.wake.reservePreparedRead(2));
+            assertFalse(s.wake.reservePreparedRead(2));
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+            if (prior < 2) {
+                s.advance(1_000);
+                s.wake.navigationHealth(1, s.time + 8_000 - 1_001, s.time + 8_000);
+                s.wake.presentation.deadline(s.wake.presentation.currentFrameTicket());
+                assertTrue(s.wake.preparedOwner(2));
+                s.coldResults.get(prior).accept(InstrumentWakeRecovery.FirstWindow.READY);
+                assertFalse(s.wake.preparedOwner(2));
+                assertTrue(s.wake.permitsRepair());
+            } else s.coldResults.get(prior).accept(InstrumentWakeRecovery.FirstWindow.FAILED);
+            s.advance(15_000);
+            s.wake.navigationHealth(1, s.time - 4, s.time);
+            assertEquals(prior + 1, s.coldGuards.size());
+        }
+        assertFalse(prepared405(0, true, -1).wake.reservePreparedRead(2));
+        assertFalse(prepared405(0, false, 178).wake.reservePreparedRead(2));
+        assertFalse(prepared405(0, true, 0).wake.reservePreparedRead(2));
+    }
+
+    @Test public void prepared405NeverSurvivesRevocationOrFailedSecondRead() {
+        for (String event : new String[]{"second33", "off", "display", "driver", "mode", "menu", "camera",
+                "disconnect", "other", "occupied", "restart", "deadline", "poll"}) {
+            Stand s = prepared405(0, true, 178);
+            assertTrue(s.wake.reservePreparedRead(2));
+            s.advance(100);
+            switch (event) {
+                case "second33": s.wake.action(33, s.time); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "display": s.wake.watch(-1); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "mode": s.wake.mode(1, s.time); break;
+                case "menu": s.wake.vendor(null, false, true); break;
+                case "camera": s.wake.vehiclePriority(true); break;
+                case "disconnect": s.wake.vendor(null, false, false, false); break;
+                case "other": s.wake.navigationHealth(4, s.time, s.time); break;
+                case "poll": s.wake.navigationHealth(1, s.time + 8_000 - 1, s.time + 8_000); break;
+                case "restart": s.wake.dimMenuRestarted(); break;
+                case "deadline": s.advance(120_000); break;
+                case "occupied":
+                    s.busy = false;
+                    s.idleNavigation = true;
+                    s.tabAt = s.centerAt = s.time;
+                    s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.FAILED);
+                    s.wake.navigationReturned(s.time, s.time);
+                    assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+                    break;
+            }
+            assertFalse(event, s.wake.preparedOwner(2));
+            assertFalse(event, s.coldGuards.get(0).getAsBoolean());
+            assertFalse(event, s.wake.reservePreparedRead(2));
+            assertEquals(event, 0, s.resumes);
+        }
+    }
 }

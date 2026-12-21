@@ -40,6 +40,8 @@ final class InstrumentColdWindowQuery {
         return frame.wrap("dumpsys window windows");
     }
 
+    long age(long now) { return startedAt < 0 ? -1 : now - startedAt; }
+
     boolean fresh(long now) {
         return startedAt >= 0 && now >= startedAt && now - startedAt <= InstrumentOwnerQuery.MAX_AGE_MS;
     }

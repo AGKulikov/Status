@@ -3558,6 +3558,41 @@
       "evidence": "docs/tasks/405-recheck.md",
       "status": "SOURCE 4.0.5, FIELD OPEN",
       "finding": "Проверить смену сетей Wi-Fi к концу быстрых проб до воспроизведения, время сигнала подключения и фактический звук. На утренней поездке ожидание сети не позволяет измерить выигрыш этой правки."
+    },
+    {
+      "scope": "DIM_WHITE_BAR_RESET",
+      "date": "2026-12-21",
+      "evidence": "docs/tasks/406-panel.md",
+      "status": "SOURCE 4.0.6, TEST local, FIELD OPEN",
+      "finding": "Проверить повторный снимок после подготовки DIM 3, отсутствие второго переключения и реальный кадр на дисплее."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-21",
+      "evidence": "docs/tasks/406-ancs.md",
+      "status": "SOURCE 4.0.6, TEST local, FIELD OPEN",
+      "finding": "Сопоставить недействительный адрес C4, повторное обнаружение, присутствие F201 и новую проверку Helper без удаления пары."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-21",
+      "evidence": "docs/tasks/406-c5.md",
+      "status": "SOURCE 4.0.6, TEST local, FIELD OPEN",
+      "finding": "Проверить полноту каталога iPhone после паузы C5 при активной доставке ANCS."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-21",
+      "evidence": "docs/tasks/406-hud.md",
+      "status": "SOURCE 4.0.6, TEST local, FIELD OPEN",
+      "finding": "Сопоставить штатный манёвр, единственное повторное чтение и сохранённые причины паузы на HUD."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-21",
+      "evidence": "docs/tasks/406-startup.md",
+      "status": "SOURCE 4.0.6, TEST local, FIELD OPEN",
+      "finding": "При повторном подключении к тому же Wi-Fi проверить интервалы от появления сети до команды и звука."
     }
   ]
 }

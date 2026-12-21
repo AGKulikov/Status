@@ -13,6 +13,9 @@ import java.util.Iterator;
  * are snapshots and may be replaced safely; catalog, result and sync-boundary frames may not.</p>
  */
 public final class CarRemoteFrameQueueV1 {
+    // Wire IDs shared by CarRemoteControlRegistryV1 and Helper's companion state table.
+    private static final int CATALOG_START = 1;
+    private static final int LIVE_ACTIVITY_PROVIDER = 0xfb;
     static final int SOFT_LIMIT = 96;
     static final int HARD_LIMIT = 192;
 
@@ -25,19 +28,35 @@ public final class CarRemoteFrameQueueV1 {
     }
 
     private final Deque<byte[]> frames = new ArrayDeque<>();
+    private long pausedSyncDeadline;
 
     public OfferResult offer(byte[] raw) {
         IphoneCarRemoteProtocolV1.Frame incoming = IphoneCarRemoteProtocolV1.decode(raw);
         if (incoming == null) return OfferResult.REJECTED_INVALID;
 
+        // A new HELLO starts a full catalog. Never complete the paused generation
+        // on its behalf. Keep replies to commands already handled by the controller.
+        if (pausedSyncDeadline != 0 && incoming.type == IphoneCarRemoteProtocolV1.Type.CATALOG
+                && incoming.controlId == CATALOG_START) {
+            discardPausedSync();
+        }
         boolean replaced = false;
         if (incoming.type == IphoneCarRemoteProtocolV1.Type.STATE) {
             Iterator<byte[]> iterator = frames.iterator();
             while (iterator.hasNext()) {
-                IphoneCarRemoteProtocolV1.Frame queued =
-                        IphoneCarRemoteProtocolV1.decode(iterator.next());
+                byte[] queuedBytes = iterator.next();
+                IphoneCarRemoteProtocolV1.Frame queued = IphoneCarRemoteProtocolV1.decode(queuedBytes);
                 if (queued != null && queued.type == IphoneCarRemoteProtocolV1.Type.STATE
                         && queued.controlId == incoming.controlId) {
+                    // Do not move provider readiness behind SYNC_COMPLETE. Replace the
+                    // unsent value in its original sequence slot and rebuild the CRC.
+                    if (queued.controlId == LIVE_ACTIVITY_PROVIDER && containsSyncBoundary()) {
+                        byte[] updated = IphoneCarRemoteProtocolV1.encode(
+                                new IphoneCarRemoteProtocolV1.Frame(incoming.type, incoming.controlId,
+                                        incoming.code, incoming.flags, 0, queued.sequence, incoming.value, 0));
+                        System.arraycopy(updated, 0, queuedBytes, 0, updated.length);
+                        return OfferResult.REPLACED_STATE;
+                    }
                     iterator.remove();
                     replaced = true;
                     break;
@@ -58,7 +77,58 @@ public final class CarRemoteFrameQueueV1 {
     }
 
     public byte[] poll() {
+        pausedSyncDeadline = 0L;
         return frames.pollFirst();
+    }
+
+    /**
+     * One cooldown for a synchronously rejected part of an unfinished catalog. Only
+     * Android-to-Helper catalog output can be restored, never an incoming command.
+     * The failed head has just been removed on the same serial transport thread.
+     */
+    public boolean pauseRejectedSync(byte[] raw, long deadline) {
+        IphoneCarRemoteProtocolV1.Frame head = IphoneCarRemoteProtocolV1.decode(raw);
+        if (head == null || deadline <= 0L || pausedSyncDeadline != 0L) return false;
+        switch (head.type) {
+            case CATALOG:
+            case SYNC_COMPLETE:
+                break;
+            case STATE:
+                // Provider availability is published immediately before SYNC_COMPLETE.
+                // An ordinary state-only queue keeps its original bounded retry policy.
+                if (!containsSyncBoundary()) return false;
+                break;
+            default:
+                return false;
+        }
+        if (offerFirst(raw) != OfferResult.ENQUEUED) return false;
+        pausedSyncDeadline = deadline;
+        return true;
+    }
+
+    private boolean containsSyncBoundary() {
+        for (byte[] raw : frames) {
+            IphoneCarRemoteProtocolV1.Frame frame = IphoneCarRemoteProtocolV1.decode(raw);
+            if (frame != null && frame.type == IphoneCarRemoteProtocolV1.Type.SYNC_COMPLETE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean expirePausedSync(long now) {
+        if (pausedSyncDeadline == 0L || now < pausedSyncDeadline) return false;
+        discardPausedSync();
+        return true;
+    }
+
+    private void discardPausedSync() {
+        pausedSyncDeadline = 0L;
+        Iterator<byte[]> iterator = frames.iterator();
+        while (iterator.hasNext()) {
+            IphoneCarRemoteProtocolV1.Frame frame = IphoneCarRemoteProtocolV1.decode(iterator.next());
+            if (frame == null || frame.type != IphoneCarRemoteProtocolV1.Type.RESULT) iterator.remove();
+        }
     }
 
     /** Requeues an ATT operation which was synchronously rejected before reaching the wire. */
@@ -83,6 +153,7 @@ public final class CarRemoteFrameQueueV1 {
     }
 
     public void clear() {
+        pausedSyncDeadline = 0L;
         frames.clear();
     }
 
@@ -91,7 +162,8 @@ public final class CarRemoteFrameQueueV1 {
         while (iterator.hasNext()) {
             IphoneCarRemoteProtocolV1.Frame queued =
                     IphoneCarRemoteProtocolV1.decode(iterator.next());
-            if (queued != null && queued.type == IphoneCarRemoteProtocolV1.Type.STATE) {
+            if (queued != null && queued.type == IphoneCarRemoteProtocolV1.Type.STATE
+                    && queued.controlId != LIVE_ACTIVITY_PROVIDER) {
                 iterator.remove();
                 return true;
             }

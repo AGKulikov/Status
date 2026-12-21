@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dezz.status.widget.VersionGetter;
@@ -114,6 +115,7 @@ public final class DiagnosticJournal {
     private static volatile String lastDiskFailure = "none";
     private static volatile long lastPersistedElapsed;
     private static long reportedDrops;
+    private static volatile long gapRejected, gapNotPinned;
     private static final java.util.concurrent.atomic.AtomicLong invalidatedWrites = new java.util.concurrent.atomic.AtomicLong();
     private static final ThreadPoolExecutor ASYNC = new ThreadPoolExecutor(0, 1,
             30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1), task -> {
@@ -323,6 +325,7 @@ public final class DiagnosticJournal {
                 + ", last_disk_failure=" + lastDiskFailure + ", last_persisted_elapsed_ms=" + lastPersistedElapsed
                 + ", repaired_tails=" + repairedTails.get() + ", partial_tail_bytes_discarded=" + repairedTailBytes.get()
                 + ", tail_repair_failures=" + repairFailures.get()
+                + ", maneuver_gap_rejected=" + gapRejected + ", maneuver_gap_not_pinned=" + gapNotPinned
                 + ", malformed_read_observations=" + malformedReadObservations.get() + RECEIPTS.state();
     }
 
@@ -494,6 +497,15 @@ public final class DiagnosticJournal {
                                      @NonNull String rawMessage, long timestamp, long uptimeMs) {
         File file = journalFileLocked();
         if (file == null) { diskFailures.incrementAndGet(); lastDiskFailure="destination_unavailable"; return; }
+        // Validate on the writer, never on the Messenger/UI thread. The rest of navigation-runtime
+        // (including high-rate geometry) remains in the normal journal only.
+        boolean pinGap = false;
+        if ("navigation-runtime".equals(component) && rawMessage.startsWith("maneuver-gap")) {
+            Matcher record = ManeuverGap.validated(rawMessage);
+            if (record == null) { gapRejected++; return; }
+            pinGap = ManeuverGap.admit(record.group(1), uptimeMs);
+            if (!pinGap) gapNotPinned++;
+        }
         rotateLocked(file);
         writeLine(file, level, component, rawMessage, timestamp, uptimeMs);
         if ("external-anr".equals(component)) {
@@ -509,10 +521,53 @@ public final class DiagnosticJournal {
             rotateLocked(panel, 384_000L, 256_000);
             writeLine(panel, level, component, rawMessage, timestamp, uptimeMs);
         }
-        if (retainsOperation(component)) {
+        if (pinGap || retainsOperation(component)) {
             File operations = new File(file.getParentFile(), processFile("operations"));
             rotateLocked(operations, OPERATIONS_ROTATE_BYTES, OPERATIONS_KEEP_BYTES);
             writeLine(operations, level, component, rawMessage, timestamp, uptimeMs);
+        }
+    }
+
+    /** Only exact, location-free records from the peer are eligible. Accessed under DISK_LOCK. */
+    private static final class ManeuverGap {
+        private static final Pattern RECORD = Pattern.compile(
+                "maneuver-gap phase=(start|change|open|end)"
+                + ", status=(?:ON_ROUTE|NOT_ON_ROUTE|ROUTE_LOST|ROUTE_FINISHED|OTHER)"
+                + ", reason=(?:unknown|unavailable|absent|read_error|invalid|off_route|route_changed"
+                + "|ambiguous|unmatched|distance|matched|out_of_order|route_finished|route_lost"
+                + "|not_on_route|target_changed|remaining_unavailable|segment_unavailable|lost_junction"
+                + "|position|crossing|direction|rival|stalled|unconfirmed|reconfirmed_after_loss"
+                + "|new_command|continuing|progress|rewind_zero|card_unavailable|route_inactive)"
+                + ", epoch=(0|[1-9][0-9]{0,18}), gap_ms=(0|[1-9][0-9]{0,18})"
+                + ", separation_dm=(?:-1|0|[1-9][0-9]{0,4})"
+                + ", progress_age_ms=(?:-1|0|[1-9][0-9]{0,6})");
+        private static final int[] pinned = new int[4];
+        private static long generation = -1L, windowStart;
+
+        @Nullable static Matcher validated(String text) {
+            if (text.length() > 224) return null;
+            Matcher record = RECORD.matcher(text);
+            if (!record.matches()) return null;
+            try {
+                Long.parseLong(record.group(2));
+                Long.parseLong(record.group(3));
+                return record;
+            } catch (NumberFormatException overflow) {
+                return null;
+            }
+        }
+
+        static boolean admit(String phase, long now) {
+            if (generation != asyncGeneration || now < windowStart || now - windowStart >= 60_000L) {
+                generation = asyncGeneration;
+                windowStart = now;
+                java.util.Arrays.fill(pinned, 0);
+            }
+            // Separate budgets: noisy reason changes cannot spend the space for start or end.
+            int slot = "start".equals(phase) ? 0 : "end".equals(phase) ? 1 : "open".equals(phase) ? 2 : 3;
+            if (pinned[slot] >= 8) return false;
+            pinned[slot]++;
+            return true;
         }
     }
 

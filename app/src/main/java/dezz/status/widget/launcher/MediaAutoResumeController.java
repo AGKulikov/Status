@@ -442,10 +442,13 @@ public final class MediaAutoResumeController {
             waitForWifi(app, state, bootToken, attempt, target);
             return;
         }
-        if (attempt == 0 && YANDEX_MUSIC_PACKAGE.equals(target)) {
-            String wait = MediaAutoResumeWifi.release(bootToken, SystemClock.elapsedRealtime());
-            DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_connected, " + wait
-                    + ", since_capture_ms=" + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));
+        if (!observing && YANDEX_MUSIC_PACKAGE.equals(target)) {
+            long connectedAt = SystemClock.elapsedRealtime();
+            String wait = MediaAutoResumeWifi.release(bootToken, connectedAt, attempt == 0);
+            if (wait != null) {
+                DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_connected, " + wait
+                        + ", since_capture_ms=" + elapsedSince(state, KEY_CAPTURE_ELAPSED, connectedAt));
+            }
         } else {
             MediaAutoResumeWifi.stop();
         }

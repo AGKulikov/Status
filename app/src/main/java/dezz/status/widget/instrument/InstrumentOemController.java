@@ -366,6 +366,14 @@ public final class InstrumentOemController {
         if (instance != null) instance.wake.presentation.sent(ticket, sent);
     }
 
+    static boolean preparedOwner(int display, boolean reserveRead) {
+        InstrumentOemController owner = instance;
+        if (owner == null || !owner.watchingPanel || owner.reverse || vehicleOverlay
+                || owner.priorityMonitor == null || !owner.priorityMonitor.isConnected()
+                || !owner.priorityMonitor.permitsCurrentPresentation()) return false;
+        return reserveRead ? owner.wake.reservePreparedRead(display) : owner.wake.preparedOwner(display);
+    }
+
     static long currentPresentation() {
         return instance == null ? 0 : instance.wake.presentation.currentFrameTicket();
     }

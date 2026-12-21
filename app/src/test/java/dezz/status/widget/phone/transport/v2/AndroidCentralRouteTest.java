@@ -1626,4 +1626,119 @@ public final class AndroidCentralRouteTest {
         assertFalse(AndroidCentralRoute.helperPublicationBlocked(s, s.expected,
                 AndroidCentralRoute.HelperBlock.HELLO_REJECTED).accepted);
     }
+
+    @Test public void invalidC4RediscoveryRenewsProofAndRequiresAllSubscriptions() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        IphoneGattInventoryV2 both = new IphoneGattInventoryV2(
+                true, true, true, true, true, true, true, true, true, true);
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, both).state;
+        s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        BleRouteToken old = s.expected;
+        assertTrue(s.ancsAvailable && s.serviceChangedArmed);
+        BleRouteTransition<AndroidCentralRoute.State> first = AndroidCentralRoute.peerProof(
+                s, old, null, GattResultV2.fromAndroidStatus(1));
+        assertTrue(first.accepted);
+        assertEquals(AndroidCentralRoute.Phase.DISCOVERING, first.state.phase);
+        assertFalse(first.state.ancsAvailable || first.state.serviceChangedArmed);
+        assertEquals(1, first.state.invalidHandleRediscoveries);
+        assertEquals(0, first.state.consecutiveFailures);
+        assertTrue(first.state.expected.sameOwner(old));
+        assertTrue(first.state.expected.operationId > old.operationId);
+        assertEquals(old, firstEffect(first, BleRouteEffect.Type.CANCEL_DEADLINE).token);
+        assertEquals(first.state.expected, firstEffect(first, BleRouteEffect.Type.DISCOVER_SERVICES).token);
+        assertEquals(AndroidCentralRoute.DISCOVERY_TIMEOUT_MS,
+                firstEffect(first, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        assertTrue(hasEffect(first, BleRouteEffect.Type.RESET_SESSION_STATE));
+        assertTrue(indexOf(first, BleRouteEffect.Type.RESET_SESSION_STATE)
+                < indexOf(first, BleRouteEffect.Type.DISCOVER_SERVICES));
+        assertFalse(hasEffect(first, BleRouteEffect.Type.CLOSE_GATT));
+        assertFalse(first.state.notificationsReady());
+        assertFalse(AndroidCentralRoute.acceptsTelemetry(first.state, old));
+        assertFalse(AndroidCentralRoute.deadline(first.state, old).accepted);
+        s = AndroidCentralRoute.servicesDiscovered(first.state, first.state.expected, both).state;
+        assertEquals(AndroidCentralRoute.Phase.SUBSCRIBING_SERVICE_CHANGED, s.phase);
+        s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertEquals(AndroidCentralRoute.Phase.VERIFYING_PEER, s.phase);
+        assertFalse(AndroidCentralRoute.peerProof(s, old, null, GattResultV2.INVALID_HANDLE).accepted);
+        assertFalse(AndroidCentralRoute.peerProof(s, old, helperProof(HELPER), GattResultV2.SUCCESS).accepted);
+        assertFalse(s.notificationsReady());
+        assertEquals("", s.helperInstallationId);
+        s = AndroidCentralRoute.peerProof(s, s.expected, helperProof(HELPER), GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.routeControlSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.telemetrySubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        s = AndroidCentralRoute.notificationSourceSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertFalse(s.notificationsReady());
+        s = AndroidCentralRoute.dataSourceSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertTrue(s.isReady());
+        assertEquals(old.ownerId, s.activeOwnerId);
+        assertEquals(0, s.invalidHandleRediscoveries);
+    }
+
+    @Test public void invalidC4CannotRefillFromMissingHelperOrServiceChanged() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+        BleRouteToken old = s.expected;
+        s = AndroidCentralRoute.peerProof(s, old, null, GattResultV2.INVALID_HANDLE).state;
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, appleOnly(true), true).state;
+        s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+        assertTrue(s.helperServiceMissing());
+        assertFalse(s.notificationsReady());
+        BleRouteTransition<AndroidCentralRoute.State> manual =
+                AndroidCentralRoute.manualPublicationCheck(s, s.expected);
+        assertTrue(manual.accepted);
+        assertEquals(1, manual.state.invalidHandleRediscoveries);
+        assertFalse(manual.state.notificationsReady());
+        assertFalse(AndroidCentralRoute.deadline(manual.state, s.expected).accepted);
+        s = AndroidCentralRoute.serviceChanged(s, old).state;
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+        assertEquals(AndroidCentralRoute.Phase.VERIFYING_PEER, s.phase);
+        assertEquals(1, s.invalidHandleRediscoveries);
+        BleRouteTransition<AndroidCentralRoute.State> second = AndroidCentralRoute.peerProof(
+                s, s.expected, null, GattResultV2.INVALID_HANDLE);
+        assertEquals(AndroidCentralRoute.Phase.RETRY_DRAINING, second.state.phase);
+        assertTrue(hasEffect(second, BleRouteEffect.Type.CLOSE_GATT));
+        assertFalse(hasEffect(second, BleRouteEffect.Type.DISCOVER_SERVICES));
+        assertFalse(AndroidCentralRoute.retryElapsed(second.state, second.state.expected, true).accepted);
+        assertFalse(AndroidCentralRoute.attemptTeardownComplete(second.state, old).accepted);
+        s = AndroidCentralRoute.attemptTeardownComplete(second.state, second.state.expected).state;
+        s = AndroidCentralRoute.retryElapsed(s, s.expected, true).state;
+        assertEquals(AndroidCentralRoute.Phase.CONNECTING, s.phase);
+        assertNotEquals(old.ownerId, s.activeOwnerId);
+        assertEquals(0, s.invalidHandleRediscoveries);
+    }
+
+    @Test public void invalidC4RecoveryStopsForTimeoutRadioOffAndDisconnect() {
+        AndroidCentralRoute.State s = enrolledDiscovery();
+        s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+        BleRouteToken old = s.expected;
+        s = AndroidCentralRoute.peerProof(s, old, null, GattResultV2.INVALID_HANDLE).state;
+        for (BleRouteTransition<AndroidCentralRoute.State> retired : java.util.Arrays.asList(
+                AndroidCentralRoute.deadline(s, s.expected),
+                AndroidCentralRoute.radioOff(s, s.epoch),
+                AndroidCentralRoute.linkLost(s, old, "lost"),
+                AndroidCentralRoute.stop(s, s.epoch, "manual"))) {
+            assertTrue(retired.accepted);
+            assertTrue(hasEffect(retired, BleRouteEffect.Type.CLOSE_GATT));
+            assertFalse(hasEffect(retired, BleRouteEffect.Type.DISCOVER_SERVICES));
+            assertFalse(AndroidCentralRoute.servicesDiscovered(retired.state, s.expected, complete()).accepted);
+            assertFalse(AndroidCentralRoute.peerProof(retired.state, old, null, GattResultV2.INVALID_HANDLE).accepted);
+            assertFalse(retired.state.notificationsReady());
+        }
+    }
+
+    @Test public void invalidC4RefusalAndRecheckDoNotRenewRediscovery() {
+        for (AndroidCentralRoute.HelperBlock reason : new AndroidCentralRoute.HelperBlock[]{
+                AndroidCentralRoute.HelperBlock.HELLO_REJECTED,
+                AndroidCentralRoute.HelperBlock.HELLO_STATUS_242}) {
+            AndroidCentralRoute.State s = enrolledDiscovery();
+            s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+            s = AndroidCentralRoute.peerProof(s, s.expected, null, GattResultV2.INVALID_HANDLE).state;
+            s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+            s = AndroidCentralRoute.helperPublicationBlocked(s, s.expected, reason).state;
+            s = AndroidCentralRoute.deadline(s, s.expected).state;
+            s = AndroidCentralRoute.servicesDiscovered(s, s.expected, complete()).state;
+            s = AndroidCentralRoute.peerProof(s, s.expected, null, GattResultV2.INVALID_HANDLE).state;
+            assertEquals(AndroidCentralRoute.Phase.RETRY_DRAINING, s.phase);
+        }
+    }
 }

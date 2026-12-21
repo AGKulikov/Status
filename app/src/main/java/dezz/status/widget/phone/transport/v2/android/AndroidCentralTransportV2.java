@@ -147,6 +147,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private static final long CAR_REMOTE_RETRY_BASE_MS = 80L;
     private static final long CAR_REMOTE_BACKOFF_MIN_MS = 2_000L;
     private static final long CAR_REMOTE_BACKOFF_MAX_MS = 30_000L;
+    private static final long CAR_REMOTE_SYNC_GRACE_MS = 2_000L;
     private static final int PLATFORM_DIAGNOSTIC_LIMIT = 2_048;
     private static final int RETRY_JITTER_PERCENT = 20;
     private static final int CACHE_REFRESH_FAILURE_THRESHOLD = 2;
@@ -261,6 +262,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         boolean waitingForProcessGate;
         boolean quarantinedBeforeRegistration;
         boolean cacheRefreshRequested;
+        // Discovery may succeed with stale handles. Count actual failed C4/H accesses on
+        // this client until proof succeeds, independently of service-list completeness.
+        int routineInvalidHandles;
         boolean retirementSettleRequested;
         long manualPublicationAt = -1L;
         boolean registrationProbeStarted;
@@ -1098,7 +1102,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 clearTelemetrySubscription();
                 clearCarRemoteChannel();
                 closeAncsSession();
-                resetRoutineConnectionState();
+                // Only the attribute graph has expired. A connected owner's negotiated
+                // MTU remains valid and Android need not emit a second MTU callback.
+                if (state.phase == AndroidCentralRoute.Phase.DISCOVERING
+                        && state.invalidHandleRediscoveries != 0
+                        && readyForGattOperation(effect.token) && !owner.closing) {
+                    resetRoutineExchange();
+                } else {
+                    resetRoutineConnectionState();
+                }
                 if (pendingGatt == null
                         || pendingGatt.type != RawOperation.WRITE_ROUTE_CONTROL) {
                     pendingGatt = null;
@@ -1747,7 +1759,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         GattResultV2 result = GattResultV2.fromAndroidStatus(status);
         if (status != 133 && result != GattResultV2.INVALID_HANDLE) return;
         cacheSensitiveFailures = Math.min(Integer.MAX_VALUE, cacheSensitiveFailures + 1);
-        exact.cacheRefreshRequested = cacheSensitiveFailures >= CACHE_REFRESH_FAILURE_THRESHOLD;
+        // A subsequent disconnect callback cannot revoke an already armed C4 repair.
+        exact.cacheRefreshRequested |= cacheSensitiveFailures >= CACHE_REFRESH_FAILURE_THRESHOLD;
         reportPlatformDiagnostic(exact.ownerToken,
                 "gatt_cache_candidate stage=" + stage + ", status=" + status
                         + ", count=" + cacheSensitiveFailures
@@ -1788,6 +1801,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 || !exact.registrationProven || Build.VERSION.SDK_INT > Build.VERSION_CODES.P) {
             return;
         }
+        // A throwing close() may be retried. Do not repeat the platform refresh.
+        exact.cacheRefreshRequested = false;
         boolean refreshed = false;
         String outcome;
         try {
@@ -2513,6 +2528,12 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             scheduleCarRemoteDrain(quarantineRemaining);
             return;
         }
+        if (carRemoteWrites.expirePausedSync(SystemClock.elapsedRealtime())) {
+            reportPlatformDiagnostic(exactOwner.ownerToken,
+                    "c5_catalog_expired ancsPreserved=true");
+            if (!carRemoteWrites.isEmpty()) scheduleCarRemoteDrain(CAR_REMOTE_INTER_FRAME_MS);
+            return;
+        }
         if (pendingGatt != null || deferredAncsRequest != null || !requestTimers.isEmpty()
                 || !controlRetryTimers.isEmpty()) {
             scheduleCarRemoteDrain(CAR_REMOTE_ANCS_PAUSE_MS);
@@ -2545,12 +2566,24 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             carRemoteWriteTimeouts = rejects;
             if (rejects >= CAR_REMOTE_REJECT_LIMIT) {
                 int queued = carRemoteWrites.size();
-                carRemoteWrites.clear();
                 int shift = Math.max(0, Math.min(3, rejects - CAR_REMOTE_REJECT_LIMIT));
                 long backoff = Math.min(CAR_REMOTE_BACKOFF_MAX_MS,
                         CAR_REMOTE_BACKOFF_MIN_MS << shift);
                 carRemoteRetryNotBeforeMillis = android.os.SystemClock.elapsedRealtime()
                         + backoff;
+                // A false return means this write never entered the Android queue.
+                // Keep the ordered bootstrap once, with no ATT slot held. A throw
+                // or another rejection must not schedule an indefinite retry.
+                if (!threw && rejects == CAR_REMOTE_REJECT_LIMIT
+                        && carRemoteWrites.pauseRejectedSync(frame,
+                                carRemoteRetryNotBeforeMillis + CAR_REMOTE_SYNC_GRACE_MS)) {
+                    scheduleCarRemoteDrain(backoff);
+                    reportPlatformDiagnostic(exactOwner.ownerToken,
+                            "c5_catalog_paused queued=" + carRemoteWrites.size()
+                                    + ", backoffMs=" + backoff + ", ancsPreserved=true");
+                    return;
+                }
+                carRemoteWrites.clear();
                 reportPlatformDiagnostic(exactOwner.ownerToken,
                         "c5_quarantined synchronousRejects=" + rejects
                                 + ", backoffMs=" + backoff
@@ -2572,6 +2605,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         if (carRemoteWriteTimeouts > 0) reportPlatformDiagnostic(exactOwner.ownerToken,
                 "c5_write_accepted_after_rejects count=" + carRemoteWriteTimeouts
                         + ", peer_ack=unobserved");
+        // The local write was accepted even if ANCS preempts the pacing timer.
+        // A busy slot on the next frame must start a new rejection sequence.
+        carRemoteWriteTimeouts = 0;
+        carRemoteRetryNotBeforeMillis = 0L;
         carRemoteWriteSettleTimer = () -> {
             carRemoteWriteSettleTimer = null;
             if (pendingGatt != pending || owner != exactOwner) return;
@@ -2579,8 +2616,6 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             // the local pacing slot, then service a deferred ANCS request before the next C5
             // frame.  A C5 fault can therefore never tear down the exact ANCS GATT owner.
             pendingGatt = null;
-            carRemoteWriteTimeouts = 0;
-            carRemoteRetryNotBeforeMillis = 0L;
             carRemoteNoResponseWrites = carRemoteNoResponseWrites == Long.MAX_VALUE
                     ? 1L : carRemoteNoResponseWrites + 1L;
             int queued = carRemoteWrites.size();
@@ -4116,9 +4151,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         @Override public void onDescriptorWrite(BluetoothGatt gatt,
                                                  BluetoothGattDescriptor descriptor,
                                                  int status) {
+            PendingGattOperation slot = pendingGatt;
             long receivedAt = SystemClock.elapsedRealtime();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.DESCRIPTOR, gatt, descriptor,
-                    status, -1, 0, receivedAt, () -> handleDescriptorWrite(gatt, descriptor, status));
+                    status, -1, 0, receivedAt, () -> handleDescriptorWrite(gatt, descriptor, status, slot));
         }
 
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,
@@ -4563,6 +4599,38 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 && routineRouteToken.equals(state.expected);
     }
 
+    /**
+     * Called only for an exact C4/H callback in the matching read/write stage. ATT 1
+     * completes the slot, unlike a missing callback or timeout. Reuse the route's
+     * invalid-handle budget, never replay a CONFIRM or continue the old exchange.
+     */
+    private boolean recoverRoutineInvalidHandle(PendingGattOperation slot, int status) {
+        GattResultV2 result = GattResultV2.fromAndroidStatus(status);
+        if (result != GattResultV2.INVALID_HANDLE) return false;
+        GattOwner exact = owner;
+        if (closed || radioResetProven || exact == null || !exact.registrationProven
+                || !ProcessGattRegistrationGateV2.owns(exact)
+                || state.acquisitionMode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            diagnosticDecision("callback_ignored", "routine_invalid_handle_inactive", "");
+            return true;
+        }
+        BleRouteTransition<AndroidCentralRoute.State> recovery =
+                AndroidCentralRoute.peerProof(state, slot.routeToken, null, result);
+        if (!recovery.accepted) return true;
+        // Only repeated ATT evidence on this exact owner can request the existing
+        // Android P refresh at close. A single error never refreshes a live client.
+        if (++exact.routineInvalidHandles >= CACHE_REFRESH_FAILURE_THRESHOLD) {
+            exact.cacheRefreshRequested = true;
+        }
+        traceLifecycle("routine_invalid_handle", "stage=" + routineStage
+                + ", status=" + status + ", count=" + exact.routineInvalidHandles
+                + ", next=" + recovery.state.phase + ", refreshOnClose="
+                + exact.cacheRefreshRequested + ", cause=unknown");
+        pendingGatt = null;
+        apply(recovery);
+        return true;
+    }
+
     private void handleCharacteristicRead(BluetoothGatt callbackGatt,
                                           BluetoothGattCharacteristic characteristic,
                                           byte[] value, int status,
@@ -4577,21 +4645,36 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.PROOF_READ) {
+            if (recoverRoutineInvalidHandle(receivedSlot, status)) return;
             handleRoutineProofRead(callbackGatt, characteristic, value, status);
             return;
         }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.ACK_READ) {
+            if (recoverRoutineInvalidHandle(receivedSlot, status)) return;
             handleRoutineAckRead(callbackGatt, characteristic, value, status);
             return;
         }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
+                || pending != receivedSlot || characteristic == null
                 || pending.characteristic != characteristic) {
             diagnosticDecision("callback_ignored", "read_" + (owner == null ? "no_owner"
                     : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
                         ? "no_pending" : "operation_or_attribute_mismatch"),
                     "status=" + status + ", pending=" + (pending == null ? "none" : pending.type));
             return;
+        }
+        // The pending proof slot carries H even while the four C4 steps are running.
+        // An old H callback must not invalidate a newly started C4 exchange.
+        if (pending.type == RawOperation.READ_PEER_PROOF && state != null
+                && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
+            if (routineStage != RoutineStage.PROVEN || !pending.routeToken.equals(routineRouteToken)
+                    || !pending.routeToken.equals(state.expected)
+                    || !readyForGattOperation(pending.routeToken) || owner.closing) {
+                diagnosticDecision("callback_ignored", "stale_encrypted_proof", "");
+                return;
+            }
+            if (recoverRoutineInvalidHandle(receivedSlot, status)) return;
         }
         noteCacheSensitiveFailure(owner, status, "characteristic_read");
         if (pending.type == RawOperation.READ_BATTERY_STATUS
@@ -4606,7 +4689,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             scheduleStandardBatteryMonitoring(0L);
             return;
         }
-        if (pending.type != RawOperation.READ_PEER_PROOF || pending != receivedSlot
+        if (pending.type != RawOperation.READ_PEER_PROOF
                 || state == null || state.phase != AndroidCentralRoute.Phase.VERIFYING_PEER
                 || !pending.routeToken.equals(state.expected)) {
             diagnosticDecision("callback_ignored", "read_operation_mismatch", "pending=" + pending.type);
@@ -4626,6 +4709,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             apply(transition);
             return;
         }
+        owner.routineInvalidHandles = 0;
         if (enrollmentRecordPending) {
             if (enrollmentRecord != pendingEnrollmentRecord || pendingEnrollmentRecord == null
                     || !preferences.promoteExactPhoneEnrollment(
@@ -4659,14 +4743,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void handleDescriptorWrite(BluetoothGatt callbackGatt,
-                                       BluetoothGattDescriptor descriptor, int status) {
+                                       BluetoothGattDescriptor descriptor, int status,
+                                       PendingGattOperation receivedSlot) {
         if (ingressFrozen) {
             diagnosticDecision("callback_ignored", "descriptor_frozen", "");
             return;
         }
         PendingGattOperation pending = pendingGatt;
         if (owner == null || owner.gatt != callbackGatt || pending == null
-                || pending.descriptor != descriptor) {
+                || pending != receivedSlot || descriptor == null || pending.descriptor != descriptor) {
             diagnosticDecision("callback_ignored", "descriptor_" + (owner == null ? "no_owner"
                     : owner.gatt != callbackGatt ? "stale_wrapper" : pending == null
                         ? "no_pending" : "operation_or_attribute_mismatch"),
@@ -4708,6 +4793,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.HELLO_WRITE) {
+            if (recoverRoutineInvalidHandle(receivedSlot, status)) return;
             if (status == BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED) {
                 deferHelper(routineRouteToken, AndroidCentralRoute.HelperBlock.HELLO_REJECTED);
                 return;
@@ -4729,6 +4815,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         if (isRoutineC4(characteristic) && routineStage == RoutineStage.CONFIRM_WRITE) {
+            if (recoverRoutineInvalidHandle(receivedSlot, status)) return;
             if (owner != null && owner.gatt == callbackGatt
                     && status == BluetoothGatt.GATT_SUCCESS) {
                 advanceRoutineStage(RoutineStage.ACK_READ);

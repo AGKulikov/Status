@@ -97,6 +97,8 @@ public final class NavigationBridgeContract {
     public static final String KEY_CLIENT_PACKAGE = "client_package";
     public static final String KEY_CLIENT_CERT_SHA256 = "client_cert_sha256";
     public static final String KEY_CAPABILITIES = "capabilities";
+    /** Optional, session-bound diagnostic opt-in. Absent on legacy hosts and defaults to false. */
+    public static final String KEY_MANEUVER_GAP_DEBUG = "maneuver_gap_debug";
     public static final String KEY_CONFIGURATION_JSON = "configuration_json";
     public static final String KEY_SNAPSHOT_JSON = "snapshot_json";
     public static final String KEY_ROUTE_GEOMETRY_JSON = "route_geometry_json";

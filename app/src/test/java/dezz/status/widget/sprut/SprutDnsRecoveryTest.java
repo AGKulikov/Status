@@ -128,6 +128,44 @@ public class SprutDnsRecoveryTest {
         }
     }
 
+    @Test public void wifiRetrySucceedsAfterEthernetDnsFailureBeforeRetiredWifiFails() throws Exception {
+        SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();
+        SprutDnsRecovery.Route wifi = ready("wifi");
+        SprutDnsRecovery.Route wired = new SprutDnsRecovery.Route(true, "wired", true, true, null);
+        java.util.concurrent.atomic.AtomicReference<SprutDnsRecovery.Route> route =
+                new java.util.concurrent.atomic.AtomicReference<>(wifi);
+        try (Blocked first = new Blocked(route::get, budget, true)) {
+            route.set(wired);
+            assertTrue(first.recovery.retireIfNetworkImproved(wired));
+            try (Blocked second = new Blocked(route::get, budget, true)) {
+                route.set(wifi);
+                assertEquals(SprutDnsRecovery.Decision.WAITING_FOR_BUDGET,
+                        second.recovery.tryRetireIfNetworkImproved(wifi));
+                second.release.countDown();
+                ExecutionException failure = assertThrows(ExecutionException.class,
+                        () -> second.result.get(2, TimeUnit.SECONDS));
+                assertTrue(failure.getCause() instanceof UnknownHostException);
+                assertSame(wired, second.recovery.failedRoute());
+                assertTrue(wifi.improvesOn(second.recovery.failedRoute()));
+            }
+
+            // A completed Ethernet failure permits a normal retry, not a second retirement.
+            SprutDnsRecovery current = new SprutDnsRecovery(route::get, budget);
+            List<InetAddress> answer = Collections.singletonList(InetAddress.getLoopbackAddress());
+            assertEquals(answer, current.observe(host -> answer).lookup("fixture.invalid"));
+            assertFalse(first.result.isDone());
+            assertFalse(budget.acquire(current));
+            first.release.countDown();
+            ExecutionException late = assertThrows(ExecutionException.class,
+                    () -> first.result.get(2, TimeUnit.SECONDS));
+            assertTrue(late.getCause() instanceof UnknownHostException);
+            assertNull(first.recovery.failedRoute());
+            assertNull(current.failedRoute());
+            assertTrue(budget.acquire(current));
+            budget.release(current);
+        }
+    }
+
     @Test public void racingReturnAndNetworkSignalAlwaysPreserveBound() throws Exception {
         for (int repeat = 0; repeat < 50; repeat++) {
             SprutDnsRecovery.Budget budget = new SprutDnsRecovery.Budget();

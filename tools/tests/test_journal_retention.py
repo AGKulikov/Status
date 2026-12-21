@@ -97,6 +97,65 @@ public class RetentionReplay {
   DiagnosticJournal.clear();check(DiagnosticJournal.awaitPendingWrites(),"clear flush");
   check(!Files.readString(operations).contains("event=process_died"),"clear removes protected event");
  }
+ static String gap(String phase,String reason,long duration){
+  return "maneuver-gap phase="+phase+", status=NOT_ON_ROUTE, reason="+reason
+   +", epoch=7, gap_ms="+duration+", separation_dm=123, progress_age_ms=-1";
+ }
+ static String pinned()throws Exception{
+  check(DiagnosticJournal.awaitPendingWrites(),"pin flush");
+  return Files.readString(context.getFilesDir().toPath().resolve("diagnostics/operations.log"));
+ }
+ static void maneuverGapSurvivesOrdinaryRotation()throws Exception{
+  start();
+  String[] trace=ru.natro.navigation.GapTrace.run();
+  String begin=trace[0],end=trace[2];
+  check(begin.contains("phase=start")&&trace[1].contains("phase=open")&&end.contains("gap_ms=18714"),"producer fixture");
+  DiagnosticJournal.info("navigation-runtime",begin);
+  DiagnosticJournal.info("navigation-runtime","map-interval profile=hudMap");
+  DiagnosticJournal.info("maneuver-consumer","target=HUD stage=VISIBILITY reason=NAVIGATION_UNAVAILABLE");
+  clock(4000);DiagnosticJournal.info("navigation-runtime",trace[1]);
+  clock(19714);DiagnosticJournal.info("navigation-runtime",end);
+  check(pinned().contains(begin)&&journal().contains(end),"primary and durable copies");
+  for(int i=0;i<20;i++){
+   for(int j=0;j<10;j++)DiagnosticJournal.info("navigation-runtime","geometry "+"telemetry ".repeat(1000));
+   writerBarrier();
+  }
+  String out=pinned();check(!journal().contains(begin),"ordinary log rotated");
+  check(out.contains(begin)&&out.contains(end)&&out.contains("phase=open"),"gap endpoints retained");
+  check(out.contains("target=HUD stage=VISIBILITY"),"existing causal record retained");
+  check(!out.contains("geometry")&&!out.contains("map-interval"),"routine navigation is not pinned");
+  DiagnosticJournal.clear();check(!pinned().contains(begin),"clear removed gap records");
+ }
+ static void maneuverGapPrivacyAndBudgets()throws Exception{
+  start();
+  String valid=gap("start","position",0);
+  String[] invalid={valid+", street=fixture",valid.replace("position","fixture"),
+   valid.replace("position","position\nfixture"),valid.replace("epoch=7","epoch=9223372036854775808"),
+   valid.replace("epoch=7","epoch=-1"),valid.replace("gap_ms=0","gap_ms=-1"),
+   valid.replace("dm=123","dm=100000"),valid.replace("age_ms=-1","age_ms=10000000"),
+   valid.replace("NOT_ON_ROUTE","OTHER_PLACE"),valid.replace("start","private"),
+   valid+" ".repeat(256),valid.replace("epoch=7","epoch=0000007")};
+  for(String row:invalid)DiagnosticJournal.info("navigation-runtime",row);
+  check(!pinned().contains("maneuver-gap")&&!journal().contains("maneuver-gap"),"reject malformed in both tails");
+  check(counter("maneuver_gap_rejected")==invalid.length,"malformed counted");
+  for(int i=0;i<50;i++)DiagnosticJournal.info("navigation-runtime",gap("change","route_changed",i));
+  DiagnosticJournal.info("navigation-runtime",valid);
+  DiagnosticJournal.info("navigation-runtime",gap("open","route_lost",3000));
+  DiagnosticJournal.info("navigation-runtime",gap("end","matched",18714));
+  String out=pinned();check(count(out,"phase=change")==8,"bounded pinned changes");
+  check(count(journal(),"phase=change")==50&&counter("maneuver_gap_not_pinned")==42,"ordinary evidence kept");
+  check(out.contains(valid)&&out.contains("phase=end")&&out.contains("phase=open"),"phase reserves isolated");
+  clock(61000);DiagnosticJournal.info("navigation-runtime",gap("change","distance",100));
+  check(pinned().contains("reason=distance"),"minute budget replenished");
+  DiagnosticJournal.setEnabled(context,false);
+  DiagnosticJournal.info("navigation-runtime",gap("end","absent",2000));
+  DiagnosticJournal.setEnabled(context,true);
+  check(!pinned().contains("reason=absent")&&!journal().contains("reason=absent"),"disabled gap ignored");
+  for(int i=0;i<8;i++)DiagnosticJournal.info("navigation-runtime",gap("change","direction",i));
+  check(count(pinned(),"reason=direction")==8,"fresh opt-in gets own budget");
+  DiagnosticJournal.clear();DiagnosticJournal.info("navigation-runtime",gap("change","unavailable",3));
+  check(count(pinned(),"phase=change")==1,"clear starts fresh budget");
+ }
  static void fieldVolumePreservesAllOtherRecords()throws Exception{
   start();int[] counts={1118,589,71};int emitted=0;
   // Recorded FIELD380 family volumes, safe synthetic contents; all causal/other rows remain.
@@ -162,7 +221,18 @@ class JournalRetentionTest(unittest.TestCase):
         stubs.pop("dezz/status/widget/diagnostics/JournalReplay.java")
         stubs["android/os/SystemClock.java"] = "package android.os;public class SystemClock{public static volatile long now=1000;public static long elapsedRealtime(){return now;}public static long uptimeMillis(){return now;}}"
         stubs["dezz/status/widget/diagnostics/RetentionReplay.java"] = HARNESS
-        sources = []
+        stubs["ru/natro/navigation/GapTrace.java"] = """package ru.natro.navigation;
+public class GapTrace {
+ public static String[] run(){
+  ManeuverGapReporter r=new ManeuverGapReporter();
+  r.setEnabled(true);
+  return new String[]{
+   r.observe(1000,7,true,false,false,"NOT_ON_ROUTE","position",12.3,-1),
+   r.observe(4000,7,true,false,false,"NOT_ON_ROUTE","position",12.3,-1),
+   r.observe(19714,7,true,true,true,"ON_ROUTE","matched",0.1,10)};
+ }
+}"""
+        sources = [str(ROOT / "navigator-mod/src/main/java/ru/natro/navigation/ManeuverGapReporter.java")]
         for name, content in stubs.items():
             target = cls.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -196,6 +266,7 @@ class JournalRetentionTest(unittest.TestCase):
 for case in ("firstLastPeriodAndExport", "unknownMetadataErrorsAndCausalPass",
              "clearDisableAndClockReset", "producerDoesNotWaitForDiskAndCountsAreBounded",
              "systemProcessSurvivesActualRotation", "fieldVolumePreservesAllOtherRecords",
+             "maneuverGapSurvivesOrdinaryRotation", "maneuverGapPrivacyAndBudgets",
              "sprutOriginAndSecretExport"):
     setattr(JournalRetentionTest, "test_" + case, lambda self, name=case: self.replay(name))
 

@@ -2,7 +2,10 @@
 package ru.natro.navigation;
 
 import java.lang.reflect.Method;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /** Match NaviKit's selected maneuver to the annotation carrying its action and road name. */
 final class GuidanceTurn {
@@ -12,7 +15,9 @@ final class GuidanceTurn {
     private static final double POINT_TOLERANCE_METERS = 3d;
     private static final Class<?>[] NO_ARGS = new Class<?>[0];
 
-    final Object manoeuvre;
+    // Valid only for this snapshot. These are the same wrappers that passed
+    // the route/distance/point checks, never re-read from a mutable list entry.
+    final Object manoeuvre, position, annotation;
     final double meters, directedMeters;
     final String reason;
     // Both are distances from the cursor. Keep one rival on either side of the selection:
@@ -20,10 +25,13 @@ final class GuidanceTurn {
     final int nextMeters;
     final int otherMeters;
 
-    private GuidanceTurn(Object manoeuvre, double meters, double directedMeters,
+    private GuidanceTurn(Object manoeuvre, Object position, Object annotation,
+                         double meters, double directedMeters,
                          String reason, Rivals rivals) {
         this.directedMeters = directedMeters;
         this.manoeuvre = manoeuvre;
+        this.position = position;
+        this.annotation = annotation;
         this.meters = meters;
         this.reason = reason;
         boolean earlier = rivals != null && meters - rivals.before <= rivals.after - meters;
@@ -32,7 +40,62 @@ final class GuidanceTurn {
     }
 
     private static GuidanceTurn missing(String reason) {
-        return new GuidanceTurn(null, Double.NaN, Double.NaN, reason, null);
+        return new GuidanceTurn(null, null, null, Double.NaN, Double.NaN, reason, null);
+    }
+
+    /** The annotations used for the first row and its auxiliary fields must be
+     * from the same read. Never combine the command from one probe with the
+     * action, rival distances or destination signs from a discarded list. */
+    static final class Reading {
+        final GuidanceTurn turn;
+        final List<?> annotations;
+        final String probe;
+
+        Reading(GuidanceTurn turn, List<?> annotations, String probe) {
+            this.turn = turn;
+            this.annotations = annotations;
+            this.probe = probe;
+        }
+
+        Reading checkedAt(long sampledAt, long now, long maxAge) {
+            if (sampledAt < 0 || now < sampledAt || now - sampledAt >= maxAge)
+                return new Reading(missing("out_of_order"), Collections.emptyList(), "expired");
+            return this;
+        }
+    }
+
+    private static List<?> annotations(Supplier<List<?>> source) {
+        List<?> values = source.get();
+        return values != null ? values : Collections.emptyList();
+    }
+
+    static Reading select(Object guidance, Object cursor, String routeId, boolean onRoute,
+                          Supplier<List<?>> readAnnotations, BooleanSupplier sameStatus) {
+        if (cursor == null || guidance == null || routeId == null || routeId.isEmpty())
+            return new Reading(missing("unavailable"), Collections.emptyList(), "none");
+        List<?> annotations = annotations(readAnnotations);
+        GuidanceTurn turn = select(guidance, cursor, annotations, routeId);
+        // The two native producers may change on different callbacks. At a crossing
+        // or on a missing match, probe both once, synchronously, on the SAME cursor.
+        // A confirmed return to zero wins immediately. No cached/nearest target.
+        boolean zero = onRoute && turn.manoeuvre != null && Math.round(turn.meters) == 0;
+        boolean retry = onRoute && (turn.reason.equals("unmatched") || turn.reason.equals("absent")
+                || turn.reason.equals("read_error") || turn.reason.equals("invalid"));
+        if (!zero && !retry) return new Reading(turn, annotations, "single");
+        annotations = annotations(readAnnotations);
+        GuidanceTurn fresh = select(guidance, cursor, annotations, routeId);
+        if (!sameStatus.getAsBoolean())
+            return new Reading(missing("route_changed"), Collections.emptyList(), "status_changed");
+        // ON_ROUTE can remain true throughout a reroute. Check the native ID
+        // after the annotation walk, without relying on Java wrapper identity.
+        try {
+            Object route = get(guidance, "route");
+            if (route == null || !routeId.equals(get(route, "getRouteId")))
+                return new Reading(missing("route_changed"), Collections.emptyList(), "route_changed");
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+            return new Reading(missing("read_error"), Collections.emptyList(), "route_check");
+        }
+        return new Reading(fresh, annotations, zero ? "zero_check" : "missing_check");
     }
 
     static GuidanceTurn select(Object naviKitGuidance, Object routePosition, List<?> upcomingManoeuvres) {
@@ -67,7 +130,7 @@ final class GuidanceTurn {
             if (!Boolean.TRUE.equals(onRoute.invoke(routePosition, routeId))) return missing("off_route");
 
             Method distanceTo = positionType.getMethod("distanceTo", positionType);
-            Object selected = null;
+            Object selected = null, selectedPosition = null;
             boolean distanceOnly = false;
             double directed = Double.NaN;
             int inRange = 0;
@@ -88,6 +151,7 @@ final class GuidanceTurn {
                     if (noPoint || samePoint(point, candidate)) {
                         if (selected != null) return missing("ambiguous");
                         selected = value;
+                        selectedPosition = position;
                         directed = ahead;
                         distanceOnly = noPoint;
                         continue;
@@ -97,8 +161,10 @@ final class GuidanceTurn {
             }
             if (selected == null) return missing("unmatched");
             if (distanceOnly && inRange != 1) return missing("ambiguous");
-            if (get(selected, "getAnnotation") == null) return missing("invalid");
-            return new GuidanceTurn(selected, meters, directed, distanceOnly ? "distance" : "matched", rivals);
+            Object annotation = get(selected, "getAnnotation");
+            if (annotation == null) return missing("invalid");
+            return new GuidanceTurn(selected, selectedPosition, annotation, meters, directed,
+                    distanceOnly ? "distance" : "matched", rivals);
         } catch (Exception | LinkageError invalid) {
             // NaviKit supplied a target. A broken route wrapper must not redirect it to nearest().
             return missing("invalid");
@@ -116,7 +182,8 @@ final class GuidanceTurn {
             Object current = get(selected, "getPosition");
             if (current == null) return missing("unavailable");
             double meters = number(distanceTo.invoke(routePosition, current));
-            if (!validDistance(meters) || get(selected, "getAnnotation") == null) return missing("invalid");
+            Object annotation = get(selected, "getAnnotation");
+            if (!validDistance(meters) || annotation == null) return missing("invalid");
             Rivals rivals = new Rivals();
             for (Object value : upcomingManoeuvres) {
                 if (value == null || value == selected) continue;
@@ -126,7 +193,7 @@ final class GuidanceTurn {
                 if (distance == meters) return missing("ambiguous");
                 if (validDistance(distance)) rivals.add(meters, distance);
             }
-            return new GuidanceTurn(selected, meters, meters, "windshield", rivals);
+            return new GuidanceTurn(selected, current, annotation, meters, meters, "windshield", rivals);
         } catch (Exception | LinkageError unavailable) {
             return missing("unavailable");
         }

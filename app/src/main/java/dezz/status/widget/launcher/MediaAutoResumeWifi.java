@@ -11,7 +11,7 @@ import android.net.NetworkRequest;
 /** One transient watcher, installed only after the user's startup delay expires. */
 final class MediaAutoResumeWifi {
     private static ConnectivityManager manager;
-    private static ConnectivityManager.NetworkCallback callback;
+    private static WifiCallback callback;
     private static Runnable ready;
     private static long waitOwner, waitingSince = -1;
     private static int polls, duplicates;
@@ -36,11 +36,13 @@ final class MediaAutoResumeWifi {
         return Wait.POLL;
     }
 
-    static synchronized String release(long owner, long now) {
-        String timing = waitingSince >= 0 && owner == waitOwner && now >= waitingSince
-                ? "observed_wait_ms=" + (now - waitingSince) + ", fallback_polls=" + polls
-                        + ", duplicate_deliveries=" + duplicates
-                : "observed_wait_ms=unknown";
+    /** Report initial admission and each completed wait, never an ordinary session poll. */
+    static synchronized String release(long owner, long now, boolean initial) {
+        String timing = initial ? "observed_wait_ms=unknown" : null;
+        if (waitingSince >= 0 && owner == waitOwner && now >= waitingSince) {
+            timing = "observed_wait_ms=" + (now - waitingSince) + ", fallback_polls=" + polls
+                    + ", duplicate_deliveries=" + duplicates;
+        }
         stop();
         return timing;
     }
@@ -73,61 +75,91 @@ final class MediaAutoResumeWifi {
         return false;
     }
 
+    private static final class WifiCallback extends ConnectivityManager.NetworkCallback {
+        private final Context context;
+        private final java.util.function.Consumer<Runnable> afterHandover;
+        private boolean pending;
+        private Network candidate;
+        private int probes;
+
+        WifiCallback(Context context, java.util.function.Consumer<Runnable> afterHandover) {
+            this.context = context;
+            this.afterHandover = afterHandover;
+        }
+
+        // Called only under the watcher lock. A probe queued before the handover
+        // belongs to the new burst instead of competing with a second timer.
+        private void scheduleProbe() {
+            if (!pending && probes < 6) {
+                pending = true;
+                afterHandover.accept(() -> changed(null, false));
+            }
+        }
+
+        private void rearm() {
+            probes = 0;
+            scheduleProbe();
+        }
+
+        private void changed(Network network, boolean available) {
+            Runnable run;
+            synchronized (MediaAutoResumeWifi.class) {
+                if (network == null) pending = false;
+                if (callback != this || ready == null) return;
+                if (network == null) {
+                    probes++;
+                } else if (!pending || (available && !network.equals(candidate))) {
+                    candidate = network;
+                    probes = 0;
+                }
+                if (!connected(context)) {
+                    scheduleProbe();
+                    return;
+                }
+                run = ready;
+                ready = null;
+            }
+            run.run();
+        }
+
+        @Override public void onLost(Network network) {
+            synchronized (MediaAutoResumeWifi.class) {
+                // An explicit loss ends this availability even if the same netId
+                // comes back. A late loss from an older network has no effect.
+                if (callback == this && network.equals(candidate)) candidate = null;
+            }
+        }
+        @Override public void onAvailable(Network network) { changed(network, true); }
+        @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+            changed(network, false);
+        }
+        // NetworkInfo can still be CONNECTING while addresses and routes arrive.
+        @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) {
+            changed(network, false);
+        }
+    }
+
     static synchronized void await(Context context, Runnable action,
                                    java.util.function.Consumer<Runnable> afterHandover) {
-        ready=action;
-        if(callback==null) {
+        boolean rearming = callback != null && ready == null;
+        ready = action;
+        if (callback == null) {
             try {
-                manager=context.getSystemService(ConnectivityManager.class);
-                if(manager==null)return;
-                ConnectivityManager.NetworkCallback next=new ConnectivityManager.NetworkCallback() {
-                    private boolean pending;
-                    private Network candidate;
-                    private int probes;
-                    // A null network marks our scheduled probe. A new onAvailable can
-                    // arrive just before the previous network's sixth probe runs.
-                    // Reuse that pending callback, but charge it to the new network.
-                    private void changed(Network network, boolean available){
-                        Runnable run;
-                        synchronized(MediaAutoResumeWifi.class){
-                            if(network==null)pending=false;
-                            if(callback!=this || ready==null)return;
-                            if(network==null){
-                                probes++;
-                            } else if(!pending || (available && !network.equals(candidate))){
-                                candidate=network;
-                                probes=0;
-                            }
-                            if(!connected(context)){
-                                // At most six short probes per burst, with the 5 s
-                                // fallback alarm left intact. Late properties and
-                                // duplicate callbacks do not extend a pending burst.
-                                if(!pending && probes < 6) {
-                                    pending=true;
-                                    afterHandover.accept(()->changed(null,false));
-                                }
-                                return;
-                            }
-                            run=ready;
-                            ready=null;
-                        }
-                        run.run();
-                    }
-                    @Override public void onAvailable(Network network){changed(network,true);}
-                    @Override public void onCapabilitiesChanged(Network network,NetworkCapabilities caps){changed(network,false);}
-                    // NetworkInfo can still be CONNECTING during the initial callbacks.
-                    // Check again when addresses/routes arrive instead of waiting for the poll.
-                    @Override public void onLinkPropertiesChanged(Network network,LinkProperties properties){changed(network,false);}
-                };
-                callback=next;
+                manager = context.getSystemService(ConnectivityManager.class);
+                if (manager == null) return;
+                callback = new WifiCallback(context, afterHandover);
                 manager.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities()
-                        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),next);
-            } catch(RuntimeException ignored) {clearSubscription();return;}
+                        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), callback);
+            } catch (RuntimeException ignored) { clearSubscription(); return; }
         }
         // Close the check/register race. The caller serializes execution with boot cancellation.
-        if(ready!=null && connected(context)){
-            ready=null;
+        if (ready != null && connected(context)) {
+            ready = null;
             action.run();
+        } else if (ready != null && rearming) {
+            // The one-shot fired, but Wi-Fi vanished before guarded dispatch.
+            // Another callback may never arrive. Duplicate alarms cannot rearm.
+            callback.rearm();
         }
     }
 

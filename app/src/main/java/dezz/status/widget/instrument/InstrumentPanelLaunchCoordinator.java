@@ -22,8 +22,10 @@ final class InstrumentPanelLaunchCoordinator {
         boolean displayAvailable(int displayId);
         WindowState window();
         void prepareDim(BooleanSupplier allowed, Runnable beforeSwitch, Consumer<Boolean> completion);
+        // coldProof is required at the actual submission boundary when DIM is
+        // already prepared. A live request alone can only finish staging the token.
         void startPanel(int displayId, BooleanSupplier current, BooleanSupplier allowed,
-                        Consumer<Boolean> completion);
+                        BooleanSupplier coldProof, Consumer<Boolean> completion);
         void reloadPanel();
         void trace(String message);
     }
@@ -81,7 +83,7 @@ final class InstrumentPanelLaunchCoordinator {
         boolean automatic, reassertDim;
         int displayRetries, attempts, phaseVersion;
         long windowDeadline;
-        BooleanSupplier recoveryAllowed;
+        BooleanSupplier recoveryAllowed, preparedOwner, coldProof;
         Runnable beforeSwitch = () -> {};
         Consumer<Boolean> firstWindowResult;
         Phase phase = Phase.DISPLAY;
@@ -144,16 +146,21 @@ final class InstrumentPanelLaunchCoordinator {
         return true;
     }
 
-    /** Unlike late-wake, DIM still needs preparation. A single attempt owns
-     * the fresh authorization through mode setup and durable token issuance.
-     * Waiting for the frame after submission no longer spends that authorization. */
+    /** DIM preparation always needs a fresh vacancy. After a verified preparation
+     * the same owner may finish durable I/O but submission still requires fresh proof. */
     boolean requestFirstWindow(int display, BooleanSupplier fresh, Runnable beforeSwitch, Consumer<Boolean> result) {
+        return requestFirstWindow(display, fresh, beforeSwitch, fresh, result);
+    }
+
+    boolean requestFirstWindow(int display, BooleanSupplier fresh, Runnable beforeSwitch,
+                               BooleanSupplier preparedOwner, Consumer<Boolean> result) {
         Settings settings = host.settings();
         if (pending != null || !settings.enabled || !settings.autostart || display != 2
                 || settings.displayId != display || !host.displayAvailable(display)
                 || host.window().alive || !fresh.getAsBoolean()) return false;
         Request request = new Request(++nextRequest, settings, true, true, "cold-vacant");
         request.recoveryAllowed = fresh;
+        request.preparedOwner = preparedOwner;
         request.beforeSwitch = beforeSwitch;
         request.firstWindowResult = result;
         pending = request;
@@ -165,6 +172,15 @@ final class InstrumentPanelLaunchCoordinator {
     boolean firstWindowPending() {
         Request current = pending;
         return current != null && current.firstWindowResult != null;
+    }
+
+    /** Retire only this exact cold staging operation. A late watchdog cannot
+     * touch another request or an Activity already submitted to Android. */
+    void expireFirstPreparation(BooleanSupplier owner) {
+        Request request = pending;
+        if (request != null && request.firstWindowResult != null && request.preparedOwner == owner
+                && request.phase != Phase.WINDOW && !owner.getAsBoolean())
+            finish(request, "cold_window expired phase=" + request.phase);
     }
 
     void cancel(String reason) {
@@ -215,7 +231,7 @@ final class InstrumentPanelLaunchCoordinator {
         if (!allowed(request)) return;
         request.phase = Phase.DISPLAY;
         if (!host.displayAvailable(request.displayId)) {
-            if (request.displayRetries >= MAX_DISPLAY_RETRIES) {
+            if (request.firstWindowResult != null || request.displayRetries >= MAX_DISPLAY_RETRIES) {
                 finish(request, "display-unavailable; waiting for a display/lifecycle event");
                 return;
             }
@@ -239,13 +255,21 @@ final class InstrumentPanelLaunchCoordinator {
         scheduler.after(READY_TIMEOUT_MS, () -> {
             if (inPhase(request, Phase.PREPARE, phaseVersion)) finish(request, "dim-timeout");
         });
+        BooleanSupplier preparationProof = request.recoveryAllowed;
         host.prepareDim(() -> pending == request && (request.firstWindowResult == null
-                || request.recoveryAllowed.getAsBoolean()), request.beforeSwitch, success -> {
-            if (!inPhase(request, Phase.PREPARE, phaseVersion)) return;
+                || preparationProof.getAsBoolean()), request.beforeSwitch, success -> {
+            if (pending != request || request.phase != Phase.PREPARE || request.phaseVersion != phaseVersion)
+                return;
+            if (success && request.preparedOwner != null) {
+                request.coldProof = preparationProof;
+                request.recoveryAllowed = request.preparedOwner;
+            }
+            if (!allowed(request)) return;
             if (!success) {
                 retry(request, "dim-not-ready");
             } else if (!host.displayAvailable(request.displayId)) {
-                checkDisplay(request);
+                if (request.firstWindowResult != null) finish(request, "cold_window lost display after DIM");
+                else checkDisplay(request);
             } else if (host.window().readyFor(request.displayId)) {
                 host.reloadPanel();
                 finish(request, "dim-restored existing-window-ready " + host.window());
@@ -263,8 +287,14 @@ final class InstrumentPanelLaunchCoordinator {
                 finish(request, "launch-preparation-timeout");
             }
         });
-        host.startPanel(request.displayId, () -> pending == request, () -> allowed(request), success -> {
-            if (!inPhase(request, Phase.START, phaseVersion)) return;
+        host.startPanel(request.displayId, () -> pending == request
+                        && (request.preparedOwner == null || request.preparedOwner.getAsBoolean()),
+                () -> allowed(request),
+                request.coldProof, success -> {
+            // Once the guarded Android call has returned, a slow Binder reply
+            // cannot retroactively revoke the snapshot used before submission.
+            if (pending != request || request.phase != Phase.START || request.phaseVersion != phaseVersion)
+                return;
             if (!success) {
                 retry(request, "activity-request-failed");
                 return;
@@ -301,7 +331,7 @@ final class InstrumentPanelLaunchCoordinator {
     }
 
     private boolean inPhase(Request request, Phase phase, int version) {
-        return allowed(request) && request.phase == phase && request.phaseVersion == version;
+        return request.phase == phase && request.phaseVersion == version && allowed(request);
     }
 
     private void finish(Request request, String outcome) {

@@ -195,6 +195,7 @@ public final class AndroidCentralRoute {
         public final long ownerOperationCursor;
         public final AuthorizationStep authorizationStep;
         public final int authorizationRetries;
+        /** Renew only on success or a fresh owner, never by oscillating F201 visibility. */
         public final int invalidHandleRediscoveries;
         public final int serviceChangedRetries;
         private final HelperProgress helper;
@@ -741,7 +742,8 @@ public final class AndroidCentralRoute {
                 : state.helper.checks < HELPER_PUBLICATION_RETRY_MS.length
                 ? Math.min(HELPER_PUBLICATION_RETRY_MS[state.helper.checks], backstop) : backstop;
         State waiting = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
-                state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
+                state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0,
+                state.invalidHandleRediscoveries,
                 "ANCS visible; Helper service absent; subscriptions blocked; "
                         + "service_changed=" + state.serviceChangedArmed + ", retry_ms=" + delay
                         + ", change_recheck=" + recheck
@@ -773,7 +775,8 @@ public final class AndroidCentralRoute {
                 : state.helper.blocks == 1 ? 20_000L : 2_000L;
         HelperProgress progress = state.helper.blocked();
         State next = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
-                state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0, 0,
+                state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0,
+                state.invalidHandleRediscoveries,
                 "Helper publication blocked: " + block + ", retry_ms=" + delay
                         + ", retaining enrolled GATT, subscriptions blocked");
         return BleRouteTransition.accepted(context(next, progress, false),
@@ -915,7 +918,7 @@ public final class AndroidCentralRoute {
                 nextOperationId(state.ownerOperationCursor));
         State next = copyPolicy(withGattInventory(state, false, false), Phase.DISCOVERING,
                 discover, state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
-                AuthorizationStep.NONE, 0, 0,
+                AuthorizationStep.NONE, 0, state.invalidHandleRediscoveries,
                 "Service Changed; rediscover same owner once");
         if (state.serviceChangedArmed
                 && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
@@ -1046,7 +1049,8 @@ public final class AndroidCentralRoute {
         if (discover == null) return counterExhausted(state, token, "operation");
         State next = copyPolicy(withGattInventory(state, false, false), Phase.DISCOVERING,
                 discover, token.ownerId, state.nextOwnerId, state.consecutiveFailures,
-                AuthorizationStep.NONE, 0, 0, manual ? "manual Helper publication check on retained owner"
+                AuthorizationStep.NONE, 0, state.invalidHandleRediscoveries,
+                manual ? "manual Helper publication check on retained owner"
                         : "Helper publication check on retained owner");
         if (!manual) next = context(next, state.helper.afterWait(), false);
         return step(next, token, discover, BleRouteEffect.Type.DISCOVER_SERVICES,
@@ -1618,7 +1622,8 @@ public final class AndroidCentralRoute {
             if (state.invalidHandleRediscoveries == 0) {
                 BleRouteToken discover = nextOperation(token);
                 if (discover == null) return counterExhausted(state, token, "operation");
-                State rediscovering = copyPolicy(state, Phase.DISCOVERING, discover,
+                State rediscovering = copyPolicy(withGattInventory(state, false, false),
+                        Phase.DISCOVERING, discover,
                         token.ownerId, state.nextOwnerId, state.consecutiveFailures,
                         AuthorizationStep.NONE, 0, 1,
                         "invalid handle; one same-owner rediscovery");

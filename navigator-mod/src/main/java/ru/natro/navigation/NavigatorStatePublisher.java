@@ -410,6 +410,7 @@ final class NavigatorStatePublisher {
     private final RouteFactoryCard factoryCard = new RouteFactoryCard();
     private final RouteTurnProgress comparison = new RouteTurnProgress();
     private final GuidanceDecision decision = new GuidanceDecision();
+    private final ManeuverGapReporter gapReporter = new ManeuverGapReporter();
     private final NavigationPositionPolicy.FixOrder fixOrder = new NavigationPositionPolicy.FixOrder();
     private String lastTurnDecision = "";
     private String lastCardRouteStatus = "";
@@ -929,6 +930,10 @@ final class NavigatorStatePublisher {
         return result;
     }
 
+    void setGapDiagnostics(boolean enabled) {
+        gapReporter.setEnabled(enabled);
+    }
+
     private void resetCardSources() {
         fixOrder.reset();
         lastCardRouteStatus = "";
@@ -1245,10 +1250,14 @@ final class NavigatorStatePublisher {
         TrafficJamForecast trafficJam = readTrafficJamForecast(
                 currentNaviKitGuidance, routeActive);
 
-        List<?> annotations = routeActive && routePosition != null
-                ? invokeList(windshield, "getManoeuvres") : Collections.emptyList();
-        GuidanceTurn turn = GuidanceTurn.select(currentNaviKitGuidance, routePosition, annotations, activeRouteId);
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(routeActive, routeStatus);
+        GuidanceTurn.Reading reading = GuidanceTurn.select(currentNaviKitGuidance,
+                routeActive ? routePosition : null, activeRouteId, onRoute,
+                () -> readOptionalList(windshield, "getManoeuvres"),
+                () -> routeStatus.equals(readRouteStatus(currentGuidance)))
+                .checkedAt(frame.sampledAtElapsedMs, SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS);
+        List<?> annotations = reading.annotations;
+        GuidanceTurn turn = reading.turn;
         boolean offRoute = routeActive && "NOT_ON_ROUTE".equals(routeStatus);
         double separation = offRoute || (routeActive && "ROUTE_LOST".equals(routeStatus))
                 ? liveRouteSeparation(frame) : Double.NaN;
@@ -1271,7 +1280,7 @@ final class NavigatorStatePublisher {
         boolean differs = legacy.manoeuvre != turn.manoeuvre
                 || (!onRoute && comparison.fixedRowDuringGap() != decision.fixedOnly());
         String state = routeStatus + "/" + decision.reason() + "/" + accepted
-                + "/" + candidate.identity + "/" + differs;
+                + "/" + candidate.identity + "/" + differs + "/" + reading.probe;
         if (!accepted && routeActive && (turnRejectedAt < 0 || turnRejectedAt > at)) turnRejectedAt = at;
         if (!state.equals(lastTurnDecision)) {
             lastTurnDecision = state;
@@ -1284,7 +1293,8 @@ final class NavigatorStatePublisher {
                     + ", separation_dm=" + (finite(separation) ? Math.round(separation * 10d) : -1)
                     + ", directed_dm=" + (finite(turn.directedMeters) ? Math.round(turn.directedMeters * 10d) : -1)
                     + ", progress_age_ms=" + decision.progressAgeMs(at) + ", fixed_only=" + decision.fixedOnly()
-                    + ", gap_ms=" + (turnRejectedAt < 0 ? 0 : Math.max(0L, at - turnRejectedAt)));
+                    + ", gap_ms=" + (turnRejectedAt < 0 ? 0 : Math.max(0L, at - turnRejectedAt))
+                    + ", probe=" + reading.probe);
         }
         if (accepted || !routeActive) turnRejectedAt = -1;
         JSONArray trafficLightJson = new JSONArray();
@@ -1302,6 +1312,9 @@ final class NavigatorStatePublisher {
         builtManeuverArtworkSignature = manoeuvre.artworkSignature;
         String card = routeCard(turn, manoeuvre, routeStatus, annotations, routePosition, lanes,
                 frame.bearingDegrees);
+        String gap = gapReporter.observe(at, routeEpoch, routeActive, accepted, factoryCard.supplied,
+                routeStatus, decision.reason(), separation, decision.progressAgeMs(at));
+        if (!gap.isEmpty()) sink.onDiagnostic(gap);
         JSONObject result = new JSONObject()
                 .put("schema", 1)
                 .put("sequence", snapshotSequence)
@@ -1545,15 +1558,14 @@ final class NavigatorStatePublisher {
         return candidate;
     }
 
-    private Manoeuvre readManoeuvre(GuidanceTurn turn) throws Exception {
-        Object upcoming = turn.manoeuvre;
-        if (upcoming == null) return Manoeuvre.EMPTY;
-        Object position = invoke(upcoming, "getPosition");
-        Object annotation = invoke(upcoming, "getAnnotation");
-        if (annotation == null) return Manoeuvre.EMPTY;
-        String type = enumName(invoke(annotation, "getAction"));
-        String description = text(invoke(annotation, "getDescriptionText"));
-        String toponym = text(invoke(annotation, "getToponym"));
+    private Manoeuvre readManoeuvre(GuidanceTurn turn) {
+        Object position = turn.position;
+        Object annotation = turn.annotation;
+        if (position == null || annotation == null) return Manoeuvre.EMPTY;
+        String type = enumName(tryInvoke(annotation, "getAction"));
+        if (type.isEmpty()) return Manoeuvre.EMPTY;
+        String description = text(tryInvoke(annotation, "getDescriptionText"));
+        String toponym = text(tryInvoke(annotation, "getToponym"));
         String title = description.isEmpty() ? toponym : description;
         String subtext = title.equals(toponym) ? "" : toponym;
         return new Manoeuvre(manoeuvreIdentity(type, position), type, title, subtext,

@@ -24,6 +24,11 @@ class DirectGuidanceWiring(unittest.TestCase):
                         'readStockManeuverCard(', 'StockManeuverCommands.snapshotForDestinations(']:
             self.assertNotIn(removed, src)
         snapshot = body('NavigatorStatePublisher.java', 'private JSONObject buildSnapshot(')
+        selected = body('NavigatorStatePublisher.java', 'private Manoeuvre readManoeuvre(')
+        self.assertIn('turn.position', selected)
+        self.assertIn('turn.annotation', selected)
+        self.assertNotIn('getPosition', selected)
+        self.assertNotIn('getAnnotation', selected)
         self.assertNotIn('nearest(', snapshot)
         self.assertNotIn('GuidanceTurn.fallback(', snapshot)
         for required in ['GuidanceTurn.select(', 'decision.accept(',
@@ -39,6 +44,9 @@ class DirectGuidanceWiring(unittest.TestCase):
                          'anchor = currentTurnAnchor(identity, cursor, bearingDegrees, turn.manoeuvre)']:
             self.assertIn(required, card)
         self.assertNotIn('StockTurnTextures.directSample(', card)
+        self.assertIn('routeActive ? routePosition : null, activeRouteId, onRoute,', snapshot)
+        self.assertIn('.checkedAt(frame.sampledAtElapsedMs, SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)', snapshot)
+        self.assertLess(card.index('factoryCard.update('), card.index('return '))
         # A route loss can be followed by the same turn without an empty frame.
         reconcile = body('NavigatorStatePublisher.java', 'private void scheduleRouteReconcile(')
         for callback in ('onRouteLost', 'onRouteFinished'):

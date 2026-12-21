@@ -147,6 +147,90 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
         assertEquals(7,probes.size());
     }
+    @Test public void confirmedLossAndReturnCanReuseNetworkIdAndPendingProbe(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        for(int i=0;i<5;i++) probes.get(i).run();
+        cb.onLost(wifi);
+        cb.onAvailable(network(41));
+        assertEquals(6,probes.size());
+        probes.get(5).run();
+        assertEquals(7,probes.size());
+        assertEquals(0,starts);
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(6).run();
+        assertEquals(1,starts);
+    }
+    @Test public void rearmingAfterLostDispatchDoesNotInheritExhaustedProbeBudget(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        for(int i=0;i<5;i++) probes.get(i).run();
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+        assertEquals(1,starts);
+        // Wi-Fi vanished by the actual PLAY guard. No onLost or onAvailable follows.
+        shadow.clearAllNetworks();
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        assertEquals(6,probes.size());
+        probes.get(5).run();
+        assertEquals(7,probes.size());
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(6).run();
+        assertEquals(2,starts);
+        assertEquals(1,shadow.getNetworkCallbacks().size());
+    }
+    @Test public void wifiLostAtDispatchGetsOneBoundedBurstWithoutAnotherNetworkEvent(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onAvailable(wifi);
+        assertEquals(1,starts);
+        assertTrue(probes.isEmpty());
+        shadow.clearAllNetworks();
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        for(int i=0;i<6;i++){
+            // A duplicate alarm must not extend this new series.
+            MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+            assertEquals(i+1,probes.size());
+            probes.get(i).run();
+        }
+        assertEquals(6,probes.size());
+        assertEquals(1,starts);
+    }
+    @Test public void manualPauseWinsWhenWifiReturnsDuringRearmedProbe(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onAvailable(wifi);
+        shadow.clearAllNetworks();
+        java.util.concurrent.atomic.AtomicBoolean current=new java.util.concurrent.atomic.AtomicBoolean(true);
+        BootPlayPermit permit=new BootPlayPermit(current::get,()->MediaAutoResumeWifi.connected(context));
+        assertEquals(BootPlayPermit.Decision.WAIT_FOR_WIFI,BootPlayPermit.beforePlay(permit));
+        java.util.List<BootPlayPermit.Decision> decisions=new java.util.ArrayList<>();
+        MediaAutoResumeWifi.await(context,()->decisions.add(BootPlayPermit.beforePlay(permit)),probes::add);
+        current.set(false); // The user paused before the queued probe, cleanup is still pending.
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(0).run();
+        cb.onAvailable(wifi);
+        assertEquals(java.util.Collections.singletonList(BootPlayPermit.Decision.CANCEL),decisions);
+        assertEquals(1,starts);
+    }
+    @Test public void lossOfAnOlderNetworkDoesNotResetTheCurrentBudget(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        Network replacement=network(43);
+        cb.onAvailable(replacement);
+        for(int i=0;i<6;i++) {
+            cb.onLost(wifi);
+            cb.onAvailable(replacement);
+            probes.get(i).run();
+        }
+        assertEquals(6,probes.size());
+        assertEquals(0,starts);
+    }
     @Test public void duplicateCallbacksDoNotExtendTheSameWifiProbeBurst(){
         MediaAutoResumeWifi.await(context,()->starts++,probes::add);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
@@ -196,8 +280,21 @@ public class MediaAutoResumeWifiTest {
         assertEquals(MediaAutoResumeWifi.Wait.POLL,MediaAutoResumeWifi.offline(1,20500,20500));
         assertEquals(MediaAutoResumeWifi.Wait.DUPLICATE,MediaAutoResumeWifi.offline(1,20508,25500));
         assertEquals("observed_wait_ms=5300, fallback_polls=1, duplicate_deliveries=2",
-                MediaAutoResumeWifi.release(1,20800));
-        assertEquals("observed_wait_ms=unknown",MediaAutoResumeWifi.release(1,20801));
+                MediaAutoResumeWifi.release(1,20800,true));
+        assertEquals("observed_wait_ms=unknown",MediaAutoResumeWifi.release(1,20801,true));
+    }
+    @Test public void wifiRestoredDuringPreparationReportsWaitExactlyOnce(){
+        assertNull(MediaAutoResumeWifi.release(1,7000,false));
+        MediaAutoResumeWifi.offline(1,7058,7000);
+        MediaAutoResumeWifi.offline(1,7720,12058);
+        assertEquals("observed_wait_ms=4700, fallback_polls=0, duplicate_deliveries=1",
+                MediaAutoResumeWifi.release(1,11758,false));
+        assertNull(MediaAutoResumeWifi.release(1,11759,false));
+        MediaAutoResumeWifi.offline(1,12000,11900);
+        MediaAutoResumeWifi.stop();
+        assertNull(MediaAutoResumeWifi.release(1,12100,false));
+        MediaAutoResumeWifi.offline(1,13000,12900);
+        assertNull(MediaAutoResumeWifi.release(2,13100,false));
     }
     @Test public void restartOrSupersedingBootCannotInheritPollSuppression(){
         assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(1,100,100));

@@ -392,7 +392,7 @@ public final class NavigationHudEndpointService extends Service {
         current.handler.post(() -> {
             Client connected = current.client;
             if (connected != null) {
-                current.sendConfiguration(connected.messenger, connected.sessionId);
+                current.sendConfiguration(connected);
             }
         });
     }
@@ -430,7 +430,7 @@ public final class NavigationHudEndpointService extends Service {
         if (current != null) current.handler.post(() -> {
             Client connected = current.client;
             if (connected != null) {
-                current.sendConfiguration(connected.messenger, connected.sessionId);
+                current.sendConfiguration(connected);
             }
         });
     }
@@ -585,6 +585,12 @@ public final class NavigationHudEndpointService extends Service {
             return true;
         }
         current.lastSeenElapsedMs = android.os.SystemClock.elapsedRealtime();
+        // Propagate a debug toggle with the next authenticated exchange. Do not reset
+        // map configuration, start a service, or rebind the producer to change tracing.
+        if (message.what != NavigationBridgeContract.MSG_HEARTBEAT
+                && current.gapDiagnostics != DiagnosticJournal.isEnabled()) {
+            replyCapabilities(current);
+        }
         try {
             switch (message.what) {
                 case NavigationBridgeContract.MSG_HUD_MAP_READY:
@@ -625,12 +631,14 @@ public final class NavigationHudEndpointService extends Service {
                     recoverClusterSurface(failedClusterGeneration);
                     break;
                 case NavigationBridgeContract.MSG_HEARTBEAT:
-                    replyCapabilities(current.messenger);
+                    replyCapabilities(current);
                     break;
                 case NavigationBridgeContract.MSG_DIAGNOSTIC:
-                    DiagnosticJournal.info("navigation-runtime",
-                            message.getData().getString(
-                                    NavigationBridgeContract.KEY_ERROR_DETAIL, "empty event"));
+                    String detail = message.getData().getString(
+                            NavigationBridgeContract.KEY_ERROR_DETAIL, "empty event");
+                    if (DiagnosticJournal.isEnabled() || !detail.startsWith("maneuver-gap")) {
+                        DiagnosticJournal.info("navigation-runtime", detail);
+                    }
                     break;
                 default:
                     replyError(current.messenger, "UNKNOWN_MESSAGE",
@@ -704,8 +712,8 @@ public final class NavigationHudEndpointService extends Service {
         // A newly authenticated Navigator process gets its own bounded cold-attach budget. A
         // previous dead MapKit session must not leave the live producer permanently exhausted.
         clusterSurfaceRecoveryAttempts = 0;
-        replyCapabilities(reply);
-        sendConfiguration(reply, session);
+        replyCapabilities(client);
+        sendConfiguration(client);
         requestNavigationState(client);
         sendPublishedSurface();
         sendPublishedClusterSurface();
@@ -839,15 +847,22 @@ public final class NavigationHudEndpointService extends Service {
         }
     }
 
-    private void replyCapabilities(@NonNull Messenger target) {
+    private void replyCapabilities(@NonNull Client target) {
         Bundle data = new Bundle();
         data.putInt(NavigationBridgeContract.KEY_PROTOCOL_VERSION,
                 NavigationBridgeContract.PROTOCOL_VERSION);
         data.putLong(NavigationBridgeContract.KEY_CAPABILITIES, HOST_CAPABILITIES);
-        send(target, NavigationBridgeContract.MSG_CAPABILITIES, data);
+        sendWithDiagnosticState(target, NavigationBridgeContract.MSG_CAPABILITIES, data);
     }
 
-    private void sendConfiguration(@NonNull Messenger target, @NonNull String session) {
+    private static void sendWithDiagnosticState(@NonNull Client target, int what, @NonNull Bundle data) {
+        boolean enabled = DiagnosticJournal.isEnabled();
+        data.putString(NavigationBridgeContract.KEY_SESSION_ID, target.sessionId);
+        data.putBoolean(NavigationBridgeContract.KEY_MANEUVER_GAP_DEBUG, enabled);
+        if (send(target.messenger, what, data)) target.gapDiagnostics = enabled;
+    }
+
+    private void sendConfiguration(@NonNull Client target) {
         String raw = publishedConfigurationJson;
         if (raw == null) raw = new Preferences(this).navigationIntegrationConfigJson.get();
         NavigationIntegrationConfig config;
@@ -862,13 +877,12 @@ public final class NavigationHudEndpointService extends Service {
             String normalized = config.toJson().toString();
             publishedConfigurationJson = normalized;
             Bundle data = new Bundle();
-            data.putString(NavigationBridgeContract.KEY_SESSION_ID, session);
             data.putString(NavigationBridgeContract.KEY_CONFIGURATION_JSON,
                     NavigationConfigurationProvider.forNavigator(normalized,
                             new Preferences(this).launcherHideTopBarsOnHome.get()));
-            send(target, NavigationBridgeContract.MSG_APPLY_CONFIGURATION, data);
+            sendWithDiagnosticState(target, NavigationBridgeContract.MSG_APPLY_CONFIGURATION, data);
         } catch (JSONException failure) {
-            replyError(target, "CONFIGURATION_ERROR", failure.getMessage());
+            replyError(target.messenger, "CONFIGURATION_ERROR", failure.getMessage());
         }
     }
 
@@ -1142,6 +1156,7 @@ public final class NavigationHudEndpointService extends Service {
         @NonNull final Messenger messenger;
         @NonNull final IBinder remote;
         @NonNull final IBinder.DeathRecipient deathRecipient;
+        boolean gapDiagnostics;
         long lastSeenElapsedMs = android.os.SystemClock.elapsedRealtime();
 
         Client(int uid, @NonNull String sessionId, long capabilities,

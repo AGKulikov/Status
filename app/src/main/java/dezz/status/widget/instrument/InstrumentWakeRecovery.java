@@ -63,6 +63,7 @@ final class InstrumentWakeRecovery {
     private int firstWindowChecks;
     private long lastWindowReadAt = -1;
     private boolean waitingForVacancy;
+    private long preparedReadAt = -1, preparedFrameTicket;
     private Boolean dimEngine;
     private long ignition = -1;
     private boolean startupClassified, coldPending, bootComplete, vehiclePriority;
@@ -347,6 +348,15 @@ final class InstrumentWakeRecovery {
     /** Use the existing successful SDK health observation when a boot broadcast was lost.
      * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
     void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
+        // A mode-1 read queued before the switch says nothing about the prepared
+        // panel. A new conflicting poll begun after confirmation of mode 3 revokes
+        // the pending submission even if the mode has changed back by dispatch.
+        if (firstWindowPending && preparedReadAt >= 0 && mode == 1 && checkedAt >= 0
+                && checkedAt <= elapsedSinceBoot && elapsedSinceBoot - checkedAt <= 1_500
+                && scheduler.now() - preparedReadAt > elapsedSinceBoot - checkedAt) {
+            yieldDisplay("health_mode_1");
+            return;
+        }
         if (beforeBootExit && mode != 1 && checkedAt >= 0 && checkedAt <= elapsedSinceBoot
                 && elapsedSinceBoot - checkedAt <= 1_500) {
             // A competing mode can surface via polling before its change callback.
@@ -402,9 +412,10 @@ final class InstrumentWakeRecovery {
             generation++;
             lastWindowReadAt = scheduler.now();
             if (outcome == FirstWindow.OCCUPIED) waitingForVacancy = true;
-            // Both terminal coordinator results require a verified vacant snapshot.
-            // A real, independent OEM return may then follow its ordinary path.
-            if (outcome == FirstWindow.READY || outcome == FirstWindow.FAILED) waitingForVacancy = false;
+            // Once a post-DIM observation is needed the old vacancy is gone.
+            // A menu pair cannot substitute for a failed or occupied second read.
+            if (outcome == FirstWindow.READY) waitingForVacancy = false;
+            if (outcome == FirstWindow.FAILED) waitingForVacancy = preparedReadAt >= 0;
             beforeBootExit = (outcome == FirstWindow.UNAVAILABLE || outcome == FirstWindow.OCCUPIED)
                     && firstWindowChecks < MAX_ATTEMPTS && !expired();
             host.trace("cold_window result=" + outcome + " physical_effect=unobserved"
@@ -419,6 +430,26 @@ final class InstrumentWakeRecovery {
             // window. Do not schedule another launch or claim a physical frame.
             sent = true;
         });
+    }
+
+    /** MAIN. A stale read after the DIM switch may spend one remaining snapshot,
+     * never a new launch attempt. No timer, later health sample or old action 35
+     * can independently open this path. The caller also fences the original ticket. */
+    boolean reservePreparedRead(int target) {
+        if (preparedReadAt >= 0 || !firstWindowPending || target != display) return false;
+        preparedReadAt = scheduler.now();
+        preparedFrameTicket = presentation.currentFrameTicket();
+        waitingForVacancy = true;
+        if (firstWindowChecks >= MAX_ATTEMPTS || !preparedOwner(target)) return false;
+        host.trace("cold_window check=" + ++firstWindowChecks + " after_dim=true withdrawn=true");
+        return true;
+    }
+
+    boolean preparedOwner(int target) {
+        return target == 2 && display == target && beforeBootExit && coldPending
+                && firstWindowPending && feedback && mayRequestEvidence()
+                && host.firstWindowTabAt() >= 0 && presentation.acknowledgedBeforeDraw()
+                && preparedReadAt >= 0 && preparedFrameTicket == presentation.currentFrameTicket();
     }
 
     private boolean blocked() {
@@ -545,6 +576,8 @@ final class InstrumentWakeRecovery {
         bootExit = bootAnnounced = restartAnnounced = evidencePending = false;
         lastAnnouncement = processAt = vehicleReleasedAt = -1;
         attempts = firstWindowChecks = 0;
+        preparedReadAt = -1;
+        preparedFrameTicket = 0;
     }
 
     private boolean expired() {

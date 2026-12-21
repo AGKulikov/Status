@@ -19,11 +19,17 @@ import java.util.function.*;
 import java.util.regex.*;
 public class PrivilegedShell {
     public static String body;
+    public static int reads;
+    public static boolean duplicate;
+    public static IntConsumer hook = n -> {};
     public static PrivilegedShell get(Object app) { return new PrivilegedShell(); }
     public void runCommand(Supplier<String> read, BiConsumer<String,String> callback) {
         Matcher token = Pattern.compile("NATRO_EXIT_[0-9a-f]{32}").matcher(read.get());
         if (!token.find()) throw new AssertionError("Unframed owner query");
-        callback.accept(token.group()+"_BEGIN\n"+body+token.group()+":0", null);
+        hook.accept(++reads);
+        String result = token.group()+"_BEGIN\n"+body+token.group()+":0";
+        callback.accept(result, null);
+        if (duplicate) callback.accept(result, null);
     }
 }'''
 
@@ -373,8 +379,10 @@ final class ColdSnapshotReplay {
             SystemClock.now += DIM_MODE_TO_WAKE_MS + DIM_WAKE_TO_TASK_RESET_MS;
             done.accept(current.getAsBoolean());
         }
-        public void startPanel(int d, BooleanSupplier current, BooleanSupplier allowed, Consumer<Boolean> done) {
-            if (d != 2 || !current.getAsBoolean() || !allowed.getAsBoolean()) throw new AssertionError("stale");
+        public void startPanel(int d, BooleanSupplier current, BooleanSupplier allowed,
+                               BooleanSupplier proof, Consumer<Boolean> done) {
+            if (d != 2 || !current.getAsBoolean() || !allowed.getAsBoolean() || !proof.getAsBoolean())
+                throw new AssertionError("stale");
             starts++;
             state = new InstrumentPanelLaunchCoordinator.WindowState(true,true,true,true,true,2,1920,720);
             done.accept(true);
@@ -480,8 +488,199 @@ final class ColdSnapshotReplay {
 }'''
 
 
+
+# 21 Dec 18:06 MSK. The elapsed times through the cancellation are from panel.log.
+# The split of the 967 ms gap into disk, Binder and queue time is unknown.
+# Run the same delay in different phases. Never assume that the real screen was vacant
+# at the second observation, which is synthetic on both the success and failure paths.
+POST_DIM_REPLAY = r'''package dezz.status.widget.instrument;
+import java.util.*;
+import java.util.function.*;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.nio.file.*;
+import dezz.status.widget.shell.PrivilegedShell;
+
+final class PostDimReplay implements InstrumentPanelLaunchCoordinator.Scheduler,
+        InstrumentPanelLaunchCoordinator.Host, InstrumentWakeRecovery.Host {
+    static final class Context {}
+    static final class SystemClock {
+        static long mono;
+        static long elapsedRealtime() { return mono; }
+        static long uptimeMillis() { return mono; }
+        static void sleep(long ms) {
+            if (mono == 30_681 && ms == 200) {
+                mono = 30_770;
+                if (!event.equals("silent")) owner.wake.action(35, 30_734);
+                mono = 30_881;
+            } else mono += ms;
+        }
+    }
+    static final class Handler {
+        void post(Runnable task) {
+            if (SystemClock.mono == 30_881 && event.equals("prepare_queue")) SystemClock.mono += 967;
+            task.run();
+        }
+        void postDelayed(Runnable task, long delay) { owner.after(delay, task); }
+    }
+    static final class InstrumentPanelActivity {
+        static InstrumentPanelLaunchCoordinator.WindowState windowState() { return state; }
+    }
+    static final class InstrumentOemController {
+        static long beginPresentation(long at, String reason, BooleanSupplier current) {
+            return owner.wake.presentation.begin(at, reason, current);
+        }
+        static void presentationSent(long id, boolean sent) { owner.wake.presentation.sent(id, sent); }
+        static boolean preparedOwner(int d, boolean reserve) {
+            return reserve ? owner.wake.reservePreparedRead(d) : owner.wake.preparedOwner(d);
+        }
+    }
+    static final class InstrumentPanelStore {
+        InstrumentPanelStore(Context app) {}
+        String issueLaunchToken() {
+            if (++tokens != 1) throw new AssertionError("second token");
+            if (!event.equals("fast") && !event.equals("prepare_queue")) SystemClock.mono += 967;
+            return "once";
+        }
+    }
+    static final class InstrumentPanelTaskLauncher {
+        static void start(Context app, int d, String token) {
+            if (!"once".equals(token) || d != 2 || ++starts != 1 || mode != 3)
+                throw new AssertionError("duplicate/wrong dispatch");
+            if (event.equals("binder_slow")) SystemClock.mono += 3_000;
+            state = new InstrumentPanelLaunchCoordinator.WindowState(true,true,true,true,true,2,1920,720);
+            owner.wake.presentation.drawn(owner.wake.presentation.currentFrameTicket());
+        }
+    }
+
+    static final long DIM_MODE_TO_WAKE_MS = 100, DIM_WAKE_TO_TASK_RESET_MS = 200;
+    static final int DIM_NAVIGATION_MODE = 3, DIM_STOCK_MODE = 1;
+    static final Handler MAIN = new Handler();
+    static InstrumentPanelLaunchCoordinator.WindowState state;
+    static InstrumentPanelLaunchCoordinator coordinator;
+    static int watchedDisplayId = 2, mode, writes, sends, tokens, starts;
+    static long panelEpoch;
+    static String event;
+    static boolean enabled, foreign, call, on;
+    static PostDimReplay owner;
+    static void finishStalePanelTask(Context app, int display) {}
+    static boolean autoEnabled(Context c, int display) { return enabled; }
+    static boolean usableDisplay(Context c, int display) { return on; }
+    static boolean coldDisplayOn(Context c, int display) { return on; }
+    static boolean foreignDashboard(int d) { return foreign; }
+    static boolean callActive(Context c) { return call; }
+    static Integer readDimMode(Context c) { return mode; }
+    static boolean switchDimMode(Context c, int next) {
+        if (mode != 1 || ++writes != 1 || next != 3) throw new AssertionError("second DIM");
+        mode = next; return true;
+    }
+    static boolean sendDimPresentation(Context c, boolean enabled) {
+        if (mode != 3 || !enabled || ++sends != 1) throw new AssertionError("second wake");
+        SystemClock.mono = 30_681;
+        return true;
+    }
+    static void execute(Runnable op, Runnable rejected) {
+        if (SystemClock.mono == 30_539) SystemClock.mono = 30_556;
+        op.run();
+    }
+    final Context app = new Context();
+    final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
+    final TreeMap<Long,List<Runnable>> jobs = new TreeMap<>();
+    public long now() { return SystemClock.mono; }
+    public void after(long delay, Runnable task) {
+        jobs.computeIfAbsent(now()+delay,k->new ArrayList<>()).add(task);
+    }
+    public InstrumentPanelLaunchCoordinator.Settings settings() {
+        return new InstrumentPanelLaunchCoordinator.Settings(enabled,true,2);
+    }
+    public boolean displayAvailable(int d) { return on && d == 2; }
+    public InstrumentPanelLaunchCoordinator.WindowState window() { return state; }
+    public void reloadPanel() { throw new AssertionError("unexpected reload"); }
+    public void trace(String details) { events.add(details); }
+    public void interruptLaunch(String reason) { coordinator.cancel(reason); }
+    public boolean launchBusy() { return coordinator.isPending(); }
+    public boolean mayProbe(int d) { return false; }
+    public void present(int d, BooleanSupplier ok, Consumer<Boolean> complete) {
+        throw new AssertionError("second presentation");
+    }
+    public boolean requestNavigationEvidence(int d, BooleanSupplier valid) { return valid.getAsBoolean(); }
+    public long firstWindowTabAt() { return 14_929; }
+    public void tryFirstWindow(int d, BooleanSupplier valid, Consumer<InstrumentWakeRecovery.FirstWindow> done) {
+        PostDimReplay.tryFirstWindow(app,d,valid,done);
+    }
+    static final List<String> events = new ArrayList<>();
+    void at(long when) {
+        while (!jobs.isEmpty() && jobs.firstKey() <= when) {
+            SystemClock.mono = Math.max(SystemClock.mono, jobs.firstKey());
+            for (Runnable next : jobs.pollFirstEntry().getValue()) next.run();
+        }
+        SystemClock.mono = Math.max(SystemClock.mono, when);
+    }
+    PRODUCTION_METHODS
+    void run(String scenario, String clear, String occupied) {
+        events.clear();
+        owner = this; event = scenario;
+        mode = 1; writes = sends = tokens = starts = 0;
+        enabled = on = true; call = foreign = false;
+        SystemClock.mono = 0;
+        state = InstrumentPanelLaunchCoordinator.WindowState.absent();
+        coordinator = new InstrumentPanelLaunchCoordinator(this,this);
+        PrivilegedShell.reads = 0;
+        PrivilegedShell.duplicate = event.equals("duplicate");
+        PrivilegedShell.hook = n -> {
+            if (n == 1) { at(30_539); PrivilegedShell.body = clear; return; }
+            if (n != 2 || now() != 31_848) throw new AssertionError("unexpected read " + n + " at " + now());
+            PrivilegedShell.body = clear;
+            switch (event) {
+                case "second33": wake.action(33, now()); break;
+                case "menu": wake.vendor(null,false,true); break;
+                case "camera": wake.vehiclePriority(true); break;
+                case "driver": wake.yieldDisplay("driver_choice"); break;
+                case "call": call = true; break;
+                case "off": wake.ignition(2097411); break;
+                case "disabled": enabled = false; break;
+                case "display": on = false; break;
+                case "other": foreign = true; break;
+                case "mode": mode = 1; break;
+                case "epoch": panelEpoch++; break;
+                case "expired": SystemClock.mono += 1_501; break;
+                case "watchdog": at(34_249); break;
+                case "occupied": PrivilegedShell.body = occupied; break;
+                case "truncated": PrivilegedShell.body = clear.substring(0,100); break;
+            }
+            SystemClock.mono += 200;
+        };
+        at(14_422); wake.watch(2); wake.vendor(null,false,false,false);
+        at(14_424); wake.admitLaunch(true,false,"integration-host",false,now());
+        at(14_926); wake.ignition(2097415);
+        at(14_929); wake.vendor(null,true,true);
+        at(17_518); wake.action(33,17_343);
+        at(20_453); wake.admitLaunch(true,false,"boot:android.intent.action.BOOT_COMPLETED",true,now());
+        at(30_148); wake.navigationHealth(1,now()-4,now());
+        at(46_020); wake.navigationHealth(3,now()-4,now());
+        at(100_901); wake.navigationHealth(3,now()-4,now());
+        boolean ok = Arrays.asList("fast","slow","prepare_queue","duplicate","binder_slow").contains(event);
+        int expectedReads = event.equals("fast") || event.equals("silent") ? 1 : 2;
+        if (writes != 1 || sends != 1 || tokens != 1 || starts != (ok ? 1 : 0)
+                || PrivilegedShell.reads != expectedReads || coordinator.isPending()
+                || wake.presentation.matched() != ok || wake.permitsRepair() != ok)
+            throw new AssertionError(event + " starts=" + starts + " reads=" + PrivilegedShell.reads
+                    + " matched=" + wake.presentation.matched() + " events=" + events);
+    }
+    public static void main(String[] args) throws Exception {
+        String clear = new String(Files.readAllBytes(Paths.get(args[0])), "UTF-8");
+        String occupied = new String(Files.readAllBytes(Paths.get(args[1])), "UTF-8");
+        for (String e : new String[]{"fast","slow","prepare_queue","duplicate","binder_slow","silent",
+                "second33","menu","camera","driver","call","off","disabled","display","other",
+                "mode","epoch","expired","watchdog","occupied","truncated"})
+            new PostDimReplay().run(e,clear,occupied);
+    }
+}'''
+
+
 class InstrumentColdSnapshotTest(unittest.TestCase):
-    def test_snapshot_expiry_before_admission_spends_no_dim_attempt(self):
+    @staticmethod
+    def pair():
         def activity(i, package, name, bounds):
             return (f"  Window #{i} Window{{abc u0 {package}/{package}.{name}}}:\n"
                     f"    mDisplayId=2 stackId={i} mSession=Session{{abc}}\n"
@@ -494,18 +693,34 @@ class InstrumentColdSnapshotTest(unittest.TestCase):
                  + activity(1, "com.ecarx.dimmenu", "MainActivity", "[728,720][1568,1032]"))
         end = ("  mSystemBooted=true mDisplayEnabled=true\n"
                "  mDisplayFrozen=false windows=0 client=false apps=0 waitingForConfig=false\n")
-        self.replay([(lower + end, lower + activity(2, "other", "Camera", "[0,0][1920,720]") + end)])
+        return lower + end, lower + activity(2, "other", "Camera", "[0,0][1920,720]") + end
+
+    def test_snapshot_expiry_before_admission_spends_no_dim_attempt(self):
+        self.replay([self.pair()])
+
+    def test_prepared_dim_rechecks_expired_vacancy_without_another_wake(self):
+        self.replay([self.pair()], prepared=True)
 
     @staticmethod
-    def replay(pairs):
+    def replay(pairs, prepared=False):
         source = (PANEL / "InstrumentDisplayLauncher.java").read_text()
         methods = "\n".join(method(source, key) for key in (
             "static void tryFirstWindow(", "private static boolean canRefresh("))
+        template, name = COLD_REPLAY, "ColdSnapshotReplay"
+        if prepared:
+            template, name = POST_DIM_REPLAY, "PostDimReplay"
+            # The real host trace is an instance method. The extracted static methods
+            # are wired to the recorder of the fake main-thread host.
+            methods = methods.replace('trace("', 'owner.trace("')
+            methods += "\n" + "\n".join(method(source, key) for key in (
+                "private static final class PresentationAttempt", "public void prepareDim(",
+                "public void startPanel(", "private boolean preparedMode(",
+                "private void recheckPrepared(", "private void submitPanel("))
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            shell, replay = folder / "PrivilegedShell.java", folder / "ColdSnapshotReplay.java"
+            shell, replay = folder / "PrivilegedShell.java", folder / (name + ".java")
             shell.write_text(SHELL, encoding="utf-8")
-            replay.write_text(COLD_REPLAY.replace("PRODUCTION_METHODS", methods), encoding="utf-8")
+            replay.write_text(template.replace("PRODUCTION_METHODS", methods), encoding="utf-8")
             sources = [PANEL / ("Instrument" + name + ".java") for name in (
                 "OwnerQuery", "DisplayOwner", "PanelLaunchCoordinator", "PanelCloseCoordinator",
                 "ColdWindowQuery", "WakeRecovery", "Presentation")]
@@ -518,5 +733,5 @@ class InstrumentColdSnapshotTest(unittest.TestCase):
                     path = folder / str(len(paths))
                     path.write_text(body, encoding="utf-8")
                     paths.append(path)
-            subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.ColdSnapshotReplay", *paths],
+            subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument." + name, *paths],
                            check=True, timeout=15)

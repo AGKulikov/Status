@@ -324,18 +324,26 @@ public final class InstrumentDisplayLauncher {
         BooleanSupplier valid = () -> epoch == panelEpoch && current.getAsBoolean()
                 && SystemClock.elapsedRealtime() <= deadline;
         InstrumentColdWindowQuery query = new InstrumentColdWindowQuery();
-        Runnable unavailable = () -> result.accept(InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
+        AtomicBoolean terminal = new AtomicBoolean();
+        Consumer<InstrumentWakeRecovery.FirstWindow> complete = outcome -> {
+            if (terminal.compareAndSet(false, true)) result.accept(outcome);
+        };
+        AtomicBoolean answered = new AtomicBoolean();
+        Runnable unavailable = () -> complete.accept(InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
         // The shell queue may be occupied by unrelated boot work. A delayed response
         // cannot consume the next sample or leave this controller permanently busy.
         MAIN.postDelayed(() -> {
             // The DRIVE deadline may have elapsed while waiting for the shell.
             // Retire even that read. The result callback fences the exact ticket.
+            if (terminal.get()) return;
+            if (coordinator != null) coordinator.expireFirstPreparation(valid);
             if (coordinator == null || !coordinator.firstWindowPending()) unavailable.run();
         }, 4_100);
         try {
             dezz.status.widget.shell.PrivilegedShell.get(app).runCommand(
                     () -> valid.getAsBoolean() ? query.command(SystemClock.elapsedRealtime()) : null,
                     (output, error) -> {
+                if (!answered.compareAndSet(false, true) || terminal.get()) return;
                 if (!valid.getAsBoolean()) { unavailable.run(); return; }
                 execute(() -> {
                     InstrumentColdWindowQuery.Result parsed = query.finish(output, error,
@@ -349,35 +357,36 @@ public final class InstrumentDisplayLauncher {
                         InstrumentColdWindowQuery.Result proof = query.atAdmission(parsed,
                                 SystemClock.elapsedRealtime(), waits);
                         trace("cold_window evidence=" + proof + " display=" + display
+                                + " age_ms=" + query.age(SystemClock.elapsedRealtime())
                                 + (proof == InstrumentColdWindowQuery.Result.OCCUPIED
                                     ? " conflict=" + query.conflict() : ""));
                         // Occupancy may clear independently during boot. A lost display,
                         // another launch or an explicit change must still stop observation.
                         if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)
                                 || InstrumentPanelActivity.windowState().alive) {
-                            result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                            complete.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
                             return;
                         }
                         if (proof != InstrumentColdWindowQuery.Result.VACANT) {
                             if (proof == InstrumentColdWindowQuery.Result.OCCUPIED)
-                                result.accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
+                                complete.accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
                             else unavailable.run();
                             return;
                         }
-                        // Reserve the two waits through the last worker check, then
-                        // continue to enforce the original expiration until submission.
+                        // Reserve both waits. A successful DIM readback allows the
+                        // same ticket to finish durable I/O, never to use an old dump.
                         AtomicBoolean attempted = new AtomicBoolean();
                         BooleanSupplier fresh = () -> valid.getAsBoolean()
                                 && query.atAdmission(parsed, SystemClock.elapsedRealtime(), attempted.get() ? 0 : waits)
                                     == InstrumentColdWindowQuery.Result.VACANT;
-                        if (!coordinator.requestFirstWindow(display, fresh, () -> attempted.set(true), ok -> {
-                            if (ok) result.accept(InstrumentWakeRecovery.FirstWindow.READY);
+                        if (!coordinator.requestFirstWindow(display, fresh, () -> attempted.set(true), valid, ok -> {
+                            if (ok) complete.accept(InstrumentWakeRecovery.FirstWindow.READY);
                             else if (!attempted.get() && !fresh.getAsBoolean()) unavailable.run();
-                            else result.accept(InstrumentWakeRecovery.FirstWindow.FAILED);
+                            else complete.accept(InstrumentWakeRecovery.FirstWindow.FAILED);
                         })) {
                             // No command was attempted. A proof that expired while
                             // reading settings may retry only on a newer SDK sample.
-                            result.accept(fresh.getAsBoolean() ? InstrumentWakeRecovery.FirstWindow.BLOCKED
+                            complete.accept(fresh.getAsBoolean() ? InstrumentWakeRecovery.FirstWindow.BLOCKED
                                     : InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
                         }
                     });
@@ -635,19 +644,23 @@ public final class InstrumentDisplayLauncher {
         }
 
         @Override public void startPanel(int displayId, BooleanSupplier current, BooleanSupplier allowed,
-                                         Consumer<Boolean> completion) {
+                                         BooleanSupplier coldProof, Consumer<Boolean> completion) {
             int target = coordinator.automaticPending() ? displayId : -1;
-            boolean firstWindow = coordinator.firstWindowPending();
-            if (!allowed.getAsBoolean() || !usableDisplay(app, displayId)) {
+            boolean cold = coldProof != null;
+            if (!allowed.getAsBoolean() || !usableDisplay(app, displayId)
+                    || cold && (!coldDisplayOn(app, displayId) || InstrumentPanelActivity.windowState().alive)) {
                 completion.accept(false);
                 return;
             }
-            finishStalePanelTask(app, displayId);
+            // Never tear down an existing task on the strength of an expired read.
+            if (!cold || coldProof.getAsBoolean()) finishStalePanelTask(app, displayId);
+            long queued = SystemClock.elapsedRealtime();
             execute(() -> {
                 if (!current.getAsBoolean()) {
                     MAIN.post(() -> completion.accept(false));
                     return;
                 }
+                long started = SystemClock.elapsedRealtime();
                 final String launchToken;
                 try { launchToken = new InstrumentPanelStore(app).issueLaunchToken(); }
                 catch (RuntimeException failure) {
@@ -655,32 +668,95 @@ public final class InstrumentDisplayLauncher {
                     MAIN.post(() -> completion.accept(false));
                     return;
                 }
-                // Keep vendor and audio Binder reads off MAIN. A call or mode change
-                // while the token was persisted must prevent a first-window submission.
-                if (firstWindow && (!current.getAsBoolean() || callActive(app)
-                        || !Integer.valueOf(DIM_NAVIGATION_MODE).equals(readDimMode(app)))) {
+                long saved = SystemClock.elapsedRealtime();
+                if (cold && (!current.getAsBoolean() || !preparedMode(target))) {
+                    trace("cold_window token_rejected reason=revoked_or_priority");
                     MAIN.post(() -> completion.accept(false));
                     return;
                 }
+                long posted = SystemClock.elapsedRealtime();
                 MAIN.post(() -> {
-                    // Check again after durable I/O: close, a new display or another request may
-                    // have superseded this one while the worker was writing the capability.
+                    if (cold) trace("cold_window staged worker_ms=" + (started - queued)
+                            + " token_ms=" + (saved - started) + " sdk_ms=" + (posted - saved)
+                            + " main_ms=" + (SystemClock.elapsedRealtime() - posted));
                     if (!allowed.getAsBoolean() || !usableDisplay(app, displayId) || foreignDashboard(target)
-                            || firstWindow && !coldDisplayOn(app, displayId)) {
+                            || cold && (!coldDisplayOn(app, displayId) || InstrumentPanelActivity.windowState().alive)) {
                         completion.accept(false);
                         return;
                     }
-                    try {
-                        InstrumentPanelTaskLauncher.start(app, displayId, launchToken);
-                        trace("instrument task submitted route=public-batch-single display=" + displayId);
-                        completion.accept(true);
-                    } catch (RuntimeException failure) {
-                        trace("activity start failed=" + failure.getClass().getSimpleName()
-                                + " display=" + displayId);
-                        completion.accept(false);
+                    if (cold && !coldProof.getAsBoolean()) {
+                        recheckPrepared(displayId, current, allowed, launchToken, completion);
+                        return;
                     }
+                    submitPanel(displayId, launchToken, completion);
                 });
             }, () -> completion.accept(false));
+        }
+
+        /** DIM worker only. Missing mode or unknown audio state vetoes the launch. */
+        private boolean preparedMode(int displayId) {
+            return Integer.valueOf(DIM_NAVIGATION_MODE).equals(readDimMode(app)) && !callActive(app)
+                    && !foreignDashboard(displayId) && coldDisplayOn(app, displayId)
+                    && autoEnabled(app, displayId);
+        }
+
+        /** Continue a single admitted launch after slow I/O. No second token, DIM
+         * switch or presentation. The four-second transaction deadline still applies. */
+        private void recheckPrepared(int displayId, BooleanSupplier current, BooleanSupplier allowed,
+                                     String launchToken, Consumer<Boolean> completion) {
+            if (!allowed.getAsBoolean() || !InstrumentOemController.preparedOwner(displayId, true)) {
+                trace("cold_window recheck=denied reason=owner_or_budget");
+                completion.accept(false);
+                return;
+            }
+            InstrumentColdWindowQuery query = new InstrumentColdWindowQuery();
+            AtomicBoolean answered = new AtomicBoolean();
+            try {
+                dezz.status.widget.shell.PrivilegedShell.get(app).runCommand(
+                        () -> current.getAsBoolean() ? query.command(SystemClock.elapsedRealtime()) : null,
+                        (output, error) -> {
+                    if (!answered.compareAndSet(false, true)) return;
+                    if (!current.getAsBoolean()) { completion.accept(false); return; }
+                    execute(() -> {
+                        InstrumentColdWindowQuery.Result proof = query.finish(output, error,
+                                SystemClock.elapsedRealtime());
+                        boolean modeReady = proof == InstrumentColdWindowQuery.Result.VACANT
+                                && current.getAsBoolean() && preparedMode(displayId);
+                        MAIN.post(() -> {
+                            long now = SystemClock.elapsedRealtime();
+                            trace("cold_window after_dim evidence=" + proof + " age_ms=" + query.age(now)
+                                    + " mode_and_priority=" + modeReady
+                                    + (proof == InstrumentColdWindowQuery.Result.OCCUPIED
+                                        ? " conflict=" + query.conflict() : ""));
+                            if (!modeReady || !allowed.getAsBoolean()
+                                    || !InstrumentOemController.preparedOwner(displayId, false)
+                                    || !coldDisplayOn(app, displayId) || foreignDashboard(displayId)
+                                    || InstrumentPanelActivity.windowState().alive
+                                    || !query.fresh(SystemClock.elapsedRealtime()) || !current.getAsBoolean()) {
+                                completion.accept(false);
+                                return;
+                            }
+                            submitPanel(displayId, launchToken, completion);
+                        });
+                    }, () -> completion.accept(false));
+                });
+            } catch (RejectedExecutionException busy) {
+                trace("cold_window recheck=queue_busy");
+                completion.accept(false);
+            }
+        }
+
+        private void submitPanel(int displayId, String launchToken, Consumer<Boolean> completion) {
+            try {
+                InstrumentPanelTaskLauncher.start(app, displayId, launchToken);
+                trace("instrument task submitted route=public-batch-single display=" + displayId);
+            } catch (RuntimeException failure) {
+                trace("activity start failed=" + failure.getClass().getSimpleName()
+                        + " display=" + displayId);
+                completion.accept(false);
+                return;
+            }
+            completion.accept(true);
         }
     }
 

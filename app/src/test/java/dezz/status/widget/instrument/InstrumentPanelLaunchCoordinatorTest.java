@@ -396,10 +396,12 @@ public final class InstrumentPanelLaunchCoordinatorTest {
             if (!holdDim) { beforeSwitch.run(); completion.accept(dimReady); }
         }
         @Override public void startPanel(int displayId, BooleanSupplier current,
-                                         BooleanSupplier allowed, Consumer<Boolean> completion) {
+                                         BooleanSupplier allowed, BooleanSupplier coldProof,
+                                         Consumer<Boolean> completion) {
             tokenPreparations++;
             Runnable finish = () -> {
-                boolean admitted = allowed.getAsBoolean() && acceptStart;
+                boolean admitted = allowed.getAsBoolean() && acceptStart
+                        && (coldProof == null || coldProof.getAsBoolean());
                 if (admitted) { starts++; lastTarget = displayId; }
                 completion.accept(admitted);
             };
@@ -408,5 +410,44 @@ public final class InstrumentPanelLaunchCoordinatorTest {
         }
         @Override public void reloadPanel() { reloads++; }
         @Override public void trace(String message) { messages.add(message); }
+    }
+
+    @Test public void coldDisplayLossAfterDimNeverStartsNewPreparationOrSpendsStaleProof() {
+        Fixture f = new Fixture();
+        f.host.holdDim = true;
+        List<Boolean> results = new ArrayList<>();
+        assertTrue(f.launch.requestFirstWindow(2, () -> true, () -> {}, () -> true, results::add));
+        f.host.display = false;
+        f.host.dimCompletions.get(0).accept(true);
+        f.host.display = true;
+        f.clock.advance(60_000);
+        assertEquals(1, f.host.preparations);
+        assertEquals(0, f.host.starts);
+        assertEquals(java.util.Collections.singletonList(false), results);
+    }
+
+    @Test public void stagingTimeoutOwnsOnlyItsOriginalPendingColdRequest() {
+        Fixture f = new Fixture();
+        f.host.holdStart = true;
+        boolean[] live = {true};
+        BooleanSupplier owner = () -> live[0];
+        List<Boolean> results = new ArrayList<>();
+        assertTrue(f.launch.requestFirstWindow(2, () -> true, () -> {}, owner, results::add));
+        f.launch.expireFirstPreparation(() -> false);
+        assertTrue(f.launch.firstWindowPending());
+        live[0] = false;
+        f.launch.expireFirstPreparation(owner);
+        assertFalse(f.launch.isPending());
+        BooleanSupplier next = () -> true;
+        assertTrue(f.launch.requestFirstWindow(2, () -> true, () -> {}, next, results::add));
+        f.launch.expireFirstPreparation(owner);
+        f.host.startCompletions.get(0).run();
+        assertTrue(f.launch.firstWindowPending());
+        assertEquals(0, f.host.starts);
+        f.host.startCompletions.get(1).run();
+        f.host.window = visible(2);
+        f.launch.windowChanged();
+        assertEquals(java.util.Arrays.asList(false, true), results);
+        assertEquals(1, f.host.starts);
     }
 }

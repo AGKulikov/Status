@@ -81,6 +81,7 @@ final class NavigationBridgeClient {
     private static final String KEY_SESSION_ID = "session_id";
     private static final String KEY_CLIENT_PACKAGE = "client_package";
     private static final String KEY_CAPABILITIES = "capabilities";
+    private static final String KEY_MANEUVER_GAP_DEBUG = "maneuver_gap_debug";
     private static final String KEY_CONFIGURATION_JSON = "configuration_json";
     private static final String KEY_SNAPSHOT_JSON = "snapshot_json";
     private static final String KEY_ROUTE_GEOMETRY_JSON = "route_geometry_json";
@@ -134,6 +135,7 @@ final class NavigationBridgeClient {
             startupMark("bridge_service_connected");
             binding = false;
             bound = true;
+            statePublisher.setGapDiagnostics(false);
             remote = new Messenger(service);
             retryMs = MIN_RETRY_MS;
             sendHello();
@@ -350,6 +352,10 @@ final class NavigationBridgeClient {
 
     private boolean onMessage(Message message) {
         if (!isTrustedNatro(message.sendingUid)) return true;
+        if (remote != null && (message.what == MSG_CAPABILITIES || message.what == MSG_APPLY_CONFIGURATION)
+                && sessionMatches(message.getData())) {
+            statePublisher.setGapDiagnostics(message.getData().getBoolean(KEY_MANEUVER_GAP_DEBUG, false));
+        }
         switch (message.what) {
             case MSG_CAPABILITIES:
                 // A capability announcement never starts rendering by itself. Only a validated
@@ -509,6 +515,7 @@ final class NavigationBridgeClient {
         }
         main.removeCallbacks(retry);
         remote = null;
+        statePublisher.setGapDiagnostics(false);
         binding = false;
         if (bound) {
             bound = false;
@@ -676,6 +683,7 @@ final class NavigationBridgeClient {
         // Renderer teardown reports "stopped". Detach first so those callbacks
         // cannot send again to the dead Binder or recursively retire both maps.
         remote = null;
+        statePublisher.setGapDiagnostics(false);
         binding = false;
         boolean wasBound = bound;
         bound = false;

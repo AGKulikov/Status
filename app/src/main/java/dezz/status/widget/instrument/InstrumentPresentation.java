@@ -69,6 +69,9 @@ final class InstrumentPresentation {
 
     long currentFrameTicket() { return start >= 0 ? frameTicket : 0; }
     boolean matched() { return matched; }
+    /** permission was correlated within OBSERVE_MS. A later frame still belongs to
+     * this one launch until it is invalidated, never to a subsequent presentation. */
+    boolean acknowledgedBeforeDraw() { return start >= 0 && sent && permission && !frame; }
     boolean observing() { return start >= 0 && !expired && !matched; }
 
     void sent(long ticket, boolean success) {

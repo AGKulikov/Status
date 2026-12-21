@@ -17,6 +17,7 @@ final class GuidanceDecision {
     private long commandFloor, commandAt = -1, commandOwner;
     private String onRouteTarget = "", previous = "", confirmed = "", reason = "";
     private double remainingMark, turnMark, directedMark, closestMeters;
+    private double closestDirected, closestRemaining;
     private boolean recovering, finished, fixedOnly;
 
     void reset() {
@@ -80,11 +81,23 @@ final class GuidanceDecision {
         lastAt = now;
         boolean selected = turn.manoeuvre != null && !identity.isEmpty()
                 && ("matched".equals(turn.reason) || "distance".equals(turn.reason));
+        String sourceReason = turn.manoeuvre != null && identity.isEmpty() ? "read_error" : turn.reason;
         boolean precise = selected && "matched".equals(turn.reason)
                 && remaining >= 0d && remaining <= Integer.MAX_VALUE;
         boolean same = precise && continuous && previous.equals(identity);
         boolean forward = same && turn.meters <= closestMeters - STEP_M
                 && remaining <= remainingMark - 0.1d;
+        // Some SDK distances are whole metres even while both native route
+        // measurements move. Require a NEW low in both, still in that rounded
+        // metre. A rewind and return to the same reading is not new evidence.
+        boolean roundedStep = same && !recovering && turn.meters > 30d
+                && turn.meters == turnMark && turn.meters == Math.rint(turn.meters)
+                && Math.round(turn.directedMeters) == turn.meters
+                && Math.round(directedMark) == turn.meters
+                && turn.directedMeters <= closestDirected - STEP_M
+                && remaining <= closestRemaining - STEP_M
+                && Math.abs((remaining - remainingMark)
+                        - (turn.directedMeters - directedMark)) <= 0.1d;
         if (onRoute) {
             onRouteTarget = precise ? identity : "";
             recovering = false;
@@ -95,12 +108,12 @@ final class GuidanceDecision {
                 progressAt = -1;
                 closestMeters = turn.meters;
                 mark(identity, precise, remaining, turn);
-            } else if (forward) {
+            } else if (forward || roundedStep) {
                 progressAt = now;
                 closestMeters = turn.meters;
                 mark(identity, true, remaining, turn);
             }
-            reason = turn.reason;
+            reason = sourceReason;
             return selected;
         }
         if ((!lost && !"NOT_ON_ROUTE".equals(status)) || onRouteTarget.isEmpty()) {
@@ -119,7 +132,7 @@ final class GuidanceDecision {
         double limit = near ? 6d : 10d;
         double before = turn.meters + (near ? 5d : 0d);
         String rejection = null;
-        if (!selected || !"matched".equals(turn.reason)) rejection = turn.reason;
+        if (!selected || !"matched".equals(turn.reason)) rejection = sourceReason;
         else if (!precise) rejection = "remaining_unavailable";
         else if (!identity.startsWith("maneuver:" + epoch + ":") || !SEGMENT.matcher(identity).matches())
             rejection = "segment_unavailable";
@@ -153,7 +166,7 @@ final class GuidanceDecision {
         boolean advanced = recovering
                 ? forward && remaining <= remainingMark - STEP_M
                         && turn.directedMeters <= directedMark - STEP_M
-                : forward || distanceAdvanced;
+                : forward || distanceAdvanced || roundedStep;
         if (!coherent) {
             if (!same) closestMeters = turn.meters;
             else closestMeters = Math.min(closestMeters, turn.meters);
@@ -185,6 +198,9 @@ final class GuidanceDecision {
     }
 
     private void mark(String identity, boolean valid, double remaining, GuidanceTurn turn) {
+        boolean sameTarget = valid && previous.equals(identity);
+        closestDirected = sameTarget ? Math.min(closestDirected, turn.directedMeters) : turn.directedMeters;
+        closestRemaining = sameTarget ? Math.min(closestRemaining, remaining) : remaining;
         previous = valid ? identity : "";
         remainingMark = remaining;
         turnMark = turn.meters;
