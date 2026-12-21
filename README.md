@@ -1,8 +1,10 @@
 # Natro
 
-## В разработке · 4.0.6
+## Natro и Навигатор 4.0.6 · ручная установка
 
-Ветка `work/natro-406-fixes-20261221`. [Состояние проверок по итогам вечерней поездки](docs/tasks/406-fixes.md). Изменены допуск к запуску приборки, восстановление ANCS, передача каталога Helper, выбор подсказки и ожидание Wi-Fi. Последний стабильный комплект остаётся 4.0.5.
+[Комплект и проверка](docs/releases/4.0.6/README_RU.md) · [ветка 4.0.6](https://github.com/AGKulikov/Status/tree/work/natro-406-fixes-20261221) · [исходники f7280c28ef](https://github.com/AGKulikov/Status/commit/f7280c28ef1e2b308d583aece71e960237f5e6a6) · [сборка 50861578359](https://github.com/AGKulikov/Status/actions/runs/50861578359).
+
+По журналам 4.0.5 доработаны запуск приборки, восстановление ANCS, передача каталога Helper, подсказки манёвров и ожидание Wi-Fi. Подписаны и проверены оба APK. Пройдены 3 436 тестов Android и 790 тестов Python. [Проверка на автомобиле](docs/tasks/406-fixes.md) остаётся открытой.
 
 ## [Natro и Навигатор 4.0.5](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.5) · стабильный выпуск
 

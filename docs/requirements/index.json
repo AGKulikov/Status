@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "45dc42c55a9e1a1fa8f26d3f7b18169a39c59b9febaf13b11a91a2dd2d19a07e",
+  "ledger_sha256": "228871fe7171b1fd6d37f7dc49c5ec62d48126e60f8d2e59b0d2f4c8f8151b81",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6706,9 +6706,19 @@
     {
       "key": "S480",
       "start": 9598,
-      "end": 9600,
+      "end": 9601,
       "level": 2,
       "title": "21.12.2026 · Проверка исправлений на основе 4.0.5",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S481",
+      "start": 9602,
+      "end": 9606,
+      "level": 2,
+      "title": "21.12.2026 · Проверка пары 4.0.6 поверх 4.0.5",
       "parents": [
         "S000"
       ]
