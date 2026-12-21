@@ -79,6 +79,30 @@ public final class InstrumentColdWindowQueryTest {
         assertEquals(TRANSPORT, q.atAdmission(TRANSPORT, 2_501, 300));
     }
 
+    @Test public void occupiedReasonsAreFixedCodesOnly() {
+        String task = activity(2, "other", ".PrivateTitle", "[0,0][1920,720]");
+        String[] cases = {
+                CLEAR.replace("ty=BASE_APPLICATION", "ty=OTHER"),
+                CLEAR.replace("[728,906]", "[728,907]"),
+                CLEAR.replace("[1568,1032]", "[1568,1031]"),
+                CLEAR.replace(END, HUD.replace("#0", "#2") + END),
+                CLEAR.replace(END, MENU.replace("#1", "#2") + END),
+                CLEAR.replace(END, task + END),
+                CLEAR.replace(END, task.replace(" stackId=2", "")
+                        .replace("BASE_APPLICATION", "APPLICATION_OVERLAY") + END)
+        };
+        String[] codes = {"WINDOW_TYPE", "HUD_FRAME", "MENU_FRAME", "HUD_DUPLICATE",
+                "MENU_DUPLICATE", "OTHER_TASK", "OVERLAY"};
+        for (int i = 0; i < cases.length; i++) {
+            InstrumentColdWindowQuery q = new InstrumentColdWindowQuery();
+            assertEquals(OCCUPIED, framed(q, cases[i]));
+            assertEquals(codes[i], q.conflict().name());
+        }
+        InstrumentColdWindowQuery q = new InstrumentColdWindowQuery();
+        assertEquals(VACANT, framed(q, CLEAR));
+        assertEquals(InstrumentColdWindowQuery.Conflict.NONE, q.conflict());
+    }
+
     @Test public void completeLargeSnapshotStillChecksTheLastWindowAndRejectsOverflow() {
         StringBuilder dump = new StringBuilder(START).append(HUD).append(MENU);
         // Other displays can push a valid KX11 dump past the generic shell cap.

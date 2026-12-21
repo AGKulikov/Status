@@ -485,6 +485,33 @@ public final class IphoneDualTransportRuntimeV2Test {
         assertEquals(ACTIVE, fixture.listener.lastDual.switchPhase);
     }
 
+    @Test public void manualProbeOnlyTargetsCurrentWaitingHelper() {
+        Fixture fixture = new Fixture(false, "");
+        fixture.start(IphoneBleMode.ANDROID_CENTRAL);
+        fixture.factory.nextStartLifecycle = IphoneTransportLifecycle.CONNECTING;
+        fixture.scheduler.advanceBy(10L);
+        FakeTransport target = fixture.factory.created.get(1);
+        IphoneTransportStatusV2 missing = new IphoneTransportStatusV2(target.mode(),
+                target.startRequest.epoch, IphoneTransportLifecycle.WAIT_HELPER_PUBLICATION,
+                target.startRequest.selectedSystemBondAddress, "", "waiting", 1,
+                IphoneTransportRecoveryStateV2.PROGRESSING, false, true, true);
+        target.listener.onStatus(missing);
+        fixture.scheduler.drain();
+        assertEquals(Phase.STARTING, fixture.listener.lastDual.switchPhase);
+        assertTrue(fixture.listener.lastDual.routeStatus.helperMissingAfterRetry);
+        fixture.runtime.checkHelperPublication(missing);
+        fixture.scheduler.drain();
+        assertEquals(1, target.publicationProbes);
+        assertEquals(2, fixture.factory.created.size());
+        target.listener.onStatus(new IphoneTransportStatusV2(target.mode(),
+                target.startRequest.epoch, IphoneTransportLifecycle.AUTHENTICATING,
+                target.startRequest.selectedSystemBondAddress, "", "verifying", 1));
+        fixture.runtime.checkHelperPublication(missing);
+        fixture.scheduler.drain();
+        assertEquals(1, target.publicationProbes);
+        assertEquals(0, target.closeCount);
+    }
+
     @Test public void autonomousRuntimeRecoversStartupTerminalOnRadioReturn() {
         Fixture fixture = new Fixture(false, "");
         fixture.start(IphoneBleMode.ANDROID_CENTRAL);
@@ -951,6 +978,10 @@ public final class IphoneDualTransportRuntimeV2Test {
         FreezeResult freezeResultOverride;
         int freezeCount;
         int selectedPhonePresentCount;
+        int publicationProbes;
+        @Override public void checkHelperPublication(IphoneTransportStatusV2 observed) {
+            publicationProbes++;
+        }
         ControlTransmit lastTransmit;
 
         FakeTransport(IphoneBleMode mode, FakeScheduler scheduler) {

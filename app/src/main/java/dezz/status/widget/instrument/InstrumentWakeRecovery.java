@@ -18,7 +18,9 @@ final class InstrumentWakeRecovery {
     private static final long EARLY_HOST_MS = 30_000;
     private static final long MISSING_BOOT_HOST_MS = 45_000;
 
-    enum FirstWindow { UNAVAILABLE, BLOCKED, FAILED, READY }
+    // OCCUPIED is a read-only WindowManager observation. BLOCKED is a terminal
+    // veto (priority, settings, display or lifecycle), never a reason to retry.
+    enum FirstWindow { UNAVAILABLE, OCCUPIED, BLOCKED, FAILED, READY }
 
     interface Host {
         boolean mayProbe(int display);
@@ -59,6 +61,8 @@ final class InstrumentWakeRecovery {
     private long lastAnnouncement = -1, processAt = -1, vehicleReleasedAt = -1;
     private boolean beforeBootExit, firstWindowPending;
     private int firstWindowChecks;
+    private long lastWindowReadAt = -1;
+    private boolean waitingForVacancy;
     private Boolean dimEngine;
     private long ignition = -1;
     private boolean startupClassified, coldPending, bootComplete, vehiclePriority;
@@ -239,7 +243,7 @@ final class InstrumentWakeRecovery {
      * request callbacks, but cannot reopen that budget or lift a withdrawal. */
     void dimMenuRestarted() {
         if (!bootExit || !withdrawn) return;
-        if (firstWindowPending) {
+        if (firstWindowPending || waitingForVacancy) {
             invalidate("dim_process_restart");
             host.interruptLaunch("dim_process_restart");
         }
@@ -269,6 +273,9 @@ final class InstrumentWakeRecovery {
 
     void navigationReturned(long tabAt, long centerAt) {
         if (!withdrawn) return;
+        // A menu callback cannot disprove a known competing surface. Only the
+        // independent check may admit this cold start after an occupied snapshot.
+        if (coldPending && waitingForVacancy) return;
         long after = Math.max(processAt, returnAfter >= 0 ? returnAfter : cycleAt);
         if (beforeBootExit) {
             if (vehiclePriority) return;
@@ -366,7 +373,7 @@ final class InstrumentWakeRecovery {
             // A center callback sets feedback too. Do not spend a snapshot or
             // latch BLOCKED while the first tab is still in the callback queue.
             long tabAt = host.firstWindowTabAt();
-            long after = Math.max(Math.max(lastAnnouncement, vehicleReleasedAt), tabAt);
+            long after = Math.max(Math.max(lastAnnouncement, vehicleReleasedAt), Math.max(tabAt, lastWindowReadAt));
             if (bootAnnounced && tabAt >= 0 && scheduler.now() - after > elapsedSinceBoot - checkedAt)
                 tryFirstWindow();
             return;
@@ -377,21 +384,31 @@ final class InstrumentWakeRecovery {
         resume();
     }
 
-    /** A stock-mode sample can ask WindowManager for independent evidence, never
-     * release the latch. Only unavailable snapshots may retry on later real samples.
+    /** A fresh mode-1 sample after the last read can request another independent
+     * snapshot. Neither a timer nor the end of a wait authorizes presentation.
+     * The same budget covers transport loss, occupancy and the final vacant read.
      * Once a command is attempted it cannot spend this exemption again. */
     private void tryFirstWindow() {
         if (!beforeBootExit || firstWindowPending || !feedback || !mayRequestEvidence()
                 || host.launchBusy() || firstWindowChecks >= MAX_ATTEMPTS) return;
         firstWindowPending = true;
         long ticket = ++generation;
-        host.trace("cold_window check=" + ++firstWindowChecks + " withdrawn=true");
-        host.tryFirstWindow(display, () -> generation == ticket, outcome -> {
+        long deadline = began + WINDOW_MS;
+        host.trace("cold_window check=" + ++firstWindowChecks + " withdrawn=true"
+                + " after_occupied=" + waitingForVacancy);
+        host.tryFirstWindow(display, () -> generation == ticket && scheduler.now() <= deadline, outcome -> {
             if (generation != ticket || !firstWindowPending) return;
             firstWindowPending = false;
             generation++;
-            host.trace("cold_window result=" + outcome + " physical_effect=unobserved");
-            if (outcome != FirstWindow.UNAVAILABLE) beforeBootExit = false;
+            lastWindowReadAt = scheduler.now();
+            if (outcome == FirstWindow.OCCUPIED) waitingForVacancy = true;
+            // Both terminal coordinator results require a verified vacant snapshot.
+            // A real, independent OEM return may then follow its ordinary path.
+            if (outcome == FirstWindow.READY || outcome == FirstWindow.FAILED) waitingForVacancy = false;
+            beforeBootExit = (outcome == FirstWindow.UNAVAILABLE || outcome == FirstWindow.OCCUPIED)
+                    && firstWindowChecks < MAX_ATTEMPTS && !expired();
+            host.trace("cold_window result=" + outcome + " physical_effect=unobserved"
+                    + " observe_next_health=" + beforeBootExit);
             if (outcome != FirstWindow.READY) {
                 // A genuine tab/center pair may have arrived while the task was preparing.
                 if (outcome == FirstWindow.FAILED) host.checkNavigationReturn();
@@ -513,6 +530,8 @@ final class InstrumentWakeRecovery {
     private void invalidate(String reason) {
         generation++;
         beforeBootExit = firstWindowPending = false;
+        lastWindowReadAt = -1;
+        waitingForVacancy = false;
         pending = probing = sent = sentBeforeFeedback = waitingForPanel = false;
         cycleAt = scheduler.now();
         returnAfter = -1;

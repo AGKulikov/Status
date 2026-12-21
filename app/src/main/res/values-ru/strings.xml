@@ -474,6 +474,7 @@
     <string name="phone_diag_ancs_receiving">разрешено на iPhone, данные поступают</string>
     <string name="phone_diag_ancs_ready_degraded">данные принимаются, но Android не открыл Service Changed; автоматическое восстановление может быть с задержкой</string>
     <string name="phone_diag_ancs_helper_missing">ANCS виден, но сервис Natro Helper пока недоступен. Повторим проверку автоматически.</string>
+    <string name="phone_diag_ancs_helper_still_missing">Служба Helper всё ещё недоступна. Откройте Natro Helper на iPhone и нажмите здесь «%1$s». Сохраните текущую привязку.</string>
     <string name="phone_diag_ancs_helper_verifying">Ждём подтверждения от Natro Helper. После проверки подключим уведомления.</string>
     <string name="phone_diag_ancs_iphone">разрешение выдаётся на iPhone; %1$s</string>
     <string name="phone_diag_ancs_disabled">выключено в этих настройках</string>

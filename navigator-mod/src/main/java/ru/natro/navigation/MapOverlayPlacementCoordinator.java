@@ -716,6 +716,47 @@ final class MapOverlayPlacementCoordinator {
             return result;
         }
 
+        // A narrow vertical strip between a fixed panel and a camera can
+        // accommodate a lane sign directly above the route. Neither the side
+        // nor corner arms can reach this slot. Move only the body of an
+        // already measured BOTTOM_CENTER, keeping its geographic tip fixed.
+        void considerCentreStrip(List<Footprint> measured) {
+            if (!hud || best != null || screen == null || measured == null) return;
+            boolean near = false;
+            for (Reservation r : reservations) {
+                if (OWNER_CURSOR.equals(r.owner) && screen[1] >= r.bounds.top - 2 * ITEM_MARGIN_PX
+                        && screen[1] <= r.bounds.bottom - ITEM_MARGIN_PX
+                        && screen[0] >= r.bounds.left + ITEM_MARGIN_PX
+                        && screen[0] <= r.bounds.right - ITEM_MARGIN_PX) near = true;
+            }
+            if (!near) return;
+            for (Footprint source : measured) {
+                if (!"BOTTOM_CENTER".equals(source.legName) || source.variant != 1) continue;
+                for (int reach : Footprint.CENTRE_SPANS) {
+                    Footprint straight = source.shiftCentre(reach, 0);
+                    if (straight == null) continue;
+                    RectF b = body(straight);
+                    if (b.top < safeTop() || b.bottom > safeBottom()) continue;
+                    int limit = source.centreLimit(reach);
+                    int low = Math.max(-limit, (int) Math.ceil(b.right - safeRight()));
+                    int high = Math.min(limit, (int) Math.floor(b.left - safeLeft()));
+                    for (Reservation r : reservations) {
+                        RectF box = r.bounds;
+                        if (owner.equals(r.owner) || box.bottom <= b.top || box.top >= b.bottom) continue;
+                        if (box.left >= screen[0]) low = Math.max(low, (int) Math.ceil(b.right - box.left));
+                        else if (box.right <= screen[0]) high = Math.min(high, (int) Math.floor(b.left - box.right));
+                        else { low = high + 1; break; }
+                    }
+                    if (low > high) continue;
+                    int shift = (low + high) / 2;
+                    Footprint f = shift == 0 ? straight : source.shiftCentre(reach, shift);
+                    if (f != null) consider(java.util.Collections.singletonList(f));
+                    if (best != null && !threatened) return;
+                }
+                return;
+            }
+        }
+
         // If no stock position works, look for a horizontal strip between
         // panels. Use one previously measured pair of side legs, not a grid of
         // trial textures. Positive rise lifts the body while the tip stays put.
@@ -895,23 +936,30 @@ final class MapOverlayPlacementCoordinator {
         return "LEFT_CENTER".equals(leg) || "RIGHT_CENTER".equals(leg);
     }
 
-    // Preserve the exact MapKit anchor and all reservations. At most the final
-    // six texture rows may be occluded by the cursor's 8 px clearance band.
-    // Never clip to a panel or to a map label. A tip on the cursor itself fails.
+    // Preserve the exact anchor. The corner arms only reach the cursor margin.
+    // A longer centre stem may run behind the cursor, like a side arm. In
+    // either case every retained texel must clear all protected objects.
     private int cursorMaskRows(Footprint f, float x, float y, boolean filter) {
         if (!hud || !f.tipMasked()) return 0;
         float top = y - f.anchorY * f.height;
+        // The centre arm is longer, with at least 18 visible rows left
+        // after clipping. Keep the original six-row limit for corners.
+        int maxRows = f.shiftedCentre() ? 18 : 6;
         for (Reservation item : reservations) {
             if (!OWNER_CURSOR.equals(item.owner)) continue;
             RectF cursor = item.bounds;
             if (x < cursor.left + ITEM_MARGIN_PX || x > cursor.right - ITEM_MARGIN_PX
-                    || y < cursor.top - 1f || y > cursor.top + 6f) continue;
-            // One sampling texel at the occlusion boundary prevents linear
-            // texture filtering from bleeding into the cursor reservation.
+                    || y < cursor.top - 1f || y > cursor.top + maxRows
+                    || (f.shiftedCentre() && !underCursor(cursor, x, y))) continue;
+            // One filtering texel, plus two for motion during upload of
+            // the centre arm. Its future footprint must still pass risk().
             int limit = (int) Math.floor(cursor.top - top);
-            if (filter && f.uncutBottom() - limit < 6) limit--;
+            if (filter) {
+                int margin = f.shiftedCentre() ? 3 : 1;
+                limit = Math.max(f.uncutBottom() - maxRows, limit - margin);
+            }
             int rows = f.uncutBottom() - limit;
-            if (rows <= 0 || rows > 6 || limit < f.split + 18) continue;
+            if (rows <= 0 || rows > maxRows || limit < f.split + 18 || top + limit > cursor.top) continue;
             // No extra object in that strip may be excused by the cursor mask.
             float left = x - f.anchorX * f.width;
             RectF hidden = new RectF(left + f.tailLeft(), top + limit,
@@ -960,8 +1008,10 @@ final class MapOverlayPlacementCoordinator {
         }
         if (f.maskedRows == 0) return true;
         int desired = cursorMaskRows(f, p[0], p[1], true);
-        return desired > 0 && (f.maskedRows == desired
-                || f.maskedRows == cursorMaskRows(f, p[0], p[1], false));
+        if (desired == 0 || f.maskedRows > desired) return false;
+        if (f.maskedRows == desired) return true;
+        int minimum = cursorMaskRows(f, p[0], p[1], false);
+        return minimum > 0 && f.maskedRows >= minimum;
     }
 
     // The two longer lengths must also clear the path between body and tip.
@@ -1868,8 +1918,45 @@ final class MapOverlayPlacementCoordinator {
         private static final int OUTER_SIDE_ORIGIN = CURSOR_SIDE + 1 + MAX_RISE;
         static final int LAST_SIDE = OUTER_SIDE_ORIGIN + MAX_RISE;
 
+        // These identities are distinct from tilted side arms, even when
+        // the two rasters have the same integer dimensions. Reuse the
+        // existing below-body transform and mask used by raised corners.
+        private static final int[] CENTRE_SPANS = {40, 32};
+        private static final int CENTRE_LIMIT = 32;
+        private static final int CENTRE_BASE = LAST_SIDE + 1 + CENTRE_LIMIT;
+        private static final int CENTRE_STRIDE = 2 * CENTRE_LIMIT + 1;
+
+        boolean shiftedCentre() {
+            return variant > LAST_SIDE && nativeCorner != null && "BOTTOM_CENTER".equals(legName);
+        }
+
+        int centreLimit(int reach) {
+            float join = anchorX * width;
+            float room = Math.min(join - collisionBody.left, collisionBody.right - join) - ITEM_MARGIN_PX;
+            return Math.min((int) room, Math.min(CENTRE_LIMIT, reach));
+        }
+
+        Footprint shiftCentre(int reach, int shift) {
+            if (variant != 1 || !"BOTTOM_CENTER".equals(legName) || collisionBody == null
+                    || Math.abs(shift) > centreLimit(reach)) return null;
+            int cut = (int) Math.ceil(collisionBody.bottom);
+            float span = anchorY * height - cut;
+            float length = reach + collisionBody.bottom - cut;
+            if (span < 12 || height - cut > span + 8 || length > span * 1.6f
+                    || length < span * .75f || Math.abs(shift) > 1.15f * span) return null;
+            int slot = reach == CENTRE_SPANS[0] ? 0 : 1;
+            return new Footprint(this, CENTRE_BASE + slot * CENTRE_STRIDE + shift, cut,
+                    shift / span, length / span);
+        }
+
+        Footprint repeatCentre(Footprint previous) {
+            if (variant != 1 || !previous.shiftedCentre()) return null;
+            int offset = previous.variant - CENTRE_BASE + CENTRE_LIMIT;
+            return shiftCentre(CENTRE_SPANS[offset / CENTRE_STRIDE], offset % CENTRE_STRIDE - CENTRE_LIMIT);
+        }
+
         boolean tipMasked() {
-            return variant >= FIRST_TIP_MASK && variant <= LAST_TIP_MASK && nativeCorner != null;
+            return shiftedCentre() || variant >= FIRST_TIP_MASK && variant <= LAST_TIP_MASK && nativeCorner != null;
         }
 
         int sideRise() {
@@ -1887,6 +1974,7 @@ final class MapOverlayPlacementCoordinator {
         int sideBottom() { return Math.min(height, (int) Math.ceil(anchorY * height + ITEM_MARGIN_PX)); }
 
         private float tailJoin() {
+            if (shiftedCentre()) return bodyOffset + nativeCorner.anchorX * nativeCorner.width;
             return "BOTTOM_LEFT".equals(legName) ? collisionBody.left + 2 * ITEM_MARGIN_PX
                     : collisionBody.right - 2 * ITEM_MARGIN_PX;
         }

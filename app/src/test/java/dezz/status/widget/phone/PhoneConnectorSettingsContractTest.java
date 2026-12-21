@@ -112,6 +112,8 @@ public final class PhoneConnectorSettingsContractTest {
         assertTrue(source.contains("diagnosticsHandler.postDelayed(diagnosticsPoll, 500L)"));
         assertTrue(source.contains("diagnosticsHandler.removeCallbacks(diagnosticsPoll)"));
         assertTrue(source.contains("this::testAncsConnection"));
+        assertTrue(source.contains("\"helper_missing_after_retry\".equals(ancsStatus)"));
+        assertTrue(source.contains("R.string.phone_diag_ancs_helper_still_missing"));
         assertTrue(source.contains("!service.reconnectPhoneForDiagnostics()"));
         assertTrue(source.contains("!preferences.phoneNotificationsEnabled.get()"));
         assertTrue(source.contains("!preferences.phoneMessagesEnabled.get()"));
@@ -272,6 +274,7 @@ public final class PhoneConnectorSettingsContractTest {
             assertTrue(source.contains("name=\"phone_diag_stock_not_registered\""));
             assertTrue(source.contains("name=\"phone_diag_last_app\""));
             assertTrue(source.contains("name=\"phone_test_ancs\""));
+            assertTrue(source.contains("name=\"phone_diag_ancs_helper_still_missing\""));
             assertTrue(source.contains("name=\"phone_test_choose_source\""));
             assertTrue(source.contains("name=\"phone_status_items_title\""));
             assertTrue(source.contains("name=\"phone_status_notification_title\""));

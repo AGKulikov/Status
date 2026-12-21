@@ -347,7 +347,8 @@ final class ColdSnapshotReplay {
     static void execute(Runnable op, Runnable rejected) { op.run(); }
     static boolean autoEnabled(Context c, int display) { return true; }
     static boolean usableDisplay(Context c, int display) { return true; }
-    static boolean coldDisplayOn(Context c, int display) { return true; }
+    static boolean displayOn = true;
+    static boolean coldDisplayOn(Context c, int display) { return displayOn; }
     PRODUCTION_METHODS
 
     static final class Host implements InstrumentPanelLaunchCoordinator.Host,
@@ -395,6 +396,65 @@ final class ColdSnapshotReplay {
                     || coordinator.isPending()) throw new AssertionError(expected + " " + results + " " + starts);
         }
     }
+    // Exercise the wake decision, parser and launch transaction together.
+    // The shell, time, system surfaces and actual mode/task dispatch are fakes.
+    static final class Boot implements InstrumentWakeRecovery.Host,
+            InstrumentPanelLaunchCoordinator.Scheduler {
+        final Host host = new Host();
+        final InstrumentWakeRecovery wake = new InstrumentWakeRecovery(this, this);
+        final TreeMap<Long, List<Runnable>> jobs = new TreeMap<>();
+        int reads;
+        public void trace(String s) {}
+        public long now() { return SystemClock.now; }
+        public void after(long ms, Runnable action) {
+            jobs.computeIfAbsent(now() + ms, k -> new ArrayList<>()).add(action);
+        }
+        void at(long t) {
+            while (!jobs.isEmpty() && jobs.firstKey() <= t) {
+                SystemClock.now = jobs.firstKey();
+                for (Runnable r : jobs.pollFirstEntry().getValue()) r.run();
+            }
+            if (t < now()) throw new AssertionError("time");
+            SystemClock.now = t;
+        }
+        public boolean mayProbe(int display) { return false; }
+        public void present(int display, BooleanSupplier live, Consumer<Boolean> done) {
+            throw new AssertionError("unexpected presentation");
+        }
+        public boolean requestNavigationEvidence(int display, BooleanSupplier live) {
+            return live.getAsBoolean() && wake.evidenceTargetAllowed(display, false);
+        }
+        public long firstWindowTabAt() { return 15_239; }
+        public void tryFirstWindow(int display, BooleanSupplier live,
+                Consumer<InstrumentWakeRecovery.FirstWindow> done) {
+            reads++;
+            ColdSnapshotReplay.tryFirstWindow(new Context(), display, live, done);
+        }
+        void run(String occupied, String clear, int count, boolean revoked) {
+            SystemClock.now = MAIN.mainDelay = 0;
+            state = InstrumentPanelLaunchCoordinator.WindowState.absent();
+            coordinator = new InstrumentPanelLaunchCoordinator(host, host);
+            at(14_874); wake.watch(2); wake.vendor(null, false, false, false);
+            at(14_884); wake.admitLaunch(true, false, "integration-host", false, now());
+            at(15_035); wake.ignition(2097415);
+            at(15_408); wake.vendor(null, true, true);
+            at(17_808); wake.action(33, 17_800);
+            at(20_535); wake.admitLaunch(true, false, "boot:android.intent.action.BOOT_COMPLETED", true, now());
+            for (int i = 0; i <= 35; i++) {
+                at(i == 0 ? 30_228 : i == 1 ? 45_329 : 30_408 + 15_000L * i);
+                PrivilegedShell.body = i < count ? occupied : clear;
+                if (i == 1 && revoked) wake.action(33, now());
+                wake.navigationHealth(1, now()-4, now());
+                if (i < count && (host.preparations != 0 || host.starts != 0))
+                    throw new AssertionError("occupied display");
+            }
+            int allowed = count < 3 && !revoked ? 1 : 0;
+            int wanted = revoked ? 1 : Math.min(count + 1, 3);
+            if (reads != wanted || host.preparations != allowed || host.starts != allowed || coordinator.isPending())
+                throw new AssertionError("reads=" + reads + " preparations=" + host.preparations
+                        + " starts=" + host.starts);
+        }
+    }
     public static void main(String[] args) throws Exception {
         Host replay = new Host();
         for (int i = 0; i < args.length; i += 2) {
@@ -406,9 +466,15 @@ final class ColdSnapshotReplay {
             replay.check(clear, 1199, 302, 0, UNAVAILABLE);
             replay.check(clear, 1199, 2, 0, UNAVAILABLE);
             replay.check(clear, 1199, 0, 2, UNAVAILABLE);
+            replay.check(occupied, 0, 0, 0, OCCUPIED);
+            replay.check(occupied, 1501, 0, 0, OCCUPIED);
+            displayOn = false;
             replay.check(occupied, 0, 0, 0, BLOCKED);
-            replay.check(occupied, 1501, 0, 0, BLOCKED);
+            replay.check(clear, 0, 0, 0, BLOCKED);
+            displayOn = true;
             replay.check(clear.substring(0, clear.lastIndexOf("  mSystemBooted=")), 0, 0, 0, UNAVAILABLE);
+            for (int count : new int[]{0, 1, 2, 3, 36}) new Boot().run(occupied, clear, count, false);
+            new Boot().run(occupied, clear, 1, true);
         }
     }
 }'''

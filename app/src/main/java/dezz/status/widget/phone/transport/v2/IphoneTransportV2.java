@@ -28,6 +28,10 @@ public interface IphoneTransportV2 extends AutoCloseable {
     default void selectedPhonePresent() {
     }
 
+    /** User action on a missing-service status. Never a new owner or proof of identity. */
+    default void checkHelperPublication(IphoneTransportStatusV2 observed) {
+    }
+
     /** Best-effort enqueue to C5; implementations must preserve the platform GATT FIFO. */
     default void sendCarRemoteFrame(byte[] frame) {
     }

@@ -314,7 +314,7 @@ public final class InstrumentDisplayLauncher {
      * Only the coordinator may switch mode and launch the actual task. */
     static void tryFirstWindow(Context app, int display, BooleanSupplier current,
             Consumer<InstrumentWakeRecovery.FirstWindow> result) {
-        if (display != 2 || coordinator == null || !canRefresh(app, display, true)
+        if (display != 2 || coordinator == null || !canRefresh(app, display, true) || !coldDisplayOn(app, display)
                 || InstrumentPanelActivity.windowState().alive || !current.getAsBoolean()) {
             result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
             return;
@@ -328,7 +328,9 @@ public final class InstrumentDisplayLauncher {
         // The shell queue may be occupied by unrelated boot work. A delayed response
         // cannot consume the next sample or leave this controller permanently busy.
         MAIN.postDelayed(() -> {
-            if (current.getAsBoolean() && !coordinator.firstWindowPending()) unavailable.run();
+            // The DRIVE deadline may have elapsed while waiting for the shell.
+            // Retire even that read. The result callback fences the exact ticket.
+            if (coordinator == null || !coordinator.firstWindowPending()) unavailable.run();
         }, 4_100);
         try {
             dezz.status.widget.shell.PrivilegedShell.get(app).runCommand(
@@ -346,10 +348,19 @@ public final class InstrumentDisplayLauncher {
                         long waits = DIM_MODE_TO_WAKE_MS + DIM_WAKE_TO_TASK_RESET_MS;
                         InstrumentColdWindowQuery.Result proof = query.atAdmission(parsed,
                                 SystemClock.elapsedRealtime(), waits);
-                        trace("cold_window evidence=" + proof + " display=" + display);
+                        trace("cold_window evidence=" + proof + " display=" + display
+                                + (proof == InstrumentColdWindowQuery.Result.OCCUPIED
+                                    ? " conflict=" + query.conflict() : ""));
+                        // Occupancy may clear independently during boot. A lost display,
+                        // another launch or an explicit change must still stop observation.
+                        if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)
+                                || InstrumentPanelActivity.windowState().alive) {
+                            result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                            return;
+                        }
                         if (proof != InstrumentColdWindowQuery.Result.VACANT) {
                             if (proof == InstrumentColdWindowQuery.Result.OCCUPIED)
-                                result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
+                                result.accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
                             else unavailable.run();
                             return;
                         }
@@ -359,10 +370,6 @@ public final class InstrumentDisplayLauncher {
                         BooleanSupplier fresh = () -> valid.getAsBoolean()
                                 && query.atAdmission(parsed, SystemClock.elapsedRealtime(), attempted.get() ? 0 : waits)
                                     == InstrumentColdWindowQuery.Result.VACANT;
-                        if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)) {
-                            result.accept(InstrumentWakeRecovery.FirstWindow.BLOCKED);
-                            return;
-                        }
                         if (!coordinator.requestFirstWindow(display, fresh, () -> attempted.set(true), ok -> {
                             if (ok) result.accept(InstrumentWakeRecovery.FirstWindow.READY);
                             else if (!attempted.get() && !fresh.getAsBoolean()) unavailable.run();

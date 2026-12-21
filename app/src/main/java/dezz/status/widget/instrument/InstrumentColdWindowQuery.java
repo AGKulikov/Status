@@ -13,6 +13,17 @@ import java.util.regex.Pattern;
  */
 final class InstrumentColdWindowQuery {
     enum Result { VACANT, OCCUPIED, INCOMPLETE, EXPIRED, TRANSPORT, UNSTABLE }
+    /** Only these codes may leave the parser. Never include an owner, title or window contents. */
+    enum Conflict { NONE, WINDOW_TYPE, HUD_FRAME, MENU_FRAME, HUD_DUPLICATE, MENU_DUPLICATE,
+        OTHER_TASK, OVERLAY }
+    private Conflict conflict = Conflict.NONE;
+
+    Conflict conflict() { return conflict; }
+
+    private Result occupied(Conflict cause) {
+        conflict = cause;
+        return Result.OCCUPIED;
+    }
 
     private static final String HUD = "com.ecarx.hud/com.ecarx.hud.hud.HomeActivity";
     private static final String MENU = "com.ecarx.dimmenu/com.ecarx.dimmenu.MainActivity";
@@ -47,10 +58,14 @@ final class InstrumentColdWindowQuery {
         frame.accept(("\n" + output.trim() + "\n").getBytes(StandardCharsets.UTF_8));
         AdbShellResult.Result snapshot = frame.finish();
         if (!snapshot.began || !snapshot.success() || snapshot.truncated) return Result.TRANSPORT;
-        return inspect(snapshot.output);
+        return inspectWindows(snapshot.output);
     }
 
     static Result inspect(String raw) {
+        return new InstrumentColdWindowQuery().inspectWindows(raw);
+    }
+
+    private Result inspectWindows(String raw) {
         String dump = raw.replace("\r", "");
         if (!dump.startsWith("WINDOW MANAGER WINDOWS (dumpsys window windows)\n")
                 || !dump.contains("\n  mSystemBooted=true mDisplayEnabled=true\n")
@@ -82,17 +97,17 @@ final class InstrumentColdWindowQuery {
                     if (!row.contains("\n    mHasSurface=true isReadyForDisplay()=true "))
                         return Result.UNSTABLE;
                     if (task) {
-                        if (!row.contains(" ty=BASE_APPLICATION ")) return Result.OCCUPIED;
-                        if (!hud && title.endsWith(" u0 " + HUD + "}:")
-                                && row.contains(" package=com.ecarx.hud ")
-                                && row.contains("\n    mFrame=[0,720][728,906] ")) {
+                        if (!row.contains(" ty=BASE_APPLICATION ")) return occupied(Conflict.WINDOW_TYPE);
+                        if (title.endsWith(" u0 " + HUD + "}:") && row.contains(" package=com.ecarx.hud ")) {
+                            if (hud) return occupied(Conflict.HUD_DUPLICATE);
+                            if (!row.contains("\n    mFrame=[0,720][728,906] ")) return occupied(Conflict.HUD_FRAME);
                             hud = true;
-                        } else if (!menu && title.endsWith(" u0 " + MENU + "}:")
-                                && row.contains(" package=com.ecarx.dimmenu ")
-                                && row.contains("\n    mFrame=[728,720][1568,1032] ")) {
+                        } else if (title.endsWith(" u0 " + MENU + "}:") && row.contains(" package=com.ecarx.dimmenu ")) {
+                            if (menu) return occupied(Conflict.MENU_DUPLICATE);
+                            if (!row.contains("\n    mFrame=[728,720][1568,1032] ")) return occupied(Conflict.MENU_FRAME);
                             menu = true;
-                        } else return Result.OCCUPIED;
-                    } else if (!passiveOverlay(title, row)) return Result.OCCUPIED;
+                        } else return occupied(Conflict.OTHER_TASK);
+                    } else if (!passiveOverlay(title, row)) return occupied(Conflict.OVERLAY);
                 } else if (task && !row.contains("\n    mHasSurface=false ")) {
                     return Result.UNSTABLE;
                 }

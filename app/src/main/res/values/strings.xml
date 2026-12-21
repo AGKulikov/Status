@@ -479,6 +479,7 @@
     <string name="phone_diag_ancs_receiving">authorized by iPhone, receiving data</string>
     <string name="phone_diag_ancs_ready_degraded">receiving data, but Android did not expose Service Changed; automatic recovery may be delayed</string>
     <string name="phone_diag_ancs_helper_missing">ANCS is visible, but the Natro Helper service is missing. Retrying automatically.</string>
+    <string name="phone_diag_ancs_helper_still_missing">The Helper service is still unavailable. Open Natro Helper on the iPhone and tap “%1$s” here. Keep the existing pairing.</string>
     <string name="phone_diag_ancs_helper_verifying">Waiting for Natro Helper verification. Notifications will resume after verification.</string>
     <string name="phone_diag_ancs_iphone">iPhone authorization; %1$s</string>
     <string name="phone_diag_ancs_disabled">disabled in these settings</string>

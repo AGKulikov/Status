@@ -262,6 +262,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         boolean quarantinedBeforeRegistration;
         boolean cacheRefreshRequested;
         boolean retirementSettleRequested;
+        long manualPublicationAt = -1L;
         boolean registrationProbeStarted;
         long registrationProbeDeadlineMillis;
         int registrationProbeReads;
@@ -526,6 +527,25 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             long quarantineRemaining = Math.max(0L, carRemoteRetryNotBeforeMillis
                     - SystemClock.elapsedRealtime());
             scheduleCarRemoteDrain(quarantineRemaining);
+        });
+    }
+
+    @Override public void checkHelperPublication(IphoneTransportStatusV2 observed) {
+        main.post(() -> {
+            GattOwner exact = owner;
+            if (closed || ingressFrozen || state == null || exact == null || exact.closing
+                    || observed == null || observed != publishedStatus || !state.helperServiceMissing()
+                    || pendingGatt != null || !exact.connected || !exact.registrationProven
+                    || !ProcessGattRegistrationGateV2.owns(exact)
+                    || !exact.ownerToken.sameOwner(state.expected)) return;
+            long now = SystemClock.elapsedRealtime();
+            if (exact.manualPublicationAt >= 0 && now - exact.manualPublicationAt < 2_000L) return;
+            BleRouteTransition<AndroidCentralRoute.State> probe =
+                    AndroidCentralRoute.manualPublicationCheck(state, state.expected);
+            if (probe.accepted) {
+                exact.manualPublicationAt = now;
+                apply(probe);
+            }
         });
     }
 
@@ -3519,15 +3539,20 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         return selectedSystemBondFacade(selectedAddress).matches;
     }
 
+    private IphoneTransportStatusV2 publishedStatus;
+
     private void publishStatus() {
-        if (listener != null && state != null) listener.onStatus(toStatus(state));
+        if (listener != null && state != null) {
+            publishedStatus = toStatus(state);
+            listener.onStatus(publishedStatus);
+        }
     }
 
     private IphoneTransportStatusV2 toStatus(AndroidCentralRoute.State route) {
         return new IphoneTransportStatusV2(mode(), route.epoch, lifecycle(route.phase),
                 route.selectedSystemBondAddress, route.helperInstallationId,
                 route.detail, route.consecutiveFailures, recoveryState(route.phase),
-                route.retiringAfter133, route.helperServiceMissing());
+                route.retiringAfter133, route.helperServiceMissing(), route.helperMissingAfterRetry());
     }
 
     private static IphoneTransportRecoveryStateV2 recoveryState(

@@ -493,6 +493,10 @@ public final class PhoneConnectorController {
                         publishSnapshot(token);
                         return;
                     }
+                    if (latestV2RouteStatus != null && latestV2RouteStatus.helperServiceMissing) {
+                        runtime.checkHelperPublication(latestV2RouteStatus);
+                        return;
+                    }
                     runtime.requestSameModeRecovery();
                     if (classicProfileConnected()) runtime.selectedPhonePresent();
                 }));
@@ -1909,8 +1913,12 @@ public final class PhoneConnectorController {
         }
         if (!activePhase && status.switchPhase !=
                 dezz.status.widget.phone.transport.switching.BleRoleSwitchReducer.Phase.FAILED) {
-            ancsStatus = "switching_"
-                    + status.switchPhase.name().toLowerCase(Locale.ROOT);
+            // A subsequent coordinator snapshot must not erase the actionable route state.
+            ancsStatus = status.switchPhase ==
+                    dezz.status.widget.phone.transport.switching.BleRoleSwitchReducer.Phase.STARTING
+                    && status.routeStatus != null && status.routeStatus.helperServiceMissing
+                    ? missingHelperStatus(status.routeStatus)
+                    : "switching_" + status.switchPhase.name().toLowerCase(Locale.ROOT);
             updateMessageAvailability();
         }
         if (routeDeliveryReady && !ancsReady && latestV2RouteStatus != null
@@ -1955,6 +1963,10 @@ public final class PhoneConnectorController {
         // Keep the typed route evidence first; TARGET_START_FAILED is only the coordinator's
         // generic terminal summary and must not erase the platform/root cause that preceded it.
         return bounded(lastTypedV2Error + "; " + generic, 512);
+    }
+
+    private static String missingHelperStatus(IphoneTransportStatusV2 status) {
+        return status.helperMissingAfterRetry ? "helper_missing_after_retry" : "waiting_for_helper_service";
     }
 
     private void applyV2RouteStatus(long token, @Nullable IphoneTransportStatusV2 status) {
@@ -2008,7 +2020,7 @@ public final class PhoneConnectorController {
             }
         }
         if (status.helperServiceMissing) {
-            ancsStatus = "waiting_for_helper_service";
+            ancsStatus = missingHelperStatus(status);
         } else if (status.recoveryState == IphoneTransportRecoveryStateV2.WAIT_SERVICE_CHANGED) {
             ancsStatus = "waiting_for_ancs_service_changed";
         } else if (status.recoveryState ==

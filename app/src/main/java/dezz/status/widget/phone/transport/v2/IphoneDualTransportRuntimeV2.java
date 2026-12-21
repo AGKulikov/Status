@@ -206,6 +206,21 @@ public final class IphoneDualTransportRuntimeV2 implements AutoCloseable, Effect
         enqueue(this::requestSameModeRecoveryOnSerialized);
     }
 
+    /** STARTING has a target, not an active source. A manual test can probe that exact
+     * listener snapshot without trying to restart a non-active coordinator. */
+    public void checkHelperPublication(IphoneTransportStatusV2 observed) {
+        enqueue(() -> {
+            if (closed || coordinator == null || slot == null || slot.restorationOnly
+                    || slot.terminalObserved || observed == null || !observed.helperServiceMissing
+                    || slot.status != observed || !matchesBoundStatus(slot, observed)
+                    || !slot.matchesRouteGeneration(coordinator.targetOwner())) return;
+            Phase phase = coordinator.state().phase();
+            if (phase == Phase.STARTING || phase == Phase.ACTIVE) {
+                slot.transport.checkHelperPublication(observed);
+            }
+        });
+    }
+
     /**
      * Prompts only the currently active route after the exact selected phone appears on Classic.
      * The route adapter is responsible for treating this as liveness rather than peer evidence.

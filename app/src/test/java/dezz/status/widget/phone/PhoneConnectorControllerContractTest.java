@@ -109,6 +109,22 @@ public final class PhoneConnectorControllerContractTest {
                 < diagnostics.indexOf("runtime.requestSameModeRecovery()"));
     }
 
+    @Test public void manualMissingHelperProbeSurvivesStartingAndHonorsEnrollmentGate() throws IOException {
+        String controller = controller();
+        String manual = between(controller, "public boolean reconnectForDiagnostics()",
+                "private void allowManualProofRetry()");
+        int probe = manual.indexOf("runtime.checkHelperPublication(latestV2RouteStatus)");
+        assertTrue(probe > manual.indexOf("if (nonRetryableEnrollmentRequired)"));
+        assertTrue(probe > manual.indexOf("latestV2RouteStatus.helperServiceMissing"));
+        assertTrue(manual.substring(probe, manual.indexOf("runtime.requestSameModeRecovery()"))
+                .contains("return;"));
+        String dual = between(controller, "private void applyV2DualStatus(",
+                "private void applyV2RouteStatus(");
+        assertTrue(dual.contains("Phase.STARTING"));
+        assertTrue(dual.contains("missingHelperStatus(status.routeStatus)"));
+        assertTrue(controller.contains("ancsStatus = missingHelperStatus(status)"));
+    }
+
     @Test public void rejectedHelperCannotRestartFromTerminalBondOrTimer() throws IOException {
         String controller = controller();
         String classic = between(controller, "private void reconcileClassicAncsRecovery",

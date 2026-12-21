@@ -268,10 +268,18 @@ final class PrimaryTurnPlacemark {
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
         int priorVariant = previous == null ? 0 : previous.variant;
+        List<MapOverlayPlacementCoordinator.Footprint> extended = null;
         List<MapOverlayPlacementCoordinator.Footprint> sides = null;
         List<MapOverlayPlacementCoordinator.Footprint> outer = null;
         List<MapOverlayPlacementCoordinator.Footprint> prior;
-        if (previous != null && previous.cursorSide()) {
+        if (previous != null && previous.shiftedCentre()) {
+            extended = alternateLegs(coordinator, 1);
+            prior = new ArrayList<>(1);
+            for (MapOverlayPlacementCoordinator.Footprint f : extended) {
+                MapOverlayPlacementCoordinator.Footprint kept = f.repeatCentre(previous);
+                if (kept != null) prior.add(kept);
+            }
+        } else if (previous != null && previous.cursorSide()) {
             outer = alternateLegs(coordinator, 3);
             prior = plan.cursorSides(outer);
         } else if (previous != null && previous.sideRise() != 0) {
@@ -300,9 +308,11 @@ final class PrimaryTurnPlacemark {
             if (variant == 3 && !plan.needsOuterLeg()) break;
             List<MapOverlayPlacementCoordinator.Footprint> measured;
             if (variant == priorVariant) measured = prior;
+            else if (variant == 1 && extended != null) measured = extended;
             else if (variant == 3 && outer != null) measured = outer;
             else if (variant == 2 && sides != null) measured = sides;
             else measured = alternateLegs(coordinator, variant);
+            if (variant == 1) extended = measured;
             if (variant == 2) sides = measured;
             if (variant == 3) outer = measured;
             plan.consider(measured);
@@ -351,6 +361,7 @@ final class PrimaryTurnPlacemark {
         // Only when every earlier slot failed, reuse the measured fourth side pair.
         // No extra factory invocation, weaker collision check or change of scale.
         if (sideStrip && outer != null) plan.considerOuterSideStrip(outer);
+        if (wideLanes && coordinator.isHud()) plan.considerCentreStrip(extended);
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);

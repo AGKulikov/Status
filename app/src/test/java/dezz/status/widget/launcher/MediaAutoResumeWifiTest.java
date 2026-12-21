@@ -128,6 +128,54 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
         assertEquals(3,probes.size());
     }
+    @Test public void newWifiAtEndOfOldProbeBurstGetsItsOwnBoundedChecks(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        for(int i=0;i<5;i++) probes.get(i).run();
+        Network replacement=network(43);
+        cb.onAvailable(replacement);
+        cb.onLinkPropertiesChanged(replacement,new LinkProperties());
+        assertEquals(6,probes.size()); // reuse the pending probe, never queue a second one
+        probes.get(5).run();
+        assertEquals(0,starts);
+        assertEquals(7,probes.size());
+        add(replacement,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(6).run();
+        assertEquals(1,starts);
+        cb.onAvailable(replacement);
+        assertEquals(1,starts);
+        assertEquals(7,probes.size());
+    }
+    @Test public void duplicateCallbacksDoNotExtendTheSameWifiProbeBurst(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        for(int i=0;i<6;i++) {
+            cb.onAvailable(network(41)); // same netId with a fresh object
+            cb.onCapabilitiesChanged(wifi,new NetworkCapabilities());
+            cb.onLinkPropertiesChanged(wifi,new LinkProperties());
+            probes.get(i).run();
+        }
+        assertEquals(6,probes.size());
+        assertEquals(0,starts);
+    }
+    @Test public void consumedTimerDoesNotBlockRearmingAfterBriefWifiLoss(){
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
+        cb.onAvailable(wifi);
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
+        assertEquals(1,starts);
+        probes.get(0).run();
+        shadow.clearAllNetworks();
+        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        cb.onAvailable(wifi);
+        assertEquals(2,probes.size());
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(1).run();
+        assertEquals(2,starts);
+    }
     @Test public void callbackBurstIsOneShotAndTransientLossCanRearm(){
         MediaAutoResumeWifi.await(context,()->starts++,probes::add);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();

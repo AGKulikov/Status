@@ -1290,6 +1290,9 @@ public final class PhoneConnectorSettingsActivity extends dezz.status.widget.set
                         ? ("ready_degraded".equals(ancsStatus)
                                 ? getString(R.string.phone_diag_ancs_ready_degraded)
                                 : getString(R.string.phone_diag_ancs_receiving))
+                        : "helper_missing_after_retry".equals(ancsStatus)
+                        ? getString(R.string.phone_diag_ancs_helper_still_missing,
+                                getString(R.string.phone_test_ancs))
                         : "waiting_for_helper_service".equals(ancsStatus)
                         ? getString(R.string.phone_diag_ancs_helper_missing)
                         : "wait_helper_publication".equals(ancsStatus)

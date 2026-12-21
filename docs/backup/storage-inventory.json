@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "SOURCE_IMPLEMENTED_LOCAL_RUNTIME_TESTED_KX11_GATES_PENDING",
   "baseline_commit": "89517b4e34cb9f9987b5eeba5bdb4e4cb2b5e0df",
-  "scope": "4.0.4 QA workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
+  "scope": "4.0.5 QA workspace. Defaults format 1, checked source from 208021335 through the target build. Manual archive v1, daily helper-settings-v1 with manifest v2. Preserve installation-bound permissions and effective explicit settings.",
   "shared_preferences": [
     {
       "name": "natro_file_manager_v1",
@@ -277,7 +277,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java": {
-      "sha256": "bb2d2b3361c4bea54c53c539dd3115296a73217aaa5ce4bc039433c236e371eb",
+      "sha256": "dd7b6122edcaaefea9c5d0dc4ff17ba58bd03e12cd23b870aa107603bd7bf820",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "56f923514d0ea4150631cd4a01adc4c3d2558f33eb839d2fdf734cd2e60f0bee",
+      "sha256": "0fc77b9121e56852685933406ebc993eb8ac7960bacb06f27e016bba89924263",
       "access_kinds": [
         "keystore"
       ]

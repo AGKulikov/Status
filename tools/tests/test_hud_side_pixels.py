@@ -168,7 +168,37 @@ class HudSidePixelTest(unittest.TestCase):
                         assert !c.reserveExactIfClear("primary_turn","test",55,37,f);
                     }
 
+                    static void centrePixels(int delta, int span, int reach) {
+                        int w=125,split=62;
+                        Footprint raw=new Footprint("BOTTOM_CENTER",w,split+span,.5f,1f,
+                                new RectF(0,0,w,61.9f),1);
+                        Footprint f=raw.shiftCentre(reach,delta);
+                        assert f!=null && f.shiftedCentre() && f.sideRise()==0;
+                        Footprint again=raw.repeatCentre(f);
+                        assert again!=null && again.variant==f.variant && again.anchorX==f.anchorX;
+                        assert Math.abs(f.anchorX*f.width-(w*.5f+f.bodyOffset+delta))<.001f;
+                        assert Math.abs(f.anchorY*f.height-(61.9f+reach))<.001f;
+                        Bitmap input=new Bitmap(w,split+span);
+                        input.setDensity(240);
+                        for(int y=0;y<split+span;y++) for(int x=0;x<w;x++){
+                            if(y<split)input.setRGB(x,y,0xff010100+x*256+y);
+                            else if(Math.abs(x-w/2)<=3)input.setRGB(x,y,0xffff0033);
+                        }
+                        Bitmap out=FactoryTurnRenderer.raiseCorner(input,f);
+                        assert out.getWidth()==f.width && out.getHeight()==f.height && out.getDensity()==240;
+                        for(int y=0;y<split;y++) for(int x=0;x<w;x++)
+                            assert out.getRGB(x+f.bodyOffset,y)==input.getRGB(x,y);
+                        for(int y=split;y<f.tailBottom();y++){
+                            int center=(int)(f.bodyOffset+w*.5f+(y+.5f-split)*f.shear/f.stretch);
+                            assert out.getRGB(center,y)>>>24 != 0;
+                            for(int x=0;x<f.width;x++) if(x<f.tailLeft()||x>=f.tailRight())
+                                assert out.getRGB(x,y)==0;
+                        }
+                    }
+
                     public static void main(String[] args) {
+                        for(int d:new int[]{-32,-28,0,28,32}) for(int span:new int[]{29,38})
+                            for(int reach:new int[]{32,40}) centrePixels(d,span,reach);
                         for(boolean right:new boolean[]{false,true})
                             for(int pad:new int[]{0,3})maskedSide(right,pad);
                         for(boolean right:new boolean[]{false,true})

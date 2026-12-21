@@ -3452,37 +3452,37 @@
         },
         {
           "dialogs": 2,
-          "line": 1705,
+          "line": 1708,
           "method": "chooseSprutAccessory",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1745,
+          "line": 1748,
           "method": "chooseSprutService",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1770,
+          "line": 1773,
           "method": "chooseSprutCharacteristic",
           "numeric_controls": 0
         },
         {
           "dialogs": 3,
-          "line": 1874,
+          "line": 1877,
           "method": "testAncsConnection",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1980,
+          "line": 1983,
           "method": "showEnrollmentSasDialog",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2034,
+          "line": 2037,
           "method": "confirmForgetLeEnrollment",
           "numeric_controls": 0
         }
@@ -3643,6 +3643,7 @@
         "Stock Bluetooth pairing required",
         "Stock ECARX Bluetooth",
         "Stock connection and ANCS check",
+        "The Helper service is still unavailable. Open Natro Helper on the iPhone and tap “%1$s” here. Keep the existing pairing.",
         "The Natro service is starting. Keep HFP and Helper active, then tap setup again.",
         "The local BLE binding could not be changed.",
         "The one-minute session expired. Open setup in Helper and start it immediately in Natro.",
@@ -3828,6 +3829,7 @@
         "Роль BLE",
         "Связь Bluetooth прервалась. Оставьте Helper открытым и повторите настройку.",
         "Сервис",
+        "Служба Helper всё ещё недоступна. Откройте Natro Helper на iPhone и нажмите здесь «%1$s». Сохраните текущую привязку.",
         "Служба Natro запускается. Оставьте HFP и Helper активными, затем ещё раз нажмите настройку.",
         "Сначала включите коннектор iPhone.",
         "Сначала выполните сопряжение iPhone в настройках Bluetooth Android. Устройства других типов здесь намеренно не показываются.",
@@ -3894,7 +3896,7 @@
       ],
       "numeric_controls": 0,
       "path": "app/src/main/java/dezz/status/widget/PhoneConnectorSettingsActivity.java",
-      "sha256": "bb2d2b3361c4bea54c53c539dd3115296a73217aaa5ce4bc039433c236e371eb"
+      "sha256": "dd7b6122edcaaefea9c5d0dc4ff17ba58bd03e12cd23b870aa107603bd7bf820"
     },
     {
       "class": "dezz.status.widget.PhoneNotificationAutomationSettingsActivity",

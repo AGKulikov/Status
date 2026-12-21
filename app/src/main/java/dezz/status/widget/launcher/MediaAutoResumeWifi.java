@@ -82,19 +82,29 @@ final class MediaAutoResumeWifi {
                 if(manager==null)return;
                 ConnectivityManager.NetworkCallback next=new ConnectivityManager.NetworkCallback() {
                     private boolean pending;
-                    private void changed(){ changed(0); }
-                    private void changed(int sample){
+                    private Network candidate;
+                    private int probes;
+                    // A null network marks our scheduled probe. A new onAvailable can
+                    // arrive just before the previous network's sixth probe runs.
+                    // Reuse that pending callback, but charge it to the new network.
+                    private void changed(Network network, boolean available){
                         Runnable run;
                         synchronized(MediaAutoResumeWifi.class){
-                            if(sample > 0)pending=false;
+                            if(network==null)pending=false;
                             if(callback!=this || ready==null)return;
+                            if(network==null){
+                                probes++;
+                            } else if(!pending || (available && !network.equals(candidate))){
+                                candidate=network;
+                                probes=0;
+                            }
                             if(!connected(context)){
-                                // All three callbacks can precede CONNECTED on KX11.
-                                // Bound the burst to 2.1 s, sharing one pending check
-                                // and leaving the existing 5 s fallback alarm in place.
-                                if(!pending && sample < 6) {
+                                // At most six short probes per burst, with the 5 s
+                                // fallback alarm left intact. Late properties and
+                                // duplicate callbacks do not extend a pending burst.
+                                if(!pending && probes < 6) {
                                     pending=true;
-                                    afterHandover.accept(()->changed(sample + 1));
+                                    afterHandover.accept(()->changed(null,false));
                                 }
                                 return;
                             }
@@ -103,11 +113,11 @@ final class MediaAutoResumeWifi {
                         }
                         run.run();
                     }
-                    @Override public void onAvailable(Network network){changed();}
-                    @Override public void onCapabilitiesChanged(Network network,NetworkCapabilities caps){changed();}
+                    @Override public void onAvailable(Network network){changed(network,true);}
+                    @Override public void onCapabilitiesChanged(Network network,NetworkCapabilities caps){changed(network,false);}
                     // NetworkInfo can still be CONNECTING during the initial callbacks.
                     // Check again when addresses/routes arrive instead of waiting for the poll.
-                    @Override public void onLinkPropertiesChanged(Network network,LinkProperties properties){changed();}
+                    @Override public void onLinkPropertiesChanged(Network network,LinkProperties properties){changed(network,false);}
                 };
                 callback=next;
                 manager.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities()

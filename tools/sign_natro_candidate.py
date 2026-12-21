@@ -45,7 +45,21 @@ def run(*args, check=True):
 
 
 def check_version_step(package, version, old_code, new_code, previous_hash):
-    """3.9.6 was signed but never offered. Verify both exact +1 steps from stable."""
+    """Manual-only builds need two independently evidenced +1 steps from stable."""
+    if version == "4.0.5":
+        report = Path(__file__).resolve().parents[1] / "docs/releases/4.0.4/independent-apk-verification.json"
+        if sha256(report) != "75e248db2147af42d0827a346487159a3501d120ee053d8b2d89b821f8b5088e":
+            raise ValueError("Unverified 4.0.4 signed pair")
+        matches = [a for a in json.loads(report.read_text())["apks"] if a["package"] == package]
+        if len(matches) != 1:
+            raise ValueError("Missing signed 4.0.4 predecessor")
+        prior = matches[0]
+        if (prior["previousSha256"] != previous_hash or prior["certificateSha256"] != CERT
+                or prior["versionCode"] != old_code + 1 or prior["signerCount"] != 1
+                or not all(prior[k] is True for k in
+                           ("exactApi28SignatureVerified", "signatureV2", "signatureV3", "zipalign16KiB"))):
+            raise ValueError("Invalid stable to 4.0.4 transition")
+        old_code = prior["versionCode"]
     if version == "3.9.7":
         report = Path(__file__).resolve().parents[1] / "docs/releases/3.9.6/independent-apk-verification.json"
         if sha256(report) != "8375dd1547305acfa436a6f89443f10ebc1cd41ed541c192c0b416017c1c506a":

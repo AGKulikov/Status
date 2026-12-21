@@ -1129,12 +1129,103 @@ public final class InstrumentWakeRecoveryTest {
                     s.wake.navigationHealth(1, s.time, s.time);
                     if (before < s.coldResults.size()) s.coldResults.get(before).accept(outcome);
                 }
-                assertEquals(outcome == InstrumentWakeRecovery.FirstWindow.UNAVAILABLE ? 3 : 1,
+                boolean readOnly = outcome == InstrumentWakeRecovery.FirstWindow.UNAVAILABLE
+                        || outcome == InstrumentWakeRecovery.FirstWindow.OCCUPIED;
+                assertEquals(readOnly ? 3 : 1,
                         s.coldResults.size());
                 assertEquals(0, s.resumes);
                 assertEquals(0, s.count());
             }
         }
+    }
+
+    private static Stand occupied403() {
+        Stand s = coldExit(14_884, 15_035, 15_408, 17_800, 17_808, 20_535);
+        s.advance(30_228 - s.time);
+        s.wake.navigationHealth(1, 30_136, s.time);
+        assertEquals(1, s.coldResults.size());
+        s.advance(31_664 - s.time);
+        s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
+        assertFalse(s.coldGuards.get(0).getAsBoolean());
+        assertFalse(s.wake.permitsRepair());
+        return s;
+    }
+
+    @Test public void occupied403WaitsForIndependentNewSampleThenOnlyOneAttempt() {
+        for (boolean delayed : new boolean[]{false, true}) {
+            Stand s = occupied403();
+            long at = s.time, offset = 8_000;
+            s.advance(500);
+            s.wake.navigationReturned(s.time, s.time);
+            assertEquals(0, s.resumes);
+            for (long readAt : new long[]{at - 1, at})
+                s.wake.navigationHealth(1, offset + readAt, offset + s.time);
+            assertEquals(1, s.coldResults.size());
+            assertFalse(s.wake.admitLaunch(true, false, HOST, true, s.time));
+            s.advance(45_329 - s.time);
+            s.wake.navigationHealth(1, offset + s.time - 4, offset + s.time);
+            assertEquals(2, s.coldResults.size());
+            s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.READY);
+            assertFalse(s.wake.permitsRepair());
+            if (delayed) {
+                s.coldResults.get(1).accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
+                s.advance(60_408 - s.time);
+                s.wake.navigationHealth(1, offset + s.time - 3, offset + s.time);
+            }
+            int checks = delayed ? 3 : 2;
+            assertEquals(checks, s.coldResults.size());
+            s.coldResults.get(checks - 1).accept(InstrumentWakeRecovery.FirstWindow.READY);
+            assertTrue(s.wake.permitsRepair());
+            for (int i = 0; i < 35; i++) {
+                s.advance(15_000);
+                s.wake.navigationHealth(1, s.time, s.time);
+            }
+            assertEquals(checks, s.coldResults.size());
+            assertEquals(1, s.refreshes.size());
+            assertEquals(0, s.resumes);
+            assertEquals(0, s.count());
+        }
+    }
+
+    @Test public void occupied403NeverExtendsBudgetOrSurvivesWithdrawal() {
+        for (String event : new String[]{"second33", "ar", "menu", "camera", "driver",
+                "stock", "disconnected", "off", "display", "process", "health", "expiry", "failed"}) {
+            Stand s = occupied403();
+            s.advance(10);
+            switch (event) {
+                case "second33": s.wake.action(33, s.time); break;
+                case "ar": s.wake.action(36, s.time); break;
+                case "menu": s.wake.vendor(null, false, true); s.wake.vendor(null, true, true); break;
+                case "camera": s.wake.vehiclePriority(true); s.wake.vehiclePriority(false); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "stock": s.wake.mode(1, s.time); break;
+                case "disconnected": s.wake.vendor(null, false, false, false); s.wake.vendor(null, true, true); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "display": s.wake.watch(-1); break;
+                case "process": s.wake.dimMenuRestarted(); break;
+                case "health": s.wake.navigationHealth(2, s.time, s.time); break;
+                case "expiry": s.advance(120_000); break;
+                case "failed":
+                    s.advance(15_000);
+                    s.wake.navigationHealth(1, s.time, s.time);
+                    s.coldResults.get(1).accept(InstrumentWakeRecovery.FirstWindow.FAILED);
+                    break;
+            }
+            s.advance(15_000);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertEquals(event, event.equals("failed") ? 2 : 1, s.coldResults.size());
+            assertFalse(event, s.wake.permitsRepair());
+            assertEquals(event, 0, s.resumes);
+        }
+    }
+
+    @Test public void occupied403OutstandingReadCannotSpendMoreThanOriginalDriveBudget() {
+        Stand s = occupied403();
+        s.advance(15_035 + 119_990 - s.time);
+        s.wake.navigationHealth(1, s.time, s.time);
+        assertTrue(s.coldGuards.get(1).getAsBoolean());
+        s.advance(11);
+        assertFalse(s.coldGuards.get(1).getAsBoolean());
     }
 
     @Test public void both402BootsTolerateCameraBeforeFirstCheckOnlyWithIndependentVacancy() {
