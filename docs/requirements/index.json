@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "71078d214917974343e747c645fb2dcd6a365f8edc7b1a041f8eb22e5e69dc66",
+  "ledger_sha256": "3f269804c18ed80031fedb267764a057eed23bfb8b1fec03e9cf5e67bce448c5",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6796,9 +6796,19 @@
     {
       "key": "S489",
       "start": 9642,
-      "end": 9646,
+      "end": 9647,
       "level": 2,
       "title": "22.12.2026 · Сверка исторического реестра",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S490",
+      "start": 9648,
+      "end": 9650,
+      "level": 2,
+      "title": "22.12.2026 · Проверка исходников 4.0.8",
       "parents": [
         "S000"
       ]
