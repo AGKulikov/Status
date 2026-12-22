@@ -127,7 +127,15 @@ jobs:
           mkdir -p .github
           ln -s ../tests/fixtures/release-workflows .github/workflows
           trap 'unlink .github/workflows' EXIT
-          ./gradlew clean :app:compileGeelyDebugUnitTestJavaWithJavac --no-daemon --no-configuration-cache --max-workers=2
+          # Use the existing repository override only for a throttled Maven Central.
+          # Retry dependency resolution from the Google mirror without changing coordinates.
+          deps=(clean :app:compileGeelyDebugUnitTestJavaWithJavac --no-daemon --no-configuration-cache --max-workers=2)
+          if ! ./gradlew "${deps[@]}" 2>&1 | tee "$RUNNER_TEMP/resolve.log"; then
+            grep -E 'repo[.]maven[.]apache[.]org/.*[Ss]tatus code 429' "$RUNNER_TEMP/resolve.log"
+            export STATUS_WIDGET_LOCAL_MAVEN="https://maven-central.storage-download.googleapis.com/maven2/"
+            echo "STATUS_WIDGET_LOCAL_MAVEN=$STATUS_WIDGET_LOCAL_MAVEN" >> "$GITHUB_ENV"
+            ./gradlew "${deps[@]}"
+          fi
           ./gradlew :app:prepareNatroRenewal --no-daemon --no-configuration-cache --max-workers=2
           # Preparation and host tests share generated source directories.
           checks="$RUNNER_TEMP/renewal-passed"
