@@ -1,0 +1,216 @@
+{
+  "natro": {
+    "api28": true,
+    "changedEntries": 6,
+    "concreteNewMethods": {
+      "Ldezz/status/widget/DriverHomeWindow;->geometry(JJJZZZ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "b25bd5340ad9995005ce2fb1098cc9bd1c4b1f0e81abee1f5f4fb2425639627e"
+      },
+      "Ldezz/status/widget/DriverHomeWindow;->geometryTicket(J)J": {
+        "dex": "classes2.dex",
+        "instructions": "e7d2f82fee058855d132411bfb3d3706b07d01c867a45f2391589ca89473e785"
+      },
+      "Ldezz/status/widget/DriverHomeWindow;->observationTicket(J)J": {
+        "dex": "classes2.dex",
+        "instructions": "48e83d220b0f3faafb963e554453994ddde92cfcf2e60f77ccbecdf95dd31167"
+      },
+      "Ldezz/status/widget/DriverHomeWindow;->takeProbe(J)Z": {
+        "dex": "classes2.dex",
+        "instructions": "660a3a572a22a703f0cad39e763fe97bb13aa1037187fc376ffff768a1a961cd"
+      },
+      "Ldezz/status/widget/NavigatorWindowFramePolicy$DriverAbsence;->confirmed(JJZ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "84c847f3f0f0f90881b284e29189f878e8a11c11ffbbe2dec786b662bff1ead2"
+      },
+      "Ldezz/status/widget/RuntimeSnapshotPreferences$PeerWrites;->delaySeconds(ZJ)J": {
+        "dex": "classes2.dex",
+        "instructions": "e84037d64a51631457d055ac7b3af4c236388d622b321264cdfbebe45cfe3533"
+      },
+      "Ldezz/status/widget/RuntimeSnapshotPreferences$PeerWrites;->slowWrite(ZJ)V": {
+        "dex": "classes2.dex",
+        "instructions": "4ac477877c344e2e6487824d6097f7703cb8d35614e5f2ac83876b97aed29968"
+      },
+      "Ldezz/status/widget/RuntimeSnapshotPreferences;->checkpoint(JIZ)V": {
+        "dex": "classes2.dex",
+        "instructions": "07fca373db3fe8dc5bbb3b0e7a92569fbc4d8607694db96272c7d82ac2374265"
+      },
+      "Ldezz/status/widget/instrument/InstrumentWakeRecovery;->tryFirstWindow(J)V": {
+        "dex": "classes2.dex",
+        "instructions": "4b8d76e114f3394e912c91aa37a0c76f1df1203d4987cc0a40e771b58363d1f8"
+      },
+      "Ldezz/status/widget/launcher/MediaAutoResumeWifi$WifiCallback;->rearm(Z)V": {
+        "dex": "classes2.dex",
+        "instructions": "24f945bff23ae35e52c23a8c184053583c6e344bff8ce3cb49ea94e5efdc803d"
+      },
+      "Ldezz/status/widget/launcher/MediaAutoResumeWifi;->await(Landroid/content/Context;Ljava/lang/Runnable;Ljava/util/function/BiConsumer;)V": {
+        "dex": "classes2.dex",
+        "instructions": "fbcdd88573376f81169272687454a74aeee20c8d90d5663d201e9ec4eafefd9c"
+      },
+      "Ldezz/status/widget/launcher/MediaAutoResumeWifi;->connectedWifi(Landroid/net/ConnectivityManager;Landroid/net/Network;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "4d2692dc4a3f5d6a0cc67c5e2072d6796537746ba795dc091939e6b1ed15cb2c"
+      },
+      "Ldezz/status/widget/launcher/NatroMusicBootstrap$Request;->observeStage(Ljava/lang/String;)V": {
+        "dex": "classes2.dex",
+        "instructions": "51656c1af539fa7b1f2f6925221e8c9e04fbdfb75f9300f2836fc290108faea0"
+      },
+      "Ldezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2;->noteConnectedReceipt(J)V": {
+        "dex": "classes2.dex",
+        "instructions": "1e1dbb61dae19fc5c9b7fbc52e20c45c1c0f60d2810743930a1620022cb13e2b"
+      },
+      "Ldezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2;->yieldToQueuedSuccess(Ldezz/status/widget/phone/transport/v2/BleRouteToken;J)Z": {
+        "dex": "classes2.dex",
+        "instructions": "d4a64a09ce5f2a5d1afc17d5189d25d0f629074750109d3eddec1cb410e17fa6"
+      },
+      "Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute;->registeredSilentConnection(Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute$State;Ldezz/status/widget/phone/transport/v2/BleRouteToken;IZ)Ldezz/status/widget/phone/transport/v2/BleRouteTransition;": {
+        "dex": "classes2.dex",
+        "instructions": "ee4930406126cb9c5f1d279df6742bd799e20e27e13e13d1a404ea80d311b7a6"
+      },
+      "Ldezz/status/widget/phone/transport/v2/CarRemoteFrameQueueV1;->discardPausedState()V": {
+        "dex": "classes2.dex",
+        "instructions": "fd3f33d4a1d1727c7a53db901ddd7cdf3b1cf822f0e2c6b09c057d1588824605"
+      },
+      "Ldezz/status/widget/phone/transport/v2/CarRemoteFrameQueueV1;->expirePausedState(J)Z": {
+        "dex": "classes2.dex",
+        "instructions": "27bf0c67a8f9805aa42cb40e3855dbf040691e31e29c28652d5e0d3741f2278d"
+      },
+      "Ldezz/status/widget/phone/transport/v2/CarRemoteFrameQueueV1;->pauseRejectedState([BJ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "37c5b099313c8479cca97b0023be23c282f0bf51f0dbdd913388792b91533959"
+      },
+      "Ldezz/status/widget/phone/transport/v2/EnrolledConnectionRecoveryV2;->publicationDisconnected(Ldezz/status/widget/phone/transport/v2/BleRouteEpoch;Ldezz/status/widget/phone/transport/v2/IphoneLeEnrollmentRecordV2;)V": {
+        "dex": "classes2.dex",
+        "instructions": "539188d595601e3a4f9689bbb4ad12f47ab4a2c743a994f24f23eb8c1c676df0"
+      },
+      "Ldezz/status/widget/sprut/SprutCloudTransport$Policy;->confirmAlternate(Ldezz/status/widget/sprut/SprutDnsRecovery$Route;Ldezz/status/widget/sprut/SprutDnsRecovery$Route;JJ)V": {
+        "dex": "classes2.dex",
+        "instructions": "66166ef4b4ec2cba0cbd00d805aae6bf73788a0ca02be213ce8776d4bfefe510"
+      },
+      "Ldezz/status/widget/sprut/SprutCloudTransport$Policy;->mayInspectEarly(Ldezz/status/widget/sprut/SprutDnsRecovery$Route;JJ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "cfca1c741e3f9ec9d1cdba0e1e3e20bcef712ee59d8aa80e994fafa23d612150"
+      },
+      "Ldezz/status/widget/sprut/SprutHubController;->readRecoveryRoute(Ljava/lang/Object;)Ldezz/status/widget/sprut/SprutDnsRecovery$Route;": {
+        "dex": "classes2.dex",
+        "instructions": "ac04ed3adb8304b74f2087f8d74919186ca71c0fa7440b3562a5d36c2bf69e18"
+      }
+    },
+    "manifest": {
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "channel": "stable",
+      "package": "ru.natro.statuswidget",
+      "schema": 1,
+      "sha256": "ee2f6d4dd1dcf1a39e0f1b9e54a7802d56669a914fba01eaa48d82523a6457e5",
+      "size": 37563287,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.8/Natro-4.0.8-signed.apk",
+      "versionCode": 208021441,
+      "versionName": "4.0.8"
+    },
+    "matchingPayloadEntries": 1521,
+    "oldSha256": "1413ec400639ef14024f3a364dc504925f80b0439b108708dc0855799d57e333",
+    "run": "51004851170",
+    "signatures": [
+      "v2",
+      "v3"
+    ],
+    "source": "97591576afd05caf276b1ce95f5771d84428f44e",
+    "tree": "f677e538da601b4cc11fa51198c3e433774aed07",
+    "unchangedPermissions": true,
+    "unchangedSdkAndLabels": true,
+    "zipalign16": true
+  },
+  "navigator": {
+    "api28": true,
+    "changedEntries": 2,
+    "concreteNewMethods": {
+      "Lru/natro/navigation/GuidanceRefresh;->delay(J)J": {
+        "dex": "classes19.dex",
+        "instructions": "801084c2a157eb3e1bf201897f811dc62870647484a5d2edd8bfa1aaa58a0d51"
+      },
+      "Lru/natro/navigation/GuidanceRefresh;->due(JJ)Z": {
+        "dex": "classes19.dex",
+        "instructions": "2f0210a0af8a2662f0baf9ba6f4dc3cb6f23e43485ac8250f280344e55594f91"
+      },
+      "Lru/natro/navigation/GuidanceRefresh;->observed(JJDZ)V": {
+        "dex": "classes19.dex",
+        "instructions": "72269d3f7d613a7e3f4199a014a13a159e0bc978da71418158a51e09a3df8284"
+      },
+      "Lru/natro/navigation/GuidanceRefresh;->recordFix(JD)V": {
+        "dex": "classes19.dex",
+        "instructions": "b6fe800be5a9fdf154620c7c51a43d1c194828726cd1e2121e1d0c6c39c10be7"
+      },
+      "Lru/natro/navigation/GuidanceRefresh;->takeNewFix(JD)Z": {
+        "dex": "classes19.dex",
+        "instructions": "736296b55a8bc05204c1004f8f661f7941b47eae78df5e524079afd3bf0a8503"
+      },
+      "Lru/natro/navigation/ManeuverDestinationVisibility$Prepared;->decision(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes19.dex",
+        "instructions": "2637fbeb7ae376f98fac7af459b617c294755b9d1c9a78e982e542718e8999ce"
+      },
+      "Lru/natro/navigation/ManeuverDestinationVisibility;->prepare(Ljava/lang/String;)Lru/natro/navigation/ManeuverDestinationVisibility$Prepared;": {
+        "dex": "classes19.dex",
+        "instructions": "0a1958f05ac8503dbc0f3b10d84facfdeb60e30f1b9672a1581cc5443751027e"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;->cursorSide(II)Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;": {
+        "dex": "classes19.dex",
+        "instructions": "d41185bacfb119a12be08b94ecde72766284e10ccbf1a62092ae6e96619ab54e"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;->maxCursorRise()I": {
+        "dex": "classes19.dex",
+        "instructions": "3bc38d6706aa9f7360686d2ac9ffc82a9636c5e365ddda75747b6c88a99acb59"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$TurnPlan;->bodyAtRisk()Z": {
+        "dex": "classes19.dex",
+        "instructions": "6d5bb8d97cc8e0257531874ffee06e8c3d6abe1e7cc24a59a76cfed570bc6593"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$TurnPlan;->considerCursorStrip(Ljava/util/List;)V": {
+        "dex": "classes19.dex",
+        "instructions": "710ccb5e839b4fcc4032518f273d3ef099bc34e5c3bc9ca0963830ebedd28314"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator;->centreBlocker(Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes19.dex",
+        "instructions": "5eb361ce65f156869ed76b15d30727dd2301b3b09b814971597126843fa031e8"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator;->centreDiagnostic()Ljava/lang/String;": {
+        "dex": "classes19.dex",
+        "instructions": "0512f2504102386034534dc2a98493b4fae65297baf8ea22b009ac4f48de55df"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher;->probeGuidance()V": {
+        "dex": "classes19.dex",
+        "instructions": "ae74e4142ac19595a2766d9ccfe0b93d0e4063afed8c1e8ba30e82b04c6ec914"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher;->scheduleProbe()V": {
+        "dex": "classes19.dex",
+        "instructions": "9a1bf9fdf3b55e0ca77b06bbae32929df871393789ec47c443dbf4e3d7017c1b"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher;->stopProbes()V": {
+        "dex": "classes19.dex",
+        "instructions": "bf353881a71fb3f952a0a0714864a6a09d3ea5dc830ae52d3e506f0c0ee24c56"
+      }
+    },
+    "manifest": {
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "channel": "stable",
+      "package": "ru.yandex.yandexnavi",
+      "schema": 1,
+      "sha256": "e74bd644f666c5ed34116f28080cfcb572760cefff50a5dd28d6ac34ce4bb4eb",
+      "size": 156542570,
+      "url": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.8/Navigator-30.3.0-Natro-4.0.8-signed.apk",
+      "versionCode": 739564685,
+      "versionName": "30.3.0 Natro 4.0.8"
+    },
+    "matchingPayloadEntries": 17227,
+    "oldSha256": "83ece9dcfa8445b3abce2aa5750dcb01cb4e5638455201bc921325508e1804cf",
+    "run": "51004851170",
+    "signatures": [
+      "v2",
+      "v3"
+    ],
+    "source": "97591576afd05caf276b1ce95f5771d84428f44e",
+    "tree": "f677e538da601b4cc11fa51198c3e433774aed07",
+    "unchangedPermissions": true,
+    "unchangedSdkAndLabels": true,
+    "zipalign16": true
+  }
+}

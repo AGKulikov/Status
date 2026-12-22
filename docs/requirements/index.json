@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "3f269804c18ed80031fedb267764a057eed23bfb8b1fec03e9cf5e67bce448c5",
+  "ledger_sha256": "851a91c801f799d31023345b6abd149905e3a74fc0b23f7e0c7eadcfbe9259cd",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6806,9 +6806,19 @@
     {
       "key": "S490",
       "start": 9648,
-      "end": 9650,
+      "end": 9651,
       "level": 2,
       "title": "22.12.2026 · Проверка исходников 4.0.8",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S491",
+      "start": 9652,
+      "end": 9654,
+      "level": 2,
+      "title": "22.12.2026 · Проверка двух APK 4.0.8",
       "parents": [
         "S000"
       ]
