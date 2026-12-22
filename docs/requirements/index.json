@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "59e4a76c8c1dbc2744f4464447496aecebd16e8ba2656f5f7d943f27391a2986",
+  "ledger_sha256": "b313dd0f6daace62c13bb4ea01f6ced310afcd476bf54f5121c11e76117a4735",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6866,9 +6866,19 @@
     {
       "key": "S496",
       "start": 9680,
-      "end": 9682,
+      "end": 9683,
       "level": 2,
       "title": "22.12.2026 · Проверка двух APK 4.0.9",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S497",
+      "start": 9684,
+      "end": 9686,
+      "level": 2,
+      "title": "22.12.2026 · Стабильная пара 4.0.9",
       "parents": [
         "S000"
       ]

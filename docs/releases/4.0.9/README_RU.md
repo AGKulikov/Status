@@ -1,5 +1,11 @@
 # Natro и Навигатор 4.0.9
 
+[Стабильный выпуск](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.9) опубликован 22.12.2026 в 21:33:34 МСК. [Задание публикации](https://github.com/AGKulikov/Status/actions/runs/51136890015) сверило все 14 вложений до переключения канала. Оба APK, манифесты и исходники повторно загружены без авторизации. Проверены 13 записей контрольных сумм. Тег и ветка выпуска указывают на коммит сборки.
+
+[Скачать Natro](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.9/Natro-4.0.9-signed.apk) · [Скачать Навигатор](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.9/Navigator-30.3.0-Natro-4.0.9-signed.apk)
+
+[Проверка канала](publication-verification.json) · [контрольные суммы](channel-SHA256SUMS.txt) · [анонимная загрузка](publisher-anonymous-channel-verification.json) · [сверка 7368 файлов с Git](source-publication-verification.json) · [архивы публикации](publisher-archive-verification.json)
+
 На стоянке обновите **оба приложения** поверх 4.0.8 с сохранением данных. Helper и Музыку переустанавливать не нужно.
 
 - После временного перехода в штатный режим Natro повторно запрашивает показ ранее работавшей приборки. Если водитель сам выбрал штатную приборку, приложение сохраняет его выбор.
