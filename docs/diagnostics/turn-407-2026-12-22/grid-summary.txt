@@ -1,0 +1,5 @@
+388 m at 95%, single cases passed 9
+before no timer scenes 370 free standard slots in 275 shown 35 other shown 0
+before timer scenes 1220 free standard slots in 322 shown 6 other shown 0
+after no timer scenes 370 free standard slots in 275 shown 275 other shown 0
+after timer scenes 1220 free standard slots in 322 shown 322 other shown 0

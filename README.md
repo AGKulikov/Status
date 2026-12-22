@@ -1,5 +1,9 @@
 # Natro
 
+## Проверенная пара 4.0.7
+
+[Рабочая ветка](https://github.com/AGKulikov/Status/tree/work/natro-407-turns-20261222) · [результаты проверки](docs/releases/4.0.7/README_RU.md) · [сравнение при масштабе HUD 95/60](docs/diagnostics/turn-407-2026-12-22/README_RU.md). Приборка и HUD проверяют место для знака полос с расстоянием по фактическому положению поворота. Повторная проверка работает и на остановке.
+
 ## Размещение табличек на приборке и HUD
 
 В [рабочей ветке](https://github.com/AGKulikov/Status/tree/work/natro-turn-placement-20261222) изменён выбор места для полос с расстоянием. [Причина, проверка и ограничения](docs/tasks/2026-12-22-turn-placement.md). [Исходники 7e426fb](https://github.com/AGKulikov/Status/commit/7e426fb3807c62cae494d586f8fa0a85f7a03520) проверены локально. APK с этим изменением пока нет. Стабильный комплект остаётся прежним.

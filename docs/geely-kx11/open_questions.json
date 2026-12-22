@@ -3598,7 +3598,7 @@
       "scope": "NAV_GUIDANCE",
       "date": "2026-12-22",
       "evidence": "docs/tasks/2026-12-22-turn-placement.md",
-      "status": "SOURCE, TEST local, FIELD OPEN",
+      "status": "SOURCE 4.0.7, TEST, APK, FIELD OPEN",
       "finding": "На KX11 с 4.0.5 оба экрана отклонили совмещённую подсказку до выбора места. Сверить разворот на наклонной карте при остановке и после начала движения, отдельно на приборке и HUD. Проверить смену масштаба и реальное препятствие."
     }
   ]
