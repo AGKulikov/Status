@@ -271,6 +271,116 @@ public final class RuntimeSnapshotPreferencesTest {
         assertTrue(f.tasks.isEmpty());
     }
 
+    @Test public void longNavigationAndMediaWritesSpaceBackgroundWorkAndKeepNewestOnly() {
+        RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+        Fixture nav = new Fixture(true, writes), media = new Fixture(false, writes);
+        nav.store.edit().putLong("distance", 100).apply();
+        media.store.edit().putLong("position", 1).apply();
+        nav.checkpoint(7_997);
+        // 22 Dec, 4.0.5. Calculated start of media checkpoint 5,122 ms later.
+        media.nowMs = nav.nowMs + 5_122;
+        media.checkpoint(7_995);
+        assertEquals(0, media.commits);
+        assertEquals(java.util.Arrays.asList(5L, 5L), media.delays);
+        assertTrue(media.messages.get(0).contains("reason=slow_peer_write"));
+        for (int i = 2; i <= 22; i++) media.store.edit().putLong("position", i).apply();
+        assertEquals(22L, media.store.getLong("position", -1));
+        assertEquals(1, media.tasks.size());
+        media.nowMs += 5_000;
+        media.checkpoint(7_995);
+        assertEquals(22L, media.disk.get("position"));
+        assertEquals(1, media.commits);
+        nav.store.edit().putLong("distance", 50).apply();
+        nav.nowMs = media.nowMs + 5_051;
+        nav.checkpoint(1);
+        assertEquals(1, nav.commits);
+        assertEquals(java.util.Arrays.asList(5L, 10L, 5L), nav.delays);
+        nav.nowMs += 5_000;
+        nav.checkpoint(1);
+        assertEquals(50L, nav.disk.get("distance"));
+    }
+
+    @Test public void peerDeadlineExpiresAndNeverShortensLocalBackoff() {
+        RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+        Fixture nav = new Fixture(true, writes), media = new Fixture(false, writes);
+        nav.store.edit().putInt("distance", 12).apply();
+        nav.checkpoint(4_999);
+        media.nowMs = nav.nowMs;
+        media.store.edit().putLong("position", 1).apply();
+        media.checkpoint(400);
+        assertEquals(1, media.commits);
+        nav.store.edit().putInt("distance", 10).apply();
+        nav.checkpoint(5_000);
+        media.nowMs = nav.nowMs + 9_999;
+        media.store.edit().putLong("position", 2).apply();
+        media.checkpoint(400);
+        assertEquals(1, media.commits);
+        assertEquals(Long.valueOf(1), media.delays.get(2));
+        media.nowMs += 1_000;
+        media.checkpoint(400);
+        media.store.edit().putLong("position", 3).apply();
+        assertEquals(Long.valueOf(20), media.delays.get(3));
+        nav.nowMs = media.nowMs;
+        nav.store.edit().putInt("distance", 8).apply();
+        nav.checkpoint(5_000);
+        media.nowMs = nav.nowMs + 1;
+        media.checkpoint(1);
+        assertEquals(3, media.commits);
+        media.nowMs = nav.nowMs + 10_000;
+        media.store.edit().putLong("position", 4).apply();
+        media.checkpoint(1);
+        assertEquals(4, media.commits);
+    }
+
+    @Test public void slowPeerCannotStarveWritesOrUseUpAncsYields() {
+        RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+        Fixture nav = new Fixture(true, writes), media = new Fixture(false, writes);
+        media.store.edit().putLong("position", 1).apply();
+        nav.store.edit().putInt("distance", 3).apply();
+        nav.checkpoint(5_000);
+        media.nowMs = nav.nowMs;
+        RuntimeSnapshotPreferences.beginAncsWrite();
+        try {
+            media.checkpoint(1);
+            // Another slow write arrives before the deferred timer is dispatched.
+            writes.slowWrite(true, TimeUnit.MILLISECONDS.toNanos(media.nowMs += 5_000));
+            for (int i = 0; i < 4; i++) {
+                media.checkpoint(1);
+                media.nowMs += 1_000;
+            }
+            assertEquals(0, media.commits);
+            assertEquals(java.util.Arrays.asList(5L, 5L, 1L, 1L, 1L, 1L), media.delays);
+            media.checkpoint(1);
+            assertEquals(1, media.commits);
+            assertTrue(media.tasks.isEmpty());
+        } finally { RuntimeSnapshotPreferences.endAncsWrite(); }
+    }
+
+    @Test public void stopClearAndExplicitCommitSkipPeerDelayAndRetireOldValues() {
+        for (boolean navigation : new boolean[]{false, true}) {
+            for (String action : new String[]{"clear", "stop", "commit"}) {
+                RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+                Fixture f = new Fixture(navigation, writes);
+                String active = navigation ? "routeActive" : "playing";
+                f.store.edit().putBoolean(active, true).apply();
+                writes.slowWrite(!navigation, 0);
+                if (action.equals("clear")) f.store.edit().clear().putInt("boot", 2).apply();
+                if (action.equals("stop")) f.store.edit().putBoolean(active, false).apply();
+                if (action.equals("commit")) {
+                    f.checkpoint(1);
+                    assertEquals(0, f.commits);
+                    assertTrue(f.store.edit().putBoolean(active, false).commit());
+                    assertEquals(1, f.commits);
+                }
+                f.checkpoint(1);
+                assertEquals(1, f.commits);
+                assertTrue(f.tasks.isEmpty());
+                if (action.equals("clear")) assertEquals(2, f.disk.get("boot"));
+                else assertEquals(false, f.disk.get(active));
+            }
+        }
+    }
+
     private static final class Fixture {
         final Map<String, Object> disk = new HashMap<>();
         final List<Long> delays = new ArrayList<>();
@@ -291,10 +401,12 @@ public final class RuntimeSnapshotPreferencesTest {
 
         Fixture() { this(true); }
 
-        Fixture(boolean navigation) {
+        Fixture(boolean navigation) { this(navigation, null); }
+
+        Fixture(boolean navigation, RuntimeSnapshotPreferences.PeerWrites writes) {
             store = new RuntimeSnapshotPreferences(backing, navigation,
                     (task, delay) -> { tasks.add(task); delays.add(delay); },
-                    Runnable::run, messages::add, () -> TimeUnit.MILLISECONDS.toNanos(nowMs));
+                    Runnable::run, messages::add, () -> TimeUnit.MILLISECONDS.toNanos(nowMs), writes);
         }
 
         void checkpoint(long durationMs) {

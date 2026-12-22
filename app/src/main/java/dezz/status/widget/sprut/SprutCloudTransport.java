@@ -116,10 +116,23 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
         synchronized boolean systemOnly(long now) { return now < systemUntil; }
         // A delay alone never stops DNS. It only enables inspection for a second,
         // usable network. The normal route-change and abandoned-lookup gates still apply.
+        synchronized boolean mayInspectEarly(SprutDnsRecovery.Route pending, long startedAt, long now) {
+            return pending != null && pending.known && pending.ready && pending.ethernet
+                    && pending.endpoint != null && pending.network != null && !systemOnly(now)
+                    && now >= startedAt && now - startedAt >= 1_000L
+                    && !seekWifi(pending.network, now);
+        }
         synchronized void inspectSlowDns(SprutDnsRecovery.Route pending, long startedAt, long now) {
-            if (pending != null && pending.ethernet && pending.endpoint != null
-                    && now - startedAt >= 5_000L && !seekWifi(pending.network, now)) {
-                // A pending lookup is not a second negative DNS reply.
+            if (now - startedAt >= 5_000L && mayInspectEarly(pending, startedAt, now)) {
+                failedEthernet = pending.network;
+                failedAt = now;
+            }
+        }
+        synchronized void confirmAlternate(SprutDnsRecovery.Route pending, SprutDnsRecovery.Route latest,
+                                           long startedAt, long now) {
+            if (mayInspectEarly(pending, startedAt, now) && latest != null
+                    && latest.endpoint != null && latest.endpoint.alternate() && !latest.ethernet
+                    && latest.improvesOn(pending)) {
                 failedEthernet = pending.network;
                 failedAt = now;
             }

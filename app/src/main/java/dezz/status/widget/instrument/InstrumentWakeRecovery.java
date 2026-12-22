@@ -278,7 +278,9 @@ final class InstrumentWakeRecovery {
         // independent check may admit this cold start after an occupied snapshot.
         if (coldPending && waitingForVacancy) return;
         long after = Math.max(processAt, returnAfter >= 0 ? returnAfter : cycleAt);
-        if (beforeBootExit) {
+        // A camera cancels a pending DIM launch as well as a pending snapshot.
+        // In both cases callbacks received while it was visible cannot resume it.
+        if (coldPending) {
             if (vehiclePriority) return;
             after = Math.max(after, vehicleReleasedAt);
         }
@@ -318,26 +320,33 @@ final class InstrumentWakeRecovery {
 
     void vehiclePriority(boolean active) {
         if (vehiclePriority == active) return;
-        // A temporary camera/reverse hold may postpone only an untouched cold
-        // inquiry. Never preserve a pending snapshot, launch or retry budget.
-        boolean untouched = active && coldPending && beforeBootExit && !firstWindowPending
-                && firstWindowChecks == 0 && !host.launchBusy() && mayRequestEvidence()
-                && !presentation.observing() && !presentation.matched();
+        // MAIN owns both snapshot admission and the coordinator. Once admitted,
+        // launchBusy stays true through DIM and Activity until synchronous completion.
+        // A camera may interrupt the read-only phase, never that launch. A second
+        // camera before the next health sample still has no completed read to retire.
+        boolean canDeferRead = active && coldPending && beforeBootExit
+                && (firstWindowPending || lastWindowReadAt < 0) && mayRequestEvidence()
+                && !host.launchBusy() && presentation.currentFrameTicket() == 0 && preparedReadAt < 0;
         vehiclePriority = active;
         if (display < 0) return;
         host.trace("vehicle_priority active=" + active);
         if (active) {
             long exitAt = returnAfter;
             invalidate("vehicle_priority");
-            if (untouched) {
-                beforeBootExit = true;
+            if (canDeferRead) {
+                // Invalidate even a successful late answer. Keep the original DRIVE
+                // deadline and charge every interrupted snapshot against its budget.
+                beforeBootExit = firstWindowChecks < MAX_ATTEMPTS;
+                waitingForVacancy = firstWindowChecks > 0;
+                if (waitingForVacancy) host.trace("cold_window interrupted_by_vehicle=true checks="
+                        + firstWindowChecks + " observe_next_health=" + beforeBootExit);
                 // A second exit queued before the camera must still cancel this inquiry.
                 returnAfter = exitAt;
             }
             host.interruptLaunch("vehicle_priority");
         } else {
+            if (coldPending) vehicleReleasedAt = scheduler.now();
             if (beforeBootExit) {
-                vehicleReleasedAt = scheduler.now();
                 host.trace("cold_window waiting_for_post_vehicle_health=true withdrawn=true");
             }
             resume();
@@ -367,8 +376,13 @@ final class InstrumentWakeRecovery {
             }
             if (!firstWindowPending) beforeBootExit = false;
         }
+        // The 30 s fallback protects a missing BOOT_COMPLETED. With a confirmed
+        // boot, DRIVE and settled announcement, keep the first eligible mode-1
+        // sample even if the next periodic SDK read would be 15 seconds later.
+        boolean announcedExit = mode == 1 && beforeBootExit && bootComplete && bootAnnounced;
         if (!coldPending || display < 0 || !driving || !permitted
-                || (mode != 1 && mode != 3) || checkedAt < EARLY_HOST_MS
+                || (mode != 1 && mode != 3) || checkedAt < 0
+                || (checkedAt < EARLY_HOST_MS && !announcedExit)
                 || checkedAt > elapsedSinceBoot || elapsedSinceBoot - checkedAt > 1_500) return;
         if (withdrawn && bootExit && !driverChoice && mode == 1) {
             // A missing BOOT_COMPLETED must not deadlock a withdrawn cold start.
@@ -385,7 +399,7 @@ final class InstrumentWakeRecovery {
             long tabAt = host.firstWindowTabAt();
             long after = Math.max(Math.max(lastAnnouncement, vehicleReleasedAt), Math.max(tabAt, lastWindowReadAt));
             if (bootAnnounced && tabAt >= 0 && scheduler.now() - after > elapsedSinceBoot - checkedAt)
-                tryFirstWindow();
+                tryFirstWindow(checkedAt);
             return;
         }
         if (bootComplete || !deferred || blocked()) return;
@@ -398,14 +412,15 @@ final class InstrumentWakeRecovery {
      * snapshot. Neither a timer nor the end of a wait authorizes presentation.
      * The same budget covers transport loss, occupancy and the final vacant read.
      * Once a command is attempted it cannot spend this exemption again. */
-    private void tryFirstWindow() {
+    private void tryFirstWindow(long checkedAt) {
         if (!beforeBootExit || firstWindowPending || !feedback || !mayRequestEvidence()
                 || host.launchBusy() || firstWindowChecks >= MAX_ATTEMPTS) return;
         firstWindowPending = true;
         long ticket = ++generation;
         long deadline = began + WINDOW_MS;
         host.trace("cold_window check=" + ++firstWindowChecks + " withdrawn=true"
-                + " after_occupied=" + waitingForVacancy);
+                + " vacancy_required=" + waitingForVacancy + " sdk_elapsed_ms=" + checkedAt
+                + " since_ignition_ms=" + (scheduler.now() - began));
         host.tryFirstWindow(display, () -> generation == ticket && scheduler.now() <= deadline, outcome -> {
             if (generation != ticket || !firstWindowPending) return;
             firstWindowPending = false;

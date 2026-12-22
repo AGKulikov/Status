@@ -218,4 +218,121 @@ public class DriverHomeWindowTest {
             assertEquals(0, scope.nextRowCheck(410));
         }
     }
+
+    @Test public void dec22SilentMapNeedsFreshIndependentFramesAndCannotExtendFocus() {
+        scope.home(home, true, 1);
+        scope.home(home, false, 2);
+        assertTrue(scope.report("map", 1, true, 100));
+        assertEquals(3350, scope.nextProbe(100));
+        assertEquals(0, scope.geometryTicket(3449));
+        for (long t : new long[]{3450, 6950, 10450}) {
+            long ticket = scope.geometryTicket(t);
+            assertTrue(ticket > 0);
+            assertFalse(scope.geometry(ticket, t, t, false, false));
+            assertTrue(scope.geometry(ticket, t, t, true, false));
+            assertFalse(scope.geometry(ticket, t, t, true, true));
+            assertTrue(scope.keepRowHidden(t + 3500));
+        }
+        assertFalse(scope.visible(4101));
+        assertTrue(scope.keepRowHidden(13900));
+        assertEquals(0, scope.nextProbe(13900));
+        assertFalse(scope.keepRowHidden(15100));
+        assertFalse(scope.report("map", 1, true, 15100));
+    }
+
+    @Test public void geometryCannotStartWindowOrSurviveReleaseReplacementOrDisplayExit() {
+        for (int event=0; event<6; event++) {
+            DriverHomeWindow d = new DriverHomeWindow();
+            d.home(home, true, 1);
+            assertEquals(0, d.geometryTicket(2));
+            d.report("map", 1, true, 100);
+            long ticket=d.geometryTicket(3500);
+            assertFalse(d.geometry(ticket, 1900, 3500, true, false));
+            assertFalse(d.geometry(ticket, 3510, 3500, true, false));
+            switch(event) {
+                case 0: d.report("map",-1,true,3510); break;
+                case 1: d.report("map",0,true,3510); break;
+                case 2: d.leave(); break;
+                case 3: d.destroy(home); break;
+                case 4: assertTrue(d.geometry(ticket,3500,3510,true,true)); break;
+                default: d.report("next",1,true,3510);
+            }
+            assertFalse(d.geometry(ticket,3500,3520,true,false));
+            assertEquals(event==5,d.keepRowHidden(4000));
+            assertFalse(d.keepRowHidden(9000));
+        }
+    }
+
+    @Test public void signedReleaseStillRevokesFrameBridgeAfterFocusExpires() {
+        scope.home(home,true,0);
+        scope.report("map",1,true,10);
+        assertTrue(scope.geometry(scope.geometryTicket(3500),3500,3501,true,false));
+        assertTrue(scope.expire(4010));
+        assertFalse(scope.visible(4010));
+        scope.report("map",-1,true,4200);
+        assertFalse(scope.keepRowHidden(4550));
+        assertEquals(0,scope.geometryTicket(7000));
+    }
+
+    @Test public void newerExitWinsEvenImmediatelyAfterAQueuedRenewal() {
+        for (boolean foreign : new boolean[]{false, true}) {
+            DriverHomeWindow d = new DriverHomeWindow();
+            d.home(home, true, 1);
+            d.home(home, false, 2);
+            d.report("map", 1, true, 100);
+            long ticket = d.observationTicket(3450);
+            assertTrue(d.geometry(ticket, 3450, 3452, true, false));
+            assertEquals(0, d.geometryTicket(3500));
+            assertEquals(ticket, d.observationTicket(3500));
+            assertFalse(d.geometry(ticket, 3449, 3501, false, true));
+            assertTrue(d.geometry(ticket, 3500, 3501, false, !foreign, foreign));
+            assertFalse(d.keepRowHidden(3502));
+            assertFalse(d.geometry(ticket, 3503, 3504, true, false));
+            // Fullscreen may toggle back. A different app ended this HOME handoff.
+            assertEquals(!foreign, d.report("map", 1, true, 3505));
+        }
+    }
+
+    @Test public void exitCanRevokeBeforeFirstProbeAndDuringFinalCappedInterval() {
+        scope.home(home, true, 0);
+        scope.report("map", 1, true, 100);
+        assertTrue(scope.geometry(scope.observationTicket(110), 110, 120, false, true));
+        assertFalse(scope.keepRowHidden(121));
+        scope.report("map", 1, true, 200);
+        for (long t : new long[]{3550, 7050, 10550})
+            assertTrue(scope.geometry(scope.geometryTicket(t), t, t, true, false));
+        assertEquals(0, scope.nextProbe(11000));
+        assertTrue(scope.geometry(scope.observationTicket(11000), 11000, 11001, false, true));
+        assertFalse(scope.keepRowHidden(11002));
+    }
+
+    @Test public void cancelledNewOpeningCannotRestoreOldObservationTicket() {
+        scope.home(home, true, 0);
+        scope.report("map", 1, true, 100);
+        long ticket = scope.observationTicket(3450);
+        assertTrue(scope.cancel(scope.begin(home, true, 3451)));
+        assertFalse(scope.geometry(ticket, 3450, 3500, true, false));
+        assertFalse(scope.geometry(ticket, 3450, 3501, false, false, true));
+        assertFalse(scope.keepRowHidden(6300));
+    }
+
+    @Test public void atMostOneFallbackPerFrameAndNoReopeningAfterLostConfirmation() {
+        scope.home(home, true, 0);
+        scope.report("map", 1, true, 100);
+        assertFalse(scope.takeProbe(3449));
+        assertTrue(scope.takeProbe(3450));
+        assertEquals(500, scope.nextProbe(3450));
+        assertFalse(scope.takeProbe(3949));
+        assertTrue(scope.takeProbe(3950));
+        assertEquals(0, scope.nextProbe(3951));
+        assertFalse(scope.takeProbe(4050));
+        long ticket = scope.geometryTicket(4050);
+        assertFalse(scope.geometry(ticket, 3449, 4050, true, false));
+        assertTrue(scope.geometry(ticket, 4049, 4050, true, false));
+        assertTrue(scope.takeProbe(7549));
+        assertTrue(scope.takeProbe(8049));
+        assertEquals(0, scope.nextProbe(8100));
+        assertFalse(scope.geometry(ticket, 9000, 9049, true, false));
+        assertFalse(scope.keepRowHidden(9050));
+    }
 }

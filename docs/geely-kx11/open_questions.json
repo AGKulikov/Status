@@ -3628,6 +3628,34 @@
       "evidence": "docs/diagnostics/drive-407-2026-12-22/README_RU.md",
       "status": "FIELD 4.0.5 and 4.0.7, SOURCE and TEST compared, acceptance OPEN",
       "finding": "На второй загрузке 4.0.7 возврат Wi-Fi перед PLAY отработал. Подготовка через 3,005 с, команда через 7,727 с, состояние воспроизведения через 12,342 с. Проверить звук и переход очереди в ONLINE."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-22",
+      "evidence": "docs/tasks/408-fixes.md",
+      "status": "SOURCE, local TEST 4.0.8, FIELD OPEN",
+      "finding": "До первой команды прерванную проверку можно возобновить после снятия приоритета. Проверены шесть сценариев. Запуск после камеры без повторной загрузки подтвердить на KX11."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-22",
+      "evidence": "docs/tasks/408-fixes.md",
+      "status": "SOURCE, local TEST 4.0.8, FIELD OPEN",
+      "finding": "Раздельная отправка основной подсказки и проверка знака. На 13 позициях HUD успешны 44 из 52 статических вариантов вместо 28. При 122 м в статике отказа не было. Проверить движение, паузу потока, смену цели и выход из HOME."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-22",
+      "evidence": "docs/tasks/408-fixes.md",
+      "status": "SOURCE, local TEST 4.0.8, FIELD OPEN",
+      "finding": "Отдельно проверены отказ 133 во время HELLO, отключение 22, гонка регистрации и ограниченный повтор C5. Проверить реальные уведомления и подтверждение на iPhone."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-22",
+      "evidence": "docs/tasks/408-fixes.md",
+      "status": "SOURCE, local TEST 4.0.8, FIELD OPEN",
+      "finding": "Проверены конечное ожидание первого Wi-Fi, отсутствие блокировки PLAY диагностикой и ранний поиск альтернативы при зависшем DNS. Время до звука и переход OFFLINE в ONLINE на устройстве неизвестны."
     }
   ]
 }

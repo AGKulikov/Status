@@ -64,7 +64,11 @@ class DirectGuidanceWiring(unittest.TestCase):
         progress = body(publisher, 'private RouteProgressSample readRouteProgress(')
         self.assertEqual(1, (read + progress).count('invoke(routePosition, "getPoint")'))
         self.assertIn('readRouteProgress(route, routePosition, matchedPoint)', read)
-        self.assertIn('fixOrder.accept(onRoute, number(tryInvoke(location, "getRelativeTime")', read)
+        self.assertEqual(1, read.count('tryInvoke(location, "getRelativeTime")'))
+        self.assertLess(read.index('nativeFixTime = number(tryInvoke(location, "getRelativeTime")'),
+                        read.index('fixOrder.accept(onRoute, nativeFixTime)'))
+        self.assertLess(read.index('!refresh.takeNewFix(routeEpoch, nativeFixTime)'),
+                        read.index('fixOrder.accept(onRoute, nativeFixTime)'))
         self.assertIn('fixOrder.reset();', body(publisher, 'private void resetCardSources('))
         self.assertIn('decision.routeLost();', body(publisher, 'private void scheduleRouteReconcile('))
         self.assertIn('decision.routeFinished(routeEpoch);', body(publisher, 'private void scheduleRouteReconcile('))

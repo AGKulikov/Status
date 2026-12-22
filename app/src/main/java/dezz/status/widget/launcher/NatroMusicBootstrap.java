@@ -21,6 +21,11 @@ final class NatroMusicBootstrap {
     private static final Uri ENDPOINT=Uri.parse("content://"+AUTHORITY);
     private static final ThreadPoolExecutor IPC=new ThreadPoolExecutor(0,1,30,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(1),r->new Thread(r,"natro-music-bootstrap"),new ThreadPoolExecutor.AbortPolicy());
+    // Diagnostic ConnectivityManager calls can block independently of the
+    // required Wi-Fi guard. Drop concurrent samples instead of queuing them.
+    private static final ThreadPoolExecutor ROUTE_SAMPLE = new ThreadPoolExecutor(
+            0, 1, 10, TimeUnit.SECONDS, new SynchronousQueue<>(),
+            r -> new Thread(r, "music-network-sample"), new ThreadPoolExecutor.DiscardPolicy());
     private static volatile Request current;
     private static final AtomicLong REQUEST_NUMBER=new AtomicLong();
     private static final AtomicReference<String> SPARE_ID=new AtomicReference<>();
@@ -126,7 +131,9 @@ final class NatroMusicBootstrap {
                         final long queuedAt=SystemClock.elapsedRealtime();
                         IPC.execute(()->{
                             if(!allowed()){finish("cancelled_before_play");return;}
-                            journal("before_play, dispatch_queue_ms="+(SystemClock.elapsedRealtime()-queuedAt)+","+MediaAutoResumeWifi.snapshot(context));
+                            // The real dispatch checks Wi-Fi under the execution lock.
+                            // Avoid a second synchronous enumeration on the token path.
+                            observeStage("before_play, dispatch_queue_ms="+(SystemClock.elapsedRealtime()-queuedAt));
                             MediaResumeCommand.DispatchTrace trace=MediaAutoResumeController.guardedBrowserDispatch(
                                     context,Request.this::allowed,()->{
                                         MediaResumeCommand.DispatchTrace result=MediaResumeCommand.playBrowserSession(
@@ -147,7 +154,7 @@ final class NatroMusicBootstrap {
             ContentProviderClient client=null;
             try {
                 callback.writeToParcel(parcel,0);parcel.setDataPosition(0);
-                journal("acquire_started,"+MediaAutoResumeWifi.snapshot(context));
+                observeStage("acquire_started");
                 if(!canPrepare("before_acquire"))return;
                 long acquisitionAt=SystemClock.elapsedRealtime();
                 client=context.getContentResolver().acquireUnstableContentProviderClient(ENDPOINT);
@@ -160,7 +167,7 @@ final class NatroMusicBootstrap {
                 Bundle args=new Bundle();
                 args.putBoolean("progress_v2",true);
                 args.putParcelable("callback",ResultReceiver.CREATOR.createFromParcel(parcel));
-                journal("prepare,"+MediaAutoResumeWifi.snapshot(context));
+                observeStage("prepare");
                 if(!canPrepare("before_prepare_call"))return;
                 long callAt=SystemClock.elapsedRealtime();
                 boolean cold = callAt <= 120000;
@@ -188,6 +195,20 @@ final class NatroMusicBootstrap {
             return stage+", source_elapsed_ms="+source+", preparation_age_ms="+age
                     +", phase_ms="+phase+", phase_scope=previous_reported_stage_or_request"
                     +", callback_delay_ms="+(now-source);
+        }
+        private void observeStage(String stage) {
+            journal(stage);
+            if (!DiagnosticJournal.isEnabled()) return;
+            long requested = SystemClock.elapsedRealtime();
+            try {
+                ROUTE_SAMPLE.execute(() -> {
+                    if (current != this || !DiagnosticJournal.isEnabled()) return;
+                    String network = MediaAutoResumeWifi.snapshot(context);
+                    long age = SystemClock.elapsedRealtime() - requested;
+                    if (current == this && age >= 0 && age <= 1_000L && DiagnosticJournal.isEnabled())
+                        journal("network_sample, requested_at=" + stage + ", read_ms=" + age + "," + network);
+                });
+            } catch (RuntimeException ignored) { /* Optional evidence cannot block playback. */ }
         }
         void journal(String stage){DiagnosticJournal.infoAsync("music-bootstrap","request_no="+number+", attempt="+attempt+", elapsed_ms="+(SystemClock.elapsedRealtime()-started)+", stage="+stage);}
         synchronized void finish(String reason){

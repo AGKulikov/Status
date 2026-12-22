@@ -192,13 +192,22 @@ CORRIDOR = """
         for(String reason:new String[]{"tip","arm","narrow","road"})
             new HudFactoryPlacement().corridorBlocked(reason);
         hud=false;
-        new HudFactoryPlacement().corridorBlocked("");
+        // A wide cluster also admits a measured, unmasked side only for a combined sign.
+        for(boolean side:new boolean[]{false,true}) {
+            new HudFactoryPlacement().corridorPass(side,false);
+            new HudFactoryPlacement().corridorPass(side,true);
+        }
+        for(String reason:new String[]{"tip","arm","narrow","road"})
+            new HudFactoryPlacement().corridorBlocked(reason);
+        HudFactoryPlacement plain=new HudFactoryPlacement();
+        plain.lowerBody=true;
+        plain.corridorBlocked("");
     }
 """
 
 
 class HudSideCorridorTest(unittest.TestCase):
-    def test_hud_only_guards_body_and_full_arm_until_publication(self):
+    def test_hud_and_wide_cluster_guard_body_and_full_arm_until_publication(self):
         entry = "    public static void main(String[] args) throws Exception {"
         self.assertEqual(placement.REPLAY.count(entry), 1)
         replay = placement.REPLAY.replace(

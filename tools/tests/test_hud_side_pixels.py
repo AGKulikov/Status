@@ -134,19 +134,23 @@ class HudSidePixelTest(unittest.TestCase):
                         assert !c.reserveExactIfClear("primary_turn","test",55,37,f);
                     }
 
-                    static void maskedSide(boolean right,int pad) {
+                    static void maskedSide(boolean right,int pad,boolean corridor) {
                         var c=new MapOverlayPlacementCoordinator(true);
                         c.attach(new Projection(),728,190);
                         c.updateNavigationState(true,true,0,0,55.0163,37,24);
+                        if(corridor)c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+                            new float[]{0,0,728,54, 0,149,728,190});
                         c.beginLayout();
                         int arm=52+pad,w=73+arm,h=90,left=right?0:arm,tip=right?w-pad:pad;
                         Footprint raw=new Footprint(right?"RIGHT_CENTER":"LEFT_CENTER",w,h,
                                 (float)tip/w,.5f,new RectF(left,0,left+73,h),3);
                         var plan=c.new TurnPlan("primary_turn",55,37,0,0,null,1000);
                         assert plan.needsCursorSide();
-                        plan.consider(plan.cursorSides(java.util.List.of(raw)));
+                        if(corridor)plan.considerCursorStrip(java.util.List.of(raw));
+                        else plan.consider(plan.cursorSides(java.util.List.of(raw)));
                         Footprint f=plan.finish(false);
                         assert f!=null && f.cursorSide() && f.sideRise()>0;
+                        if(corridor)assert f.sideRise()>=25 && f.sideRise()<=29;
                         assert c.reserveExactIfClear("primary_turn","test",55,37,f);
                         assert Math.abs(f.anchorX*w-tip)<.001f;
                         assert Math.abs(f.anchorY*f.height-(45+f.sideRise()))<.001f;
@@ -200,7 +204,8 @@ class HudSidePixelTest(unittest.TestCase):
                         for(int d:new int[]{-32,-28,0,28,32}) for(int span:new int[]{29,38})
                             for(int reach:new int[]{32,40}) centrePixels(d,span,reach);
                         for(boolean right:new boolean[]{false,true})
-                            for(int pad:new int[]{0,3})maskedSide(right,pad);
+                            for(int pad:new int[]{0,3})for(boolean corridor:new boolean[]{false,true})
+                                maskedSide(right,pad,corridor);
                         for(boolean right:new boolean[]{false,true})
                             for(boolean fractional:new boolean[]{false,true})
                                 for(int variant=Footprint.FIRST_TIP_MASK;variant<=Footprint.LAST_TIP_MASK;variant++)

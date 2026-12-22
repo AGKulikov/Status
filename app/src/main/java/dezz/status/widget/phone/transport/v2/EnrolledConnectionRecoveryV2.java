@@ -5,6 +5,7 @@ import java.util.function.BooleanSupplier;
 
 /** Recent pre-connection 133s for the sole enrolled phone on the serialized Route A worker. */
 public final class EnrolledConnectionRecoveryV2 {
+    private static final long PUBLICATION_PRESENCE_WINDOW_MS = 2_000L;
     private static final long FIRST_PRESENCE_WINDOW_MS = 30_000L;
     public static final long MAX_PRESENCE_WINDOW_MS = 60_000L;
     private static final long HISTORY_TTL_MS = 120_000L;
@@ -13,6 +14,7 @@ public final class EnrolledConnectionRecoveryV2 {
     private static final int REPEATED_TIMEOUT_COUNT = 4;
     private BleRouteEpoch activeEpoch;
     private String enrollment;
+    private String disconnectedDuringPublication;
     private BleRouteToken failedOwner;
     private long lastFailureMs;
     private int distinctFailures;
@@ -37,6 +39,7 @@ public final class EnrolledConnectionRecoveryV2 {
     public void activate(BleRouteEpoch epoch, IphoneAcquisitionModeV2 mode,
                          BooleanSupplier claimReplacement) {
         activeEpoch = epoch;
+        disconnectedDuringPublication = null;
         resetSeriesAllowance();
         resetReplacement();
         if (mode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
@@ -155,8 +158,20 @@ public final class EnrolledConnectionRecoveryV2 {
                 && consecutiveSlowFailures >= REPEATED_TIMEOUT_COUNT;
     }
 
+    /** One short scan after a real disconnect in the first publication wait. No 133 credit. */
+    public void publicationDisconnected(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record) {
+        if (record != null && epoch.equals(activeEpoch)) disconnectedDuringPublication = identity(record);
+    }
+
     public long remaining(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record, long now) {
         if (!epoch.equals(activeEpoch)) return 0;
+        if (disconnectedDuringPublication != null) {
+            String previous = disconnectedDuringPublication;
+            disconnectedDuringPublication = null;
+            if (record != null && previous.equals(identity(record)) && failedOwner == null) {
+                return PUBLICATION_PRESENCE_WINDOW_MS;
+            }
+        }
         if (!current(record, now)) {
             // Startup also calls remaining() before the first attempt. Keep the unspent
             // allowance there, but do not transfer a partial series to another identity.
@@ -214,6 +229,7 @@ public final class EnrolledConnectionRecoveryV2 {
         resetSeriesAllowance();
         failedOwner = null;
         enrollment = null;
+        disconnectedDuringPublication = null;
         distinctFailures = 0;
         consecutiveSlowFailures = 0;
         singleCallOwner = null;

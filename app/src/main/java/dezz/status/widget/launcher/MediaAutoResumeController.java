@@ -393,7 +393,7 @@ public final class MediaAutoResumeController {
         }
         // Re-arm even after a transient connection that vanished before dispatch.
         MediaAutoResumeWifi.await(app, () -> EXACT_TIMER.execute(() -> execute(app, bootToken, attempt)),
-                probe -> EXACT_TIMER.schedule(probe, 350L, TimeUnit.MILLISECONDS));
+                (probe, delay) -> EXACT_TIMER.schedule(probe, delay, TimeUnit.MILLISECONDS));
         if (wait == MediaAutoResumeWifi.Wait.FIRST && YANDEX_MUSIC_PACKAGE.equals(target)) {
             DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_wait_started, since_capture_ms="
                     + elapsedSince(state, KEY_CAPTURE_ELAPSED, executeAt));

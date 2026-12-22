@@ -97,7 +97,7 @@ public final class AndroidCentralRoute {
         FULL, VERIFIED_REDISCOVERY, WAITING, NOTIFICATIONS_ONLY
     }
 
-    public enum HelperBlock { MULTIPLE_SERVICES, HELLO_REJECTED, HELLO_STATUS_242, ROUTINE_UNAVAILABLE }
+    public enum HelperBlock { MULTIPLE_SERVICES, HELLO_REJECTED, HELLO_STATUS_242, HELLO_STATUS_133, ROUTINE_UNAVAILABLE }
 
     // Absence is not a refusal. Preserve the short first HELLO retry even if F201 first
     // appears after minutes, without restarting either budget on changing inventories.
@@ -432,7 +432,7 @@ public final class AndroidCentralRoute {
         // attempt or fall through in the adapter to a generic link-loss/retirement path.
         if (state.phase != Phase.CONNECTING) return BleRouteTransition.accepted(observed);
         return registeredConnectionFailure(observed, ownerCallback,
-                "Android GATT status 133", actualReassertCalls);
+                "Android GATT status 133", actualReassertCalls, false);
     }
 
     /**
@@ -447,11 +447,22 @@ public final class AndroidCentralRoute {
 
     public static BleRouteTransition<State> registeredSilentConnection(
             State state, BleRouteToken ownerCallback, int actualReassertCalls) {
+        return registeredSilentConnection(state, ownerCallback, actualReassertCalls, false);
+    }
+
+    /** A positive post-update check before the normal deadline is progress, not a GATT error. */
+    public static BleRouteTransition<State> registeredSilentConnection(
+            State state, BleRouteToken ownerCallback, int actualReassertCalls, boolean earlyCheck) {
+        boolean early = earlyCheck && state != null && !state.connectionError133
+                && state.phase == Phase.CONNECTING && state.sameOwnerReassertions == 0
+                && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
+                && actualReassertCalls == 0;
         return registeredConnectionFailure(state, ownerCallback,
-                state != null && state.connectionError133
+                early ? "post-update registration confirmed; connection callback pending"
+                : state != null && state.connectionError133
                         ? "No connection progress after Android GATT status 133"
                         : "Android registered GATT privately but withheld its callback",
-                actualReassertCalls);
+                actualReassertCalls, early);
     }
 
     /** A rejected actual retry has no accepted connect window to wait for. */
@@ -469,12 +480,12 @@ public final class AndroidCentralRoute {
         // Rejection does not prove teardown: use the unchanged retry/retirement budget.
         return registeredConnectionFailure(state, attempt,
                 exception ? "same-wrapper connect threw synchronously"
-                        : "same-wrapper connect rejected synchronously", actualReassertCalls);
+                        : "same-wrapper connect rejected synchronously", actualReassertCalls, false);
     }
 
     private static BleRouteTransition<State> registeredConnectionFailure(
             State state, BleRouteToken ownerCallback, String failureDetail,
-            int actualReassertCalls) {
+            int actualReassertCalls, boolean earlyCheck) {
         if (!matchesRegisteredConnection(state, ownerCallback)) {
             return BleRouteTransition.ignored(state);
         }
@@ -518,15 +529,16 @@ public final class AndroidCentralRoute {
                 State waiting = copyWithReassertions(state, Phase.WAIT_SYSTEM_CONNECTION,
                         timer, state.activeOwnerId, state.nextOwnerId, state.consecutiveFailures,
                         retryIndex, failureDetail + "; early enrolled presence scan");
-                return BleRouteTransition.accepted(waiting,
-                        op(BleRouteEffect.Type.CANCEL_DEADLINE, completed,
-                                "registered connection recovery"),
-                        op(BleRouteEffect.Type.REPORT_ERROR, completed,
-                                failureDetail + "; retaining registered wrapper for presence recovery"),
-                        op(BleRouteEffect.Type.START_SCAN, timer,
-                                "exact enrolled presence during registered retry window"),
-                        BleRouteEffect.retry(timer, REGISTERED_ERROR_REASSERT_MS[retryIndex],
-                                "bounded presence window; same registered wrapper only"));
+                List<BleRouteEffect> effects = new ArrayList<>();
+                effects.add(op(BleRouteEffect.Type.CANCEL_DEADLINE, completed,
+                        "registered connection recovery"));
+                if (!earlyCheck) effects.add(op(BleRouteEffect.Type.REPORT_ERROR, completed,
+                        failureDetail + "; retaining registered wrapper for presence recovery"));
+                effects.add(op(BleRouteEffect.Type.START_SCAN, timer,
+                        "exact enrolled presence during registered retry window"));
+                effects.add(BleRouteEffect.retry(timer, REGISTERED_ERROR_REASSERT_MS[retryIndex],
+                        "bounded presence window; same registered wrapper only"));
+                return new BleRouteTransition<>(waiting, effects, true);
             }
             State waiting = copyWithReassertions(state, Phase.WAIT_REASSERT, timer,
                     ownerCallback.ownerId, state.nextOwnerId, state.consecutiveFailures,
@@ -768,6 +780,11 @@ public final class AndroidCentralRoute {
         if (block == null || !expects(state, expected, token)
                 || state.acquisitionMode != IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY) {
             return BleRouteTransition.ignored(state);
+        }
+        // A completed HELLO 133 is ambiguous. Spend only the first short wait of this
+        // proof exchange. Neither Service Changed nor a changing graph refunds it.
+        if (block == HelperBlock.HELLO_STATUS_133 && state.helper.blocks != 0) {
+            return retry(state, token, "C4 HELLO 133 after publication retry; retire exact owner");
         }
         BleRouteToken timer = nextOperation(token);
         if (timer == null) return counterExhausted(state, token, "operation");
@@ -1339,7 +1356,7 @@ public final class AndroidCentralRoute {
             BleRouteToken scan = token(state, owner, 1L);
             State waiting = copy(state, Phase.WAIT_ENROLLED_PRESENCE, scan, owner,
                     afterOwnerAllocation(owner), state.consecutiveFailures,
-                    "distinct enrolled GATT clients returned 133; awaiting exact BLE presence");
+                    "enrolled GATT recovery; awaiting exact BLE presence");
             return BleRouteTransition.accepted(waiting,
                     op(BleRouteEffect.Type.START_SCAN, scan, "connectable enrolled BLE before fallback"),
                     BleRouteEffect.deadline(scan, Math.min(remainingPresenceMs,

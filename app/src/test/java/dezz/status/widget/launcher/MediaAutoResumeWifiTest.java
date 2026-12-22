@@ -15,6 +15,8 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 @RunWith(RobolectricTestRunner.class) @Config(sdk=28,application=Application.class)
 public class MediaAutoResumeWifiTest {
     private final java.util.ArrayList<Runnable> probes=new java.util.ArrayList<>();
+    private final java.util.ArrayList<Long> delays=new java.util.ArrayList<>();
+    private void schedule(Runnable task, long delay){ probes.add(task); delays.add(delay); }
     Context context; ConnectivityManager manager; ShadowConnectivityManager shadow;
     Network wifi=network(41); int starts;
     static Network network(int id){return ReflectionHelpers.callConstructor(Network.class,ClassParameter.from(int.class,id));}
@@ -41,10 +43,10 @@ public class MediaAutoResumeWifiTest {
     @Test public void connectedWifiNeedsNoValidatedInternet(){
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         assertTrue(MediaAutoResumeWifi.connected(context));
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);assertEquals(1,starts);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);assertEquals(1,starts);
     }
     @Test public void lateConnectionInvokesWithoutAnotherTimerAndStopRejectsStaleCallback(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);assertEquals(0,starts);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);assertEquals(0,starts);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);assertEquals(0,starts);
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
@@ -53,15 +55,15 @@ public class MediaAutoResumeWifiTest {
         assertTrue(shadow.getNetworkCallbacks().isEmpty());
     }
     @Test public void repeatedWaitKeepsOneSubscriptionAndUsesCurrentPlan(){
-        MediaAutoResumeWifi.await(context,()->starts+=100,probes::add);
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts+=100,this::schedule);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         assertEquals(1,shadow.getNetworkCallbacks().size());
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         shadow.getNetworkCallbacks().iterator().next().onAvailable(wifi);assertEquals(1,starts);
     }
     @Test public void linkChangeRechecksConnectionWithoutSpendingTheFallbackPeriod(){
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,false);
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
@@ -75,7 +77,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
         MediaAutoResumeWifi.stop();
         shadow.clearAllNetworks();
-        MediaAutoResumeWifi.await(context,()->starts+=10,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts+=10,this::schedule);
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         cb.onLinkPropertiesChanged(wifi,new LinkProperties());
         assertEquals(1,starts);
@@ -83,7 +85,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(11,starts);
     }
     @Test public void lateNetworkInfoGetsOneShortProbeEvenWithoutAnotherCallback(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,false);
         cb.onAvailable(wifi);
@@ -98,7 +100,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,probes.size());
     }
     @Test public void staleProbeCannotTriggerANewBootOrPollIndefinitely(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         for (int i=0; i<6; i++) {
@@ -109,13 +111,13 @@ public class MediaAutoResumeWifiTest {
         cb.onAvailable(wifi);
         assertEquals(7,probes.size());
         MediaAutoResumeWifi.stop();
-        MediaAutoResumeWifi.await(context,()->starts+=10,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts+=10,this::schedule);
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         probes.get(6).run();
         assertEquals(0,starts);
     }
     @Test public void kx11LateConnectedAfterOneSecondDoesNotWaitForFiveSecondAlarm(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         probes.get(0).run();
@@ -129,7 +131,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(3,probes.size());
     }
     @Test public void newWifiAtEndOfOldProbeBurstGetsItsOwnBoundedChecks(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         for(int i=0;i<5;i++) probes.get(i).run();
@@ -148,7 +150,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(7,probes.size());
     }
     @Test public void confirmedLossAndReturnCanReuseNetworkIdAndPendingProbe(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         for(int i=0;i<5;i++) probes.get(i).run();
@@ -163,7 +165,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
     }
     @Test public void rearmingAfterLostDispatchDoesNotInheritExhaustedProbeBudget(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         for(int i=0;i<5;i++) probes.get(i).run();
@@ -172,7 +174,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
         // Wi-Fi vanished by the actual PLAY guard. No onLost or onAvailable follows.
         shadow.clearAllNetworks();
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         assertEquals(6,probes.size());
         probes.get(5).run();
         assertEquals(7,probes.size());
@@ -182,17 +184,17 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,shadow.getNetworkCallbacks().size());
     }
     @Test public void wifiLostAtDispatchGetsOneBoundedBurstWithoutAnotherNetworkEvent(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         cb.onAvailable(wifi);
         assertEquals(1,starts);
         assertTrue(probes.isEmpty());
         shadow.clearAllNetworks();
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         for(int i=0;i<6;i++){
             // A duplicate alarm must not extend this new series.
-            MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+            MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
             assertEquals(i+1,probes.size());
             probes.get(i).run();
         }
@@ -200,7 +202,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
     }
     @Test public void manualPauseWinsWhenWifiReturnsDuringRearmedProbe(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         cb.onAvailable(wifi);
@@ -209,7 +211,7 @@ public class MediaAutoResumeWifiTest {
         BootPlayPermit permit=new BootPlayPermit(current::get,()->MediaAutoResumeWifi.connected(context));
         assertEquals(BootPlayPermit.Decision.WAIT_FOR_WIFI,BootPlayPermit.beforePlay(permit));
         java.util.List<BootPlayPermit.Decision> decisions=new java.util.ArrayList<>();
-        MediaAutoResumeWifi.await(context,()->decisions.add(BootPlayPermit.beforePlay(permit)),probes::add);
+        MediaAutoResumeWifi.await(context,()->decisions.add(BootPlayPermit.beforePlay(permit)),this::schedule);
         current.set(false); // The user paused before the queued probe, cleanup is still pending.
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         probes.get(0).run();
@@ -218,7 +220,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
     }
     @Test public void lossOfAnOlderNetworkDoesNotResetTheCurrentBudget(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         Network replacement=network(43);
@@ -232,7 +234,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(0,starts);
     }
     @Test public void duplicateCallbacksDoNotExtendTheSameWifiProbeBurst(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         for(int i=0;i<6;i++) {
@@ -245,7 +247,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(0,starts);
     }
     @Test public void consumedTimerDoesNotBlockRearmingAfterBriefWifiLoss(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         cb.onAvailable(wifi);
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
@@ -253,7 +255,7 @@ public class MediaAutoResumeWifiTest {
         assertEquals(1,starts);
         probes.get(0).run();
         shadow.clearAllNetworks();
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         cb.onAvailable(wifi);
         assertEquals(2,probes.size());
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
@@ -261,14 +263,14 @@ public class MediaAutoResumeWifiTest {
         assertEquals(2,starts);
     }
     @Test public void callbackBurstIsOneShotAndTransientLossCanRearm(){
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         ConnectivityManager.NetworkCallback cb=shadow.getNetworkCallbacks().iterator().next();
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         cb.onAvailable(wifi);
         cb.onCapabilitiesChanged(wifi,manager.getNetworkCapabilities(wifi));
         assertEquals(1,starts);
         shadow.clearAllNetworks();
-        MediaAutoResumeWifi.await(context,()->starts++,probes::add);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
         assertEquals(1,starts);
         add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
         cb.onAvailable(wifi);
@@ -301,5 +303,40 @@ public class MediaAutoResumeWifiTest {
         assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(2,101,5100));
         MediaAutoResumeWifi.stop();
         assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(2,102,5101));
+    }
+
+    @Test public void firstColdWaitCanObserveWifiWithoutAnyNetworkCallback() {
+        assertEquals(MediaAutoResumeWifi.Wait.FIRST,MediaAutoResumeWifi.offline(912,3000,3000));
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+        assertEquals(1,probes.size());
+        for (int n=0;n<4;n++) {
+            MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+            assertEquals(n+1,probes.size());
+            probes.get(n).run();
+        }
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(4).run();
+        assertEquals(1,starts);
+        shadow.getNetworkCallbacks().iterator().next().onAvailable(wifi);
+        assertEquals(1,starts);
+        MediaAutoResumeWifi.release(912,4750,true);
+        assertTrue(shadow.getNetworkCallbacks().isEmpty());
+    }
+
+    @Test public void firstColdWaitCannotRearmForeverOrCrossStop() {
+        MediaAutoResumeWifi.offline(912,3000,3000);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+        for (int i=0; i<6; i++) probes.get(i).run();
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+        assertEquals(6,probes.size());
+        assertEquals(java.util.Arrays.asList(350L,350L,500L,700L,1000L,1300L),delays);
+        MediaAutoResumeWifi.stop();
+        MediaAutoResumeWifi.offline(913,8000,8000);
+        MediaAutoResumeWifi.await(context,()->starts+=10,this::schedule);
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(5).run();
+        assertEquals(0,starts);
+        probes.get(6).run();
+        assertEquals(10,starts);
     }
 }

@@ -35,9 +35,20 @@ public final class StatusBarSurfaceContext {
             }
         };
 
+        static final Runnable recheck = () -> {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (!driverWindow.takeProbe(now)) return;
+            schedule(now); // One fallback for a coalesced/failed request, never a lease extension.
+            WidgetService service = WidgetService.getInstance();
+            if (service != null) service.refreshAutomaticNavigatorEvidence();
+        };
+
         static void schedule(long now) {
             synchronized (driverWindow) {
                 handler.removeCallbacks(expire);
+                handler.removeCallbacks(recheck);
+                long probe = driverWindow.nextProbe(now);
+                if (probe > 0) handler.postDelayed(recheck, probe);
                 long delay = driverWindow.nextRowCheck(now);
                 if (delay > 0) handler.postDelayed(expire, delay);
             }
@@ -63,6 +74,24 @@ public final class StatusBarSurfaceContext {
             notifySurfaceChanged();
         }
         return ticket;
+    }
+
+    static long driverGeometryTicket() {
+        return driverWindow.geometryTicket(android.os.SystemClock.elapsedRealtime());
+    }
+
+    static long driverObservationTicket() {
+        return driverWindow.observationTicket(android.os.SystemClock.elapsedRealtime());
+    }
+
+    static void driverGeometry(long ticket, long sampled, boolean windowed, boolean left,
+                               boolean foreignApp) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (driverWindow.geometry(ticket, sampled, now, windowed, left, foreignApp)) {
+            trace(foreignApp ? "frame_other_app" : left ? "frame_left" : "frame_confirmed");
+            Main.schedule(now);
+            if (left || foreignApp) notifySurfaceChanged();
+        }
     }
 
     static long driverOpening() {

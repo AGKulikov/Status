@@ -65,24 +65,41 @@ final class MediaAutoResumeWifi {
         try {
             ConnectivityManager cm=context.getSystemService(ConnectivityManager.class);
             if(cm==null)return false;
-            for(Network network:cm.getAllNetworks()) {
-                NetworkCapabilities caps=cm.getNetworkCapabilities(network);
-                if(caps==null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
-                android.net.NetworkInfo info=cm.getNetworkInfo(network);
-                if(info!=null && info.isConnected())return true;
+            // A just-removed Ethernet entry may throw while the new default
+            // Wi-Fi is already connected. One stale entry cannot veto the rest.
+            Network active = null;
+            try { active = cm.getActiveNetwork(); } catch (RuntimeException ignored) {}
+            if (connectedWifi(cm, active)) return true;
+            for (Network network : cm.getAllNetworks()) {
+                if (network != null && !network.equals(active) && connectedWifi(cm, network))
+                    return true;
             }
         } catch(RuntimeException ignored) { }
         return false;
     }
 
+    private static boolean connectedWifi(ConnectivityManager cm, Network network) {
+        if (network == null) return false;
+        try {
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return false;
+            android.net.NetworkInfo info = cm.getNetworkInfo(network);
+            return info != null && info.isConnected();
+        } catch (RuntimeException removed) { return false; }
+    }
+
     private static final class WifiCallback extends ConnectivityManager.NetworkCallback {
         private final Context context;
-        private final java.util.function.Consumer<Runnable> afterHandover;
+        private final java.util.function.BiConsumer<Runnable, Long> afterHandover;
         private boolean pending;
         private Network candidate;
         private int probes;
+        // Cover the first five-second fallback period with the same six calls.
+        // Once Android reports a handover use the original short retry interval.
+        private static final long[] COLD_DELAYS = {350, 350, 500, 700, 1000, 1300};
+        private boolean cold;
 
-        WifiCallback(Context context, java.util.function.Consumer<Runnable> afterHandover) {
+        WifiCallback(Context context, java.util.function.BiConsumer<Runnable, Long> afterHandover) {
             this.context = context;
             this.afterHandover = afterHandover;
         }
@@ -90,13 +107,14 @@ final class MediaAutoResumeWifi {
         // Called only under the watcher lock. A probe queued before the handover
         // belongs to the new burst instead of competing with a second timer.
         private void scheduleProbe() {
-            if (!pending && probes < 6) {
+            if (!pending && probes < COLD_DELAYS.length) {
                 pending = true;
-                afterHandover.accept(() -> changed(null, false));
+                afterHandover.accept(() -> changed(null, false), cold ? COLD_DELAYS[probes] : 350L);
             }
         }
 
-        private void rearm() {
+        private void rearm(boolean firstWait) {
+            cold = firstWait;
             probes = 0;
             scheduleProbe();
         }
@@ -109,6 +127,7 @@ final class MediaAutoResumeWifi {
                 if (network == null) {
                     probes++;
                 } else if (!pending || (available && !network.equals(candidate))) {
+                    cold = false;
                     candidate = network;
                     probes = 0;
                 }
@@ -140,7 +159,8 @@ final class MediaAutoResumeWifi {
     }
 
     static synchronized void await(Context context, Runnable action,
-                                   java.util.function.Consumer<Runnable> afterHandover) {
+                                   java.util.function.BiConsumer<Runnable, Long> afterHandover) {
+        boolean firstWait = callback == null && waitingSince >= 0;
         boolean rearming = callback != null && ready == null;
         ready = action;
         if (callback == null) {
@@ -156,10 +176,11 @@ final class MediaAutoResumeWifi {
         if (ready != null && connected(context)) {
             ready = null;
             action.run();
-        } else if (ready != null && rearming) {
-            // The one-shot fired, but Wi-Fi vanished before guarded dispatch.
-            // Another callback may never arrive. Duplicate alarms cannot rearm.
-            callback.rearm();
+        } else if (ready != null && (firstWait || rearming)) {
+            // ECARX may omit the very first availability callback as well as
+            // the next one after a drop. Use the existing six-probe budget.
+            // A duplicate alarm must not start another probe chain.
+            callback.rearm(firstWait && callback.candidate == null);
         }
     }
 

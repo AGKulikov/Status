@@ -18,7 +18,7 @@ class InvalidRoutineHandleTest(unittest.TestCase):
             "private boolean currentEpoch(", "private static boolean isRoutineC4(",
             "private boolean currentRoutineCallback(", "private boolean recoverRoutineInvalidHandle(",
             "private void resetRoutineExchange(", "private void resetRoutineConnectionState(",
-            "private void advanceRoutineStage(", "private void discoverServices(",
+            "private void advanceRoutineStage(", "private void discoverServices(", "private void deferHelper(",
             "private void noteServiceInventory(", "private void noteCacheSensitiveFailure(",
             "private void maybeRefreshGattCache(")]
         bodies.append(re.search(r"private static final int CACHE_REFRESH_FAILURE_THRESHOLD = \d+;", source)[0])
@@ -107,7 +107,8 @@ public class InvalidHandleReplay {
     boolean readRoutineC4(BluetoothGattCharacteristic c){throw new AssertionError();}
     void postServices(BleRouteToken t,Object o){throw new AssertionError();}
     void failRoutineTransport(String detail){throw new AssertionError(detail);}
-    void deferHelper(BleRouteToken t,AndroidCentralRoute.HelperBlock b){throw new AssertionError();}
+    long deadline;
+    boolean hello133;
     void apply(BleRouteTransition<AndroidCentralRoute.State> transition) {
         state=transition.state;
         for (BleRouteEffect effect:transition.effects) switch(effect.type) {
@@ -115,11 +116,13 @@ public class InvalidHandleReplay {
             case DISCOVER_SERVICES: discoverServices(effect.token); break;
             case CLOSE_GATT:
                 closures++;
+                if (hello133) { assert !owner.cacheRefreshRequested; break; }
                 assert owner.cacheRefreshRequested;
                 noteCacheSensitiveFailure(owner,133,"connection");
                 maybeRefreshGattCache(owner);
                 break;
-            case ARM_DEADLINE: case CANCEL_DEADLINE: case REPORT_ERROR: break;
+            case ARM_DEADLINE: deadline=effect.delayMillis; break;
+            case CANCEL_DEADLINE: case REPORT_ERROR: break;
             default: throw new AssertionError(effect.type);
         }
     }
@@ -196,7 +199,53 @@ public class InvalidHandleReplay {
             ProcessGattRegistrationGateV2.release(owner);
         }
     }
+    void completedHello133(boolean disconnect) {
+        hello133=true;
+        begin(RoutineStage.HELLO_WRITE);
+        BluetoothGatt g=owner.gatt;
+        BluetoothGattCharacteristic c=attribute();
+        PendingGattOperation initial=pendingGatt;
+        Session first=routineSession;
+        handleCharacteristicWrite(g,c,133,initial);
+        assert pendingGatt==initial; // No lease.
+        assert ProcessGattRegistrationGateV2.tryAcquire(owner);
+        try {
+            owner.registrationProven=false;
+            handleCharacteristicWrite(g,c,133,initial);
+            owner.registrationProven=true;
+            handleCharacteristicWrite(new BluetoothGatt(),c,133,initial);
+            handleCharacteristicWrite(g,new BluetoothGattCharacteristic(),133,initial);
+            radioResetProven=true;
+            handleCharacteristicWrite(g,c,133,initial);
+            radioResetProven=false;
+            assert pendingGatt==initial && !first.destroyed;
+            handleCharacteristicWrite(g,c,133,initial);
+            assert first.destroyed && routineSession==null && pendingGatt==null;
+            assert state.phase==AndroidCentralRoute.Phase.WAIT_HELPER_PUBLICATION;
+            assert deadline==2000 && !state.notificationsReady() && !state.helperServiceMissing();
+            assert closures==0 && owner.routineInvalidHandles==0 && !owner.cacheRefreshRequested;
+            assert routineMtuReady && enrollmentRecord==activeEnrollmentRecord;
+            BleRouteToken timer=state.expected;
+            assert !AndroidCentralRoute.manualPublicationCheck(state,timer).accepted;
+            if(disconnect) {
+                apply(AndroidCentralRoute.linkLost(state,owner.ownerToken,"status=22"));
+                assert !AndroidCentralRoute.deadline(state,timer).accepted && g.discoveries==0;
+            } else {
+                apply(AndroidCentralRoute.deadline(state,timer));
+                assert g.discoveries==1 && state.phase==AndroidCentralRoute.Phase.DISCOVERING;
+                begin(RoutineStage.HELLO_WRITE);
+                handleCharacteristicWrite(g,c,133,initial);
+                assert state.phase==AndroidCentralRoute.Phase.VERIFYING_PEER;
+                handleCharacteristicWrite(g,attribute(),133,pendingGatt);
+            }
+            assert state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING;
+            assert !state.notificationsReady() && closures==1 && g.refreshes==0;
+        } finally { ProcessGattRegistrationGateV2.release(owner); }
+    }
+
     public static void main(String[] args){
+        new InvalidHandleReplay().completedHello133(true);
+        new InvalidHandleReplay().completedHello133(false);
         RoutineStage[] stages={RoutineStage.HELLO_WRITE,RoutineStage.PROOF_READ,
             RoutineStage.CONFIRM_WRITE,RoutineStage.ACK_READ,RoutineStage.PROVEN};
         for(RoutineStage a:stages) for(RoutineStage b:stages) new InvalidHandleReplay().run(a,b);

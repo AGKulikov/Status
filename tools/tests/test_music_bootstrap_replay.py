@@ -14,7 +14,8 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     public final class MediaAutoResumeWifi {
      public static volatile boolean online=true;
      public static boolean connected(android.content.Context c){return online;}
-     public static String snapshot(android.content.Context c){return "fixture_network_snapshot";}
+     static Runnable sample=()->{};
+     public static String snapshot(android.content.Context c){sample.run();return "fixture_network_snapshot";}
     }''',
    'android/os/SystemClock.java':'package android.os; public class SystemClock {public static volatile long now; public static long elapsedRealtime(){return now;}}',
    'android/os/Looper.java':'''package android.os; import java.util.concurrent.*;
@@ -73,7 +74,7 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     public volatile int calls;public volatile boolean closed;public Bundle args;public String id;
     public Bundle call(String m,String id,Bundle args)throws RemoteException {this.args=args;this.id=id;calls++;Bundle b=new Bundle();b.put("accepted",true);return b;}
     public void close(){closed=true;}}''',
-   'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
+   'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static boolean isEnabled(){return true;} public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
    'dezz/status/widget/launcher/MediaResumeCommand.java':'''package dezz.status.widget.launcher; public class MediaResumeCommand {
     static volatile int plays;static volatile String playThread;
     enum Result { SESSION_COMMAND, WAITING_FOR_WIFI }
@@ -117,6 +118,20 @@ public class Replay {
  public static void main(String[] a)throws Exception{
   try{
    switch(a[0]){
+    case "slow_network_diagnostic":
+     CountDownLatch releaseSample=new CountDownLatch(1), enteredSample=new CountDownLatch(1);
+     java.util.concurrent.atomic.AtomicBoolean stalled=new java.util.concurrent.atomic.AtomicBoolean();
+     MediaAutoResumeWifi.sample=()->{
+       enteredSample.countDown();
+       try { if(!releaseSample.await(5,TimeUnit.SECONDS))stalled.set(true); }
+       catch(InterruptedException ex){Thread.currentThread().interrupt();}
+     };
+     req=request(1);invoke(req,"prepare");
+     check(enteredSample.await(2,TimeUnit.SECONDS),"sample entered");
+     callback(context.resolver.client);
+     await(()->MediaResumeCommand.plays==1);
+     check(!stalled.get() && releaseSample.getCount()==1,"slow diagnostics must not delay PLAY");
+     releaseSample.countDown();break;
     case "local":
      AtomicInteger acquisitions=new AtomicInteger();
      context.resolver.acquire=acquisitions::incrementAndGet;
@@ -295,7 +310,7 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['local','wave_handover','reconnect_during_wait','manual_during_wait','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
+  for case in ['slow_network_diagnostic','local','wave_handover','reconnect_during_wait','manual_during_wait','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)
  def test_reply_lifecycle(self):

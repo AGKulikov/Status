@@ -283,6 +283,87 @@ public class AncsAttemptReplay {
   t.selectedPhonePresencePending=true;SystemClock.now=30_622;t.applySelectedPhonePresenceIfPossible();
   check(t.owner.gatt.connects==1&&t.probes==1&&t.selectedPhonePresencePending,"new reassert clock blocks both paths");
  }
+ static void queuedSuccessAt133Deadline(){
+  for(int mode=0;mode<4;mode++){
+   Transport t=fresh(1,true);
+   Handler.advance(23_854);
+   t.handleConnectionState(t.owner.gatt,133,0,23_849);
+   Handler.advance(24_854);
+   check(t.owner.gatt.connects==1&&t.state.post133Reassertions==1,"bounded real retry");
+   Handler.advance(32_853);
+   if(mode!=2)t.owner.connectionAttempt.noteConnectedReceipt(mode==3?24_853:32_853);
+   Handler.advance(32_854);
+   if(mode>=2){
+    check(t.closeRequests==1,"normal or stale receipt must not prolong retry");continue;
+   }
+   check(t.closeRequests==0&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"queued callback wins");
+   t.selectedPhonePresencePending=true;t.applySelectedPhonePresenceIfPossible();
+   check(t.closeRequests==0&&t.owner.gatt.connects==1,"Classic hint cannot race a queued callback");
+   if(mode==0)t.handleConnectionState(t.owner.gatt,0,2,32_853);
+   else t.owner.connectionAttempt.noteConnectedReceipt(32_854);
+   Handler.advance(33_000);
+   check(t.owner.gatt.connects==1&&!allocatedReplacement(t),"receipt cannot create an owner or a call");
+   if(mode==0)check(t.closeRequests==0&&t.state.phase==AndroidCentralRoute.Phase.DISCOVERING,"real success");
+   else check(t.closeRequests==1,"dispatch loss and duplicates never renew the allowance");
+  }
+ }
+ static void lostFirstDispatchCannotStrandOwner(){
+  Transport t=fresh(1,true);t.armRouteTimer(t.state.expected,8000);
+  Handler.advance(30_601);t.owner.connectionAttempt.noteConnectedReceipt(30_601);
+  Handler.advance(30_602);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING&&!t.scanRunning,"dispatch grace");
+  Handler.advance(30_702);
+  check(t.scanRunning,"registration confirmed after lost dispatch");
+  Handler.advance(31_702);
+  check(t.owner.gatt.connects==1&&t.closeRequests==0,"same owner can still recover");
+ }
+ static void replacement407LateCallback(){
+  Transport t=replacementClient();long base=SystemClock.now;
+  GattOwner first=t.owner;
+  Handler.advance(base+3_000);
+  check(first.registrationProven&&t.scanRunning&&!t.state.notificationsReady(),"registration is not delivery");
+  check(t.effects.stream().noneMatch(e->e.type==BleRouteEffect.Type.REPORT_ERROR),"early probe is not a GATT failure");
+  Handler.advance(base+14_134);
+  t.handleConnectionState(first.gatt,0,2,SystemClock.now);
+  check(first.gatt.connects==1&&t.owner==first&&t.closeRequests==0
+    &&t.state.phase==AndroidCentralRoute.Phase.DISCOVERING,"late update callback retained");
+  Transport expired=fresh(1,true);
+  expired.armRouteTimer(expired.state.expected,8000);Handler.advance(30_602);
+  check(expired.effects.stream().anyMatch(e->e.type==BleRouteEffect.Type.REPORT_ERROR),"actual timeout still reported");
+ }
+ static void publicationDisconnect22(){
+  for(int mode=0;mode<4;mode++){
+   Transport t=replacementClient();
+   GattOwner old=t.owner;
+   t.handleConnectionState(old.gatt,0,2,SystemClock.now);
+   IphoneGattInventoryV2 full=new IphoneGattInventoryV2(true,true,true,true,true,true,true,true,true,false);
+   t.apply(AndroidCentralRoute.servicesDiscovered(t.state,t.state.expected,full));
+   t.apply(AndroidCentralRoute.helperPublicationBlocked(t.state,t.state.expected,
+     AndroidCentralRoute.HelperBlock.HELLO_STATUS_133));
+   check(t.state.phase==AndroidCentralRoute.Phase.WAIT_HELPER_PUBLICATION,"same owner confirmed HELLO wait");
+   BleRouteToken wait=t.state.expected;
+   t.handleConnectionState(old.gatt,mode==1?19:22,0,SystemClock.now);
+   check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==1
+     &&!allocatedReplacement(t),"22 must end the old session, never redial while draining");
+   check(!AndroidCentralRoute.deadline(t.state,wait).accepted,"no stale discovery");
+   ProcessGattRegistrationGateV2.release(old);t.owner=null;
+   if(mode==2)t.enrollmentRecord=enrolledRecord("10:20:30:40:50:60");
+   if(mode==3)Transport.enrolledRecovery.activate(t.state.epoch,t.state.acquisitionMode);
+   t.apply(AndroidCentralRoute.attemptTeardownComplete(t.state,t.state.expected));
+   long base=SystemClock.now;
+   Handler.advance(base+500);
+   if(mode!=0){
+    check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"unrelated loss, identity or epoch inherits no scan");
+    continue;
+   }
+   check(t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE&&t.scanRunning,"fresh LE after drain");
+   Handler.advance(base+2499);
+   check(t.scanRunning,"no blind reconnect during publication wait");
+   Handler.advance(base+2500);
+   check(!t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"bounded fallback");
+   check(Transport.enrolledRecovery.remaining(t.state.epoch,t.enrollmentRecord,SystemClock.now)==0,"no renewal");
+  }
+ }
  static void duplicate133AndOldReceiptDoNotSpendFreshRetry(){
   Transport t=fresh(1,true);SystemClock.now=23_854;
   t.handleConnectionState(t.owner.gatt,133,0,23_849);
@@ -1220,6 +1301,18 @@ public class AncsAttemptReplay {
         result = subprocess.run(["java", "-cp", str(self.path),
             "dezz.status.widget.phone.transport.v2.android.AncsAttemptReplay", name], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_queued_success_at_133_deadline(self):
+        self.replay("queuedSuccessAt133Deadline")
+
+    def test_lost_first_dispatch_still_allows_bounded_recovery(self):
+        self.replay("lostFirstDispatchCannotStrandOwner")
+
+    def test_replacement_407_actual_late_callback(self):
+        self.replay("replacement407LateCallback")
+
+    def test_publication_disconnect_22(self):
+        self.replay("publicationDisconnect22")
 
     def test_fresh_presence_positive_registration_and_fallback(self):
         self.replay("freshPresenceBothRegistrationPaths")

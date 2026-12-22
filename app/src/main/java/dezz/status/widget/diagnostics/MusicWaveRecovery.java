@@ -14,6 +14,8 @@ final class MusicWaveRecovery {
     private long revision, episode, pid = -1, originPid = -1, start = -1, lastOffline, failedAt = -1;
     private long changedAt = -1, end = -1, due, firstSampleAt = -1, lastSampleAt = -1;
     private long lastNative = -1, lastSeq = -1;
+    private long firstValidated = -1;
+    private boolean stillOffline;
     private long firstFull = -1, migration = -1;
     private boolean watching, timedOut, lastValidated;
     private String result = "NONE", trigger = "NONE";
@@ -49,6 +51,18 @@ final class MusicWaveRecovery {
             changedAt = now;
             changeMask = mask;
             result = "AWAITING_COMMIT_AFTER_NETWORK";
+        }
+        if (validated && network != null) {
+            if (firstValidated < 0) {
+                firstValidated = now;
+                revision++;
+            }
+            if (!stillOffline && now - firstValidated >= 15_000L) {
+                // First validated sample can already be Wi-Fi. A second change
+                // is not required to report an unresolved native transition.
+                stillOffline = true;
+                revision++;
+            }
         }
         lastNetwork = network;
         lastValidated = validated;
@@ -90,6 +104,8 @@ final class MusicWaveRecovery {
                 start = due = at;
                 firstSampleAt = lastSampleAt = failedAt = changedAt = end = firstFull = -1;
                 firstMask = lastMask = changeMask = -1;
+                firstValidated = -1;
+                stillOffline = false;
                 lastValidated = false;
                 lastNetwork = null;
             }
@@ -154,6 +170,10 @@ final class MusicWaveRecovery {
                 + ", wave_last_transport_mask=" + lastMask + ", wave_last_validated="
                 + (lastSampleAt < 0 ? "UNKNOWN" : Boolean.toString(lastValidated))
                 + ", wave_validated_change_ms=" + changedAt + ", wave_changed_transport_mask=" + changeMask
+                + ", wave_first_validated_ms=" + firstValidated
+                + ", wave_awaiting_commit_15s=" + stillOffline
+                + ", wave_commit_after_first_validated_ms=" + (result.endsWith("ONLINE_COMMIT")
+                    && firstValidated >= 0 && end >= firstValidated ? end - firstValidated : -1)
                 + ", wave_end_ms=" + end
                 + ", wave_commit_after_change_ms=" + (result.endsWith("ONLINE_COMMIT")
                     && changedAt >= 0 && end > changedAt ? end - changedAt : -1)

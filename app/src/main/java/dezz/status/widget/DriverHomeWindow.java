@@ -25,6 +25,15 @@ final class DriverHomeWindow {
     private static final long RENEWAL_GRACE_MS = 850L;
     private static final long REPLACEMENT_GRACE_MS = 350L;
     private long rowUntil;
+    // A signed foreground report starts a finite presentation-only interval.
+    // An independent, non-cached ECARX frame may bridge a stalled map UI thread.
+    // It cannot grant focus, reopen a retired window, or renew this deadline.
+    private long geometrySequence, geometryLimit;
+    private long lastFrame = -1L;
+    private int probes;
+    private long retryAt;
+    private static final long PROBE_LEAD_MS = 1_500L;
+    private static final long FRAME_MS = 5_000L;
     private long sequence;
     private long opening;
     private long openingUntil;
@@ -43,6 +52,9 @@ final class DriverHomeWindow {
 
     synchronized long begin(Object activity, boolean enabled, long now) {
         if (!enabled || !resumed || activity == null || home.get() != activity) return 0;
+        // A late observation from before this launch cannot authorize its successor,
+        // even when the launch is subsequently cancelled.
+        geometrySequence++;
         openingUntil = now + OPENING_MS;
         return opening = ++sequence;
     }
@@ -89,6 +101,7 @@ final class DriverHomeWindow {
 
     private boolean clearLease() {
         boolean changed = visibleUntil != 0;
+        geometryLimit = 0;
         owner = null;
         visibleUntil = 0;
         return changed;
@@ -121,6 +134,10 @@ final class DriverHomeWindow {
         reason = mode == 1 ? "floating" : "fullscreen";
         cancel(opening);
         handoffUntil = now + HANDOFF_MS;
+        geometrySequence++;
+        geometryLimit = mode == 1 ? now + HANDOFF_MS : 0;
+        lastFrame = -1L;
+        probes = 0;
         owner = id;
         visibleUntil = mode == 1 ? now + LEASE_MS : 0;
         rowUntil = mode == 1 ? visibleUntil + RENEWAL_GRACE_MS : 0;
@@ -143,6 +160,52 @@ final class DriverHomeWindow {
         return hidesRow(now) || (home.get() != null && now < rowUntil);
     }
 
+    synchronized long nextProbe(long now) {
+        if (geometryLimit <= rowUntil || observationTicket(now) == 0 || probes >= 2) return 0;
+        long at = probes == 0 ? rowUntil - PROBE_LEAD_MS : retryAt;
+        return at >= rowUntil ? 0 : Math.max(1L, at - now);
+    }
+
+    synchronized boolean takeProbe(long now) {
+        if (geometryTicket(now) == 0 || probes >= 2 || (probes != 0 && now < retryAt)) return false;
+        probes++;
+        retryAt = now + 500L;
+        return true;
+    }
+
+    // Exit evidence is important throughout the hold, even just after a renewal.
+    synchronized long observationTicket(long now) {
+        return geometryLimit > 0 && owner != null && home.get() != null
+                && opening(now) == 0 && now < rowUntil ? geometrySequence : 0;
+    }
+
+    synchronized long geometryTicket(long now) {
+        return geometryLimit > rowUntil && now >= rowUntil - PROBE_LEAD_MS
+                ? observationTicket(now) : 0;
+    }
+
+    synchronized boolean geometry(long ticket, long sampled, long now, boolean windowed,
+                                  boolean definitelyLeft) {
+        return geometry(ticket, sampled, now, windowed, definitelyLeft, false);
+    }
+
+    synchronized boolean geometry(long ticket, long sampled, long now, boolean windowed,
+                                  boolean definitelyLeft, boolean foreignApp) {
+        if (ticket == 0 || ticket != observationTicket(now) || now < sampled
+                || sampled <= lastFrame || now - sampled > PROBE_LEAD_MS) return false;
+        if (foreignApp) return leave();
+        if (definitelyLeft) return clear();
+        if (!windowed || ticket != geometryTicket(now) || sampled < rowUntil - PROBE_LEAD_MS)
+            return false;
+        long until = Math.min(geometryLimit, sampled + FRAME_MS);
+        if (until <= rowUntil) return false;
+        rowUntil = until;
+        lastFrame = sampled;
+        probes = 0;
+        // Keep the owner ticket: a newer exit may already be queued behind this frame.
+        return true;
+    }
+
     synchronized long nextRowCheck(long now) {
         long next = Math.max(rowUntil, openingUntil);
         return next > now ? next - now : 0;
@@ -154,6 +217,14 @@ final class DriverHomeWindow {
             rowUntil = 0;
             changed = true;
         }
-        return (visibleUntil != 0 && now >= visibleUntil && clearLease()) || changed;
+        if (visibleUntil != 0 && now >= visibleUntil) {
+            // Retain only the owner identity so a signed release can retract a
+            // geometry hold. visible(now) has expired independently.
+            visibleUntil = 0;
+            if (rowUntil == 0) clearLease();
+            return true;
+        }
+        if (rowUntil == 0) clearLease();
+        return changed;
     }
 }

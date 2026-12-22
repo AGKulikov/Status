@@ -254,8 +254,8 @@ final class LaneGuidanceMapLayer {
         lastTurnState = state;
         NavigationBridgeClient.reportDiagnostic("turn-target " + placementCoordinator.diagnosticContext()
                 + "; " + state + turnPlacemark.progress(turnSample)
-                + ("source_current".equals(reason) && turnPlacemark.placementReason().startsWith("body_clipped:")
-                        ? placementCoordinator.rejectedTurnGeometry() : ""));
+                + ("source_current".equals(reason)
+                        ? placementCoordinator.turnGeometry(turnPlacemark.placementReason()) : ""));
     }
 
     private void scheduleExpiryIfNeeded() {

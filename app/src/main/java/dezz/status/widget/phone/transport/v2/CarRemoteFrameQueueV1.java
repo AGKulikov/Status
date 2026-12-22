@@ -29,6 +29,9 @@ public final class CarRemoteFrameQueueV1 {
 
     private final Deque<byte[]> frames = new ArrayDeque<>();
     private long pausedSyncDeadline;
+    // Identity of the actual unsent head, never a second copy outside queue limits.
+    private byte[] pausedState;
+    private long pausedStateDeadline;
 
     public OfferResult offer(byte[] raw) {
         IphoneCarRemoteProtocolV1.Frame incoming = IphoneCarRemoteProtocolV1.decode(raw);
@@ -36,9 +39,10 @@ public final class CarRemoteFrameQueueV1 {
 
         // A new HELLO starts a full catalog. Never complete the paused generation
         // on its behalf. Keep replies to commands already handled by the controller.
-        if (pausedSyncDeadline != 0 && incoming.type == IphoneCarRemoteProtocolV1.Type.CATALOG
+        if (incoming.type == IphoneCarRemoteProtocolV1.Type.CATALOG
                 && incoming.controlId == CATALOG_START) {
-            discardPausedSync();
+            if (pausedSyncDeadline != 0L) discardPausedSync();
+            if (pausedState != null) discardPausedState();
         }
         boolean replaced = false;
         if (incoming.type == IphoneCarRemoteProtocolV1.Type.STATE) {
@@ -58,6 +62,7 @@ public final class CarRemoteFrameQueueV1 {
                         return OfferResult.REPLACED_STATE;
                     }
                     iterator.remove();
+                    if (pausedState == queuedBytes) pausedState = null;
                     replaced = true;
                     break;
                 }
@@ -78,7 +83,9 @@ public final class CarRemoteFrameQueueV1 {
 
     public byte[] poll() {
         pausedSyncDeadline = 0L;
-        return frames.pollFirst();
+        byte[] raw = frames.pollFirst();
+        if (pausedState == raw) pausedState = null;
+        return raw;
     }
 
     /**
@@ -95,7 +102,7 @@ public final class CarRemoteFrameQueueV1 {
                 break;
             case STATE:
                 // Provider availability is published immediately before SYNC_COMPLETE.
-                // An ordinary state-only queue keeps its original bounded retry policy.
+                // A standalone snapshot has its own expiry, independent of this catalog.
                 if (!containsSyncBoundary()) return false;
                 break;
             default:
@@ -104,6 +111,31 @@ public final class CarRemoteFrameQueueV1 {
         if (offerFirst(raw) != OfferResult.ENQUEUED) return false;
         pausedSyncDeadline = deadline;
         return true;
+    }
+
+    /**
+     * An isolated, synchronously rejected STATE can outlive the cooldown once. The
+     * transport owns the reject budget. Never apply this to a command or result.
+     */
+    public boolean pauseRejectedState(byte[] raw, long deadline) {
+        if (deadline <= 0L || !frames.isEmpty() || pausedSyncDeadline != 0L) return false;
+        IphoneCarRemoteProtocolV1.Frame head = IphoneCarRemoteProtocolV1.decode(raw);
+        if (head == null || head.type != IphoneCarRemoteProtocolV1.Type.STATE) return false;
+        pausedState = raw.clone();
+        frames.addFirst(pausedState);
+        pausedStateDeadline = deadline;
+        return true;
+    }
+
+    public boolean expirePausedState(long now) {
+        if (pausedState == null || now < pausedStateDeadline) return false;
+        discardPausedState();
+        return true;
+    }
+
+    private void discardPausedState() {
+        frames.removeFirstOccurrence(pausedState);
+        pausedState = null;
     }
 
     private boolean containsSyncBoundary() {
@@ -154,17 +186,19 @@ public final class CarRemoteFrameQueueV1 {
 
     public void clear() {
         pausedSyncDeadline = 0L;
+        pausedState = null;
         frames.clear();
     }
 
     private boolean removeOldestState() {
         Iterator<byte[]> iterator = frames.iterator();
         while (iterator.hasNext()) {
-            IphoneCarRemoteProtocolV1.Frame queued =
-                    IphoneCarRemoteProtocolV1.decode(iterator.next());
+            byte[] raw = iterator.next();
+            IphoneCarRemoteProtocolV1.Frame queued = IphoneCarRemoteProtocolV1.decode(raw);
             if (queued != null && queued.type == IphoneCarRemoteProtocolV1.Type.STATE
                     && queued.controlId != LIVE_ACTIVITY_PROVIDER) {
                 iterator.remove();
+                if (pausedState == raw) pausedState = null;
                 return true;
             }
         }

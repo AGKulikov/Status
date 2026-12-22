@@ -100,6 +100,9 @@ final class EcarxNavigatorWindowObserver {
             NavigatorWindowFramePolicy.State.UNKNOWN;
     @NonNull private String lastEvidence = "";
     @NonNull private String lastParkingEvidence = "";
+    private final NavigatorWindowFramePolicy.DriverAbsence driverAbsence =
+            new NavigatorWindowFramePolicy.DriverAbsence();
+    private long reconnectTicket;
     private long snapshotGeneration;
     private long confirmationRefreshGeneration;
     private long absenceConfirmationGeneration;
@@ -238,11 +241,25 @@ final class EcarxNavigatorWindowObserver {
     }
 
     private void takeSnapshot(@NonNull String reason) {
+        if (stopped) return;
         VendorApi current = api;
-        if (stopped || current == null) return;
         int displayId = targetDisplayId;
+        if (current == null) {
+            // A failed inventory drops the proxy. With parking disabled there is
+            // otherwise no reconnect. Only one attempt per active signed window.
+            long ticket = displayId == Display.DEFAULT_DISPLAY
+                    ? StatusBarSurfaceContext.driverGeometryTicket() : 0;
+            if (ticket != 0 && ticket != reconnectTicket) {
+                reconnectTicket = ticket;
+                initializeAndSeed();
+            }
+            return;
+        }
         long opening = displayId == Display.DEFAULT_DISPLAY
                 ? StatusBarSurfaceContext.driverOpening() : 0;
+        long geometry = displayId == Display.DEFAULT_DISPLAY
+                ? StatusBarSurfaceContext.driverObservationTicket() : 0;
+        long sampled = android.os.SystemClock.elapsedRealtime();
         long parkingGeneration = parkingObservationGeneration;
         try {
             NavigatorWindowFramePolicy.Frame displayBounds = displayBounds(displayId);
@@ -257,8 +274,15 @@ final class EcarxNavigatorWindowObserver {
             ArrayList<NavigatorWindowFramePolicy.WindowSample> samples =
                     new ArrayList<>(windows.length);
             ArrayList<EcarxParkingWindowPolicy.WindowSample> parkingSamples = new ArrayList<>();
+            boolean complete = true;
             for (Object window : windows) {
-                NavigatorWindowFramePolicy.WindowSample sample = sample(current, window, opening != 0);
+                NavigatorWindowFramePolicy.WindowSample sample =
+                        sample(current, window, opening != 0 || geometry != 0);
+                if (window == null || (sample != null && sample.displayId == displayId
+                        && sample.visibility == 0 && (sample.type == 1 || sample.type == 2)
+                        && (sample.frame == null || !sample.frame.isValid() || sample.packageName.isEmpty()))) {
+                    complete = false;
+                }
                 if (sample != null) samples.add(sample);
                 if (parkingObservationNeeded) {
                     // A null entry means the inventory was incomplete, not that parking closed.
@@ -288,6 +312,21 @@ final class EcarxNavigatorWindowObserver {
                             && !StatusBarSurfaceContext.isLauncherHomeForeground()) {
                         StatusBarSurfaceContext.foreignDriverWindow(opening);
                     }
+                });
+            }
+            boolean absent = driverAbsence.confirmed(geometry, sampled,
+                    complete && result.state == NavigatorWindowFramePolicy.State.ABSENT);
+            if (geometry != 0) {
+                NavigatorWindowFramePolicy.DriverCoverage coverage =
+                        NavigatorWindowFramePolicy.driverCoverage(
+                                displayBounds, samples, appContext.getPackageName());
+                boolean foreign = coverage == NavigatorWindowFramePolicy.DriverCoverage.OTHER;
+                boolean left = absent || result.state == NavigatorWindowFramePolicy.State.FULLSCREEN;
+                boolean bounded = complete && result.state == NavigatorWindowFramePolicy.State.WINDOWED
+                        && coverage == NavigatorWindowFramePolicy.DriverCoverage.CLEAR;
+                if (foreign || left || bounded) mainHandler.post(() -> {
+                    if (!stopped && displayId == targetDisplayId)
+                        StatusBarSurfaceContext.driverGeometry(geometry, sampled, bounded, left, foreign);
                 });
             }
             publishResult(reason, result, displayId, displayBounds);
@@ -489,6 +528,7 @@ final class EcarxNavigatorWindowObserver {
     }
 
     private void publishUnknown() {
+        driverAbsence.confirmed(0L, 0L, false);
         if (parkingObservationNeeded) {
             logParkingEvidence(EcarxParkingWindowPolicy.State.UNKNOWN, new ArrayList<>(), "unavailable");
         }

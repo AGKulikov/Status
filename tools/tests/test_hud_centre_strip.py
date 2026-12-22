@@ -93,8 +93,96 @@ CENTRE = """
         }
     }
 
+    // Synthetic Dec 22 geometry. A 125 px sign cannot fit in the 113 px
+    // vertical slot. The fixed 12 px cursor-side rise hits the lower panel.
+    private void tightFrame(int now, boolean mirror, float y, boolean blocked) throws Exception {
+        window.x=mirror?369:359; window.y=y;
+        renderer.width=y>=127?112:125; renderer.height=62;
+        renderer.allowNewLegs=renderer.allowSideReach=true;
+        sample=RecordingMap.nativeInput(sample,(int)(84-(y-125)*4),now);
+        sample.texture.combined=true;
+        float[] app={0,0,265,68.5f, 0,133,313,190, 417,0,455,38, 499,0,728,34};
+        if(mirror)for(int i=0;i<app.length;i+=4){
+            float x=app[i];app[i]=728-app[i+2];app[i+2]=728-x;
+        }
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},app);
+        c.beginLayout();
+        obstacle("cursor",344,124.4f,40,40);
+        obstacle("cameras",mirror?306:378,47,44,44);
+        obstacle("traffic_lights",mirror?246:386,61,96,66);
+        if(blocked)obstacle("route_events",mirror?388:320,88,20,27);
+        p.show(map,sample,75,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    private void tightStrip(boolean mirror,boolean scaled,boolean block) throws Exception {
+        renderer.scaledGaps=scaled;
+        tightFrame(1000,mirror,125.3f,false);
+        check(c.turnGeometry("waiting_for_stable_room").equals(c.centreDiagnostic()));
+        check(c.turnGeometry("approach_moving").equals(c.centreDiagnostic()));
+        check(c.turnGeometry("late_entry").isEmpty());
+        check(c.centreDiagnostic().contains("centre_scan=tested")
+            && c.centreDiagnostic().contains("centre_src_px=125,")
+            && c.centreDiagnostic().contains("centre_40=no_gap")
+            && c.centreDiagnostic().contains("centre_32=no_gap")
+            && c.centreDiagnostic().contains("cameras"));
+        tightFrame(1399,mirror,125.3f,false);
+        check(map.pins.isEmpty());
+        tightFrame(1400,mirror,125.3f,false);
+        RecordingMap.Pin pending=map.pin;
+        check(pending!=null && !pending.visible);
+        pending.loaded.onTaskFinished();
+        tightFrame(1600,mirror,125.3f,block);
+        if(block){
+            check(!pending.visible && !p.replacesCard(sample,c));
+            check(c.rejectedTurnGeometry().contains("centre_40=no_gap"));
+            return;
+        }
+        check(pending.visible && p.replacesCard(sample,c));
+        check(p.progress(sample).contains("raster_px="));
+        for(int t=1700;t<=3700;t+=100){
+            if(map.pin!=null && !map.pin.visible)map.pin.loaded.onTaskFinished();
+            tightFrame(t,mirror,125.3f+(t-1600)*.002f,false);
+            check(p.replacesCard(sample,c));
+            check(p.transitionState(sample).contains("leg="+(mirror?"LEFT_CENTER":"RIGHT_CENTER")));
+            for(RecordingMap.Pin pin:map.pins)
+                check(pin.point.x==55 && pin.point.y==37 && pin.style.scale==1f);
+            for(RectF box:RecordingMap.primaryBounds(c)){
+                if(Math.abs(box.bottom-box.top-78)<.01f){
+                    check(box.top+8>=68.5f && box.bottom-8<=133f);
+                } else {
+                    check(mirror ? box.left>=384 : box.right<=344);
+                    check(box.bottom<=133f);
+                }
+            }
+        }
+    }
+
+    private void centreVeto() {
+        window.x=365; window.y=130;
+        c.beginLayout();
+        obstacle("cursor",344,124.4f,40,40);
+        obstacle("route_events",356,99,18,18);
+        var source=new MapOverlayPlacementCoordinator.Footprint("BOTTOM_CENTER",125,100,.5f,1f,
+                new RectF(0,0,125,62),1);
+        var plan=c.new TurnPlan("primary_turn",55,37,0,0,null,1000);
+        plan.considerCentreStrip(java.util.List.of(source));
+        check(plan.finish(false)==null);
+        String d=c.turnGeometry(c.lastOptionalFailure());
+        check(d.contains("centre_40=stem") && d.contains("centre_32=stem")
+            && d.contains(":......S.|") && !d.contains("test356"));
+        var next=c.new TurnPlan("primary_turn",55,37,0,0,null,1100);
+        next.considerCentreStrip(java.util.List.of());
+        check(next.finish(false)==null);
+        check(c.centreDiagnostic().equals("; centre_scan=unmeasured"));
+    }
+
     static void checkCentreStrip() throws Exception {
         hud=true;
+        new HudFactoryPlacement().centreVeto();
+        for(boolean mirror:new boolean[]{true,false})for(boolean scaled:new boolean[]{true,false})
+            for(boolean block:new boolean[]{true,false})
+                new HudFactoryPlacement().tightStrip(mirror,scaled,block);
         for(boolean mirror:new boolean[]{true,false})
             for(int delay:new int[]{100,200})
                 for(int speed=1;speed<=4;speed++)

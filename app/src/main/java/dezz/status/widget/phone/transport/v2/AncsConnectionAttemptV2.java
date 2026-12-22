@@ -17,6 +17,9 @@ public final class AncsConnectionAttemptV2 {
     private long replacementCheckedAt = -1L;
     private long advancedByMs;
     private volatile boolean connectionReceived;
+    private long queuedSuccessAt = -1L;
+    private BleRouteToken yieldedDeadline;
+    private boolean queuedReceiptExpired;
     private boolean singleCallProbe;
     private boolean repeatedTimeoutSeries;
     private BleRouteToken presenceWindow;
@@ -72,8 +75,9 @@ public final class AncsConnectionAttemptV2 {
     }
 
     /** Callback receipt is an observation of the wrapper, never proof of which attempt caused it. */
-    public void callback(int status, long receivedAt, long handledAt) {
+    public synchronized void callback(int status, long receivedAt, long handledAt) {
         connectionReceived = true;
+        if (status == 0 && receivedAt == queuedSuccessAt) queuedSuccessAt = -1L;
         callbackCount = increment(callbackCount);
         lastStatus = status;
         lastReceivedAt = receivedAt;
@@ -85,7 +89,40 @@ public final class AncsConnectionAttemptV2 {
     public boolean hasStarted() { return startedAt >= 0L; }
 
     /** Binder receipt can precede worker dispatch. Never infer connection state from this flag. */
-    public synchronized void noteConnectionReceipt() { connectionReceived = true; }
+    public synchronized void noteConnectionReceipt() {
+        connectionReceived = true;
+        queuedReceiptExpired = false;
+    }
+
+    /** Exact wrapper only. Receipt is a scheduling hint, never authorization or readiness. */
+    public synchronized void noteConnectedReceipt(long receivedAt) {
+        connectionReceived = true;
+        queuedReceiptExpired = false;
+        queuedSuccessAt = receivedAt;
+    }
+
+    /**
+     * A CONNECTED callback can be queued behind the timer, even after a public 133.
+     * Yield just once for the exact accepted attempt. A lost dispatch or duplicates
+     * must never cancel the deadline, prove registration or renew the retry budget.
+     */
+    public synchronized boolean yieldToQueuedSuccess(BleRouteToken expected, long deadline) {
+        if (!startedFor(expected) || !"accepted".equals(callResult) || queuedSuccessAt < startedAt
+                || queuedSuccessAt > deadline) return false;
+        if (expected.equals(yieldedDeadline)) {
+            // Keep the history of receipt. Stop suppressing recovery if it never dispatched.
+            queuedSuccessAt = -1L;
+            queuedReceiptExpired = true;
+            return false;
+        }
+        yieldedDeadline = expected;
+        return true;
+    }
+
+    /** A Classic presence hint must not close or reassert ahead of that dispatch. */
+    public synchronized boolean connectedReceiptPending() {
+        return hasStarted() && queuedSuccessAt >= startedAt;
+    }
 
     /** Serialize the final decision with Binder receipt. Never hold this lock across GATT I/O. */
     public synchronized boolean tryStartReassert(BleRouteToken current, long now) {
@@ -180,8 +217,8 @@ public final class AncsConnectionAttemptV2 {
         return true;
     }
 
-    public boolean firstResponseQueued() {
-        return attempts > 0 && connectionReceived && callbackCount == 0;
+    public synchronized boolean firstResponseQueued() {
+        return attempts > 0 && connectionReceived && callbackCount == 0 && !queuedReceiptExpired;
     }
 
     /** A synchronous rejection of an early wake does not cancel the original connectGatt. */

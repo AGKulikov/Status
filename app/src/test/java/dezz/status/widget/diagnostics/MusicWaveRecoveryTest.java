@@ -130,4 +130,26 @@ public class MusicWaveRecoveryTest {
         has(r,"wave_return=ONLINE_COMMIT");
         has(r,"wave_commit_after_change_ms=-1");
     }
+
+    @Test public void dec22WifiAlreadyValidatedAtFirstSampleDoesNotProveOnline() {
+        MusicWaveRecovery r = offline();
+        long ticket = r.request(1000);
+        r.network(ticket,1000,1457,"wifi",1,true);
+        has(r,"wave_first_validated_ms=1457");
+        has(r,"wave_validated_change_ms=-1");
+        has(r,"wave_commit_after_first_validated_ms=-1");
+        long before = r.revision();
+        r.network(ticket,16000,16457,"wifi",1,true);
+        assertEquals(before+1,r.revision());
+        has(r,"wave_awaiting_commit_15s=true");
+        assertTrue(r.watching());
+        r.network(ticket,21000,21457,"wifi",1,true);
+        assertEquals(before+1,r.revision());
+        commit(r,42,23000,2,"ONLINE");
+        has(r,"wave_commit_after_first_validated_ms=21543");
+        assertFalse(r.watching());
+        commit(r,42,24000,3,"OFFLINE");
+        has(r,"wave_first_validated_ms=-1");
+        has(r,"wave_awaiting_commit_15s=false");
+    }
 }

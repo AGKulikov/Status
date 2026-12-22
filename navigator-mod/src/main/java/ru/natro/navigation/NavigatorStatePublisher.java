@@ -52,7 +52,7 @@ final class NavigatorStatePublisher {
                                RoutePolylineStyler.JamStyle jamStyle,
                                NavigationFrame navigationFrame,
                                List<?> alternatives, List<?> routeEvents,
-                               long routeEventsFingerprint);
+                               long routeEventsFingerprint, Runnable submitArtwork);
 
         /** Exact visible stock artwork; emitted only when its keyed maneuver changes. */
         void onManeuverArtwork(long sequence, String maneuverIdentity, Bitmap artwork);
@@ -410,6 +410,35 @@ final class NavigatorStatePublisher {
     private final RouteFactoryCard factoryCard = new RouteFactoryCard();
     private final RouteTurnProgress comparison = new RouteTurnProgress();
     private final GuidanceDecision decision = new GuidanceDecision();
+    private final GuidanceRefresh refresh = new GuidanceRefresh();
+    private boolean probing;
+    private double nativeFixTime;
+    private final Runnable refreshGuidance = this::probeGuidance;
+    private final Runnable submitArtwork = this::dispatchManeuverArtwork;
+
+    private void probeGuidance() {
+        long now = SystemClock.elapsedRealtime();
+        if (guidance == null || naviKitGuidance == null || activeRoute == null
+                || activityReference.get() == null) return;
+        if (refresh.due(routeEpoch, now)) {
+            probing = true;
+            try { publishState(false, false, true); }
+            finally { probing = false; }
+        }
+        scheduleProbe();
+    }
+
+    private void scheduleProbe() {
+        main.removeCallbacks(refreshGuidance);
+        long delay = refresh.delay(SystemClock.elapsedRealtime());
+        if (delay >= 0) main.postDelayed(refreshGuidance, delay);
+    }
+
+    private void stopProbes() {
+        refresh.clear();
+        main.removeCallbacks(refreshGuidance);
+    }
+
     private final ManeuverGapReporter gapReporter = new ManeuverGapReporter();
     private final NavigationPositionPolicy.FixOrder fixOrder = new NavigationPositionPolicy.FixOrder();
     private String lastTurnDecision = "";
@@ -704,6 +733,9 @@ final class NavigatorStatePublisher {
             // remainder of that native callback, so the terminal status is authoritative too.
             if ("ROUTE_FINISHED".equals(routeStatus)) nextRoute = null;
             boolean routeChanged = updateRoute(nextRoute, routeMayHaveChanged);
+            // A route change owns its first snapshot. Do not reject it using
+            // the old route's watchdog or defer its geometry to a later event.
+            if (routeChanged) probing = false;
             if (routeChanged || forceRoute) {
                 activeJamStyle = RoutePolylineStyler.readJamStyle(activeRoute);
                 activeJamFingerprint = activeJamStyle.fingerprint;
@@ -806,8 +838,8 @@ final class NavigatorStatePublisher {
             String route = routeChanged || forceRoute ? buildRoutePayload().toString() : null;
             sink.onNavigationState(snapshot, route, activeRoute, routeEpoch,
                     activeJamFingerprint, activeJamStyle, navigationFrame,
-                    activeAlternatives, activeRouteEvents, activeRouteEventsFingerprint);
-            if (snapshotDue) dispatchManeuverArtwork();
+                    activeAlternatives, activeRouteEvents, activeRouteEventsFingerprint,
+                    snapshotDue ? submitArtwork : null);
             lastStateDispatchElapsedMs = elapsedNow;
         } catch (Throwable failure) {
             Log.w(TAG, "Could not publish Navigator state", failure);
@@ -840,6 +872,7 @@ final class NavigatorStatePublisher {
     }
 
     private void scheduleRouteReconcile(String eventName) {
+        stopProbes();
         if ("onRouteLost".equals(eventName)) {
             directCard.routeGap();
             factoryCard.clearLabels();
@@ -935,6 +968,7 @@ final class NavigatorStatePublisher {
     }
 
     private void resetCardSources() {
+        stopProbes();
         fixOrder.reset();
         lastCardRouteStatus = "";
         activeTurnSample = null;
@@ -1010,12 +1044,17 @@ final class NavigatorStatePublisher {
         long sampleSequence = ++sequence;
         Object location = invoke(currentGuidance, "getLocation");
         boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(route != null, routeStatus);
+        // A timer can repair a missed notification only with a strictly newer
+        // native sample. Lifecycle/terminal events still retire a previous route.
+        nativeFixTime = number(tryInvoke(location, "getRelativeTime"), Double.NaN);
+        if (probing && route != null && !refresh.takeNewFix(routeEpoch, nativeFixTime)) return null;
         boolean delayed = fixOrder.delayed();
-        if (!fixOrder.accept(onRoute, number(tryInvoke(location, "getRelativeTime"), Double.NaN))) {
+        if (!fixOrder.accept(onRoute, nativeFixTime)) {
             if (!delayed) sink.onDiagnostic("Guidance ignored older native fix, seq="
                     + sampleSequence + ", epoch=" + routeEpoch);
             return null;
         }
+        if (route != null) refresh.recordFix(routeEpoch, nativeFixTime);
         Object routePosition = null;
         if (route != null) {
             try {
@@ -1315,6 +1354,12 @@ final class NavigatorStatePublisher {
         String gap = gapReporter.observe(at, routeEpoch, routeActive, accepted, factoryCard.supplied,
                 routeStatus, decision.reason(), separation, decision.progressAgeMs(at));
         if (!gap.isEmpty()) sink.onDiagnostic(gap);
+        if (!routeActive || !(onRoute || offRoute)) {
+            stopProbes();
+        } else if (!probing) {
+            refresh.observed(routeEpoch, at, nativeFixTime, !accepted || !factoryCard.supplied);
+            scheduleProbe();
+        }
         JSONObject result = new JSONObject()
                 .put("schema", 1)
                 .put("sequence", snapshotSequence)

@@ -21,14 +21,15 @@ final class SprutCloudNetworks {
 
     static SprutDnsRecovery.Route select(ConnectivityManager manager, Network active,
             NetworkCapabilities caps, LinkProperties links, SprutDnsRecovery.Route system,
-            SprutCloudTransport.Policy policy) {
+            SprutCloudTransport.Policy policy, Object inspectEthernet) {
         if (policy == null || active == null || caps == null || links == null
                 || policy.systemOnly(SystemClock.elapsedRealtime()) || !direct(caps, links))
             return system;
         try {
             if (manager.getDefaultProxy() != null || manager.getBoundNetworkForProcess() != null)
                 return system;
-            if (system.ethernet && policy.seekWifi(active, SystemClock.elapsedRealtime())) {
+            if (system.ethernet && (active.equals(inspectEthernet)
+                    || policy.seekWifi(active, SystemClock.elapsedRealtime()))) {
                 SprutDnsRecovery.Route wifi = null;
                 for (Network candidate : manager.getAllNetworks()) {
                     if (candidate == null || active.equals(candidate)) continue;

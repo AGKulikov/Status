@@ -26,11 +26,35 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
  * every five seconds with commit() on a worker, so Android's process-wide QueuedWork cannot make
  * ActivityThread wait for these fsyncs at every service/broadcast lifecycle boundary.
  * After slow or failed writes each store independently backs off to 10–20s.
+ * If navigation or media spent an entire normal interval writing, its peer's
+ * pending background checkpoint can yield once for at most another five seconds.
  * Explicit commit and backup still flush immediately. A killed process can lose the last interval; each caller retains its freshness rules.
  */
 public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private static final long NORMAL_SECONDS = 5L, MAX_SECONDS = 20L;
     private static final long SLOW_WRITE_MS = 250L, SLOW_NAVIGATION_MS = 1000L;
+    private static final PeerWrites LAUNCHER_WRITES = new PeerWrites();
+
+    // Only the single DISK worker observes or updates these monotonic timestamps.
+    // No cross-store locks, data or persistent state. Keep one extra interval at
+    // most, even when a newer slow write arrives during this checkpoint's wait.
+    static final class PeerWrites {
+        private long navigationAt = Long.MIN_VALUE, mediaAt = Long.MIN_VALUE;
+
+        void slowWrite(boolean navigation, long finishedAt) {
+            if (navigation) navigationAt = finishedAt;
+            else mediaAt = finishedAt;
+        }
+
+        long delaySeconds(boolean navigation, long now) {
+            long last = navigation ? mediaAt : navigationAt;
+            if (last == Long.MIN_VALUE) return 0;
+            long age = now - last;
+            long remaining = TimeUnit.SECONDS.toNanos(2 * NORMAL_SECONDS) - age;
+            if (age < 0 || remaining <= 0) return 0;
+            return Math.min(NORMAL_SECONDS, 1 + TimeUnit.NANOSECONDS.toSeconds(remaining - 1));
+        }
+    }
     // Timed telemetry snapshots can yield to the BLE coordinator. Never block a live read,
     // hold a lock across stores, or postpone explicit commit/backup. Bound starvation if
     // the device keeps switching roles or the volume is slow.
@@ -52,12 +76,13 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private final Consumer<Runnable> callbacks;
     private final boolean navigation;
     private final LongSupplier nanoTime;
+    private final PeerWrites peerWrites;
     private long delaySeconds = NORMAL_SECONDS;
     private final Consumer<String> report;
     private final Object lock = new Object(), diskLock = new Object();
     private final Map<OnSharedPreferenceChangeListener, Boolean> listeners = new WeakHashMap<>();
     private Map<String, Object> values;
-    private long revision, savedRevision, resetRevision;
+    private long revision, savedRevision, resetRevision, clearRevision;
     private boolean scheduled;
     private long scheduleGeneration;
 
@@ -71,11 +96,13 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             RuntimeSnapshotPreferences store = STORES.get(key);
             if (store == null) {
                 Handler main = new Handler(Looper.getMainLooper());
+                boolean navigation = "launcher_navigation".equals(name);
                 store = new RuntimeSnapshotPreferences(dezz.status.widget.backup.BackupPreferences.open(context,name, Context.MODE_PRIVATE),
-                        "launcher_navigation".equals(name),
+                        navigation,
                         (task, seconds) -> DISK.schedule(task, seconds, TimeUnit.SECONDS),
                         task -> { if (Looper.myLooper() == main.getLooper()) task.run(); else main.post(task); },
-                        detail -> DiagnosticJournal.warn("runtime-cache", "store=" + name + ", " + detail));
+                        detail -> DiagnosticJournal.warn("runtime-cache", "store=" + name + ", " + detail),
+                        System::nanoTime, navigation || "launcher_media_broadcast_v1".equals(name) ? LAUNCHER_WRITES : null);
                 STORES.put(key, store);
             }
             return store;
@@ -93,17 +120,19 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
 
     RuntimeSnapshotPreferences(SharedPreferences disk, boolean navigation,
                                BiConsumer<Runnable, Long> schedule,
-                               Consumer<Runnable> callbacks, Consumer<String> report) {
-        this(disk, navigation, schedule, callbacks, report, System::nanoTime);
+                               Consumer<Runnable> callbacks, Consumer<String> report,
+                               LongSupplier nanoTime) {
+        this(disk, navigation, schedule, callbacks, report, nanoTime, null);
     }
 
     RuntimeSnapshotPreferences(SharedPreferences disk, boolean navigation,
                                BiConsumer<Runnable, Long> schedule,
                                Consumer<Runnable> callbacks, Consumer<String> report,
-                               LongSupplier nanoTime) {
+                               LongSupplier nanoTime, PeerWrites peerWrites) {
         this.disk = disk;
         this.navigation = navigation;
         this.nanoTime = nanoTime;
+        this.peerWrites = peerWrites;
         this.schedule = schedule;
         this.callbacks = callbacks;
         this.report = report;
@@ -148,17 +177,28 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
         if (scheduled || revision == savedRevision) return;
         scheduled = true;
         long token = ++scheduleGeneration;
-        schedule.accept(() -> checkpoint(token, 0), delaySeconds);
+        schedule.accept(() -> checkpoint(token, 0, false), delaySeconds);
     }
 
-    private void checkpoint(long token, int yields) {
+    private void checkpoint(long token, int yields, boolean yieldedToPeer) {
+        long extra = 0;
         synchronized (lock) {
             if (token != scheduleGeneration) return;
-            if (activeAncsWrites.get() > 0 && yields < MAX_YIELDS
-                    && savedRevision != revision && resetRevision <= savedRevision) {
-                schedule.accept(() -> checkpoint(token, yields + 1), 1L);
-                return;
+            if (savedRevision != revision && resetRevision <= savedRevision) {
+                if (peerWrites != null && !yieldedToPeer && delaySeconds < MAX_SECONDS
+                        && clearRevision <= savedRevision)
+                    extra = peerWrites.delaySeconds(navigation, nanoTime.getAsLong());
+                if (extra > 0) {
+                    schedule.accept(() -> checkpoint(token, yields, true), extra);
+                } else if (activeAncsWrites.get() > 0 && yields < MAX_YIELDS) {
+                    schedule.accept(() -> checkpoint(token, yields + 1, yieldedToPeer), 1L);
+                    return;
+                }
             }
+        }
+        if (extra > 0) {
+            report.accept("checkpoint_deferred_s=" + extra + ", reason=slow_peer_write");
+            return;
         }
         try { persistLatest(token); }
         finally {
@@ -219,7 +259,10 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             } catch (RuntimeException failure) {
                 report.accept("checkpoint_error=" + failure.getClass().getSimpleName());
             }
-            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(nanoTime.getAsLong() - started);
+            long finished = nanoTime.getAsLong();
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(finished - started);
+            if (timerToken != 0 && peerWrites != null && elapsedMs >= TimeUnit.SECONDS.toMillis(NORMAL_SECONDS))
+                peerWrites.slowWrite(navigation, finished);
             long delay, superseded;
             synchronized (lock) {
                 if (success) savedRevision = saving;
@@ -261,6 +304,7 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             Set<String> changed = new HashSet<>();
             Set<OnSharedPreferenceChangeListener> targets;
             synchronized (lock) {
+                boolean cleared = clear;
                 if (clear) { changed.addAll(values.keySet()); values.clear(); clear = false; }
                 for (Map.Entry<String, Object> entry : changes.entrySet()) {
                     String key = entry.getKey(); Object value = entry.getValue();
@@ -274,6 +318,9 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                         ? changed.contains("routeActive") && !Boolean.TRUE.equals(values.get("routeActive"))
                         : values.isEmpty() || changed.contains("address")
                             || (changed.contains("playing") && !Boolean.TRUE.equals(values.get("playing")));
+                // A full replacement (e.g. new boot markers) must not yield to a
+                // peer. Preserve its existing timer unless the owner also reset.
+                if (cleared) clearRevision = revision;
                 if (reset) {
                     resetRevision = revision;
                     setIntervalLocked(NORMAL_SECONDS);

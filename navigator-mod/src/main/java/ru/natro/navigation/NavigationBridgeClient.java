@@ -281,10 +281,23 @@ final class NavigationBridgeClient {
                                                              navigationFrame,
                                                      java.util.List<?> alternatives,
                                                      java.util.List<?> routeEvents,
-                                                     long routeEventsFingerprint) {
+                                                     long routeEventsFingerprint, Runnable submitArtwork) {
                 if (!inputOrder.accept(routeEpoch, navigationFrame.sampleSequence,
                         navigationFrame.sampledAtElapsedMs, android.os.SystemClock.elapsedRealtime(),
                         PrimaryTurnSample.FRESH_MS)) return;
+                // Both fixed cards come from the selected native command. The map
+                // renderers may synchronously upload bitmaps or create a route.
+                // Submit the validated snapshot before any of that work.
+                ManeuverDestinationVisibility.Prepared prepared = snapshotJson == null
+                        ? null : ManeuverDestinationVisibility.prepare(snapshotJson);
+                if (prepared != null) {
+                    Messenger recipient = remote;
+                    sendState(MSG_NAVIGATION_SNAPSHOT, KEY_SNAPSHOT_JSON, prepared.payload);
+                    // A rejected frame or dead Binder must not replace the previous
+                    // artwork or consume its publisher's one-shot resend request.
+                    if (recipient != null && remote == recipient && !prepared.payload.isEmpty()
+                            && submitArtwork != null) submitArtwork.run();
+                }
                 mainMapController.updateRoute(routeEpoch, drivingRoute);
                 hudMapRenderer.updateRoute(
                         routeEpoch, drivingRoute, jamFingerprint, jamStyle,
@@ -296,21 +309,15 @@ final class NavigationBridgeClient {
                 // both maps trim against the exact RoutePosition read once by the publisher.
                 hudMapRenderer.updateNavigationState(routeEpoch, navigationFrame);
                 clusterMapRenderer.updateNavigationState(routeEpoch, navigationFrame);
-                // The publisher builds text-rich state at 10 Hz while this primitive map path
-                // remains at 30 Hz. A null snapshot therefore means there is no Binder work.
-                if (snapshotJson != null) {
-                    sendState(MSG_NAVIGATION_SNAPSHOT, KEY_SNAPSHOT_JSON,
-                            ManeuverDestinationVisibility.apply(snapshotJson,
-                                    hudMapRenderer.maneuverReplacementIdentity(),
-                                    clusterMapRenderer.maneuverReplacementIdentity(), decision -> {
-                                        if (!decision.equals(lastManeuverDecision)) {
-                                            lastManeuverDecision = decision;
-                                            sendDiagnostic("turn-card " + decision
-                                                    + "; seq=" + navigationFrame.sampleSequence
-                                                    + "; dispatch_age_ms=" + (android.os.SystemClock.elapsedRealtime()
-                                                    - navigationFrame.sampledAtElapsedMs));
-                                        }
-                                    }));
+                if (prepared != null) {
+                    String decision = prepared.decision(hudMapRenderer.maneuverReplacementIdentity(),
+                            clusterMapRenderer.maneuverReplacementIdentity());
+                    if (decision != null && !decision.equals(lastManeuverDecision)) {
+                        lastManeuverDecision = decision;
+                        sendDiagnostic("turn-card " + decision + "; seq=" + navigationFrame.sampleSequence
+                                + "; map_complete_age_ms=" + (android.os.SystemClock.elapsedRealtime()
+                                - navigationFrame.sampledAtElapsedMs));
+                    }
                 }
                 if (routeJson != null) {
                     sendState(MSG_ROUTE_GEOMETRY, KEY_ROUTE_GEOMETRY_JSON, routeJson);

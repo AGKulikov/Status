@@ -119,6 +119,7 @@ public final class SprutHubController {
     private boolean canAdvanceDnsCheck;
     private boolean awaitingDnsValidation;
     private long dnsLookupStarted;
+    private boolean earlyWifiInspection;
     private static final long DNS_HINT_DELAY_MS = 150L;
     @Nullable private ScheduledFuture<?> failedRouteWatch;
     private final Object catalogLock = new Object();
@@ -1463,6 +1464,10 @@ public final class SprutHubController {
 
     /** Functional route check on a worker; no IP/SSID/address is retained or recorded. */
     private SprutDnsRecovery.Route readRecoveryRoute() {
+        return readRecoveryRoute(null);
+    }
+
+    private SprutDnsRecovery.Route readRecoveryRoute(Object inspectEthernet) {
         try {
             ConnectivityManager manager =
                     (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -1481,7 +1486,7 @@ public final class SprutHubController {
                     && !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
                     capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
                     links == null ? null : links.getDnsServers());
-            return SprutCloudNetworks.select(manager, network, capabilities, links, system, cloudPolicy);
+            return SprutCloudNetworks.select(manager, network, capabilities, links, system, cloudPolicy, inspectEthernet);
         } catch (RuntimeException unavailable) {
             return SprutDnsRecovery.Route.unknown();
         }
@@ -1514,6 +1519,7 @@ public final class SprutHubController {
         synchronized (lock) {
             if (!isCurrent(owner, expectedGeneration) || owner.isOpen()) return;
             dnsLookupStarted = SystemClock.elapsedRealtime();
+            earlyWifiInspection = true;
             dnsRouteRechecks = DNS_ROUTE_RECHECKS;
             canAdvanceDnsCheck = true;
             awaitingDnsValidation = false;
@@ -1564,22 +1570,37 @@ public final class SprutHubController {
             // onAvailable may precede publication of the new default route/capabilities.
             // Coalesce duplicate callbacks; do not perform ConnectivityManager IPC on them.
             networkRecoveryFuture = recoveryScheduler.schedule(() -> {
+                SprutDnsRecovery.Route probe = null;
                 synchronized (lock) {
                     if (ticket != networkRecoveryTicket || networkRecoveryFuture == null) return;
                     if (!isCurrent(expectedClient, expectedGeneration) || expectedClient.isOpen()) {
                         networkRecoveryFuture = null;
                         return;
                     }
-                    if (cloudPolicy != null) cloudPolicy.inspectSlowDns(expectedClient.pendingDnsOrigin(),
-                            dnsLookupStarted, SystemClock.elapsedRealtime());
+                    if (cloudPolicy != null) {
+                        long now = SystemClock.elapsedRealtime();
+                        SprutDnsRecovery.Route pending = expectedClient.pendingDnsOrigin();
+                        cloudPolicy.inspectSlowDns(pending, dnsLookupStarted, now);
+                        // One early sample on this existing worker, also when the Wi-Fi
+                        // indicator is hidden and its callbacks are not registered.
+                        if (earlyWifiInspection && cloudPolicy.mayInspectEarly(pending, dnsLookupStarted, now)) {
+                            earlyWifiInspection = false;
+                            probe = pending;
+                        }
+                    }
                 }
                 // Retain the pending slot during binder calls. Duplicate callbacks must not
                 // invalidate this sample or restart an already partially spent budget wait.
-                SprutDnsRecovery.Route latest = readRecoveryRoute();
+                SprutDnsRecovery.Route latest = readRecoveryRoute(probe == null ? null : probe.network);
                 synchronized (lock) {
                     if (ticket != networkRecoveryTicket) return;
                     networkRecoveryFuture = null;
                     if (!isCurrent(expectedClient, expectedGeneration) || !isConfigured()) return;
+                    if (probe != null) {
+                        if (expectedClient.pendingDnsOrigin() != probe) latest = SprutDnsRecovery.Route.unknown();
+                        else if (cloudPolicy != null) cloudPolicy.confirmAlternate(probe, latest,
+                                dnsLookupStarted, SystemClock.elapsedRealtime());
+                    }
                     SprutDnsRecovery.Decision decision = expectedClient.tryCancelDnsForNetwork(latest);
                     if (DiagnosticJournal.isEnabled()) {
                         String detail = expectedClient.takeDnsRecoveryDiagnostic();

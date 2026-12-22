@@ -150,8 +150,27 @@ final class NavigatorWindowFramePolicy {
     // Ignore overlays, background/secondary apps, and unqualified Android 9 package events.
     static boolean otherDriverApp(@Nullable Frame display, @NonNull List<WindowSample> windows,
                                   @NonNull String host) {
-        if (display == null || !display.isValid()) return false;
-        boolean other = false;
+        return driverCoverage(display, windows, host) == DriverCoverage.OTHER;
+    }
+
+    enum DriverCoverage { CLEAR, OTHER, AMBIGUOUS }
+
+    /** Two complete observations on the same HOME handoff. No cross-display carry. */
+    static final class DriverAbsence {
+        private long ticket, at;
+        boolean confirmed(long current, long sampled, boolean absent) {
+            boolean confirmed = current != 0L && absent && current == ticket
+                    && sampled > at && sampled - at <= 1_500L;
+            ticket = absent ? current : 0L;
+            at = sampled;
+            return confirmed;
+        }
+    }
+
+    static DriverCoverage driverCoverage(@Nullable Frame display, @NonNull List<WindowSample> windows,
+                                         @NonNull String host) {
+        if (display == null || !display.isValid()) return DriverCoverage.AMBIGUOUS;
+        boolean other = false, hostVisible = false;
         for (WindowSample w : windows) {
             if (w == null || w.yandexOwned || w.displayId != 0 || w.visibility != VIEW_VISIBLE
                     || (w.type != 1 && w.type != 2) || w.frame == null || !w.frame.isValid()
@@ -162,10 +181,12 @@ final class NavigatorWindowFramePolicy {
                     || Math.abs(f.right - display.right) > display.width() / 25
                     || Math.abs(f.top - display.top) > display.height() / 8
                     || Math.abs(f.bottom - display.bottom) > display.height() / 8) continue;
-            if (host.equals(w.packageName)) return false;
-            other = true;
+            if (host.equals(w.packageName)) hostVisible = true;
+            else other = true;
         }
-        return other;
+        if (!other) return DriverCoverage.CLEAR;
+        // Both apps are in the inventory but there is no reliable Z order.
+        return hostVisible ? DriverCoverage.AMBIGUOUS : DriverCoverage.OTHER;
     }
 
     private static boolean isClearlyWindowed(@NonNull Frame frame, @NonNull Frame display, int type) {

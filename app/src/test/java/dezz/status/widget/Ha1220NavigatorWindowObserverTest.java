@@ -434,4 +434,33 @@ public final class Ha1220NavigatorWindowObserverTest {
         }
         throw new IllegalStateException("Project file not found: " + projectRelative);
     }
+
+    @Test public void mixedDriverCoverageCannotRenewOrProveDeparture() {
+        NavigatorWindowFramePolicy.WindowSample app = new NavigatorWindowFramePolicy.WindowSample(
+                "foreign", 0, 1, 0, false, DISPLAY);
+        NavigatorWindowFramePolicy.WindowSample host = new NavigatorWindowFramePolicy.WindowSample(
+                "host", 0, 1, 0, false, DISPLAY);
+        assertEquals(NavigatorWindowFramePolicy.DriverCoverage.AMBIGUOUS,
+                NavigatorWindowFramePolicy.driverCoverage(DISPLAY, Arrays.asList(app, host), "host"));
+        assertEquals(NavigatorWindowFramePolicy.DriverCoverage.AMBIGUOUS,
+                NavigatorWindowFramePolicy.driverCoverage(DISPLAY, Arrays.asList(host, app), "host"));
+        assertEquals(NavigatorWindowFramePolicy.DriverCoverage.OTHER,
+                NavigatorWindowFramePolicy.driverCoverage(DISPLAY, Collections.singletonList(app), "host"));
+        assertEquals(NavigatorWindowFramePolicy.DriverCoverage.CLEAR,
+                NavigatorWindowFramePolicy.driverCoverage(DISPLAY, Arrays.asList(host,
+                        sample(3, 1, 0, false, DISPLAY), sample(0, 2038, 0, false, DISPLAY)), "host"));
+    }
+
+    @Test public void driverAbsenceRequiresTwoRecentCompleteInventoriesForOneTicket() {
+        NavigatorWindowFramePolicy.DriverAbsence gate = new NavigatorWindowFramePolicy.DriverAbsence();
+        assertFalse(gate.confirmed(1, 100, true));
+        assertFalse(gate.confirmed(2, 200, true));
+        assertFalse(gate.confirmed(2, 220, false));
+        assertFalse(gate.confirmed(2, 240, true));
+        assertFalse(gate.confirmed(2, 240, true));
+        assertFalse(gate.confirmed(2, 2000, true));
+        assertFalse(gate.confirmed(0, 2050, true));
+        assertFalse(gate.confirmed(2, 2100, true));
+        assertTrue(gate.confirmed(2, 2280, true));
+    }
 }

@@ -43,6 +43,7 @@ for i, (m, tip, body, mask, obs, points) in rows.items():
     inside += x1 <= tip[0] < x2 and y1 <= tip[1] < y2
     assert abs(body[1] - 62) < 0.01
     apps = [v for owner, rect in obs if owner == 'app' for v in rect]
+    boxes = [v for _, rect in obs for v in rect]
     extra = ''.join(f'obstacle("{owner}",{x}f,{y}f,{round(r-x)},{round(b-y)});'
                     for owner, (x, y, r, b) in obs if owner != 'app')
     blocks.append(f"""case {i}:
@@ -50,12 +51,14 @@ for i, (m, tip, body, mask, obs, points) in rows.items():
  renderer.width={math.floor(body[0])}+dw; renderer.height=62;
  c.setProtectedAreas(new float[]{{{vals(mask)}}},new float[]{{{vals(apps)}}});
  pts=new float[]{{{vals(points)}}};m={m};
+ occupied=new float[]{{{vals(boxes)}}};
  c.beginLayout();
  {extra}
  break;""")
 method="""void testDec(int i,int dw,boolean scaled) throws Exception {
   renderer.allowSideReach=renderer.allowNewLegs=true;renderer.scaledGaps=scaled;
-   int m=0; for(int now:new int[]{1000,1399,1400,1590}){
+   int m=0; float[] occupied=null;
+   for(int now:new int[]{1000,1399,1400,1590}){
    float[] pts;
    switch(i){"""+'\n'.join(blocks)+"""
    default:throw new RuntimeException();}
@@ -69,13 +72,23 @@ method="""void testDec(int i,int dw,boolean scaled) throws Exception {
    if(now==1590 && map.pin!=null)map.pin.loaded.onTaskFinished();
    p.show(map,sample,75,5f,c,style,()->{});p.reserve(c);
   }
-  boolean expected=m>=86 || m<=57;
-  check(p.replacesCard(sample,c)==expected);
-  check(p.transitionState(sample).contains(expected?"sign=lanes;":"sign=none;"));
-  if(expected) {
-    check(map.pin.visible && map.pin.point.x==55 && map.pin.point.y==37);
-    check(map.pin.style.scale==1f);
-    for(RectF b:RecordingMap.primaryBounds(c))check(b.bottom<=124.4001f);
+  // The 32 original centre cases must still clear the upper cursor edge.
+  // The other 16 now fit to its left. Check the entire arm and measured
+  // body against the original obstacles, not just the cursor boundary.
+  boolean centre=m>=86 || m<=57;
+  check(p.replacesCard(sample,c));
+  check(p.transitionState(sample).contains("sign=lanes;"));
+  check(p.transitionState(sample).contains(centre?"leg=BOTTOM_CENTER;":"leg=RIGHT_CENTER;"));
+  check(map.pin.visible && map.pin.point.x==55 && map.pin.point.y==37);
+  check(map.pin.style.scale==1f);
+  List<RectF> bounds=RecordingMap.primaryBounds(c);
+  check(bounds.size()==2);
+  for(RectF b:bounds){
+    check(centre?b.bottom<=124.4001f:b.right<=344);
+    float pad=Math.abs(b.bottom-b.top-78)<.01f?8f:0f;
+    for(int k=0;k<occupied.length;k+=4)
+      check(b.left+pad>=occupied[k+2]-.01f || b.right-pad<=occupied[k]+.01f
+         || b.top+pad>=occupied[k+3]-.01f || b.bottom-pad<=occupied[k+1]+.01f);
   }
 }
 static void replay21() throws Exception {hud=true;
@@ -88,4 +101,4 @@ entry = "public static void main(String[] args) throws Exception {"
 replay = p.REPLAY.replace(entry, method + entry + '\n        if(args[0].equals("replay21")){replay21();return;}')
 with patch.object(p, "REPLAY", replay):
     p.HudFactoryPlacementTest().run_replay("replay21")
-print("PASS 32 visible, 16 vetoed by obstacles, 9/12 anchors inside cursor reservation")
+print("PASS 32 centre and 16 side layouts clear, 9/12 anchors inside cursor reservation")

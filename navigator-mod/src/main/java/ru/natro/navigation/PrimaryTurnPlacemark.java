@@ -145,13 +145,15 @@ final class PrimaryTurnPlacemark {
 
     String progress(PrimaryTurnSample current) {
         long now = SystemClock.elapsedRealtime();
+        MapOverlayPlacementCoordinator.Footprint image = displayed != null ? displayedFootprint : loadingFootprint;
         return "; meters=" + (fromFactory(current)
                 ? Math.round(((FactoryTurnArtwork) current.texture.provider).meters) : -1)
                 + "; image_age_ms=" + (displayed == null ? -1 : now - displayed.sampledAt)
                 + "; upload_age_ms=" + (loading == null ? -1 : now - uploadStarted)
                 + "; last_upload_ms=" + lastUploadMs
                 + "; last_icon_callback_ms=" + lastCallbackMs
-                + "; last_ready_to_publish_ms=" + lastLayoutWaitMs;
+                + "; last_ready_to_publish_ms=" + lastLayoutWaitMs
+                + (image == null ? "" : "; raster_px=" + image.width + "," + image.height);
     }
 
     static int effectiveScale(PrimaryTurnSample sample, int requested,
@@ -247,8 +249,8 @@ final class PrimaryTurnPlacemark {
                 && (newCloseTurn != null || crossingEntry())) previous = closeSlot;
         boolean wideLanes = sample.texture.combined
                 && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
-        boolean sideStrip = coordinator.isHud()
-                && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
+        boolean sideStrip = wideLanes || (coordinator.isHud()
+                && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight());
         if (previous != null && previous.variant >= 10) {
             boolean supported = previous.sideRise() != 0 ? sideStrip : wideLanes;
             if (!supported || (previous.cursorSide() && !wideLanes)) previous = null;
@@ -358,6 +360,7 @@ final class PrimaryTurnPlacemark {
         // No extra factory invocation, weaker collision check or change of scale.
         if (sideStrip && outer != null) plan.considerOuterSideStrip(outer);
         if (wideLanes && coordinator.isHud()) plan.considerCentreStrip(extended);
+        if (wideLanes && coordinator.isHud()) plan.considerCursorStrip(outer);
         MapOverlayPlacementCoordinator.Footprint selected = plan.finish(displayed != null);
         placementReason = coordinator.lastOptionalFailure();
         return selected == null ? null : new Choice(null, selected);

@@ -270,4 +270,32 @@ public final class SprutCloudTransportTest {
         assertFalse(loss.confirmed(transport.networkGone()));
         assertTrue(loss.confirmed(transport.networkGone()));
     }
+
+    @Test public void validationDuringBlockedEthernetOnlyAdvancesWifiInspection() throws Exception {
+        SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
+        route.set(selected("lan",true,endpoint));
+        recovery.observe(host -> {
+            SprutDnsRecovery.Route pending = recovery.activeOrigin();
+            assertFalse(policy.mayInspectEarly(pending,250,1249));
+            assertFalse(policy.seekWifi("lan",1249));
+            assertTrue(policy.mayInspectEarly(pending,250,1250));
+            policy.confirmAlternate(pending, pending, 250, 1250);
+            policy.confirmAlternate(pending, SprutDnsRecovery.Route.unknown(), 250, 1250);
+            policy.confirmAlternate(pending, selected("wifi",false,endpoint), 250, 1250);
+            assertFalse(policy.seekWifi("lan",1250));
+            Endpoint alternate = new Endpoint();
+            alternate.alternate = true;
+            policy.confirmAlternate(pending, selected("wifi",false,alternate), 250, 1250);
+            assertTrue(policy.seekWifi("lan",1250));
+            assertFalse(policy.seekWifi("other",1250));
+            assertFalse(recovery.retireIfNetworkImproved(pending));
+            assertFalse(recovery.retireIfNetworkImproved(
+                    new SprutDnsRecovery.Route(true,"wifi",false)));
+            return transport.lookup(host);
+        }).lookup(HOST);
+        assertEquals(1,endpoint.queries);
+        policy.bindingUnavailable(1300);
+        assertFalse(policy.mayInspectEarly(route.get(),250,1500));
+        assertFalse(policy.seekWifi("lan",1500));
+    }
 }

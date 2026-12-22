@@ -128,10 +128,75 @@ final class MapOverlayPlacementCoordinator {
     private Footprint lastVisibleTurn;
     private float lastVisibleX, lastVisibleY;
     // One byte per actual candidate. No strings, route IDs or world points on the draw path.
-    private final byte[] rejectedSlots = new byte[(Footprint.LAST_SIDE + 1) * PLACEMENT_LEG_NAMES.length];
+    private final byte[] rejectedSlots = new byte[(Footprint.LAST_CENTRE + 1) * PLACEMENT_LEG_NAMES.length];
+
+    // Two bounded probes. Do not retain reservations, placement keys or map coordinates.
+    private static final class CentreProbe {
+        String state;
+        String lowerBound, upperBound;
+        int low, high;
+        Footprint measured;
+
+        void reset() {
+            state = "untried";
+            low = high = 0;
+            lowerBound = upperBound = "limit";
+            measured = null;
+        }
+    }
+
+    private String centreScan = "inactive";
+    private Footprint centreSource;
+    private final CentreProbe[] centreProbes = {new CentreProbe(), new CentreProbe()};
+
+    private static String centreBlocker(String owner) {
+        switch (owner) {
+            case "app_overlay": return "app";
+            case OWNER_CURSOR: case OWNER_CAMERAS: case OWNER_TRAFFIC_LIGHTS:
+            case OWNER_LANES: case OWNER_ROUTE_TRAFFIC_LIGHTS: case OWNER_SPEED_BUMPS:
+            case "destination": case "route_events": return owner;
+            default: return "other";
+        }
+    }
+
+    String centreDiagnostic() {
+        StringBuilder out = new StringBuilder(128);
+        out.append("; centre_scan=").append(centreScan);
+        if (centreSource == null) return out.toString();
+        out.append("; centre_src_px=").append(centreSource.width).append(',').append(centreSource.height);
+        RectF b = centreSource.collisionBody;
+        if (b != null) out.append(',').append(b.right - b.left).append(',').append(b.bottom - b.top);
+        for (int i = 0; i < centreProbes.length; i++) {
+            CentreProbe probe = centreProbes[i];
+            out.append("; centre_").append(Footprint.CENTRE_SPANS[i]).append('=').append(probe.state);
+            if (probe.measured == null) continue;
+            Footprint f = probe.measured;
+            out.append(',').append(probe.low).append(',').append(probe.high)
+                    .append(',').append(f.variant).append(',').append(f.width).append(',').append(f.height)
+                    .append(',').append(f.maskedRows);
+            if ("no_gap".equals(probe.state)) out.append(',').append(probe.lowerBound)
+                    .append(',').append(probe.upperBound);
+        }
+        return out.toString();
+    }
+
+    String turnGeometry(String placement) {
+        if (placement.startsWith("body_clipped:")) return rejectedTurnGeometry();
+        if ("approach_moving".equals(placement)
+                || (("waiting_for_stable_room".equals(placement) || "none".equals(placement))
+                    && "tested".equals(centreScan))) return centreDiagnostic();
+        return "";
+    }
 
     private void rejectSlot(Footprint f, char code) {
-        if (f.variant < 0 || f.variant > Footprint.LAST_SIDE) return;
+        if (f.variant < 0 || f.variant > Footprint.LAST_CENTRE) return;
+        if (f.shiftedCentre()) {
+            CentreProbe probe = centreProbes[f.centreIndex()];
+            probe.measured = f;
+            probe.state = code == 'V' ? "viewport" : code == 'B' ? "body"
+                    : code == 'C' ? "cursor" : code == 'P' ? "motion"
+                    : code == 'R' ? "route" : "stem";
+        }
         for (int i = 0; i < PLACEMENT_LEG_NAMES.length; i++) {
             if (PLACEMENT_LEG_NAMES[i].equals(f.legName)) {
                 rejectedSlots[f.variant * PLACEMENT_LEG_NAMES.length + i] = (byte) code;
@@ -147,6 +212,7 @@ final class MapOverlayPlacementCoordinator {
         StringBuilder out = new StringBuilder(512);
         out.append("; turn_px=").append(rejectedX).append(',').append(rejectedY)
                 .append("; body_px=").append(rejectedWidth).append(',').append(rejectedHeight)
+                .append(centreDiagnostic())
                 .append("; light_request=").append(lightPreference != null)
                 .append("; mask_px=").append(java.util.Arrays.toString(viewportMask))
                 .append("; obstacles_px=");
@@ -161,7 +227,7 @@ final class MapOverlayPlacementCoordinator {
                     .append(',').append(r.right).append(',').append(r.bottom);
         }
         // Only evaluated on a rejected-state transition. Entries follow placementLegNames().
-        // V viewport, B body, S stem, C stem at cursor, R route, P prediction, . not tried.
+        // V viewport, B body, S stem, C cursor, R route, P prediction, L separate lanes.
         out.append("; slot_veto=");
         int step = PLACEMENT_LEG_NAMES.length;
         for (int pos = 0; pos < rejectedSlots.length; pos += step) {
@@ -277,6 +343,7 @@ final class MapOverlayPlacementCoordinator {
     /** Starts one deterministic high-to-low priority placement pass. */
     void beginLayout() {
         laneOptions.clear();
+        otherLane = false;
         lightPreference = null;
         reservations.clear();
         projectedRoutePoints = routePoints.isEmpty()
@@ -405,12 +472,14 @@ final class MapOverlayPlacementCoordinator {
     private float turnX, turnY;
     private RectF lightPreference;
     private final ArrayList<RectF> laneOptions = new ArrayList<>(8);
+    private boolean otherLane;
 
     // Preview the actual lane texture in this map only. These are soft alternatives,
     // never reservations. Hiding the lane or changing its source clears them next pass.
     void previewLaneSlots(double latitude, double longitude, List<Footprint> footprints) {
         laneOptions.clear();
-        if (footprints == null || footprints.isEmpty()) return;
+        otherLane = footprints != null && !footprints.isEmpty();
+        if (!otherLane) return;
         float[] point = projectOrNull(latitude, longitude);
         if (point == null) return;
         for (Footprint f : footprints) {
@@ -464,6 +533,9 @@ final class MapOverlayPlacementCoordinator {
             this.owner = owner;
             rejectedWidth = rejectedHeight = 0f;
             rejectedSegment = segment;
+            centreScan = "inactive";
+            centreSource = null;
+            for (CentreProbe probe : centreProbes) probe.reset();
             java.util.Arrays.fill(rejectedSlots, (byte) 0);
             this.latitude = latitude;
             this.longitude = longitude;
@@ -732,10 +804,50 @@ final class MapOverlayPlacementCoordinator {
                 if (previous != null && previous.cursorSide() && previous.legName.equals(source.legName)
                         && source.width == previous.width && Math.abs(edge - previous.sideEdge) <= 2)
                     edge = previous.sideEdge;
-                Footprint f = source.cursorSide(edge);
+                int rise = previous != null && previous.cursorSide() && previous.legName.equals(source.legName)
+                        ? previous.sideRise() : Footprint.CURSOR_RISE;
+                Footprint f = source.cursorSide(edge, rise);
                 if (f != null) result.add(f);
             }
             return result;
+        }
+
+        // A tip inside the cursor does not tell us how high the body must sit
+        // between two fixed panels. Reuse the measured arm. Its retained pixels
+        // and the body must pass consider(), including route and motion checks.
+        void considerCursorStrip(List<Footprint> outer) {
+            if (outer == null || !needsCursorSide()) return;
+            for (Footprint source : outer) {
+                if (source.variant != 3 || !lateral(source.legName)) continue;
+                int edge = cursorSideEdge(source, screen[0], screen[1]);
+                if (edge < 0) continue;
+                // Spend at most two of the three filtering columns in the
+                // direction of travel. Revalidate the actual retained pixels
+                // at this pass and again after the asynchronous upload.
+                edge -= Math.max(-2, Math.min(2, Math.round(dx * (200f / 450f))));
+                RectF b = body(source);
+                int low = Math.max(Footprint.CURSOR_RISE + 1, (int) Math.ceil(b.bottom - safeBottom()));
+                int high = Math.min(source.maxCursorRise(), (int) Math.floor(b.top - safeTop()));
+                for (Reservation r : reservations) {
+                    if (low > high) break;
+                    RectF w = r.bounds;
+                    if (owner.equals(r.owner) || w.left >= b.right || w.right <= b.left) continue;
+                    int above = (int) Math.ceil(b.bottom - w.top);
+                    if (above <= high) low = Math.max(low, above);
+                    else high = Math.min(high, (int) Math.floor(b.top - w.bottom));
+                }
+                if (low > high) continue;
+                int rise = Math.round((low + high) * .5f);
+                Footprint f = source.cursorSide(edge, rise);
+                if (f == null) continue;
+                consider(java.util.Collections.singletonList(f));
+                if (best != null && !threatened) return;
+                if (high != low) {
+                    int leading = dy > 0 ? high : low;
+                    f = leading == rise ? null : source.cursorSide(edge, leading);
+                    if (f != null) consider(java.util.Collections.singletonList(f));
+                }
+            }
         }
 
         // A narrow vertical strip between a fixed panel and a camera can
@@ -743,7 +855,16 @@ final class MapOverlayPlacementCoordinator {
         // nor corner arms can reach this slot. Move only the body of an
         // already measured BOTTOM_CENTER, keeping its geographic tip fixed.
         void considerCentreStrip(List<Footprint> measured) {
-            if (!hud || best != null || screen == null || measured == null) return;
+            if (!hud || screen == null) return;
+            // Only pre-empt a still-legal slot when a fixed obstacle will
+            // reach the body or its filtering margin. Avoid moving the
+            // light or a separate lane sign just on a forecast for the arm.
+            if (best != null && (!threatened || otherLane || !bodyAtRisk())) {
+                centreScan = best.shiftedCentre() ? "retained" : "other_slot";
+                return;
+            }
+            centreScan = "unmeasured";
+            if (measured == null || measured.isEmpty()) return;
             boolean near = false;
             for (Reservation r : reservations) {
                 if (OWNER_CURSOR.equals(r.owner) && screen[1] >= r.bounds.top - 2 * ITEM_MARGIN_PX
@@ -751,13 +872,23 @@ final class MapOverlayPlacementCoordinator {
                         && screen[0] >= r.bounds.left + ITEM_MARGIN_PX
                         && screen[0] <= r.bounds.right - ITEM_MARGIN_PX) near = true;
             }
-            if (!near) return;
+            if (!near) {
+                centreScan = "outside_cursor_band";
+                return;
+            }
             for (Footprint source : measured) {
                 if (!"BOTTOM_CENTER".equals(source.legName) || source.variant != 1) continue;
-                for (int reach : Footprint.CENTRE_SPANS) {
+                centreSource = source;
+                centreScan = "tested";
+                for (int i = 0; i < Footprint.CENTRE_SPANS.length; i++) {
+                    int reach = Footprint.CENTRE_SPANS[i];
+                    CentreProbe probe = centreProbes[i];
                     Footprint straight = source.shiftCentre(reach, 0);
+                    probe.state = "geometry";
                     if (straight == null) continue;
+                    probe.measured = straight;
                     RectF b = body(straight);
+                    probe.state = "viewport";
                     if (b.top < safeTop() || b.bottom > safeBottom()) continue;
                     int limit = source.centreLimit(reach);
                     int low = Math.max(-limit, (int) Math.ceil(b.right - safeRight()));
@@ -765,26 +896,55 @@ final class MapOverlayPlacementCoordinator {
                     for (Reservation r : reservations) {
                         RectF box = r.bounds;
                         if (owner.equals(r.owner) || box.bottom <= b.top || box.top >= b.bottom) continue;
-                        if (box.left >= screen[0]) low = Math.max(low, (int) Math.ceil(b.right - box.left));
-                        else if (box.right <= screen[0]) high = Math.min(high, (int) Math.floor(b.left - box.right));
-                        else { low = high + 1; break; }
+                        if (box.left >= screen[0]) {
+                            int next = (int) Math.ceil(b.right - box.left);
+                            if (next > low) {
+                                low = next;
+                                probe.lowerBound = centreBlocker(r.owner);
+                            }
+                        } else if (box.right <= screen[0]) {
+                            int next = (int) Math.floor(b.left - box.right);
+                            if (next < high) {
+                                high = next;
+                                probe.upperBound = centreBlocker(r.owner);
+                            }
+                        } else {
+                            probe.lowerBound = probe.upperBound = centreBlocker(r.owner);
+                            low = high + 1;
+                            break;
+                        }
                     }
-                    if (low > high) continue;
+                    probe.low = low;
+                    probe.high = high;
+                    if (low > high) {
+                        probe.state = "no_gap";
+                        continue;
+                    }
                     int shift = (low + high) / 2;
                     Footprint f = shift == 0 ? straight : source.shiftCentre(reach, shift);
-                    if (f != null) consider(java.util.Collections.singletonList(f));
+                    probe.state = "geometry";
+                    if (f == null) continue;
+                    probe.measured = f;
+                    probe.state = "candidate";
+                    consider(java.util.Collections.singletonList(f));
                     if (best != null && !threatened) return;
                 }
                 return;
             }
         }
 
+        private boolean bodyAtRisk() {
+            RectF guard = body(best);
+            guard.inset(-1, -1);
+            return risk(guard, false, true);
+        }
+
         // If no stock position works, look for a horizontal strip between
         // panels. Use one previously measured pair of side legs, not a grid of
         // trial textures. Positive rise lifts the body while the tip stays put.
         void considerSideStrip(List<Footprint> measured) {
-            if (!hud || screen == null || measured == null
-                    || (best != null && (!threatened || best.sideRise() == 0))) return;
+            if (screen == null || measured == null || (best != null
+                    && (!threatened || (otherLane && best.sideRise() == 0)))) return;
             sideStrip(measured, false);
             if (best != null || requestedBody != null) return;
             for (Reservation r : reservations) {
@@ -798,7 +958,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         void considerOuterSideStrip(List<Footprint> outer) {
-            if (best == null) considerSideStrip(outer);
+            if (best == null || (threatened && !otherLane)) considerSideStrip(outer);
         }
 
         private void sideStrip(List<Footprint> measured, boolean request) {
@@ -901,6 +1061,11 @@ final class MapOverlayPlacementCoordinator {
                     if (!canNegotiate(b, requestOnly)) continue;
                 }
                 boolean moving = risk(b, false, requestOnly) || (stem != null && risk(stem, false, requestOnly));
+                if (f.shiftedCentre() && obstacle == null) {
+                    CentreProbe probe = centreProbes[f.centreIndex()];
+                    probe.measured = f;
+                    probe.state = moving ? "motion" : "clear";
+                }
                 boolean edge = previous == null && f.variant == 0 && f.legName.endsWith("_CENTER") && nearCursor(b);
                 double covered = routeOcclusion(b, screen, latitude, longitude, segment, position);
                 // Extra slots are optional. Do not gain one by hiding the road.
@@ -914,6 +1079,10 @@ final class MapOverlayPlacementCoordinator {
                 // Try more measured legs before taking the last slot of a separate
                 // lane sign. Never veto the only turn slot or move a still-clear pin.
                 boolean takesLane = consumesLastLaneSlot(b, stem);
+                if (takesLane && f.cursorSide() && f.variant != Footprint.CURSOR_SIDE) {
+                    rejectSlot(f, 'L');
+                    continue;
+                }
                 if (takesLane) cost += 6d * SLOT_CHANGE_PENALTY;
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
@@ -1028,7 +1197,18 @@ final class MapOverlayPlacementCoordinator {
             int edge = cursorSideEdge(f.nativeCorner, p[0], p[1]);
             // Reuse the bitmap during small projection changes. leaderGuard
             // still checks every retained pixel against the current obstacles.
-            return edge >= 0 && Math.abs(edge - f.sideEdge) <= 3;
+            if (edge < 0) return false;
+            if (Math.abs(edge - f.sideEdge) <= 3) return true;
+            if (f.variant == Footprint.CURSOR_SIDE) return false;
+            // A moving arm can be one filtered column shorter during the
+            // swap. Keep it only while its cut still lies in the cursor margin.
+            float end = p[0] - f.anchorX * f.width + f.sideEdge;
+            for (Reservation r : reservations) {
+                if (!OWNER_CURSOR.equals(r.owner)) continue;
+                float gap = "RIGHT_CENTER".equals(f.legName) ? r.bounds.left - end : end - r.bounds.right;
+                return gap >= 0f && gap <= ITEM_MARGIN_PX;
+            }
+            return false;
         }
         if (f.maskedRows == 0) return true;
         int desired = cursorMaskRows(f, p[0], p[1], true);
@@ -1138,7 +1318,7 @@ final class MapOverlayPlacementCoordinator {
     // A callback can arrive after projection changed. Check the actual retained
     // or loading body against the route as well as the new candidate.
     boolean turnRouteClear(double latitude, double longitude, int segment, double position, Footprint f) {
-        if (f == null || !(f.tipMasked() || f.cursorSide()) || !routeActive || routePoints.size() < 2) return true;
+        if (f == null || !(f.tipMasked() || f.sideRise() != 0) || !routeActive || routePoints.size() < 2) return true;
         float[] point = projectOrNull(latitude, longitude);
         RectF body = exactBody(point, f);
         return point != null && body != null
@@ -1958,17 +2138,24 @@ final class MapOverlayPlacementCoordinator {
         // A longer measured leg has a different raster even for the same rise.
         private static final int OUTER_SIDE_ORIGIN = CURSOR_SIDE + 1 + MAX_RISE;
         static final int LAST_SIDE = OUTER_SIDE_ORIGIN + MAX_RISE;
+        private static final int MAX_CURSOR_RISE = 30;
+        private static final int LAST_CURSOR_SIDE = LAST_SIDE + MAX_CURSOR_RISE - CURSOR_RISE;
 
         // These identities are distinct from tilted side arms, even when
         // the two rasters have the same integer dimensions. Reuse the
         // existing below-body transform and mask used by raised corners.
         private static final int[] CENTRE_SPANS = {40, 32};
         private static final int CENTRE_LIMIT = 32;
-        private static final int CENTRE_BASE = LAST_SIDE + 1 + CENTRE_LIMIT;
+        private static final int CENTRE_BASE = LAST_CURSOR_SIDE + 1 + CENTRE_LIMIT;
         private static final int CENTRE_STRIDE = 2 * CENTRE_LIMIT + 1;
+        private static final int LAST_CENTRE = LAST_CURSOR_SIDE + CENTRE_SPANS.length * CENTRE_STRIDE;
+
+        private int centreIndex() {
+            return (variant - CENTRE_BASE + CENTRE_LIMIT) / CENTRE_STRIDE;
+        }
 
         boolean shiftedCentre() {
-            return variant > LAST_SIDE && nativeCorner != null && "BOTTOM_CENTER".equals(legName);
+            return variant > LAST_CURSOR_SIDE && nativeCorner != null && "BOTTOM_CENTER".equals(legName);
         }
 
         int centreLimit(int reach) {
@@ -2001,18 +2188,24 @@ final class MapOverlayPlacementCoordinator {
         }
 
         int sideRise() {
-            if (cursorSide()) return CURSOR_RISE;
+            if (cursorSide()) return CURSOR_RISE + (variant == CURSOR_SIDE ? 0 : variant - LAST_SIDE);
             if (variant > CURSOR_SIDE && variant <= LAST_SIDE && nativeCorner != null)
                 return variant - OUTER_SIDE_ORIGIN;
             return variant >= 16 && variant < FIRST_TIP_MASK && nativeCorner != null
                     ? variant - SIDE_ORIGIN : 0;
         }
 
-        boolean cursorSide() { return variant == CURSOR_SIDE && nativeCorner != null; }
+        boolean cursorSide() { return sideEdge > 0 && nativeCorner != null; }
         int sideLeft() { return Math.min(sideEdge, split); }
         int sideRight() { return Math.max(sideEdge, split); }
         int sideTop() { return Math.max(0, (int) Math.floor(anchorY * height - sideRise() - ITEM_MARGIN_PX)); }
-        int sideBottom() { return Math.min(height, (int) Math.ceil(anchorY * height + ITEM_MARGIN_PX)); }
+        int sideBottom() {
+            // The cursor-facing end is cut at sideEdge, not at the geographic
+            // tip. Bound and clip the retained raster at that same column.
+            float end = anchorY * height;
+            if (cursorSide() && variant != CURSOR_SIDE) end += (sideEdge - anchorX * width) * shear;
+            return Math.min(height, (int) Math.ceil(end + ITEM_MARGIN_PX));
+        }
 
         private float tailJoin() {
             if (shiftedCentre()) return bodyOffset + nativeCorner.anchorX * nativeCorner.width;
@@ -2074,12 +2267,20 @@ final class MapOverlayPlacementCoordinator {
             return new Footprint(this, rise, 0);
         }
 
-        private Footprint cursorSide(int edge) {
-            if (variant != 3 || sideLimit() < CURSOR_RISE || edge <= 0 || edge >= width) return null;
+        private int maxCursorRise() {
+            if (variant != 3 || sideLimit() < CURSOR_RISE) return 0;
+            // Keep the join below the upper half-height and within a 3:5 slope.
+            float span = Math.abs(anchorX * width - sideCut());
+            float h = collisionBody.bottom - collisionBody.top;
+            return Math.min(MAX_CURSOR_RISE, (int) Math.min(span * .6f, (h - 1f) * .5f));
+        }
+
+        private Footprint cursorSide(int edge, int rise) {
+            if (rise < CURSOR_RISE || rise > maxCursorRise() || edge <= 0 || edge >= width) return null;
             int direction = "RIGHT_CENTER".equals(legName) ? -1 : 1;
             float hidden = direction * (edge - anchorX * width);
             if (hidden <= 0 || hidden > 36 || direction * (sideCut() - edge) < 18) return null;
-            return new Footprint(this, CURSOR_RISE, edge);
+            return new Footprint(this, rise, edge);
         }
 
         private Footprint(Footprint source, int rise, int edge) {
@@ -2087,7 +2288,7 @@ final class MapOverlayPlacementCoordinator {
             sideEdge = edge;
             nativeCorner = source;
             legName = source.legName;
-            variant = edge > 0 ? CURSOR_SIDE
+            variant = edge > 0 ? (rise == CURSOR_RISE ? CURSOR_SIDE : LAST_SIDE + rise - CURSOR_RISE)
                     : (source.variant == 3 ? OUTER_SIDE_ORIGIN : SIDE_ORIGIN) + rise;
             split = source.sideCut();
             shear = rise / (source.anchorX * source.width - split);

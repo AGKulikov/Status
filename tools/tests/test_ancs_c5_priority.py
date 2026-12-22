@@ -37,11 +37,11 @@ public class C5PriorityReplay {
   void setWriteType(int type){check(type==WRITE_TYPE_NO_RESPONSE,"wrong ATT mode");}
  }
  static class Gatt {
-  long busyUntil;boolean throwsWrite;int acceptedValue;
+  long busyUntil,callMs;boolean throwsWrite;int acceptedValue;
   List<Long> calls=new ArrayList<>();
   List<Long> sequences=new ArrayList<>();
   boolean writeCharacteristic(BluetoothGattCharacteristic c){
-   calls.add(SystemClock.now);
+   calls.add(SystemClock.now);SystemClock.now+=callMs;
    if(throwsWrite)throw new IllegalStateException();
    if(SystemClock.now<busyUntil)return false;
    acceptedValue=IphoneCarRemoteProtocolV1.decode(c.frame).value;
@@ -49,7 +49,8 @@ public class C5PriorityReplay {
    return true;
   }
  }
- static class GattOwner {BleRouteToken ownerToken;boolean connected=true;Gatt gatt=new Gatt();
+ static class ProcessGattRegistrationGateV2 {static boolean owns(GattOwner o){return o.lease;}}
+ static class GattOwner {BleRouteToken ownerToken;boolean connected=true,lease=true,registrationProven=true,closing;Gatt gatt=new Gatt();
   GattOwner(BleRouteToken t){ownerToken=t;}}
  static class State {boolean ready=true;boolean isReady(){return ready;}}
  static class Transport {
@@ -138,7 +139,8 @@ public class C5PriorityReplay {
    Transport t=ready(10000);Gatt g=t.owner.gatt;g.throwsWrite=mode==1;
    t.drainCarRemoteWrites();Handler.advance(1200);
    check(g.calls.equals(List.of(0L,80L,240L,560L,1200L)),"same bounded attempt count");
-   check(t.pendingGatt==null&&t.carRemoteRetryNotBeforeMillis==3200&&t.carRemoteWrites.isEmpty(),"quarantine");
+   check(t.pendingGatt==null&&t.carRemoteRetryNotBeforeMillis==3200,"quarantine");
+   check(t.carRemoteWrites.size()==(mode==0?1:0),"only a proven unqueued state gets one cooldown");
    t.carRemoteWrites.offer(snapshot(2));t.drainCarRemoteWrites();Handler.advance(3199);
    check(g.calls.size()==5&&t.state.ready,"ANCS preserved, C5 paused");
    Handler.advance(3200);
@@ -159,6 +161,60 @@ public class C5PriorityReplay {
     new IphoneCarRemoteProtocolV1.Frame(IphoneCarRemoteProtocolV1.Type.STATE,11+i,0,
       IphoneCarRemoteProtocolV1.FLAG_AVAILABLE,0,60+i,1,0)));
   t.drainCarRemoteWrites();Handler.advance(1200);return t;
+ }
+ static void latestStateAfterCooldown(){
+  for(int mode=0;mode<12;mode++){
+   Transport t=ready(mode==3?10000:3000);Gatt g=t.owner.gatt;
+   t.drainCarRemoteWrites();Handler.advance(1200);
+   check(g.calls.size()==5&&t.carRemoteWrites.size()==1&&t.pendingGatt==null,"rejected isolated state");
+   if(mode==1)t.carRemoteWrites.offer(snapshot(2));
+   if(mode==2)t.ingressFrozen=true;
+   if(mode==4)t.owner=new GattOwner(new BleRouteToken(TOKEN.mode,EPOCH,4,1));
+   if(mode==5)t.clearCarRemoteChannel();
+   if(mode==6)t.deferredAncsRequest=REQUEST;
+   if(mode==7)t.carRemoteWrites.offer(bootstrapFrame(0));
+   if(mode==8)t.state.ready=false;
+   if(mode==9)t.owner.registrationProven=false;
+   if(mode==10)t.owner.closing=true;
+   if(mode==11)t.owner.lease=false;
+   Handler.advance(3199);check(g.calls.size()==5,"quarantine not shortened");
+   Handler.advance(6500);
+   t.deferredAncsRequest=null;Handler.advance(15000);
+   if(mode==0||mode==1){
+    check(g.sequences.equals(List.of(mode==0?1L:2L))&&g.calls.size()==6,"latest value sent once");
+    check(t.trace.stream().anyMatch(v->v.contains("peer_ack=unobserved")),"no invented delivery");
+   }else if(mode==3){
+    check(g.calls.size()==6&&g.sequences.isEmpty()&&t.carRemoteRetryNotBeforeMillis==7200,"bounded failure");
+   }else if(mode==7){
+    check(g.calls.size()==6&&g.acceptedValue==0,"new catalog cancels stale snapshot");
+   }else check(g.calls.size()==5&&g.sequences.isEmpty(),"stale state restored");
+   check(t.carRemoteWrites.isEmpty()&&t.pendingGatt==null,"terminal state or cancellation");
+  }
+ }
+ static void stateExpiryDoesNotClearOtherFrames(){
+  Transport t=ready(3000);Gatt g=t.owner.gatt;
+  t.drainCarRemoteWrites();Handler.advance(1200);
+  t.deferredAncsRequest=REQUEST;
+  Handler.advance(4000);
+  byte[] result=IphoneCarRemoteProtocolV1.encode(new IphoneCarRemoteProtocolV1.Frame(
+    IphoneCarRemoteProtocolV1.Type.RESULT,7,0,0,1,2,1,0));
+  t.carRemoteWrites.offer(result);
+  Handler.advance(5400);t.deferredAncsRequest=null;Handler.advance(9000);
+  check(g.sequences.equals(List.of(2L)),"expiry only discards the old state");
+  check(!t.carRemoteWrites.pauseRejectedState(result,10000),"no command result replay");
+  byte[] command=IphoneCarRemoteProtocolV1.encode(new IphoneCarRemoteProtocolV1.Frame(
+    IphoneCarRemoteProtocolV1.Type.COMMAND,1,1,0,1,3,1,10));
+  check(!t.carRemoteWrites.pauseRejectedState(command,10000),"no command replay");
+ }
+ static void separateCallAndSettleTime(){
+  Transport t=ready(0);t.owner.gatt.callMs=4053;
+  t.drainCarRemoteWrites();Handler.advance(4113);
+  check(t.trace.stream().anyMatch(v->v.contains("call_ms=4053, settle_late_ms=0")),"slow Android call");
+  t=ready(0);t.drainCarRemoteWrites();
+  Runnable settle=t.carRemoteWriteSettleTimer;t.main.removeCallbacks(settle);
+  Handler.advance(4053);settle.run();
+  check(t.trace.stream().anyMatch(v->v.contains("call_ms=0, settle_late_ms=3993")),"late pacing timer");
+  check(t.owner.gatt.calls.size()==1&&t.pendingGatt==null,"no replay after acceptance");
  }
  static void catalog405(){
   Transport t=bootstrap(3000);Gatt g=t.owner.gatt;
@@ -253,6 +309,15 @@ public class C5PriorityReplay {
 
     def test_close_freeze_not_ready_and_replaced_owner_reject_late_retry(self):
         self.replay("closeFreezeOwner")
+
+    def test_standalone_state_has_one_cooldown_and_latest_wins(self):
+        self.replay("latestStateAfterCooldown")
+
+    def test_state_expiry_keeps_results_and_never_retries_commands(self):
+        self.replay("stateExpiryDoesNotClearOtherFrames")
+
+    def test_owner_slot_age_separates_slow_platform_and_slow_timer(self):
+        self.replay("separateCallAndSettleTime")
 
     def test_field405_preserves_89_followers_and_priority(self):
         self.replay("catalog405")
