@@ -36,7 +36,12 @@ public final class Ha1233ReconnectHwgpsContractTest {
         assertTrue(route.contains("exact Classic presence; same public BluetoothGatt.connect()"));
         assertTrue(route.contains("autoConnect=false"));
         assertTrue(platform.contains("createGattOwner(token, enrolled, false, null)"));
-        assertTrue(platform.contains("one bounded direct exact-owner retry before presence scan"));
+        // Verify actual branch and ownership instead of relying on a diagnostic suffix.
+        assertTrue(platform.contains("AndroidCentralRoute.linkLost(current, exact.ownerToken,"));
+        assertTrue(platform.contains("enrolledRecovery.remaining(current.epoch, enrollmentRecord, firedAt)"));
+        assertTrue(platform.contains("AndroidCentralRoute.acquisitionTimerElapsed(current, token, enabled, presenceMs)"));
+        assertTrue(route.contains("base.consecutiveFailures >= 2"));
+        assertTrue(route.contains("return beginDirectConnect(base)"));
     }
 
     @Test public void hwgpsTriggerUsesItsDirectDrContract() throws Exception {

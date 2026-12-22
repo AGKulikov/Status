@@ -255,7 +255,7 @@ public final class AndroidCentralTransportV2SourceTest {
                 "private static GattRegistrationProbeV2.Result registeredClientIf");
         String normalizedSilent = silent.replaceAll("\\s+", " ");
         String registeredCall = "AndroidCentralRoute.registeredSilentConnection(current, token, "
-                + "exact.connectionAttempt.reassertCallsFor(token))";
+                + "exact.connectionAttempt.reassertCallsFor(token), replacementCheck)";
         assertTrue(normalizedSilent.contains(registeredCall));
         assertTrue(silent.contains("connectionTransitionDecision(retained)"));
         assertTrue(normalizedSilent.indexOf(registeredCall)
@@ -263,7 +263,9 @@ public final class AndroidCentralTransportV2SourceTest {
         for (String guard : new String[] {
                 "!exact.ownerToken.sameOwner(token)",
                 "!ProcessGattRegistrationGateV2.owns(exact)",
-                "!currentConnectionAttemptExpired(current, token)"}) {
+                "!currentConnectionAttemptExpired(current, token) && !replacementCheck",
+                "replacementCheck && exact.connectionAttempt.firstResponseQueued()",
+                "replacementCheck && !exact.connectionAttempt.advanceRegisteredRecovery(token,"}) {
             assertTrue(normalizedSilent.contains(guard));
             assertTrue(normalizedSilent.indexOf(guard) < normalizedSilent.indexOf(registeredCall));
         }

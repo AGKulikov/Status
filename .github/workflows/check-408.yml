@@ -13,8 +13,8 @@ jobs:
     env:
       VERSION_NAME: '4.0.8'
       VERSION_CODE: '208021441'
-      NATRO_SOURCE_SHA: 'c5c67575f4814e608e9c18c45807ac05dd165033'
-      NATRO_SOURCE_TREE: 'd4eb3a2cf51197d62e7952499573338e7c2416ea'
+      NATRO_SOURCE_SHA: '2aee7025324ae15ae73bd20e94be95c4551a5ecb'
+      NATRO_SOURCE_TREE: '95d8d3581bcd3ebb8361ad0843da0263f4839cd7'
       RUSTUP_TOOLCHAIN: '1.96.0'
       CARGO_INCREMENTAL: '0'
       CARGO_BUILD_JOBS: '2'
@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           path: source
-          ref: c5c67575f4814e608e9c18c45807ac05dd165033
+          ref: 2aee7025324ae15ae73bd20e94be95c4551a5ecb
           persist-credentials: false
       - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
         with:
