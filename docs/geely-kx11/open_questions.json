@@ -3656,6 +3656,34 @@
       "evidence": "docs/tasks/408-fixes.md",
       "status": "SOURCE, TEST, APK 4.0.8, FIELD OPEN",
       "finding": "Проверены конечное ожидание первого Wi-Fi, отсутствие блокировки PLAY диагностикой и ранний поиск альтернативы при зависшем DNS. Время до звука и переход OFFLINE в ONLINE на устройстве неизвестны."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-408-2026-12-22/README_RU.md",
+      "status": "FIELD observations 4.0.8, acceptance OPEN",
+      "finding": "При смене процессов получены два подтверждения отрисовки. Штатный приоритет возник уже после запуска. Повторить прерывание камеры до первой команды при холодной загрузке."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-408-2026-12-22/README_RU.md",
+      "status": "FIELD observations 4.0.8, acceptance OPEN",
+      "finding": "Восемь пауз источника за 42,057 с суммарно. Точка съезда на приборке ограничена маской даже без защищённых объектов. Сверить координаты в пикселях и момент появления на трёх экранах."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-408-2026-12-22/README_RU.md",
+      "status": "FIELD observations 4.0.8, acceptance OPEN",
+      "finding": "После замены APK и двух вызовов подключения готовность достигнута через 59,522 с от маркера второго процесса. После 133 и 14 дошло уведомление. Причина 133 и работа при заблокированном телефоне остаются открытыми."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-408-2026-12-22/README_RU.md",
+      "status": "FIELD observations 4.0.8, acceptance OPEN",
+      "finding": "После обновления плеер уже работал, подтверждено применение очереди ONLINE. Проверить первый запуск 4.0.8 после ожидания сети и фактическое время до звука."
     }
   ]
 }

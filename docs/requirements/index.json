@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "b62ec3a9e67c297534caad6f218cc56bda35b8918fdec1e68d22aec2afa0a633",
+  "ledger_sha256": "d3c74362bb4d32b56de402422ea5e9b491489be63874e620f6a02693e396a937",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6826,9 +6826,19 @@
     {
       "key": "S492",
       "start": 9656,
-      "end": 9658,
+      "end": 9659,
       "level": 2,
       "title": "22.12.2026 · Стабильная пара 4.0.8",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S493",
+      "start": 9660,
+      "end": 9664,
+      "level": 2,
+      "title": "22.12.2026 · Проверка KX11 после перехода с 4.0.7 на 4.0.8",
       "parents": [
         "S000"
       ]
