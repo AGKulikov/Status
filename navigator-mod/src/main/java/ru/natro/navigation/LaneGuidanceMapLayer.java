@@ -32,6 +32,7 @@ final class LaneGuidanceMapLayer {
     private PrimaryTurnSample turnSample;
     private boolean showRouteTurns;
     private final Runnable expireTurn = () -> {
+        turnPlacemark.consumeRoomCheck(SystemClock.elapsedRealtime());
         if (turnSample != null && !PrimaryTurnPlacemark.isCurrent(turnSample, turnSample.routeEpoch,
                 true, SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS)) turnSample = null;
         render();

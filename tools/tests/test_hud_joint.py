@@ -68,7 +68,12 @@ CASES = """
         c.previewLaneSlots(55,37,List.of(right));
         var only=c.new TurnPlan("primary_turn",55,37,-1,0,null,1200);
         only.consider(List.of(right));
+        check(only.needsAlternative() && only.needsOuterLeg() && !only.needsIntermediateLeg());
         check(only.finish(false)==right);
+        // A longer native leg can free the separate lane without moving its tip.
+        var longer = new MapOverlayPlacementCoordinator.Footprint("LEFT_CENTER",64,36,-1.75f,.5f,null,1);
+        only.consider(List.of(longer));
+        check(!only.needsAlternative() && only.finish(false)==longer);
     }
 
     private void laneBody() {
@@ -85,6 +90,19 @@ CASES = """
         // The empty end of the texture was not freed as a side effect of scoring.
         var mark=new MapOverlayPlacementCoordinator.Footprint("FIXED",4,4,0,0);
         check(!c.reserveExactIfClear("probe","guard",55,37.015,mark));
+
+        // No clear fallback: the right lane option covers 25 px of the maneuver,
+        // the left one covers 18 px of it and 5 px of a countdown.
+        c.setProtectedAreas(null,null);
+        c.beginLayout();
+        c.reserveExact("primary_turn","shown",55,37,
+                new MapOverlayPlacementCoordinator.Footprint("FIXED",59,44,26f/59,.5f));
+        c.reserveExact("traffic_lights","timer",55,36.91,
+                new MapOverlayPlacementCoordinator.Footprint("FIXED",14,36,.5f,.5f));
+        var a=new MapOverlayPlacementCoordinator.Footprint("LEFT_CENTER",64,36,-.25f,.5f);
+        var b=new MapOverlayPlacementCoordinator.Footprint("RIGHT_CENTER",64,36,1.25f,.5f);
+        var fallback=c.reserve("lanes","fallback",55,37,64,36,true,-1,0,null,List.of(a,b),true);
+        check(fallback.legName.equals("RIGHT_CENTER"));
     }
 
     private void countdownSlots() {

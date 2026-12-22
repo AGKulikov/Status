@@ -375,7 +375,7 @@ final class MapOverlayPlacementCoordinator {
     /** Reprojecting historical points with today's camera would be wrong. Check the
      * newly measured body at the actual pixel of the successor in each completed pass. */
     boolean hadFollowingRoom(long now, long requiredMs, long epoch, int segment, double fraction,
-                             double lat, double lon, String action, Footprint f) {
+                             double lat, double lon, String action, Footprint f, boolean combined) {
         // Historical samples predate the longer leader guard. Require a live window for it.
         if (f == null || f.variant >= 10 || !sameFollowing(epoch, segment, fraction, lat, lon, action)) return false;
         long newer = now;
@@ -384,7 +384,9 @@ final class MapOverlayPlacementCoordinator {
             if (newer < frame.at || newer - frame.at > MAX_OBSERVATION_GAP_MS) return false;
             RectF body = f.collisionBounds(rect(frame.x, frame.y, f.width, f.height,
                     new Candidate(f.anchorX, f.anchorY, f.legName)));
-            if (!insideSafeViewport(body) || frame.y < safeTop() + body.bottom - body.top) return false;
+            if (!insideSafeViewport(body)
+                    || entryAnchorFailure(frame.x, frame.y, body.bottom - body.top, combined) != null)
+                return false;
             for (int i = 0; i < frame.used; i += 4) {
                 if (body.left < frame.obstacles[i + 2] && body.right > frame.obstacles[i]
                         && body.top < frame.obstacles[i + 3] && body.bottom > frame.obstacles[i + 1])
@@ -455,7 +457,7 @@ final class MapOverlayPlacementCoordinator {
         private RectF bestBody, requestedBody, priorBody;
         private Footprint best;
         private double bestCost = Double.POSITIVE_INFINITY, requestCost = Double.POSITIVE_INFINITY;
-        private boolean threatened, cursorEdge;
+        private boolean threatened, cursorEdge, laneConflict;
 
         TurnPlan(String owner, double latitude, double longitude, int segment, double position,
                  Footprint previous, long now) {
@@ -509,6 +511,20 @@ final class MapOverlayPlacementCoordinator {
 
         private float bounded(float pixels) {
             return Math.max(-48f, Math.min(48f, pixels));
+        }
+
+        // Use the same projection that keep(), consider() and the motion test will use.
+        // Combined signs reserve their measured body at the chosen leg, not above the tip.
+        String entryFailure(double meters, boolean combined, List<Footprint> candidates) {
+            if (candidates.isEmpty()) return "no_artwork";
+            float height = 0;
+            if (!combined) {
+                for (Footprint f : candidates) {
+                    RectF body = f.collisionBody;
+                    height = Math.max(height, body == null ? f.height : body.bottom - body.top);
+                }
+            }
+            return approachFailure(screen, meters, (int) Math.ceil(height), combined);
         }
 
         private boolean risk(RectF body) {
@@ -577,10 +593,16 @@ final class MapOverlayPlacementCoordinator {
         }
 
         boolean needsAlternative() {
-            return best == null || threatened || cursorEdge || changingLeg();
+            return best == null || threatened || cursorEdge || laneConflict || changingLeg();
         }
 
         boolean needsOuterLeg() {
+            return laneConflict || needsIntermediateLeg();
+        }
+
+        // A lane preview alone may try the three regular lengths. Avoid asking
+        // the SDK for six more sets of textures on every distance revision.
+        boolean needsIntermediateLeg() {
             return threatened || (best == null && occupied > 0) || changingLeg();
         }
 
@@ -889,9 +911,10 @@ final class MapOverlayPlacementCoordinator {
                 double cost = covered + f.variant * 10_000d + (previous != null && !same ? SLOT_CHANGE_PENALTY : 0)
                         + (moving ? SLOT_CHANGE_PENALTY * 5 : 0) + (edge ? SLOT_CHANGE_PENALTY : 0);
                 if (hud || previous != null) cost += movementCost(f, b);
-                // A preference among safe turn placements. Never veto the last turn
-                // slot or move a sign retained by keep() to make room for a lane.
-                if (consumesLastLaneSlot(b, stem)) cost += 6d * SLOT_CHANGE_PENALTY;
+                // Try more measured legs before taking the last slot of a separate
+                // lane sign. Never veto the only turn slot or move a still-clear pin.
+                boolean takesLane = consumesLastLaneSlot(b, stem);
+                if (takesLane) cost += 6d * SLOT_CHANGE_PENALTY;
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
                         requestCost = cost;
@@ -905,6 +928,7 @@ final class MapOverlayPlacementCoordinator {
                     bestBody = preferred(b, f);
                     best = f;
                     threatened = moving;
+                    laneConflict = previous == null && takesLane;
                     cursorEdge = edge;
                 }
             }
@@ -1076,6 +1100,11 @@ final class MapOverlayPlacementCoordinator {
 
     /** A primary card may overlap its own old/pending revisions, never another object's body. */
     boolean reserveExactIfClear(String owner, String key, double latitude, double longitude, Footprint footprint) {
+        return reserveExactIfClear(owner, key, latitude, longitude, footprint, false);
+    }
+
+    boolean reserveExactIfClear(String owner, String key, double latitude, double longitude,
+                                Footprint footprint, boolean combined) {
         clearReservation(owner, key);
         float[] point = projectOrNull(latitude, longitude);
         RectF body = exactBody(point, footprint);
@@ -1083,6 +1112,10 @@ final class MapOverlayPlacementCoordinator {
         if (body == null || point == null) return false;
         optionalFailure = "anchor_outside_viewport";
         if (point[0] < 0f || point[1] < 0f || point[0] >= viewportWidth || point[1] >= viewportHeight) return false;
+        if (combined && !visibleTip(point[0], point[1])) {
+            optionalFailure = "anchor_clipped";
+            return false;
+        }
         optionalFailure = "body_clipped";
         if (!insideSafeViewport(body)) return false;
         String obstacle = overlappingOwner(body, owner);
@@ -1120,9 +1153,14 @@ final class MapOverlayPlacementCoordinator {
 
     /** Readiness can be queried between a protected-area update and its queued placement pass. */
     boolean stillClear(String owner, double latitude, double longitude, Footprint footprint) {
+        return stillClear(owner, latitude, longitude, footprint, false);
+    }
+
+    boolean stillClear(String owner, double latitude, double longitude, Footprint footprint, boolean combined) {
         float[] p = projectOrNull(latitude, longitude);
         if (p == null || p[0] < 0f || p[1] < 0f || p[0] >= viewportWidth || p[1] >= viewportHeight)
             return false;
+        if (combined && !visibleTip(p[0], p[1])) return false;
         RectF body = exactBody(p, footprint);
         if (body == null || !insideSafeViewport(body) || overlappingOwner(body, owner) != null)
             return false;
@@ -1212,11 +1250,13 @@ final class MapOverlayPlacementCoordinator {
                 if (insideSafeViewport(bounds) && !overlapsReservation(bounds)) rank = 2;
                 else if (insideSafeViewport(text) && !overlapsReservation(text)) rank = 1;
                 if (rank == 0) {
+                    // When every option is obstructed, protect the maneuver
+                    // as well as countdowns. Don't double-charge its upload.
+                    double overlap = 0d;
                     for (Reservation item : reservations)
-                        if ("primary_turn".equals(item.owner) && overlapArea(item.bounds, text) > 0) {
-                            score += 10d * SLOT_CHANGE_PENALTY;
-                            break;
-                        }
+                        if ("primary_turn".equals(item.owner))
+                            overlap = Math.max(overlap, overlapArea(item.bounds, text));
+                    if (overlap > 0) score += 10d * SLOT_CHANGE_PENALTY + overlap * OVERLAP_WEIGHT;
                 }
             } else if (signal) {
                 score += signalPenalty(bounds, previous, candidate);
@@ -1422,28 +1462,29 @@ final class MapOverlayPlacementCoordinator {
                 && screen[1] >= 0f && screen[1] <= viewportHeight;
     }
 
-    /**
-     * Entry guard for a new route maneuver sign. A bend can put a distant turn inside the
-     * window for just one frame. Estimate the vertical pixels per metre at the car in this
-     * camera's projection from two perpendicular ground offsets. This also accounts for yaw.
-     * The actual candidate still has to pass the complete viewport and obstacle checks.
-     */
+    // The replay harness also queries the ordinary (no lanes) entry rule in isolation.
     boolean hasApproachRoom(double latitude, double longitude, double meters, int height) {
-        if (!routeActive || height <= 0 || !Double.isFinite(meters) || meters < 0d
-                || !validCoordinate(vehicleLatitude, vehicleLongitude)) return false;
-        float[] target = projectOrNull(latitude, longitude);
-        if (target == null || target[1] < safeTop() + height) return false;
-        float[] car = projectOrNull(vehicleLatitude, vehicleLongitude);
-        if (car == null) return false;
-        final double offset = 5d;
-        double dLat = Math.toDegrees(offset / 6378137d);
-        double dLon = dLat / Math.cos(Math.toRadians(vehicleLatitude));
-        if (!validCoordinate(vehicleLatitude + dLat, vehicleLongitude + dLon)) return false;
-        float[] north = projectOrNull(vehicleLatitude + dLat, vehicleLongitude);
-        float[] east = projectOrNull(vehicleLatitude, vehicleLongitude + dLon);
-        if (north == null || east == null) return false;
-        double pixelsPerMeter = Math.hypot(north[1] - car[1], east[1] - car[1]) / offset;
-        return pixelsPerMeter > 0d && car[1] - meters * pixelsPerMeter >= safeTop() + height;
+        return approachFailure(projectOrNull(latitude, longitude), meters, height, false) == null;
+    }
+
+    private String approachFailure(float[] target, double meters, int height, boolean combined) {
+        if (!routeActive || !Double.isFinite(meters) || meters < 0d) return "invalid_approach";
+        if (target == null) return "projection";
+        if (!validCoordinate(vehicleLatitude, vehicleLongitude)
+                || projectOrNull(vehicleLatitude, vehicleLongitude) == null) return "cursor_projection";
+        return entryAnchorFailure(target[0], target[1], height, combined);
+    }
+
+    private String entryAnchorFailure(float x, float y, float height, boolean combined) {
+        if (!combined) return height > 0 && y >= safeTop() + height ? null : "approach_height";
+        // Perspective and bends rule out extrapolating screen Y from route distance.
+        // A side/below slot may be clear even when no entire sign fits above the turn.
+        return visibleTip(x, y) ? null : "anchor_clipped";
+    }
+
+    private boolean visibleTip(float x, float y) {
+        return x >= safeLeft() && x <= safeRight() && y >= safeTop() && y <= safeBottom()
+                && insideRoundedMask(x, y);
     }
 
     boolean isBodyInsideViewport(double latitude, double longitude, float tipX, float tipY,

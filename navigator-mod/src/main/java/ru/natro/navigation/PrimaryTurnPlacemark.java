@@ -29,6 +29,7 @@ final class PrimaryTurnPlacemark {
     private boolean nightMode;
     private PrimaryTurnSample approach;
     private long stableSince = -1L, uploadStarted;
+    private long roomCheckAt = -1L;
     private boolean entered, followingRoom, requestedEarlyPass;
 
     private boolean waitingForRelocation, pendingMove;
@@ -100,7 +101,7 @@ final class PrimaryTurnPlacemark {
                 return false;
             return routeClear(coordinator, displayed, displayedFootprint)
                     && coordinator.stillClear(OWNER, displayed.turn.latitude, displayed.turn.longitude,
-                            displayedFootprint);
+                            displayedFootprint, displayed.texture.combined);
         }
         if (displayedLayout != null) {
             return coordinator.isBodyInsideViewport(displayed.turn.latitude, displayed.turn.longitude,
@@ -226,7 +227,8 @@ final class PrimaryTurnPlacemark {
                                  LaneGuidanceAppearance appearance) throws Exception {
         FactoryTurnArtwork input = (FactoryTurnArtwork) sample.texture.provider;
         NavigatorStatePublisher.RouteTurnFrame turn = sample.turn;
-        if (factory == null || input.meters > MAX_ROUTE_METERS
+        if (factory == null || !Double.isFinite(input.meters) || input.meters < 0d
+                || input.meters > MAX_ROUTE_METERS
                 || !coordinator.isPointInsideViewport(turn.latitude, turn.longitude)) {
             placementReason = "outside_approach";
             return null;
@@ -237,19 +239,6 @@ final class PrimaryTurnPlacemark {
         }
         List<MapOverlayPlacementCoordinator.Footprint> candidates =
                 factory.prepare(input, sample.texture.combined, nightMode, appearance, scale, coordinator);
-        // A central leg and its transparent padding can be much taller than the
-        // actual body on a short HUD. The entry guard protects a whole opaque body.
-        // Selection still checks the exact projected rectangle of every candidate.
-        int bodyHeight = 0;
-        for (MapOverlayPlacementCoordinator.Footprint f : candidates) {
-            RectF body = f.collisionBody;
-            bodyHeight = Math.max(bodyHeight, body == null ? f.height : (int) Math.ceil(body.bottom - body.top));
-        }
-        if (!entered && !coordinator.hasApproachRoom(
-                turn.latitude, turn.longitude, input.meters, bodyHeight)) {
-            placementReason = "approach_height";
-            return null;
-        }
         MapOverlayPlacementCoordinator.Footprint previous = loadingFootprint != null
                 ? loadingFootprint : displayedFootprint;
         // Before the first upload, try the measured close slot again. A newly
@@ -267,6 +256,13 @@ final class PrimaryTurnPlacemark {
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
+        if (!entered || sample.texture.combined) {
+            String failure = plan.entryFailure(input.meters, sample.texture.combined, candidates);
+            if (failure != null) {
+                placementReason = failure;
+                return null;
+            }
+        }
         int priorVariant = previous == null ? 0 : previous.variant;
         List<MapOverlayPlacementCoordinator.Footprint> extended = null;
         List<MapOverlayPlacementCoordinator.Footprint> sides = null;
@@ -323,7 +319,7 @@ final class PrimaryTurnPlacemark {
         if (priorVariant >= 4 && plan.needsOuterLeg()) plan.consider(prior);
         // A predicted fit can be invalid after the SDK rounds its real geometry.
         // Continue to the next viable candidate, never to an unmeasured placement.
-        for (int variant = 4; variant <= 9 && plan.needsOuterLeg(); variant++) {
+        for (int variant = 4; variant <= 9 && plan.needsIntermediateLeg(); variant++) {
             if (variant != priorVariant && plan.mayFitIntermediate(candidates, outer, variant))
                 plan.consider(alternateLegs(coordinator, variant));
         }
@@ -394,6 +390,7 @@ final class PrimaryTurnPlacemark {
     }
 
     private void resetApproach() {
+        roomCheckAt = -1L;
         approach = null;
         firstApproach = null;
         newCloseTurn = null;
@@ -480,20 +477,25 @@ final class PrimaryTurnPlacemark {
             clearLoading(collection, coordinator);
     }
 
+    // A deadline can fall between measuring the last frame and posting its timer.
+    // Keep it until delivered, then let the shared layout pass set the next one.
+    void consumeRoomCheck(long now) {
+        if (roomCheckAt <= now) roomCheckAt = -1L;
+    }
+
     long nextEvidenceExpiryElapsedMs() {
         long next = Long.MAX_VALUE;
         if (displayed != null) next = Math.min(next, displayed.sampledAt + PrimaryTurnSample.FRESH_MS);
         if (loadingSample != null) next = Math.min(next, loadingSample.sampledAt + PrimaryTurnSample.FRESH_MS);
         if (fromFactory(loadingSample)) next = Math.min(next, uploadStarted + PrimaryTurnSample.FRESH_MS);
-        if (stableSince >= 0L && !entered && loadingSample == null
-                && stableSince + STABLE_ROOM_MS > SystemClock.elapsedRealtime())
-            next = Math.min(next, stableSince + STABLE_ROOM_MS);
+        if (roomCheckAt >= 0L) next = Math.min(next, roomCheckAt);
         return next == Long.MAX_VALUE ? -1L : next;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     void show(Object collection, PrimaryTurnSample sample, int scale, float zIndex,
               MapOverlayPlacementCoordinator coordinator, LaneGuidanceAppearance appearance, Runnable ready) throws Exception {
+        roomCheckAt = -1L;
         StockTurnTextures.Texture texture = sample.texture;
         NavigatorStatePublisher.RouteTurnFrame turn = sample.turn;
         boolean nativeFactory = fromFactory(sample);
@@ -540,6 +542,9 @@ final class PrimaryTurnPlacemark {
                 stableSince = -1L;
                 entered = false;
                 followingRoom = false;
+                // A final pan can end with a predicted collision. Re-sample on a
+                // stationary map even if the next metre update never arrives.
+                if ("approach_moving".equals(placementReason)) roomCheckAt = now + 200L;
                 if (displayed != null) lastWithdrawal = "no_room";
                 clearVisuals(collection, coordinator);
                 return;
@@ -548,13 +553,14 @@ final class PrimaryTurnPlacemark {
             if (first && meters <= 40d)
                 followingRoom = coordinator.hadFollowingRoom(now, STABLE_ROOM_MS,
                         sample.routeEpoch, turn.routeSegmentIndex, turn.routeSegmentPosition,
-                        turn.latitude, turn.longitude, turn.action, choice.footprint);
+                        turn.latitude, turn.longitude, turn.action, choice.footprint, sample.texture.combined);
             else if (followingRoom && !entered && (!sameStructure(loadingSample, sample)
                     || !sameSlot(loadingFootprint, choice.footprint) || loadingScale != scale
                     || loadingZ != zIndex || !appearance.same(loadingStyle)))
                 followingRoom = false;
             if (!entered && !followingRoom && now - stableSince < STABLE_ROOM_MS) {
                 clearVisuals(collection, coordinator);
+                roomCheckAt = stableSince + STABLE_ROOM_MS;
                 placementReason = "waiting_for_stable_room";
                 return;
             }
@@ -766,7 +772,7 @@ final class PrimaryTurnPlacemark {
         return sample != null && key != null && footprint != null
                 && routeClear(coordinator, sample, footprint)
                 && coordinator.reserveExactIfClear(OWNER, key, sample.turn.latitude,
-                        sample.turn.longitude, footprint);
+                        sample.turn.longitude, footprint, fromFactory(sample) && sample.texture.combined);
     }
 
     private static boolean sameSource(PrimaryTurnSample first, PrimaryTurnSample second) {

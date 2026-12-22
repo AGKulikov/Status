@@ -124,6 +124,7 @@ public class LaneWithdrawalReplay {
  }
  static class PrimaryTurnPlacemark {
   boolean visible=true;String displayed="a";long imageExpiry=-1;
+  void consumeRoomCheck(long now){if (imageExpiry<=now) imageExpiry=-1;}
   long nextEvidenceExpiryElapsedMs(){return imageExpiry;}
   static boolean isCurrent(PrimaryTurnSample s,long epoch,boolean active,long now,long age){
    return active && s!=null && s.routeEpoch==epoch && s.sampledAt>0 && now>=s.sampledAt && now-s.sampledAt<age;
@@ -176,6 +177,9 @@ public class LaneWithdrawalReplay {
   r=fresh();r.enabled=false;r.render();check(!r.laneVisible && !r.turnPlacemark.visible);
   r=fresh();SystemClock.now=2000;r.turnSample.sampledAt=2000;r.turnPlacemark.imageExpiry=2500;
   r.render();check(r.main.delay==500); // Old shown/pending evidence expires before current metre proof.
+  r=fresh();SystemClock.now=1401;r.turnPlacemark.imageExpiry=1400;
+  r.render();check(r.main.delay==1);
+  r.expireTurn.run();check(r.main.delay==1099 && r.invalidations==2); // No busy-loop during throttle.
  }
 }
 '''

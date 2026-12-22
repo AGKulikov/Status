@@ -256,6 +256,19 @@ public final class HudFactoryPlacement {
         window.x=376;
         frame(1600);
         check(!pending.visible && map.pins.isEmpty() && "approach_moving".equals(p.placementReason()));
+        check(p.nextEvidenceExpiryElapsedMs()==1800);
+        // The vehicle stops here. Re-evaluate the same fresh sample and the same
+        // fixed obstacles, without accepting the stale upload or waiting for GPS.
+        for (long t : new long[]{1800,2199,2200}) {
+            android.os.SystemClock.now=t;
+            p.consumeRoomCheck(t);
+            RecordingMap.frame(p,map,c,sample,100,style);
+            if(t<2200)check(map.pins.isEmpty() && p.nextEvidenceExpiryElapsedMs()==2200);
+        }
+        check(map.pin!=null && map.pin!=pending && !map.pin.visible);
+        map.pin.loaded.onTaskFinished();
+        RecordingMap.frame(p,map,c,sample,100,style);
+        check(map.pin.visible && p.replacesCard(sample,c));
     }
 
     private void testSignalPreference(boolean blocked) throws Exception {
