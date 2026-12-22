@@ -3607,6 +3607,27 @@
       "evidence": "docs/diagnostics/drive-407-2026-12-22/README_RU.md",
       "status": "FIELD failure 4.0.7, SOURCE and TEST reproduced, correction OPEN",
       "finding": "Приоритет автомобиля прервал проверку до первого окна. Владелец подтвердил штатную приборку до следующей перезагрузки. Проверить независимое чтение после снятия приоритета при сохранении запретов и исходного лимита."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-407-2026-12-22/README_RU.md",
+      "status": "FIELD 4.0.5 and 4.0.7, SOURCE and TEST compared, acceptance OPEN",
+      "finding": "На 4.0.5 пять интервалов недоступности основной подсказки HUD. Отдельно проверить снятие знака при 122 м на HUD. В статическом повторе на всех трёх версиях место нашлось. Проверить размеры и решение о центральном размещении в движении."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-407-2026-12-22/README_RU.md",
+      "status": "FIELD 4.0.5 and 4.0.7, SOURCE and TEST compared, acceptance OPEN",
+      "finding": "На 4.0.5 два статуса 133, отключение 22 и тайм-аут. Готовность ANCS через 31,2 с. Повтор при неверном адресе GATT к этой цепочке не применяется. После отказов записи C5 отдельно проверить получение на Helper."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-22",
+      "evidence": "docs/diagnostics/drive-407-2026-12-22/README_RU.md",
+      "status": "FIELD 4.0.5 and 4.0.7, SOURCE and TEST compared, acceptance OPEN",
+      "finding": "На второй загрузке 4.0.7 возврат Wi-Fi перед PLAY отработал. Подготовка через 3,005 с, команда через 7,727 с, состояние воспроизведения через 12,342 с. Проверить звук и переход очереди в ONLINE."
     }
   ]
 }
