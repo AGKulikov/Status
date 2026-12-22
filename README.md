@@ -1,10 +1,16 @@
 # Natro
 
-## [Проверка пары 4.0.8](docs/releases/4.0.8/README_RU.md) · два подписанных APK
+## [Natro и Навигатор 4.0.8](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.8) · стабильный выпуск
 
-[Сборка](https://github.com/AGKulikov/Status/actions/runs/51004851170) прошла 3 460 тестов Android и 804 теста Python/JVM. [Исправления по поездке 22 декабря](docs/tasks/408-fixes.md) затрагивают запуск после камеры, подсказки на приборке и HUD, окно карты, подключение iPhone, музыку и сеть. На этапе проверки APK в стабильном канале остаётся 4.0.7. Проверка в автомобиле открыта.
+На стоянке обновите оба приложения поверх 4.0.7 с сохранением данных. Helper 76.3 и Музыку обновлять не нужно.
 
-## [Natro и Навигатор 4.0.7](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.7) · стабильный выпуск
+После закрытия штатной камеры Natro повторяет прерванную проверку дисплея приборки. Основная подсказка передаётся до отрисовки карт. Изменены размещение знаков на приборке и HUD, скрытие строки над главным экраном, восстановление соединения с iPhone, ожидание Wi-Fi для Музыки и проверка сети SprutHub.
+
+Проверка в машине открыта. На стенде при некоторых положениях карты табличка временно пропадает или меняет сторону.
+
+[Сборка и проверка канала](docs/releases/4.0.8/README_RU.md) · [разбор исправлений](docs/tasks/408-fixes.md) · [проверка публикации](https://github.com/AGKulikov/Status/actions/runs/51009873134)
+
+## [Natro и Навигатор 4.0.7](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.7) · предыдущий выпуск
 
 На стоянке обновите оба приложения поверх 4.0.6 с сохранением данных. Helper 76.3 и музыку обновлять не требуется.
 
@@ -14,7 +20,7 @@
 
 [Рабочая ветка](https://github.com/AGKulikov/Status/tree/work/natro-407-turns-20261222) · [проверки выпуска и канала](docs/releases/4.0.7/README_RU.md) · [разбор поездки](docs/tasks/2026-12-22-turn-placement.md) · [стенд HUD 95/60](docs/diagnostics/turn-407-2026-12-22/README_RU.md)
 
-## [Natro и Навигатор 4.0.6](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.6) · предыдущий выпуск
+## [Natro и Навигатор 4.0.6](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.6)
 
 Обновите на стоянке оба приложения с сохранением данных. Уже установленную вручную пару 4.0.6 переустанавливать не нужно. Helper 76.3 не менялся. [Проверка публикации](https://github.com/AGKulikov/Status/actions/runs/50869374529).
 
