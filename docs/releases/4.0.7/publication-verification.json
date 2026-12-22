@@ -1,0 +1,200 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-22T05:14:37.164143+00:00",
+  "publisherRunId": 50978581374,
+  "publisherCommit": "3d7f0ab521bb2daab534841f315ac79694c3039f",
+  "releaseId": 492289051,
+  "tag": "natro-v4.0.7",
+  "sourceCommit": "d19ea2291abd7b9ca2141dab52e93496bb137a44",
+  "sourceTree": "c61b802fd6d37f7602050d8eb6efe341dfbed61b",
+  "publishedAt": "2026-12-22T05:13:29Z",
+  "latest": true,
+  "releaseUrl": "https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.7",
+  "releaseFiles": [
+    {
+      "name": "map-protected-pair-verification.json",
+      "assetId": 919696450,
+      "size": 1603,
+      "sha256": "3a43bbc86106e17e7af2e5231b0264707a1489eed29d4da3dd8435265fa4f3b8",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/map-protected-pair-verification.json"
+    },
+    {
+      "name": "Natro-4.0.7-signed.apk",
+      "assetId": 919695177,
+      "size": 37546903,
+      "sha256": "1413ec400639ef14024f3a364dc504925f80b0439b108708dc0855799d57e333",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Natro-4.0.7-signed.apk"
+    },
+    {
+      "name": "Natro-4.0.7-source.tar.gz",
+      "assetId": 919695473,
+      "size": 58876121,
+      "sha256": "cc55bc69deca3a9171690112ffbf5d23bfbca0c2627af0bce4e959f256097366",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": false,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Natro-4.0.7-source.tar.gz"
+    },
+    {
+      "name": "natro-update.json",
+      "assetId": 919696537,
+      "size": 426,
+      "sha256": "37d9abfe6d074512b89d174a458ec530a222f72503a25de025a898354dac43af",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/natro-update.json"
+    },
+    {
+      "name": "Navigator-30.3.0-Natro-4.0.7-signed.apk",
+      "assetId": 919695633,
+      "size": 156538474,
+      "sha256": "83ece9dcfa8445b3abce2aa5750dcb01cb4e5638455201bc921325508e1804cf",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Navigator-30.3.0-Natro-4.0.7-signed.apk"
+    },
+    {
+      "name": "navigator-release-notes.md",
+      "assetId": 919696601,
+      "size": 662,
+      "sha256": "8d34ee9e04a95205d72193f7992e95ac39dd1ab2ab144eceff9996438adc6495",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/navigator-release-notes.md"
+    },
+    {
+      "name": "navigator-release-report.json",
+      "assetId": 919696657,
+      "size": 3755,
+      "sha256": "329e23a1873bc20bf0f97d0f42c6c5c27fd5e41739a7b2c31db67bc57b19967b",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/navigator-release-report.json"
+    },
+    {
+      "name": "navigator-signature-verification.txt",
+      "assetId": 919696704,
+      "size": 2984,
+      "sha256": "1a0db317bd2ac8176607533768b199e127879720160f4240938d26d7f1460c74",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/navigator-signature-verification.txt"
+    },
+    {
+      "name": "navigator-update.json",
+      "assetId": 919696741,
+      "size": 456,
+      "sha256": "75d907181b56dc5b12db9bb79622b7a938c3862cafc3d429ac5525b8a74712c8",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/navigator-update.json"
+    },
+    {
+      "name": "README_RU.md",
+      "assetId": 919696302,
+      "size": 1446,
+      "sha256": "54d5f2a85bea7ec1575948c902988e4c2a69bee9f6030b2de1f34f7b36ffd34c",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/README_RU.md"
+    },
+    {
+      "name": "release-report.json",
+      "assetId": 919696783,
+      "size": 2838,
+      "sha256": "898418272c617354ab9280b0e53e7512c07df457e34094d31ce8bd80c3ce6254",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/release-report.json"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "assetId": 919696353,
+      "size": 1204,
+      "sha256": "3134bc675f0bad231c0df4f48d05e620601d4926144707ed6f39e1b2977d6030",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": false,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/SHA256SUMS.txt"
+    },
+    {
+      "name": "signature-verification.txt",
+      "assetId": 919696843,
+      "size": 2341,
+      "sha256": "64e2120c2d8b27ca604ab56544853b36687e6b327c2c94b2b4c5c4e33b47f9c9",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/signature-verification.txt"
+    },
+    {
+      "name": "verification-summary.json",
+      "assetId": 919696901,
+      "size": 2485,
+      "sha256": "289012f588d7b004357d9bf28745c04b65ad60bbf42b39a3a102f0fc991f019b",
+      "apiDigestMatched": true,
+      "localReviewedBytesMatched": true,
+      "publicUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/verification-summary.json"
+    }
+  ],
+  "all14AssetSizesAndHashesMatched": true,
+  "sha256sums13EntriesMatched": true,
+  "publisherAnonymousReadbackTargets": {
+    "natro": {
+      "eligibleManifests": 78,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/natro-update.json",
+      "manifestSha256": "37d9abfe6d074512b89d174a458ec530a222f72503a25de025a898354dac43af",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/release-report.json",
+      "reportSha256": "898418272c617354ab9280b0e53e7512c07df457e34094d31ce8bd80c3ce6254",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Natro-4.0.7-signed.apk",
+      "bytes": 37546903,
+      "sha256": "1413ec400639ef14024f3a364dc504925f80b0439b108708dc0855799d57e333",
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021440,
+      "versionName": "4.0.7",
+      "minSdk": 28,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true,
+      "zipalign16KiB": true
+    },
+    "navigator": {
+      "eligibleManifests": 50,
+      "manifestUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/navigator-update.json",
+      "manifestSha256": "75d907181b56dc5b12db9bb79622b7a938c3862cafc3d429ac5525b8a74712c8",
+      "releaseReportUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/navigator-release-report.json",
+      "reportSha256": "329e23a1873bc20bf0f97d0f42c6c5c27fd5e41739a7b2c31db67bc57b19967b",
+      "apkUrl": "https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Navigator-30.3.0-Natro-4.0.7-signed.apk",
+      "bytes": 156538474,
+      "sha256": "83ece9dcfa8445b3abce2aa5750dcb01cb4e5638455201bc921325508e1804cf",
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564684,
+      "versionName": "30.3.0 Natro 4.0.7",
+      "minSdk": 26,
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "exactApi28": true,
+      "signatureV2": true,
+      "signatureV3": true,
+      "zipalign16KiB": true
+    }
+  },
+  "physicalKx11Verification": "pending",
+  "metadataSha256": "923f4bb25fd886c01a56046aaa536c24886f0b8734de6a440fafb528441ff789",
+  "archiveVerificationSha256": "7aa244ba592a00137f853705dc21affdaf1f1d3f9fb526033a73d717ff6c876f",
+  "directApkReviewSha256": "0aeef6e02dbd4e13ae089ca64d3fd5eabcc7a98677575ee7a3ddfa41f1112bfc",
+  "verifierSha256": "d5a4a914051676a0495f7c197a9a423300d2789c65fbc5b1560956ac31b892d6",
+  "limits": [
+    "The saved GitHub API responses and git ls-remote output were supplied to the offline verifier.",
+    "The publisher made the anonymous downloads. This verifier checked the receipt against both archives and the local reviewed bytes.",
+    "Physical verification on KX11 is pending."
+  ],
+  "offlineVerifierSha256": "07a44d90bb49d30fde22b389f1f831ba0bf9dff490e5799a032e68bbbbd4d181",
+  "latestApiSha256": "8e7def9f726878016471b58022c4be2f1ec84551a883075be08784c79cc3ccc6",
+  "refsSha256": "9a15a7c8287837daf7b3ae4572a71c99f0ff65e8b338720d92c45630ef4810d6",
+  "buildRunId": 50974587022,
+  "sourceVerificationSha256": "cb3afbf1f4bea714244ddb4570c7db5d712a92d7217a2490c68aef5fd5f6cec7",
+  "anonymousReceiptSha256": "5fef08ffb393e0837b42b9129403dade264f8a909e32bac565fbffa40e18a29c",
+  "releaseApiSha256": "8e7def9f726878016471b58022c4be2f1ec84551a883075be08784c79cc3ccc6"
+}

@@ -1,5 +1,11 @@
 # Natro и Навигатор 4.0.7
 
+[Стабильный выпуск](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.7) опубликован 22.12.2026 в 08:13:29 МСК. В канал вошли ровно те два APK, которые проверены после сборки. [Задание публикации](https://github.com/AGKulikov/Status/actions/runs/50978581374) перед переключением канала скачало и побайтно сверило все 14 вложений. После переключения оба манифеста, APK и исходники получены без авторизации. Тег и ветка выпуска указывают на коммит сборки.
+
+[Скачать Natro](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Natro-4.0.7-signed.apk) · [скачать Навигатор](https://github.com/AGKulikov/Status/releases/download/natro-v4.0.7/Navigator-30.3.0-Natro-4.0.7-signed.apk)
+
+[Проверка канала](publication-verification.json) · [контрольные суммы](channel-SHA256SUMS.txt) · [скачивание без авторизации](publisher-anonymous-channel-verification.json) · [сверка 7 287 файлов с Git](source-publication-verification.json) · [архивы публикации](publisher-archive-verification.json)
+
 ## Установка
 
 На стоянке обновите оба приложения поверх 4.0.6, сохранив данные. Привязка iPhone, Helper 76.3 и версия музыки остаются прежними.

@@ -1,14 +1,14 @@
 # Natro
 
-## Проверенная пара 4.0.7
+## [Natro и Навигатор 4.0.7](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.7) · стабильный выпуск
 
-[Рабочая ветка](https://github.com/AGKulikov/Status/tree/work/natro-407-turns-20261222) · [результаты проверки](docs/releases/4.0.7/README_RU.md) · [сравнение при масштабе HUD 95/60](docs/diagnostics/turn-407-2026-12-22/README_RU.md). Приборка и HUD проверяют место для знака полос с расстоянием по фактическому положению поворота. Повторная проверка работает и на остановке.
+На стоянке обновите оба приложения поверх 4.0.6 с сохранением данных. Helper 76.3 и музыку обновлять не требуется.
 
-## Размещение табличек на приборке и HUD
+На приборке и HUD у поворота могли оставаться одни полосы, хотя для таблички с расстоянием хватало места. Исправлена проверка реальных габаритов на карте и повторная оценка места на остановке. Проверка в автомобиле остаётся открытой.
 
-В [рабочей ветке](https://github.com/AGKulikov/Status/tree/work/natro-turn-placement-20261222) изменён выбор места для полос с расстоянием. [Причина, проверка и ограничения](docs/tasks/2026-12-22-turn-placement.md). [Исходники 7e426fb](https://github.com/AGKulikov/Status/commit/7e426fb3807c62cae494d586f8fa0a85f7a03520) проверены локально. APK с этим изменением пока нет. Стабильный комплект остаётся прежним.
+[Рабочая ветка](https://github.com/AGKulikov/Status/tree/work/natro-407-turns-20261222) · [проверки выпуска и канала](docs/releases/4.0.7/README_RU.md) · [разбор поездки](docs/tasks/2026-12-22-turn-placement.md) · [стенд HUD 95/60](docs/diagnostics/turn-407-2026-12-22/README_RU.md)
 
-## [Natro и Навигатор 4.0.6](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.6) · стабильный выпуск
+## [Natro и Навигатор 4.0.6](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.6) · предыдущий выпуск
 
 Обновите на стоянке оба приложения с сохранением данных. Уже установленную вручную пару 4.0.6 переустанавливать не нужно. Helper 76.3 не менялся. [Проверка публикации](https://github.com/AGKulikov/Status/actions/runs/50869374529).
 
@@ -16,7 +16,7 @@
 
 По журналам 4.0.5 доработаны запуск приборки, восстановление ANCS, передача каталога Helper, подсказки манёвров и ожидание Wi-Fi. Подписаны и проверены оба APK. Пройдены 3 436 тестов Android и 790 тестов Python. [Проверка на автомобиле](docs/tasks/406-fixes.md) остаётся открытой.
 
-## [Natro и Навигатор 4.0.5](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.5) · предыдущий выпуск
+## [Natro и Навигатор 4.0.5](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.5)
 
 21 декабря 2026 года. Предыдущая стабильная пара для обновления с 4.0.3 и 4.0.4. Helper 76.3 для SideStore устанавливается отдельно.
 

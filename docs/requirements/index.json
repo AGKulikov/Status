@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "f4e55ed14675de4b5767d17e7e78c6b46149f350136c71c88ac20b064b59abb3",
+  "ledger_sha256": "b4d18f8d4fb93cd7d0d8cc54c210513a7a8c97123a84b053f8230b9c293d7132",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6746,9 +6746,19 @@
     {
       "key": "S484",
       "start": 9618,
-      "end": 9620,
+      "end": 9621,
       "level": 2,
       "title": "22.12.2026 · Сборка и проверка 4.0.7",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S485",
+      "start": 9622,
+      "end": 9624,
+      "level": 2,
+      "title": "22.12.2026 · Публикация 4.0.7",
       "parents": [
         "S000"
       ]
