@@ -81,6 +81,8 @@ public final class TurnRelocation {
         pass(1814,84,false);
         check(!first.visible && map.pins.size()==1 && !map.pin.visible);
         check("loading".equals(p.presentation()) && p.transitionState(sample).contains("image_conflict"));
+        check(!p.transitionState(sample).contains("rejected_image="));
+        check(p.progress(sample).contains("rejected_image=cameras; replacement_state=none; rejected_variant=0"));
         return map.pin;
     }
 
@@ -94,6 +96,7 @@ public final class TurnRelocation {
         // The callback requests a shared placement pass. It must never publish the pin itself.
         pass(1814+callbackMs+2,84,false);
         check(left.visible && p.replacesCard(sample,c));
+        check(!p.progress(sample).contains("rejected_image="));
         check(p.progress(sample).contains("last_icon_callback_ms="+callbackMs+";"));
         check(p.progress(sample).contains("last_ready_to_publish_ms=2"));
         pass(2200,81,false);
@@ -112,6 +115,27 @@ public final class TurnRelocation {
         pass(3336+callbackMs+2,66,false);
         check(right.visible && p.replacesCard(sample,c));
         check(p.transitionState(sample).contains("leg=RIGHT_CENTER"));
+    }
+
+    void conflictDuringRefresh(boolean completed) throws Exception {
+        RecordingMap.Pin first=first();
+        pass(1700,49,false);
+        RecordingMap.Pin pending=map.pin;
+        check(first.visible && !pending.visible && first!=pending);
+        if(completed)pending.loaded.onTaskFinished();
+        side="LEFT_CENTER";
+        pass(1814,48,false);
+        check(!first.visible && !pending.visible && map.pins.size()==1 && !map.pin.visible);
+        String detail=p.progress(sample);
+        check(detail.contains("rejected_image=cameras; replacement_state="+(completed?"redirected":"uploading")));
+        check(!detail.contains("one") && !detail.contains("55.050"));
+        String stable=p.transitionState(sample);
+        SystemClock.now=1830;
+        check(stable.equals(p.transitionState(sample)) && !stable.contains("replacement_state"));
+        RecordingMap.Pin next=map.pin;
+        next.loaded.onTaskFinished();
+        pass(1955,46,false);
+        check(next.visible && p.replacesCard(sample,c) && !p.progress(sample).contains("rejected_image="));
     }
 
     void invalidation(int reason) throws Exception {
@@ -150,6 +174,8 @@ public final class TurnRelocation {
         for (int ms : new int[]{0,8,16,80,195,196}) new TurnRelocation().twoMoves(ms);
         for (int i=0;i<5;i++) new TurnRelocation().invalidation(i);
         new TurnRelocation().bounded();
+        new TurnRelocation().conflictDuringRefresh(false);
+        new TurnRelocation().conflictDuringRefresh(true);
     }
 }
 """

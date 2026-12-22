@@ -79,6 +79,7 @@ final class PrimaryTurnPlacemark {
     private boolean loadingReady, firstHudUpload;
     private String placementReason = "none";
     private String lastWithdrawal = "none";
+    private String conflictDetail = "";
     private long loadingReadyAt, lastUploadMs = -1, lastCallbackMs = -1, lastLayoutWaitMs = -1;
 
     String placementReason() { return placementReason; }
@@ -153,7 +154,10 @@ final class PrimaryTurnPlacemark {
                 + "; last_upload_ms=" + lastUploadMs
                 + "; last_icon_callback_ms=" + lastCallbackMs
                 + "; last_ready_to_publish_ms=" + lastLayoutWaitMs
-                + (image == null ? "" : "; raster_px=" + image.width + "," + image.height);
+                + (image == null ? "" : "; raster_px=" + image.width + "," + image.height)
+                // Progress is appended only after the stable transition-state filter.
+                + (displayed == null && loading != null && "image_conflict".equals(lastWithdrawal)
+                    ? conflictDetail : "");
     }
 
     static int effectiveScale(PrimaryTurnSample sample, int requested,
@@ -393,6 +397,7 @@ final class PrimaryTurnPlacemark {
     }
 
     private void resetApproach() {
+        conflictDetail = "";
         roomCheckAt = -1L;
         approach = null;
         firstApproach = null;
@@ -575,17 +580,20 @@ final class PrimaryTurnPlacemark {
         // lifetime using different pixels. Both bodies must fit in this map's complete pass.
         if (sameSource(displayed, sample) && displayed.texture == texture) displayed = sample;
         boolean conflict = false;
+        String displayedFailure = null;
         if (displayed != null) {
             if (!sameSource(displayed, sample)) withdrawDisplayed(collection, coordinator, "source_changed");
             else if (!isCurrent(displayed, sample.routeEpoch, true,
                     SystemClock.elapsedRealtime(), PrimaryTurnSample.FRESH_MS))
                 withdrawDisplayed(collection, coordinator, "image_expired");
-            else if (!reserveIfClear(coordinator, displayed, displayedReservation, displayedFootprint)) {
+            else if ((displayedFailure = reservationFailure(coordinator, displayed,
+                    displayedReservation, displayedFootprint)) != null) {
                 // If the GPU already completed the move, validate and reveal it before
                 // removing the old pin in this same pass. Never wait on a conflicting pin.
                 conflict = nativeFactory && loadingReady && loadingSample != null
                         && ((FactoryTurnArtwork) texture.provider).meters >= MIN_ENTRY_METERS;
-                if (!conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
+                if (!conflict) withdrawConflict(collection, coordinator, displayedFailure,
+                        loadingSample == null ? "none" : !loadingReady ? "uploading" : "entry_limit");
             }
         }
         // A refresh inside 20 m requires continuity. If the preceding image just lost its
@@ -606,17 +614,18 @@ final class PrimaryTurnPlacemark {
             // The currently displayed image can bridge this change. Redirect a pending upload
             // before a moving obstacle reaches it, without restarting it for mere metre changes.
             boolean redirected = nativeFactory && !sameSlot(loadingFootprint, choice.footprint);
-            if (!compatible || redirected || !reserveIfClear(coordinator, loadingSample,
-                    loadingReservation, loadingFootprint)) {
+            String loadingFailure = !compatible ? "incompatible" : redirected ? "redirected"
+                    : reservationFailure(coordinator, loadingSample, loadingReservation, loadingFootprint);
+            if (loadingFailure != null) {
                 clearLoading(collection, coordinator);
-                if (conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
+                if (conflict) withdrawConflict(collection, coordinator, displayedFailure, loadingFailure);
             } else if (loadingReady) {
                 // GPU completion only marks readiness. Publication is admitted here, after
                 // the renderer has rebuilt fixed obstacles and revalidated the actual body.
                 try {
                     invoke(loading, "setVisible", new Class<?>[]{boolean.class}, true);
                 } catch (Exception | LinkageError failed) {
-                    if (conflict) withdrawDisplayed(collection, coordinator, "image_conflict");
+                    if (conflict) withdrawConflict(collection, coordinator, displayedFailure, "show_failed");
                     throw failed;
                 }
                 long publishedAt = SystemClock.elapsedRealtime();
@@ -769,13 +778,34 @@ final class PrimaryTurnPlacemark {
                 sample.turn.routeSegmentIndex, sample.turn.routeSegmentPosition, footprint);
     }
 
-    private static boolean reserveIfClear(MapOverlayPlacementCoordinator coordinator,
-                                         PrimaryTurnSample sample, String key,
-                                         MapOverlayPlacementCoordinator.Footprint footprint) {
-        return sample != null && key != null && footprint != null
-                && routeClear(coordinator, sample, footprint)
-                && coordinator.reserveExactIfClear(OWNER, key, sample.turn.latitude,
-                        sample.turn.longitude, footprint, fromFactory(sample) && sample.texture.combined);
+    // A null result is the only successful reservation. Snapshot the rejection
+    // before the next attempted upload overwrites the coordinator's diagnostic.
+    private static String reservationFailure(MapOverlayPlacementCoordinator coordinator,
+                                             PrimaryTurnSample sample, String key,
+                                             MapOverlayPlacementCoordinator.Footprint footprint) {
+        if (sample == null || key == null || footprint == null) return "missing";
+        if (!routeClear(coordinator, sample, footprint)) return "route_guard";
+        if (coordinator.reserveExactIfClear(OWNER, key, sample.turn.latitude,
+                sample.turn.longitude, footprint, fromFactory(sample) && sample.texture.combined)) return null;
+        String reason = coordinator.lastOptionalFailure();
+        // Never include a placement key, route identity, point or unknown label.
+        switch (reason) {
+            case "projection": case "anchor_outside_viewport": case "anchor_clipped":
+            case "body_clipped": case "leader_obstructed": return reason;
+            case "occupied;owner:app_overlay": case "occupied;owner:cursor":
+            case "occupied;owner:traffic_lights": case "occupied;owner:route_traffic_lights":
+            case "occupied;owner:cameras": case "occupied;owner:destination":
+            case "occupied;owner:route_events": case "occupied;owner:speed_bumps":
+            case "occupied;owner:lanes": return reason.substring("occupied;owner:".length());
+            default: return "other";
+        }
+    }
+
+    private void withdrawConflict(Object collection, MapOverlayPlacementCoordinator coordinator,
+                                  String reason, String replacement) {
+        conflictDetail = "; rejected_image=" + reason + "; replacement_state=" + replacement
+                + "; rejected_variant=" + (displayedFootprint == null ? -1 : displayedFootprint.variant);
+        withdrawDisplayed(collection, coordinator, "image_conflict");
     }
 
     private static boolean sameSource(PrimaryTurnSample first, PrimaryTurnSample second) {
