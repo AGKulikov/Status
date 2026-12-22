@@ -141,7 +141,8 @@ public final class BackupMaintenance implements AutoCloseable {
 
     /** Same write barriers for a backup and for a user-requested runtime suspension. */
     public static void exitAfterFlush(Context context, Runnable acknowledge) throws Exception {
-        try(dezz.status.widget.sprut.SprutHubCatalogStore.BackupFreeze sprut=dezz.status.widget.sprut.SprutHubCatalogStore.freezeForBackup();
+        try(AutoCloseable phone=dezz.status.widget.phone.AncsCatalogWrites.freezeForBackup();
+            dezz.status.widget.sprut.SprutHubCatalogStore.BackupFreeze sprut=dezz.status.widget.sprut.SprutHubCatalogStore.freezeForBackup();
             AutoCloseable runtime=dezz.status.widget.media.RuntimePreferenceWriter.freezeForBackup()){
             dezz.status.widget.RuntimeSnapshotPreferences.flushForBackup();
             try(AutoCloseable writes=BackupPreferences.freezeAndFlush()){

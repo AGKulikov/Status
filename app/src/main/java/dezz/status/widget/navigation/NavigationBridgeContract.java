@@ -120,6 +120,7 @@ public final class NavigationBridgeContract {
     public static final String KEY_SEQUENCE = "sequence";
     public static final String KEY_MAP_CLUSTER = "map_cluster";
     public static final String KEY_MAP_VIEWPORT = "map_viewport";
+    public static final String KEY_MAP_TIP_VIEWPORT = "map_tip_viewport";
     public static final String KEY_MAP_PROTECTED_RECTS = "map_protected_rects";
 
     private NavigationBridgeContract() {}

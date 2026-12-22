@@ -38,6 +38,7 @@ public final class StockManeuverCardRenderer {
     private final StockManeuverResources resources;
     private final ManeuverCardDiagnostics.Target target;
     private final boolean editor;
+    private final android.graphics.Rect ink = new android.graphics.Rect();
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     public StockManeuverCardRenderer(Context context) { this(context, ManeuverCardDiagnostics.Target.HUD, false); }
@@ -55,17 +56,18 @@ public final class StockManeuverCardRenderer {
         return availability == StockManeuverResources.Availability.READY;
     }
     public void drawMain(Canvas canvas, StockManeuverCardState state, RectF bounds, int alpha) {
-        drawMain(canvas, state, bounds, alpha, null, null);
+        drawMain(canvas, state, bounds, alpha, null, null, false);
     }
     private void drawMain(Canvas canvas, StockManeuverCardState state, RectF bounds,
-                          int alpha, Integer signColor, Integer textColor) {
+                          int alpha, Integer signColor, Integer textColor, boolean atStart) {
         if (!available(state)) return;
         if (editor && state == EDITOR_PREVIEW) {
             label(canvas, "↱", bounds, signColor == null ? Color.WHITE : signColor,
-                    alpha, bounds.height(), 600, 1, Layout.Alignment.ALIGN_CENTER);
+                    alpha, bounds.height(), 600, 1, atStart ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER);
         } else if (!state.lanes.isEmpty()) resources.drawLanes(canvas, state.lanes, bounds, alpha, signColor);
         else if (state.imageVisible) {
-            resources.drawTinted(canvas, state.image, bounds, alpha, signColor, true);
+            if (atStart) bounds = resources.drawCardStart(canvas, state.image, bounds, alpha, signColor);
+            else resources.drawTinted(canvas, state.image, bounds, alpha, signColor, true);
             if (!state.via.isEmpty()) label(canvas, state.via, bounds, textColor == null ? Color.WHITE : textColor,
                     alpha, bounds.height() * .36f, 600, 1, Layout.Alignment.ALIGN_CENTER);
         }
@@ -125,7 +127,8 @@ public final class StockManeuverCardRenderer {
         boolean signColorRisk = false;
         try {
             clipVisible = canvas.clipRect(bounds);
-            if (!icon.isEmpty()) drawMain(canvas, state, icon, alpha, signTint, textTint);
+            if (!icon.isEmpty()) drawMain(canvas, state, icon, alpha, signTint, textTint,
+                    "LEFT".equals(plan.layout));
             labelFixed(canvas, plan.distance, distance,
                     color, alpha, options.optInt("distanceFontSizeSp", fontSize) * scale,
                     Math.max(600, weight), maxLines(options, "distanceSingleLine"),
@@ -215,6 +218,7 @@ public final class StockManeuverCardRenderer {
                 y += (plan.rows[line - 1].height(wrappedGap) + wrappedGap) * ratio;
             }
             StockManeuverCardState.Sign sign = signs.get(i);
+            boolean first = i == 0 || line != plan.line[i - 1];
             float padding = plan.padding(i);
             int background = optionColor(options, "sourceBadgeColor", sign.background);
             int textColor = optionColor(options, "sourceTextColor", sign.color);
@@ -233,11 +237,11 @@ public final class StockManeuverCardRenderer {
                 else resources.drawTinted(canvas, sign.image, box, alpha, signColor, true);
             }
             else labelFixed(canvas, sign.text,
-                    new RectF(box.left + padding, box.top,
-                            box.right - padding, box.bottom),
+                    new RectF(first ? box.left : box.left + padding, box.top,
+                            box.right - (first ? 2 * padding : padding), box.bottom),
                     textColor, alpha, font, weight,
                     maxLines(options, "roadBadgeSingleLine"),
-                    Layout.Alignment.ALIGN_CENTER);
+                    first ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER);
             x += width + plan.gap;
         }
         return colorRisk;
@@ -255,7 +259,7 @@ public final class StockManeuverCardRenderer {
         StaticLayout layout = StaticLayout.Builder.obtain(value, 0, value.length(), text, Math.max(1, (int) bounds.width()))
                 .setAlignment(alignment).setIncludePad(false).setMaxLines(lines).build();
         int save = canvas.save();
-        canvas.clipRect(bounds); canvas.translate(bounds.left, bounds.centerY() - layout.getHeight() / 2f);
+        canvas.clipRect(bounds); canvas.translate(textStart(bounds.left, layout, alignment, value), bounds.centerY() - layout.getHeight() / 2f);
         layout.draw(canvas); canvas.restoreToCount(save);
     }
 
@@ -287,10 +291,21 @@ public final class StockManeuverCardRenderer {
                 .build();
         int save = canvas.save();
         canvas.clipRect(bounds);
-        canvas.translate(bounds.left, bounds.centerY() - layout.getHeight() / 2f);
+        canvas.translate(textStart(bounds.left, layout, alignment, displayed), bounds.centerY() - layout.getHeight() / 2f);
         layout.draw(canvas);
         canvas.restoreToCount(save);
     }
+    /** StaticLayout starts at the advance box. Align visible ink for plain LTR captions.
+     * Preserve shaped/spanned labels and the paragraph direction of RTL text. */
+    private float textStart(float x, StaticLayout layout, Layout.Alignment alignment, CharSequence content) {
+        if (alignment != Layout.Alignment.ALIGN_NORMAL || layout.getLineCount() != 1
+                || layout.getParagraphDirection(0) < 0 || !(content instanceof String)) return x;
+        String value = (String) content;
+        if (value.isEmpty() || Character.isWhitespace(value.charAt(0))) return x;
+        text.getTextBounds(value, 0, Character.charCount(value.codePointAt(0)), ink);
+        return ink.isEmpty() ? x : x - Math.max(0, ink.left);
+    }
+
     static Typeface face(int weight) {
         return Typeface.create(Typeface.DEFAULT, clamp(weight, 100, 900), false);
     }

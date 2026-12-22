@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "c0955019c32533bbccbdb3616d9c697e1d8f1fba08e5d7c921c70ff4c97c3e89",
+      "sha256": "7cc50d83a877a3d4ff003316b8dd593d5535f74c91b70d4d760c796d5af6ee2c",
       "access_kinds": [
         "preferences"
       ]
@@ -394,7 +394,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupMaintenance.java": {
-      "sha256": "cfe8e5656cb8c00e401fe6cea9bcfb3730c7aafaabfde264861da04a478db464",
+      "sha256": "1a587e2f25986e469085996786b59f794c2964dd40b67d2f93df3e3ff9da3785",
       "access_kinds": [
         "files",
         "preferences"
@@ -407,7 +407,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/backup/BackupStorage.java": {
-      "sha256": "3226cb928841df37d777043d74d0316b7d77a91cb7789cce904592e7ed7cbcf7",
+      "sha256": "a682828a042fa817050cfc36cc6bea9946f725b9eb42675f54726f17ca8a67d1",
       "access_kinds": [
         "external_resource",
         "files"
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "1a81f10ea2bbe147816eea9d4735e190083c6a075cedbfb1047640215384d39e",
+      "sha256": "91465af77f9953ab4bc93c0c4fc014923c745dc93b7dfacded74e0c2c14e1389",
       "access_kinds": [
         "preferences"
       ]
@@ -596,7 +596,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneAppIconStore.java": {
-      "sha256": "05e83b98ada0122052f6c2822fd283a24e5a10a4e764f4d62eb82cb5d19f6154",
+      "sha256": "23d67d15027ada0c00bd130e65047327ba19e25bd97aa70587d9ede3f196bd4c",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "978127cd3c0aa2d57e3fc05f7b460d0b3026313b5904cc7af17bb91ef704b266",
+      "sha256": "57e3caaa2ddccfd9f4597c782389a63b0aad0b75f8f466b8e82439de6fe10c9a",
       "access_kinds": [
         "keystore"
       ]

@@ -51,6 +51,8 @@ class MapLayoutSchedulingTest(unittest.TestCase):
             "void updateProtectedAreas(",
             "private void requestOverlayLayout()",
             "private void requestTurnLayout()",
+            "private void requestImmediateLayout()",
+            "private void expediteResumedFrame(",
             "private void observeFollowingTurn(",
             "private void relayoutOverlays(boolean force)",
             "private void syncDisplayedTrafficLights()",
@@ -119,7 +121,7 @@ public class MapLayoutSchedulingReplay {
    boolean hasContent(){return true;}
   }
   static class NavigationFrame {
-   boolean routeProgressValid=true,routeActive=true;long routeTurnsSampleElapsedMs=1000;
+   boolean routeProgressValid=true,routeActive=true;long routeTurnsSampleElapsedMs=1000,sampledAtElapsedMs=1000;
    PrimaryTurnSample turnBalloon=new PrimaryTurnSample();
    List<RouteTurnFrame> routeTurns=new ArrayList<>();
   }
@@ -226,6 +228,27 @@ public class MapLayoutSchedulingReplay {
   Runnable uploadCallback(Object ownerMap,ReadyEvent ready,Object placemark){return EVENT_CALLBACK;}
  }
  static Renderer renderer(){android.os.SystemClock.now=1000;return new Renderer();}
+ static void resumeAfterGap(){
+  Renderer r=renderer();
+  NavigatorStatePublisher.NavigationFrame old=new NavigatorStatePublisher.NavigationFrame();
+  NavigatorStatePublisher.NavigationFrame fresh=new NavigatorStatePublisher.NavigationFrame();
+  fresh.sampledAtElapsedMs=3618;
+  android.os.SystemClock.now=3618;r.relayoutOverlays(true);r.requestOverlayLayout();
+  check(r.placementHandler.due()==3818,"normal coalescing");
+  r.expediteResumedFrame(old,fresh,3618);
+  check(r.placementHandler.size()==1&&r.placementHandler.due()==3618,"one full pass after 2618 ms input gap");
+  r.placementHandler.runTo(3618);check(r.overlayPlacement.begins==2,"no nested or lost work");
+  r.requestOverlayLayout();old.sampledAtElapsedMs=3600;r.expediteResumedFrame(old,fresh,3619);
+  check(r.placementHandler.due()==3818,"normal stream remains throttled");
+  old.routeProgressValid=false;r.expediteResumedFrame(old,fresh,5118);
+  check(r.placementHandler.due()==3818,"expired input cannot expedite");
+  r.expediteResumedFrame(old,fresh,3619);
+  check(r.placementHandler.due()==3618,"first confirmed turn after invalid progress");
+  r.placementHandler.runTo(3618);r.requestOverlayLayout();
+  old.routeProgressValid=true;old.turnBalloon=null;
+  r.expediteResumedFrame(old,fresh,3619);
+  check(r.placementHandler.due()==3618,"retained progress is independent of turn reacquisition");
+ }
  static void readyFollowingTurnOnlyAdvancesOneCompletePass(){
   Renderer r=renderer();
   NavigatorStatePublisher.NavigationFrame frame=new NavigatorStatePublisher.NavigationFrame();
@@ -468,6 +491,9 @@ public class MapLayoutSchedulingReplay {
 
     def test_aggregate_light_handoff_can_disconnect_only_after_layout(self):
         self.replay("handoffDiagnosticAfterSharedPass")
+
+    def test_resuming_after_common_input_pause(self):
+        self.replay("resumeAfterGap")
 
     def test_following_turn_requires_fresh_unique_route_and_one_complete_pass(self):
         self.replay("readyFollowingTurnOnlyAdvancesOneCompletePass")

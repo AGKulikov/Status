@@ -286,6 +286,26 @@ public final class AncsConsumerCoreV2Test {
         assertFalse(core.isActive(session));
     }
 
+    @Test public void initialHistoryNeedsLiveDemandAndTheExactActiveSession() {
+        AncsConsumerCoreV2 core = readyCore(1L);
+        AncsSessionTokenV2 token = session(1L);
+        core.notificationSource(token, replayPacket(7), 10L);
+        core.notificationSource(token, event(0, 0, 4, 1, 502), 11L);
+        assertFalse(core.liveRequestDuringReplay(token));
+        core.notificationSource(token, replayPacket(1), 12L);
+        assertTrue(core.liveRequestDuringReplay(token));
+        assertFalse(core.liveRequestDuringReplay(session(2L)));
+        core.notificationSource(token, event(2, 0, 4, 1, 502), 13L);
+        assertFalse(core.liveRequestDuringReplay(token));
+        core.notificationSource(token, event(0, 0, 4, 1, 503), 14L);
+        assertTrue(core.liveRequestDuringReplay(token));
+        core.close(token);
+        assertFalse(core.liveRequestDuringReplay(token));
+        core = readyCore(2L);
+        core.notificationSource(session(2L), replayPacket(160), 40L);
+        assertFalse(core.liveRequestDuringReplay(session(2L)));
+    }
+
     private static AncsConsumerCoreV2 readyCore(long id) {
         AncsConsumerCoreV2 core = new AncsConsumerCoreV2();
         core.begin(session(id));

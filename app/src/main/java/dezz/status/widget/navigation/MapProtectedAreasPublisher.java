@@ -11,7 +11,10 @@ import android.view.ViewGroup;
 public final class MapProtectedAreasPublisher {
     private final Matrix inverseMap = new Matrix();
     private final RectF rect = new RectF();
-    private final float[] viewport = new float[7];
+    // Seven legacy body limits. For the cluster also supply a conservative
+    // envelope for a leader ending in the transparent end of the vignette.
+    private final float[] ordinaryViewport = new float[7];
+    private final float[] clusterViewport = new float[11];
     private final float[] mapped = new float[MapProtectedAreasCollector.MAX_RECTS * 4];
 
     public void publish(ViewGroup parent, View canvas, View map, Surface surface,
@@ -25,6 +28,17 @@ public final class MapProtectedAreasPublisher {
         float sx = width / (float) map.getWidth(), sy = height / (float) map.getHeight();
         rect.set(l, t, r, b);
         toMap(parent, canvas, map, rect, sx, sy);
+        boolean separateTip = cluster && (vignetteX > 0 || vignetteTop > 0 || vignetteBottom > 0);
+        float[] viewport = separateTip ? clusterViewport : ordinaryViewport;
+        if (separateTip) {
+            // Worst case: the outermost vignette pixel is opaque. Keep at
+            // least 75% of the signal on each axis. Hard parent clipping never
+            // changes, even with a partially visible or translated TextureView.
+            viewport[7] = Math.max(rect.left, .75f * vignetteX * sx);
+            viewport[8] = Math.max(rect.top, .75f * vignetteTop * sy);
+            viewport[9] = Math.min(rect.right, width - .75f * vignetteX * sx);
+            viewport[10] = Math.min(rect.bottom, height - .75f * vignetteBottom * sy);
+        }
         viewport[0] = Math.max(0f, Math.max(rect.left, vignetteX * sx));
         viewport[1] = Math.max(0f, Math.max(rect.top, vignetteTop * sy));
         viewport[2] = Math.min(width, Math.min(rect.right, width - vignetteX * sx));
@@ -36,6 +50,7 @@ public final class MapProtectedAreasPublisher {
                 || map.getAlpha() <= 0f || canvas.getAlpha() <= 0f
                 || viewport[2] <= viewport[0] || viewport[3] <= viewport[1]) {
             viewport[0] = viewport[1] = viewport[2] = viewport[3] = 0f;
+            if (separateTip) viewport[7] = viewport[8] = viewport[9] = viewport[10] = 0f;
         }
         int written = 0;
         if (viewport[2] > viewport[0] && viewport[3] > viewport[1]) {
@@ -43,7 +58,9 @@ public final class MapProtectedAreasPublisher {
                 int p = i * 4;
                 rect.set(areas[p], areas[p + 1], areas[p + 2], areas[p + 3]);
                 toMap(parent, canvas, map, rect, sx, sy);
-                if (!rect.intersect(viewport[0], viewport[1], viewport[2], viewport[3])) continue;
+                // Decorations in the additional strip also veto the leader.
+                int j = separateTip ? 7 : 0;
+                if (!rect.intersect(viewport[j], viewport[j + 1], viewport[j + 2], viewport[j + 3])) continue;
                 int q = written++ * 4;
                 mapped[q] = rect.left; mapped[q + 1] = rect.top;
                 mapped[q + 2] = rect.right; mapped[q + 3] = rect.bottom;

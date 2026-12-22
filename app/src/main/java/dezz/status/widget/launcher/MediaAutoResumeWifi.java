@@ -98,6 +98,17 @@ final class MediaAutoResumeWifi {
         // Once Android reports a handover use the original short retry interval.
         private static final long[] COLD_DELAYS = {350, 350, 500, 700, 1000, 1300};
         private boolean cold;
+        // A missing first callback can also occur after several 5s alarm periods.
+        // Only the first three distinct fallback polls can fill that gap, with
+        // three in-process checks apiece. No new alarm or preparation attempt.
+        private int coveredPoll;
+        private int lateChecks;
+        private void coverLateConnection() {
+            if (candidate != null || pending || polls < 1 || polls > 3 || coveredPoll >= polls) return;
+            coveredPoll = polls;
+            lateChecks = 3;
+            scheduleProbe();
+        }
 
         WifiCallback(Context context, java.util.function.BiConsumer<Runnable, Long> afterHandover) {
             this.context = context;
@@ -107,7 +118,12 @@ final class MediaAutoResumeWifi {
         // Called only under the watcher lock. A probe queued before the handover
         // belongs to the new burst instead of competing with a second timer.
         private void scheduleProbe() {
-            if (!pending && probes < COLD_DELAYS.length) {
+            if (pending) return;
+            if (lateChecks > 0) {
+                lateChecks--;
+                pending = true;
+                afterHandover.accept(() -> changed(null, false), 1_250L);
+            } else if (probes < COLD_DELAYS.length) {
                 pending = true;
                 afterHandover.accept(() -> changed(null, false), cold ? COLD_DELAYS[probes] : 350L);
             }
@@ -115,6 +131,7 @@ final class MediaAutoResumeWifi {
 
         private void rearm(boolean firstWait) {
             cold = firstWait;
+            lateChecks = 0;
             probes = 0;
             scheduleProbe();
         }
@@ -128,6 +145,7 @@ final class MediaAutoResumeWifi {
                     probes++;
                 } else if (!pending || (available && !network.equals(candidate))) {
                     cold = false;
+                    lateChecks = 0;
                     candidate = network;
                     probes = 0;
                 }
@@ -181,6 +199,8 @@ final class MediaAutoResumeWifi {
             // the next one after a drop. Use the existing six-probe budget.
             // A duplicate alarm must not start another probe chain.
             callback.rearm(firstWait && callback.candidate == null);
+        } else if (ready != null && waitingSince >= 0) {
+            callback.coverLateConnection();
         }
     }
 

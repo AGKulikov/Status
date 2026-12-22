@@ -74,6 +74,14 @@ public class ProtectedAreasReplay {
   canvas.left=canvas.top=0;canvas.matrix.a=canvas.matrix.d=1;map.left=100;map.top=50;map.matrix.a=map.matrix.d=1;map.matrix.x=map.matrix.y=0;
   pub.publish(parent,canvas,map,surface,true,400,200,true,0,0,10,15,0,areas,1,0,0,500,300);
   v=NavigationHudEndpointService.viewport;near(20,v[0]);near(30,v[1]);near(380,v[2]);near(200,v[3]);
+  check(v.length==11,"independent cluster attachment envelope");near(15,v[7]);near(22.5f,v[8]);near(385,v[9]);near(200,v[10]);
+  pub.publish(parent,canvas,map,surface,true,400,200,true,0,0,10,15,0,
+        new float[]{112,61,135,64},1,0,0,500,300);
+  rect(24,22.5f,70,28);
+  pub.publish(parent,canvas,map,surface,true,400,200,true,0,0,10,15,0,areas,1,109,64,500,300);
+  v=NavigationHudEndpointService.viewport;near(18,v[7]);near(28,v[8]);
+  pub.publish(parent,canvas,map,surface,true,400,200,false,0,0,10,15,0,areas,1,0,0,500,300);
+  v=NavigationHudEndpointService.viewport;near(0,v[2]);near(0,v[9]);check(NavigationHudEndpointService.count==0,"hidden");
   map.alpha=0;pub.publish(parent,canvas,map,surface,false,400,200,true,0,0,0,0,0,areas,1,0,0,500,300);
   check(NavigationHudEndpointService.count==0,"hidden map has no occupied pixels");v=NavigationHudEndpointService.viewport;near(0,v[2]);near(0,v[3]);
   map.alpha=1;pub.publish(parent,canvas,map,surface,false,400,200,true,0,0,0,0,0,new float[0],0,0,0,500,300);
@@ -145,6 +153,11 @@ class EndpointReplay {
   check(publishedSurface.protectedRevision==1 && publishedSurface.protectedRects.length==0,"empty current frame clears occupied geometry");
   publishedClusterSurface=new SurfaceLease(s);publishMapProtectedAreas(s,true,200,100,v,r,1);
   check(publishedClusterSurface.protectedRects.length==4 && publishedSurface.protectedRects.length==0,"two displays independent");
+  float[] extended={20,10,180,90,0,0,0,15,7.5f,185,92.5f};
+  publishMapProtectedAreas(s,true,200,100,extended,r,1);
+  check(publishedClusterSurface.protectedRevision==2 && publishedClusterSurface.protectedViewport[8]==7.5f,"both masks stored");
+  extended[8]=9;publishMapProtectedAreas(s,true,200,100,extended,r,1);
+  check(publishedClusterSurface.protectedRevision==3,"a changed parent clip alone invalidates old geometry");
   publishedClusterSurface=null;publishMapProtectedAreas(s,true,200,100,v,r,1);
   check(publishedClusterSurface==null,"revoked lease never resurrected");
  }
@@ -171,8 +184,8 @@ class BridgeReplay {
   boolean getBoolean(String k,boolean d){return containsKey(k)?(Boolean)get(k):d;}
   long getLong(String k,long d){return containsKey(k)?(Long)get(k):d;}
   int getInt(String k,int d){return containsKey(k)?(Integer)get(k):d;}}
- static class HudMapRenderer {int calls;long generation,revision;int width,height;
-  void updateProtectedAreas(long g,long r,int w,int h,float[] v,float[] a){calls++;generation=g;revision=r;width=w;height=h;}}
+ static class HudMapRenderer {int calls;long generation,revision;int width,height;float[] mask;
+  void updateProtectedAreas(long g,long r,int w,int h,float[] v,float[] a){calls++;mask=v;generation=g;revision=r;width=w;height=h;}}
  HudMapRenderer hudMapRenderer=new HudMapRenderer(),clusterMapRenderer=new HudMapRenderer();
  APPLY
  static void check(boolean yes,String why){if(!yes)throw new AssertionError(why);}
@@ -190,6 +203,17 @@ class BridgeReplay {
   b.put("map_protected_rects",new float[0]);b.put("map_viewport",new float[6]);client.applyProtectedAreas(b);
   b.put("map_viewport",new float[]{0,0,200,100,Float.POSITIVE_INFINITY,0,0});client.applyProtectedAreas(b);
   check(client.clusterMapRenderer.calls==1,"oversize/partial/nonfinite/wrong-typed payload never reaches renderer");
+  check(client.clusterMapRenderer.mask.length==7,"4.0.8 sender still supplies the strict composition");
+  b.put("map_viewport",new float[]{20,10,180,90,0,0,0});
+  b.put("map_tip_viewport",new float[]{15,7.5f,185,92.5f});
+  client.applyProtectedAreas(b);check(client.clusterMapRenderer.mask.length==11
+      && client.clusterMapRenderer.mask[8]==7.5f,"extra area belongs to this cluster frame only");
+  b.put("map_cluster",false);client.applyProtectedAreas(b);check(client.hudMapRenderer.mask.length==7,"HUD ignores cluster envelope");
+  b.put("map_cluster",true);
+  for(float[] invalid:new float[][]{new float[3],{Float.NaN,7,185,92},{15,7,201,92},{15,12,185,92}}){
+    b.put("map_tip_viewport",invalid);client.applyProtectedAreas(b);
+    check(client.clusterMapRenderer.mask.length==7,"strict fallback for invalid optional data");
+  }
  }}""".replace("APPLY", apply)
         with tempfile.TemporaryDirectory() as temporary:
             target = Path(temporary) / "BridgeReplay.java"

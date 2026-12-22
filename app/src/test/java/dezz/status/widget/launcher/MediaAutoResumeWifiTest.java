@@ -323,6 +323,46 @@ public class MediaAutoResumeWifiTest {
         assertTrue(shadow.getNetworkCallbacks().isEmpty());
     }
 
+    @Test public void lateHotspotWithoutCallbackUsesOnlyThreeDistinctFallbackWindows() {
+        MediaAutoResumeWifi.offline(912,3000,3000);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+        for(int n=0;n<6;n++) probes.get(n).run();
+        for(int period=1;period<=4;period++){
+            long now=3000+period*5000L;
+            assertEquals(MediaAutoResumeWifi.Wait.POLL,MediaAutoResumeWifi.offline(912,now,now));
+            MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+            assertEquals(MediaAutoResumeWifi.Wait.DUPLICATE,MediaAutoResumeWifi.offline(912,now+1,now+5000));
+            MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+            if(period<=3) for(int i=0;i<3;i++){
+                int index=6+(period-1)*3+i;
+                assertEquals(1250L,delays.get(index).longValue());
+                probes.get(index).run();
+            }
+            assertEquals(6+Math.min(3,period)*3,probes.size());
+            assertEquals(0,starts);
+        }
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        shadow.getNetworkCallbacks().iterator().next().onAvailable(wifi);
+        assertEquals(1,starts);
+    }
+
+    @Test public void dec22LateWifiWakesOnceAtThirdPollEvenWithoutAvailabilityEvent() {
+        MediaAutoResumeWifi.offline(912,3000,3000);
+        MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+        for(int n=0;n<6;n++) probes.get(n).run();
+        for(int period=1;period<=3;period++){
+            long now=3000+period*5000L;
+            MediaAutoResumeWifi.offline(912,now,now);
+            MediaAutoResumeWifi.await(context,()->starts++,this::schedule);
+            for(int i=0;i<(period==3 ? 1 : 3);i++) probes.get(6+(period-1)*3+i).run();
+        }
+        add(wifi,ConnectivityManager.TYPE_WIFI,NetworkCapabilities.TRANSPORT_WIFI,true);
+        probes.get(13).run();
+        assertEquals(1,starts);
+        shadow.getNetworkCallbacks().iterator().next().onAvailable(wifi);
+        assertEquals(1,starts);
+    }
+
     @Test public void firstColdWaitCannotRearmForeverOrCrossStop() {
         MediaAutoResumeWifi.offline(912,3000,3000);
         MediaAutoResumeWifi.await(context,()->starts++,this::schedule);

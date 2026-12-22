@@ -58,6 +58,28 @@ public class Probe {
         assert r.due(7,2350) && !r.takeNewFix(7,13);
         r.observed(8,2600,10,true);
         assert r.due(8,2675) && r.takeNewFix(8,11);
+        // Nine source gaps, simulated missed callbacks. No projection or
+        // command can be acquired until the native clock advances.
+        for (int gap : new int[]{4596,1159,1361,2042,14616,12038,1008,5237,3056}) {
+            r.clear(); r.observed(12,0,100,true,true);
+            int first=-1, probes=0;
+            for(int t=0;t<=20000;t+=5) {
+                if (!r.due(12,t)) continue;
+                probes++;
+                assert !r.takeNewFix(12,100);
+                if (t>=gap && r.takeNewFix(12,101)) {
+                    assert first<0;
+                    first=t;
+                }
+            }
+            assert first>=gap && first-gap<1000 && probes==19 && r.delay(20000)<0;
+        }
+        r.observed(13,0,1,true,true);
+        assert r.due(13,75) && !r.takeNewFix(14,2);
+        r.clear();
+        assert !r.due(13,4500) && !r.takeNewFix(13,2);
+        r.observed(15,0,1,true,true);
+        assert !r.due(15,32000) && r.delay(32000)<0;
     }
 }''')
             subprocess.run(['javac','-d',d,str(NAV / 'GuidanceRefresh.java'),

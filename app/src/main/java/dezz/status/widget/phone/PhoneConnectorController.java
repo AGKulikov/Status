@@ -2266,7 +2266,7 @@ public final class PhoneConnectorController {
         String cleanAppIdentifier = bounded(appIdentifier, 512);
         String cleanAppName = bounded(appName, 256);
         PhoneAppIconStore.Observation iconObservation =
-                PhoneAppIconStore.get(context).observe(
+                PhoneAppIconStore.get(context).observeIncoming(
                         cleanAppIdentifier, cleanAppName, categoryId);
         boolean appleMessage = isAppleMessagesApp(appIdentifier);
         boolean allowed = config.notificationsEnabled
@@ -2335,7 +2335,7 @@ public final class PhoneConnectorController {
                          trace.stage(AncsControllerWorkDiagnostics.Stage.STORE_GET)) {
                 icons = PhoneAppIconStore.get(context);
             }
-            icons.updateName(appIdentifier, displayName, trace);
+            icons.updateIncomingName(appIdentifier, displayName);
             boolean changed = false;
             Iterator<Map.Entry<Long, NotificationRecord>> iterator =
                     notificationCache.entrySet().iterator();

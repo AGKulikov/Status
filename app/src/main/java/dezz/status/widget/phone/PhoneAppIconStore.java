@@ -49,7 +49,7 @@ import okhttp3.ResponseBody;
 /**
  * Persistent catalog and icon cache for iOS applications observed through ANCS.
  *
- * <p>Catalog metadata is saved synchronously on the first notification. Icon retrieval is
+ * <p>Live catalog updates are serialized away from the controller. Icon retrieval is
  * asynchronous; the next notification can therefore switch to the independently configured icon
  * layout. With storage permission, files live in {@code /sdcard/StatusWidget/ANCS-icons}, which
  * Android 9 does not delete on app update or uninstall.</p>
@@ -192,6 +192,9 @@ public final class PhoneAppIconStore {
         return thread;
     });
     private final LinkedHashMap<String, Record> records = new LinkedHashMap<>();
+    // Published only after merge or a completed image write. Never wait for the catalog
+    // monitor to choose the icon layout for an arriving notification.
+    private final Map<String, String> liveIconFiles = new ConcurrentHashMap<>();
     // Names loaded from disk or published after a completed catalog save. This RAM index lets
     // repeated ANCS App DisplayName replies bypass unrelated icon IO holding the store monitor.
     // Invalidate BEFORE mutating a name; a failed write must never admit a false no-op.
@@ -255,6 +258,47 @@ public final class PhoneAppIconStore {
                 String identifier = record.identifier;
                 worker.execute(() -> downloadIcon(identifier));
             }
+        }
+    }
+
+    @NonNull
+    Observation observeIncoming(@Nullable String identifier, @Nullable String name, int categoryId) {
+        String id = normalizeIdentifier(identifier);
+        if (id.isEmpty()) return new Observation(false, "");
+        String label = clean(name, 256);
+        String file = liveIconFiles.get(id);
+        boolean cached = customIcon(id) != null || (file != null && iconFile(file) != null);
+        queueCatalogUpdate(() -> observe(id, label, categoryId));
+        return new Observation(cached, id);
+    }
+
+    void updateIncomingName(@Nullable String identifier, @Nullable String name) {
+        String id = normalizeIdentifier(identifier), label = clean(name, 256);
+        // Even an apparently unchanged name may follow a queued observation with a
+        // different label. Recheck savedNames inside the FIFO, never before enqueue.
+        if (!id.isEmpty() && !label.isEmpty()) queueCatalogUpdate(() -> updateName(id, label));
+    }
+
+    private void queueCatalogUpdate(Runnable update) {
+        long queuedAt = android.os.SystemClock.elapsedRealtime();
+        try {
+            AncsCatalogWrites.execute(() -> {
+                long started = android.os.SystemClock.elapsedRealtime();
+                try {
+                    update.run();
+                } catch (RuntimeException failure) {
+                    PhoneConnectionJournal.append("ancs-catalog", "update_failed");
+                } finally {
+                    long work = android.os.SystemClock.elapsedRealtime() - started;
+                    if (work >= 250L || started - queuedAt >= 250L) {
+                        PhoneConnectionJournal.append("ancs-catalog", "queue_ms="
+                                + (started - queuedAt) + ", work_ms=" + work);
+                    }
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException full) {
+            // Optional metadata only. Never run file IO inline or evict a live notification.
+            PhoneConnectionJournal.append("ancs-catalog", "metadata_queue_full");
         }
     }
 
@@ -482,6 +526,7 @@ public final class PhoneAppIconStore {
             output.flush();
         }
         current.iconFile = fileName;
+        liveIconFiles.put(identifier, fileName);
         current.iconType = downloaded.type;
         current.sourceUrl = downloaded.sourceUrl;
         saveCatalogLocked();
@@ -576,6 +621,8 @@ public final class PhoneAppIconStore {
                 Record old = records.get(identifier);
                 if (old == null || value.lastSeen >= old.lastSeen) {
                     records.put(identifier, value);
+                    if (value.iconFile.isEmpty()) liveIconFiles.remove(identifier);
+                    else liveIconFiles.put(identifier, value.iconFile);
                     savedNames.put(identifier, value.name);
                 }
             }

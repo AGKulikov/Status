@@ -35,6 +35,32 @@ public final class EnrolledConnectionRecoveryV2Test {
         recovery.failed(phone, owner(id), 40_000L * id, true);
     }
 
+    @Test public void postUpdate408SecondOwnerProbePreservesTheSingleCallControl() {
+        start(true);
+        assertTrue(recovery.takeInitialReplacementCheck(epoch));
+        slow(1);
+        assertFalse(recovery.takeReplacementRetryCheck(phone, owner(1), 44_547));
+        assertTrue(recovery.takeReplacementRetryCheck(phone, owner(2), 44_547));
+        assertFalse(recovery.takeReplacementRetryCheck(phone, owner(2), 44_548));
+        slow(2);
+        assertFalse(recovery.takeReplacementRetryCheck(phone, owner(3), 84_547));
+        assertTrue(recovery.takeSingleCallProbe(phone, owner(3), 84_547));
+    }
+
+    @Test public void retryObservationNeedsRecentSameEnrollmentAndFirstSlowOwner() {
+        for (int scenario = 0; scenario < 7; scenario++) {
+            recovery.clearFor(epoch);
+            start(scenario != 0);
+            recovery.takeInitialReplacementCheck(epoch);
+            recovery.failed(phone, owner(1), 40_000L, scenario != 1);
+            if (scenario == 2) recovery.clearFor(epoch);
+            if (scenario == 3) recovery.activate(new BleRouteEpoch(2, 1), ENROLLED, () -> true);
+            assertFalse(recovery.takeReplacementRetryCheck(scenario == 4 ? record(2) : phone,
+                    owner(2), scenario == 5 ? 52_000L : scenario == 6 ? 39_999L : 44_547L));
+            assertFalse(recovery.takeReplacementRetryCheck(phone, owner(2), 44_548L));
+        }
+    }
+
     private BleRouteToken step(int operation) {
         return new BleRouteToken(IphoneBleMode.ANDROID_CENTRAL, epoch, 5, operation);
     }

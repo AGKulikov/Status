@@ -74,12 +74,174 @@ public final class InstrumentWakeRecoveryTest {
             completions.add(complete);
             if (!hold) complete.accept(accept);
         }
+        long windowEpoch = -1;
+        int returns;
+        @Override public long retainedWindow(int display) {
+            return readyWindow && display == 2 && observedTabAt >= 0 ? windowEpoch : -1;
+        }
+        @Override public void restoreRetained(int display, long window, BooleanSupplier current,
+                                    Consumer<Boolean> complete) {
+            assertEquals(windowEpoch, window);
+            returns++;
+            present(display, current, complete);
+        }
         int count() { return guards.size(); }
     }
 
     private static final String HOST = "integration-host";
     private static final String BOOT = "boot:android.intent.action.BOOT_COMPLETED";
     private static final String RESUME = "power-or-priority-return";
+
+    private static Stand confirmed408(long priorityAt) {
+        Stand s = new Stand();
+        s.windowEpoch = 11;
+        // A real tab observation, no center or engine callback, like the KX11 cold start.
+        s.wake.ignition(DRIVE);
+        s.advance(36);
+        s.observedTabAt = s.time;
+        s.wake.vendor(null, true, true);
+        s.advance(74);
+        assertTrue(s.wake.admit(true, false));
+        long first = s.wake.presentation.begin(s.time, "launch", () -> true);
+        s.wake.presentation.sent(first, true);
+        s.advance(317);
+        s.wake.action(35, s.time);
+        s.advance(773);
+        s.wake.presentation.drawn(first, s.windowEpoch);
+        assertTrue(s.wake.presentation.matched());
+        s.advance(priorityAt - s.time);
+        assertEquals(0, s.count());
+        return s;
+    }
+
+    @Test public void completed408PresentationGetsOneNewRequestOnEitherSideOfColdDeadline() {
+        for (long[] times : new long[][]{{100_185, 105_813}, {52_569, 128_427}}) {
+            Stand s = confirmed408(times[0]);
+            long old = s.wake.presentation.currentFrameTicket();
+            s.wake.vehiclePriority(true);
+            assertFalse(s.wake.presentation.matched());
+            assertFalse(s.wake.admit(true, true));
+            s.advance(times[1] - times[0]);
+            assertEquals(0, s.count());
+            s.hold = true;
+            s.wake.vehiclePriority(false);
+            s.wake.vehiclePriority(false);
+            assertFalse(s.wake.admit(true, true));
+            s.advance(1_000);
+            assertEquals(1, s.returns);
+            assertEquals(1, s.count());
+            assertEquals(0, s.resumes);
+            BooleanSupplier current = s.guards.get(0);
+            assertTrue(current.getAsBoolean());
+            long fresh = s.wake.presentation.begin(s.time, "vehicle_return", current);
+            assertTrue(fresh > old);
+            s.wake.presentation.sent(fresh, true);
+            s.completions.get(0).accept(true);
+            s.wake.action(35, 427);
+            s.wake.presentation.drawn(old);
+            assertFalse(s.wake.presentation.matched());
+            s.advance(210);
+            s.wake.action(35, s.time);
+            assertFalse(s.wake.presentation.matched());
+            s.wake.presentation.drawn(fresh, s.windowEpoch);
+            assertTrue(s.wake.presentation.matched());
+            s.advance(120_000);
+            assertEquals(1, s.count());
+            // A second real release requires that second confirmation.
+            s.wake.vehiclePriority(true);
+            s.advance(3_000);
+            s.wake.vehiclePriority(false);
+            s.advance(1_000);
+            assertEquals(2, s.returns);
+        }
+    }
+
+    @Test public void returnCannotBorrowAConfirmationFromAnOlderActivityOrMissingTab() {
+        for (boolean replaced : new boolean[]{false, true}) {
+            Stand s = confirmed408(52_569);
+            if (replaced) s.windowEpoch++;
+            else s.observedTabAt = -1;
+            s.wake.vehiclePriority(true);
+            s.advance(75_858);
+            s.wake.vehiclePriority(false);
+            s.advance(5_000);
+            assertEquals(0, s.count());
+        }
+    }
+
+    @Test public void retainedReturnCannotOutliveDriverPowerWindowOrPriority() {
+        for (String event : new String[]{"driver","33","36","mode1","mode2","mode4","menu",
+                "disconnect","off","screen","window","missing","manual","busy","health","unknown"}) {
+            Stand s = confirmed408(52_569);
+            s.wake.vehiclePriority(true);
+            s.advance(75_858);
+            s.wake.vehiclePriority(false);
+            s.advance(100);
+            switch (event) {
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "33": s.wake.action(33, s.time); break;
+                case "36": s.wake.action(36, s.time); break;
+                case "mode1": s.wake.mode(1, s.time); break;
+                case "mode2": s.wake.mode(2, s.time); break;
+                case "mode4": s.wake.mode(4, s.time); break;
+                case "menu": s.wake.vendor(null, false, true); break;
+                case "disconnect": s.wake.vendor(null, false, false, false); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "screen": s.wake.watch(-1); break;
+                case "window": s.windowEpoch++; break;
+                case "missing": s.readyWindow = false; break;
+                case "manual": assertTrue(s.wake.admit(false, true)); break;
+                case "busy": s.busy = true; break;
+                case "health": s.wake.navigationHealth(2, s.time, s.time); break;
+                case "unknown": s.wake.ignition(UNKNOWN); break;
+            }
+            s.advance(10_000);
+            assertEquals(event, 0, s.count());
+            assertEquals(event, 0, s.resumes);
+        }
+    }
+
+    @Test public void repeatedPriorityCoalescesBeforeProbeAndRevokesInFlightCommands() {
+        Stand s = confirmed408(52_569);
+        s.hold = true;
+        s.wake.vehiclePriority(true);
+        s.advance(75_858);
+        s.wake.vehiclePriority(false);
+        s.advance(500);
+        s.wake.vehiclePriority(true);
+        s.advance(2_000);
+        assertEquals(0, s.returns);
+        s.wake.vehiclePriority(false);
+        s.advance(1_000);
+        assertEquals(1, s.returns);
+        s.wake.vehiclePriority(true);
+        assertFalse(s.guards.get(0).getAsBoolean());
+        s.completions.get(0).accept(true);
+        assertFalse(s.wake.presentation.matched());
+        s.advance(10_000);
+        assertEquals(1, s.count());
+    }
+
+    @Test public void unconfirmedReturnIsNotReusedAndCannotRestartColdBudget() {
+        for (boolean timeout : new boolean[]{true, false}) {
+            Stand s = confirmed408(52_569);
+            s.hold = timeout;
+            s.accept = false;
+            s.wake.vehiclePriority(true);
+            s.advance(75_858);
+            s.wake.vehiclePriority(false);
+            s.advance(30_000);
+            assertEquals(1, s.count());
+            assertFalse(s.guards.get(0).getAsBoolean());
+            s.wake.vehiclePriority(true);
+            s.wake.vehiclePriority(false);
+            s.wake.vendor(null, true, false);
+            s.wake.vendor(null, true, true);
+            s.advance(30_000);
+            assertEquals(1, s.count());
+            assertFalse(s.wake.presentation.matched());
+        }
+    }
 
     @Test public void kx11ColdBoot399DefersFirstCommandButKeepsListening() {
         Stand s = new Stand();

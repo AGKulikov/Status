@@ -1035,6 +1035,36 @@ public class AncsAttemptReplay {
    check(owner.gatt.connects==2&&!allocatedReplacement(t),"no extra connect or second wrapper");
   }
  }
+ static void replacement408SecondOwner(){
+  Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
+  Handler.advance(base+30_013);
+  t.handleConnectionState(first.gatt,133,0,SystemClock.now);
+  Handler.advance(base+32_000);
+  check(t.closeRequests==1&&t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING
+      &&ProcessGattRegistrationGateV2.owns(first),"wait for exact-owner teardown");
+  Handler.advance(base+34_020);
+  ProcessGattRegistrationGateV2.release(first);t.owner=null;
+  t.apply(AndroidCentralRoute.attemptTeardownComplete(t.state,t.state.expected));
+  Handler.advance(base+34_560);
+  check(t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"direct recovery after drain");
+  GattOwner next=new GattOwner(t.state.expected);
+  next.gatt=null;t.owner=next;
+  t.acquireProcessGateAndConnect(next,false);
+  t.armRouteTimer(t.state.expected,AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+  int probes=t.probes;
+  Handler.advance(base+37_559);
+  check(t.probes==probes&&next.gatt.connects==0,"no early reuse of prior GATT");
+  Handler.advance(base+37_560);
+  check(t.probes==probes+1&&next.registrationProven&&t.scanRunning,"registration observation at +3 s");
+  Handler.advance(base+38_560);
+  check(next.gatt.connects==1&&next.device.nativeCalls==1,"sole retained owner prompted once");
+  Handler.advance(base+34_560+17_388);
+  t.handleConnectionState(first.gatt,0,2,SystemClock.now);
+  check(t.owner==next&&t.state.phase!=AndroidCentralRoute.Phase.DISCOVERING,"old callback fenced");
+  t.handleConnectionState(next.gatt,0,2,SystemClock.now);
+  check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&next.device.nativeCalls==1
+      &&next.gatt.connects==1&&t.closeRequests==1,"late successor success remains admissible");
+ }
  static void replacementRetains133AndRadioFences(){
   Transport t=replacementClient();long base=SystemClock.now;
   Handler.advance(base+30_012);
@@ -1331,6 +1361,9 @@ public class AncsAttemptReplay {
 
     def test_queued_first_callback_after_reassert(self):
         self.replay("queuedFirstCallbackAfterReassert")
+
+    def test_post_update_408_next_owner_observed_early_after_proven_slow_133(self):
+        self.replay("replacement408SecondOwner")
 
     def test_slow_133_after_two_calls_is_bounded_and_revocable(self):
         self.replay("slow133AfterTwoCallsIsBoundedAndRevocable")

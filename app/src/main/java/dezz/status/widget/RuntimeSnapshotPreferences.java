@@ -26,7 +26,8 @@ import dezz.status.widget.diagnostics.DiagnosticJournal;
  * every five seconds with commit() on a worker, so Android's process-wide QueuedWork cannot make
  * ActivityThread wait for these fsyncs at every service/broadcast lifecycle boundary.
  * After slow or failed writes each store independently backs off to 10–20s.
- * If navigation or media spent an entire normal interval writing, its peer's
+ * If a navigation/media write takes a full interval, or consumes half of one
+ * while fresh data supersedes the snapshot more than once, its peer's
  * pending background checkpoint can yield once for at most another five seconds.
  * Explicit commit and backup still flush immediately. A killed process can lose the last interval; each caller retains its freshness rules.
  */
@@ -261,12 +262,17 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             }
             long finished = nanoTime.getAsLong();
             long elapsedMs = TimeUnit.NANOSECONDS.toMillis(finished - started);
-            if (timerToken != 0 && peerWrites != null && elapsedMs >= TimeUnit.SECONDS.toMillis(NORMAL_SECONDS))
-                peerWrites.slowWrite(navigation, finished);
             long delay, superseded;
             synchronized (lock) {
                 if (success) savedRevision = saving;
                 superseded = revision - saving;
+                // Timed writes share one serial disk worker. On KX11 many commits
+                // were stale before fsync returned, yet shorter than five seconds.
+                // One bounded peer yield also covers those high-churn intervals.
+                long normalMs = TimeUnit.SECONDS.toMillis(NORMAL_SECONDS);
+                if (timerToken != 0 && peerWrites != null && (elapsedMs >= normalMs
+                        || (elapsedMs >= normalMs / 2 && superseded > 1 && resetRevision <= saving)))
+                    peerWrites.slowWrite(navigation, finished);
                 // A slow old snapshot must not defer a stop, clear or owner change received
                 // during the commit. Only the newest snapshot is retained for the next timer.
                 if (resetRevision <= saving) {

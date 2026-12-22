@@ -272,7 +272,8 @@ public final class NavigationHudEndpointService extends Service {
     /** Runtime-only drawn geometry; copies only changed frames and coalesces Binder traffic. */
     public static void publishMapProtectedAreas(@NonNull Surface surface, boolean cluster,
             int width, int height, float[] viewport, float[] rects, int count) {
-        if (viewport == null || viewport.length != 7 || rects == null || count < 0
+        if (viewport == null || (viewport.length != 7 && !(cluster && viewport.length == 11))
+                || rects == null || count < 0
                 || count > MapProtectedAreasCollector.MAX_RECTS || rects.length < count * 4) return;
         for (float value : viewport) if (!Float.isFinite(value)) return;
         for (int i = 0; i < count * 4; i++) if (!Float.isFinite(rects[i])) return;
@@ -307,7 +308,14 @@ public final class NavigationHudEndpointService extends Service {
             data.putInt(NavigationBridgeContract.KEY_SURFACE_WIDTH, lease.width);
             data.putInt(NavigationBridgeContract.KEY_SURFACE_HEIGHT, lease.height);
             data.putLong(NavigationBridgeContract.KEY_SEQUENCE, lease.protectedRevision);
-            data.putFloatArray(NavigationBridgeContract.KEY_MAP_VIEWPORT, lease.protectedViewport);
+            // Older renderers reject a changed array length. Keep the original
+            // seven fields on the wire, including the full vignette for bodies.
+            float[] viewport = lease.protectedViewport;
+            data.putFloatArray(NavigationBridgeContract.KEY_MAP_VIEWPORT,
+                    viewport.length == 7 ? viewport : Arrays.copyOf(viewport, 7));
+            if (cluster && viewport.length == 11)
+                data.putFloatArray(NavigationBridgeContract.KEY_MAP_TIP_VIEWPORT,
+                        Arrays.copyOfRange(viewport, 7, 11));
             data.putFloatArray(NavigationBridgeContract.KEY_MAP_PROTECTED_RECTS, lease.protectedRects);
         }
         data.putString(NavigationBridgeContract.KEY_SESSION_ID, current.sessionId);

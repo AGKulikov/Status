@@ -26,6 +26,11 @@ final class InstrumentWakeRecovery {
         boolean mayProbe(int display);
         void present(int display, BooleanSupplier current, Consumer<Boolean> complete);
         void trace(String reason);
+        /** MAIN. Identity of a live, owned KX11 window eligible for a presentation-only refresh. */
+        default long retainedWindow(int display) { return -1; }
+        default void restoreRetained(int display, long window, BooleanSupplier current, Consumer<Boolean> done) {
+            done.accept(false);
+        }
         default boolean launchBusy() { return false; }
         default void interruptLaunch(String reason) {}
         default void resumeLaunch() {}
@@ -47,6 +52,8 @@ final class InstrumentWakeRecovery {
     private volatile long generation;
     private int display = -1, attempts;
     private long began;
+    // Holds only the window generation, never an old DIM grant or an owner snapshot.
+    private long vehicleWindow = -1;
     private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
     private boolean powerOff, conflict, withdrawn, deferred, probing;
     private long cycleAt = -1;
@@ -96,6 +103,8 @@ final class InstrumentWakeRecovery {
         boolean initial = awaitingInitialIgnition;
         if (next != DriverClimateIgnitionPolicy.UNKNOWN) awaitingInitialIgnition = false;
         ignition = next;
+        if (next == DriverClimateIgnitionPolicy.UNKNOWN && vehicleWindow >= 0)
+            invalidate("vehicle_return_ignition_unknown");
         host.trace("ignition raw=" + ignition);
         if (next == DriverClimateIgnitionPolicy.DRIVE) {
             powerOff = false;
@@ -174,7 +183,8 @@ final class InstrumentWakeRecovery {
         // A second exit may already be queued when MAIN processes the first.
         // It cancels even a just-scheduled return based on the intervening pair.
         // Any independent reset (power, priority, manual, display) clears returnAfter.
-        return returnAfter >= 0 ? receivedAt > returnAfter : receivedAt >= cycleAt;
+        // A withdrawal queued just before a camera must also cancel the retained return.
+        return vehicleWindow >= 0 || (returnAfter >= 0 ? receivedAt > returnAfter : receivedAt >= cycleAt);
     }
 
     void yieldDisplay(String reason) {
@@ -327,12 +337,22 @@ final class InstrumentWakeRecovery {
         boolean canDeferRead = active && coldPending && beforeBootExit
                 && (firstWindowPending || lastWindowReadAt < 0) && mayRequestEvidence()
                 && !host.launchBusy() && presentation.currentFrameTicket() == 0 && preparedReadAt < 0;
+        // A completed launch has nothing to resume. Preserve its identity across a
+        // temporary hold only. A second hold can postpone a queued check, never a send.
+        long priorWindow = -1;
+        if (active && mayReturnVehicleWindow() && !host.launchBusy()) {
+            long confirmed = presentation.confirmedWindow();
+            if (confirmed >= 0 && confirmed == host.retainedWindow(display)) priorWindow = confirmed;
+            else if (!probing) priorWindow = vehicleWindow;
+        }
         vehiclePriority = active;
         if (display < 0) return;
         host.trace("vehicle_priority active=" + active);
         if (active) {
             long exitAt = returnAfter;
             invalidate("vehicle_priority");
+            vehicleWindow = priorWindow;
+            if (vehicleWindow >= 0) host.trace("vehicle_return retained_window=" + vehicleWindow);
             if (canDeferRead) {
                 // Invalidate even a successful late answer. Keep the original DRIVE
                 // deadline and charge every interrupted snapshot against its budget.
@@ -345,6 +365,12 @@ final class InstrumentWakeRecovery {
             }
             host.interruptLaunch("vehicle_priority");
         } else {
+            if (vehicleWindow >= 0) {
+                // Any repeated automatic request for the same window joins this return.
+                deferred = false;
+                restoreVehicleWindow();
+                return;
+            }
             if (coldPending) vehicleReleasedAt = scheduler.now();
             if (beforeBootExit) {
                 host.trace("cold_window waiting_for_post_vehicle_health=true withdrawn=true");
@@ -357,6 +383,11 @@ final class InstrumentWakeRecovery {
     /** Use the existing successful SDK health observation when a boot broadcast was lost.
      * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
     void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
+        if (vehicleWindow >= 0 && mode != 3 && checkedAt >= 0 && checkedAt <= elapsedSinceBoot
+                && elapsedSinceBoot - checkedAt <= 1_500 && scheduler.now() - cycleAt >= elapsedSinceBoot - checkedAt) {
+            invalidate("vehicle_return_conflicting_mode_" + mode);
+            return;
+        }
         // A mode-1 read queued before the switch says nothing about the prepared
         // panel. A new conflicting poll begun after confirmation of mode 3 revokes
         // the pending submission even if the mode has changed back by dispatch.
@@ -467,11 +498,48 @@ final class InstrumentWakeRecovery {
                 && preparedReadAt >= 0 && preparedFrameTicket == presentation.currentFrameTicket();
     }
 
+    private boolean mayReturnVehicleWindow() {
+        return display == 2 && !coldPending && driving && ignition == DriverClimateIgnitionPolicy.DRIVE
+                && permitted && !driverChoice && !blocked();
+    }
+
+    /** One refresh per previously confirmed presentation. No new DRIVE budget or fallback
+     * launch. A fresh owner check, mode 3 and the very same window are required by Host. */
+    private void restoreVehicleWindow() {
+        long window = vehicleWindow;
+        long ticket = ++generation;
+        host.trace("vehicle_return scheduled window=" + window + " since_drive_ms=" + (scheduler.now() - began));
+        scheduler.after(SETTLE_MS, () -> {
+            if (generation != ticket) return;
+            if (!mayReturnVehicleWindow() || host.launchBusy() || host.retainedWindow(display) != window) {
+                finishVehicleReturn(ticket, false, "window_or_priority_changed");
+                return;
+            }
+            probing = true;
+            long deadline = scheduler.now() + 6_000;
+            scheduler.after(6_000, () -> finishVehicleReturn(ticket, false, "timeout"));
+            host.restoreRetained(display, window, () -> generation == ticket && scheduler.now() < deadline,
+                    accepted -> finishVehicleReturn(ticket, accepted, "completion"));
+        });
+    }
+
+    private void finishVehicleReturn(long ticket, boolean accepted, String reason) {
+        if (generation != ticket) return;
+        generation++;
+        probing = false;
+        vehicleWindow = -1;
+        sent = accepted;
+        // Only InstrumentPresentation can match a new SDK 35 and draw to this command.
+        host.trace("vehicle_return " + reason + " sent=" + sent + " physical_effect=unobserved");
+    }
+
     private boolean blocked() {
         return powerOff || conflict || vehiclePriority || Boolean.FALSE.equals(dimEngine) || withdrawn;
     }
 
-    boolean permitsRepair() { return !coldPending && !blocked() && !probing && !presentation.observing(); }
+    boolean permitsRepair() {
+        return vehicleWindow < 0 && !coldPending && !blocked() && !probing && !presentation.observing();
+    }
 
     /**
      * The first cold request owns no DIM mode yet. Keep observing callbacks, including
@@ -528,6 +596,10 @@ final class InstrumentWakeRecovery {
             invalidate("manual");
             return true;
         }
+        if (vehicleWindow >= 0) {
+            host.trace("coalesced reason=vehicle_return");
+            return false;
+        }
         if (blocked()) {
             if (!withdrawn) deferred = true;
             host.trace("automatic_deferred off=" + powerOff + " conflict=" + conflict
@@ -575,6 +647,8 @@ final class InstrumentWakeRecovery {
 
     private void invalidate(String reason) {
         generation++;
+        if (vehicleWindow >= 0) host.trace("vehicle_return cancelled=" + reason);
+        vehicleWindow = -1;
         beforeBootExit = firstWindowPending = false;
         lastWindowReadAt = -1;
         waitingForVacancy = false;
@@ -601,8 +675,8 @@ final class InstrumentWakeRecovery {
     }
 
     private void queue(long delay) {
-        if (coldPending || !driving || !permitted || blocked() || pending || sent || attempts >= MAX_ATTEMPTS
-                || expired() || presentation.matched()) return;
+        if (vehicleWindow >= 0 || coldPending || !driving || !permitted || blocked() || pending || sent
+                || attempts >= MAX_ATTEMPTS || expired() || presentation.matched()) return;
         waitingForPanel = false;
         pending = true;
         long ticket = ++generation;

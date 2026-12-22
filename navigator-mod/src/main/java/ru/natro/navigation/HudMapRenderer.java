@@ -308,9 +308,14 @@ final class HudMapRenderer {
         long started = android.os.SystemClock.elapsedRealtime();
         long owner = generation;
         if (runtimeSurfaceAttached) compositionDiagnostics.navigationInput(started);
+        NavigatorStatePublisher.NavigationFrame previous = latestNavigationFrame;
         applyNavigationFrame(routeEpoch, frame);
-        if (runtimeSurfaceAttached && generation == owner)
-            compositionDiagnostics.navigationApplied(started, android.os.SystemClock.elapsedRealtime());
+        if (runtimeSurfaceAttached && generation == owner) {
+            long completed = android.os.SystemClock.elapsedRealtime();
+            compositionDiagnostics.navigationApplied(started, completed);
+            if (frame == latestNavigationFrame && activeRouteEpoch == routeEpoch)
+                expediteResumedFrame(previous, frame, completed);
+        }
     }
 
     private void applyNavigationFrame(long routeEpoch, NavigatorStatePublisher.NavigationFrame frame) {
@@ -1476,6 +1481,20 @@ final class HudMapRenderer {
                 next.routeSegmentPosition, next.latitude, next.longitude, next.action);
     }
 
+    private void expediteResumedFrame(NavigatorStatePublisher.NavigationFrame previous,
+                                      NavigatorStatePublisher.NavigationFrame frame, long now) {
+        // After a blocked UI thread, an overdue pass for the old position can
+        // run just before a fresh frame and throttle its replacement by 200 ms.
+        // Re-evaluate once on the next looper turn, with all reservations.
+        if (previous == null || !frame.routeActive || !frame.routeProgressValid
+                || mapWindow == null || placementRunning || now < frame.sampledAtElapsedMs
+                || now - frame.sampledAtElapsedMs >= PrimaryTurnSample.FRESH_MS) return;
+        if (frame.sampledAtElapsedMs - previous.sampledAtElapsedMs >= PrimaryTurnSample.FRESH_MS
+                || ((!previous.routeProgressValid || previous.turnBalloon == null)
+                    && frame.turnBalloon != null))
+            requestImmediateLayout();
+    }
+
     private void requestTurnLayout() {
         if (mapWindow == null || !laneGuidanceMapLayer.consumeFollowingReady()) {
             requestOverlayLayout();
@@ -1483,6 +1502,10 @@ final class HudMapRenderer {
         }
         // At 21 m the next normal pass may already be inside the 20 m cutoff.
         // Always recheck all higher-priority reservations and the live distance.
+        requestImmediateLayout();
+    }
+
+    private void requestImmediateLayout() {
         placementHandler.removeCallbacks(placementPass);
         placementDirty = true;
         placementPosted = true;

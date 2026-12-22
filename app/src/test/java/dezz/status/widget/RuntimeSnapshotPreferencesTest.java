@@ -300,6 +300,28 @@ public final class RuntimeSnapshotPreferencesTest {
         assertEquals(50L, nav.disk.get("distance"));
     }
 
+    @Test public void superseded408WriteSpacesOnlyOneBackgroundPeerAndNeverManualCommit() {
+        RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+        Fixture media = new Fixture(false, writes), nav = new Fixture(true, writes);
+        media.store.edit().putLong("position", 0).apply();
+        media.beforeCommit = () -> {
+            for (int i = 1; i <= 15; i++) media.store.edit().putLong("position", i).apply();
+        };
+        media.checkpoint(3731);
+        nav.nowMs = media.nowMs + 100;
+        nav.store.edit().putInt("distance", 684).apply();
+        nav.checkpoint(1);
+        assertEquals(0, nav.commits);
+        assertEquals(java.util.Arrays.asList(5L, 5L), nav.delays);
+        nav.store.edit().putInt("distance", 490).apply();
+        nav.nowMs += 5_000;
+        nav.checkpoint(1);
+        assertEquals(490, nav.disk.get("distance"));
+        assertTrue(nav.store.edit().putInt("distance", 489).commit());
+        assertEquals(489, nav.disk.get("distance"));
+        assertEquals(2, nav.commits);
+    }
+
     @Test public void peerDeadlineExpiresAndNeverShortensLocalBackoff() {
         RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
         Fixture nav = new Fixture(true, writes), media = new Fixture(false, writes);

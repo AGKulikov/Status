@@ -90,13 +90,23 @@ final class MapOverlayPlacementCoordinator {
     void setProtectedAreas(float[] viewport, float[] rectangles) {
         if (!java.util.Arrays.equals(viewportMask, viewport)) forgetFollowingRoom();
         viewportMask = null;
-        if (viewport != null && viewport.length == 7) {
+        if (viewport != null && (viewport.length == 7 || viewport.length == 11)) {
             boolean finite = true;
-            for (float value : viewport) finite &= Float.isFinite(value);
+            for (int i = 0; i < 7; i++) finite &= Float.isFinite(viewport[i]);
             // An explicit empty clip means the TextureView is hidden/not yet visible. It is
             // different from a legacy sender supplying no composition information at all.
             if (finite && viewport[2] >= viewport[0] && viewport[3] >= viewport[1]) {
-                viewportMask = viewport.clone();
+                // Only the paired cluster may widen the attachment envelope.
+                // Validate against the worst-case 75% fade, even for a malformed
+                // sender. All legacy views keep their original seven values.
+                boolean extra = !hud && viewport.length == 11 && viewport[2] > viewport[0]
+                        && viewport[3] > viewport[1] && viewport[7] + .001f >= .75f * viewport[0]
+                        && viewport[8] + .001f >= .75f * viewport[1] && viewport[7] <= viewport[0]
+                        && viewport[8] <= viewport[1] && viewport[9] >= viewport[2]
+                        && viewport[10] >= viewport[3]
+                        && viewport[9] <= viewportWidth - .75f * (viewportWidth - viewport[2]) + .001f
+                        && viewport[10] <= viewportHeight - .75f * (viewportHeight - viewport[3]) + .001f;
+                viewportMask = java.util.Arrays.copyOf(viewport, extra ? 11 : 7);
             }
         }
         protectedAreas.clear();
@@ -124,6 +134,7 @@ final class MapOverlayPlacementCoordinator {
                 : viewportMask[2] <= viewportMask[0] || viewportMask[3] <= viewportMask[1] ? "empty" : "bounded");
     }
     private float rejectedX, rejectedY, rejectedWidth, rejectedHeight;
+    private float plannedTipX = Float.NaN, plannedTipY = Float.NaN;
     private int rejectedSegment;
     private Footprint lastVisibleTurn;
     private float lastVisibleX, lastVisibleY;
@@ -181,6 +192,15 @@ final class MapOverlayPlacementCoordinator {
     }
 
     String turnGeometry(String placement) {
+        if (Float.isFinite(plannedTipX) && ("anchor_clipped".equals(placement)
+                || ("waiting_for_stable_room".equals(placement) || "none".equals(placement))
+                && viewportMask != null && viewportMask.length == 11)) {
+            String tip = "; tip_px=" + plannedTipX + "," + plannedTipY
+                    + "; body_area_px=" + safeLeft() + "," + safeTop() + "," + safeRight() + "," + safeBottom()
+                    + "; tip_mask_px=" + java.util.Arrays.toString(viewportMask)
+                    + "; in_fade=" + inSoftStrip(plannedTipX, plannedTipY);
+            return "tested".equals(centreScan) ? tip + centreDiagnostic() : tip;
+        }
         if (placement.startsWith("body_clipped:")) return rejectedTurnGeometry();
         if ("approach_moving".equals(placement)
                 || (("waiting_for_stable_room".equals(placement) || "none".equals(placement))
@@ -454,6 +474,8 @@ final class MapOverlayPlacementCoordinator {
             if (!insideSafeViewport(body)
                     || entryAnchorFailure(frame.x, frame.y, body.bottom - body.top, combined) != null)
                 return false;
+            if (combined && inSoftStrip(frame.x, frame.y))
+                body = attachmentBounds(frame.x, frame.y, body);
             for (int i = 0; i < frame.used; i += 4) {
                 if (body.left < frame.obstacles[i + 2] && body.right > frame.obstacles[i]
                         && body.top < frame.obstacles[i + 3] && body.bottom > frame.obstacles[i + 1])
@@ -502,6 +524,7 @@ final class MapOverlayPlacementCoordinator {
     }
 
     void resetTurnPlan() {
+        plannedTipX = plannedTipY = Float.NaN;
         lastVisibleTurn = null;
         previousObstacles.clear();
         observedAt = -1;
@@ -544,6 +567,8 @@ final class MapOverlayPlacementCoordinator {
             this.previous = previous;
             lightPreference = null;
             float[] point = projectOrNull(latitude, longitude);
+            plannedTipX = point == null ? Float.NaN : point[0];
+            plannedTipY = point == null ? Float.NaN : point[1];
             screen = point != null && point[0] >= 0 && point[0] < viewportWidth
                     && point[1] >= 0 && point[1] < viewportHeight ? point : null;
             if (screen == null) {
@@ -645,7 +670,8 @@ final class MapOverlayPlacementCoordinator {
             if (screen == null || !f.isUsable()) return false;
             f = maskAtCursor(f, screen[0], screen[1]);
             RectF b = body(f);
-            if (!promising(b) || (additionalSlot(f)
+            if (!promising(b) || !attachmentClear(owner, screen, b)
+                    || (additionalSlot(f)
                     && routeOcclusion(b, screen, latitude, longitude, segment, position) > 0)) return false;
             if (f.variant >= 10) {
                 RectF stem = leaderGuard(b, screen[0], screen[1], f);
@@ -1035,6 +1061,9 @@ final class MapOverlayPlacementCoordinator {
                     rejectedHeight = b.bottom - b.top;
                 }
                 if (!insideSafeViewport(b)) { clipped++; rejectSlot(f, 'V'); continue; }
+                if (!attachmentClear(owner, screen, b)) {
+                    occupied++; blocker = "leader"; rejectSlot(f, 'S'); continue;
+                }
                 RectF stem = f.variant >= 10 ? leaderGuard(b, screen[0], screen[1], f) : null;
                 // Keep an existing arm eligible during a predicted conflict.
                 // A safer slot still wins, and a real collision always vetoes it.
@@ -1267,6 +1296,8 @@ final class MapOverlayPlacementCoordinator {
         float[] p = projectOrNull(latitude, longitude);
         RectF body = exactBody(p, footprint);
         if (body == null) return;
+        if ("primary_turn".equals(owner) && inSoftStrip(p[0], p[1]))
+            reservations.add(new Reservation(owner, key, attachmentBounds(p[0], p[1], body)));
         if (visibleTurn) {
             lastVisibleX = p[0];
             lastVisibleY = p[1];
@@ -1301,6 +1332,8 @@ final class MapOverlayPlacementCoordinator {
         String obstacle = overlappingOwner(body, owner);
         optionalFailure = "occupied;owner:" + obstacle;
         if (obstacle != null) return false;
+        optionalFailure = "leader_obstructed";
+        if (combined && !attachmentClear(owner, point, body)) return false;
         if (footprint.variant >= 10) {
             RectF stem = leaderGuard(body, point[0], point[1], footprint);
             optionalFailure = "leader_obstructed";
@@ -1309,6 +1342,8 @@ final class MapOverlayPlacementCoordinator {
                 return false;
             reservations.add(new Reservation(owner, key, stem));
         }
+        if (combined && inSoftStrip(point[0], point[1]))
+            reservations.add(new Reservation(owner, key, attachmentBounds(point[0], point[1], body)));
         optionalFailure = "none";
         body.inset(-ITEM_MARGIN_PX, -ITEM_MARGIN_PX);
         reservations.add(new Reservation(owner, key, body));
@@ -1345,6 +1380,7 @@ final class MapOverlayPlacementCoordinator {
         if (body == null || !insideSafeViewport(body) || overlappingOwner(body, owner) != null)
             return false;
         for (RectF area : protectedAreas) if (overlapArea(body, area) > 0d) return false;
+        if (combined && !attachmentClear(owner, p, body)) return false;
         if (footprint.variant >= 10) {
             RectF stem = leaderGuard(body, p[0], p[1], footprint);
             if (!maskCurrent(footprint, p) || !shortEnough(stem)
@@ -1663,8 +1699,37 @@ final class MapOverlayPlacementCoordinator {
     }
 
     private boolean visibleTip(float x, float y) {
-        return x >= safeLeft() && x <= safeRight() && y >= safeTop() && y <= safeBottom()
-                && insideRoundedMask(x, y);
+        if (!insideRoundedMask(x, y)) return false;
+        return (x >= safeLeft() && x <= safeRight() && y >= safeTop() && y <= safeBottom())
+                || inSoftStrip(x, y);
+    }
+
+    // An arrow tip can cross one gradient, never a hard clip, corner or second
+    // gradient. Keep the six-pixel inset and the separate alpha-blur mask.
+    private boolean inSoftStrip(float x, float y) {
+        if (viewportMask == null || viewportMask.length != 11) return false;
+        boolean side = x < safeLeft() || x > safeRight();
+        boolean end = y < safeTop() || y > safeBottom();
+        return side != end && x >= Math.max(viewportMask[7], viewportMask[5]) + VIEWPORT_MARGIN_PX
+                && x <= Math.min(viewportMask[9], viewportWidth - viewportMask[5]) - VIEWPORT_MARGIN_PX
+                && y >= Math.max(viewportMask[8], viewportMask[6]) + VIEWPORT_MARGIN_PX
+                && y <= Math.min(viewportMask[10], viewportHeight - viewportMask[6]) - VIEWPORT_MARGIN_PX;
+    }
+
+    // Bound the whole stock leader, not just its point. Use the identical
+    // reservation for planning, upload, other map layers and callback readback.
+    private static RectF attachmentBounds(float x, float y, RectF body) {
+        return new RectF(Math.min(x - 4f, body.left), Math.min(y - 4f, body.top),
+                Math.max(x + 4f, body.right), Math.max(y + 4f, body.bottom));
+    }
+
+    private boolean attachmentClear(String owner, float[] point, RectF body) {
+        if (!inSoftStrip(point[0], point[1])) return true;
+        RectF guard = attachmentBounds(point[0], point[1], body);
+        if (!insideRoundedMask(point[0], point[1]) || overlappingOwner(guard, owner) != null) return false;
+        // A new app mask may arrive before beginLayout() rebuilds reservations.
+        for (RectF area : protectedAreas) if (overlapArea(guard, area) > 0d) return false;
+        return true;
     }
 
     boolean isBodyInsideViewport(double latitude, double longitude, float tipX, float tipY,

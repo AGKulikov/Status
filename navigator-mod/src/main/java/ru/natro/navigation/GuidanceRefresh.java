@@ -4,7 +4,12 @@ package ru.natro.navigation;
 /** Main-looper only. Probe native Guidance during a lapse in callbacks. Never
  * hold a route, an annotation or the previous command. Timers cannot renew a fix. */
 final class GuidanceRefresh {
-    private static final long[] SILENT = {550, 1250, 2150, 3400};
+    private static final long[] SILENT = {550, 1250, 2150, 3000, 4000};
+    // A retained user route may be unmatched through a junction for many
+    // seconds. Read the engine, never extend the lifetime of the previous turn.
+    // A quiet producer gets one finite budget; timer reads never re-arm it.
+    private static final long[] REACQUIRE = {75, 200, 480, 1000, 1750, 2500,
+            3500, 4500, 5500, 6500, 7500, 8500, 9500, 10500, 11500, 12500, 13500, 14500, 15500};
     private static final long[] MISSING = {75, 200, 480, 1100, 2100};
     private static final long MAX_LATE_MS = 250L;
     private long epoch = -1, started;
@@ -28,13 +33,17 @@ final class GuidanceRefresh {
     }
 
     void observed(long route, long at, double locationTime, boolean missing) {
+        observed(route, at, locationTime, missing, false);
+    }
+
+    void observed(long route, long at, double locationTime, boolean missing, boolean detached) {
         recordFix(route, locationTime);
         if (!valid(locationTime) || at < 0 || route < 0) {
             delays = null;
             return;
         }
         started = at;
-        delays = missing ? MISSING : SILENT;
+        delays = detached && missing ? REACQUIRE : missing ? MISSING : SILENT;
         step = 0;
     }
 

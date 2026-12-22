@@ -106,6 +106,7 @@ public final class BackupStorage {
 
     JSONObject captureDaily(File snapshot,String day)throws Exception {
         JSONObject navigator=new NavigatorBackup(context).dailySnapshot();
+        dezz.status.widget.phone.AncsCatalogWrites.flushBeforeSnapshot();
         transaction().forSnapshot(dailyExclusions()).liveSnapshot(snapshot,
                 () -> BackupMaintenance.freezeForSnapshot(context));
         return describe(snapshot,true).put("navigator",navigator).put("helperDay",day);

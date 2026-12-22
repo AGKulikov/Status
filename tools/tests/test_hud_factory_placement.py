@@ -114,6 +114,64 @@ public final class HudFactoryPlacement {
         p.reserve(c);
     }
 
+    private void testClusterTip(int meters) throws Exception {
+        lanes=true;
+        window.x=960; window.y=106;
+        c.attach(window,1920,720);
+        float[] legacy={307.2f,115.2f,1612.8f,720f,0,0,0};
+        float[] paired={307.2f,115.2f,1612.8f,720f,0,0,0,230.4f,86.4f,1689.6f,720};
+        c.setProtectedAreas(legacy,null);
+        frame(1000,meters);
+        check("anchor_clipped".equals(p.placementReason()));
+        check(c.turnGeometry(p.placementReason()).contains("tip_px=960.0,106.0"));
+        // Missing side-channel must not relax any hard crop from the 4.0.8 sender.
+        frame(1450,meters);
+        check(map.pins.isEmpty());
+        c.setProtectedAreas(paired,null);
+        frame(1500,meters);
+        check("waiting_for_stable_room".equals(p.placementReason()));
+        frame(1899,meters); check(map.pins.isEmpty());
+        frame(1900,meters); check(map.pin!=null && !map.pin.visible);
+        RecordingMap.Pin pin=map.pin;
+        pin.loaded.onTaskFinished();
+        frame(1901,meters); check(pin.visible && p.replacesCard(sample,c));
+        check(pin.point.x==55 && pin.point.y==37);
+        List<RectF> reservations=RecordingMap.primaryBounds(c);
+        check(reservations.size()>=2);
+        boolean readableBody=false;
+        for(RectF b:reservations)if(b.top+8>=121.2f)readableBody=true;
+        check(readableBody);
+        // New UI occupies just the leader between the anchor and full-opacity body.
+        c.setProtectedAreas(paired,new float[]{958,104,962,110});
+        check(!p.replacesCard(sample,c));
+        frame(1910,meters); check(!p.replacesCard(sample,c));
+        frame(2380,meters); check(!p.replacesCard(sample,c));
+        // Keep parent clipping and alpha feather strictly outside the tip.
+        float[] cropped=paired.clone();cropped[8]=101;
+        c.setProtectedAreas(cropped,null);
+        frame(2400,meters); check("anchor_clipped".equals(p.placementReason()));
+        float[] feather=paired.clone();feather[6]=101;
+        c.setProtectedAreas(feather,null);
+        frame(2450,meters); check("anchor_clipped".equals(p.placementReason()));
+        float[] invalid=paired.clone();invalid[8]=0;
+        c.setProtectedAreas(invalid,null);
+        frame(2500,meters); check("anchor_clipped".equals(p.placementReason()));
+        c.setProtectedAreas(paired,null);
+        window.y=92;
+        frame(2600,meters); check("anchor_clipped".equals(p.placementReason()));
+        window.y=106;window.x=260;
+        frame(2650,meters); check("anchor_clipped".equals(p.placementReason()));
+        window.x=960;window.y=106;
+        c.setProtectedAreas(new float[11],null);
+        frame(2700,meters); check("anchor_clipped".equals(p.placementReason()));
+        // Additional pixels are exclusive to the cluster. Test HUD with the same input.
+        MapOverlayPlacementCoordinator other=new MapOverlayPlacementCoordinator(true);
+        other.attach(window,1920,720);other.setProtectedAreas(paired,null);
+        other.updateNavigationState(true,true,2,0,55.045,37,0);other.beginLayout();
+        MapOverlayPlacementCoordinator.TurnPlan plan=other.new TurnPlan("primary_turn",55,37,2,0,null,2750);
+        check("anchor_clipped".equals(plan.entryFailure(meters,true,renderer.shapes(0))));
+    }
+
     private void testBodyHeight() throws Exception {
         // A 75 px opaque body needs 81 px of headroom after the 6 px margin.
         window.y=80;
@@ -1175,6 +1233,10 @@ public final class HudFactoryPlacement {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("cluster-tip")) {
+            for (int m:new int[]{684,672,503,490,489,400}) new HudFactoryPlacement().testClusterTip(m);
+            return;
+        }
         if (args.length>0 && args[0].equals("entry-boundary")) {
             for (boolean profile : new boolean[]{false,true}) {
                 hud=profile;
@@ -1318,6 +1380,9 @@ public final class HudFactoryPlacement {
 
 
 class HudFactoryPlacementTest(unittest.TestCase):
+    def test_cluster_vignette_keeps_body_contrast_and_exact_visible_tip(self):
+        self.run_replay("cluster-tip")
+
     def test_roundabout_82_77_28m_at_75_with_all_obstacles(self):
         self.run_replay("junction")
 

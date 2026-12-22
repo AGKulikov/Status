@@ -63,6 +63,26 @@ class RecoveryReplay(unittest.TestCase):
              t.setHidden(false,(ok,d)->check(ok));Handler.advance(90500);int count=m.writes;Handler.advance(150000);check(m.writes==count);
              t.setHidden(true,(ok,d)->{});Handler.advance(150000);t.onECarXCarServiceDeath();Handler.advance(150500);count=m.writes;
              Handler.advance(200000);check(m.writes==count);t.close();Handler.advance(250000);check(m.writes==count);
+             // 4.0.8: startup write, successful DRIVE refresh after 13.1 s, then
+             // the ECU resets the value, still within the startup write cooldown.
+             Handler.reset();m.value=1;m.writes=0;m.fail=false;
+             EcarxInstrumentTsrAccess boot=new EcarxInstrumentTsrAccess(new android.content.Context());
+             boot.setHidden(true,(ok,d)->check(ok));Handler.advance(13123);
+             boot.refresh();Handler.advance(14000);check(m.writes==1&&m.value==0);
+             m.value=1;Handler.advance(18200);check(m.writes==1);
+             Handler.advance(19500);check(m.writes==2&&m.value==0);
+             m.value=1;Handler.advance(47500);check(m.writes==2);
+             Handler.advance(50500);check(m.writes==3);boot.close();Handler.advance(51000);
+
+             // A short flip back to zero and a disabled setting both revoke a pending repair.
+             Handler.reset();m.value=1;m.writes=0;
+             EcarxInstrumentTsrAccess flip=new EcarxInstrumentTsrAccess(new android.content.Context());
+             flip.setHidden(true,(ok,d)->check(ok));Handler.advance(13123);
+             flip.refresh();Handler.advance(14000);m.value=1;Handler.advance(18200);
+             m.value=0;Handler.advance(19999);check(m.writes==1);
+             flip.refresh();Handler.advance(20000);m.value=1;Handler.advance(25001);
+             flip.setHidden(false,(ok,d)->check(ok));Handler.advance(70000);check(m.writes==1);
+             flip.close();Handler.advance(72000);
            }}'''
         }
         self.execute(sources,'dezz.status.widget.car.TsrReplay')

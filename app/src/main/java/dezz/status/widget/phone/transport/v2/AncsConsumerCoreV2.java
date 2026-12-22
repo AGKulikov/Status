@@ -123,6 +123,13 @@ public final class AncsConsumerCoreV2 {
         return isActive(token) && subscriptionsReady;
     }
 
+    /** Real-time attributes competing with initial history, never cosmetic app-name traffic. */
+    public synchronized boolean liveRequestDuringReplay(AncsSessionTokenV2 token) {
+        return isReady(token) && replayCount >= 8L
+                && (!pendingNotifications.isEmpty()
+                    || current != null && current.event != null && !current.suppressed);
+    }
+
     /** Passive counts and correlation only; never returns notification/app content. */
     public static final class DiagnosticSnapshot {
         public final AncsSessionTokenV2 session;

@@ -142,7 +142,7 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
                     && failure.known && failure.ready && failure.endpoint != null && !systemOnly(now)) {
                 boolean repeated = lastFailure != null && !failure.replaces(lastFailure)
                         && now >= lastFailureAt && now - lastFailureAt < 120_000L;
-                consecutiveFailures = repeated ? Math.min(3, consecutiveFailures + 1) : 1;
+                consecutiveFailures = repeated ? Math.min(4, consecutiveFailures + 1) : 1;
                 lastFailure = failure;
                 lastFailureAt = now;
                 failedEthernet = failure.network;
@@ -157,7 +157,12 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
         // observer can still consume the reconnect ticket ahead of this timer.
         synchronized long retryDelay(SprutDnsRecovery.Route failed, long delayMs) {
             if (failed == null || failed != lastFailure || consecutiveFailures < 2) return delayMs;
-            return Math.max(delayMs, consecutiveFailures == 2 ? 15_000L : 30_000L);
+            // Four 20-second DNS failures after the hotspot went away. Only
+            // the identical wired path cools down. The live route watcher
+            // still consumes this ticket immediately when Wi-Fi comes back.
+            long floor = consecutiveFailures == 2 ? 15_000L
+                    : consecutiveFailures == 3 ? 30_000L : 60_000L;
+            return Math.max(delayMs, floor);
         }
         synchronized void resetFailures() { lastFailure = null; consecutiveFailures = 0; }
         synchronized boolean seekWifi(Object ethernet, long now) {

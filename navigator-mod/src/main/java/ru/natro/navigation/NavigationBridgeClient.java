@@ -540,8 +540,20 @@ final class NavigationBridgeClient {
                     || rects.length > 64 * 4 || rects.length % 4 != 0) return;
             for (float value : viewport) if (!Float.isFinite(value)) return;
             for (float value : rects) if (!Float.isFinite(value)) return;
-            HudMapRenderer renderer = data.getBoolean("map_cluster", false)
-                    ? clusterMapRenderer : hudMapRenderer;
+            boolean cluster = data.getBoolean("map_cluster", false);
+            // Both limits belong to this exact surface generation and revision.
+            // Missing or malformed optional data keeps the strict body limits.
+            float[] tip = cluster ? data.getFloatArray("map_tip_viewport") : null;
+            if (tip != null && tip.length == 4 && tip[0] >= 0 && tip[1] >= 0
+                    && tip[2] <= data.getInt(KEY_SURFACE_WIDTH, 0)
+                    && tip[3] <= data.getInt(KEY_SURFACE_HEIGHT, 0)
+                    && tip[0] <= viewport[0] && tip[1] <= viewport[1]
+                    && tip[2] >= viewport[2] && tip[3] >= viewport[3]
+                    && viewport[2] > viewport[0] && viewport[3] > viewport[1]) {
+                viewport = java.util.Arrays.copyOf(viewport, 11);
+                System.arraycopy(tip, 0, viewport, 7, 4);
+            }
+            HudMapRenderer renderer = cluster ? clusterMapRenderer : hudMapRenderer;
             renderer.updateProtectedAreas(data.getLong(KEY_SURFACE_GENERATION, -1L),
                     data.getLong("sequence", -1L), data.getInt(KEY_SURFACE_WIDTH, 0),
                     data.getInt(KEY_SURFACE_HEIGHT, 0), viewport, rects);

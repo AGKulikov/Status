@@ -33,20 +33,39 @@ final class EcarxInstrumentTsrAccess implements InstrumentTsrAccess,
     private String trigger = "initialize";
     private int readbackAttempt;
     private long lastWriteElapsed = -30_000L;
+    // A successful DRIVE refresh can precede the ECU restoring its own boot value.
+    // Permit one confirmed repair of that transition, never a faster retry of a failed write.
+    private boolean checkDriveReset, confirmingDriveReset;
+    private long lastDriveRepair = -30_000L;
     private final Runnable monitor = this::monitorHiddenSetting;
 
     private void monitorHiddenSetting() {
         if (closed || !Boolean.TRUE.equals(hidden)) return;
         if (manager == null) { scheduleMonitor(30_000); return; }
+        boolean first = checkDriveReset, confirm = confirmingDriveReset;
+        checkDriveReset = confirmingDriveReset = false;
         Integer current = read(true);
         if (current == null) { scheduleMonitor(30_000); return; }
         if (current == 0) { scheduleMonitor(5_000); return; }
-        long sinceWrite = android.os.SystemClock.elapsedRealtime() - lastWriteElapsed;
-        if (sinceWrite < 30_000) { scheduleMonitor(30_000 - sinceWrite); return; }
+        long now = android.os.SystemClock.elapsedRealtime();
+        long sinceWrite = now - lastWriteElapsed;
+        if (sinceWrite < 30_000) {
+            if ((!first && !confirm) || now - lastDriveRepair < 30_000) {
+                scheduleMonitor(30_000 - sinceWrite);
+                return;
+            }
+            if (first) {
+                confirmingDriveReset = true;
+                trace("drive_reset_sample", "actual=1, confirm_ms=500");
+                scheduleMonitor(500);
+                return;
+            }
+            lastDriveRepair = now;
+        }
         attempts = 0;
         readbackAttempt = 0;
-        requestStartedElapsed = android.os.SystemClock.elapsedRealtime();
-        trigger = "setting_drift";
+        requestStartedElapsed = now;
+        trigger = confirm ? "drive_reset_confirmed" : "setting_drift";
         trace("drift_detected", "actual=1, wanted=0");
         apply(++generation);
     }
@@ -167,6 +186,9 @@ final class EcarxInstrumentTsrAccess implements InstrumentTsrAccess,
         trace("completed", "success="+success+", callback_pending="+(result!=null)+", detail="+detail+", physical_effect=unobserved");
         if (!success) DiagnosticJournal.operationFailure("instrument-tsr", "generation="+generation+", trigger="+trigger+", detail="+detail);
         pending = null;
+        confirmingDriveReset = false;
+        checkDriveReset = success && "refresh".equals(trigger) && Boolean.TRUE.equals(hidden)
+                && android.os.SystemClock.elapsedRealtime() - lastWriteElapsed >= 5_000L;
         scheduleMonitor(success ? 5_000 : 30_000);
         DiagnosticJournal.infoAsync("instrument-oem", "tsr success=" + success + ", " + detail);
         if (result != null) main.post(() -> result.complete(success, detail));

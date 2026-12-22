@@ -11,7 +11,7 @@ public final class AncsConnectionAttemptV2 {
     private static final long SLOW_RESPONSE_MIN_MS = 29_000L;
     private static final long SINGLE_CALL_PROBE_MS = 32_000L;
     static final long MAX_LATE_SUCCESS_MS = SINGLE_CALL_PROBE_MS - SLOW_RESPONSE_MIN_MS;
-    // First direct call after a confirmed update only. Ordinary deadlines stay intact.
+    // Direct call after update or its single eligible slow-133 successor. Keep normal deadlines.
     private static final long REPLACEMENT_CHECK_MS = 3_000L;
     private boolean replacementCheck;
     private long replacementCheckedAt = -1L;

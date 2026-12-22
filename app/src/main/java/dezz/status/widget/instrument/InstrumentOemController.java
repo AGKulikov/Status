@@ -233,6 +233,24 @@ public final class InstrumentOemController {
                 });
             }
 
+            @Override public long retainedWindow(int display) {
+                // A real tab (including MENU_CLOSE) and continuous monitoring are necessary.
+                // Never infer a closed center from its default value. Absence of a conflict
+                // allows only refreshing our independently owned, still-mode-3 panel.
+                if (!watchingPanel || firstWindowTabAt() < 0) return -1;
+                return InstrumentDisplayLauncher.retainedWindow(context, display);
+            }
+
+            @Override public void restoreRetained(int display, long window, BooleanSupplier current,
+                    java.util.function.Consumer<Boolean> complete) {
+                if (vehicleOverlay || reverse || firstWindowTabAt() < 0) {
+                    complete.accept(false);
+                    return;
+                }
+                trace("vehicle_return checking_owner=true " + priorityMonitor.navigationEvidence());
+                InstrumentDisplayLauncher.restoreRetained(context, display, window, current, complete);
+            }
+
             @Override public boolean mayProbe(int display) {
                 return retainedNavigationPriority
                         || InstrumentPanelActivity.windowState().readyFor(display);
@@ -379,7 +397,8 @@ public final class InstrumentOemController {
     }
 
     static void panelDrawn(long ticket) {
-        if (instance != null && ticket != 0) instance.wake.presentation.drawn(ticket);
+        if (instance != null && ticket != 0)
+            instance.wake.presentation.drawn(ticket, InstrumentDisplayLauncher.currentKx11Window());
     }
 
     static void panelWindowChanged() {

@@ -165,6 +165,27 @@ public final class SprutCloudTransportTest {
         assertEquals(0, ordinaryQueries);
     }
 
+    @Test public void fourWiredDnsTimeoutsCannotPenalizeReturningWifiOrNewDns() {
+        SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
+        long[] expected = {5_000, 15_000, 30_000, 60_000, 60_000};
+        long time = 0;
+        SprutDnsRecovery.Route previous = null;
+        for (long delay : expected) {
+            SprutDnsRecovery.Route route = selected("ethernet", true, endpoint);
+            policy.failed(route,false,time += 20_000);
+            assertEquals(delay, policy.retryDelay(route,route.retryDelay(1000)));
+            assertEquals(1000, policy.retryDelay(previous,1000));
+            assertTrue(selected("wifi",false,endpoint).improvesOn(route));
+            assertTrue(policy.seekWifi("ethernet",time+delay));
+            previous = route;
+            time += delay;
+        }
+        SprutDnsRecovery.Route wifi = selected("wifi", false, endpoint);
+        policy.failed(wifi, true, time);
+        assertEquals(1000, policy.retryDelay(wifi,1000));
+        assertFalse(policy.seekWifi("ethernet",time));
+    }
+
     @Test public void repeatedEthernetFailuresBackOffWithoutPenalizingANewPath() throws Exception {
         SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
         SprutDnsRecovery.Route first = selected("ethernet", true, endpoint);

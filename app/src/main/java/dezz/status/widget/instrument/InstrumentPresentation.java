@@ -14,7 +14,8 @@ final class InstrumentPresentation {
     private final Consumer<String> log;
     private long sequence, id, frameTicket, start = -1, invalidatedAt = -1, firstDriveAt = -1;
     private BooleanSupplier pendingLaunch;
-    private boolean permission, frame, sent, matched, expired;
+    private long drawnWindow = -1;
+    private boolean permission, frame, sent, matched, expired, requireSentFrame;
 
     InstrumentPresentation(Consumer<String> log) { this.log = log; }
 
@@ -59,6 +60,9 @@ final class InstrumentPresentation {
             return 0;
         }
         start = time;
+        // An already visible Activity can draw while the worker is still sending.
+        // Its verification draw must follow this send, not just the ownership check.
+        requireSentFrame = "vehicle_return".equals(source);
         pendingLaunch = launch && firstDriveAt < 0 ? current : null;
         permission = frame = sent = matched = expired = false;
         frameTicket = id = ++sequence;
@@ -67,7 +71,7 @@ final class InstrumentPresentation {
         return id;
     }
 
-    long currentFrameTicket() { return start >= 0 ? frameTicket : 0; }
+    long currentFrameTicket() { return start >= 0 && (!requireSentFrame || sent) ? frameTicket : 0; }
     boolean matched() { return matched; }
     /** permission was correlated within OBSERVE_MS. A later frame still belongs to
      * this one launch until it is invalidated, never to a subsequent presentation. */
@@ -94,8 +98,13 @@ final class InstrumentPresentation {
         check();
     }
 
-    void drawn(long ticket) {
+    long confirmedWindow() { return matched ? drawnWindow : -1; }
+
+    void drawn(long ticket) { drawn(ticket, -1); }
+
+    void drawn(long ticket, long window) {
         if (ticket == 0 || ticket != currentFrameTicket() || frame) return;
+        drawnWindow = window;
         frame = true;
         log.accept("presentation=" + id + " window_drawn=true physical_pixels=unobserved");
         check();

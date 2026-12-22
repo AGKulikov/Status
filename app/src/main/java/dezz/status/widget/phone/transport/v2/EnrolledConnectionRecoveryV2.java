@@ -28,6 +28,7 @@ public final class EnrolledConnectionRecoveryV2 {
     // Ordinary 133 history may span adapter epochs. The replacement allowance never does.
     private boolean afterReplacement;
     private boolean initialCheckUsed;
+    private boolean replacementRetryChecked;
     private int replacementSlowOwners;
     private boolean shortScanPending;
     private BooleanSupplier lateReplacement;
@@ -54,6 +55,7 @@ public final class EnrolledConnectionRecoveryV2 {
     private void resetReplacement() {
         afterReplacement = false;
         initialCheckUsed = false;
+        replacementRetryChecked = false;
         replacementSlowOwners = 0;
         shortScanPending = false;
         lateReplacement = null;
@@ -69,6 +71,24 @@ public final class EnrolledConnectionRecoveryV2 {
             lateReplacement = null;
         }
         return afterReplacement;
+    }
+
+    /**
+     * One earlier registration observation on the *next* registered client after a measured
+     * post-update slow 133. Never extends the 32 s late-response window, starts a client, or
+     * spends a retry. The normal teardown, process lease and drain precede this admission.
+     */
+    public boolean takeReplacementRetryCheck(IphoneLeEnrollmentRecordV2 record,
+                                             BleRouteToken owner, long now) {
+        if (owner == null || !owner.epoch.equals(activeEpoch) || !afterReplacement
+                || !initialCheckUsed || replacementRetryChecked || replacementSlowOwners != 1
+                || distinctFailures != 1 || consecutiveSlowFailures != 1
+                || failedOwner == null || !failedOwner.epoch.equals(activeEpoch)
+                || failedOwner.sameOwner(owner)) return false;
+        replacementRetryChecked = true;
+        // The trace re-entered at 4.55 s. Never transfer this allowance to an unrelated
+        // reconnect, stale binding or another owner after a rejected first recovery.
+        return current(record, now) && now - lastFailureMs < 12_000L;
     }
 
     private void observeReplacementFailure(boolean recent, boolean slow) {

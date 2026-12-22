@@ -268,6 +268,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         // this client until proof succeeds, independently of service-list completeness.
         int routineInvalidHandles;
         boolean retirementSettleRequested;
+        boolean replayBoostAttempted;
+        Runnable replayBoostReset;
         long manualPublicationAt = -1L;
         boolean registrationProbeStarted;
         long registrationProbeDeadlineMillis;
@@ -1456,8 +1458,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         } else if (candidate.gatt != null && !autoConnect && enrollmentRecord != null
                 && !enrollmentRecordPending
                 && state.acquisitionMode == IphoneAcquisitionModeV2.ENROLLED_LE_IDENTITY
-                && state.consecutiveFailures == 0
-                && enrolledRecovery.takeInitialReplacementCheck(candidate.ownerToken.epoch)) {
+                && ((state.consecutiveFailures == 0
+                        && enrolledRecovery.takeInitialReplacementCheck(candidate.ownerToken.epoch))
+                    || (state.consecutiveFailures == 1
+                        && enrolledRecovery.takeReplacementRetryCheck(enrollmentRecord,
+                                candidate.ownerToken, candidate.connectGattStartedAtMillis)))) {
             candidate.connectionAttempt.beginReplacementCheck();
             // A gate waiter can acquire its lease after the route timer was already armed.
             if (routeTimers.containsKey(candidate.ownerToken)) {
@@ -2428,6 +2433,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void closeAncsSession() {
+        finishReplayBoost(owner);
         cancelHelperIdentityCommit();
         if (ancsSession != null) {
             applyAncsEffects(ancs.close(ancsSession));
@@ -3280,10 +3286,62 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         clearDeferredAncsRequest(request);
     }
 
+    /**
+     * Link interval hint only. Android's public priority API neither writes an ATT
+     * characteristic nor completes a request. Wait for a live message competing with
+     * initial history and a free raw slot. Never issue another hint on the same client.
+     */
+    private void maybeBoostReplay() {
+        GattOwner exact = owner;
+        if (exact == null || exact.replayBoostAttempted || exact.closing || closed
+                || pendingGatt != null || !readyForGattOperation(exact.ownerToken)
+                || ancsSession == null || ancsSession.ownerId != exact.ownerToken.ownerId
+                || !ancsSession.routeEpoch.equals(exact.ownerToken.epoch)
+                || !ancs.liveRequestDuringReplay(ancsSession)
+                || !ProcessGattRegistrationGateV2.owns(exact)) return;
+        exact.replayBoostAttempted = true;
+        exact.replayBoostReset = () -> finishReplayBoost(exact);
+        // Independent absolute cap. History arriving continuously cannot renew this lease.
+        if (!main.postDelayed(exact.replayBoostReset, 6_000L)) {
+            exact.replayBoostReset = null;
+            return;
+        }
+        if (!replayPriority(exact, BluetoothGatt.CONNECTION_PRIORITY_HIGH)) {
+            main.removeCallbacks(exact.replayBoostReset);
+            exact.replayBoostReset = null;
+        }
+    }
+
+    private void finishReplayBoost(GattOwner exact) {
+        if (exact == null || exact.replayBoostReset == null) return;
+        main.removeCallbacks(exact.replayBoostReset);
+        exact.replayBoostReset = null;
+        if (exact == owner && exact.connected && exact.gatt != null
+                && ProcessGattRegistrationGateV2.owns(exact)) {
+            replayPriority(exact, BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+        }
+    }
+
+    private boolean replayPriority(GattOwner exact, int priority) {
+        boolean queued;
+        try {
+            queued = exact.gatt.requestConnectionPriority(priority);
+        } catch (RuntimeException unavailable) {
+            queued = false;
+        }
+        reportPlatformDiagnostic(exact.ownerToken, "ancs_replay_priority high="
+                + (priority == BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                + ", queued=" + queued + ", interval_confirmed=false");
+        return queued;
+    }
+
     private void armReplayQuiet(long generation) {
         cancelReplayQuiet();
         replayQuietGeneration = generation;
+        AncsSessionTokenV2 session = ancsSession;
         replayQuietTimer = () -> {
+            if (session != ancsSession || replayQuietGeneration != generation) return;
+            finishReplayBoost(owner);
             replayQuietTimer = null;
             if (ancsSession != null) {
                 applyAncsEffects(ancs.replayQuiet(ancsSession, generation));
@@ -5024,6 +5082,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             if (trace != null) reportPlatformDiagnostic(owner.ownerToken, trace);
             applyAncsEffects(ancs.notificationSource(
                     ancsSession, value, android.os.SystemClock.elapsedRealtime()));
+            if (replayQuietTimer != null) maybeBoostReplay();
         } else if (AncsProtocol.DATA_SOURCE.equals(uuid) && ancsSession != null) {
             if (ingressFrozen) return;
             try {

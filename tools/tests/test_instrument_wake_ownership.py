@@ -37,6 +37,7 @@ REPLAY = r'''package dezz.status.widget.instrument;
 import java.util.function.*;
 import java.util.concurrent.RejectedExecutionException;
 import dezz.status.widget.shell.PrivilegedShell;
+import java.util.concurrent.atomic.AtomicBoolean;
 class WakeReplay {
     static class Context { String getPackageName() { return "ru.natro.statuswidget"; } }
     static class Handler {
@@ -70,6 +71,7 @@ class WakeReplay {
             done.run();
         }
         static InstrumentPanelLaunchCoordinator.WindowState windowState() {
+            if (scenario.equals("missing")) return InstrumentPanelLaunchCoordinator.WindowState.absent();
             return new InstrumentPanelLaunchCoordinator.WindowState(true,true,true,true,true,2,1920,720);
         }
         static void requestWakeFrame(int display) { frames++; }
@@ -85,6 +87,7 @@ class WakeReplay {
     static void execute(Runnable op, Runnable rejected) { op.run(); }
     static boolean autoEnabled(Context c, int display) { return true; }
     static boolean usableDisplay(Context c, int display) { return true; }
+    static boolean coldDisplayOn(Context c, int display) { return !scenario.equals("screen_off"); }
     static boolean callActive(Context c) { return call; }
     static Integer readDimMode(Context c) { return mode; }
     static boolean switchDimMode(Context c, int mode) { throw new AssertionError("Mode write: "+scenario); }
@@ -117,6 +120,31 @@ class WakeReplay {
             });
             if (frames != expected || sends != expected || completions != 1) throw new AssertionError(event);
         }
+        // The stock display is still in mode 3. Even if our panel owns the display alone,
+        // switchDimMode would be a test failure. No missing-window or task fallback is legal.
+        String alone = stack(1,"[0,0][1920,720]",
+            "ru.natro.statuswidget/dezz.status.widget.instrument.InstrumentPanelActivity");
+        for (String event : new String[]{"alone","lower","duplicate","mode_1","mode_reset","owner_stale",
+                "menu_opened","call_started","window_lost","window_lost_before_draw","conflict",
+                "missing","foreign_owner","unknown","screen_off","replaced"}) {
+            scenario = event;
+            current = true; call = false;
+            mode = event.equals("mode_1") ? 1 : 3;
+            frames = sends = completions = 0;
+            PrivilegedShell.duplicate = event.equals("duplicate");
+            PrivilegedShell.body = event.equals("lower") ? live : alone;
+            if (event.equals("conflict")) PrivilegedShell.body = live.replace("[0,720]", "[0,719]");
+            if (event.equals("foreign_owner")) PrivilegedShell.body = alone.replace("ru.natro.statuswidget", "another.app");
+            if (event.equals("unknown")) PrivilegedShell.body = "";
+            long epoch = kx11WindowEpoch;
+            if (event.equals("replaced")) kx11WindowEpoch++;
+            int expected = event.equals("alone") || event.equals("lower") || event.equals("duplicate") ? 1 : 0;
+            restoreRetained(new Context(),2,epoch,()->current,ok -> {
+                completions++;
+                if (ok != (expected == 1)) throw new AssertionError(event);
+            });
+            if (frames != expected || sends != expected || completions != 1) throw new AssertionError(event);
+        }
     }
 }'''
 
@@ -125,6 +153,7 @@ class InstrumentWakeOwnershipTest(unittest.TestCase):
     def test_already_live_panel_against_lower_oem_tasks_and_priority_changes(self):
         source = (PANEL / "InstrumentDisplayLauncher.java").read_text()
         methods = "\n".join(method(source, key) for key in (
+            "static long currentKx11Window(", "static long retainedWindow(", "static void restoreRetained(",
             "static void refreshPresentation(", "private static void refreshAfterFrame(",
             "private static final class PresentationAttempt", "private static boolean canRefresh("))
         with tempfile.TemporaryDirectory() as temp:

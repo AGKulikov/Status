@@ -24,6 +24,7 @@ public final class StockManeuverResources {
     private static final String PACKAGE = "ru.yandex.yandexnavi";
     private final Context context;
     private final LruCache<String, Drawable> cache = new LruCache<>(128);
+    private final ManeuverArtworkEdge cardEdge = new ManeuverArtworkEdge();
     private Resources resources;
     private long checkedAt, updatedAt;
     private int configuration;
@@ -129,6 +130,24 @@ public final class StockManeuverResources {
                               Integer tint, boolean fit, PorterDuff.Mode mode) {
         Drawable value = get(name);
         if (value == null || bounds.isEmpty()) return false;
+        return drawFitted(canvas, value, bounds, alpha, tint, fit, mode);
+    }
+
+    /** Return the fitted viewport so the via-number moves with its arrow. */
+    public RectF drawCardStart(Canvas canvas, String name, RectF slot, int alpha, Integer tint) {
+        Drawable drawable = get(name);
+        if (drawable == null || slot.isEmpty()) return slot;
+        RectF viewport = cardEdge.align(drawable, slot);
+        int save = canvas.save();
+        try {
+            canvas.clipRect(slot);
+            drawDrawable(canvas, drawable, viewport, alpha, tint, PorterDuff.Mode.SRC_IN);
+        } finally { canvas.restoreToCount(save); }
+        return viewport;
+    }
+
+    private boolean drawFitted(Canvas canvas, Drawable value, RectF bounds, int alpha,
+                               Integer tint, boolean fit, PorterDuff.Mode mode) {
         RectF target = new RectF(bounds);
         if (fit && value.getIntrinsicWidth() > 0 && value.getIntrinsicHeight() > 0) {
             float scale = Math.min(bounds.width() / value.getIntrinsicWidth(), bounds.height() / value.getIntrinsicHeight());
@@ -139,13 +158,20 @@ public final class StockManeuverResources {
         int save = canvas.save();
         try {
             canvas.clipRect(bounds);
+            drawDrawable(canvas, value, target, alpha, tint, mode);
+            return true;
+        } finally { canvas.restoreToCount(save); }
+    }
+
+    private static void drawDrawable(Canvas canvas, Drawable value, RectF target, int alpha,
+                                     Integer tint, PorterDuff.Mode mode) {
+        try {
             value.setAlpha(Math.max(0, Math.min(255, alpha)));
             if (tint == null) value.clearColorFilter();
             else value.setColorFilter(tint, mode);
             value.setBounds(Math.round(target.left), Math.round(target.top), Math.round(target.right), Math.round(target.bottom));
             value.draw(canvas);
-            return true;
-        } finally { value.clearColorFilter(); value.setAlpha(255); canvas.restoreToCount(save); }
+        } finally { value.clearColorFilter(); value.setAlpha(255); }
     }
     /** Composition of original vector layers; geometry comes from the original lane containers. */
     public void drawLanes(Canvas canvas, List<StockManeuverCardState.Lane> lanes, RectF bounds, int alpha) {

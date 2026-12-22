@@ -28,6 +28,33 @@ public class DriverHomeWindowTest {
         assertFalse(scope.hidesRow(25_956));
     }
 
+    @Test public void both408ArchivesKeepTheHomeRowThroughLaunchAndShortFocusLoss() {
+        // The vendor's early optimistic assertion expired at +1969 ms. It must not
+        // grant focus or cancel the separate driver-HOME opening.
+        for (int[] times : new int[][]{{146, 4563}, {193, 11955}}) {
+            int reportAt = times[1];
+            DriverHomeWindow d = new DriverHomeWindow();
+            d.home(home, true, 0);
+            long ticket = d.begin(home, true, 0);
+            d.home(home, false, times[0]);
+            assertEquals(ticket, d.opening(1969));
+            assertTrue(d.keepRowHidden(reportAt - 1));
+            assertFalse(d.visible(reportAt - 1));
+            assertTrue(d.report("map", 1, true, reportAt));
+            for (int gap : new int[]{127, 51, 74}) {
+                reportAt += 900;
+                assertFalse(d.report("map", -1, true, reportAt));
+                assertFalse(d.visible(reportAt));
+                assertTrue(d.keepRowHidden(reportAt + gap));
+                reportAt += gap;
+                assertTrue(d.report("map", 1, true, reportAt));
+            }
+            assertFalse(d.report("map", -1, true, reportAt + 900));
+            assertTrue(d.expire(reportAt + 1303));
+            assertFalse(d.keepRowHidden(reportAt + 1303));
+        }
+    }
+
     @Test public void lostLaunchOrPlainPauseNeverGivesUnboundedPermission() {
         scope.home(home, true, 1);
         assertEquals(0, scope.begin(home, false, 2));

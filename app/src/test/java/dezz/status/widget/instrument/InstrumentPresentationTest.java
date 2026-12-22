@@ -21,6 +21,18 @@ public final class InstrumentPresentationTest {
         }
     }
 
+    @Test public void vehicleReturnNeedsADrawAfterTheNewSendEvenWhenSdkRepliesSynchronously() {
+        long ticket = state.begin(10_000, "vehicle_return");
+        state.permission(10_010);
+        assertEquals(0, state.currentFrameTicket());
+        state.drawn(ticket);
+        state.sent(ticket, true);
+        assertFalse(state.matched());
+        assertEquals(ticket, state.currentFrameTicket());
+        state.drawn(ticket);
+        assertTrue(state.matched());
+    }
+
     @Test public void staleOrVeryLatePermissionCannotConfirmPresentation() {
         long token = state.begin(12000, "test");
         state.sent(token, true);

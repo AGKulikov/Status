@@ -1354,10 +1354,14 @@ final class NavigatorStatePublisher {
         String gap = gapReporter.observe(at, routeEpoch, routeActive, accepted, factoryCard.supplied,
                 routeStatus, decision.reason(), separation, decision.progressAgeMs(at));
         if (!gap.isEmpty()) sink.onDiagnostic(gap);
-        if (!routeActive || !(onRoute || offRoute)) {
+        // ROUTE_LOST does not necessarily revoke the user route. The SDK
+        // may commit the new match without another callback. Only a newer fix
+        // may trigger a read, and normal target validation still owns every row.
+        boolean detached = offRoute || "ROUTE_LOST".equals(routeStatus);
+        if (!routeActive || !(onRoute || detached)) {
             stopProbes();
         } else if (!probing) {
-            refresh.observed(routeEpoch, at, nativeFixTime, !accepted || !factoryCard.supplied);
+            refresh.observed(routeEpoch, at, nativeFixTime, !accepted || !factoryCard.supplied, detached);
             scheduleProbe();
         }
         JSONObject result = new JSONObject()
