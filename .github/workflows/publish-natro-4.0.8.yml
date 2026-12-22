@@ -1,0 +1,286 @@
+name: Publish verified Natro and Navigator 4.0.8
+on:
+  push:
+    branches: ['ci/natro-4.0.8']
+    paths: ['docs/releases/4.0.8/publish-input.json']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: publish-natro-4.0.8
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_REPO: AGKulikov/Status
+      DOC: docs/releases/4.0.8
+      TAG: natro-v4.0.8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Verify the completed build, source tree and artifact archives
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          input="$DOC/publish-input.json"
+          source=$(jq -er '.sourceCommit | select(test("^[0-9a-f]{40}$"))' "$input")
+          tree=$(jq -er '.sourceTree | select(test("^[0-9a-f]{40}$"))' "$input")
+          orchestration=$(jq -er '.orchestratorCommit | select(test("^[0-9a-f]{40}$"))' "$input")
+          run=$(jq -er '.runId | numbers | select(. > 0 and . == floor)' "$input")
+          number=$(jq -er '.runNumber | numbers | select(. > 0 and . == floor)' "$input")
+          api="repos/$GH_REPO"
+          test "$source" = "97591576afd05caf276b1ce95f5771d84428f44e"
+          test "$tree" = "f677e538da601b4cc11fa51198c3e433774aed07"
+          test "$run" = "51004851170"
+          test "$orchestration" = "ad71319223a68ebbb7be73f57aba9e6e7677679f"
+          gh api "$api/actions/runs/$run" | jq -e --arg sha "$orchestration" --argjson n "$number" '
+            .head_sha == $sha and .run_number == $n and .event == "push" and
+            .run_attempt == 1 and .status == "completed" and .conclusion == "success" and
+            .head_branch == "ci/natro-4.0.8-checks" and .head_repository.full_name == "AGKulikov/Status" and
+            .path == ".github/workflows/build-natro-4.0.8.yml"'
+          gh api "$api/contents/$DOC/build-input.json?ref=$orchestration" --jq .content |
+            base64 --decode | jq -e --arg sha "$source" --arg tree "$tree" '.sourceCommit == $sha and .sourceTree == $tree'
+          gh api "$api/git/ref/heads/release/natro-4.0.8" | jq -e --arg sha "$source" '.object.type == "commit" and .object.sha == $sha'
+          gh api "$api/git/commits/$source" | jq -e --arg tree "$tree" '.tree.sha == $tree'
+          gh api "$api/actions/runs/$run/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          for type in offline-signing signing-tools; do
+            name="Natro-4.0.8-$type-$number"
+            digest=$(jq -er --arg n "$name" '.artifactHashes[$n] | select(test("^sha256:[0-9a-f]{64}$"))' "$input")
+            id=$(jq -er --arg n "$name" --arg d "$digest" '
+              [.artifacts[] | select(.name == $n and .expired == false and .digest == $d)] |
+              select(length == 1) | .[0].id' "$RUNNER_TEMP/artifacts.json")
+            archive="$RUNNER_TEMP/$type.zip"
+            gh api "$api/actions/artifacts/$id/zip" > "$archive"
+            echo "${digest#sha256:}  $archive" | sha256sum --check -
+            unzip -q "$archive" -d "$RUNNER_TEMP/$type"
+          done
+          jq -e --arg s "$source" --arg t "$tree" --arg c "$orchestration" --arg r "$run" '
+            .sourceCommit == $s and .sourceTree == $t and .orchestratorCommit == $c and .ciRunId == $r and
+            .standalone == true and .helperChanged == false and .package == "ru.natro.statuswidget" and
+            .navigator == {"pairRequired":true,"versionName":"30.3.0 Natro 4.0.8","versionCode":739564685} and
+            .versionName == "4.0.8" and .versionCode == 208021441' "$RUNNER_TEMP/offline-signing/candidate.json"
+          echo "sha=$source" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_SHA=$source" >> "$GITHUB_ENV"
+          echo "SOURCE_TREE=$tree" >> "$GITHUB_ENV"
+          echo "BUILD_RUN=$run" >> "$GITHUB_ENV"
+          echo "BUILD_ORCHESTRATOR=$orchestration" >> "$GITHUB_ENV"
+
+      - name: Check out the verified application sources
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ steps.evidence.outputs.sha }}
+          path: source
+          persist-credentials: false
+      - name: Prepare the Android 9 native verifier
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+          ndk="$ANDROID_HOME/ndk/27.3.13750724"
+          grep -Eq '^Pkg.Revision *= *27[.]3[.]13750724$' "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Download the signed packaging baseline and the current stable APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/navigator-baseline"
+          gh release download natro-v3.5.8 --repo "$GITHUB_REPOSITORY" --pattern 'Navigator-30.3.0-Natro-3.5.8-signed.apk' --dir "$RUNNER_TEMP/navigator-baseline"
+          gh release download natro-v4.0.7 --repo "$GITHUB_REPOSITORY" --pattern 'Navigator-30.3.0-Natro-4.0.7-signed.apk' --dir "$RUNNER_TEMP/navigator-baseline"
+
+          gh release download natro-v4.0.7 --repo "$GITHUB_REPOSITORY" --pattern 'Natro-4.0.7-signed.apk' --dir "$RUNNER_TEMP/navigator-baseline"
+
+      - name: Restore two signed APKs and verify all manifests
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          candidate="$RUNNER_TEMP/offline-signing"
+          sdk="$RUNNER_TEMP/signing-tools"
+          out="$RUNNER_TEMP/release"
+          baseline="$RUNNER_TEMP/navigator-baseline/Navigator-30.3.0-Natro-3.5.8-signed.apk"
+          previous="$RUNNER_TEMP/navigator-baseline/Navigator-30.3.0-Natro-4.0.7-signed.apk"
+          echo "83ece9dcfa8445b3abce2aa5750dcb01cb4e5638455201bc921325508e1804cf  $previous" | sha256sum --check -
+          echo "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778  $baseline" | sha256sum --check -
+          echo "1413ec400639ef14024f3a364dc504925f80b0439b108708dc0855799d57e333  $RUNNER_TEMP/navigator-baseline/Natro-4.0.7-signed.apk" | sha256sum --check -
+          for name in Natro-4.0.7-signed.apk Navigator-30.3.0-Natro-4.0.7-signed.apk; do
+            cmp "$RUNNER_TEMP/navigator-baseline/$name" "$candidate/previous/$name"
+          done
+          chmod +x "$sdk"/{apksigner,aapt,zipalign}
+          mkdir "$out"
+          cp "$DOC"/{release-report.json,navigator-release-report.json,natro-update.json,navigator-update.json,signature-verification.txt,navigator-signature-verification.txt,release-notes.md,navigator-release-notes.md,verification-summary.json} "$out"
+          mv "$out/release-notes.md" "$out/README_RU.md"
+          for base in Natro-4.0.8 Navigator-30.3.0-Natro-4.0.8; do
+            handoff=signing-handoff.json
+            if [[ "$base" == Navigator-* ]]; then handoff=navigator-signing-handoff.json; fi
+            gzip -cd "$DOC/$handoff.gz" > "$RUNNER_TEMP/$handoff"
+            python3 source/tools/apk_signature_handoff.py apply --unsigned "$candidate/$base-unsigned.apk" \
+              --patch "$RUNNER_TEMP/$handoff" --output "$out/$base-signed.apk"
+          done
+          echo "ee2f6d4dd1dcf1a39e0f1b9e54a7802d56669a914fba01eaa48d82523a6457e5  $out/Natro-4.0.8-signed.apk" | sha256sum --check -
+          echo "e74bd644f666c5ed34116f28080cfcb572760cefff50a5dd28d6ac34ce4bb4eb  $out/Navigator-30.3.0-Natro-4.0.8-signed.apk" | sha256sum --check -
+          python3 -B source/renewal/check_native.py "$out/Natro-4.0.8-signed.apk"
+          python3 source/tools/verify_offline_release_handoff.py --candidate "$candidate" --tools "$sdk" --release "$out" \
+            --source "$SOURCE_SHA" --tree "$SOURCE_TREE" --run "$BUILD_RUN" --signed-sha256 "$(jq -er .sha256 "$out/natro-update.json")"
+          ANDROID_HOME="$sdk" python3 -B .github/scripts/verify_408_channel.py
+          ANDROID_HOME="$sdk" python3 source/tools/verify_map_protected_pair.py \
+            --natro "$out/Natro-4.0.8-signed.apk" \
+            --navigator "$out/Navigator-30.3.0-Natro-4.0.8-signed.apk" \
+            --output "$out/map-protected-pair-verification.json"
+          python3 source/tools/create_update_manifest.py "$out/Navigator-30.3.0-Natro-4.0.8-signed.apk" \
+            --app navigator --paired --tag "$TAG" --apksigner "$sdk/apksigner" --aapt "$sdk/aapt" \
+            --output "$RUNNER_TEMP/expected-navigator.json"
+          diff -u <(jq -S . "$RUNNER_TEMP/expected-navigator.json") <(jq -S . "$out/navigator-update.json")
+          python3 -B tools/release408/verify_release_summary_408.py --candidate "$candidate" --release "$out" \
+            --summary "$out/verification-summary.json" --source "$SOURCE_SHA" --tree "$SOURCE_TREE" \
+            --orchestrator "$BUILD_ORCHESTRATOR" --run "$BUILD_RUN"
+          python3 -B tools/release408/verify_tests.py "$candidate/test-results"
+          cmp "$DOC/map-protected-pair-verification.json" "$out/map-protected-pair-verification.json"
+          cd source
+          d=build/map-protected-pair-tool
+          javac -encoding UTF-8 -cp "$d:$d/*" -d "$d" tools/release405/verification/VerifyManeuverPair405.java
+          java -XX:-UsePerfData -cp "$d:$d/*" VerifyManeuverPair405 "$out/Natro-4.0.8-signed.apk" "$out/Navigator-30.3.0-Natro-4.0.8-signed.apk"
+          cd ..
+          git -C source archive --format=tar.gz --prefix=Natro-4.0.8-source/ \
+            --output="$out/Natro-4.0.8-source.tar.gz" "$SOURCE_SHA"
+          (cd "$out" && sha256sum -- * > "$RUNNER_TEMP/checksums" && mv "$RUNNER_TEMP/checksums" SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - name: Retain the two verified APKs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.0.8-verified-stable-release
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the checked draft at the verified source tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          out="$RUNNER_TEMP/pair-release"
+          mkdir "$out"
+          cp "$RUNNER_TEMP/release"/* "$out/"
+          rm "$out/SHA256SUMS.txt"
+          (cd "$out" && sha256sum -- * > "$RUNNER_TEMP/pair-checksums" && mv "$RUNNER_TEMP/pair-checksums" SHA256SUMS.txt)
+          gh api "$api/releases/latest" --jq .tag_name | grep -Ex 'natro-v4[.]0[.](7|8)'
+          ref="refs/tags/$TAG"
+          readback="$RUNNER_TEMP/natro-draft-readback"
+          mkdir "$readback"
+          verify_tag() {
+            gh api "$api/git/ref/tags/$TAG" | jq -e --arg ref "$ref" --arg sha "$SOURCE_SHA" \
+              '.ref == $ref and .object.type == "commit" and .object.sha == $sha'
+          }
+          matches=$(gh api "$api/git/matching-refs/tags/$TAG" | jq -r --arg ref "$ref" '[.[] | select(.ref == $ref)] | length')
+          if [[ "$matches" == 0 ]]; then
+            gh api --method POST "$api/git/refs" -f ref="$ref" -f sha="$SOURCE_SHA" > /dev/null
+          fi
+          verify_tag
+          gh api --paginate --slurp "$api/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          id=$(jq -er --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | if length == 0 then "new"
+            elif length == 1 then (.[0].id|tostring) else error("duplicate release") end' "$RUNNER_TEMP/releases.json")
+          if [[ "$id" == new ]]; then
+            id=$(gh api --method POST "$api/releases" -f tag_name="$TAG" -f target_commitish="$SOURCE_SHA" \
+              -f name='Natro 4.0.8, Навигатор 4.0.8' -F draft=true -F prerelease=false \
+              -F "body=@$DOC/release-notes.md" --jq .id)
+          fi
+          release="$api/releases/$id"
+          gh api "$release" > "$RUNNER_TEMP/existing-release.json"
+          jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" \
+            '.tag_name == $tag and .target_commitish == $sha and .prerelease == false' "$RUNNER_TEMP/existing-release.json"
+          cp "$RUNNER_TEMP/existing-release.json" "$RUNNER_TEMP/draft.json"
+          export GODEBUG=http2client=0
+          for file in "$out"/*; do
+            name=$(basename "$file")
+            sha=$(sha256sum "$file" | cut -d' ' -f1)
+            for attempt in 1 2 3 4 5; do
+              if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/draft.json" > /dev/null; then
+                jq -e --arg n "$name" --arg d "sha256:$sha" 'any(.assets[]; .name == $n and .digest == $d and .state == "uploaded")' "$RUNNER_TEMP/draft.json" > /dev/null
+                break
+              fi
+              jq -e '.draft == true' "$RUNNER_TEMP/draft.json" > /dev/null
+              if gh api --method POST -H 'Content-Type: application/octet-stream' --input "$file" \
+                "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$name" > /dev/null; then
+                break
+              fi
+              sleep $((attempt * 3))
+              gh api "$release" > "$RUNNER_TEMP/draft.json"
+            done
+          done
+          gh api "$release" > "$RUNNER_TEMP/assets.json"
+          (cd "$out" && ls -1 | LC_ALL=C sort) > "$RUNNER_TEMP/names"
+          jq -r '.assets[].name' "$RUNNER_TEMP/assets.json" | LC_ALL=C sort | diff -u "$RUNNER_TEMP/names" -
+          for file in "$out"/*; do
+            name=$(basename "$file")
+            sha=$(sha256sum "$file" | cut -d' ' -f1)
+            asset=$(jq -er --arg n "$name" --arg d "sha256:$sha" '[.assets[] | select(.name == $n and .digest == $d and .state == "uploaded")] | select(length == 1) | .[0].id' "$RUNNER_TEMP/assets.json")
+            for attempt in 1 2 3 4; do
+              if gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$asset" > "$readback/$name"; then
+                break
+              fi
+              sleep $((attempt * 2))
+            done
+            cmp "$file" "$readback/$name"
+          done
+          verify_tag
+          gh api "$api/releases/latest" --jq .tag_name | grep -Ex 'natro-v4[.]0[.](7|8)'
+          gh api "$release" > "$RUNNER_TEMP/final-draft.json"
+          jq -e --arg tag "$TAG" --arg sha "$SOURCE_SHA" --slurpfile checked "$RUNNER_TEMP/assets.json" '
+            def inventory: [.assets[] | [.id,.name,.digest,.size,.state]] | sort;
+            .tag_name == $tag and .target_commitish == $sha and .prerelease == false and
+            (inventory == ($checked[0] | inventory))' "$RUNNER_TEMP/final-draft.json"
+          if jq -e '.draft == true' "$RUNNER_TEMP/final-draft.json" > /dev/null; then
+            gh api --method PATCH "$release" -f tag_name="$TAG" -f target_commitish="$SOURCE_SHA" \
+              -F draft=false -F prerelease=false -f make_latest=true > /dev/null
+          fi
+          gh api "$api/releases/latest" | jq -e --argjson id "$id" --arg tag "$TAG" --arg sha "$SOURCE_SHA" \
+            '.id == $id and .tag_name == $tag and .target_commitish == $sha and .draft == false and .prerelease == false'
+      - name: Download both published APKs as the Android update client
+        run: |
+          python3 .github/scripts/read_back_public_351.py --version 4.0.8 \
+            --sdk "$RUNNER_TEMP/signing-tools" --verified "$RUNNER_TEMP/release" --source "$SOURCE_SHA" \
+            --output "$RUNNER_TEMP/public-channel-verification.json"
+      - name: Compare anonymously downloaded source with the archive from the verified commit
+        run: |
+          set -euo pipefail
+          archive="Natro-4.0.8-source.tar.gz"
+          expected="$RUNNER_TEMP/release/$archive"
+          receipt="$RUNNER_TEMP/source-receipt.json"
+          for delay in 0 5 15 30; do
+            sleep "$delay"
+            if python3 -B source/tools/release400/verification/download_public_source.py --version 4.0.8 \
+              --url "https://github.com/AGKulikov/Status/releases/download/$TAG/$archive" \
+              --size "$(stat -c %s "$expected")" --sha256 "$(sha256sum "$expected" | cut -d' ' -f1)" \
+              --output "$RUNNER_TEMP/$archive" --receipt "$receipt"; then
+              break
+            fi
+          done
+          cmp "$expected" "$RUNNER_TEMP/$archive"
+          jq -e --slurpfile source "$receipt" '. + {anonymousSourceDownload: $source[0]}' \
+            "$RUNNER_TEMP/public-channel-verification.json" > "$RUNNER_TEMP/complete.json"
+          mv "$RUNNER_TEMP/complete.json" "$RUNNER_TEMP/public-channel-verification.json"
+      - name: Retain the public channel readback
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.0.8-public-channel-verification
+          path: ${{ runner.temp }}/public-channel-verification.json
+          if-no-files-found: error
+          retention-days: 14
