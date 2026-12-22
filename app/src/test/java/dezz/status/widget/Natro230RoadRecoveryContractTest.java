@@ -42,7 +42,20 @@ public final class Natro230RoadRecoveryContractTest {
         assertTrue(route.contains("ENROLLED_WAIT_SYSTEM_RECOVERY_MS = 5_000L"));
         assertTrue(route.contains("base.consecutiveFailures >= 2"));
         assertTrue(central.contains("enrolled connection status="));
-        assertTrue(central.contains("one bounded direct exact-owner retry before presence scan"));
+        // Ordinary failure still goes direct once. A terminal disconnect at
+        // publication is allowed one short exact-presence check after cleanup.
+        assertTrue(route.replaceAll("\\s+", " ").contains(
+                "base.consecutiveFailures >= 2 && base.consecutiveFailures % 2 == 0) { "
+                        + "return beginScan(base); } return beginDirectConnect(base);"));
+        assertTrue(central.replaceAll("\\s+", " ").contains(
+                "loss.accepted && status == 22 && newState == BluetoothProfile.STATE_DISCONNECTED "
+                        + "&& current.phase == AndroidCentralRoute.Phase.WAIT_HELPER_PUBLICATION "
+                        + "&& current.consecutiveFailures == 0 && !enrollmentRecordPending "
+                        + "&& enrollmentRecord != null && !closed && !radioResetProven"));
+        assertTrue(central.contains("enrolledRecovery.publicationDisconnected(current.epoch, enrollmentRecord)"));
+        String recovery = read("app/src/main/java/dezz/status/widget/phone/transport/v2/"
+                + "EnrolledConnectionRecoveryV2.java");
+        assertTrue(recovery.contains("PUBLICATION_PRESENCE_WINDOW_MS = 2_000L"));
     }
 
     @Test public void helper69StillFencesLiveActivityWithoutChangingAncsCore()

@@ -1253,7 +1253,19 @@ public final class NavigationHudV2ContractTest {
         assertTrue(client.contains("clusterMapRenderer.updateNavigationState(routeEpoch, navigationFrame)"));
         assertTrue(renderer.contains("if (frame == null || routeEpoch != activeRouteEpoch) return"));
         assertTrue(client.contains("jamFingerprint, jamStyle"));
-        assertTrue(client.contains("if (snapshotJson != null)"));
+        // A map-only frame must not submit a snapshot. Current cards and
+        // matching artwork precede any synchronous work by either renderer.
+        String dispatch = client.replaceAll("\\s+", " ");
+        int orderGate = dispatch.indexOf("if (!inputOrder.accept(routeEpoch,");
+        int snapshotGuard = dispatch.indexOf("snapshotJson == null ? null : "
+                + "ManeuverDestinationVisibility.prepare(snapshotJson); if (prepared != null) {", orderGate);
+        int snapshotSend = dispatch.indexOf(
+                "sendState(MSG_NAVIGATION_SNAPSHOT, KEY_SNAPSHOT_JSON, prepared.payload)", orderGate);
+        int artworkSend = dispatch.indexOf("submitArtwork.run()", orderGate);
+        int mapUpdate = dispatch.indexOf("mainMapController.updateRoute(routeEpoch,", orderGate);
+        assertTrue(orderGate >= 0 && snapshotGuard > orderGate && snapshotSend > snapshotGuard);
+        assertTrue(artworkSend > snapshotSend && mapUpdate > artworkSend);
+        assertTrue(dispatch.substring(snapshotSend, artworkSend).contains("remote == recipient"));
         assertTrue(publisher.contains("SNAPSHOT_INTERVAL_MS = 100L"));
         assertTrue(publisher.contains("elapsedNow - lastSnapshotDispatchElapsedMs"));
         assertTrue(client.contains("hudMapRenderer.updateNavigationRuntime(navigation)"));

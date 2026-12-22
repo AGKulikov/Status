@@ -45,7 +45,7 @@ public final class Natro233FastStartupOverlayContractTest {
         assertTrue(transport.contains("exact.registrationProven = true"));
         assertTrue(transport.replaceAll("\\s+", " ").contains(
                 "AndroidCentralRoute.registeredSilentConnection(current, token, "
-                        + "exact.connectionAttempt.reassertCallsFor(token))"));
+                        + "exact.connectionAttempt.reassertCallsFor(token), replacementCheck)"));
         assertTrue(transport.contains("connectionTransitionDecision(retained)"));
         assertFalse(transport.contains("action=guarded_refresh_retire_settle_retry"));
         assertFalse(transport.contains("removeBond("));
