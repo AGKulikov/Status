@@ -2,7 +2,7 @@
 
 ## Размещение табличек на приборке и HUD
 
-В [рабочей ветке](https://github.com/AGKulikov/Status/tree/work/natro-turn-placement-20261222) изменён выбор места для полос с расстоянием. [Причина, проверка и ограничения](docs/tasks/2026-12-22-turn-placement.md). Изменения пока только в исходниках. Стабильный комплект остаётся прежним.
+В [рабочей ветке](https://github.com/AGKulikov/Status/tree/work/natro-turn-placement-20261222) изменён выбор места для полос с расстоянием. [Причина, проверка и ограничения](docs/tasks/2026-12-22-turn-placement.md). [Исходники 7e426fb](https://github.com/AGKulikov/Status/commit/7e426fb3807c62cae494d586f8fa0a85f7a03520) проверены локально. APK с этим изменением пока нет. Стабильный комплект остаётся прежним.
 
 ## [Natro и Навигатор 4.0.6](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.6) · стабильный выпуск
 
