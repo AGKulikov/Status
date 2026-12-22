@@ -408,6 +408,26 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
         self.assertEqual(record["stagingReference"]["sha256"], pack.PREVIOUS_399_SHA)
 
+    def test_408_requires_stable_407_and_new_bridge(self):
+        version = "4.0.8"
+        info = pack.provenance(self.args(version=version))
+        self.assertEqual(info["versionName"], "30.3.0 Natro 4.0.8")
+        self.assertEqual(info["previousVersionName"], "30.3.0 Natro 4.0.7")
+        self.assertEqual(info["previousSha256"],
+                         "83ece9dcfa8445b3abce2aa5750dcb01cb4e5638455201bc921325508e1804cf")
+        self.assertEqual(info["packagingBaseline"]["sha256"], pack.BASE_SHA)
+        self.assertNotIn("stagingReference", info)
+        self.assertEqual((info["previousVersionCode"], info["versionCode"]), (739564684, 739564685))
+        for package, code, digest in (
+                ("ru.natro.statuswidget", 208021440, "1413ec400639ef14024f3a364dc504925f80b0439b108708dc0855799d57e333"),
+                ("ru.yandex.yandexnavi", 739564684, info["previousSha256"])):
+            pack.check_version_step(package, version, code, code + 1, digest)
+            with self.assertRaises(ValueError):
+                pack.check_version_step(package, version, code, code + 2, digest)
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=4.0.8;format=3;role=",)), version)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            pack.verify_build_identity(dex_fixture([], ("v=1;mod=4.0.7;format=3;role=",)), version)
+
     def test_407_requires_stable_406_and_new_bridge(self):
         version = "4.0.7"
         info = pack.provenance(self.args(version=version))
