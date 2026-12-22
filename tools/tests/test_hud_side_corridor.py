@@ -191,6 +191,9 @@ CORRIDOR = """
         blocked.corridorPass(false,true);
         for(String reason:new String[]{"tip","arm","narrow","road"})
             new HudFactoryPlacement().corridorBlocked(reason);
+    }
+
+    private static void checkClusterCorridors() throws Exception {
         hud=false;
         // A wide cluster also admits a measured, unmasked side only for a combined sign.
         for(boolean side:new boolean[]{false,true}) {
@@ -207,12 +210,18 @@ CORRIDOR = """
 
 
 class HudSideCorridorTest(unittest.TestCase):
-    def test_hud_and_wide_cluster_guard_body_and_full_arm_until_publication(self):
+    def test_hud_only_guards_body_and_full_arm_until_publication(self):
+        self.run_corridor("checkCorridors")
+
+    def test_wide_cluster_guards_body_and_full_arm_only_for_combined_sign(self):
+        self.run_corridor("checkClusterCorridors")
+
+    def run_corridor(self, method):
         entry = "    public static void main(String[] args) throws Exception {"
         self.assertEqual(placement.REPLAY.count(entry), 1)
         replay = placement.REPLAY.replace(
             entry,
-            CORRIDOR + entry + '\n        if (args[0].equals("corridor")) {checkCorridors(); return;}',
+            CORRIDOR + entry + '\n        if (args[0].equals("corridor")) {' + method + '(); return;}',
         )
         with patch.object(placement, "REPLAY", replay):
             placement.HudFactoryPlacementTest().run_replay("corridor")
