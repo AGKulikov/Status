@@ -1,6 +1,10 @@
 # Natro
 
-[Текущая разработка после 4.0.8](docs/tasks/409-fixes.md) · [ветка work/natro-409-fixes-20261222](https://github.com/AGKulikov/Status/tree/work/natro-409-fixes-20261222). Подготовлены возврат приборки после штатного режима, выравнивание основной карточки и изменения карт, уведомлений и сетевых повторов. В стабильном канале остаётся 4.0.8.
+## [Проверка пары 4.0.9](docs/releases/4.0.9/README_RU.md) · два подписанных APK
+
+[Сборка](https://github.com/AGKulikov/Status/actions/runs/51130685813) прошла 3 478 тестов Android и 809 тестов Python/JVM. [Ветка work/natro-409-fixes-20261222](https://github.com/AGKulikov/Status/tree/work/natro-409-fixes-20261222) · [исходники b6f4bc29](https://github.com/AGKulikov/Status/commit/b6f4bc29057ba7919657817f0e427576a79aaac2).
+
+[По двум поездкам и фото HUD](docs/tasks/409-fixes.md) изменены возврат приборки после штатного режима, размещение знака с полосами, уведомления iPhone и повторные проверки сети. На HUD и приборке при положении стрелки слева её видимый край и начало обеих подписей выровнены по одному полю основной карточки. Проверка в автомобиле открыта. В стабильном канале остаётся 4.0.8.
 
 ## [Natro и Навигатор 4.0.8](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.8) · стабильный выпуск
 

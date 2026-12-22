@@ -1,0 +1,688 @@
+{
+  "sourceCommit": "b6f4bc29057ba7919657817f0e427576a79aaac2",
+  "sourceTree": "0d88a33e2438dbe4641512664095651e716de1c4",
+  "ciRunId": "51130685813",
+  "checkedAtUtc": "2026-12-22T18:29:38.460198+00:00",
+  "method": "Independent direct tool invocation, pinned previous APKs, CRC/duplicate checks, signed versus CI payload equality, SDK/permission/version checks and actual update manifests",
+  "scriptSha256": "25d4c11e5cf4f3cadc6734f060c96ceda42c65eb94733b900453760879ca02a5",
+  "apks": [
+    {
+      "file": "Natro-4.0.9-signed.apk",
+      "sha256": "be64def8d4f9518ab9e965c22c5b88bdca9c2b513aa07b73f262d9cd85ee8264",
+      "size": 37579671,
+      "package": "ru.natro.statuswidget",
+      "versionCode": 208021442,
+      "versionName": "4.0.9",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 28,
+        "targetSdkVersion": 28
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "applicationLabels": [
+        "application-label:'Natro'",
+        "application-label-af:'Natro'",
+        "application-label-am:'Natro'",
+        "application-label-ar:'Natro'",
+        "application-label-as:'Natro'",
+        "application-label-az:'Natro'",
+        "application-label-be:'Natro'",
+        "application-label-bg:'Natro'",
+        "application-label-bn:'Natro'",
+        "application-label-bs:'Natro'",
+        "application-label-ca:'Natro'",
+        "application-label-cs:'Natro'",
+        "application-label-da:'Natro'",
+        "application-label-de:'Natro'",
+        "application-label-el:'Natro'",
+        "application-label-en:'Natro'",
+        "application-label-en-AU:'Natro'",
+        "application-label-en-CA:'Natro'",
+        "application-label-en-GB:'Natro'",
+        "application-label-en-IN:'Natro'",
+        "application-label-en-XC:'Natro'",
+        "application-label-es:'Natro'",
+        "application-label-es-419:'Natro'",
+        "application-label-es-US:'Natro'",
+        "application-label-et:'Natro'",
+        "application-label-eu:'Natro'",
+        "application-label-fa:'Natro'",
+        "application-label-fi:'Natro'",
+        "application-label-fr:'Natro'",
+        "application-label-fr-CA:'Natro'",
+        "application-label-gl:'Natro'",
+        "application-label-gu:'Natro'",
+        "application-label-hi:'Natro'",
+        "application-label-hr:'Natro'",
+        "application-label-hu:'Natro'",
+        "application-label-hy:'Natro'",
+        "application-label-in:'Natro'",
+        "application-label-is:'Natro'",
+        "application-label-it:'Natro'",
+        "application-label-iw:'Natro'",
+        "application-label-ja:'Natro'",
+        "application-label-ka:'Natro'",
+        "application-label-kk:'Natro'",
+        "application-label-km:'Natro'",
+        "application-label-kn:'Natro'",
+        "application-label-ko:'Natro'",
+        "application-label-ky:'Natro'",
+        "application-label-lo:'Natro'",
+        "application-label-lt:'Natro'",
+        "application-label-lv:'Natro'",
+        "application-label-mk:'Natro'",
+        "application-label-ml:'Natro'",
+        "application-label-mn:'Natro'",
+        "application-label-mr:'Natro'",
+        "application-label-ms:'Natro'",
+        "application-label-my:'Natro'",
+        "application-label-nb:'Natro'",
+        "application-label-ne:'Natro'",
+        "application-label-nl:'Natro'",
+        "application-label-or:'Natro'",
+        "application-label-pa:'Natro'",
+        "application-label-pl:'Natro'",
+        "application-label-pt:'Natro'",
+        "application-label-pt-BR:'Natro'",
+        "application-label-pt-PT:'Natro'",
+        "application-label-ro:'Natro'",
+        "application-label-ru:'Natro'",
+        "application-label-si:'Natro'",
+        "application-label-sk:'Natro'",
+        "application-label-sl:'Natro'",
+        "application-label-sq:'Natro'",
+        "application-label-sr:'Natro'",
+        "application-label-sr-Latn:'Natro'",
+        "application-label-sv:'Natro'",
+        "application-label-sw:'Natro'",
+        "application-label-ta:'Natro'",
+        "application-label-te:'Natro'",
+        "application-label-th:'Natro'",
+        "application-label-tl:'Natro'",
+        "application-label-tr:'Natro'",
+        "application-label-uk:'Natro'",
+        "application-label-ur:'Natro'",
+        "application-label-uz:'Natro'",
+        "application-label-vi:'Natro'",
+        "application-label-zh-CN:'Natro'",
+        "application-label-zh-HK:'Natro'",
+        "application-label-zh-TW:'Natro'",
+        "application-label-zu:'Natro'"
+      ],
+      "labelsUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "addedPermissions": [],
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 1521,
+      "previousSha256": "ee2f6d4dd1dcf1a39e0f1b9e54a7802d56669a914fba01eaa48d82523a6457e5",
+      "homeAndSettingsDeclarations": {
+        "Ldezz/status/widget/DriverHomeWindow;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "begin",
+            "geometry",
+            "hidesRow",
+            "report",
+            "visible"
+          ],
+          "requiredOverload": "geometry(JJJZZZ)Z"
+        },
+        "Ldezz/status/widget/LauncherLayoutEditorActivity;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "acceptSurface"
+          ]
+        },
+        "Ldezz/status/widget/PhoneConnectorSettingsActivity;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "bindingSummaryResource",
+            "refreshBindingSummary"
+          ]
+        },
+        "Ldezz/status/widget/RuntimeSnapshotPreferences$PeerWrites;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "delaySeconds"
+          ],
+          "requiredOverload": "delaySeconds(ZJ)J"
+        },
+        "Ldezz/status/widget/diagnostics/DiagnosticJournal$ManeuverGap;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "admit",
+            "validated"
+          ]
+        },
+        "Ldezz/status/widget/hud/ManeuverCardAutoSizer;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "resolve"
+          ]
+        },
+        "Ldezz/status/widget/hud/StockManeuverCardRenderer;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "textStart"
+          ]
+        },
+        "Ldezz/status/widget/instrument/InstrumentDisplayLauncher$LaunchHost;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "preparedMode",
+            "recheckPrepared",
+            "submitPanel"
+          ]
+        },
+        "Ldezz/status/widget/instrument/InstrumentDisplayLauncher;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "restoreRetained",
+            "retainedWindow"
+          ]
+        },
+        "Ldezz/status/widget/instrument/InstrumentOemController;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "preparedOwner"
+          ]
+        },
+        "Ldezz/status/widget/instrument/InstrumentPanelLaunchCoordinator;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "expireFirstPreparation",
+            "requestFirstWindow"
+          ],
+          "requiredOverload": "requestFirstWindow(ILjava/util/function/BooleanSupplier;Ljava/lang/Runnable;Ljava/util/function/BooleanSupplier;Ljava/util/function/Consumer;)Z"
+        },
+        "Ldezz/status/widget/instrument/InstrumentPresentation;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "acknowledgedBeforeDraw",
+            "confirmedWindow",
+            "drawn"
+          ],
+          "requiredOverload": "drawn(JJ)V"
+        },
+        "Ldezz/status/widget/instrument/InstrumentWakeRecovery;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "evidenceTargetAllowed",
+            "finishVehicleReturn",
+            "preparedOwner",
+            "reservePreparedRead",
+            "restoreVehicleWindow",
+            "tryFirstWindow"
+          ],
+          "requiredOverload": "tryFirstWindow(J)V"
+        },
+        "Ldezz/status/widget/launcher/HomeTopBarPolicy;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "apply",
+            "hideRow"
+          ]
+        },
+        "Ldezz/status/widget/launcher/MediaAutoResumeWifi$WifiCallback;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "changed",
+            "coverLateConnection",
+            "onLost",
+            "rearm",
+            "scheduleProbe"
+          ]
+        },
+        "Ldezz/status/widget/launcher/MediaAutoResumeWifi;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "await",
+            "release"
+          ],
+          "requiredOverload": "release(JJZ)Ljava/lang/String;"
+        },
+        "Ldezz/status/widget/launcher/MediaResumeCommand$ExactSession;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "find"
+          ]
+        },
+        "Ldezz/status/widget/launcher/NatroMusicBootstrap$Request;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "observeStage"
+          ]
+        },
+        "Ldezz/status/widget/navigation/ManeuverArtworkEdge;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "align",
+            "measure"
+          ]
+        },
+        "Ldezz/status/widget/navigation/NavigationConfigurationProvider;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "call"
+          ]
+        },
+        "Ldezz/status/widget/navigation/NavigationHudEndpointService;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "sendWithDiagnosticState"
+          ]
+        },
+        "Ldezz/status/widget/navigation/StockManeuverResources;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "drawCardStart"
+          ]
+        },
+        "Ldezz/status/widget/phone/AncsCatalogWrites;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "flushBeforeSnapshot",
+            "freezeForBackup"
+          ]
+        },
+        "Ldezz/status/widget/phone/PhoneAppIconStore;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "observeIncoming",
+            "queueCatalogUpdate"
+          ]
+        },
+        "Ldezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "yieldToQueuedSuccess"
+          ]
+        },
+        "Ldezz/status/widget/phone/transport/v2/AncsConsumerCoreV2;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "liveRequestDuringReplay"
+          ]
+        },
+        "Ldezz/status/widget/phone/transport/v2/CarRemoteFrameQueueV1;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "containsSyncBoundary",
+            "discardPausedSync",
+            "expirePausedSync",
+            "pauseRejectedState",
+            "pauseRejectedSync"
+          ]
+        },
+        "Ldezz/status/widget/phone/transport/v2/ClassicAncsRecoveryPolicy;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "awaitEnrollment"
+          ]
+        },
+        "Ldezz/status/widget/phone/transport/v2/EnrolledConnectionRecoveryV2;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "publicationDisconnected",
+            "takeReplacementRetryCheck"
+          ]
+        },
+        "Ldezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "advanceRoutineStage",
+            "finishReplayBoost",
+            "maybeBoostReplay",
+            "recoverRoutineInvalidHandle"
+          ]
+        },
+        "Ldezz/status/widget/settings/SettingsDestinationCatalog$Group;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "fromId"
+          ],
+          "groups": [
+            "APP",
+            "DRIVER",
+            "HOME",
+            "HUD",
+            "NAVIGATION_MEDIA",
+            "PANELS",
+            "PASSENGER",
+            "PHONE",
+            "SMART_HOME",
+            "VEHICLE"
+          ]
+        },
+        "Ldezz/status/widget/settings/SettingsEditSession;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "hasOpenParent"
+          ]
+        },
+        "Ldezz/status/widget/sprut/SprutCloudTransport$Policy;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "confirmAlternate",
+            "mayInspectEarly"
+          ]
+        },
+        "Ldezz/status/widget/sprut/SprutHubController;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "checkDnsAfterHintLocked"
+          ]
+        },
+        "Ldezz/status/widget/transfer/DriveStore;": {
+          "dex": "classes2.dex",
+          "methods": [
+            "roots"
+          ]
+        }
+      },
+      "signatureOnlyDeclaredPermissions": [
+        "ru.natro.statuswidget.permission.SERVICE_MODE_INTERNAL"
+      ],
+      "embeddedGitSourceRevision": "b6f4bc29057ba7919657817f0e427576a79aaac2",
+      "renewalPayloadSha256": {
+        "lib/arm64-v8a/librenewal.so": "8b4b2c3b936de63f623f379e666462190939097619b4ebc61df42d5d33d4e1c0",
+        "lib/arm64-v8a/libnatroportal.so": "1b813eb8fb6d6363ff27d3af5a1dcfe3f08052901c818397d5190e8cdd74fcf5",
+        "assets/renewal/credits.txt": "6e2ac7921a3e786304aab017303824c1c445a5442a1a934ba77181e2d22ebcfa"
+      }
+    },
+    {
+      "file": "Navigator-30.3.0-Natro-4.0.9-signed.apk",
+      "sha256": "ea99312f653550dc96001ad4ef249d10d1834d77f3a8e5dd1ccb8697c1072dac",
+      "size": 156546666,
+      "package": "ru.yandex.yandexnavi",
+      "versionCode": 739564686,
+      "versionName": "30.3.0 Natro 4.0.9",
+      "certificateSha256": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+      "signerCount": 1,
+      "signatureV2": true,
+      "signatureV3": true,
+      "exactApi28SignatureVerified": true,
+      "sdkMetadata": {
+        "sdkVersion": 26,
+        "targetSdkVersion": 29
+      },
+      "sdkMetadataUnchangedFromPrevious": true,
+      "applicationLabels": [
+        "application-label:'Yandex Navi'",
+        "application-label-af:'Yandex Navi'",
+        "application-label-am:'Yandex Navi'",
+        "application-label-ar:'Yandex Navi'",
+        "application-label-as:'Yandex Navi'",
+        "application-label-az:'Yandex Navigator'",
+        "application-label-be:'Yandex Navi'",
+        "application-label-bg:'Yandex Navi'",
+        "application-label-bn:'Yandex Navi'",
+        "application-label-bs:'Yandex Navi'",
+        "application-label-ca:'Yandex Navi'",
+        "application-label-cs:'Yandex Navi'",
+        "application-label-da:'Yandex Navi'",
+        "application-label-de:'Yandex Navi'",
+        "application-label-el:'Yandex Navi'",
+        "application-label-en:'Yandex Navi'",
+        "application-label-en-AU:'Yandex Navi'",
+        "application-label-en-CA:'Yandex Navi'",
+        "application-label-en-GB:'Yandex Navi'",
+        "application-label-en-IN:'Yandex Navi'",
+        "application-label-en-SG:'Yandex Navi'",
+        "application-label-en-XC:'Yandex Navi'",
+        "application-label-es:'Yandex Navi'",
+        "application-label-es-419:'Yandex Navi'",
+        "application-label-es-AR:'Yandex Navi'",
+        "application-label-es-CO:'Yandex Navi'",
+        "application-label-es-ES:'Yandex Navi'",
+        "application-label-es-LA:'Yandex Navi'",
+        "application-label-es-MX:'Yandex Navi'",
+        "application-label-es-US:'Yandex Navi'",
+        "application-label-et:'Yandex Navi'",
+        "application-label-eu:'Yandex Navi'",
+        "application-label-fa:'Yandex Navi'",
+        "application-label-fi:'Yandex Navi'",
+        "application-label-fil:'Yandex Navi'",
+        "application-label-fr:'Yandex Navi'",
+        "application-label-fr-CA:'Yandex Navi'",
+        "application-label-gl:'Yandex Navi'",
+        "application-label-gu:'Yandex Navi'",
+        "application-label-he:'Yandex Navi'",
+        "application-label-hi:'Yandex Navi'",
+        "application-label-hr:'Yandex Navi'",
+        "application-label-hu:'Yandex Navi'",
+        "application-label-hy:'Yandex Navigator'",
+        "application-label-id:'Yandex Navi'",
+        "application-label-in:'Yandex Navi'",
+        "application-label-is:'Yandex Navi'",
+        "application-label-it:'Yandex Navi'",
+        "application-label-iw:'Yandex Navi'",
+        "application-label-ja:'Yandex Navi'",
+        "application-label-ka:'Yandex Navi'",
+        "application-label-kk:'Яндекс Навигатор'",
+        "application-label-km:'Yandex Navi'",
+        "application-label-kn:'Yandex Navi'",
+        "application-label-ko:'Yandex Navi'",
+        "application-label-ky:'Yandex Navi'",
+        "application-label-lo:'Yandex Navi'",
+        "application-label-lt:'Yandex Navi'",
+        "application-label-lv:'Yandex Navi'",
+        "application-label-mk:'Yandex Navi'",
+        "application-label-ml:'Yandex Navi'",
+        "application-label-mn:'Yandex Navi'",
+        "application-label-mr:'Yandex Navi'",
+        "application-label-ms:'Yandex Navi'",
+        "application-label-my:'Yandex Navi'",
+        "application-label-nb:'Yandex Navi'",
+        "application-label-ne:'Yandex Navi'",
+        "application-label-nl:'Yandex Navi'",
+        "application-label-nn:'Yandex Navi'",
+        "application-label-no:'Yandex Navi'",
+        "application-label-or:'Yandex Navi'",
+        "application-label-pa:'Yandex Navi'",
+        "application-label-pl:'Yandex Navi'",
+        "application-label-pt:'Yandex Navi'",
+        "application-label-pt-BR:'Yandex Navi'",
+        "application-label-pt-PT:'Yandex Navi'",
+        "application-label-ro:'Yandex Navi'",
+        "application-label-ru:'Яндекс Навигатор'",
+        "application-label-si:'Yandex Navi'",
+        "application-label-sk:'Yandex Navi'",
+        "application-label-sl:'Yandex Navi'",
+        "application-label-sq:'Yandex Navi'",
+        "application-label-sr:'Yandex Navi'",
+        "application-label-sr-Latn:'Yandex Navi'",
+        "application-label-sv:'Yandex Navi'",
+        "application-label-sw:'Yandex Navi'",
+        "application-label-ta:'Yandex Navi'",
+        "application-label-te:'Yandex Navi'",
+        "application-label-tg:'Yandex Navi'",
+        "application-label-th:'Yandex Navi'",
+        "application-label-tl:'Yandex Navi'",
+        "application-label-tr:'Yandex Navi'",
+        "application-label-tt:'Yandex Navi'",
+        "application-label-uk:'Яндекс Навігатор'",
+        "application-label-ur:'Yandex Navi'",
+        "application-label-uz:'Yandex Navi'",
+        "application-label-vi:'Yandex Navi'",
+        "application-label-zh:'Yandex Navi'",
+        "application-label-zh-CN:'Yandex Navi'",
+        "application-label-zh-HK:'Yandex Navi'",
+        "application-label-zh-TW:'Yandex Navi'",
+        "application-label-zu:'Yandex Navi'"
+      ],
+      "labelsUnchangedFromPrevious": true,
+      "permissionsUnchangedFromPrevious": true,
+      "addedPermissions": [],
+      "zipalign16KiB": true,
+      "ciPayloadEntriesUnchanged": 17227,
+      "previousSha256": "e74bd644f666c5ed34116f28080cfcb572760cefff50a5dd28d6ac34ce4bb4eb",
+      "homeAndSettingsDeclarations": {
+        "Lru/natro/navigation/FloatingWindowController;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "applyHomeTopBarDecision"
+          ]
+        },
+        "Lru/natro/navigation/GuidanceDecision;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "accept",
+            "routeFinished",
+            "routeLost"
+          ]
+        },
+        "Lru/natro/navigation/GuidanceRefresh;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "due",
+            "observed",
+            "recordFix",
+            "takeNewFix"
+          ],
+          "requiredOverload": "takeNewFix(JD)Z",
+          "detachedOverload": "observed(JJDZZ)V"
+        },
+        "Lru/natro/navigation/GuidanceTurn;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "annotations",
+            "select"
+          ],
+          "requiredOverload": "select(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;ZLjava/util/function/Supplier;Ljava/util/function/BooleanSupplier;)Lru/natro/navigation/GuidanceTurn$Reading;"
+        },
+        "Lru/natro/navigation/HomeTopBarPolicy;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "enteringWindow",
+            "hide",
+            "statusFlags",
+            "statusUi",
+            "windowFlags"
+          ]
+        },
+        "Lru/natro/navigation/HudMapRenderer;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "expediteResumedFrame",
+            "requestImmediateLayout"
+          ]
+        },
+        "Lru/natro/navigation/ManeuverDestinationVisibility;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "prepare"
+          ]
+        },
+        "Lru/natro/navigation/ManeuverGapReporter;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "observe",
+            "setEnabled"
+          ]
+        },
+        "Lru/natro/navigation/MapOverlayPlacementCoordinator$TurnPlan;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "considerCursorStrip",
+            "entryFailure"
+          ],
+          "requiredOverload": "considerCursorStrip(Ljava/util/List;)V"
+        },
+        "Lru/natro/navigation/MapOverlayPlacementCoordinator;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "approachFailure",
+            "attachmentBounds",
+            "attachmentClear",
+            "cursorSideEdge",
+            "entryAnchorFailure",
+            "inSoftStrip",
+            "visibleTip"
+          ]
+        },
+        "Lru/natro/navigation/NavigationBridgeClient;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "reportHomeWindow"
+          ]
+        },
+        "Lru/natro/navigation/NavigationPositionPolicy$FixOrder;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "accept",
+            "delayed",
+            "reset"
+          ]
+        },
+        "Lru/natro/navigation/NavigatorStatePublisher;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "probeGuidance",
+            "readManoeuvre",
+            "setGapDiagnostics"
+          ]
+        },
+        "Lru/natro/navigation/PrimaryTurnPlacemark;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "consumeRoomCheck",
+            "reservationFailure",
+            "withdrawConflict"
+          ]
+        },
+        "Lru/natro/navigation/RouteFactoryCard;": {
+          "dex": "classes19.dex",
+          "methods": [
+            "clearLabels",
+            "selectLabels"
+          ]
+        }
+      },
+      "changedFromPrevious": [
+        "AndroidManifest.xml",
+        "classes19.dex"
+      ]
+    }
+  ],
+  "protectedAreasPair": {
+    "schema": 1,
+    "capabilityBit": 17,
+    "capabilityValue": 131072,
+    "message": 23,
+    "natroSha256": "be64def8d4f9518ab9e965c22c5b88bdca9c2b513aa07b73f262d9cd85ee8264",
+    "navigatorSha256": "ea99312f653550dc96001ad4ef249d10d1834d77f3a8e5dd1ccb8697c1072dac",
+    "checks": {
+      "natroContractFields": true,
+      "natroCapabilityGate": true,
+      "natroMessageSend": true,
+      "natroGeometryKeys": true,
+      "natroPublicationPath": true,
+      "natroDrawCollectors": true,
+      "navigatorContractFields": true,
+      "navigatorCapabilityAdvertisement": true,
+      "navigatorMessageDispatch": true,
+      "navigatorGeometryApply": true,
+      "navigatorCoordinatorReserve": true
+    },
+    "verifiedPaths": [
+      "HudCanvasView.onDraw -> MapProtectedAreasCollector.begin/finish",
+      "InstrumentClusterView.onDraw -> MapProtectedAreasCollector.begin/finish",
+      "HudCompositeView -> MapProtectedAreasPublisher.publish",
+      "InstrumentPanelView -> MapProtectedAreasPublisher.publish",
+      "MapProtectedAreasPublisher.publish -> NavigationHudEndpointService.publishMapProtectedAreas",
+      "NavigationHudEndpointService.sendProtectedAreas -> send(message=23)",
+      "NavigationBridgeClient.sendHello -> Bundle.putLong(capabilities & 131072)",
+      "NavigationBridgeClient.onMessage(case=23) -> applyProtectedAreas",
+      "NavigationBridgeClient.applyProtectedAreas -> HudMapRenderer.updateProtectedAreas",
+      "HudMapRenderer.updateProtectedAreas -> MapOverlayPlacementCoordinator.setProtectedAreas",
+      "MapOverlayPlacementCoordinator.beginLayout -> app_overlay reservations"
+    ],
+    "physicalKx11Verification": "pending"
+  },
+  "physicalKx11Verification": "pending"
+}
