@@ -19,6 +19,10 @@ class PersistentCardAreasTest(unittest.TestCase):
             "private void drawNavigationManeuverDetails(", "private void drawNavigationInfo("))
         insets = method((JAVA / "hud/ManeuverCardInsets.java").read_text(), "public final class ManeuverCardInsets")
         insets = insets.replace("public final class", "static final class").replace("JSONObject", "Options")
+        renderer = (JAVA / "hud/StockManeuverCardRenderer.java").read_text()
+        layout = renderer[renderer.index("    private long layoutGeneration"):renderer.index("    public void recordInsets(")]
+        layout += method(renderer, "public void recordInsets(")
+        layout = layout.replace("JSONObject", "Options").replace("android.os.SystemClock", "Clock")
         replay = r'''import java.util.*;
 import dezz.status.widget.navigation.MapProtectedAreasCollector;
 import dezz.status.widget.navigation.ManeuverCardLayoutState;
@@ -41,7 +45,14 @@ class CardReplay {
  static class StockManeuverCardState {boolean enabled=true,visible=true;String nextRoad="";
   StockManeuverCardState forHudCard(){return this;}}
  static class StockManeuverCardRenderer {static final StockManeuverCardState EDITOR_PREVIEW=new StockManeuverCardState();}
- static class Renderer {boolean resources=true;boolean available(StockManeuverCardState c){return c.enabled&&c.visible&&resources;}
+ static class Clock {static long now;static long elapsedRealtime(){return now;}}
+ static class DiagnosticJournal {
+  static long generation=1;static int count;static String line="";
+  static long recordingGeneration(){return generation;}
+  static void infoAsync(String name,String detail){count++;line=detail;}
+ }
+ static class Renderer {String target="test";boolean editor=false;LAYOUT_METHOD
+  boolean resources=true;boolean available(StockManeuverCardState c){return c.enabled&&c.visible&&resources;}
   void draw(Canvas c,StockManeuverCardState s,RectF b,Options o,float scale,int size,int weight,int text,int detail){if(available(s)&&!b.isEmpty()&&(Color.alpha(text)>0||(!s.nextRoad.isEmpty()&&o.optBoolean("showDirection",true)&&Color.alpha(detail)>0)))c.draws++;}}
  static class HudConfig {int globalBrightness=100;}
  static class HudElementConfig {Options options=new Options();int brightness=100,fontSizeSp=25,fontWeight=700;}
@@ -105,8 +116,15 @@ class CardReplay {
   item.options.put("separateCardPadding",true);
   item.options.put("cardPaddingLeftPx",30);item.options.put("cardPaddingTopPx",0);
   item.options.put("cardPaddingRightPx",3);item.options.put("cardPaddingBottomPx",5);
+  Clock.now+=5000;
   h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
   check(Arrays.equals(h.frame,new float[]{50,20,217,155}),"asymmetric insets must also protect the correct inner area");
+  check(DiagnosticJournal.line.contains("left_px=30.0, top_px=0.0, right_px=3.0, bottom_px=5.0"),
+    "report fitted edges on h");
+  int hCount=DiagnosticJournal.count;
+  Clock.now+=5000;
+  h.renderer.recordInsets(new ManeuverCardInsets(item.options,1f),item.options);
+  check(DiagnosticJournal.count==hCount,"avoid stable frame diagnostics");
   item.options.put("separateCardPadding",false);
   h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
   check(Arrays.equals(h.frame,new float[]{32,32,208,148}),"uniform mode must ignore saved separate values");
@@ -129,8 +147,15 @@ class CardReplay {
   e.options.put("separateCardPadding",true);
   e.options.put("cardPaddingLeftPx",30);e.options.put("cardPaddingTopPx",0);
   e.options.put("cardPaddingRightPx",3);e.options.put("cardPaddingBottomPx",5);
+  Clock.now+=5000;
   c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
   check(Arrays.equals(c.frame,new float[]{50,20,217,155}),"asymmetric insets must also protect the correct inner area");
+  check(DiagnosticJournal.line.contains("left_px=30.0, top_px=0.0, right_px=3.0, bottom_px=5.0"),
+    "report fitted edges on c");
+  int cCount=DiagnosticJournal.count;
+  Clock.now+=5000;
+  c.renderer.recordInsets(new ManeuverCardInsets(e.options,1f),e.options);
+  check(DiagnosticJournal.count==cCount,"avoid stable frame diagnostics");
   c.commandCard.enabled=false;run.navigationTurnDistance="300 м";
   c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
   check(Arrays.equals(c.frame,new float[]{50,20,217,155}),"legacy fallback must use the same custom insets");
@@ -148,7 +173,7 @@ class CardReplay {
   c.begin();c.drawNavigationInfo(c.canvas,run,bounds,new NavigationSnapshotV2());c.end();check(c.canvas.draws==1&&c.blocked(60,35,80,45)&&!c.blocked(21,21,25,25),"composite blue details protected while empty padding remains free");
   c.begin();c.drawNavigationInfo(c.canvas,run,bounds,null);c.end();check(c.canvas.draws==0&&c.frame.length==0,"stale snapshot clears composite protection");
  }
-}'''.replace("INSETS", insets).replace("HUD_METHODS", hud_methods).replace("CLUSTER_METHODS", cluster_methods)
+}'''.replace("INSETS", insets).replace("LAYOUT_METHOD", layout).replace("HUD_METHODS", hud_methods).replace("CLUSTER_METHODS", cluster_methods)
         with tempfile.TemporaryDirectory() as temporary:
             file = Path(temporary) / "CardReplay.java"
             file.write_text(replay)
