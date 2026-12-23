@@ -89,7 +89,30 @@ public class Probe {
                     first=t;
                 }
             }
-            assert first>=gap && first-gap<1000 && probes==19 && r.delay(20000)<0;
+            assert first>=gap && first-gap<1000 && probes==25 && r.delay(20000)<0;
+        }
+        // Evening drive on Dec 23. The first two durations are relative
+        // to the *new* route epoch (449-340 and 1367-1252). Assume the
+        // callback is lost; the old fix and a stale epoch must never win.
+        for (int gap : new int[]{109,115,208,449,1367,1694}) {
+            r.clear(); r.observed(21,0,30,true,true);
+            int first = -1, reads = 0;
+            for (int t=0; t<=18000; t+=5) {
+                if (t%40==0) r.observed(21,t,30,true,true);
+                if (!r.due(21,t)) continue;
+                reads++;
+                assert !r.takeNewFix(20,31) && !r.takeNewFix(21,30);
+                if (t>=gap && r.takeNewFix(21,31)) {
+                    assert first<0;
+                    first=t;
+                }
+            }
+            assert first>=gap && first-gap<=85 && reads==25 && r.delay(18000)<0;
+            r.recordFix(21,32);
+            r.observed(21,18005,32,true,true);
+            assert r.delay(18005)==75;
+            r.observed(21,18010,32,false,false);
+            assert r.delay(18010)==550;
         }
         r.observed(13,0,1,true,true);
         assert r.due(13,75) && !r.takeNewFix(14,2);

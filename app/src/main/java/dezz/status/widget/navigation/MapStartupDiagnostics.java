@@ -293,10 +293,14 @@ public final class MapStartupDiagnostics {
         long offset(long time) { return time < 0 ? -1 : time - lease.born; }
 
         void log(String stage, String detail) {
+            log(stage, "", detail);
+        }
+
+        void log(String stage, String summary, String detail) {
             lastLogMs = SystemClock.elapsedRealtime();
             DiagnosticJournal.infoAsync("map-startup", "profile=" + (lease.isCluster ? "cluster" : "hud")
                     + ", generation=" + lease.generation + ", trace_id=" + traceId + ", trace_epoch=" + epoch
-                    + ", stage=" + stage + ", elapsed_ms=" + (lastLogMs - started)
+                    + ", stage=" + stage + summary + ", elapsed_ms=" + (lastLogMs - started)
                     + ", lease_age_ms=" + (lastLogMs - lease.born)
                     + ", mono_ms=" + lastLogMs + ", " + detail);
         }
@@ -305,8 +309,10 @@ public final class MapStartupDiagnostics {
             if (done) return;
             done = true;
             Workers.TRACE.removeCallbacks(tick);
-            log("end", "reason=" + reason + ", last_state=" + lastState + ", " + stats.summary()
-                    + ", copies=" + copies + ", copy_failures=" + failures
+            // CausalDiagnostics retains 250 characters of STATE. Keep the sampled
+            // white span and terminal state before clocks and extended details.
+            log("end", ", " + stats.whiteSummary() + ", reason=" + reason + ", last_state=" + lastState,
+                    stats.sampleDetails() + ", copies=" + copies + ", copy_failures=" + failures
                     + ", pending_timeouts=" + totalPendingTimeouts
                     + ", copy_pending=" + pending + ", max_copy_ms=" + maxCopyMs
                     + ", physical_display_verified=false, " + snapshot(SystemClock.elapsedRealtime()));

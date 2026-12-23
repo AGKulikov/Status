@@ -14,6 +14,7 @@ import android.text.TextUtils;
 import org.json.JSONObject;
 import java.util.List;
 import dezz.status.widget.hud.ManeuverCardSpacing.Block;
+import dezz.status.widget.diagnostics.DiagnosticJournal;
 import dezz.status.widget.navigation.StockManeuverCardState;
 import dezz.status.widget.navigation.StockManeuverResources;
 import dezz.status.widget.navigation.ManeuverCardDiagnostics;
@@ -38,6 +39,35 @@ public final class StockManeuverCardRenderer {
     private final StockManeuverResources resources;
     private final ManeuverCardDiagnostics.Target target;
     private final boolean editor;
+    private long layoutGeneration = -1, layoutAt;
+    private float lastLeft, lastTop, lastRight, lastBottom;
+    private int lastGap;
+    private boolean lastSeparate;
+
+    /** Report fitted edges only on changes. No labels, artwork, destinations or per-frame strings. */
+    public void recordInsets(ManeuverCardInsets fitted, JSONObject options) {
+        long generation = DiagnosticJournal.recordingGeneration();
+        if (generation < 0) return;
+        boolean separate = options.optBoolean(ManeuverCardInsets.SEPARATE, false);
+        int gap = options.optInt("textRowGapPx", 2);
+        if (generation == layoutGeneration) {
+            if (lastLeft == fitted.left && lastTop == fitted.top && lastRight == fitted.right
+                    && lastBottom == fitted.bottom && lastGap == gap && lastSeparate == separate) return;
+            if (android.os.SystemClock.elapsedRealtime() - layoutAt < 5000L) return;
+        }
+        lastLeft = fitted.left;
+        lastTop = fitted.top;
+        lastRight = fitted.right;
+        lastBottom = fitted.bottom;
+        lastGap = gap;
+        lastSeparate = separate;
+        layoutAt = android.os.SystemClock.elapsedRealtime();
+        layoutGeneration = generation;
+        DiagnosticJournal.infoAsync("maneuver-insets", "target=" + target + ", editor=" + editor
+                + ", separate=" + separate + ", left_px=" + fitted.left + ", top_px=" + fitted.top
+                + ", right_px=" + fitted.right + ", bottom_px=" + fitted.bottom
+                + ", configured_gap_px=" + gap + ", physical_pixels=unverified");
+    }
     private final android.graphics.Rect ink = new android.graphics.Rect();
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

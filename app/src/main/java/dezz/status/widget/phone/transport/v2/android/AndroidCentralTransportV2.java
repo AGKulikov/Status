@@ -143,6 +143,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
      */
     private static final long CAR_REMOTE_NO_RESPONSE_SETTLE_MS = 60L;
     private static final long CAR_REMOTE_INTER_FRAME_MS = 40L;
+    private static final long CAR_REMOTE_CATALOG_GAP_MS = 140L;
+    private static final long CAR_REMOTE_RECENT_PULSE_MS = 1_000L;
     private static final long CAR_REMOTE_ANCS_PAUSE_MS = 250L;
     private static final int CAR_REMOTE_REJECT_LIMIT = 5;
     private static final long CAR_REMOTE_RETRY_BASE_MS = 80L;
@@ -427,6 +429,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     // Route-worker timestamps. No-response callbacks are hints about Android's local
     // queue only. Neither absence nor arrival acknowledges a command at the peer.
     private long carRemoteSubmittedAt = -1L;
+    private long carRemoteLastPulseAt = -1L;
     private long carRemoteRejectedStateAt = -1L;
     private boolean carRemotePulseUsed;
     private Runnable telemetryRefreshTimer;
@@ -1013,6 +1016,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             case WAIT_REASSERT:
             case WAIT_SYSTEM_CONNECTION:
                 selectedPhonePresencePending = false;
+                if (owner != null && state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
+                        && owner.connectionAttempt.replacementScan(state.expected)) {
+                    // On KX11 the queued Classic edge stopped the scan within milliseconds.
+                    // Leave the original timer and exact LE wake active. Never replay this edge.
+                    diagnosticDecision("presence_deferred", "replacement_waiting_for_le", "");
+                    return;
+                }
                 if (owner != null && owner.connectionAttempt.waitingForPresence(state.expected)) {
                     // HFP stayed connected throughout the 3.8.9 failure series. In this
                     // window only fresh, connectable, enrolled LE presence can advance it.
@@ -2313,8 +2323,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         + ", " + connectionRecoverySnapshot(SystemClock.elapsedRealtime()));
         if (!retained.accepted) return false;
         // The update-specific positive registration check has already preserved the
-        // original late-success budget. Consume an early Classic hint only in that
-        // exact wait, never on an unproven owner, a later retry or a slow-133 scan.
+        // original late-success budget. Remember an early Classic hint only in this
+        // exact wait for a possible later 133. It cannot preempt the early LE scan.
         if (replacementCheck && enrollmentPresenceAt >= 0L) {
             long age = SystemClock.elapsedRealtime() - enrollmentPresenceAt;
             enrollmentPresenceAt = -1L;
@@ -2534,6 +2544,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         carRemoteRetryNotBeforeMillis = 0L;
         carRemoteNoResponseWrites = 0L;
         carRemoteSubmittedAt = -1L;
+        carRemoteLastPulseAt = -1L;
         carRemoteRejectedStateAt = -1L;
         carRemotePulseUsed = false;
         if (pendingGatt != null && (pendingGatt.type == RawOperation.WRITE_CAR_REMOTE
@@ -2545,6 +2556,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private void carRemoteWritePulse(long receivedAt, PendingGattOperation atReceipt) {
         if (carRemoteSubmittedAt < 0L || receivedAt < carRemoteSubmittedAt) return;
         carRemoteSubmittedAt = -1L;
+        carRemoteLastPulseAt = receivedAt;
         if (atReceipt != null || carRemoteRejectedStateAt < 0L || receivedAt <= carRemoteRejectedStateAt
                 || carRemotePulseUsed || carRemoteDrainTimer == null
                 || !carRemoteWrites.singleStatePending() || pendingGatt != null
@@ -2613,6 +2625,19 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 || !controlRetryTimers.isEmpty()) {
             scheduleCarRemoteDrain(CAR_REMOTE_ANCS_PAUSE_MS);
             return;
+        }
+        // If this stack recently emitted WRITE callbacks but the preceding accepted write
+        // is still silent, leave a short gap before CATALOG only. No pending ATT slot,
+        // no assumption of remote delivery and no renewable timer on a missing callback.
+        if (carRemoteWriteTimeouts == 0 && carRemoteSubmittedAt >= 0L && carRemoteLastPulseAt >= 0L
+                && carRemoteLastPulseAt <= carRemoteSubmittedAt
+                && carRemoteSubmittedAt - carRemoteLastPulseAt < CAR_REMOTE_RECENT_PULSE_MS
+                && carRemoteWrites.catalogAtHead()) {
+            long elapsed = SystemClock.elapsedRealtime() - carRemoteSubmittedAt;
+            if (elapsed >= 0L && elapsed < CAR_REMOTE_CATALOG_GAP_MS) {
+                scheduleCarRemoteDrain(CAR_REMOTE_CATALOG_GAP_MS - elapsed);
+                return;
+            }
         }
         byte[] frame = carRemoteWrites.poll();
         if (frame == null) return;
@@ -2702,6 +2727,8 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             scheduleCarRemoteDrain(retryMs);
             if (rejects == 1) reportPlatformDiagnostic(exactOwner.ownerToken,
                     "c5_retry first_delay_ms=" + retryMs + ", threw=" + threw
+                            + ", frame=" + IphoneCarRemoteProtocolV1.decode(frame).type
+                            + ", prior_write_silent=" + (carRemoteSubmittedAt >= 0L)
                             + ", ancsPreserved=true");
             return;
         }

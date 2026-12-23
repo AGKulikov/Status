@@ -234,9 +234,6 @@ public final class AppRuntimeBootstrap {
     }
 
     private static void maybeShowCrashReport(@NonNull AppCompatActivity activity) {
-        File crashFile = new File(activity.getCacheDir(), StatusWidgetApplication.CRASH_FILE);
-        if (!crashFile.exists() || !crashFile.canRead()) return;
-
         // Reading a large stack/diagnostic tail must not extend Activity.onCreate. Reuse Android's
         // process-shared serial executor; this submits immediately without creating another pool.
         try {
@@ -255,12 +252,16 @@ public final class AppRuntimeBootstrap {
                 } catch (RuntimeException ignored) {
                 }
                 try {
+                    File crashFile = new File(activity.getCacheDir(), StatusWidgetApplication.CRASH_FILE);
+                    if (!crashFile.exists() || !crashFile.canRead()) return;
                     String content = consumeCrashReport(crashFile);
                     if (content == null) return;
                     activity.runOnUiThread(() -> {
                         if (activity.isFinishing() || activity.isDestroyed()) return;
                         showCrashReport(activity, content);
                     });
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "Could not load crash report", error);
                 } finally {
                     try {
                         android.os.Process.setThreadPriority(previousPriority);

@@ -217,6 +217,13 @@ public final class AncsConnectionAttemptV2 {
         return true;
     }
 
+    /** A Classic edge must leave the one early, positively registered LE scan intact. */
+    public boolean replacementScan(BleRouteToken scan) {
+        return advancedByMs > 0L && attempts == 1 && reassertCalls == 0 && callbackCount == 0
+                && scan != null && token != null && token.sameOwner(scan)
+                && scan.operationId > token.operationId;
+    }
+
     public synchronized boolean firstResponseQueued() {
         return attempts > 0 && connectionReceived && callbackCount == 0 && !queuedReceiptExpired;
     }
@@ -229,7 +236,7 @@ public final class AncsConnectionAttemptV2 {
 
     private long firstRetryAdvance(long timeoutMillis) {
         if (advancedByMs <= 0L || attempts != 2 || reassertCalls != 1 || callbackCount != 0) return 0L;
-        // A Classic hint or exact LE presence can end the first scan immediately.
+        // Exact LE presence can end the first scan immediately.
         // Keep at least the nominal 8 + 1 + 8 s, even then.
         long firstRetryAt = timeoutMillis + AndroidCentralRoute.FIRST_REGISTERED_REASSERT_MS;
         return Math.max(advancedByMs, firstRetryAt - (startedAt - firstStartedAt));

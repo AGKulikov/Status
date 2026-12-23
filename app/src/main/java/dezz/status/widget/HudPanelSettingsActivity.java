@@ -87,6 +87,7 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        RuntimeSnapshotPreferences.openingSettings();
         preferences = new Preferences(this);
         store = new HudPanelStore(preferences);
         config = store.load();
@@ -333,6 +334,7 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
 
     @dezz.status.widget.settings.SettingsSearchForm(choices="config.elements")
     private void editElement(@NonNull HudElementConfig item) {
+        RuntimeSnapshotPreferences.openingSettings();
         if (item.type == HudElementType.BACKDROP) {
             editBackdrop(item);
             return;

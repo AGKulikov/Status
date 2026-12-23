@@ -1769,6 +1769,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         if (shownCard.enabled || element.options.optBoolean(ManeuverCardInsets.SEPARATE, false)) {
             ManeuverCardInsets inset = new ManeuverCardInsets(element.options, 1f);
             inset.fit(bounds.width(), bounds.height());
+            if (shownCard.enabled) commandCardRenderer().recordInsets(inset, element.options);
             inner = new RectF(bounds.left + inset.left, bounds.top + inset.top,
                     bounds.right - inset.right, bounds.bottom - inset.bottom);
         }

@@ -160,6 +160,23 @@ public class TraceReplay {
   check(has("generation=3,","readiness_ack=invalidated_bridge_lost, readiness_ack_age_ms=-1"));
   MapStartupDiagnostics.end(false,3,"test_end");MapStartupDiagnostics.end(true,2,"test_end");Handler.drain();
   check(Handler.queued()==0);
+  // In 4.1.0 the 250-character incident STATE stopped midway through white_sample_span_ms.
+  // Two white samples, then a transparent readback. Exercise both reports at the trace limit.
+  for(boolean cluster:new boolean[]{true,false}){
+   long start=SystemClock.elapsedRealtime();
+   PixelCopy.patterned=false;PixelCopy.color=0xffffffff;
+   MapStartupDiagnostics.begin(cluster,new Surface(),Long.MAX_VALUE,800,500,160);
+   Handler.until(start+500);PixelCopy.color=0;Handler.until(start+120000);
+   String line=DiagnosticJournal.lines.get(DiagnosticJournal.lines.size()-1);
+   check(line.startsWith("map-startup profile="+(cluster?"cluster":"hud")));
+   String state=line.substring("map-startup ".length(),"map-startup ".length()+250);
+   check(state.contains("stage=end,")&&state.contains("white_samples=2, white_episodes=1, white_sample_span_ms=500,"));
+   check(state.contains("reason=observation_limit, last_state=transparent_readback_unverified,"));
+   check(line.contains("first_white_ms=0, first_content_candidate_ms=-1, content_samples=0"));
+   check(line.contains("physical_display_verified=false")&&line.contains("absence_inference=unsupported"));
+   MapStartupDiagnostics.end(cluster,Long.MAX_VALUE,"test_end");Handler.drain();
+   check(Handler.queued()==0&&Bitmap.live==0);
+  }
  }
 } """,
         }

@@ -389,7 +389,7 @@ public final class SettingsEditorLayout extends LinearLayout {
                     || control instanceof SeekBar || CONTROL_ROW_TAG.equals(control.getTag());
             if (last == null || !input || anchor != null) {
                 section = explicit != null ? explicit.section
-                        : SettingsEditorCatalog.section(getContext(), label(control), section);
+                        : SettingsEditorCatalog.section(label(control), section);
                 last = new FieldGroup(getContext(), pageFor(section));
                 LayoutParams row = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
                 row.bottomMargin = dp(8);

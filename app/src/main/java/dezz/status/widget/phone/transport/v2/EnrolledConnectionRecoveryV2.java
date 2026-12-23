@@ -93,7 +93,7 @@ public final class EnrolledConnectionRecoveryV2 {
         return current(record, now) && now - lastFailureMs < 12_000L;
     }
 
-    /** The Classic prompt displaces the first LE scan, but cannot prove LE availability. */
+    /** Record the early Classic edge for a possible later 133. It cannot prove LE availability. */
     public void earlyClassicPrompt(BleRouteToken owner) {
         if (owner != null && owner.epoch.equals(activeEpoch) && afterReplacement
                 && initialCheckUsed && failedOwner == null) earlyClassicOwner = owner;

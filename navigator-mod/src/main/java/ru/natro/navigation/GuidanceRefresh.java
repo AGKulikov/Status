@@ -8,19 +8,22 @@ final class GuidanceRefresh {
     // A retained user route may be unmatched through a junction for many
     // seconds. Read the engine, never extend the lifetime of the previous turn.
     // A quiet producer gets one finite budget; timer reads never re-arm it.
-    private static final long[] REACQUIRE = {75, 200, 480, 1000, 1750, 2500,
+    // Extra slots only in the initial junction window. Beyond 1.75 s both
+    // the cadence and the terminal deadline stay unchanged.
+    private static final long[] REACQUIRE = {75, 125, 200, 250, 350, 480, 750, 1000,
+            1250, 1450, 1750, 2500,
             3500, 4500, 5500, 6500, 7500, 8500, 9500, 10500, 11500, 12500, 13500, 14500, 15500};
     private static final long[] MISSING = {75, 200, 480, 1100, 2100};
     private static final long MAX_LATE_MS = 250L;
     private long epoch = -1, started;
-    private double watermark;
+    private double watermark, armedAtFix;
     private long[] delays;
     private int step;
 
     void clear() {
         epoch = -1;
         delays = null;
-        watermark = 0;
+        watermark = armedAtFix = 0;
     }
 
     // Map-only frames can arrive between two JSON snapshots. Remember their
@@ -46,6 +49,12 @@ final class GuidanceRefresh {
         // bounded watch even then. Its first timed fix establishes a baseline,
         // never a publishable sample. A fixed-only row can outlive its last
         // callback for just 250 ms and does not mean map matching has recovered.
+        // A repeated Windshield event with the same location must neither
+        // postpone the next read nor renew an exhausted watch. Map-only
+        // frames can already have advanced watermark before this callback.
+        if (detached && delays == REACQUIRE && at >= started && valid(locationTime)
+                && locationTime <= armedAtFix) return;
+        armedAtFix = valid(locationTime) ? locationTime : 0;
         epoch = route;
         started = at;
         delays = detached ? REACQUIRE : missing ? MISSING : SILENT;

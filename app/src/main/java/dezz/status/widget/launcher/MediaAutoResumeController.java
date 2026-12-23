@@ -442,11 +442,12 @@ public final class MediaAutoResumeController {
             waitForWifi(app, state, bootToken, attempt, target);
             return;
         }
+        String wifiTiming = null;
         if (!observing && YANDEX_MUSIC_PACKAGE.equals(target)) {
             long connectedAt = SystemClock.elapsedRealtime();
-            String wait = MediaAutoResumeWifi.release(bootToken, connectedAt, attempt == 0);
-            if (wait != null) {
-                DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_connected, " + wait
+            wifiTiming = MediaAutoResumeWifi.release(bootToken, connectedAt, attempt == 0);
+            if (wifiTiming != null) {
+                DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_connected, " + wifiTiming
                         + ", since_capture_ms=" + elapsedSince(state, KEY_CAPTURE_ELAPSED, connectedAt));
             }
         } else {
@@ -533,6 +534,7 @@ public final class MediaAutoResumeController {
                         KEY_PLAN_ANCHOR_ELAPSED, dispatchStartedAt)
                         + ", dispatchDurationMs="
                         + Math.max(0L, dispatchFinishedAt - dispatchStartedAt)
+                        + (wifiTiming == null ? "" : ", " + wifiTiming)
                         + ", " + trace.detail);
         if (trace.result == MediaResumeCommand.Result.ALREADY_PLAYING) {
             Log.i(TAG, "Playback is already active; no duplicate command sent");

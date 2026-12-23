@@ -59,7 +59,7 @@ public class C5PriorityReplay {
   boolean closed,ingressFrozen;
   long carRemoteRetryNotBeforeMillis,carRemoteNoResponseWrites;
   int carRemoteWriteTimeouts,subscriptionWrites;
-  long carRemoteSubmittedAt=-1L,carRemoteRejectedStateAt=-1L;boolean carRemotePulseUsed;
+  long carRemoteSubmittedAt=-1L,carRemoteRejectedStateAt=-1L,carRemoteLastPulseAt=-1L;boolean carRemotePulseUsed;
   PendingGattOperation pendingGatt;
   AncsRequestTokenV2 deferredAncsRequest;
   Map<AncsRequestTokenV2,Runnable> requestTimers=new HashMap<>();
@@ -271,6 +271,39 @@ public class C5PriorityReplay {
   check(t.trace.stream().anyMatch(v->v.contains("call_ms=0, settle_late_ms=3993")),"late pacing timer");
   check(t.owner.gatt.calls.size()==1&&t.pendingGatt==null,"no replay after acceptance");
  }
+ static void catalog410(){
+  for(int mode=0;mode<7;mode++){
+   Transport t=ready(0);Gatt g=t.owner.gatt;t.carRemoteWrites.clear();
+   for(int n=0;n<3;n++) t.carRemoteWrites.offer(bootstrapFrame(n));
+   t.drainCarRemoteWrites();Handler.advance(50);
+   if(mode!=1)t.carRemoteWritePulse(SystemClock.now,t.pendingGatt);
+   Handler.advance(100);
+   check(g.calls.equals(List.of(0L,100L)),"normal catalog pacing");
+   if(mode==0||mode==3)g.busyUntil=225;
+   Handler.advance(160);
+   if(mode==2)t.carRemoteWritePulse(SystemClock.now,null);
+   Handler.advance(200);
+   if(mode==1||mode==2){
+    check(g.calls.equals(List.of(0L,100L,200L)),"no penalty on callbackless or timely stacks");
+    continue;
+   }
+   check(g.calls.size()==2&&t.pendingGatt==null&&t.carRemoteWrites.size()==1,"gap keeps head and leaves ATT free");
+   if(mode==3)t.deferredAncsRequest=REQUEST;
+   if(mode==4)t.clearCarRemoteChannel();
+   if(mode==5)t.ingressFrozen=true;
+   Handler.advance(225);if(mode!=6)t.carRemoteWritePulse(SystemClock.now,null);
+   Handler.advance(239);
+   check(g.calls.size()==2,"WRITE callback does not advance catalog");
+   Handler.advance(240);
+   if(mode==3){
+    check(g.calls.size()==2,"ANCS must win");t.deferredAncsRequest=null;Handler.advance(490);
+   }
+   if(mode==4||mode==5){
+    check(g.calls.size()==2&&t.carRemoteWrites.isEmpty(),"no stale retry after teardown");continue;
+   }
+   check(g.sequences.equals(List.of(1L,2L,3L))&&g.calls.size()==3,"silent WRITE preserves order, no extra call");
+  }
+ }
  static void catalog405(){
   Transport t=bootstrap(3000);Gatt g=t.owner.gatt;
   check(t.carRemoteWrites.size()==90&&t.pendingGatt==null,"lost rejected catalog head or its 89 followers");
@@ -379,6 +412,9 @@ public class C5PriorityReplay {
 
     def test_owner_slot_age_separates_slow_platform_and_slow_timer(self):
         self.replay("separateCallAndSettleTime")
+
+    def test_field410_catalog_waits_for_busy_slot_without_blocking_ancs(self):
+        self.replay("catalog410")
 
     def test_field405_preserves_89_followers_and_priority(self):
         self.replay("catalog405")

@@ -88,7 +88,7 @@ final class MapOverlayPlacementCoordinator {
 
     /** Runtime app composition, in this MapWindow's physical pixels; no settings are changed. */
     void setProtectedAreas(float[] viewport, float[] rectangles) {
-        if (!java.util.Arrays.equals(viewportMask, viewport)) forgetFollowingRoom();
+        if (!java.util.Arrays.equals(viewportMask, viewport)) invalidateRoomGeometry();
         viewportMask = null;
         if (viewport != null && (viewport.length == 7 || viewport.length == 11)) {
             boolean finite = true;
@@ -288,7 +288,7 @@ final class MapOverlayPlacementCoordinator {
     boolean isHud() { return hud; }
 
     void attach(Object nextMapWindow, int width, int height) {
-        forgetFollowingRoom();
+        invalidateRoomGeometry();
         resetTurnPlan();
         mapWindow = nextMapWindow;
         viewportWidth = Math.max(1, width);
@@ -301,7 +301,7 @@ final class MapOverlayPlacementCoordinator {
 
     void detach() {
         reservations.clear();
-        forgetFollowingRoom();
+        invalidateRoomGeometry();
         resetTurnPlan();
         mapWindow = null;
         viewportWidth = 0;
@@ -314,7 +314,7 @@ final class MapOverlayPlacementCoordinator {
     /** Caches immutable route coordinates once per route epoch; no MapKit object is retained. */
     void updateRoute(long nextRouteEpoch, Object drivingRoute) {
         if (drivingRoute != null && nextRouteEpoch == routeEpoch && !routePoints.isEmpty()) return;
-        forgetFollowingRoom();
+        invalidateRoomGeometry();
         resetTurnPlan();
         routeEpoch = nextRouteEpoch;
         routePoints.clear();
@@ -350,7 +350,7 @@ final class MapOverlayPlacementCoordinator {
                                double segmentPosition, double latitude, double longitude,
                                int cursorSizePx) {
         routeActive = active;
-        if (!active || !progressValid) forgetFollowingRoom();
+        if (!active || !progressValid) invalidateRoomGeometry();
         currentRouteSegmentIndex = active && progressValid ? Math.max(0, segmentIndex) : -1;
         currentRouteSegmentPosition = active && progressValid
                 ? Math.max(0d, Math.min(1d, segmentPosition)) : Double.NaN;
@@ -395,10 +395,11 @@ final class MapOverlayPlacementCoordinator {
 
     // A second turn can become current at 21 m. Only retain screen observations for its
     // exact route position. There is no future icon, reservation, or transfer of artwork.
-    // Six reusable samples cover the 400 ms gate at normal 200 ms layout intervals.
-    private final RoomFrame[] following = new RoomFrame[6];
+    // Extra camera and upload passes can run much faster than the ordinary
+    // 200 ms cadence. Keep those samples too, including short obstructions.
+    private final RoomFrame[] following = new RoomFrame[16];
     private int followingCount, followingWrite, followingSegment;
-    private long followingEpoch;
+    private long followingEpoch, roomGeometryRevision;
     private double followingFraction, followingLatitude, followingLongitude;
     private String followingAction;
     private static final long MAX_OBSERVATION_GAP_MS = 300L;
@@ -408,6 +409,15 @@ final class MapOverlayPlacementCoordinator {
         int used;
         final float[] obstacles = new float[4 * 128];
     }
+
+    // A layout already waiting for its upload may have consumed the old
+    // observations. Revoke that credit too, even if the clip changes back.
+    private void invalidateRoomGeometry() {
+        roomGeometryRevision++;
+        forgetFollowingRoom();
+    }
+
+    long roomGeometryRevision() { return roomGeometryRevision; }
 
     void forgetFollowingRoom() {
         followingCount = followingWrite = 0;
@@ -461,30 +471,30 @@ final class MapOverlayPlacementCoordinator {
 
     /** Reprojecting historical points with today's camera would be wrong. Check the
      * newly measured body at the actual pixel of the successor in each completed pass. */
-    boolean hadFollowingRoom(long now, long requiredMs, long epoch, int segment, double fraction,
-                             double lat, double lon, String action, Footprint f, boolean combined) {
+    long followingRoomMs(long now, long requiredMs, long epoch, int segment, double fraction,
+                         double lat, double lon, String action, Footprint f, boolean combined) {
         // Historical samples predate the longer leader guard. Require a live window for it.
-        if (f == null || f.variant >= 10 || !sameFollowing(epoch, segment, fraction, lat, lon, action)) return false;
+        if (f == null || f.variant >= 10 || !sameFollowing(epoch, segment, fraction, lat, lon, action)) return 0L;
         long newer = now;
         for (int offset = 1; offset <= followingCount; offset++) {
             RoomFrame frame = following[(followingWrite + following.length - offset) % following.length];
-            if (newer < frame.at || newer - frame.at > MAX_OBSERVATION_GAP_MS) return false;
+            if (newer < frame.at || newer - frame.at > MAX_OBSERVATION_GAP_MS) break;
             RectF body = f.collisionBounds(rect(frame.x, frame.y, f.width, f.height,
                     new Candidate(f.anchorX, f.anchorY, f.legName)));
             if (!insideSafeViewport(body)
                     || entryAnchorFailure(frame.x, frame.y, body.bottom - body.top, combined) != null)
-                return false;
+                break;
             if (combined && inSoftStrip(frame.x, frame.y))
                 body = attachmentBounds(frame.x, frame.y, body);
             for (int i = 0; i < frame.used; i += 4) {
                 if (body.left < frame.obstacles[i + 2] && body.right > frame.obstacles[i]
                         && body.top < frame.obstacles[i + 3] && body.bottom > frame.obstacles[i + 1])
-                    return false;
+                    return now - newer;
             }
-            if (now - frame.at >= requiredMs) return true;
+            if (now - frame.at >= requiredMs) return requiredMs;
             newer = frame.at;
         }
-        return false;
+        return now - newer;
     }
 
     // One map, one current maneuver. Motion guides selection only; a forecast never authorizes
@@ -550,6 +560,18 @@ final class MapOverlayPlacementCoordinator {
         private Footprint best;
         private double bestCost = Double.POSITIVE_INFINITY, requestCost = Double.POSITIVE_INFINITY;
         private boolean threatened, cursorEdge, laneConflict;
+        private long historyAt, historyRequired, bestHistory;
+        private boolean historyCombined;
+
+        // Only for the first appearance at 10–19 m. Rank already measured
+        // clear positions by their uninterrupted history, before breaking ties
+        // by ordinary placement cost. Never prefer a risk to the route or a lane.
+        void preferFollowingRoom(long epoch, String action, long now, long requiredMs, boolean combined) {
+            if (!sameFollowing(epoch, segment, position, latitude, longitude, action)) return;
+            historyAt = now;
+            historyRequired = requiredMs;
+            historyCombined = combined;
+        }
 
         TurnPlan(String owner, double latitude, double longitude, int segment, double position,
                  Footprint previous, long now) {
@@ -1113,16 +1135,23 @@ final class MapOverlayPlacementCoordinator {
                     continue;
                 }
                 if (takesLane) cost += 6d * SLOT_CHANGE_PENALTY;
+                long history = historyRequired > 0 && obstacle == null && !moving && !takesLane
+                        && !edge && covered == 0d
+                        ? followingRoomMs(historyAt, historyRequired, followingEpoch, segment,
+                                position, latitude, longitude, followingAction, f, historyCombined)
+                        : 0L;
                 if (obstacle != null) {
                     if (!moving && cost < requestCost) {
                         requestCost = cost;
                         requestedBody = preferred(b, f);
                     }
                 } else if (best == null || (threatened && !moving)
-                        || (moving == threatened && cost < bestCost)) {
+                        || (moving == threatened && (history > bestHistory
+                                || (history == bestHistory && cost < bestCost)))) {
                     // A legal slot that will survive the upload always beats one
                     // about to close, independent of route cost or the leg length.
                     bestCost = cost;
+                    bestHistory = history;
                     bestBody = preferred(b, f);
                     best = f;
                     threatened = moving;

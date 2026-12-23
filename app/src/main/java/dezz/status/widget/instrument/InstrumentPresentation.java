@@ -15,6 +15,7 @@ final class InstrumentPresentation {
     private long sequence, id, frameTicket, start = -1, invalidatedAt = -1, firstDriveAt = -1;
     private BooleanSupplier pendingLaunch;
     private long drawnWindow = -1;
+    private long unacknowledgedReturnWindow = -1;
     private boolean permission, frame, sent, matched, expired, requireSentFrame;
 
     InstrumentPresentation(Consumer<String> log) { this.log = log; }
@@ -26,6 +27,7 @@ final class InstrumentPresentation {
         firstDriveAt = -1;
         pendingLaunch = null;
         start = -1;
+        unacknowledgedReturnWindow = -1;
         permission = frame = sent = matched = expired = false;
     }
 
@@ -60,6 +62,7 @@ final class InstrumentPresentation {
             return 0;
         }
         start = time;
+        unacknowledgedReturnWindow = -1;
         // An already visible Activity can draw while the worker is still sending.
         // Its verification draw must follow this send, not just the ownership check.
         requireSentFrame = "vehicle_return".equals(source);
@@ -100,6 +103,10 @@ final class InstrumentPresentation {
 
     long confirmedWindow() { return matched ? drawnWindow : -1; }
 
+    /** Only evidence for a new owner inquiry after another real vehicle-priority edge.
+     * This window has no SDK grant. A late draw cannot change the deadline snapshot. */
+    long unacknowledgedReturnWindow() { return unacknowledgedReturnWindow; }
+
     void drawn(long ticket) { drawn(ticket, -1); }
 
     void drawn(long ticket, long window) {
@@ -111,9 +118,11 @@ final class InstrumentPresentation {
     }
 
     void deadline(long ticket) {
-        if (start < 0 || ticket != id || matched) return;
+        if (start < 0 || ticket != id || matched || expired) return;
         pendingLaunch = null;
         expired = true;
+        if (requireSentFrame && sent && frame && !permission)
+            unacknowledgedReturnWindow = drawnWindow;
         log.accept("presentation=" + id + " sdk_permission=" + (permission ? "received" : "unknown")
                 + " local_send=" + sent + " window_drawn=" + frame + " physical_pixels=unobserved");
     }

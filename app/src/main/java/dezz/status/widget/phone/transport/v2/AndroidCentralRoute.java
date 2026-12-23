@@ -102,28 +102,34 @@ public final class AndroidCentralRoute {
     // Absence is not a refusal. Preserve the short first HELLO retry even if F201 first
     // appears after minutes, without restarting either budget on changing inventories.
     private enum ChangeProbe { AVAILABLE, PENDING, SPENT }
+    // The first HELLO 242 followed by Service Changed can precede a delayed F201 restore.
+    // Split the fourth interval once. Do not replenish the fast ladder on later indications.
+    private enum RestoreProbe { NONE, AFTER_242, ARMED, SPENT }
+    private static final int RESTORE_PROBE_INDEX = 3;
 
     private static final class HelperProgress {
         static final HelperProgress INITIAL =
-                new HelperProgress(HelperPath.FULL, 0, 0, ChangeProbe.AVAILABLE, 0, false);
+                new HelperProgress(HelperPath.FULL, 0, 0, ChangeProbe.AVAILABLE, 0, false, RestoreProbe.NONE);
         // Retiring a stale discovery client is a single epoch-wide allowance. Its
         // successor still observes Service Changed and polls for a late publication.
         private static final HelperProgress REPLACED =
-                new HelperProgress(HelperPath.FULL, 0, 0, ChangeProbe.AVAILABLE, 0, true);
+                new HelperProgress(HelperPath.FULL, 0, 0, ChangeProbe.AVAILABLE, 0, true, RestoreProbe.NONE);
         final HelperPath path;
         final int checks;
         final int blocks;
         final ChangeProbe change;
+        final RestoreProbe restore;
 
         final int quietChecks;
         final boolean replacementSpent;
 
         private HelperProgress(HelperPath path, int checks, int blocks, ChangeProbe change,
-                               int quietChecks, boolean replacementSpent) {
+                               int quietChecks, boolean replacementSpent, RestoreProbe restore) {
             this.path = path;
             this.checks = checks;
             this.blocks = blocks;
             this.change = change;
+            this.restore = restore;
             this.quietChecks = quietChecks;
             this.replacementSpent = replacementSpent;
         }
@@ -137,33 +143,45 @@ public final class AndroidCentralRoute {
             ChangeProbe probe = next == HelperPath.FULL && change == ChangeProbe.PENDING
                     ? ChangeProbe.AVAILABLE : change;
             return path == next && probe == change ? this : new HelperProgress(
-                    next, checks, blocks, probe, 0, replacementSpent);
+                    next, checks, blocks, probe, 0, replacementSpent, restore);
         }
 
         HelperProgress changed() {
             return new HelperProgress(path, checks, blocks,
                     change == ChangeProbe.AVAILABLE ? ChangeProbe.PENDING : change,
-                    0, replacementSpent);
+                    0, replacementSpent, restore == RestoreProbe.AFTER_242 ? RestoreProbe.ARMED : restore);
         }
 
-        HelperProgress blocked() {
+        HelperProgress blocked(HelperBlock reason) {
             // Count actual refusals even if a subsequent indication supersedes their timer.
             return new HelperProgress(HelperPath.FULL, checks, Math.min(blocks + 1, 2),
                     change == ChangeProbe.SPENT ? change : ChangeProbe.AVAILABLE,
-                    0, replacementSpent);
+                    0, replacementSpent, blocks == 0 && reason == HelperBlock.HELLO_STATUS_242
+                            ? RestoreProbe.AFTER_242 : RestoreProbe.NONE);
+        }
+
+        boolean splitRestoreWait() {
+            return path == HelperPath.WAITING && checks == RESTORE_PROBE_INDEX
+                    && change != ChangeProbe.PENDING
+                    && (restore == RestoreProbe.ARMED || restore == RestoreProbe.SPENT);
         }
 
         HelperProgress afterWait() {
-            // Only a fired deadline launches a scheduled discovery. One extra check per
+            // Only a fired deadline launches a scheduled discovery. One change recheck per
             // ordinary interval prevents a stream of indications restarting the fast ladder.
             if (change == ChangeProbe.PENDING) {
-                return new HelperProgress(path, checks, blocks, ChangeProbe.SPENT, 0, replacementSpent);
+                return new HelperProgress(path, checks, blocks, ChangeProbe.SPENT, 0, replacementSpent, restore);
+            }
+            if (splitRestoreWait() && restore == RestoreProbe.ARMED) {
+                // This midpoint is neither a new refusal nor a timed absence for owner retirement.
+                return new HelperProgress(path, checks, blocks, change, quietChecks,
+                        replacementSpent, RestoreProbe.SPENT);
             }
             return new HelperProgress(path, Math.min(checks + 1, HELPER_PUBLICATION_RETRY_MS.length),
                     blocks, ChangeProbe.AVAILABLE,
                     path == HelperPath.WAITING
                             ? Math.min(quietChecks + 1, HELPER_PUBLICATION_RETRY_MS.length) : 0,
-                    replacementSpent);
+                    replacementSpent, restore);
         }
     }
 
@@ -753,12 +771,15 @@ public final class AndroidCentralRoute {
         long delay = recheck ? HELPER_CHANGE_RECHECK_MS
                 : state.helper.checks < HELPER_PUBLICATION_RETRY_MS.length
                 ? Math.min(HELPER_PUBLICATION_RETRY_MS[state.helper.checks], backstop) : backstop;
+        boolean split = state.helper.splitRestoreWait();
+        if (split) delay /= 2L;
         State waiting = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0,
                 state.invalidHandleRediscoveries,
                 "ANCS visible; Helper service absent; subscriptions blocked; "
                         + "service_changed=" + state.serviceChangedArmed + ", retry_ms=" + delay
                         + ", change_recheck=" + recheck
+                        + (split ? ", hello_242_restore=" + state.helper.restore : "")
                         + ", quiet_checks=" + state.helper.quietChecks
                         + ", helper_replacement_spent=" + state.helper.replacementSpent
                         + ", fast_checks_left=" + (HELPER_PUBLICATION_RETRY_MS.length - state.helper.checks));
@@ -790,7 +811,7 @@ public final class AndroidCentralRoute {
         if (timer == null) return counterExhausted(state, token, "operation");
         long delay = state.helper.blocks >= 2 ? 60_000L
                 : state.helper.blocks == 1 ? 20_000L : 2_000L;
-        HelperProgress progress = state.helper.blocked();
+        HelperProgress progress = state.helper.blocked(block);
         State next = copyPolicy(state, Phase.WAIT_HELPER_PUBLICATION, timer, token.ownerId,
                 state.nextOwnerId, state.consecutiveFailures, AuthorizationStep.NONE, 0,
                 state.invalidHandleRediscoveries,

@@ -16,6 +16,36 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 public final class RuntimeSnapshotPreferencesTest {
+    @Test public void editorOpeningSharesOneYieldAndNeverHoldsStopOrCommit() {
+        for (boolean navigation : new boolean[]{true, false}) {
+            RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+            writes.openingSettings(0);
+            assertEquals(2L, writes.editorDelaySeconds(0));
+            assertEquals(1L, writes.editorDelaySeconds(TimeUnit.MILLISECONDS.toNanos(1999)));
+            assertEquals(0L, writes.editorDelaySeconds(TimeUnit.SECONDS.toNanos(2)));
+            assertEquals(0L, writes.editorDelaySeconds(-1));
+            Fixture f = new Fixture(navigation, writes);
+            f.store.edit().putLong("position", 1L).apply();
+            f.checkpoint(0);
+            assertEquals(0, f.commits);
+            assertTrue(f.messages.get(0).contains("editor_open"));
+            f.store.edit().putLong("position", 2L).apply();
+            writes.openingSettings(0);
+            writes.slowWrite(!navigation, 0);
+            f.checkpoint(0);
+            assertEquals(2L, f.disk.get("position"));
+            f.store.edit().putBoolean(navigation ? "routeActive" : "playing", false).apply();
+            f.checkpoint(0);
+            assertEquals(2, f.commits);
+            assertTrue(f.store.edit().putLong("position", 3L).commit());
+            assertEquals(3L, f.disk.get("position"));
+            f.store.edit().clear().putLong("position", 4L).apply();
+            while (!f.tasks.isEmpty()) f.checkpoint(0);
+            assertEquals(4L, f.disk.get("position"));
+            assertEquals(1, f.messages.size());
+        }
+    }
+
     @Test public void backgroundCheckpointYieldsToAncsAndWritesNewestOnly() {
         Fixture f = new Fixture();
         f.store.edit().putLong("position", 1).apply();

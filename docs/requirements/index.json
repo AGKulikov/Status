@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "1db30d339daa95bcb816c5d9c2e5538e53df87b8d295ebdeb5304cdf7bc5283b",
+  "ledger_sha256": "cc9cdb1c1608f9fcb9e54f0cbaa596f8bdff0fc69ef74a4820285f80347c9990",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6946,9 +6946,19 @@
     {
       "key": "S504",
       "start": 9718,
-      "end": 9720,
+      "end": 9721,
       "level": 2,
       "title": "23.12.2026 · Вечерний выезд на 4.1.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S505",
+      "start": 9722,
+      "end": 9724,
+      "level": 2,
+      "title": "23.12.2026 · Доработки по вечернему выезду 4.1.0",
       "parents": [
         "S000"
       ]

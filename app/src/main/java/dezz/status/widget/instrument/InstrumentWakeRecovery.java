@@ -20,6 +20,18 @@ final class InstrumentWakeRecovery {
     private static final long EARLY_HOST_MS = 30_000;
     private static final long MISSING_BOOT_HOST_MS = 45_000;
 
+    // KX11 4.1.0: two more priority releases within 79 s of a sent, drawn
+    // return without 35. Separate from the DRIVE budget. No scheduled retries.
+    private static final class ReturnSeries {
+        final long window, until;
+        long lastTicket;
+        int remaining = 2;
+        ReturnSeries(long window, long now) {
+            this.window = window;
+            this.until = now + 120_000;
+        }
+    }
+
     // OCCUPIED is a read-only WindowManager observation. BLOCKED is a terminal
     // veto (priority, settings, display or lifecycle), never a reason to retry.
     enum FirstWindow { UNAVAILABLE, OCCUPIED, BLOCKED, FAILED, READY }
@@ -58,6 +70,7 @@ final class InstrumentWakeRecovery {
     private long began;
     // Holds only the window generation, never an old DIM grant or an owner snapshot.
     private long vehicleWindow = -1;
+    private ReturnSeries returnSeries;
     private long tabPriorityAt = -1;
     private boolean coldReadUnavailable, repeatedColdMode;
     private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
@@ -109,7 +122,7 @@ final class InstrumentWakeRecovery {
         boolean initial = awaitingInitialIgnition;
         if (next != DriverClimateIgnitionPolicy.UNKNOWN) awaitingInitialIgnition = false;
         ignition = next;
-        if (next == DriverClimateIgnitionPolicy.UNKNOWN && vehicleWindow >= 0)
+        if (next == DriverClimateIgnitionPolicy.UNKNOWN && hasVehicleReturn())
             invalidate("vehicle_return_ignition_unknown");
         host.trace("ignition raw=" + ignition);
         if (next == DriverClimateIgnitionPolicy.DRIVE) {
@@ -289,6 +302,7 @@ final class InstrumentWakeRecovery {
     /** A real process edge can arrive long after the launch budget expires. It may
      * request callbacks, but cannot reopen that budget or lift a withdrawal. */
     void dimMenuRestarted() {
+        if (hasVehicleReturn()) invalidate("dim_process_restart");
         if (!bootExit || !withdrawn) return;
         if (firstWindowPending || waitingForVacancy) {
             invalidate("dim_process_restart");
@@ -373,13 +387,25 @@ final class InstrumentWakeRecovery {
         boolean canDeferRead = active && coldPending && beforeBootExit
                 && (firstWindowPending || lastWindowReadAt < 0) && mayRequestEvidence()
                 && !host.launchBusy() && presentation.currentFrameTicket() == 0 && preparedReadAt < 0;
-        // A completed launch has nothing to resume. Preserve its identity across a
-        // temporary hold only. A second hold can postpone a queued check, never a send.
+        // A second hold can postpone a queued check, never an in-flight command.
+        // Only a fresh match can start a new series. A sent return with a post-send
+        // draw but no 35 can spend the remainder, never renew it or authorize a tab.
         long priorWindow = -1;
-        if (active && tabPriorityAt < 0 && mayReturnVehicleWindow() && !host.launchBusy()) {
+        ReturnSeries priorSeries = null;
+        if (active && tabPriorityAt < 0 && !probing && mayReturnVehicleWindow() && !host.launchBusy()) {
             long confirmed = presentation.confirmedWindow();
             if (confirmed >= 0 && confirmed == host.retainedWindow(display)) priorWindow = confirmed;
-            else if (!probing) priorWindow = vehicleWindow;
+            else if (vehicleWindow >= 0) {
+                priorWindow = vehicleWindow;
+                priorSeries = returnSeries;
+            } else if (returnSeries != null && presentation.currentFrameTicket() == returnSeries.lastTicket
+                    && presentation.unacknowledgedReturnWindow() == returnSeries.window) {
+                if (returnSeries.remaining > 0 && scheduler.now() < returnSeries.until
+                        && host.retainedWindow(display) == returnSeries.window) {
+                    priorWindow = returnSeries.window;
+                    priorSeries = returnSeries;
+                } else host.trace("vehicle_return recheck_skipped=limit_or_window_changed");
+            }
         }
         vehiclePriority = active;
         if (display < 0) return;
@@ -388,6 +414,7 @@ final class InstrumentWakeRecovery {
             long exitAt = returnAfter;
             invalidate("vehicle_priority");
             vehicleWindow = priorWindow;
+            returnSeries = priorSeries;
             if (vehicleWindow >= 0) host.trace("vehicle_return retained_window=" + vehicleWindow);
             if (canDeferRead) {
                 // Invalidate even a successful late answer. Keep the original DRIVE
@@ -419,7 +446,7 @@ final class InstrumentWakeRecovery {
     /** Use the existing successful SDK health observation when a boot broadcast was lost.
      * No timer can grant a withdrawal, reset the attempt budget or trigger a second launch. */
     void navigationHealth(int mode, long checkedAt, long elapsedSinceBoot) {
-        if (vehicleWindow >= 0 && mode != 3 && checkedAt >= 0 && checkedAt <= elapsedSinceBoot
+        if (hasVehicleReturn() && mode != 3 && checkedAt >= 0 && checkedAt <= elapsedSinceBoot
                 && elapsedSinceBoot - checkedAt <= 1_500 && scheduler.now() - cycleAt >= elapsedSinceBoot - checkedAt) {
             invalidate("vehicle_return_conflicting_mode_" + mode);
             return;
@@ -557,7 +584,13 @@ final class InstrumentWakeRecovery {
                 && permitted && !driverChoice && !blocked();
     }
 
-    /** One refresh per previously confirmed presentation. No new DRIVE budget or fallback
+    private boolean hasVehicleReturn() {
+        return vehicleWindow >= 0 || (returnSeries != null && !presentation.matched()
+                && presentation.currentFrameTicket() == returnSeries.lastTicket
+                && scheduler.now() < returnSeries.until);
+    }
+
+    /** One refresh per distinct release after settling. No new DRIVE budget or fallback
      * launch. A fresh owner check, mode 3 and the very same window are required by Host. */
     private void restoreVehicleWindow() {
         long window = vehicleWindow;
@@ -569,9 +602,20 @@ final class InstrumentWakeRecovery {
                 finishVehicleReturn(ticket, false, "window_or_priority_changed");
                 return;
             }
+            long now = scheduler.now();
+            ReturnSeries series = returnSeries;
+            if (series != null) {
+                if (now >= series.until || series.remaining <= 0 || series.window != window) {
+                    finishVehicleReturn(ticket, false, "recheck_expired");
+                    return;
+                }
+                series.remaining--;
+                host.trace("vehicle_return recheck_after_missing_35=true grant=false remaining="
+                        + series.remaining);
+            }
             probing = true;
-            long deadline = scheduler.now() + 6_000;
-            scheduler.after(6_000, () -> finishVehicleReturn(ticket, false, "timeout"));
+            long deadline = series == null ? now + 6_000 : Math.min(series.until, now + 6_000);
+            scheduler.after(deadline - now, () -> finishVehicleReturn(ticket, false, "timeout"));
             host.restoreRetained(display, window, () -> generation == ticket && scheduler.now() < deadline,
                     accepted -> finishVehicleReturn(ticket, accepted, "completion"));
         });
@@ -581,6 +625,13 @@ final class InstrumentWakeRecovery {
         if (generation != ticket) return;
         generation++;
         probing = false;
+        long frameTicket = presentation.currentFrameTicket();
+        if (!accepted || tabPriorityAt >= 0 || frameTicket == 0 || presentation.matched()) {
+            returnSeries = null;
+        } else {
+            if (returnSeries == null) returnSeries = new ReturnSeries(vehicleWindow, scheduler.now());
+            returnSeries.lastTicket = frameTicket;
+        }
         vehicleWindow = tabPriorityAt = -1;
         sent = accepted;
         // Only InstrumentPresentation can match a new SDK 35 and draw to this command.
@@ -702,6 +753,7 @@ final class InstrumentWakeRecovery {
     private void invalidate(String reason) {
         generation++;
         if (vehicleWindow >= 0) host.trace("vehicle_return cancelled=" + reason);
+        returnSeries = null;
         vehicleWindow = tabPriorityAt = -1;
         beforeBootExit = firstWindowPending = false;
         lastWindowReadAt = -1;

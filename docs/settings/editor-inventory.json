@@ -985,79 +985,79 @@
       "forms": [
         {
           "dialogs": 0,
-          "line": 127,
+          "line": 128,
           "method": "onConfigure",
           "numeric_controls": 0
         },
         {
           "dialogs": 2,
-          "line": 231,
+          "line": 232,
           "method": "chooseDisplay",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 268,
+          "line": 269,
           "method": "addElement",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 284,
+          "line": 285,
           "method": "openHudMap",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 333,
+          "line": 334,
           "method": "editElement",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 490,
+          "line": 492,
           "method": "editMapSurface",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1030,
+          "line": 1032,
           "method": "editHudRoadEvents",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1528,
+          "line": 1530,
           "method": "editHorizontalGroup",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1767,
+          "line": 1769,
           "method": "editBackdrop",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1957,
+          "line": 1959,
           "method": "editGlobalOptions",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2075,
+          "line": 2077,
           "method": "editStockHudControls",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2220,
+          "line": 2222,
           "method": "confirmReset",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2271,
+          "line": 2273,
           "method": "deleteSelected",
           "numeric_controls": 0
         }
@@ -1470,7 +1470,7 @@
       ],
       "numeric_controls": 1,
       "path": "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java",
-      "sha256": "f5597f4d3eae5599fbc04a98c312e5e4d792a20a4ff7fa638c43e6c503d719f3"
+      "sha256": "1a682c386f4c7c4a792eca87ddd8ec457ac22021b9a8c446b98bca5274db44f9"
     },
     {
       "class": "dezz.status.widget.InformationPanelSettingsActivity",
@@ -1575,55 +1575,55 @@
       "forms": [
         {
           "dialogs": 0,
-          "line": 87,
+          "line": 88,
           "method": "onGeometryChanged",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 172,
+          "line": 173,
           "method": "editStockElements",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 229,
+          "line": 230,
           "method": "addElement",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 260,
+          "line": 261,
           "method": "choosePanelPreset",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 279,
+          "line": 280,
           "method": "editModules",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 304,
+          "line": 305,
           "method": "editBackground",
           "numeric_controls": 1
         },
         {
           "dialogs": 1,
-          "line": 339,
+          "line": 340,
           "method": "editSelected",
           "numeric_controls": 2
         },
         {
           "dialogs": 1,
-          "line": 641,
+          "line": 643,
           "method": "editMapPerformance",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1126,
+          "line": 1128,
           "method": "editClusterRoadEvents",
           "numeric_controls": 0
         }
@@ -1918,7 +1918,7 @@
       ],
       "numeric_controls": 4,
       "path": "app/src/main/java/dezz/status/widget/InstrumentPanelSettingsActivity.java",
-      "sha256": "a84555c130164885b4c4f7dfc39eb3054b1f1257786536751d3fdf4883f9fe0b"
+      "sha256": "a22acaa8cf56d899e90cb39e8556371088dc5a2680681e7dfc55729bf35aa48e"
     },
     {
       "class": "dezz.status.widget.IntentScenarioSettingsActivity",

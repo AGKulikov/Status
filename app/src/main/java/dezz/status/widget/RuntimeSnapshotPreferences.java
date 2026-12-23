@@ -36,11 +36,25 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private static final long SLOW_WRITE_MS = 250L, SLOW_NAVIGATION_MS = 1000L;
     private static final PeerWrites LAUNCHER_WRITES = new PeerWrites();
 
-    // Only the single DISK worker observes or updates these monotonic timestamps.
+    // The editor only posts a monotonic hint. The DISK worker owns peer history.
+    static void openingSettings() { LAUNCHER_WRITES.openingSettings(System.nanoTime()); }
+
     // No cross-store locks, data or persistent state. Keep one extra interval at
     // most, even when a newer slow write arrives during this checkpoint's wait.
     static final class PeerWrites {
         private long navigationAt = Long.MIN_VALUE, mediaAt = Long.MIN_VALUE;
+
+        private volatile long editorAt = Long.MIN_VALUE;
+
+        void openingSettings(long now) { editorAt = now; }
+
+        long editorDelaySeconds(long now) {
+            long opened = editorAt;
+            if (opened == Long.MIN_VALUE) return 0;
+            long age = now - opened;
+            if (age < 0 || age >= TimeUnit.SECONDS.toNanos(2)) return 0;
+            return 2 - TimeUnit.NANOSECONDS.toSeconds(age);
+        }
 
         void slowWrite(boolean navigation, long finishedAt) {
             if (navigation) navigationAt = finishedAt;
@@ -186,12 +200,21 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
 
     private void checkpoint(long token, int yields, boolean yieldedToPeer) {
         long extra = 0;
+        String reason = "slow_peer_write";
         synchronized (lock) {
             if (token != scheduleGeneration) return;
             if (savedRevision != revision && resetRevision <= savedRevision) {
                 if (peerWrites != null && !yieldedToPeer && delaySeconds < MAX_SECONDS
-                        && clearRevision <= savedRevision)
-                    extra = peerWrites.delaySeconds(navigation, nanoTime.getAsLong());
+                        && clearRevision <= savedRevision) {
+                    long now = nanoTime.getAsLong();
+                    extra = peerWrites.delaySeconds(navigation, now);
+                    long editorDelay = peerWrites.editorDelaySeconds(now);
+                    // Use the same single yield as peer pressure. No chaining on repeated taps.
+                    if (editorDelay > extra) {
+                        extra = editorDelay;
+                        reason = "editor_open";
+                    }
+                }
                 if (extra > 0) {
                     schedule.accept(() -> checkpoint(token, yields, true), extra);
                 } else if (activeAncsWrites.get() > 0 && yields < MAX_YIELDS) {
@@ -201,7 +224,7 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
             }
         }
         if (extra > 0) {
-            report.accept("checkpoint_deferred_s=" + extra + ", reason=slow_peer_write");
+            report.accept("checkpoint_deferred_s=" + extra + ", reason=" + reason);
             return;
         }
         try { persistLatest(token); }

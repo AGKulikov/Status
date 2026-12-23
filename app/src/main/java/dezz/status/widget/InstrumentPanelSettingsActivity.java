@@ -63,6 +63,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
 
     @Override protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        RuntimeSnapshotPreferences.openingSettings();
         store = new InstrumentPanelStore(this);
         config = store.load();
 
@@ -338,6 +339,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
     }
 
     private void editSelected() {
+        RuntimeSnapshotPreferences.openingSettings();
         InstrumentElementConfig element = preview.instruments().selected();
         if (element == null) return;
         ScrollView scroll = new ScrollView(this);

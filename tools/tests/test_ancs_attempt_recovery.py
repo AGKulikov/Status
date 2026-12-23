@@ -895,9 +895,11 @@ public class AncsAttemptReplay {
    Handler.advance(base+2999);
    check(t.owner.device.nativeCalls==1&&t.owner.gatt.connects==0,"no early second call");
    Handler.advance(base+3000);
-   check(t.owner.gatt.connects==(mode==0?1:0),"mode "+mode+" registration, identity, freshness, replacement");
+   check(t.owner.gatt.connects==0,"Classic cannot preempt the first registered LE scan");
+   check(t.decisions.stream().anyMatch(v->v.startsWith("enrollment_presence:registered:"))==(mode==0),
+     "mode "+mode+" registration, identity, freshness, replacement");
    if(mode!=0)continue;
-   check(t.enrollmentPresenceAt<0&&!t.scanRunning&&t.state.sameOwnerReassertions==1,"one wake consumed");
+   check(t.enrollmentPresenceAt<0&&t.scanRunning&&t.state.sameOwnerReassertions==0,"edge consumed, LE still scanning");
    check(t.decisions.stream().anyMatch(v->v.startsWith("enrollment_presence:registered:age_ms=6144")),
       "measured hint age without exposing identity");
    Handler.advance(base+16999);
@@ -920,10 +922,10 @@ public class AncsAttemptReplay {
    check(first.registrationProven&&t.probes==1,"one positive registration probe at 3s");
    check(t.decisions.stream().anyMatch(x->x.startsWith("silent_registration_probe:registered:")
       &&x.contains("stack=scheduled")),"diagnostic admission included with registration probe");
-   if(mode!=1)check(t.scanRunning&&first.gatt.connects==0,"wait for enrolled presence");
+   check(t.scanRunning&&first.gatt.connects==0,"wait for enrolled presence");
    if(mode==2)t.apply(AndroidCentralRoute.systemConnectionAdvertisement(t.state,t.state.expected));
    Handler.advance(base+3_999);
-   check(first.gatt.connects==(mode==0?0:1),"presence can advance only the same wrapper");
+   check(first.gatt.connects==(mode==2?1:0),"only enrolled LE advances the same wrapper");
    Handler.advance(base+4_000);
    check(!t.scanRunning&&first.gatt.connects==1&&t.state.sameOwnerReassertions==1,"first actual wake");
    Handler.advance(base+16_830);
@@ -1035,12 +1037,51 @@ public class AncsAttemptReplay {
    check(owner.gatt.connects==2&&!allocatedReplacement(t),"no extra connect or second wrapper");
   }
  }
+ static void replacement410Silent(){
+  for(int mode=0;mode<4;mode++){
+   Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
+   t.enrollmentPresenceAt=base-3479;
+   Handler.advance(base+3015);
+   ScanAttempt scan=t.activeScan;
+   check(t.scanRunning&&first.gatt.connects==0&&scan!=null,"early edge cannot cancel scan");
+   t.selectedPhonePresent();Handler.advance(base+3350);
+   check(t.activeScan==scan&&first.gatt.connects==0&&!t.selectedPhonePresencePending,
+       "later Classic edges cannot shorten or reset this timer");
+   if(mode==0){
+    t.handleConnectionState(first.gatt,0,2,SystemClock.now);
+    Handler.advance(base+4000);
+    check(!t.scanRunning&&first.gatt.connects==0&&t.state.phase==AndroidCentralRoute.Phase.DISCOVERING,
+      "progress cancels the blind wake");
+    continue;
+   }
+   if(mode==1){
+    advertisement(t,scan);
+    check(!t.scanRunning&&first.gatt.connects==1,"exact enrolled LE can still prompt");
+   }
+   Handler.advance(base+16999);
+   check(first.gatt.connects==1&&t.closeRequests==0,"no extra wake or early retire");
+   Handler.advance(base+23940);
+   check(first.gatt.connects==2&&first.device.nativeCalls==1&&t.closeRequests==0&&!allocatedReplacement(t),
+      "two bounded calls on the sole client up to the observed shutdown");
+   if(mode==3){
+    t.apply(AndroidCentralRoute.radioOff(t.state,t.state.epoch));
+    Handler.advance(base+65000);
+    check(!t.scanRunning&&first.gatt.connects==2&&t.state.phase==AndroidCentralRoute.Phase.WAIT_RADIO,
+        "radio reset fences late timers");
+   }else{
+    t.handleConnectionState(first.gatt,0,2,SystemClock.now);
+    check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&t.owner==first,"late progress retained");
+   }
+  }
+ }
  static void replacement409FirstRetryPresence(){
   for(int mode=0;mode<6;mode++){
    Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
    t.enrollmentPresenceAt=base-3479;
    Handler.advance(base+3000);
-   check(first.gatt.connects==1&&!t.scanRunning,"Classic hint superseded LE scan");
+   check(first.gatt.connects==0&&t.scanRunning,"Classic hint recorded without displacing LE");
+   Handler.advance(base+4000);
+   check(first.gatt.connects==1&&!t.scanRunning,"sole wake at original deadline");
    Handler.advance(base+30017);
    t.handleConnectionState(first.gatt,133,0,SystemClock.now);
    Handler.advance(base+32000);
@@ -1389,6 +1430,9 @@ public class AncsAttemptReplay {
 
     def test_lost_first_dispatch_still_allows_bounded_recovery(self):
         self.replay("lostFirstDispatchCannotStrandOwner")
+
+    def test_replacement_410_classic_keeps_early_le_and_late_progress(self):
+        self.replay("replacement410Silent")
 
     def test_replacement_407_actual_late_callback(self):
         self.replay("replacement407LateCallback")

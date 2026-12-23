@@ -74,6 +74,15 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     public volatile int calls;public volatile boolean closed;public Bundle args;public String id;
     public Bundle call(String m,String id,Bundle args)throws RemoteException {this.args=args;this.id=id;calls++;Bundle b=new Bundle();b.put("accepted",true);return b;}
     public void close(){closed=true;}}''',
+   'dezz/status/widget/phone/PhoneConnectionJournal.java':'''package dezz.status.widget.phone;
+    public class PhoneConnectionJournal {
+      public static boolean fail;
+      public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();
+      public static void append(String component,String line){
+       if(fail)throw new IllegalStateException();
+       lines.add(component+":"+line);
+      }
+    }''',
    'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static boolean isEnabled(){return true;} public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
    'dezz/status/widget/launcher/MediaResumeCommand.java':'''package dezz.status.widget.launcher; public class MediaResumeCommand {
     static volatile int plays;static volatile String playThread;
@@ -93,6 +102,7 @@ class MusicBootstrapReplayTest(unittest.TestCase):
     }
     static MediaResumeCommand.DispatchTrace guardedBrowserDispatch(android.content.Context c,java.util.function.BooleanSupplier p,java.util.function.Supplier<MediaResumeCommand.DispatchTrace>d){return p.getAsBoolean()?d.get():null;}}''',
    'dezz/status/widget/launcher/Replay.java':r'''package dezz.status.widget.launcher;
+import dezz.status.widget.phone.PhoneConnectionJournal;
 import android.content.*;import android.os.*;import java.lang.reflect.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
 public class Replay {
  static Object req;static Context context=new Context();static AtomicBoolean permit=new AtomicBoolean(true);
@@ -118,6 +128,36 @@ public class Replay {
  public static void main(String[] a)throws Exception{
   try{
    switch(a[0]){
+    case "retained_timing":
+     req=request(1);context.resolver.acquire=()->SystemClock.now=2000;invoke(req,"prepare");
+     SystemClock.now=4732;
+     callback(context.resolver.client);
+     await(()->PhoneConnectionJournal.lines.size()==1);
+     finish(req);
+     String summary=PhoneConnectionJournal.lines.get(0);
+     check(PhoneConnectionJournal.lines.size()==1 && MediaResumeCommand.plays==1,"one request and one terminal sample");
+     check(summary.contains("event=paired_bootstrap_finished") && summary.contains("end=dispatch_returned")
+         && summary.contains("result=SESSION_COMMAND") && summary.contains("acquisitionMs=2000")
+         && summary.contains("tokenAfterRequestMs=4732") && summary.contains("sessionCallMs=0")
+         && summary.contains("audio_output=unobserved"),"incorrect terminal timing");
+     check(!summary.contains(context.resolver.client.id) && !summary.contains("test"),"no token or dispatch details");
+     break;
+    case "retained_failure":
+     req=request(1);invoke(req,"prepare");
+     Bundle rejection=new Bundle();rejection.put("id",context.resolver.client.id);rejection.put("stage","private_stage");
+     ((ResultReceiver)context.resolver.client.args.getParcelable("callback")).send(34202,rejection);
+     await(()->PhoneConnectionJournal.lines.size()==1);
+     String failed=PhoneConnectionJournal.lines.get(0);
+     check(failed.contains("end=remote_failure") && failed.contains("tokenAfterRequestMs=-1")
+         && failed.contains("sessionCallMs=-1") && !failed.contains("private_stage") && MediaResumeCommand.plays==0,
+         "unavailable milestones or remote stage leakage");
+     break;
+    case "timing_failure":
+     PhoneConnectionJournal.fail=true;
+     req=request(1);invoke(req,"prepare");callback(context.resolver.client);
+     await(()->dezz.status.widget.diagnostics.DiagnosticJournal.lines.toString().contains("play_SESSION_COMMAND"));
+     check(MediaResumeCommand.plays==1 && replies().stopped(),"sink cannot affect dispatch or teardown");
+     break;
     case "slow_network_diagnostic":
      CountDownLatch releaseSample=new CountDownLatch(1), enteredSample=new CountDownLatch(1);
      java.util.concurrent.atomic.AtomicBoolean stalled=new java.util.concurrent.atomic.AtomicBoolean();
@@ -310,7 +350,7 @@ public class Replay {
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
  def test_replay(self):
-  for case in ['slow_network_diagnostic','local','wave_handover','reconnect_during_wait','manual_during_wait','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
+  for case in ['retained_timing','retained_failure','timing_failure','slow_network_diagnostic','local','wave_handover','reconnect_during_wait','manual_during_wait','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
    with self.subTest(case=case):
     subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay',case],check=True,capture_output=True,timeout=8)
  def test_reply_lifecycle(self):

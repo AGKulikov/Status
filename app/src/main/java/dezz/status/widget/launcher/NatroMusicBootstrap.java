@@ -9,6 +9,7 @@ import android.media.session.MediaSession;
 import android.net.Uri;
 import android.os.*;
 import dezz.status.widget.diagnostics.DiagnosticJournal;
+import dezz.status.widget.phone.PhoneConnectionJournal;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -81,6 +82,10 @@ final class NatroMusicBootstrap {
         final long deadline=started+45000;
         final int attempt;
         volatile boolean active=true, delivered, deferredForWifi;
+        // Elapsed timings only. A deadline can finish on the reply thread during provider IPC.
+        private volatile long acquisitionMs = -1, prepareCallMs = -1, tokenAfterMs = -1;
+        private volatile long dispatchQueueMs = -1, guardWaitMs = -1, sessionCallMs = -1;
+        private volatile MediaResumeCommand.Result sessionResult;
         private HandlerThread replies;
         Request(Context c,BooleanSupplier p,int attempt){context=c;permit=p;this.attempt=attempt;}
         boolean allowed(){return active && current==this && permit.getAsBoolean() && SystemClock.elapsedRealtime()<deadline;}
@@ -127,18 +132,25 @@ final class NatroMusicBootstrap {
                         MediaSession.Token token=data.getParcelable("token");
                         if(token==null){finish("missing_token");return;}
                         delivered=true;
+                        tokenAfterMs = SystemClock.elapsedRealtime() - started;
                         journal(remoteStage(data));
                         final long queuedAt=SystemClock.elapsedRealtime();
                         IPC.execute(()->{
                             if(!allowed()){finish("cancelled_before_play");return;}
                             // The real dispatch checks Wi-Fi under the execution lock.
                             // Avoid a second synchronous enumeration on the token path.
-                            observeStage("before_play, dispatch_queue_ms="+(SystemClock.elapsedRealtime()-queuedAt));
+                            dispatchQueueMs = SystemClock.elapsedRealtime() - queuedAt;
+                            observeStage("before_play, dispatch_queue_ms="+dispatchQueueMs);
+                            long guardAt = SystemClock.elapsedRealtime();
                             MediaResumeCommand.DispatchTrace trace=MediaAutoResumeController.guardedBrowserDispatch(
                                     context,Request.this::allowed,()->{
+                                        long sessionAt = SystemClock.elapsedRealtime();
+                                        guardWaitMs = sessionAt - guardAt;
                                         MediaResumeCommand.DispatchTrace result=MediaResumeCommand.playBrowserSession(
                                                 context,token,"ru.yandex.music",new BootPlayPermit(Request.this::allowed,
                                                         ()->MediaAutoResumeWifi.connected(context)));
+                                        sessionCallMs = SystemClock.elapsedRealtime() - sessionAt;
+                                        sessionResult = result.result;
                                         if(result.result==MediaResumeCommand.Result.WAITING_FOR_WIFI) {
                                             deferredForWifi=true;
                                             delivered=false;
@@ -159,6 +171,7 @@ final class NatroMusicBootstrap {
                 long acquisitionAt=SystemClock.elapsedRealtime();
                 client=context.getContentResolver().acquireUnstableContentProviderClient(ENDPOINT);
                 long acquiredAt=SystemClock.elapsedRealtime();
+                acquisitionMs = acquiredAt - acquisitionAt;
                 if(!allowed()){finish("cancelled_after_acquire");return;}
                 if(client==null){finish("provider_unavailable");return;}
                 journal("acquired, acquisition_ms="+(acquiredAt-acquisitionAt));
@@ -177,8 +190,9 @@ final class NatroMusicBootstrap {
                 args.putLong("deadline", Math.min(deadline, callAt + (cold ? 20000 : 15000)));
                 args.putBoolean("cold_boot_wave_v1", cold);
                 Bundle response=client.call("prepare_v1",id,args);
+                prepareCallMs = SystemClock.elapsedRealtime() - callAt;
                 if(response==null || !response.getBoolean("accepted"))finish("prepare_rejected");
-                else journal("prepare_accepted, call_ms="+(SystemClock.elapsedRealtime()-callAt));
+                else journal("prepare_accepted, call_ms="+prepareCallMs);
             }catch(RemoteException | RuntimeException e){finish("prepare_"+e.getClass().getSimpleName());}
             finally{parcel.recycle();if(client!=null)client.close();}
         }
@@ -211,6 +225,33 @@ final class NatroMusicBootstrap {
             } catch (RuntimeException ignored) { /* Optional evidence cannot block playback. */ }
         }
         void journal(String stage){DiagnosticJournal.infoAsync("music-bootstrap","request_no="+number+", attempt="+attempt+", elapsed_ms="+(SystemClock.elapsedRealtime()-started)+", stage="+stage);}
+        // The detailed journal may rotate before export. Retain one local, bounded summary
+        // with the boot timeline. Never copy remote stage strings, dispatch details or IDs.
+        private void recordTiming(String reason) {
+            try {
+                String end;
+                switch (reason) {
+                    case "superseded": case "worker_busy": case "deadline": case "missing_token":
+                    case "provider_unavailable": case "prepare_rejected": case "play_cancelled":
+                        end = reason;
+                        break;
+                    default:
+                        end = reason.startsWith("cancelled_") ? "cancelled"
+                                : reason.startsWith("waiting_for_wifi_") ? "wifi_wait"
+                                : reason.startsWith("remote_") ? "remote_failure"
+                                : reason.startsWith("play_") ? "dispatch_returned" : "failure";
+                }
+                PhoneConnectionJournal.append("media-auto-resume",
+                        "trace event=paired_bootstrap_finished, attempt=" + attempt
+                                + ", end=" + end + ", result=" + (sessionResult == null ? "none" : sessionResult.name())
+                                + ", totalMs=" + (SystemClock.elapsedRealtime() - started)
+                                + ", acquisitionMs=" + acquisitionMs + ", prepareCallMs=" + prepareCallMs
+                                + ", tokenAfterRequestMs=" + tokenAfterMs + ", dispatchQueueMs=" + dispatchQueueMs
+                                + ", guardWaitMs=" + guardWaitMs + ", sessionCallMs=" + sessionCallMs
+                                + ", audio_output=unobserved");
+            } catch (RuntimeException ignored) { /* Optional evidence cannot affect the request. */ }
+        }
+
         synchronized void finish(String reason){
             if(!active)return;
             active=false;
@@ -218,6 +259,7 @@ final class NatroMusicBootstrap {
                 replies.quitSafely();
                 replies=null;
             }
+            recordTiming(reason);
             journal(reason);
         }
     }

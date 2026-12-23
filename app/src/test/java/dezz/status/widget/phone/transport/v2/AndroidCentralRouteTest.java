@@ -1259,6 +1259,42 @@ public final class AndroidCentralRouteTest {
         assertEquals(20_000L, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
     }
 
+    @Test public void restoredHelperAfter242SplitsOneGapAndStillRequiresProof() {
+        for (boolean restored : new boolean[]{false, true}) {
+            AndroidCentralRoute.State s = enrolledDiscovery();
+            BleRouteToken owner = s.expected;
+            IphoneGattInventoryV2 all = new IphoneGattInventoryV2(
+                    true,true,true,true,true,true,true,true,true,true);
+            s = AndroidCentralRoute.servicesDiscovered(s, s.expected, all).state;
+            s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+            BleRouteToken oldProof = s.expected;
+            s = AndroidCentralRoute.helperPublicationBlocked(s, oldProof,
+                    AndroidCentralRoute.HelperBlock.HELLO_STATUS_242).state;
+            s = AndroidCentralRoute.serviceChanged(s, owner).state;
+            int fired = 0;
+            for (long delay : new long[]{2_200, 2_000, 4_000, 6_000, 4_500, 4_500, 15_000, 20_000, 30_000}) {
+                BleRouteTransition<AndroidCentralRoute.State> wait = appleOnlyWait(s);
+                assertEquals(delay, firstEffect(wait, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+                assertFalse(wait.state.notificationsReady());
+                assertFalse(hasEffect(wait, BleRouteEffect.Type.CLOSE_GATT));
+                assertEquals(owner.ownerId, wait.state.activeOwnerId);
+                s = AndroidCentralRoute.deadline(wait.state, wait.state.expected).state;
+                assertEquals(AndroidCentralRoute.Phase.DISCOVERING, s.phase);
+                assertFalse(AndroidCentralRoute.deadline(s, wait.state.expected).accepted);
+                if (++fired == 5 && restored) break;
+            }
+            s = AndroidCentralRoute.servicesDiscovered(s, s.expected, all).state;
+            s = AndroidCentralRoute.serviceChangedSubscribed(s, s.expected, GattResultV2.SUCCESS).state;
+            assertEquals(AndroidCentralRoute.Phase.VERIFYING_PEER, s.phase);
+            assertFalse(s.notificationsReady());
+            assertFalse(AndroidCentralRoute.peerProof(s, oldProof, helperProof(HELPER),
+                    GattResultV2.SUCCESS).accepted);
+            BleRouteTransition<AndroidCentralRoute.State> refused = AndroidCentralRoute.helperPublicationBlocked(
+                    s, s.expected, AndroidCentralRoute.HelperBlock.HELLO_STATUS_242);
+            assertEquals(20_000L, firstEffect(refused, BleRouteEffect.Type.ARM_DEADLINE).delayMillis);
+        }
+    }
+
     private static AndroidCentralRoute.State replacementDiscovery(boolean changes) {
         AndroidCentralRoute.State s = enrolledDiscovery();
         BleRouteToken old = s.expected;

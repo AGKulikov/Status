@@ -131,6 +131,7 @@ public final class SettingsHubActivity extends dezz.status.widget.settings.Setti
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        RuntimeSnapshotPreferences.openingSettings();
         preferences = new Preferences(this);
         textSize = SettingsStyle.textSp(this);
         selectedGroup = Group.fromId(savedInstanceState == null

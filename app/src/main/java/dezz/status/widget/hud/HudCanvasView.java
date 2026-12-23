@@ -961,6 +961,7 @@ public final class HudCanvasView extends View {
                     && item.options.optBoolean("showDirection", true);
             if (Color.alpha(color) > 0 || (roadVisible && Color.alpha(unitColor) > 0))
                 protectDrawnBounds(content);
+            commandCardRenderer().recordInsets(inset, item.options);
             commandCardRenderer().draw(canvas, nav.stockCard, content, item.options, scale,
                     item.fontSizeSp, item.fontWeight, color, unitColor);
             return;

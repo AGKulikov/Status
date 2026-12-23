@@ -1364,7 +1364,8 @@ final class NavigatorStatePublisher {
                 frame.bearingDegrees);
         String gap = gapReporter.observe(at, routeEpoch, routeActive, accepted, factoryCard.supplied,
                 routeStatus, decision.reason(), separation, decision.progressAgeMs(at));
-        if (!gap.isEmpty()) sink.onDiagnostic(gap);
+        if (!gap.isEmpty()) sink.onDiagnostic(gap + ", timer_read=" + probing
+                + ", sample_to_decision_ms=" + Math.max(0L, SystemClock.elapsedRealtime() - at));
         // ROUTE_LOST does not necessarily revoke the user route. The SDK
         // may commit the new match without another callback. Only a newer fix
         // may trigger a read, and normal target validation still owns every row.

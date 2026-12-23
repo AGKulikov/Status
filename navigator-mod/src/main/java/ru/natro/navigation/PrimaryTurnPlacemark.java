@@ -29,17 +29,20 @@ final class PrimaryTurnPlacemark {
     private boolean nightMode;
     private PrimaryTurnSample approach;
     private long stableSince = -1L, uploadStarted;
+    private long preparedMs, preparedGeometry;
     private long roomCheckAt = -1L;
     private boolean entered, followingRoom, requestedEarlyPass;
 
     private boolean waitingForRelocation, pendingMove;
     private long lastRelocationPass = -1L;
 
-    // The first measured HUD image can be ready a full update interval before
-    // the next pass. Spend at most one early pass on it, only after admission.
+    // A first image can be ready a full update interval before the next
+    // pass. Spend at most one early pass on it, only after admission. A
+    // relocation of an already visible sign can finish even inside 20 m.
     // Never publish from a callback or accelerate routine metre updates.
     boolean consumeFollowingReady() {
-        if (!loadingReady) return false;
+        if (!loadingReady || (roomCheckAt >= 0L && SystemClock.elapsedRealtime() < roomCheckAt))
+            return false;
         if (!entered && !requestedEarlyPass
                 && (followingRoom || newCloseTurn != null || crossingEntry()
                 || (firstHudUpload && stableSince >= 0L && uploadStarted - stableSince >= STABLE_ROOM_MS
@@ -57,7 +60,8 @@ final class PrimaryTurnPlacemark {
         if ((lastRelocationPass >= 0 && now - lastRelocationPass < 200L)
                 || now - uploadStarted >= PrimaryTurnSample.FRESH_MS
                 || !isCurrent(loadingSample, loadingSample.routeEpoch, true, now, PrimaryTurnSample.FRESH_MS)
-                || ((FactoryTurnArtwork) loadingSample.texture.provider).meters < MIN_ENTRY_METERS)
+                || (displayed == null
+                    && ((FactoryTurnArtwork) loadingSample.texture.provider).meters < MIN_ENTRY_METERS))
             return false;
         lastRelocationPass = now;
         return true;
@@ -151,12 +155,14 @@ final class PrimaryTurnPlacemark {
                 ? Math.round(((FactoryTurnArtwork) current.texture.provider).meters) : -1)
                 + "; image_age_ms=" + (displayed == null ? -1 : now - displayed.sampledAt)
                 + "; upload_age_ms=" + (loading == null ? -1 : now - uploadStarted)
+                + "; prepared_room_ms=" + preparedMs
                 + "; last_upload_ms=" + lastUploadMs
                 + "; last_icon_callback_ms=" + lastCallbackMs
                 + "; last_ready_to_publish_ms=" + lastLayoutWaitMs
                 + (image == null ? "" : "; raster_px=" + image.width + "," + image.height)
                 // Progress is appended only after the stable transition-state filter.
-                + (displayed == null && loading != null && "image_conflict".equals(lastWithdrawal)
+                + (displayed == null && (loading != null || "late_entry".equals(placementReason))
+                    && "image_conflict".equals(lastWithdrawal)
                     ? conflictDetail : "");
     }
 
@@ -249,8 +255,7 @@ final class PrimaryTurnPlacemark {
                 ? loadingFootprint : displayedFootprint;
         // Before the first upload, try the measured close slot again. A newly
         // free alternative must not by itself restart the 400 ms timer.
-        if (previous == null && coordinator.isHud()
-                && (newCloseTurn != null || crossingEntry())) previous = closeSlot;
+        if (previous == null && (newCloseTurn != null || crossingEntry())) previous = closeSlot;
         boolean wideLanes = sample.texture.combined
                 && coordinator.viewportWidth() >= 2 * coordinator.viewportHeight();
         boolean sideStrip = wideLanes || (coordinator.isHud()
@@ -262,6 +267,9 @@ final class PrimaryTurnPlacemark {
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
+        if (approach == null && newCloseTurn != null)
+            plan.preferFollowingRoom(sample.routeEpoch, turn.action, SystemClock.elapsedRealtime(),
+                    STABLE_ROOM_MS, sample.texture.combined);
         if (!entered || sample.texture.combined) {
             String failure = plan.entryFailure(input.meters, sample.texture.combined, candidates);
             if (failure != null) {
@@ -397,7 +405,7 @@ final class PrimaryTurnPlacemark {
     }
 
     private void resetApproach() {
-        conflictDetail = "";
+        preparedMs = 0L;
         roomCheckAt = -1L;
         approach = null;
         firstApproach = null;
@@ -540,6 +548,7 @@ final class PrimaryTurnPlacemark {
             }
             if (newCloseTurn != null && choice != null) {
                 if (!sameSlot(closeSlot, choice.footprint) || !sameStructure(approach, sample)) {
+                    preparedMs = 0L;
                     stableSince = -1L;
                     followingRoom = false;
                 }
@@ -547,6 +556,7 @@ final class PrimaryTurnPlacemark {
             }
             approach = sample;
             if (choice == null) {
+                preparedMs = 0L;
                 stableSince = -1L;
                 entered = false;
                 followingRoom = false;
@@ -557,20 +567,37 @@ final class PrimaryTurnPlacemark {
                 clearVisuals(collection, coordinator);
                 return;
             }
+            if (!entered && preparedMs > 0L && preparedGeometry != coordinator.roomGeometryRevision()) {
+                preparedMs = 0L;
+                followingRoom = false;
+                stableSince = -1L;
+            }
             if (stableSince < 0L) stableSince = now;
-            if (first && meters <= 40d)
-                followingRoom = coordinator.hadFollowingRoom(now, STABLE_ROOM_MS,
-                        sample.routeEpoch, turn.routeSegmentIndex, turn.routeSegmentPosition,
-                        turn.latitude, turn.longitude, turn.action, choice.footprint, sample.texture.combined);
-            else if (followingRoom && !entered && (!sameStructure(loadingSample, sample)
+            if (first && meters <= 40d) {
+                preparedGeometry = coordinator.roomGeometryRevision();
+                preparedMs = coordinator.followingRoomMs(now, STABLE_ROOM_MS, sample.routeEpoch,
+                        turn.routeSegmentIndex, turn.routeSegmentPosition, turn.latitude,
+                        turn.longitude, turn.action, choice.footprint, sample.texture.combined);
+                followingRoom = preparedMs >= STABLE_ROOM_MS;
+                // The history belongs to this measured slot only. For a newly
+                // confirmed close turn let the GPU work during the remaining
+                // time, without publishing or reserving a future maneuver.
+                if (newCloseTurn != null && !followingRoom) stableSince = now - preparedMs;
+            } else if (followingRoom && !entered && (!sameStructure(loadingSample, sample)
                     || !sameSlot(loadingFootprint, choice.footprint) || loadingScale != scale
                     || loadingZ != zIndex || !appearance.same(loadingStyle)))
                 followingRoom = false;
             if (!entered && !followingRoom && now - stableSince < STABLE_ROOM_MS) {
-                clearVisuals(collection, coordinator);
                 roomCheckAt = stableSince + STABLE_ROOM_MS;
                 placementReason = "waiting_for_stable_room";
-                return;
+                if (newCloseTurn == null || preparedMs == 0L) {
+                    clearVisuals(collection, coordinator);
+                    return;
+                }
+                if (sameStructure(loadingSample, sample) && sameSlot(loadingFootprint, choice.footprint)
+                        && loadingScale == scale && loadingZ == zIndex && appearance.same(loadingStyle))
+                    return;
+                clearLoading(collection, coordinator);
             }
         } else if (approach != null) {
             clear(collection, coordinator);
@@ -591,7 +618,10 @@ final class PrimaryTurnPlacemark {
                 // If the GPU already completed the move, validate and reveal it before
                 // removing the old pin in this same pass. Never wait on a conflicting pin.
                 conflict = nativeFactory && loadingReady && loadingSample != null
-                        && ((FactoryTurnArtwork) texture.provider).meters >= MIN_ENTRY_METERS;
+                        && (((FactoryTurnArtwork) texture.provider).meters >= MIN_ENTRY_METERS
+                        || (entered && sameStructure(loadingSample, sample)
+                            && sameSlot(loadingFootprint, choice.footprint)
+                            && !sameSlot(displayedFootprint, loadingFootprint)));
                 if (!conflict) withdrawConflict(collection, coordinator, displayedFailure,
                         loadingSample == null ? "none" : !loadingReady ? "uploading" : "entry_limit");
             }
@@ -600,7 +630,7 @@ final class PrimaryTurnPlacemark {
         // slot or expired, even a completed callback would now constitute a late first entry.
         if (nativeFactory && displayed == null && entered
                 && ((FactoryTurnArtwork) texture.provider).meters < MIN_ENTRY_METERS) {
-            clear(collection, coordinator);
+            endApproach(collection, coordinator);
             placementReason = "late_entry";
             return;
         }
@@ -618,7 +648,14 @@ final class PrimaryTurnPlacemark {
                     : reservationFailure(coordinator, loadingSample, loadingReservation, loadingFootprint);
             if (loadingFailure != null) {
                 clearLoading(collection, coordinator);
-                if (conflict) withdrawConflict(collection, coordinator, displayedFailure, loadingFailure);
+                if (conflict) {
+                    withdrawConflict(collection, coordinator, displayedFailure, loadingFailure);
+                    if (((FactoryTurnArtwork) texture.provider).meters < MIN_ENTRY_METERS) {
+                        endApproach(collection, coordinator);
+                        placementReason = "late_entry";
+                        return;
+                    }
+                }
             } else if (loadingReady) {
                 // GPU completion only marks readiness. Publication is admitted here, after
                 // the renderer has rebuilt fixed obstacles and revalidated the actual body.
@@ -713,7 +750,8 @@ final class PrimaryTurnPlacemark {
         pendingMove = nativeFactory && displayed != null && !sameSlot(displayedFootprint, loadingFootprint);
         loadingReservation = turn.id + "/image/" + (++nextReservation);
         loadingReady = false;
-        coordinator.reserveExact(OWNER, loadingReservation, turn.latitude, turn.longitude, loadingFootprint);
+        if (roomCheckAt < 0L)
+            coordinator.reserveExact(OWNER, loadingReservation, turn.latitude, turn.longitude, loadingFootprint);
         loadingCallback = Proxy.newProxyInstance(callbackClass.getClassLoader(), new Class<?>[]{callbackClass},
                 (proxy, method, args) -> {
                     if (method.getName().equals("onTaskFinished")) {
@@ -762,7 +800,8 @@ final class PrimaryTurnPlacemark {
         // Preserve both the visible image and the hidden, bounded upload. In particular a
         // loading-only owner must not lose its selected body at the end of Lane.relayout().
         reserve(coordinator, displayed, displayedReservation, displayedFootprint, true);
-        reserve(coordinator, loadingSample, loadingReservation, loadingFootprint, false);
+        if (roomCheckAt < 0L)
+            reserve(coordinator, loadingSample, loadingReservation, loadingFootprint, false);
     }
 
     private static void reserve(MapOverlayPlacementCoordinator coordinator, PrimaryTurnSample sample,
@@ -870,6 +909,13 @@ final class PrimaryTurnPlacemark {
     void clear(Object collection, MapOverlayPlacementCoordinator coordinator, String reason) {
         if (displayed != null) lastWithdrawal = reason;
         if (!"source_changed".equals(reason)) coordinator.forgetFollowingRoom();
+        conflictDetail = "";
+        endApproach(collection, coordinator);
+    }
+
+    // Losing just the outgoing visual does not invalidate observations
+    // of a different, still confirmed successor on the same live route.
+    private void endApproach(Object collection, MapOverlayPlacementCoordinator coordinator) {
         resetApproach();
         coordinator.resetTurnPlan();
         clearVisuals(collection, coordinator);

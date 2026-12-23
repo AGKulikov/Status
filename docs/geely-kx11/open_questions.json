@@ -3838,6 +3838,34 @@
       "evidence": "docs/diagnostics/drive-410-2026-12-23/README_RU.md",
       "status": "FIELD 4.1.0 PARTIAL",
       "finding": "Задержка 3 с соблюдена, затем ожидание Wi-Fi и медиасессии. PLAYING через 15,584 с после события загрузки. Фактическое начало звука неизвестно."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-23",
+      "evidence": "docs/tasks/411-fixes.md",
+      "status": "SOURCE / TEST, FIELD OPEN",
+      "finding": "Подготовка места и изображения до первого показа, непрерывный перенос на 17 → 11 м, дополнительные проверки свежей позиции. Интервалы загрузки в машине неизвестны."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-23",
+      "evidence": "docs/tasks/411-fixes.md",
+      "status": "SOURCE / TEST, FIELD OPEN",
+      "finding": "Две дополнительные проверки того же окна при новых циклах приоритета за 120 с. Фактическое покрытие штатного окна не измерено."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-23",
+      "evidence": "docs/tasks/411-fixes.md",
+      "status": "SOURCE / TEST, FIELD OPEN",
+      "finding": "При раннем Classic сохраняется первый поиск LE после установки. Повторная проверка Helper после 242 внутри прежней паузы. Требуется поездка."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-23",
+      "evidence": "docs/tasks/411-fixes.md",
+      "status": "SOURCE / TEST, FIELD OPEN",
+      "finding": "В журнал запуска добавлены ожидание Wi-Fi и этапы парной подготовки. Время начала звука требует измерения."
     }
   ]
 }

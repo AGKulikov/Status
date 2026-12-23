@@ -94,10 +94,13 @@ final class MapStartupFrameStats {
         return elapsedMs < 10_000 ? 500 : elapsedMs < 30_000 ? 2_000 : 5_000;
     }
 
-    String summary() {
+    String whiteSummary() {
         return "samples=" + samples + ", white_samples=" + whiteSamples
-                + ", white_episodes=" + whiteEpisodes + ", white_sample_span_ms=" + whiteSampleSpanMs
-                + ", first_white_ms=" + firstWhiteMs + ", first_content_candidate_ms=" + firstContentMs
+                + ", white_episodes=" + whiteEpisodes + ", white_sample_span_ms=" + whiteSampleSpanMs;
+    }
+
+    String sampleDetails() {
+        return "first_white_ms=" + firstWhiteMs + ", first_content_candidate_ms=" + firstContentMs
                 + ", content_samples=" + contentSamples;
     }
 }

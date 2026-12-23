@@ -245,6 +245,208 @@ public final class InstrumentWakeRecoveryTest {
         }
     }
 
+    private static Stand firstReturn410() {
+        Stand s = confirmed408(820_960);
+        s.hold = true;
+        s.wake.vehiclePriority(true);
+        s.advance(837_827 - s.time);
+        s.wake.vehiclePriority(false);
+        s.advance(839_114 - s.time);
+        assertEquals(1, s.returns);
+        return s;
+    }
+
+    private static long sentReturn410(Stand s, boolean accepted) {
+        int i = s.returns - 1;
+        long id = s.wake.presentation.begin(s.time, "vehicle_return", s.guards.get(i));
+        assertTrue(id > 0);
+        assertEquals(0, s.wake.presentation.currentFrameTicket());
+        s.wake.presentation.sent(id, true);
+        s.completions.get(i).accept(accepted);
+        assertFalse(s.guards.get(i).getAsBoolean());
+        return id;
+    }
+
+    private static void drawnWithout35(Stand s) {
+        long id = sentReturn410(s, true);
+        s.advance(100);
+        s.wake.presentation.drawn(id, s.windowEpoch);
+        s.advance(1_400);
+        s.wake.presentation.deadline(id);
+        s.wake.action(35, s.time + 1);
+        assertFalse(s.wake.presentation.matched());
+        assertEquals(-1, s.wake.presentation.confirmedWindow());
+        assertEquals(s.windowEpoch, s.wake.presentation.unacknowledgedReturnWindow());
+    }
+
+    @Test public void three410ReleasesRecheckTheLiveWindowTwiceWithoutReusing35() {
+        Stand s = firstReturn410();
+        for (long[] edge : new long[][]{{845_961,875_299}, {883_360,917_390}, {925_000,934_000}}) {
+            int before = s.returns;
+            drawnWithout35(s);
+            s.advance(edge[0] - s.time);
+            s.wake.navigationHealth(3, s.time, s.time);
+            s.wake.vehiclePriority(true);
+            s.advance(edge[1] - s.time);
+            s.wake.vehiclePriority(false);
+            s.wake.vehiclePriority(false);
+            s.advance(899);
+            assertEquals(before, s.returns);
+            s.advance(1);
+            assertEquals(Math.min(3, before + 1), s.returns);
+            assertFalse(s.wake.presentation.matched());
+        }
+        s.advance(300_000);
+        assertEquals(3, s.count());
+        assertEquals(0, s.resumes);
+        assertTrue(s.coldGuards.isEmpty());
+        assertEquals(2, s.journal.stream().filter(e -> e.contains("recheck_after_missing_35=true")).count());
+    }
+
+    @Test public void no410RecheckAfterMissingEvidenceOrVeto() {
+        for (String event : new String[]{"rejected", "late_draw", "wrong_draw", "no_deadline", "driver",
+                "33", "36", "mode", "menu", "disconnect", "restart", "unknown", "off", "manual",
+                "window", "tab", "busy", "health", "replacement", "expiry", "expiry_during_hold", "expiry_during_settle"}) {
+            Stand s = firstReturn410();
+            long id = sentReturn410(s, !event.equals("rejected"));
+            if (!event.equals("late_draw"))
+                s.wake.presentation.drawn(id, event.equals("wrong_draw") ? 32 : s.windowEpoch);
+            s.advance(1_500);
+            if (!event.equals("no_deadline")) s.wake.presentation.deadline(id);
+            switch (event) {
+                case "late_draw":
+                    s.wake.presentation.drawn(id, s.windowEpoch);
+                    s.wake.presentation.deadline(id);
+                    break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "33": s.wake.action(33, s.time); break;
+                case "36": s.wake.action(36, s.time); break;
+                case "mode": s.wake.mode(1, s.time); break;
+                case "menu": tab409(s, false); tab409(s, true); break;
+                case "disconnect": s.wake.vendor(null, false, false, false); break;
+                case "restart": s.wake.dimMenuRestarted(); break;
+                case "unknown": s.wake.ignition(UNKNOWN); s.wake.ignition(DRIVE); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "manual": assertTrue(s.wake.admit(false, true)); break;
+                case "window": s.windowEpoch++; break;
+                case "tab": s.observedTabAt = -1; break;
+                case "busy": s.busy = true; break;
+                case "health": s.wake.navigationHealth(1, s.time, s.time); break;
+                case "replacement":
+                    long replacement = s.wake.presentation.begin(s.time, "vehicle_return");
+                    s.wake.presentation.sent(replacement, true);
+                    s.wake.presentation.drawn(replacement, s.windowEpoch);
+                    s.advance(1_500);
+                    s.wake.presentation.deadline(replacement);
+                    break;
+                case "expiry": s.advance(118_500); break;
+                case "expiry_during_settle": s.advance(118_000); break;
+            }
+            s.wake.vehiclePriority(true);
+            if (event.equals("expiry_during_hold")) s.advance(118_500);
+            s.wake.vehiclePriority(false);
+            s.advance(130_000);
+            assertEquals(event, 1, s.count());
+            assertFalse(event, s.wake.presentation.matched());
+        }
+    }
+
+    @Test public void no410ResendsOnHealthOrTabsAndOnlyNew35PlusDrawRenewsTheWindow() {
+        Stand s = firstReturn410();
+        drawnWithout35(s);
+        for (int i = 0; i < 3; i++) {
+            s.advance(15_000);
+            s.wake.navigationHealth(3, s.time, s.time);
+            tab409(s, true);
+            s.wake.vehiclePriority(false);
+        }
+        assertEquals(1, s.count());
+        s.wake.vehiclePriority(true);
+        s.wake.vehiclePriority(false);
+        s.advance(500);
+        s.wake.vehiclePriority(true);
+        s.advance(1_000);
+        assertEquals(1, s.count());
+        s.wake.vehiclePriority(false);
+        s.advance(900);
+        assertEquals(2, s.returns);
+        long id = sentReturn410(s, true);
+        s.wake.presentation.drawn(id, s.windowEpoch);
+        s.wake.action(35, 839_215);
+        assertFalse(s.wake.presentation.matched());
+        s.advance(50);
+        s.wake.action(35, s.time);
+        assertTrue(s.wake.presentation.matched());
+        s.advance(180_000);
+        s.wake.vehiclePriority(true);
+        s.wake.vehiclePriority(false);
+        s.advance(900);
+        assertEquals(3, s.returns);
+    }
+
+    @Test public void tabReturnWithout35DoesNotStartAVehicleSeries() {
+        Stand s = confirmed408(820_960);
+        s.hold = true;
+        tab409(s, false);
+        s.advance(1_000);
+        tab409(s, true);
+        s.advance(1_500);
+        assertEquals(1, s.returns);
+        drawnWithout35(s);
+        s.wake.vehiclePriority(true);
+        s.advance(3_000);
+        s.wake.vehiclePriority(false);
+        s.advance(10_000);
+        assertEquals(1, s.count());
+    }
+
+    @Test public void sentRecheckDoesNotMoveTheOriginalDeadline() {
+        Stand s = firstReturn410();
+        long began = s.time;
+        drawnWithout35(s);
+        s.wake.vehiclePriority(true);
+        s.advance(89_000);
+        s.wake.vehiclePriority(false);
+        s.advance(900);
+        assertEquals(2, s.returns);
+        drawnWithout35(s);
+        s.wake.vehiclePriority(true);
+        s.advance(began + 120_000 - s.time);
+        s.wake.vehiclePriority(false);
+        s.advance(10_000);
+        assertEquals(2, s.count());
+    }
+
+    @Test public void interrupted410RecheckCannotTurnIntoAThirdRequest() {
+        for (String event : new String[]{"camera", "driver", "mode", "health", "expiry", "timeout", "owner"}) {
+            Stand s = firstReturn410();
+            drawnWithout35(s);
+            s.wake.vehiclePriority(true);
+            if (event.equals("expiry")) s.advance(117_500);
+            s.wake.vehiclePriority(false);
+            s.advance(900);
+            assertEquals(event, 2, s.returns);
+            BooleanSupplier current = s.guards.get(1);
+            assertTrue(current.getAsBoolean());
+            switch (event) {
+                case "camera": s.wake.vehiclePriority(true); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "mode": s.wake.mode(4, s.time); break;
+                case "health": s.wake.navigationHealth(2, s.time, s.time); break;
+                case "expiry": s.advance(100); break;
+                case "timeout": s.advance(6_000); break;
+                case "owner": s.completions.get(1).accept(false); break;
+            }
+            assertFalse(event, current.getAsBoolean());
+            s.completions.get(1).accept(true);
+            s.wake.vehiclePriority(false);
+            s.wake.vehiclePriority(true);
+            s.wake.vehiclePriority(false);
+            s.advance(10_000);
+            assertEquals(event, 2, s.count());
+        }
+    }
+
     @Test public void kx11ColdBoot399DefersFirstCommandButKeepsListening() {
         Stand s = new Stand();
         s.readyWindow = false;

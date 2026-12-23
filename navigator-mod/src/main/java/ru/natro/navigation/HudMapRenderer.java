@@ -1489,9 +1489,21 @@ final class HudMapRenderer {
         if (previous == null || !frame.routeActive || !frame.routeProgressValid
                 || mapWindow == null || placementRunning || now < frame.sampledAtElapsedMs
                 || now - frame.sampledAtElapsedMs >= PrimaryTurnSample.FRESH_MS) return;
-        if (frame.sampledAtElapsedMs - previous.sampledAtElapsedMs >= PrimaryTurnSample.FRESH_MS
-                || ((!previous.routeProgressValid || previous.turnBalloon == null)
-                    && frame.turnBalloon != null))
+        // For consecutive maneuvers the complete first window can be
+        // shorter than our 200 ms throttle. Start the verified image on the
+        // first pass after the route advances, once per change of position.
+        PrimaryTurnSample current = frame.turnBalloon;
+        PrimaryTurnSample old = previous.turnBalloon;
+        double meters = current != null && current.texture.provider instanceof FactoryTurnArtwork
+                ? ((FactoryTurnArtwork) current.texture.provider).meters : -1d;
+        boolean closeSuccessor = old != null && meters >= 10d && meters <= 40d
+                && frame.sampledAtElapsedMs >= previous.sampledAtElapsedMs
+                && current.turn.routeSegmentIndex + current.turn.routeSegmentPosition
+                    > old.turn.routeSegmentIndex + old.turn.routeSegmentPosition
+                && PrimaryTurnPlacemark.isCurrent(current, activeRouteEpoch,
+                        frame.routeActive, now, PrimaryTurnSample.FRESH_MS);
+        if (closeSuccessor || frame.sampledAtElapsedMs - previous.sampledAtElapsedMs >= PrimaryTurnSample.FRESH_MS
+                || ((!previous.routeProgressValid || old == null) && current != null))
             requestImmediateLayout();
     }
 
