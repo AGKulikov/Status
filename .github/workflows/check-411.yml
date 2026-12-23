@@ -1,0 +1,116 @@
+name: KX11 post-4.1.0 source regression
+on:
+  push:
+    branches: ['ci/natro-411-regression']
+    paths: ['.github/workflows/check-411.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      STATUS_WIDGET_LOCAL_MAVEN: 'https://maven-central.storage-download.googleapis.com/maven2/'
+      VERSION_NAME: '4.1.0'
+      VERSION_CODE: '208021443'
+      NATRO_SOURCE_SHA: '05e309e45b743170e2c2c33b1f24358990c218f1'
+      NATRO_SOURCE_TREE: '848da71c93553578021300c89746a2844f5261c3'
+      RUSTUP_TOOLCHAIN: '1.96.0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - name: Check out the exact application source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          ref: 05e309e45b743170e2c2c33b1f24358990c218f1
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install the pinned Android and Rust toolchains
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+          ndk="$ANDROID_HOME/ndk/27.3.13750724"
+          grep -Eq '^Pkg.Revision *= *27[.]3[.]13750724$' "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-linux-android
+          rustc --version | grep '^rustc 1[.]96[.]0 '
+          rustup target list --installed | grep -Fx aarch64-linux-android
+          if ! test -s "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"; then
+            rustup component add rust-docs
+          fi
+          test -s "$(rustc --print sysroot)/share/doc/rust/licenses/MIT.txt"
+          test -s "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
+          python3 -c 'import tomllib'
+          openssl version | grep '^OpenSSL 3[.]'
+      - name: Download the signed Android 9 updater test fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fixture=Natro-3.2.5-signed.apk
+          gh release download natro-v3.2.5 --repo "$GITHUB_REPOSITORY" --pattern "$fixture" --dir "$RUNNER_TEMP"
+          echo "d3fed86ca73c76d1ff10eb3a89a22a731abc50df33ab1782e0986aa164a2daf6  $RUNNER_TEMP/$fixture" | sha256sum -c -
+          echo "NATRO_UPDATER_FIXTURE_APK=$RUNNER_TEMP/$fixture" >> "$GITHUB_ENV"
+      - name: Verify repository, settings, storage and historical checks
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          python3 tools/check_release_version.py "$VERSION_NAME"
+          python3 tools/requirements.py check
+          python3 tools/audit_settings_editors.py --check
+          python3 tools/check_backup_inventory.py
+          python3 tools/generate_settings_search.py --check
+          python3 tools/settings_reference.py --check
+          python3 -B tools/release403/test_release.py
+          python3 -B tools/release404/test_release.py
+          python3 -B tools/release405/test_release.py
+          python3 -B tools/release406/test_release.py
+          python3 -B tools/release407/test_release.py
+          python3 -B tools/release408/test_release.py
+          python3 tools/release400/template/.github/scripts/test_release_summary_400.py
+          python3 -m unittest discover -s tools/release400/verification -p 'test_*.py'
+          node --check app/src/main/assets/lan/client.js
+          bash ios/KX11-iPhone-ANCS-Helper-v76-personal/verify-v76-personal-contract.sh
+
+      - name: Compile Navigator integration against API 36
+        working-directory: source
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/platforms/android-36/android.jar"
+          out="$RUNNER_TEMP/maps"
+          mkdir -p "$out"
+          echo 'package ru.natro.navigation; final class NavigatorStartupBuildIdentity {static final String VERSION = "4.1.0";}' > "$out/NavigatorStartupBuildIdentity.java"
+          javac -encoding UTF-8 -source 8 -target 8 -cp "$sdk" -d "$out" navigator-mod/compile-stubs/androidx/core/app/CoreComponentFactory.java navigator-mod/src/main/java/ru/natro/navigation/*.java "$out/NavigatorStartupBuildIdentity.java"
+      - name: Android and Robolectric tests
+        if: success() || failure()
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219
+          mkdir -p .github
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          ./gradlew testGeelyDebugUnitTest --no-daemon --no-configuration-cache --max-workers=2
+          report=app/build/test-results/testGeelyDebugUnitTest
+          python3 -B tools/release410/verify_tests.py "$report"
+          for method in editorOpeningSharesOneYieldAndNeverHoldsStopOrCommit restoredHelperAfter242SplitsOneGapAndStillRequiresProof three410ReleasesRecheckTheLiveWindowTwiceWithoutReusing35 no410RecheckAfterMissingEvidenceOrVeto menu409RetainsTheSameConfirmedWindowOnceAcrossTransientNavigation firstEnableInheritsLiveMarginAndProfilesKeepBothDrafts separateInsetsChangeOnlyTheirOwnDimensionAndInvalidateCachedSizes dec23InterleavedFastCommitsDoNotEraseMediaPressureOrDelayStop pendingCheckpointCoalescesOrdinaryTrafficButNotReadyOrClear completed408PresentationGetsOneNewRequestOnEitherSideOfColdDeadline maintenanceWaitsForOlderWritesAndHoldsNewOnesUntilRelease transparentArrowDestinationAndExitShareVisibleStartOnBothDisplays fourWiredDnsTimeoutsCannotPenalizeReturningWifiOrNewDns dec22LateWifiWakesOnceAtThirdPollEvenWithoutAvailabilityEvent superseded408WriteSpacesOnlyOneBackgroundPeerAndNeverManualCommit restores407AndOlderDefaultsOn408WithoutMutatingRejectedSnapshots dec22SilentMapNeedsFreshIndependentFramesAndCannotExtendFocus firstColdWaitCanObserveWifiWithoutAnyNetworkCallback validationDuringBlockedEthernetOnlyAdvancesWifiInspection interrupted407DiscardsEveryOldResultAndRequiresNewIndependentVacancy longNavigationAndMediaWritesSpaceBackgroundWorkAndKeepNewestOnly dec22WifiAlreadyValidatedAtFirstSampleDoesNotProveOnline; do
+            grep -q "name=\"$method\"" "$report"/TEST-*.xml
+          done
+          JSON_JAR=$(find "$HOME/.gradle/caches" -path '*/org.json/json/20240303/*/*.jar' -print -quit)
+          test -s "$JSON_JAR"
+          export JSON_JAR NATRO_ANDROID_JSON_JAR="$JSON_JAR"
+          PYTHONPATH="$PWD:$PWD/tools/tests" python3 -B -m unittest -v test_compiled_editor_catalog test_prepared_close_turn test_music_bootstrap_replay test_map_startup_diagnostics test_turn_relocation test_phone_app_name_catalog test_ancs_replay_priority test_persistent_card_areas test_maneuver_lane_choice test_guidance_refresh test_journal_retention test_ancs_attempt_recovery test_ancs_c5_priority
