@@ -49,6 +49,7 @@ import dezz.status.widget.navigation.ManeuverCardDiagnostics;
 import dezz.status.widget.navigation.ManeuverCardLayoutState;
 import dezz.status.widget.hud.HudNavigationState;
 import dezz.status.widget.hud.ManeuverCardAutoSizer;
+import dezz.status.widget.hud.ManeuverCardInsets;
 import dezz.status.widget.hud.StockManeuverCardRenderer;
 import dezz.status.widget.launcher.NavigationDataRepository;
 
@@ -1764,13 +1765,16 @@ public final class InstrumentClusterView extends View implements Choreographer.F
         }
         StockManeuverCardState shownCard = isMaximumManeuverPreview(element)
                 ? StockManeuverCardRenderer.EDITOR_PREVIEW : commandCard;
+        RectF inner = bounds;
+        if (shownCard.enabled || element.options.optBoolean(ManeuverCardInsets.SEPARATE, false)) {
+            ManeuverCardInsets inset = new ManeuverCardInsets(element.options, 1f);
+            inset.fit(bounds.width(), bounds.height());
+            inner = new RectF(bounds.left + inset.left, bounds.top + inset.top,
+                    bounds.right - inset.right, bounds.bottom - inset.bottom);
+        }
         if (shownCard.enabled) {
             int textColor = navigationColor(element.options.optString(
                     "maneuverDetailTextColor", "#FFFFFFFF"), Color.WHITE);
-            float inset = Math.min(Math.max(0, element.options.optInt("cardPaddingPx", 6)),
-                    Math.max(0f, (Math.min(bounds.width(), bounds.height()) - 1f) / 2));
-            RectF inner = new RectF(bounds);
-            inner.inset(inset, inset);
             if (commandCardRenderer().available(shownCard)) protectDrawnBounds(inner, alpha);
             commandCardRenderer().draw(canvas, shownCard, inner, element.options,
                     getResources().getDisplayMetrics().scaledDensity,
@@ -1778,6 +1782,7 @@ public final class InstrumentClusterView extends View implements Choreographer.F
                     withAlpha(textColor, alpha), withAlpha(textColor, alpha));
             return;
         }
+        bounds = inner;
         if (runtime.hasNavigationManeuverDetails()) protectDrawnBounds(bounds, alpha);
         RectF primary = new RectF(bounds);
         RectF auxiliary = null;

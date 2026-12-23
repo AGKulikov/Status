@@ -1279,6 +1279,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         private Switch showIcon;
         private Switch reserveIconSpace;
         private Switch showManeuverDetails;
+        private ManeuverPaddingEditor cardPadding;
         @NonNull private final Map<String, Switch> booleans = new LinkedHashMap<>();
         private OptionalColorButton sourceSignColor, sourceTextColor, sourceBadgeColor;
 
@@ -1337,11 +1338,13 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
                 }
 
                 parent.addView(section("Данные ближайшего манёвра"), marginTop(12));
-                number("cardPaddingPx", "Внутренние поля", 6, 0, 60, 1, " px");
+                cardPadding = new ManeuverPaddingEditor(parent, source.options,
+                        switchView("Раздельные отступы", source.options.optBoolean("separateCardPadding", false)),
+                        (group, label, value) -> slider(group, label, value, 0, 60, 1, " px").control);
                 number("textRowGapPx", "Между строками", 2, 0, 60, 1, " px");
                 if (standaloneCard) {
-                    parent.addView(text("Поля одинаковы со всех сторон. Для плотной рамки "
-                            + "по высоте включите автовысоту.", 12, 0xFFB8C0CC), marginTop(4));
+                    parent.addView(text("Отступ слева сдвигает знак и все строки вместе. "
+                            + "Для подгонки рамки по высоте включите автовысоту.", 12, 0xFFB8C0CC), marginTop(4));
                 } else {
                     showManeuverDetails = switchView(
                             "Показывать указатели и дополнительную строку",
@@ -1470,6 +1473,7 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
         }
 
         void apply(@NonNull InstrumentElementConfig target) {
+            if (cardPadding != null) cardPadding.apply(target.options);
             if (sourceSignColor != null) {
                 setOption(target, "sourceSignColor", sourceSignColor.value());
                 setOption(target, "sourceTextColor", sourceTextColor.value());

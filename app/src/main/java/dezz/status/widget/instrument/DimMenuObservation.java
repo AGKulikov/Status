@@ -30,6 +30,11 @@ final class DimMenuObservation {
         return m.find() ? null : value == null ? "" : value;
     }
 
+    static String processState(String output) {
+        String current = pid(output);
+        return current == null ? "unknown" : current.isEmpty() ? "absent" : "present";
+    }
+
     boolean restarted(String output) {
         String current = pid(output);
         if (current == null) return false;

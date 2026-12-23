@@ -358,7 +358,7 @@ public final class InstrumentDisplayLauncher {
                         trace("cold_window evidence=" + proof + " display=" + display
                                 + " age_ms=" + query.age(SystemClock.elapsedRealtime())
                                 + (proof == InstrumentColdWindowQuery.Result.OCCUPIED
-                                    ? " conflict=" + query.conflict() : ""));
+                                    ? " conflict=" + query.conflict() : "") + query.detail());
                         // Occupancy may clear independently during boot. A lost display,
                         // another launch or an explicit change must still stop observation.
                         if (!canRefresh(app, display, true) || !coldDisplayOn(app, display)
@@ -763,7 +763,7 @@ public final class InstrumentDisplayLauncher {
                             trace("cold_window after_dim evidence=" + proof + " age_ms=" + query.age(now)
                                     + " mode_and_priority=" + modeReady
                                     + (proof == InstrumentColdWindowQuery.Result.OCCUPIED
-                                        ? " conflict=" + query.conflict() : ""));
+                                        ? " conflict=" + query.conflict() : "") + query.detail());
                             if (!modeReady || !allowed.getAsBoolean()
                                     || !InstrumentOemController.preparedOwner(displayId, false)
                                     || !coldDisplayOn(app, displayId) || foreignDashboard(displayId)

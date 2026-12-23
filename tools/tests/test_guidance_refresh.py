@@ -58,9 +58,26 @@ public class Probe {
         assert r.due(7,2350) && !r.takeNewFix(7,13);
         r.observed(8,2600,10,true);
         assert r.due(8,2675) && r.takeNewFix(8,11);
-        // Nine source gaps, simulated missed callbacks. No projection or
+        // Cold startup has no native timestamp yet. Establish a baseline only,
+        // then require a strictly newer measurement even if the status changed.
+        r.clear(); r.observed(11,0,Double.NaN,true,true);
+        assert r.due(11,75) && !r.takeNewFix(11,Double.NaN);
+        assert r.due(11,200) && !r.takeNewFix(11,500);
+        assert r.due(11,480) && !r.takeNewFix(11,500);
+        assert r.due(11,1000) && r.takeNewFix(11,501);
+        r.observed(11,1100,Double.NaN,true,true);
+        assert r.due(11,1175) && !r.takeNewFix(11,500);
+        assert r.due(11,1300) && r.takeNewFix(11,502);
+        r.observed(12,1400,Double.NaN,true,true);
+        assert r.due(12,1475) && !r.takeNewFix(12,503);
+        // A briefly corroborated fixed-only row cannot stop reacquisition.
+        r.observed(12,1600,504,false,true);
+        assert r.due(12,1675) && r.takeNewFix(12,505);
+        assert r.due(12,13100) && r.takeNewFix(12,506);
+        assert !r.due(12,21000) && r.delay(21000)<0;
+        // Earlier and 23 December source gaps, simulated missed callbacks. No projection or
         // command can be acquired until the native clock advances.
-        for (int gap : new int[]{4596,1159,1361,2042,14616,12038,1008,5237,3056}) {
+        for (int gap : new int[]{4596,1159,1361,2042,14616,12038,1008,5237,3056,11993,12750,9006,1728,1277}) {
             r.clear(); r.observed(12,0,100,true,true);
             int first=-1, probes=0;
             for(int t=0;t<=20000;t+=5) {

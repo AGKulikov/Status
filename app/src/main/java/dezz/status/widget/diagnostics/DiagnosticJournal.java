@@ -506,6 +506,15 @@ public final class DiagnosticJournal {
             pinGap = ManeuverGap.admit(record.group(1), uptimeMs);
             if (!pinGap) gapNotPinned++;
         }
+        String laneRecord = null;
+        if ("navigation-runtime".equals(component)) {
+            if (rawMessage.startsWith("maneuver-lanes")) {
+                if (!LaneHistory.valid(rawMessage)) return;
+                if (LaneHistory.admit(0, uptimeMs)) laneRecord = rawMessage;
+            } else if (rawMessage.startsWith("turn-target ")) {
+                laneRecord = LaneHistory.placement(rawMessage, uptimeMs);
+            }
+        }
         rotateLocked(file);
         writeLine(file, level, component, rawMessage, timestamp, uptimeMs);
         if ("external-anr".equals(component)) {
@@ -521,10 +530,51 @@ public final class DiagnosticJournal {
             rotateLocked(panel, 384_000L, 256_000);
             writeLine(panel, level, component, rawMessage, timestamp, uptimeMs);
         }
-        if (pinGap || retainsOperation(component)) {
+        if (pinGap || laneRecord != null || retainsOperation(component)) {
             File operations = new File(file.getParentFile(), processFile("operations"));
             rotateLocked(operations, OPERATIONS_ROTATE_BYTES, OPERATIONS_KEEP_BYTES);
-            writeLine(operations, level, component, rawMessage, timestamp, uptimeMs);
+            writeLine(operations, level, component, laneRecord != null ? laneRecord : rawMessage,
+                    timestamp, uptimeMs);
+        }
+    }
+
+    /** Never retain free-form map geometry or exception details in the long tail.
+     * Independent per-minute budgets for input choice, HUD and cluster. */
+    private static final class LaneHistory {
+        private static final Pattern CHOICE = Pattern.compile(
+                "maneuver-lanes count=(?:0|[1-9][0-9]{0,2})"
+                + ", choice=(?:nearest|other|inactive|none|stale|unmatched|ambiguous|invalid)"
+                + ", factory=(?:lanes|turn|absent), meters=(?:0|[1-9][0-9]?|[1-7][0-9]{2}|800)");
+        private static final Pattern SIGN = Pattern.compile("; sign=(turn|lanes|none);");
+        private static final Pattern METERS = Pattern.compile("; meters=(-1|0|[1-9][0-9]?|[1-7][0-9]{2}|800);");
+        private static final int[] pinned = new int[3];
+        private static long generation = -1L, windowStart;
+
+        static boolean valid(String message) {
+            return message.length() <= 100 && CHOICE.matcher(message).matches();
+        }
+
+        @Nullable static String placement(String message, long now) {
+            boolean hud = message.startsWith("turn-target profile=hudMap,");
+            if (!hud && !message.startsWith("turn-target profile=clusterMap,")) return null;
+            // A loading notification is not the final display state.
+            if (message.contains("; presentation=loading;")) return null;
+            Matcher sign = SIGN.matcher(message);
+            Matcher meters = METERS.matcher(message);
+            if (!sign.find() || !meters.find() || !admit(hud ? 1 : 2, now)) return null;
+            return "maneuver-placement target=" + (hud ? "HUD" : "CLUSTER")
+                    + ", sign=" + sign.group(1) + ", meters=" + meters.group(1);
+        }
+
+        static boolean admit(int slot, long now) {
+            if (generation != asyncGeneration || now < windowStart || now - windowStart >= 60000L) {
+                generation = asyncGeneration;
+                windowStart = now;
+                java.util.Arrays.fill(pinned, 0);
+            }
+            if (pinned[slot] >= 8) return false;
+            pinned[slot]++;
+            return true;
         }
     }
 

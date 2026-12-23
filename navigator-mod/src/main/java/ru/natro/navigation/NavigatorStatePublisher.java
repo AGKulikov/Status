@@ -788,10 +788,13 @@ final class NavigatorStatePublisher {
                     activeRouteTurnsSampleElapsedMs = 0L;
                     lastRouteTurnsReadElapsedMs = elapsedNow;
                 } else {
-                    activeLaneState = readLanes(inputs.routePosition, activeRoute,
-                            inputs.frame.bearingDegrees);
+                    boolean onRoute = NavigationPositionPolicy.mayUseRoutePosition(true, routeStatus);
+                    activeLaneState = onRoute ? readLanes(inputs.routePosition, activeRoute,
+                            inputs.frame.bearingDegrees) : LaneState.EMPTY;
                     activeLaneSampleElapsedMs = elapsedNow;
+                    // A reacquisition must not reuse the turn list from before the gap.
                     boolean routeTurnsDue = routeChanged || forceRoute
+                            || (onRoute && !NavigationPositionPolicy.mayUseRoutePosition(true, lastCardRouteStatus))
                             || elapsedNow - lastRouteTurnsReadElapsedMs
                             >= ROUTE_TURN_INTERVAL_MS;
                     if (routeTurnsDue) {
@@ -826,6 +829,9 @@ final class NavigatorStatePublisher {
             String snapshot = snapshotDue
                     ? buildSnapshot(currentGuidance, currentNaviKitGuidance,
                             activeRoute, inputs, activeTrafficLights, activeLaneState, routeStatus).toString() : null;
+            // Candidate event wrappers belong to one snapshot. Only the independent
+            // sign survives for intermediate map-only frames.
+            if (snapshotDue) activeLaneState = activeLaneState.standalone();
             NavigationFrame navigationFrame = inputs.frame.withMapOverlays(
                     activeTrafficLights, activeTrafficLightsSampleElapsedMs,
                     activeCameraDirections, activeCameraDirectionsSampleElapsedMs,
@@ -963,8 +969,13 @@ final class NavigatorStatePublisher {
         return result;
     }
 
+    private final LaneReport laneReport = new LaneReport();
+    private boolean laneDiagnostics;
+
     void setGapDiagnostics(boolean enabled) {
         gapReporter.setEnabled(enabled);
+        if (enabled != laneDiagnostics) laneReport.clear();
+        laneDiagnostics = enabled;
     }
 
     private void resetCardSources() {
@@ -1548,11 +1559,10 @@ final class NavigatorStatePublisher {
                 break;
             }
         }
-        // A short maneuver can appear between the 1 s Windshield list refreshes.
-        // Resolve only this explicit selection, never restamp the cached set or
-        // attach a map anchor during a status gap.
+        // A new maneuver can appear anywhere within the map range between the
+        // 1 s list refreshes. Resolve only the current, verified selection.
         if (anchor == null && onRoute && cursor != null && "matched".equals(turn.reason)
-                && !identity.isEmpty() && meters >= 10 && meters <= 150) {
+                && !identity.isEmpty() && meters >= 10 && meters <= 800) {
             anchor = currentTurnAnchor(identity, cursor, bearingDegrees, turn.manoeuvre);
         }
         Activity context = activityReference.get();
@@ -1573,8 +1583,10 @@ final class NavigatorStatePublisher {
                 signs = new JSONArray();
             }
         }
-        LaneGuidanceFrame lane = lanes == null || now < activeLaneSampleElapsedMs
-                || now - activeLaneSampleElapsedMs >= PrimaryTurnSample.FRESH_MS ? null : lanes.mapFrame;
+        TurnLane selectedLane = onRoute && cursor != null && anchor != null
+                ? laneForTurn(lanes, anchor, cursor, activeLaneSampleElapsedMs, now, bearingDegrees)
+                : TurnLane.INACTIVE;
+        LaneGuidanceFrame lane = selectedLane.frame;
         // A confirmed fixed row during NOT_ON_ROUTE must never reuse extra labels.
         if (!onRoute) factoryCard.clearLabels();
         String card = factoryCard.update(context, routeEpoch, fixedOnly ? manoeuvre.identity : identity,
@@ -1583,6 +1595,11 @@ final class NavigatorStatePublisher {
                 onRoute ? anchor : null, onRoute ? direct : "", now,
                 directCard.currentFixed(), directCard.currentBalloon());
         activeTurnSample = factoryCard.sample;
+        if (laneDiagnostics) {
+            String laneEvent = laneReport.observe(now, identity, meters, lanes == null ? 0 : lanes.events.size(),
+                    selectedLane.reason, factoryCard.status);
+            if (!laneEvent.isEmpty()) sink.onDiagnostic(laneEvent);
+        }
         String event = directCard.diagnostic(onRoute ? turn.reason + "/" + factoryCard.status
                         : fixedOnly ? "status_gap/" + factoryCard.status : "inactive",
                 activeTurnSample != null, now);
@@ -1890,17 +1907,34 @@ final class NavigatorStatePublisher {
         return fallback;
     }
 
-    private LaneState readLanes(Object routePosition, Object route,
-                                double fallbackBearingDegrees)
+    /** Read one Windshield snapshot. The closest sign owns only the standalone
+     * lane layer. A different event can belong to the current turn. */
+    private LaneState readLanes(Object routePosition, Object route, double fallbackBearingDegrees) {
+        if (routePosition == null) return LaneState.EMPTY;
+        List<?> events = immutableCopy(readOptionalList(windshield, "getLaneSigns"));
+        if (events.isEmpty()) return LaneState.EMPTY;
+        Object upcoming = nearest(events, routePosition, "getPosition");
+        if (upcoming == null) return LaneState.EMPTY;
+        return readLaneEvent(upcoming, events, routePosition, route, fallbackBearingDegrees);
+    }
+
+    private LaneState readLaneEvent(Object event, List<?> events, Object cursor,
+                                    Object route, double bearing) {
+        try {
+            Object position = invoke(event, "getPosition");
+            int meters = nonNegativeInt(distance(cursor, position));
+            Object sign = invoke(event, "getLaneSign");
+            return decodeLane(route, position, sign, meters, bearing, events, event);
+        } catch (Exception | LinkageError badSign) {
+            // An optional malformed sign must not disconnect the entire Guidance listener.
+            return new LaneState(new JSONArray(), -1, null, events, event, routeEpoch);
+        }
+    }
+
+    private LaneState decodeLane(Object route, Object position, Object sign, int distanceMeters,
+                                 double fallbackBearingDegrees, List<?> events, Object event)
             throws Exception {
         JSONArray result = new JSONArray();
-        if (routePosition == null) return new LaneState(result, -1, null);
-        Object upcoming = nearest(invokeList(windshield, "getLaneSigns"),
-                routePosition, "getPosition");
-        if (upcoming == null) return new LaneState(result, -1, null);
-        Object position = invoke(upcoming, "getPosition");
-        int distanceMeters = nonNegativeInt(distance(routePosition, position));
-        Object sign = invoke(upcoming, "getLaneSign");
         ArrayList<LaneFrame> mapLanes = new ArrayList<>();
         for (Object lane : invokeList(sign, "getLanes")) {
             JSONArray directions = new JSONArray();
@@ -1923,7 +1957,9 @@ final class NavigatorStatePublisher {
                         Collections.unmodifiableList(directionNames)));
             }
         }
-        if (mapLanes.isEmpty()) return new LaneState(result, distanceMeters, null);
+        if (mapLanes.isEmpty()) {
+            return new LaneState(result, distanceMeters, null, events, event, routeEpoch);
+        }
         RouteProgressSample anchor = readAnnotationRouteProgress(route, position, true);
         double latitude = Double.NaN;
         double longitude = Double.NaN;
@@ -1949,7 +1985,71 @@ final class NavigatorStatePublisher {
                 anchor.valid ? anchor.segmentIndex : -1,
                 anchor.valid ? anchor.segmentPosition : Double.NaN,
                 sign, Collections.unmodifiableList(mapLanes));
-        return new LaneState(result, distanceMeters, frame.hasContent() ? frame : null);
+        return new LaneState(result, distanceMeters, frame.hasContent() ? frame : null,
+                events, event, routeEpoch);
+    }
+
+    private TurnLane laneForTurn(LaneState lanes, RouteTurnFrame turn, Object cursor,
+                                 long sampled, long now, double bearing) {
+        if (lanes == null || lanes.events.isEmpty()) return TurnLane.NONE;
+        if (sampled < 0 || now < sampled || now - sampled >= PrimaryTurnSample.FRESH_MS
+                || lanes.epoch != routeEpoch) return TurnLane.STALE;
+        if (turn == null || cursor == null || activeRoute == null || !turn.hasContent()) {
+            return TurnLane.INACTIVE;
+        }
+        Object match = null;
+        for (Object event : lanes.events) {
+            Object position = tryInvoke(event, "getPosition");
+            RouteProgressSample point = readAnnotationRouteProgress(activeRoute, position, false);
+            if (!point.valid || !TurnLane.sameKey(turn, point.segmentIndex, point.segmentPosition)) continue;
+            if (match != null) return TurnLane.AMBIGUOUS;
+            match = event;
+        }
+        if (match == null) return TurnLane.UNMATCHED;
+        LaneGuidanceFrame frame = match == lanes.nearest ? lanes.mapFrame
+                : readLaneEvent(match, Collections.emptyList(), cursor, activeRoute, bearing).mapFrame;
+        // Validate again after decoding. A wrapper can change while the SDK is
+        // updating. Never bind a point merely because its distance is similar.
+        if (frame == null || frame.distanceMeters < 0
+                || !TurnLane.sameKey(turn, frame.routeSegmentIndex, frame.routeSegmentPosition)) {
+            return TurnLane.INVALID;
+        }
+        if (frame.routeSegmentIndex != turn.routeSegmentIndex) {
+            // Two exact endpoints on adjacent segments denote one vertex. Check
+            // the projected points as the independent layer does for deduplication.
+            if (Math.abs(turn.latitude - frame.latitude) > 1e-6
+                    || Math.abs(turn.longitude - frame.longitude) > 1e-6) return TurnLane.INVALID;
+            frame = new LaneGuidanceFrame(frame.id, frame.latitude, frame.longitude, frame.distanceMeters,
+                    frame.bearingDegrees, turn.routeSegmentIndex, turn.routeSegmentPosition,
+                    frame.laneSign, frame.lanes);
+        }
+        return new TurnLane(frame, match == lanes.nearest ? "nearest" : "other");
+    }
+
+    private static final class TurnLane {
+        static final TurnLane NONE = new TurnLane(null, "none");
+        static final TurnLane INACTIVE = new TurnLane(null, "inactive");
+        static final TurnLane AMBIGUOUS = new TurnLane(null, "ambiguous");
+        static final TurnLane STALE = new TurnLane(null, "stale");
+        static final TurnLane INVALID = new TurnLane(null, "invalid");
+        static final TurnLane UNMATCHED = new TurnLane(null, "unmatched");
+        final LaneGuidanceFrame frame;
+        final String reason;
+
+        TurnLane(LaneGuidanceFrame frame, String reason) {
+            this.frame = frame;
+            this.reason = reason;
+        }
+
+        static boolean sameKey(RouteTurnFrame turn, int index, double fraction) {
+            if (index < 0 || turn.routeSegmentIndex < 0 || !finite(fraction)
+                    || !finite(turn.routeSegmentPosition)) return false;
+            long delta = (long) index - turn.routeSegmentIndex;
+            if (delta == 0) return Math.round(fraction * 1_000_000d)
+                    == Math.round(turn.routeSegmentPosition * 1_000_000d);
+            return (delta == 1 && fraction == 0d && turn.routeSegmentPosition == 1d)
+                    || (delta == -1 && fraction == 1d && turn.routeSegmentPosition == 0d);
+        }
     }
 
     private static int readRouteTotalDistance(Object route) {
@@ -2193,18 +2293,21 @@ final class NavigatorStatePublisher {
         return result;
     }
 
-    private Object nearest(List<?> values, Object routePosition, String positionMethod)
-            throws Exception {
+    private Object nearest(List<?> values, Object routePosition, String positionMethod) {
         if (values.isEmpty()) return null;
         if (routePosition == null) return values.get(0);
         Object nearest = null;
         double nearestDistance = Double.MAX_VALUE;
         for (Object value : values) {
-            Object position = invoke(value, positionMethod);
-            double distance = distance(routePosition, position);
-            if (finite(distance) && distance >= -5d && distance < nearestDistance) {
-                nearest = value;
-                nearestDistance = distance;
+            try {
+                Object position = invoke(value, positionMethod);
+                double distance = distance(routePosition, position);
+                if (finite(distance) && distance >= -5d && distance < nearestDistance) {
+                    nearest = value;
+                    nearestDistance = distance;
+                }
+            } catch (Exception | LinkageError badEvent) {
+                // Continue looking at the other events in the same snapshot.
             }
         }
         return nearest;
@@ -2666,12 +2769,25 @@ final class NavigatorStatePublisher {
     }
 
     private static final class LaneState {
-        static final LaneState EMPTY = new LaneState(new JSONArray(), -1, null);
+        static final LaneState EMPTY = new LaneState(new JSONArray(), -1, null,
+                Collections.emptyList(), null, -1);
+        final List<?> events;
+        final Object nearest;
+        final long epoch;
         final JSONArray values;
         final int distanceMeters;
         final LaneGuidanceFrame mapFrame;
 
-        LaneState(JSONArray values, int distanceMeters, LaneGuidanceFrame mapFrame) {
+        LaneState standalone() {
+            return events.isEmpty() ? this : new LaneState(values, distanceMeters, mapFrame,
+                    Collections.emptyList(), null, epoch);
+        }
+
+        LaneState(JSONArray values, int distanceMeters, LaneGuidanceFrame mapFrame,
+                  List<?> events, Object nearest, long epoch) {
+            this.events = events;
+            this.nearest = nearest;
+            this.epoch = epoch;
             this.values = values;
             this.distanceMeters = distanceMeters;
             this.mapFrame = mapFrame;

@@ -13,12 +13,50 @@ import java.util.regex.Pattern;
  */
 final class InstrumentColdWindowQuery {
     enum Result { VACANT, OCCUPIED, INCOMPLETE, EXPIRED, TRANSPORT, UNSTABLE }
-    /** Only these codes may leave the parser. Never include an owner, title or window contents. */
+    /** Diagnostics expose only fixed categories, counts and flags. No owner or raw window content. */
     enum Conflict { NONE, WINDOW_TYPE, HUD_FRAME, MENU_FRAME, HUD_DUPLICATE, MENU_DUPLICATE,
         OTHER_TASK, OVERLAY }
     private Conflict conflict = Conflict.NONE;
 
     Conflict conflict() { return conflict; }
+
+    private boolean hud, menu, scanned;
+    private int belowPanel;
+    private String overlayRegion = "none";
+
+    String detail() {
+        return " lower_hud=" + hud + " lower_menu=" + menu + " scan_complete=" + scanned
+                + " overlays_below=" + belowPanel + " blocking_region=" + overlayRegion;
+    }
+
+    private static final Pattern FRAME = Pattern.compile(
+            "(?m)^    mFrame=\\[(-?\\d{1,5}),(-?\\d{1,5})\\]\\[(-?\\d{1,5}),(-?\\d{1,5})\\] ");
+    private static final Pattern NO_FOCUS = Pattern.compile("(?<![A-Z0-9_])NOT_FOCUSABLE(?![A-Z0-9_])");
+
+    // KX11 display 2 contains the 1920x720 driver viewport and separate lower
+    // HUD / DIM surfaces. Only admit a well-formed, non-focusable overlay wholly
+    // below the viewport. Never infer vacancy from format, alpha or a title.
+    private static String region(String row) {
+        Matcher frame = FRAME.matcher(row);
+        if (!frame.find() || row.indexOf("mFrame=") != row.lastIndexOf("mFrame=")) return "unknown";
+        int left = Integer.parseInt(frame.group(1)), top = Integer.parseInt(frame.group(2));
+        int right = Integer.parseInt(frame.group(3)), bottom = Integer.parseInt(frame.group(4));
+        if (left >= right || top >= bottom) return "unknown";
+        if (left < 1920 && right > 0 && top < 720 && bottom > 0) return "driver";
+        return top >= 720 && bottom <= 1080 && left >= 0 && right <= 1920 ? "lower" : "unknown";
+    }
+
+    private static boolean lowerOverlay(String row) {
+        int attrs = row.indexOf("\n    mAttrs=");
+        int end = attrs < 0 ? -1 : row.indexOf('}', attrs);
+        if (end < 0) return false;
+        String flags = row.substring(attrs, end);
+        return flags.contains(" ty=APPLICATION_OVERLAY ") && NO_FOCUS.matcher(flags).find()
+                && !row.contains("DIM_BEHIND") && !row.contains("BLUR_BEHIND")
+                && !row.contains("mAnimatingExit=true") && !row.contains("mDestroying=true")
+                && !row.contains("mSurfaceResized=true") && !row.contains("mLastHidden=true")
+                && (!row.contains("mAnimation=") || row.contains("mAnimation=null"));
+    }
 
     private Result occupied(Conflict cause) {
         conflict = cause;
@@ -68,6 +106,12 @@ final class InstrumentColdWindowQuery {
     }
 
     private Result inspectWindows(String raw) {
+        Result parsed = scanWindows(raw);
+        // A later incomplete record cannot undo a known veto.
+        return conflict == Conflict.NONE ? parsed : Result.OCCUPIED;
+    }
+
+    private Result scanWindows(String raw) {
         String dump = raw.replace("\r", "");
         if (!dump.startsWith("WINDOW MANAGER WINDOWS (dumpsys window windows)\n")
                 || !dump.contains("\n  mSystemBooted=true mDisplayEnabled=true\n")
@@ -75,7 +119,6 @@ final class InstrumentColdWindowQuery {
                 || dump.contains("DUMP TIMEOUT") || dump.contains("Permission Denial"))
             return Result.INCOMPLETE;
         Matcher headers = HEADER.matcher(dump);
-        boolean hud = false, menu = false;
         if (!headers.find()) return Result.INCOMPLETE;
         int index = 0;
         int windows = 0;
@@ -109,13 +152,24 @@ final class InstrumentColdWindowQuery {
                             if (!row.contains("\n    mFrame=[728,720][1568,1032] ")) return occupied(Conflict.MENU_FRAME);
                             menu = true;
                         } else return occupied(Conflict.OTHER_TASK);
-                    } else if (!passiveOverlay(title, row)) return occupied(Conflict.OVERLAY);
+                    } else if (!passiveOverlay(title, row)) {
+                        String area = region(row);
+                        if ("lower".equals(area) && lowerOverlay(row)) {
+                            belowPanel++;
+                        } else {
+                            // Continue to count the two lower owners for diagnosis only.
+                            // Never let a later good window erase a blocker.
+                            if (conflict == Conflict.NONE || "driver".equals(area)) overlayRegion = area;
+                            conflict = Conflict.OVERLAY;
+                        }
+                    }
                 } else if (task && !row.contains("\n    mHasSurface=false ")) {
                     return Result.UNSTABLE;
                 }
             }
             if (!more) break;
         } while (true);
+        scanned = true;
         return hud && menu && windows >= 2 ? Result.VACANT : Result.INCOMPLETE;
     }
 

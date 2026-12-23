@@ -86,6 +86,9 @@ public final class PhoneConnectionJournal {
     private static boolean startupWriteScheduled, startupWriterRunning;
     private static long startupRevision, startupWrittenRevision;
     private static final AtomicLong startupWriteFailures = new AtomicLong();
+    private static final AtomicLong longestAppendLockMs = new AtomicLong();
+    private static final AtomicLong longestAppendFormatMs = new AtomicLong();
+    private static final AtomicLong longestAppendTimerMs = new AtomicLong();
     private static final AtomicLong startupReadFailures = new AtomicLong();
     private static final AtomicLong startupPartialTailBytes = new AtomicLong();
     private static final AtomicLong startupInvalidRecords = new AtomicLong();
@@ -176,25 +179,36 @@ public final class PhoneConnectionJournal {
         long elapsedMs = SystemClock.elapsedRealtime();
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
                 .format(new Date());
+        String cleanComponent = sanitize(component), cleanMessage = sanitize(message);
         String line = time + "  [s=" + SESSION + " #" + SEQUENCE.incrementAndGet()
-                + " elapsed_ms=" + elapsedMs + "]  [" + sanitize(component) + "]  " + sanitize(message);
-        boolean startupChanged;
+                + " elapsed_ms=" + elapsedMs + "]  [" + cleanComponent + "]  " + cleanMessage;
+        long formatted = SystemClock.elapsedRealtime();
+        boolean reschedule = false;
         synchronized (LOCK) {
             addLocked(line);
             revision++;
-            startupChanged = STARTUP.add(component, line, elapsedMs);
+            boolean startupChanged = STARTUP.add(component, line, elapsedMs);
             if (startupChanged) {
                 startupRevision++;
                 STARTUP_POLICY.arm();
                 if ("ancs-startup".equals(component) && message.startsWith("event=ROUTE_READY,"))
                     STARTUP_POLICY.ready(elapsedMs);
+                reschedule = STARTUP_POLICY.needsSchedule(startupWriteScheduled, startupWriterRunning);
             }
             // Enqueue atomically with the memory update and clear marker; no file IO here.
             WRITE_QUEUE.append(line);
         }
-        if (startupChanged) scheduleStartupWrite();
+        long queued = SystemClock.elapsedRealtime();
+        if (reschedule) scheduleStartupWrite();
+        long scheduled = SystemClock.elapsedRealtime();
+        // No recursive log emission, content, device identifiers or new disk writes.
+        if (scheduled - elapsedMs >= 50L) {
+            longestAppendFormatMs.accumulateAndGet(formatted - elapsedMs, Math::max);
+            longestAppendLockMs.accumulateAndGet(queued - formatted, Math::max);
+            longestAppendTimerMs.accumulateAndGet(scheduled - queued, Math::max);
+        }
         // Share only already-filtered connection states, never raw notification/protocol content.
-        dezz.status.widget.diagnostics.CausalDiagnostics.observe("phone-state", "component=" + sanitize(component) + ", " + sanitize(message));
+        dezz.status.widget.diagnostics.CausalDiagnostics.observe("phone-state", "component=" + cleanComponent + ", " + cleanMessage);
     }
 
     @NonNull
@@ -305,6 +319,9 @@ public final class PhoneConnectionJournal {
                     + ", startup_writer_running=" + startupWriterRunning
                     + ", startup_automatic_attempts=" + STARTUP_POLICY.automaticAttempts()
                     + ", startup_write_failures=" + startupWriteFailures.get()
+                    + ", slow_append_format_max_ms=" + longestAppendFormatMs.get()
+                    + ", slow_append_enqueue_max_ms=" + longestAppendLockMs.get()
+                    + ", slow_append_timer_max_ms=" + longestAppendTimerMs.get()
                     + ", startup_read_failures=" + startupReadFailures.get()
                     + ", startup_partial_tail_bytes_observed=" + startupPartialTailBytes.get()
                     + ", startup_invalid_records_observed=" + startupInvalidRecords.get()

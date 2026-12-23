@@ -79,6 +79,9 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     private final LongSupplier nanoTime;
     private final PeerWrites peerWrites;
     private long delaySeconds = NORMAL_SECONDS;
+    // A fast sync between two superseded media writes used to erase all backoff.
+    // Accessed under lock. Not shared across stores, boots or playback owners.
+    private long slowMediaAt = Long.MIN_VALUE;
     private final Consumer<String> report;
     private final Object lock = new Object(), diskLock = new Object();
     private final Map<OnSharedPreferenceChangeListener, Boolean> listeners = new WeakHashMap<>();
@@ -276,7 +279,17 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                 // A slow old snapshot must not defer a stop, clear or owner change received
                 // during the commit. Only the newest snapshot is retained for the next timer.
                 if (resetRevision <= saving) {
-                    setIntervalLocked(nextDelaySeconds(navigation, delaySeconds, success, elapsedMs));
+                    long next = nextDelaySeconds(navigation, delaySeconds, success, elapsedMs);
+                    if (!navigation && peerWrites != null && timerToken != 0 && success
+                            && clearRevision <= saving && elapsedMs >= SLOW_WRITE_MS && superseded >= 2) {
+                        // KX11 23 Dec: four expensive media commits 31–50 s apart, all
+                        // obsolete before completion. Coalesce only the next timed snapshot.
+                        long age = finished - slowMediaAt;
+                        if (slowMediaAt != Long.MIN_VALUE && age >= 0
+                                && age <= TimeUnit.MINUTES.toNanos(1)) next = MAX_SECONDS;
+                        slowMediaAt = finished;
+                    }
+                    setIntervalLocked(next);
                 }
                 scheduleLocked();
                 delay = delaySeconds;
@@ -326,6 +339,7 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                             || (changed.contains("playing") && !Boolean.TRUE.equals(values.get("playing")));
                 // A full replacement (e.g. new boot markers) must not yield to a
                 // peer. Preserve its existing timer unless the owner also reset.
+                if (cleared || reset) slowMediaAt = Long.MIN_VALUE;
                 if (cleared) clearRevision = revision;
                 if (reset) {
                     resetRevision = revision;

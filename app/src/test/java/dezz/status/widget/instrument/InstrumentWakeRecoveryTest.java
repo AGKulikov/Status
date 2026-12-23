@@ -31,6 +31,8 @@ public final class InstrumentWakeRecoveryTest {
         }
         final List<Consumer<Boolean>> completions = new ArrayList<>();
         long observedTabAt = -1;
+        final List<BooleanSupplier> repeats = new ArrayList<>();
+        @Override public void repeatColdModeRead(BooleanSupplier current) { repeats.add(current); }
         @Override public long firstWindowTabAt() { return observedTabAt; }
         final List<BooleanSupplier> coldGuards = new ArrayList<>();
         final List<Consumer<InstrumentWakeRecovery.FirstWindow>> coldResults = new ArrayList<>();
@@ -1822,6 +1824,135 @@ public final class InstrumentWakeRecoveryTest {
             assertFalse(event, s.coldGuards.get(0).getAsBoolean());
             assertFalse(event, s.wake.reservePreparedRead(2));
             assertEquals(event, 0, s.resumes);
+        }
+    }
+
+    private static void tab409(Stand s, boolean permit) {
+        s.observedTabAt = s.time;
+        s.wake.vendor(null, permit, true, true, s.observedTabAt);
+    }
+
+    @Test public void menu409RetainsTheSameConfirmedWindowOnceAcrossTransientNavigation() {
+        Stand s = confirmed408(711_100);
+        long old = s.wake.presentation.currentFrameTicket();
+        tab409(s, false); // 1
+        assertFalse(s.wake.presentation.matched());
+        s.advance(1_661);
+        tab409(s, true); // 2, transient
+        s.advance(975);
+        tab409(s, false); // 1
+        s.advance(1_093);
+        assertEquals(0, s.count());
+        tab409(s, true); // 5
+        assertFalse(s.wake.admit(true, true));
+        s.hold = true;
+        s.advance(1_499);
+        assertEquals(0, s.count());
+        s.advance(1);
+        assertEquals(1, s.returns);
+        assertEquals(1, s.count());
+        long fresh = s.wake.presentation.begin(s.time, "vehicle_return", s.guards.get(0));
+        s.wake.presentation.sent(fresh, true);
+        s.completions.get(0).accept(true);
+        s.wake.action(35, s.time - 2_000);
+        s.wake.presentation.drawn(old, s.windowEpoch);
+        assertFalse(s.wake.presentation.matched());
+        s.advance(205);
+        s.wake.action(35, s.time);
+        assertFalse(s.wake.presentation.matched());
+        s.wake.presentation.drawn(fresh, s.windowEpoch);
+        assertTrue(s.wake.presentation.matched());
+        tab409(s, true);
+        s.advance(60_000);
+        assertEquals(1, s.count());
+        assertEquals(0, s.resumes);
+    }
+
+    @Test public void tab409NoReturnWithoutCleanReleaseAndSameLiveOwner() {
+        for (String event : new String[]{"driver", "busy", "camera", "mode", "33", "36", "off",
+                "window", "center", "disconnect", "same", "prior", "manual", "unknown", "inflight"}) {
+            Stand s = confirmed408(711_100);
+            tab409(s, false);
+            long hold = s.time;
+            s.advance(1_000);
+            switch (event) {
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "busy": s.busy = true; break;
+                case "camera": s.wake.vehiclePriority(true); s.wake.vehiclePriority(false); break;
+                case "mode": s.wake.navigationHealth(1, s.time, s.time); break;
+                case "33": s.wake.action(33, s.time); break;
+                case "36": s.wake.action(36, s.time); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "window": s.windowEpoch++; break;
+                case "center": s.wake.vendor(null, false, true, true, -1); break;
+                case "disconnect": s.wake.vendor(null, false, false, false, -1); break;
+                case "same": s.wake.vendor(null, true, true, true, hold); break;
+                case "prior": s.wake.vendor(null, true, true, true, hold - 1); break;
+                case "unknown": s.wake.ignition(UNKNOWN); break;
+            }
+            tab409(s, true);
+            if (event.equals("manual")) assertTrue(s.wake.admit(false, true));
+            if (event.equals("inflight")) {
+                s.hold = true;
+                s.advance(1_501);
+                assertEquals(1, s.count());
+                tab409(s, false);
+                assertFalse(s.guards.get(0).getAsBoolean());
+                s.completions.get(0).accept(true);
+                s.advance(2_000);
+                tab409(s, true);
+            }
+            s.advance(10_000);
+            assertEquals(event, event.equals("inflight") ? 1 : 0, s.count());
+            assertFalse(event, s.wake.presentation.matched());
+        }
+    }
+
+    @Test public void incompleteAndOccupied409ReserveLastProbeForFreshLaterHealth() {
+        for (boolean clear : new boolean[]{false, true}) {
+            Stand s = coldExit(15_924, 16_497, 16_500, 20_036, 20_217, 21_962);
+            s.advance(31_809 - s.time);
+            s.wake.navigationHealth(1, 31_727, s.time);
+            s.advance(32_177 - s.time);
+            s.coldResults.get(0).accept(InstrumentWakeRecovery.FirstWindow.UNAVAILABLE);
+            s.advance(46_863 - s.time);
+            s.wake.navigationHealth(1, 46_830, s.time);
+            s.advance(47_511 - s.time);
+            s.coldResults.get(1).accept(InstrumentWakeRecovery.FirstWindow.OCCUPIED);
+            s.advance(61_920 - s.time);
+            s.wake.navigationHealth(1, 61_895, s.time);
+            assertEquals(2, s.coldResults.size());
+            s.advance(76_937 - s.time);
+            s.wake.navigationReturned(s.time, s.time);
+            assertEquals(0, s.resumes);
+            assertEquals(2, s.coldResults.size());
+            s.wake.navigationHealth(1, 76_928, s.time);
+            assertEquals(3, s.coldResults.size());
+            s.coldResults.get(2).accept(clear ? InstrumentWakeRecovery.FirstWindow.READY
+                    : InstrumentWakeRecovery.FirstWindow.OCCUPIED);
+            assertEquals(clear, s.wake.permitsRepair());
+            s.advance(15_000);
+            s.wake.navigationHealth(1, s.time, s.time);
+            assertEquals(3, s.coldResults.size());
+        }
+    }
+
+    @Test public void secondBoot409RacingReadCanOnlyAskOnceForAnotherFreshRead() {
+        for (boolean veto : new boolean[]{false, true}) {
+            Stand s = coldExit(14_737, 15_197, 15_519, 18_145, 18_256, 24_198);
+            s.time = 30_250;
+            while (!s.jobs.isEmpty() && s.jobs.element().due <= s.time) s.jobs.remove().action.run();
+            s.wake.navigationHealth(1, 30_248, s.time);
+            s.wake.navigationHealth(1, 30_248, s.time);
+            assertEquals(1, s.repeats.size());
+            assertTrue(s.repeats.get(0).getAsBoolean());
+            assertEquals(0, s.coldResults.size());
+            if (veto) s.wake.action(33, s.time);
+            s.advance(110);
+            s.wake.navigationHealth(1, 30_350, s.time);
+            assertEquals(veto ? 0 : 1, s.coldResults.size());
+            assertFalse(s.repeats.get(0).getAsBoolean());
+            assertEquals(0, s.count());
         }
     }
 }

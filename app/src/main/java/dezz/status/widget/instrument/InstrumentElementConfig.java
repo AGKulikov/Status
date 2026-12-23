@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import org.json.JSONException;
 import org.json.JSONObject;
 import dezz.status.widget.hud.ManeuverCardSpacing;
+import dezz.status.widget.hud.ManeuverCardInsets;
 
 /** Mutable editor model for one dashboard element. */
 public final class InstrumentElementConfig {
@@ -272,6 +273,7 @@ public final class InstrumentElementConfig {
                 options.put("cardPaddingPx", clamp(
                         options.optInt("cardPaddingPx", ManeuverCardSpacing.DEFAULT_INSET),
                         0, ManeuverCardSpacing.MAX_INSET));
+                ManeuverCardInsets.normalize(options);
             }
             options.put("textRowGapPx", clamp(options.optInt("textRowGapPx", 2), 0, 60));
             for (String key : new String[]{"arrowPaddingLeftPx", "arrowPaddingTopPx",

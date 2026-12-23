@@ -35,6 +35,36 @@ public final class EnrolledConnectionRecoveryV2Test {
         recovery.failed(phone, owner(id), 40_000L * id, true);
     }
 
+    @Test public void classicHintThenSlow133GetsOneShortLeCheckWithoutMovingOtherDeadlines() {
+        start(true);
+        assertTrue(recovery.takeInitialReplacementCheck(epoch));
+        recovery.earlyClassicPrompt(owner(1));
+        slow(1);
+        assertEquals(0, recovery.remaining(epoch, phone, 44_547L));
+        assertEquals(2_000L, recovery.takeFirstRetryPresence(epoch, phone, 44_547L));
+        assertEquals(0, recovery.takeFirstRetryPresence(epoch, phone, 44_548L));
+        assertTrue(recovery.takeReplacementRetryCheck(phone, owner(2), 46_548L));
+        slow(2);
+        assertEquals(8_000, recovery.remaining(epoch, phone, 84_000));
+        assertTrue(recovery.consumeShortReplacementScan(epoch));
+        assertTrue(recovery.takeSingleCallProbe(phone, owner(3), 92_000L));
+    }
+
+    @Test public void firstRetryPresenceDoesNotCrossOwnersEnrollmentsOrActivation() {
+        for (int mode = 0; mode <= 10; mode++) {
+            recovery.clearFor(epoch);
+            start(mode != 0);
+            recovery.takeInitialReplacementCheck(epoch);
+            if (mode != 1) recovery.earlyClassicPrompt(owner(mode == 2 ? 2 : 1));
+            recovery.failed(phone, owner(1), 40_000L, mode != 3);
+            if (mode == 4) recovery.clearFor(epoch);
+            if (mode == 5) recovery.activate(epoch, ENROLLED, () -> true);
+            long time = mode == 6 ? 39_999L : mode == 7 ? 47_000L : mode == 10 ? 46_851L : 44_547L;
+            assertEquals(mode == 10 ? 149L : 0L, recovery.takeFirstRetryPresence(
+                    mode == 8 ? new BleRouteEpoch(1, 2) : epoch, mode == 9 ? record(2) : phone, time));
+        }
+    }
+
     @Test public void postUpdate408SecondOwnerProbePreservesTheSingleCallControl() {
         start(true);
         assertTrue(recovery.takeInitialReplacementCheck(epoch));

@@ -300,6 +300,33 @@ public final class RuntimeSnapshotPreferencesTest {
         assertEquals(50L, nav.disk.get("distance"));
     }
 
+    @Test public void dec23InterleavedFastCommitsDoNotEraseMediaPressureOrDelayStop() {
+        Fixture media = new Fixture(false, new RuntimeSnapshotPreferences.PeerWrites());
+        int[] pos = {0};
+        media.store.edit().putBoolean("playing", true).apply();
+        media.beforeCommit = () -> {
+            media.store.edit().putInt("position", ++pos[0]).apply();
+            media.store.edit().putInt("position", ++pos[0]).apply();
+        };
+        media.checkpoint(1366);
+        media.checkpoint(35);
+        media.nowMs += 40_000;
+        media.checkpoint(3614);
+        assertEquals(java.util.Arrays.asList(5L,10L,5L,20L), media.delays);
+        assertEquals(6, media.store.getInt("position", -1));
+        assertEquals(4, media.disk.get("position"));
+        media.store.edit().putBoolean("playing", false).apply();
+        assertEquals(Long.valueOf(5), media.delays.get(4));
+        media.checkpoint(1); // superseded timer
+        assertEquals(3, media.commits);
+        media.checkpoint(674);
+        assertEquals(Boolean.FALSE, media.disk.get("playing"));
+        assertEquals(Long.valueOf(10), media.delays.get(5));
+        media.beforeCommit = () -> {};
+        assertTrue(media.store.edit().putInt("position", 99).commit());
+        assertEquals(99, media.disk.get("position"));
+    }
+
     @Test public void superseded408WriteSpacesOnlyOneBackgroundPeerAndNeverManualCommit() {
         RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
         Fixture media = new Fixture(false, writes), nav = new Fixture(true, writes);

@@ -265,7 +265,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java": {
-      "sha256": "bd7a4c4e40e505f6ef9ae17f7e580e8ebbdcd34d2e7fc295b3c413fa97f90dc3",
+      "sha256": "f5597f4d3eae5599fbc04a98c312e5e4d792a20a4ff7fa638c43e6c503d719f3",
       "access_kinds": [
         "external_resource"
       ]
@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "7cc50d83a877a3d4ff003316b8dd593d5535f74c91b70d4d760c796d5af6ee2c",
+      "sha256": "ab731304991e5c5f9f39a1068a65ee6ccdec8ae95796ec9b2d62ce765597e1f7",
       "access_kinds": [
         "preferences"
       ]
@@ -474,7 +474,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/diagnostics/DiagnosticJournal.java": {
-      "sha256": "57396dd16288e9c88a5593dc42d7bc96fa00938c109e88413d0c97e0d0e2a2d9",
+      "sha256": "7dbfc2871196c206d026e0a4107b20ddd8956e52bc37a6ae4224383354b1ca97",
       "access_kinds": [
         "files"
       ]
@@ -486,7 +486,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/hud/HudCanvasView.java": {
-      "sha256": "0c037fc83c35f2011ad130d0c6d9d523f80d9ceaea93131667a51daaf2022eca",
+      "sha256": "5d3275513664d4b963ba6d26eeeeaf25d7662fb5e88fdbcb9354d64e76b0568e",
       "access_kinds": [
         "external_resource"
       ]
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "91465af77f9953ab4bc93c0c4fc014923c745dc93b7dfacded74e0c2c14e1389",
+      "sha256": "1f3268da695eb99316d694a6663ce85196369e82e1d72ec0b103be98dc6f49ec",
       "access_kinds": [
         "preferences"
       ]
@@ -602,7 +602,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/PhoneConnectionJournal.java": {
-      "sha256": "47437b101c9147a147ee932c58ff52bce6746216124d8bc7db52b317996b04bc",
+      "sha256": "c50336b07c64773ec794bbe59068cb1d6f08d6a2232408ec305d28e3915ee328",
       "access_kinds": [
         "files"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "57e3caaa2ddccfd9f4597c782389a63b0aad0b75f8f466b8e82439de6fe10c9a",
+      "sha256": "7a369dd9b270b690c5ea80c8f4a21c7938ea0f53ed952575ac1790d23ec27e14",
       "access_kinds": [
         "keystore"
       ]

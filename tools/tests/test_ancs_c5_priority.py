@@ -17,6 +17,7 @@ class AncsC5PriorityReplay(unittest.TestCase):
             "private void subscribeCarRemoteIfPresent(",
             "private void scheduleCarRemoteSubscribe(",
             "private void clearCarRemoteChannel()",
+            "private void carRemoteWritePulse(",
             "private void scheduleCarRemoteDrain(",
             "private void drainCarRemoteWrites()",
             "private void preemptCarRemoteWriteForAncs()",
@@ -58,6 +59,7 @@ public class C5PriorityReplay {
   boolean closed,ingressFrozen;
   long carRemoteRetryNotBeforeMillis,carRemoteNoResponseWrites;
   int carRemoteWriteTimeouts,subscriptionWrites;
+  long carRemoteSubmittedAt=-1L,carRemoteRejectedStateAt=-1L;boolean carRemotePulseUsed;
   PendingGattOperation pendingGatt;
   AncsRequestTokenV2 deferredAncsRequest;
   Map<AncsRequestTokenV2,Runnable> requestTimers=new HashMap<>();
@@ -133,6 +135,59 @@ public class C5PriorityReplay {
   Handler.advance(5000);
   check(g.calls.size()==4&&t.pendingGatt==null&&t.carRemoteWriteTimeouts==0,"no duplicate after acceptance");
   check(t.trace.stream().anyMatch(d->d.contains("accepted_after_rejects count=3")),"reports local acceptance");
+ }
+ static Transport stateAfterSubmittedWrite(int duration) {
+  Transport t=ready(0);
+  t.drainCarRemoteWrites();
+  Handler.advance(100);
+  t.owner.gatt.busyUntil=100+duration;
+  t.carRemoteWrites.offer(snapshot(2));
+  t.drainCarRemoteWrites();
+  return t;
+ }
+ static void delayedWritePulse409(){
+  for(int delay:new int[]{263,3236,231,2799,1300}){
+   Transport t=stateAfterSubmittedWrite(delay);Gatt g=t.owner.gatt;
+   Handler.advance(100+delay);
+   check(t.carRemoteWrites.singleStatePending()&&t.pendingGatt==null,"unsent STATE expected");
+   Runnable stale=t.carRemoteDrainTimer;
+   t.carRemoteWrites.offer(snapshot(3));
+   t.carRemoteWritePulse(SystemClock.now,null);
+   Runnable retry=t.carRemoteDrainTimer;
+   stale.run();
+   check(t.carRemoteDrainTimer==retry&&g.sequences.equals(List.of(1L)),"stale timer fenced");
+   Handler.advance(SystemClock.now);
+   check(g.sequences.equals(List.of(1L,3L))&&g.calls.size()<=7,"one advanced write of newest state");
+   check(g.calls.get(g.calls.size()-1)==100L+delay,"retry as soon as local slot became available");
+   t.carRemoteWritePulse(SystemClock.now,null);
+   Handler.advance(10000);
+   check(g.sequences.size()==2&&t.carRemoteWriteTimeouts==0,"callback cannot replay success");
+  }
+ }
+ static void staleOrBusyPulse409(){
+  for(int mode=0;mode<11;mode++){
+   Transport t=stateAfterSubmittedWrite(3000);Gatt g=t.owner.gatt;
+   Handler.advance(1500);
+   if(mode==0)t.deferredAncsRequest=REQUEST;
+   if(mode==1)t.owner.closing=true;
+   if(mode==2)t.ingressFrozen=true;
+   if(mode==3)t.owner.lease=false;
+   if(mode==4)t.clearCarRemoteChannel();
+   if(mode==5)t.owner=new GattOwner(new BleRouteToken(TOKEN.mode,EPOCH,5,1));
+   if(mode==6)t.carRemoteWrites.offer(bootstrapFrame(0));
+   if(mode==7)t.requestTimers.put(REQUEST,()->{});
+   if(mode==8)t.pendingGatt=new PendingGattOperation();
+   t.carRemoteWritePulse(mode==9?1300:SystemClock.now,mode==10?new PendingGattOperation():null);
+   Handler.advance(1501);
+   check(g.calls.size()==6&&!t.carRemotePulseUsed,"stale/busy pulse must not trigger a write "+mode);
+  }
+  Transport t=stateAfterSubmittedWrite(10000);Gatt g=t.owner.gatt;
+  Handler.advance(1510);t.carRemoteWritePulse(SystemClock.now,null);
+  Handler.advance(1511);t.carRemoteWritePulse(SystemClock.now,null);
+  Handler.advance(10000);
+  check(g.calls.size()==7&&g.sequences.equals(List.of(1L)),"failed pulse cannot reset budget");
+  t=stateAfterSubmittedWrite(3236);g=t.owner.gatt;Handler.advance(3600);
+  check(g.calls.size()==7&&g.sequences.equals(List.of(1L,2L)),"no callback still has bounded fallback");
  }
  static void persistentBusy(){
   for(int mode=0;mode<2;mode++){
@@ -300,6 +355,12 @@ public class C5PriorityReplay {
 
     def test_field394_pending_ancs_and_owner_teardown_preempt_c5_retry(self):
         self.replay("ancsPreemptsRetry")
+
+    def test_409_delayed_write_pulse_advances_only_one_fresh_state(self):
+        self.replay("delayedWritePulse409")
+
+    def test_409_late_busy_or_absent_pulse_keeps_budget_and_priority(self):
+        self.replay("staleOrBusyPulse409")
 
     def test_deferred_control_point_keeps_priority(self):
         self.replay("deferredRequest")

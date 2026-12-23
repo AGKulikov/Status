@@ -5,6 +5,21 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PhoneStartupWritePolicyTest {
+    @Test public void pendingCheckpointCoalescesOrdinaryTrafficButNotReadyOrClear() {
+        PhoneStartupWritePolicy p = new PhoneStartupWritePolicy(0);
+        p.arm();
+        assertTrue(p.needsSchedule(false, false));
+        for (int i=0; i<1000; i++) assertFalse(p.needsSchedule(true, false));
+        p.ready(50);
+        assertTrue(p.needsSchedule(true, false));
+        assertFalse(p.needsSchedule(false, true));
+        assertTrue(p.claim(50));
+        assertTrue(p.claim(120000));
+        assertFalse(p.needsSchedule(false, false));
+        p.clear();
+        assertTrue(p.needsSchedule(true, false));
+    }
+
     @Test public void shortProcessGetsTwoCheckpointsBefore4700Milliseconds() {
         PhoneStartupWritePolicy policy = new PhoneStartupWritePolicy(100);
         policy.arm();

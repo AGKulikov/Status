@@ -35,6 +35,9 @@ MEMBERS = (
 
 def publisher_fixture(source):
     methods = list(MEMBERS)
+    if 'private LaneState readLaneEvent(' in source:
+        methods.extend(('private LaneState readLaneEvent(', 'private LaneState decodeLane(',
+                        'private static List<?> immutableCopy(', 'private static List<?> readOptionalList('))
     anchor = 'private RouteProgressSample readAnnotationRouteProgress('
     if anchor in source:  # Also replay the unmodified 3.8.3 source.
         methods.append(anchor)
@@ -224,7 +227,8 @@ SDK = {
         }
         public Point getPoint() { return point; }
         public PolylinePosition positionOnRoute(String routeId) { return id.equals(routeId) ? pos : null; }
-        public double distanceTo(RoutePosition to) { return 50; }
+        public double meters = 50;
+        public double distanceTo(RoutePosition to) { return to.meters; }
         public double heading() { return 90; }
     ''',
     'com.yandex.mapkit.geometry.geo.PolylineUtils': '''

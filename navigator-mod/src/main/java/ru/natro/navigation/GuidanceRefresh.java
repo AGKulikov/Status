@@ -38,12 +38,17 @@ final class GuidanceRefresh {
 
     void observed(long route, long at, double locationTime, boolean missing, boolean detached) {
         recordFix(route, locationTime);
-        if (!valid(locationTime) || at < 0 || route < 0) {
+        if ((!valid(locationTime) && !detached) || at < 0 || route < 0) {
             delays = null;
             return;
         }
+        // A cold, retained route can precede the first timed location. Start a
+        // bounded watch even then. Its first timed fix establishes a baseline,
+        // never a publishable sample. A fixed-only row can outlive its last
+        // callback for just 250 ms and does not mean map matching has recovered.
+        epoch = route;
         started = at;
-        delays = detached && missing ? REACQUIRE : missing ? MISSING : SILENT;
+        delays = detached ? REACQUIRE : missing ? MISSING : SILENT;
         step = 0;
     }
 
@@ -67,8 +72,9 @@ final class GuidanceRefresh {
 
     boolean takeNewFix(long route, double time) {
         if (delays == null || route != epoch || !valid(time) || time <= watermark) return false;
+        boolean newerThanKnownFix = valid(watermark);
         watermark = time;
-        return true;
+        return newerThanKnownFix;
     }
 
     private static boolean valid(double t) { return t > 0 && Double.isFinite(t); }

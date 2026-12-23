@@ -1,5 +1,7 @@
 # Natro
 
+[В работе после 4.0.9](docs/tasks/410-fixes.md) · [ветка исходников](https://github.com/AGKulikov/Status/tree/work/natro-410-fixes-20261223). Раздельные поля основной карточки, полосы у второго указателя, повторная проверка приборки, ANCS и обмен с Helper. Стабильная версия ниже остаётся прежней.
+
 ## [Natro и Навигатор 4.0.9](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.9) · стабильный выпуск
 
 На стоянке обновите оба приложения поверх 4.0.8 с сохранением данных. Helper и Музыку обновлять не нужно.
@@ -10,7 +12,7 @@
 
 [Две подсказки на карте](docs/diagnostics/drive-409-sign-2026-12-23/README_RU.md) · В 4.0.9 отдельный ближний знак может оставить дальнюю табличку без полос ещё до расчёта места. Сценарий воспроизведён на исходниках выпуска.
 
-[Рабочая ветка](https://github.com/AGKulikov/Status/tree/work/natro-409-fixes-20261222) · [исходники b6f4bc29](https://github.com/AGKulikov/Status/commit/b6f4bc29057ba7919657817f0e427576a79aaac2) · [сборка и проверка канала](docs/releases/4.0.9/README_RU.md) · [отчёт по двум поездкам и фото](docs/tasks/409-fixes.md) · [публикация](https://github.com/AGKulikov/Status/actions/runs/51136890015)
+[Ветка 4.0.9](https://github.com/AGKulikov/Status/tree/work/natro-409-fixes-20261222) · [исходники b6f4bc29](https://github.com/AGKulikov/Status/commit/b6f4bc29057ba7919657817f0e427576a79aaac2) · [сборка и проверка канала](docs/releases/4.0.9/README_RU.md) · [отчёт по двум поездкам и фото](docs/tasks/409-fixes.md) · [публикация](https://github.com/AGKulikov/Status/actions/runs/51136890015)
 
 ## [Natro и Навигатор 4.0.8](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.8) · предыдущий выпуск
 

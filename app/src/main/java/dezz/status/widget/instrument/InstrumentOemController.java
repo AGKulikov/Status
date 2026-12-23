@@ -151,7 +151,7 @@ public final class InstrumentOemController {
                 && priorityMonitor.navigationIdleConfirmed();
         if (watchingPanel && priorityMonitor != null)
             wake.vendor(priorityMonitor.observedEngine(), priorityMonitor.permitsCurrentPresentation(),
-                    priorityMonitor.menuObserved(), priorityMonitor.isConnected());
+                    priorityMonitor.menuObserved(), priorityMonitor.isConnected(), priorityMonitor.isolatedTabAt());
         if (retainedNavigationPriority)
             wake.navigationReturned(priorityMonitor.navigationTabAt(), priorityMonitor.controlCenterAt());
     }
@@ -205,6 +205,10 @@ public final class InstrumentOemController {
                             });
                 }
                 return queued;
+            }
+
+            @Override public void repeatColdModeRead(BooleanSupplier current) {
+                if (watchingPanel && priorityMonitor != null) priorityMonitor.repeatColdModeRead(current);
             }
 
             @Override public long firstWindowTabAt() {
@@ -592,6 +596,8 @@ public final class InstrumentOemController {
                     + ", expected=" + (modeRead[0] ? InstrumentOemPolicy.whiteBarAppOp(deny) : "unresolved")
                     + ", readback=" + InstrumentOemPolicy.appOpState(output)
                     + ", transport_error=" + (error!=null) + ", wrote=" + wrote[0]
+                    + (success && sdkAvailable[0] && modes[1] == 1
+                        ? ", dim_menu_process=" + DimMenuObservation.processState(output) : "")
                     + ", window=" + InstrumentPanelActivity.windowState() + ", physical_pixels=unobserved");
             if (!success) CausalDiagnostics.capture("white_bar_readback_failed",false);
             else if (whiteBarEnabled && Boolean.TRUE.equals(lastWhiteDeny) && !deny)

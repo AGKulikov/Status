@@ -424,6 +424,11 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private int carRemoteWriteTimeouts;
     private long carRemoteRetryNotBeforeMillis;
     private long carRemoteNoResponseWrites;
+    // Route-worker timestamps. No-response callbacks are hints about Android's local
+    // queue only. Neither absence nor arrival acknowledges a command at the peer.
+    private long carRemoteSubmittedAt = -1L;
+    private long carRemoteRejectedStateAt = -1L;
+    private boolean carRemotePulseUsed;
     private Runnable telemetryRefreshTimer;
     private AncsRequestTokenV2 deferredAncsRequest;
     private byte[] deferredAncsValue;
@@ -2067,6 +2072,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         long previous = presenceMs;
                         presenceMs = enrolledRecovery.takeSeriesScan(current.epoch, enrollmentRecord,
                                 firedAt, previous);
+                        if (presenceMs == 0L && current.consecutiveFailures == 1
+                                && !enrollmentReadPending && !scanRunning && !radioResetProven) {
+                            presenceMs = enrolledRecovery.takeFirstRetryPresence(current.epoch,
+                                    enrollmentRecord, firedAt);
+                            if (presenceMs > 0L) diagnosticDecision("enrolled_presence_window",
+                                    "classic_then_slow_133", "delay_ms=" + presenceMs
+                                            + ", fresh_connectable_le_only=true");
+                        }
                         if (presenceMs < previous) diagnosticDecision("enrolled_presence_window",
                                 "verified_timeout_series", "delay_ms=" + presenceMs
                                         + ", prior_delay_ms=" + previous);
@@ -2312,7 +2325,10 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                     && !current.connectionError133 && current.sameOwnerReassertions == 0
                     && retained.state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION
                     && !exact.connectionAttempt.firstResponseQueued();
-            if (usable) selectedPhonePresencePending = true;
+            if (usable) {
+                selectedPhonePresencePending = true;
+                enrolledRecovery.earlyClassicPrompt(exact.ownerToken);
+            }
             diagnosticDecision("enrollment_presence", usable ? "registered" : "discarded",
                     "age_ms=" + age);
         }
@@ -2517,17 +2533,48 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
         carRemoteWriteTimeouts = 0;
         carRemoteRetryNotBeforeMillis = 0L;
         carRemoteNoResponseWrites = 0L;
+        carRemoteSubmittedAt = -1L;
+        carRemoteRejectedStateAt = -1L;
+        carRemotePulseUsed = false;
         if (pendingGatt != null && (pendingGatt.type == RawOperation.WRITE_CAR_REMOTE
                 || pendingGatt.type == RawOperation.SUBSCRIBE_CAR_REMOTE)) {
             pendingGatt = null;
         }
     }
 
+    private void carRemoteWritePulse(long receivedAt, PendingGattOperation atReceipt) {
+        if (carRemoteSubmittedAt < 0L || receivedAt < carRemoteSubmittedAt) return;
+        carRemoteSubmittedAt = -1L;
+        if (atReceipt != null || carRemoteRejectedStateAt < 0L || receivedAt <= carRemoteRejectedStateAt
+                || carRemotePulseUsed || carRemoteDrainTimer == null
+                || !carRemoteWrites.singleStatePending() || pendingGatt != null
+                || closed || ingressFrozen || owner == null || owner.closing
+                || !owner.connected || !owner.registrationProven
+                || !ProcessGattRegistrationGateV2.owns(owner)
+                || state == null || !state.isReady() || carRemoteSubscriptionToken == null
+                || !carRemoteSubscriptionToken.sameOwner(owner.ownerToken)
+                || deferredAncsRequest != null || !requestTimers.isEmpty()
+                || !controlRetryTimers.isEmpty()) return;
+        // Advance one already-budgeted retry only. A delayed pulse never retires a
+        // newer slot, resends an accepted frame, or clears the reject counter.
+        carRemotePulseUsed = true;
+        carRemoteRetryNotBeforeMillis = 0L;
+        main.removeCallbacks(carRemoteDrainTimer);
+        carRemoteDrainTimer = null;
+        scheduleCarRemoteDrain(0L);
+        reportPlatformDiagnostic(owner.ownerToken,
+                "c5_state_retry_ready after_ms=" + (receivedAt - carRemoteRejectedStateAt)
+                        + ", rejects=" + carRemoteWriteTimeouts + ", peer_ack=unobserved");
+    }
+
     private void scheduleCarRemoteDrain(long delayMillis) {
         if (carRemoteDrainTimer != null) return;
-        carRemoteDrainTimer = () -> {
-            carRemoteDrainTimer = null;
-            drainCarRemoteWrites();
+        carRemoteDrainTimer = new Runnable() {
+            @Override public void run() {
+                if (carRemoteDrainTimer != this) return;
+                carRemoteDrainTimer = null;
+                drainCarRemoteWrites();
+            }
         };
         main.postDelayed(carRemoteDrainTimer, Math.max(0L, delayMillis));
     }
@@ -2600,11 +2647,21 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             int rejects = carRemoteWriteTimeouts == Integer.MAX_VALUE
                     ? Integer.MAX_VALUE : carRemoteWriteTimeouts + 1;
             carRemoteWriteTimeouts = rejects;
+            boolean isolatedState = !threw && rejects <= CAR_REMOTE_REJECT_LIMIT
+                    && carRemoteWrites.isEmpty()
+                    && IphoneCarRemoteProtocolV1.decode(frame).type == IphoneCarRemoteProtocolV1.Type.STATE;
+            carRemoteRejectedStateAt = isolatedState ? returnedAt : -1L;
             if (rejects >= CAR_REMOTE_REJECT_LIMIT) {
                 int queued = carRemoteWrites.size();
                 int shift = Math.max(0, Math.min(3, rejects - CAR_REMOTE_REJECT_LIMIT));
                 long backoff = Math.min(CAR_REMOTE_BACKOFF_MAX_MS,
                         CAR_REMOTE_BACKOFF_MIN_MS << shift);
+                // On KX11 the preceding Android WRITE callback arrived 30 ms after the
+                // final retry. Allow one extra pacing interval for a busy local slot,
+                // without raising the attempt limit or holding the slot for ANCS.
+                if (isolatedState && carRemoteSubmittedAt >= 0L && !carRemotePulseUsed) {
+                    backoff += CAR_REMOTE_ANCS_PAUSE_MS;
+                }
                 carRemoteRetryNotBeforeMillis = android.os.SystemClock.elapsedRealtime()
                         + backoff;
                 // A false return means this write never entered the Android queue.
@@ -2652,6 +2709,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 "c5_write_accepted_after_rejects count=" + carRemoteWriteTimeouts
                         + ", frame=" + IphoneCarRemoteProtocolV1.decode(frame).type
                         + ", peer_ack=unobserved");
+        carRemoteSubmittedAt = returnedAt;
+        carRemoteRejectedStateAt = -1L;
+        carRemotePulseUsed = false;
         // The local write was accepted even if ANCS preempts the pacing timer.
         // A busy slot on the next frame must start a new rejection sequence.
         carRemoteWriteTimeouts = 0;
@@ -4273,7 +4333,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             long receivedAt = SystemClock.elapsedRealtime();
             dispatchCallback(AncsCallbackDiagnosticsV2.Event.WRITE, gatt, characteristic,
                     status, -1, 0, receivedAt,
-                    () -> handleCharacteristicWrite(gatt, characteristic, status, receivedSlot));
+                    () -> handleCharacteristicWrite(gatt, characteristic, status, receivedSlot, receivedAt));
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt,
@@ -4908,7 +4968,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
 
     private void handleCharacteristicWrite(BluetoothGatt callbackGatt,
                                             BluetoothGattCharacteristic characteristic,
-                                            int status, PendingGattOperation receivedSlot) {
+                                            int status, PendingGattOperation receivedSlot, long receivedAt) {
         if (isRoutineC4(characteristic)
                 && !currentRoutineCallback(callbackGatt, characteristic, receivedSlot)) {
             diagnosticDecision("callback_ignored", "stale_routine_write", "");
@@ -4960,14 +5020,15 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             failRoutineTransport("routine C4 confirm write failed: status=" + status);
             return;
         }
-        if (owner != null && owner.gatt == callbackGatt
+        if (owner != null && owner.gatt == callbackGatt && characteristic != null
                 && characteristic == carRemoteCharacteristic
                 && characteristic.getWriteType()
                     == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
             // Some Android stacks still emit a callback for a command write, while others omit
             // it.  Completion is intentionally governed by the local settle timer; accepting a
             // late callback here could accidentally complete a newer C5 frame on the same
-            // characteristic object.
+            // characteristic object. A local pulse can only advance an unsent STATE.
+            if (status == BluetoothGatt.GATT_SUCCESS) carRemoteWritePulse(receivedAt, receivedSlot);
             return;
         }
         PendingGattOperation pending = pendingGatt;

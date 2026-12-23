@@ -218,4 +218,28 @@ public class ManeuverCardMeasurementTest {
         assertEquals(0f, plan.rows.road, 0f);
         assertEquals(2, plan.signs.items.size());
     }
+
+    @Test public void separateInsetsChangeOnlyTheirOwnDimensionAndInvalidateCachedSizes() throws Exception {
+        StockManeuverCardState state = StockManeuverCardRenderer.EDITOR_PREVIEW;
+        for (float scale : new float[]{1f, 1.5f}) {
+            JSONObject opts = new JSONObject().put("autoHeight", true).put("cardPaddingPx", 0);
+            float snug = autoHeight(state, opts, scale, 1f);
+            long common = ManeuverCardAutoSizer.measurementOptionsFingerprint(opts, 32);
+            opts.put("separateCardPadding", true);
+            long previous = ManeuverCardAutoSizer.measurementOptionsFingerprint(opts, 32);
+            assertTrue(common != previous);
+            for (int i=0; i<4; i++) {
+                opts.put(ManeuverCardInsets.key(i), 8+i);
+                long next = ManeuverCardAutoSizer.measurementOptionsFingerprint(opts, 32);
+                assertTrue(next != previous);
+                previous = next;
+            }
+            assertEquals(snug + 20 * scale, autoHeight(state, opts, scale, 1f), .01f);
+            opts.put("cardPaddingLeftPx", 31);
+            assertEquals(snug + 20 * scale, autoHeight(state, opts, scale, 1f), .01f);
+            opts.put("separateCardPadding", false);
+            assertEquals(common, ManeuverCardAutoSizer.measurementOptionsFingerprint(opts, 32));
+            assertEquals(snug, autoHeight(state, opts, scale, 1f), .01f);
+        }
+    }
 }

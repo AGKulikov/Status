@@ -133,11 +133,16 @@ def control_labels(source, screen, passenger):
                 route = allowed.get('editMapPerformance', '')
             elif label in {'Автоширина', 'Автовысота', 'Доля места для знака'}:
                 kind = 'NAV_MANEUVER_CARD'
-            elif label in {'Между строками', 'Внутренние поля', 'Цвет таблички', 'Скругление таблички',
+            elif label in {'Между строками', 'Внутренние поля', 'Раздельные отступы', 'Цвет таблички', 'Скругление таблички',
                            'Размер расстояния до манёвра', 'Размер основного текста', 'Размер исходного знака',
                            'Размер дополнительной информации', 'Размер названия улицы / направления'}:
                 yield label, route, 'NAVIGATION_INFO'
                 kind = 'NAV_MANEUVER_CARD'
+        if label == 'Раздельные отступы' and 'new ManeuverPaddingEditor(' in source:
+            # The common slider lives in the shared child editor. Preserve its search entry.
+            yield 'Внутренние поля', route, kind
+            if kind == 'NAV_MANEUVER_CARD':
+                yield 'Внутренние поля', route, 'NAVIGATION_INFO'
         yield label, route, kind
     if screen in {'DriverPanelSettingsActivity', 'DriverFavoritesSettingsActivity'}:
         for start, end, method in methods:

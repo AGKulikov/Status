@@ -17,10 +17,15 @@ class PersistentCardAreasTest(unittest.TestCase):
         cluster_methods = "\n".join(method(cluster, s) for s in (
             "private void protectDrawnBounds(", "private void protectNavigationMetrics(",
             "private void drawNavigationManeuverDetails(", "private void drawNavigationInfo("))
+        insets = method((JAVA / "hud/ManeuverCardInsets.java").read_text(), "public final class ManeuverCardInsets")
+        insets = insets.replace("public final class", "static final class").replace("JSONObject", "Options")
         replay = r'''import java.util.*;
 import dezz.status.widget.navigation.MapProtectedAreasCollector;
 import dezz.status.widget.navigation.ManeuverCardLayoutState;
 class CardReplay {
+ static class ManeuverCardSpacing {static final int MAX_INSET=60, DEFAULT_INSET=6;}
+ static class JSONException extends Exception {}
+ INSETS
  @interface NonNull {} @interface Nullable {}
  static class RectF {float left,top,right,bottom;RectF(){}RectF(float l,float t,float r,float b){set(l,t,r,b);}RectF(RectF r){set(r);}
   void set(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}void set(RectF r){set(r.left,r.top,r.right,r.bottom);}
@@ -31,7 +36,7 @@ class CardReplay {
   void setColor(int c){color=c;}void clearShadowLayer(){}void setStyle(Style s){}void setStrokeWidth(float w){}
   void setTypeface(Object t){}void setTextSize(float s){}float measureText(String s){return s.length()*8f;}}
  static class Canvas {int draws;void drawRoundRect(RectF b,float x,float y,Paint p){if(!b.isEmpty()&&Color.alpha(p.color)>0)draws++;}}
- static class Options extends HashMap<String,Object> {boolean optBoolean(String k,boolean d){return containsKey(k)?(Boolean)get(k):d;}
+ static class Options extends HashMap<String,Object> {boolean has(String key){return containsKey(key);}boolean optBoolean(String k,boolean d){return containsKey(k)?(Boolean)get(k):d;}
   int optInt(String k,int d){return containsKey(k)?((Number)get(k)).intValue():d;}String optString(String k,String d){return containsKey(k)?String.valueOf(get(k)):d;}}
  static class StockManeuverCardState {boolean enabled=true,visible=true;String nextRoad="";
   StockManeuverCardState forHudCard(){return this;}}
@@ -97,6 +102,14 @@ class CardReplay {
    item.options.put("cardPaddingPx",padding);h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
    check(Arrays.equals(h.frame,new float[]{20+padding,20+padding,220-padding,160-padding}),"uniform perimeter inset must apply exactly once");
   }
+  item.options.put("separateCardPadding",true);
+  item.options.put("cardPaddingLeftPx",30);item.options.put("cardPaddingTopPx",0);
+  item.options.put("cardPaddingRightPx",3);item.options.put("cardPaddingBottomPx",5);
+  h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
+  check(Arrays.equals(h.frame,new float[]{50,20,217,155}),"asymmetric insets must also protect the correct inner area");
+  item.options.put("separateCardPadding",false);
+  h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
+  check(Arrays.equals(h.frame,new float[]{32,32,208,148}),"uniform mode must ignore saved separate values");
   item.options.remove("cardPaddingPx");
   h.renderer.resources=false;h.begin();h.drawCombinedNavigation(h.canvas,item,bounds,Color.WHITE,Color.WHITE,1);h.end();
   check(h.canvas.draws==0&&h.frame.length==0,"unavailable native resources do not reserve HUD card");h.renderer.resources=true;
@@ -113,6 +126,18 @@ class CardReplay {
    e.options.put("cardPaddingPx",padding);c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
    check(Arrays.equals(c.frame,new float[]{20+padding,20+padding,220-padding,160-padding}),"uniform perimeter inset must apply exactly once");
   }
+  e.options.put("separateCardPadding",true);
+  e.options.put("cardPaddingLeftPx",30);e.options.put("cardPaddingTopPx",0);
+  e.options.put("cardPaddingRightPx",3);e.options.put("cardPaddingBottomPx",5);
+  c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
+  check(Arrays.equals(c.frame,new float[]{50,20,217,155}),"asymmetric insets must also protect the correct inner area");
+  c.commandCard.enabled=false;run.navigationTurnDistance="300 м";
+  c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
+  check(Arrays.equals(c.frame,new float[]{50,20,217,155}),"legacy fallback must use the same custom insets");
+  c.commandCard.enabled=true;run.navigationTurnDistance="";
+  e.options.put("separateCardPadding",false);
+  c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();
+  check(Arrays.equals(c.frame,new float[]{32,32,208,148}),"uniform mode must ignore saved separate values");
   e.options.remove("cardPaddingPx");
   c.commandCard.visible=false;c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();check(c.canvas.draws==0&&c.frame.length==0,"unavailable transparent cluster card no obstacle");
   e.options.put("maneuverCardColor","#ff0000ff");c.begin();c.drawNavigationManeuverDetails(c.canvas,run,bounds,e,255);c.end();check(c.canvas.draws==1&&c.blocked(21,21,25,25),"actually painted background protected even without native content");
@@ -123,7 +148,7 @@ class CardReplay {
   c.begin();c.drawNavigationInfo(c.canvas,run,bounds,new NavigationSnapshotV2());c.end();check(c.canvas.draws==1&&c.blocked(60,35,80,45)&&!c.blocked(21,21,25,25),"composite blue details protected while empty padding remains free");
   c.begin();c.drawNavigationInfo(c.canvas,run,bounds,null);c.end();check(c.canvas.draws==0&&c.frame.length==0,"stale snapshot clears composite protection");
  }
-}'''.replace("HUD_METHODS", hud_methods).replace("CLUSTER_METHODS", cluster_methods)
+}'''.replace("INSETS", insets).replace("HUD_METHODS", hud_methods).replace("CLUSTER_METHODS", cluster_methods)
         with tempfile.TemporaryDirectory() as temporary:
             file = Path(temporary) / "CardReplay.java"
             file.write_text(replay)

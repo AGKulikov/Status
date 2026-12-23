@@ -155,7 +155,7 @@ public class InvalidHandleReplay {
     }
     void fail(RoutineStage stage, BluetoothGatt gatt, BluetoothGattCharacteristic c, PendingGattOperation slot) {
         if(stage==RoutineStage.HELLO_WRITE || stage==RoutineStage.CONFIRM_WRITE)
-            handleCharacteristicWrite(gatt,c,1,slot);
+            handleCharacteristicWrite(gatt,c,1,slot,0L);
         else handleCharacteristicRead(gatt,c,null,1,slot);
     }
     BluetoothGattCharacteristic attribute(){
@@ -206,20 +206,20 @@ public class InvalidHandleReplay {
         BluetoothGattCharacteristic c=attribute();
         PendingGattOperation initial=pendingGatt;
         Session first=routineSession;
-        handleCharacteristicWrite(g,c,133,initial);
+        handleCharacteristicWrite(g,c,133,initial,0L);
         assert pendingGatt==initial; // No lease.
         assert ProcessGattRegistrationGateV2.tryAcquire(owner);
         try {
             owner.registrationProven=false;
-            handleCharacteristicWrite(g,c,133,initial);
+            handleCharacteristicWrite(g,c,133,initial,0L);
             owner.registrationProven=true;
-            handleCharacteristicWrite(new BluetoothGatt(),c,133,initial);
-            handleCharacteristicWrite(g,new BluetoothGattCharacteristic(),133,initial);
+            handleCharacteristicWrite(new BluetoothGatt(),c,133,initial,0L);
+            handleCharacteristicWrite(g,new BluetoothGattCharacteristic(),133,initial,0L);
             radioResetProven=true;
-            handleCharacteristicWrite(g,c,133,initial);
+            handleCharacteristicWrite(g,c,133,initial,0L);
             radioResetProven=false;
             assert pendingGatt==initial && !first.destroyed;
-            handleCharacteristicWrite(g,c,133,initial);
+            handleCharacteristicWrite(g,c,133,initial,0L);
             assert first.destroyed && routineSession==null && pendingGatt==null;
             assert state.phase==AndroidCentralRoute.Phase.WAIT_HELPER_PUBLICATION;
             assert deadline==2000 && !state.notificationsReady() && !state.helperServiceMissing();
@@ -234,9 +234,9 @@ public class InvalidHandleReplay {
                 apply(AndroidCentralRoute.deadline(state,timer));
                 assert g.discoveries==1 && state.phase==AndroidCentralRoute.Phase.DISCOVERING;
                 begin(RoutineStage.HELLO_WRITE);
-                handleCharacteristicWrite(g,c,133,initial);
+                handleCharacteristicWrite(g,c,133,initial,0L);
                 assert state.phase==AndroidCentralRoute.Phase.VERIFYING_PEER;
-                handleCharacteristicWrite(g,attribute(),133,pendingGatt);
+                handleCharacteristicWrite(g,attribute(),133,pendingGatt,0L);
             }
             assert state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING;
             assert !state.notificationsReady() && closures==1 && g.refreshes==0;

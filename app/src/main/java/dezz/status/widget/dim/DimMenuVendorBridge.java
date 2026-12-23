@@ -36,6 +36,7 @@ public final class DimMenuVendorBridge {
     interface Connection {
         void check() throws Exception;
         default int checkedMode() { return -1; }
+        default void checkModeOnly() throws Exception { check(); }
         default boolean refreshIfIdleMode(BooleanSupplier current) throws Exception { return false; }
         void close();
     }
@@ -106,6 +107,12 @@ public final class DimMenuVendorBridge {
     public boolean isConnected(){return connected;}
     public long navigationTabAt(){return tabObservedAt;}
     public long controlCenterAt(){return controlCenterObservedAt;}
+    /** A known tab in the current binding, with no other reason to block. A
+     * center change, uncertain state or loss of service is not a tab release. */
+    public long isolatedTabAt(){
+        return connected && !malformedPriority && !centerBusy && (!engineObserved || engineOn)
+                && tabObserved && currentTab >= 0 && currentTab <= MENU_CLOSE ? tabObservedAt : -1;
+    }
     boolean isEngineOn(){return engineOn;}
     int currentTab(){return currentTab;}
     int controlCenterState(){return controlCenterState;}
@@ -204,25 +211,43 @@ public final class DimMenuVendorBridge {
         }));
     }
     private void scheduleHealth(long epoch,Connection current){
+        scheduleHealth(epoch, current, null);
+    }
+
+    /** Read-only replay on the same worker after a boot poll crossed notifyIHUReady.
+     * Do not issue another announcement or create another periodic schedule. */
+    public void repeatColdModeRead(BooleanSupplier valid) {
+        if (started && watchNavigation && permitsCurrentPresentation() && connection != null)
+            scheduleHealth(generation, connection, valid);
+    }
+
+    private void scheduleHealth(long epoch,Connection current,BooleanSupplier repeat){
         post(()->{
             if(!started||generation!=epoch||current!=connection)return;
+            if(repeat!=null && (!repeat.getAsBoolean() || !permitsCurrentPresentation()))return;
             CausalDiagnostics.Span trace=CausalDiagnostics.begin("dim-health","generation="+epoch,5000);
             worker.execute(trace.wrap(()->{
                 try {
+                    if (repeat != null && (generation != epoch || !repeat.getAsBoolean())) {
+                        trace.finish("stale_repeat", "");
+                        return;
+                    }
                     trace.stage("sdk_read","generation="+epoch);
                     long checkedAt = SystemClock.elapsedRealtime();
-                    current.check();
+                    if (repeat == null) current.check();
+                    else current.checkModeOnly();
                     int mode = current.checkedMode();
                     trace.finish("sdk_returned","physical_effect=unobserved");
                     main.post(()->{
                         if(!started||generation!=epoch||current!=connection)return;
-                        scheduleHealth(epoch,current);
+                        if(repeat==null)scheduleHealth(epoch,current);
+                        else if(!repeat.getAsBoolean() || !permitsCurrentPresentation())return;
                         if(watchNavigation)listener.onNavigationHealth(mode,checkedAt);
                     });
                 }
                 catch(Exception|LinkageError failure){trace.fail("sdk_read",failure);main.post(()->lost(epoch,"read_"+failure.getClass().getSimpleName()));}
             }));
-        },HEALTH_MS);
+        },repeat==null ? HEALTH_MS : 100);
     }
     private void lost(long epoch,String reason){
         if(!started||generation!=epoch)return;
@@ -342,6 +367,7 @@ public final class DimMenuVendorBridge {
             CausalDiagnostics.current().stage("sdk_value","mode="+lastCheckedMode);
         }
         @Override public int checkedMode(){return lastCheckedMode;}
+        @Override public void checkModeOnly() throws Exception { checkMenu(); }
         @Override public void check()throws Exception{
             checkMenu();
             if(navigationEvents!=null&&navigation==null)subscribeNavigation(navigationEvents);

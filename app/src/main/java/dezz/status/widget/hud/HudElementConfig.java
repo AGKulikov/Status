@@ -394,6 +394,7 @@ public final class HudElementConfig {
                     options.optInt("paddingRightPx", -1), options.optInt("paddingBottomPx", -1));
             options.put("cardPaddingPx", clamp(options.optInt("cardPaddingPx", legacyInset),
                     0, ManeuverCardSpacing.MAX_INSET));
+            ManeuverCardInsets.normalize(options);
             options.put("paddingLeftPx", clamp(
                     options.optInt("paddingLeftPx", 10), 0, 160));
             options.put("paddingTopPx", clamp(

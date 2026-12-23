@@ -105,6 +105,31 @@ public class RetentionReplay {
   check(DiagnosticJournal.awaitPendingWrites(),"pin flush");
   return Files.readString(context.getFilesDir().toPath().resolve("diagnostics/operations.log"));
  }
+ static void lanesPrivacyOrderAndBudgets()throws Exception{
+  start();
+  String choice=ru.natro.navigation.GapTrace.lane();
+  check(choice.equals("maneuver-lanes count=2, choice=other, factory=lanes, meters=300"), "producer");
+  for(String bad:new String[]{choice+", street=private_payload",choice.replace("other","private_payload"),
+          choice.replace("=300","=801"),choice.replace("count=2","count=1000")})
+      DiagnosticJournal.info("navigation-runtime",bad);
+  String turn="turn-target profile=hudMap, viewport=728x190, clip=bounded; source_current; "
+       +"presentation=route; placement=none; sign=lanes; side_mask_x=0; meters=300; geometry=private_payload";
+  DiagnosticJournal.info("navigation-runtime",turn.replace("presentation=route","presentation=loading"));
+  for(int i=0;i<10;i++){
+   DiagnosticJournal.info("navigation-runtime",choice);
+   DiagnosticJournal.info("navigation-runtime",turn);
+  }
+  DiagnosticJournal.info("navigation-runtime",turn.replace("hudMap","clusterMap"));
+  DiagnosticJournal.info("navigation-runtime",gap("start","position",0));
+  String out=pinned();
+  check(!out.contains("private_payload") && !out.contains("geometry=") && !out.contains("identity"),"privacy");
+  check(count(out,"maneuver-lanes")==8 && count(journal(),"maneuver-lanes")==10,"choice validation");
+  check(count(out,"maneuver-placement target=HUD, sign=lanes, meters=300")==8,"hud budget");
+  check(count(out,"maneuver-placement target=CLUSTER, sign=lanes, meters=300")==1,"cluster budget");
+  check(out.contains("maneuver-gap phase=start"),"gap protected");
+  clock(61000); DiagnosticJournal.info("navigation-runtime",choice);
+  check(count(pinned(),"maneuver-lanes")==9,"budget reset");
+ }
  static void maneuverGapSurvivesOrdinaryRotation()throws Exception{
   start();
   String[] trace=ru.natro.navigation.GapTrace.run();
@@ -223,6 +248,14 @@ class JournalRetentionTest(unittest.TestCase):
         stubs["dezz/status/widget/diagnostics/RetentionReplay.java"] = HARNESS
         stubs["ru/natro/navigation/GapTrace.java"] = """package ru.natro.navigation;
 public class GapTrace {
+ public static String lane(){
+  LaneReport r=new LaneReport();
+  String row=r.observe(1000,"private_identity",300,2,"other","map_lanes");
+  if (!r.observe(1500,"private_identity",280,2,"other","map_lanes").isEmpty()
+    || r.observe(1600,"private_identity",275,1,"nearest","map_lanes").isEmpty()
+    || r.observe(2000,"different_identity",275,1,"nearest","map_lanes").isEmpty())throw new AssertionError("transitions");
+  return row;
+ }
  public static String[] run(){
   ManeuverGapReporter r=new ManeuverGapReporter();
   r.setEnabled(true);
@@ -232,7 +265,8 @@ public class GapTrace {
    r.observe(19714,7,true,true,true,"ON_ROUTE","matched",0.1,10)};
  }
 }"""
-        sources = [str(ROOT / "navigator-mod/src/main/java/ru/natro/navigation/ManeuverGapReporter.java")]
+        sources = [str(ROOT / "navigator-mod/src/main/java/ru/natro/navigation" / name)
+                   for name in ("ManeuverGapReporter.java", "LaneReport.java")]
         for name, content in stubs.items():
             target = cls.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -267,7 +301,7 @@ for case in ("firstLastPeriodAndExport", "unknownMetadataErrorsAndCausalPass",
              "clearDisableAndClockReset", "producerDoesNotWaitForDiskAndCountsAreBounded",
              "systemProcessSurvivesActualRotation", "fieldVolumePreservesAllOtherRecords",
              "maneuverGapSurvivesOrdinaryRotation", "maneuverGapPrivacyAndBudgets",
-             "sprutOriginAndSecretExport"):
+             "lanesPrivacyOrderAndBudgets", "sprutOriginAndSecretExport"):
     setattr(JournalRetentionTest, "test_" + case, lambda self, name=case: self.replay(name))
 
 if __name__ == "__main__":

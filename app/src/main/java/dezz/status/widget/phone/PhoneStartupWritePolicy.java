@@ -18,6 +18,11 @@ final class PhoneStartupWritePolicy {
     }
     void clear() { clearPending = true; }
     boolean urgent() { return readyPending || clearPending; }
+    // A running drain rechecks the revision on completion. Only READY and clear can
+    // advance a pending deadline. Other callbacks need no second lock or timer work.
+    boolean needsSchedule(boolean scheduled, boolean running) {
+        return !running && (urgent() || (!scheduled && armed && !periodicComplete()));
+    }
     long nextDelayMs(long now) {
         if (urgent()) return 0;
         if (!armed || nextCheckpoint == CHECKPOINTS_MS.length) return -1;

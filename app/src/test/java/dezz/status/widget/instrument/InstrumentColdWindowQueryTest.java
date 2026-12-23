@@ -118,4 +118,46 @@ public final class InstrumentColdWindowQueryTest {
         while (dump.length() <= 1024 * 1024) dump.append("    ").append(padding).append('\n');
         assertNotEquals(VACANT, framed(new InstrumentColdWindowQuery(), dump.toString() + END));
     }
+
+    @Test public void kx11OnlyStrictlyLowerNonBlockingOverlaysCanCoexistWithBothLowerOwners() {
+        String lower = activity(2, "example.synthetic", ".Layer", "[0,720][728,906]")
+                .replace(" stackId=2", "").replace("ty=BASE_APPLICATION fmt=TRANSLUCENT",
+                        "ty=APPLICATION_OVERLAY fmt=TRANSLUCENT fl=NOT_FOCUSABLE");
+        InstrumentColdWindowQuery q = new InstrumentColdWindowQuery();
+        assertEquals(VACANT, framed(q, START + HUD + MENU + lower + END));
+        assertTrue(q.detail().contains("overlays_below=1"));
+        assertFalse(q.detail().contains("example"));
+        assertEquals(INCOMPLETE, InstrumentColdWindowQuery.inspect(
+                START + HUD + lower.replace("#2", "#1") + END));
+        assertEquals(VACANT, InstrumentColdWindowQuery.inspect(START + HUD + MENU
+                + lower.replace("[0,720][728,906]", "[728,720][1920,1080]") + END));
+        for (String blocked : new String[]{
+                lower.replace("[0,720]", "[0,719]"),
+                lower.replace("[0,720][728,906]", "[0,0][1920,720]").replace("TRANSLUCENT", "TRANSPARENT"),
+                lower.replace("[0,720][728,906]", "[0,0][1920,720]").replace("TRANSLUCENT", "OPAQUE"),
+                lower.replace("NOT_FOCUSABLE", "FOCUSABLE"),
+                lower.replace("NOT_FOCUSABLE", "NOT_FOCUSABLE|DIM_BEHIND"),
+                lower.replace("NOT_FOCUSABLE", "FAKE_NOT_FOCUSABLE"),
+                lower.replace("APPLICATION_OVERLAY", "SYSTEM_ALERT"),
+                lower.replace("[728,906]", "[728,720]"),
+                lower.replace("[728,906]", "[728,1081]"),
+                lower.replace("[728,906]", "[0,900]"),
+                lower.replace("mFrame=", "unknown="),
+                lower.replace("mFrame=", "mFrame=[0,0][1920,720] last=[0,0][0,0]\n    mFrame="),
+                lower.replace("mFrame=", "mAnimatingExit=true\n    mFrame="),
+                lower.replace("mFrame=", "mFrame=["),
+                lower.replace("[0,720]", "[-1,720]")}) {
+            q = new InstrumentColdWindowQuery();
+            assertEquals(OCCUPIED, framed(q, START + HUD + MENU + blocked + END));
+            assertEquals(InstrumentColdWindowQuery.Conflict.OVERLAY, q.conflict());
+        }
+        String overlap = lower.replace("[0,720]", "[0,719]").replace("#2", "#0");
+        q = new InstrumentColdWindowQuery();
+        assertEquals(OCCUPIED, framed(q, START + overlap + HUD.replace("#0", "#1") + END));
+        assertTrue(q.detail().contains("lower_hud=true lower_menu=false scan_complete=true"));
+        assertTrue(q.detail().contains("blocking_region=driver"));
+        q = new InstrumentColdWindowQuery();
+        assertEquals(OCCUPIED, framed(q, START + overlap + MENU.replace("#1", "#2") + END));
+        assertTrue(q.detail().contains("scan_complete=false"));
+    }
 }

@@ -1035,6 +1035,58 @@ public class AncsAttemptReplay {
    check(owner.gatt.connects==2&&!allocatedReplacement(t),"no extra connect or second wrapper");
   }
  }
+ static void replacement409FirstRetryPresence(){
+  for(int mode=0;mode<6;mode++){
+   Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
+   t.enrollmentPresenceAt=base-3479;
+   Handler.advance(base+3000);
+   check(first.gatt.connects==1&&!t.scanRunning,"Classic hint superseded LE scan");
+   Handler.advance(base+30017);
+   t.handleConnectionState(first.gatt,133,0,SystemClock.now);
+   Handler.advance(base+32000);
+   check(t.closeRequests==1&&t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING
+     &&ProcessGattRegistrationGateV2.owns(first)&&!t.scanRunning,"no premature scan or second owner");
+   Handler.advance(base+34020);
+   ProcessGattRegistrationGateV2.release(first);t.owner=null;
+   t.apply(AndroidCentralRoute.attemptTeardownComplete(t.state,t.state.expected));
+   if(mode==4)t.enrollmentRecordPending=true;
+   if(mode==5)t.enrollmentRecord=enrolledRecord("01:23:45:67:89:AB");
+   Handler.advance(base+34519);check(!t.scanRunning,"normal retry cooldown intact");
+   Handler.advance(base+34520);
+   if(mode>=4){
+    check(!t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"no inherited exception");
+    continue;
+   }
+   check(t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,
+    "one exact preconnect window after first slow 133");
+   check(t.decisions.stream().anyMatch(x->x.contains("classic_then_slow_133:delay_ms=2000")),"visible reason");
+   check(Transport.enrolledRecovery.takeFirstRetryPresence(t.state.epoch,t.enrollmentRecord,SystemClock.now)==0,
+    "no renewal");
+   ScanAttempt scan=t.activeScan;
+   t.selectedPhonePresent();Handler.advance(base+34550);
+   check(t.scanRunning&&t.owner==null,"Classic does not bypass LE");
+   if(mode==0){
+    advertisement(t,scan);
+    check(!t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING
+       &&t.matchedBootstrapDevice!=null,"fresh enrolled facade connects immediately");
+   }
+   if(mode==1)t.handleScanFailure(scan,2);
+   if(mode==2)t.apply(AndroidCentralRoute.radioOff(t.state,t.state.epoch));
+   if(mode==3){
+    BluetoothDevice wrong=new BluetoothDevice();wrong.address="AA:11:22:33:44:55";
+    t.handleScanResult(scan,new ScanResult(wrong,SystemClock.elapsedRealtimeNanos(),true,null));
+    check(t.scanRunning,"foreign LE cannot replace the bond");
+   }
+   Handler.advance(base+36519);
+   if(mode==1||mode==3)check(t.state.phase==AndroidCentralRoute.Phase.WAIT_ENROLLED_PRESENCE,"no blind early retry");
+   Handler.advance(base+36520);
+   advertisement(t,scan);
+   check(t.effects.stream().filter(e->e.type==BleRouteEffect.Type.CONNECT_GATT
+       ||e.type==BleRouteEffect.Type.CONNECT_SELECTED_BOND).count()==(mode==2?0:1),"no duplicate or revoked retry");
+   check(!t.scanRunning&&t.state.phase==(mode==2?AndroidCentralRoute.Phase.WAIT_RADIO:
+       AndroidCentralRoute.Phase.CONNECTING),"exact fallback deadline or radio off");
+  }
+ }
  static void replacement408SecondOwner(){
   Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
   Handler.advance(base+30_013);
@@ -1361,6 +1413,9 @@ public class AncsAttemptReplay {
 
     def test_queued_first_callback_after_reassert(self):
         self.replay("queuedFirstCallbackAfterReassert")
+
+    def test_409_classic_hint_then_slow_133_tries_only_exact_active_bond(self):
+        self.replay("replacement409FirstRetryPresence")
 
     def test_post_update_408_next_owner_observed_early_after_proven_slow_133(self):
         self.replay("replacement408SecondOwner")

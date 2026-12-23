@@ -5,6 +5,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class DimMenuObservationTest {
+    @Test public void diagnosticHintRequiresOneUnambiguousMarkerAndDoesNotRevealPid() {
+        String marker = "SYSTEM_ALERT_WINDOW: allow\nNATRO_DIM_PID=";
+        assertEquals("unknown", DimMenuObservation.processState(null));
+        assertEquals("unknown", DimMenuObservation.processState("SYSTEM_ALERT_WINDOW: allow"));
+        assertEquals("absent", DimMenuObservation.processState(marker));
+        assertEquals("present", DimMenuObservation.processState(marker + "321"));
+        assertEquals("unknown", DimMenuObservation.processState(marker + "1 2"));
+        assertEquals("unknown", DimMenuObservation.processState(marker + "1\nNATRO_DIM_PID=2"));
+    }
+
     @Test public void firstPidNoiseAndRepeatsCannotProduceAProcessEdge() {
         DimMenuObservation monitor = new DimMenuObservation();
         String marker = "SYSTEM_ALERT_WINDOW: allow\nNATRO_DIM_PID=";

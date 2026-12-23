@@ -2163,6 +2163,14 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Раздельные отступы",
+    "route": "editElement",
+    "kinds": [
+      "NAV_COMBINED"
+    ]
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Размер единых знаков камер",
     "route": "editMapSurface"
   },
@@ -3482,6 +3490,15 @@
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
     "text": "Прозрачный фон (градиент отключён)",
     "route": "editBackground"
+  },
+  {
+    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
+    "text": "Раздельные отступы",
+    "route": "editSelected",
+    "kinds": [
+      "NAVIGATION_INFO",
+      "NAV_MANEUVER_CARD"
+    ]
   },
   {
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",

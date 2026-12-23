@@ -1254,14 +1254,14 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
                         item.options.optInt("sourceIconScalePercent", 100),
                         25, 250, 5, " %"));
                 form.addView(section("Интервалы"), marginTop(14));
-                controls.put("int:cardPaddingPx", slider(form,
-                        "Внутренние поля",
-                        item.options.optInt("cardPaddingPx", 6), 0, 60, 1, " px"));
+                controls.put("padding:card", new ManeuverPaddingEditor(form, item.options,
+                        switchView("Раздельные отступы", item.options.optBoolean("separateCardPadding", false)),
+                        (group, label, value) -> slider(group, label, value, 0, 60, 1, " px").control));
                 controls.put("int:textRowGapPx", slider(form,
                         "Между строками",
                         item.options.optInt("textRowGapPx", 2), 0, 60, 1, " px"));
-                form.addView(text("Поля одинаковы со всех сторон. Для плотной рамки "
-                        + "по высоте включите автовысоту.", 12, 0xFF95A0AF), marginTop(4));
+                form.addView(text("Отступ слева сдвигает знак и все строки вместе. "
+                        + "Для подгонки рамки по высоте включите автовысоту.", 12, 0xFF95A0AF), marginTop(4));
 
                 form.addView(section("Шрифты и строки"), marginTop(14));
                 controls.put("int:distanceFontSizeSp", slider(form,
@@ -1506,7 +1506,9 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
             String kind = encoded.substring(0, separator);
             String key = encoded.substring(separator + 1);
             Object control = entry.getValue();
-            if ("bool".equals(kind) && control instanceof Switch) {
+            if ("padding".equals(kind) && control instanceof ManeuverPaddingEditor) {
+                ((ManeuverPaddingEditor) control).apply(output);
+            } else if ("bool".equals(kind) && control instanceof Switch) {
                 output.put(key, ((Switch) control).isChecked());
             } else if ("int".equals(kind) && control instanceof SliderField) {
                 output.put(key, ((SliderField) control).intValue());

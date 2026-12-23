@@ -951,9 +951,9 @@ public final class HudCanvasView extends View {
             }
         }
 
-        float inset = Math.min(Math.max(0, item.options.optInt("cardPaddingPx", 6)) * scale,
-                Math.max(0f, (Math.min(bounds.width(), bounds.height()) - 1f) / 2));
-        RectF content = insetSides(bounds, inset, inset, inset, inset);
+        ManeuverCardInsets inset = new ManeuverCardInsets(item.options, scale);
+        inset.fit(bounds.width(), bounds.height());
+        RectF content = insetSides(bounds, inset.left, inset.top, inset.right, inset.bottom);
         if (content.isEmpty()) return;
         HudNavigationState nav = commandNav;
         if (nav != null && nav.stockCard.enabled) {

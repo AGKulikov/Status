@@ -29,6 +29,7 @@ public final class EnrolledConnectionRecoveryV2 {
     private boolean afterReplacement;
     private boolean initialCheckUsed;
     private boolean replacementRetryChecked;
+    private BleRouteToken earlyClassicOwner;
     private int replacementSlowOwners;
     private boolean shortScanPending;
     private BooleanSupplier lateReplacement;
@@ -56,6 +57,7 @@ public final class EnrolledConnectionRecoveryV2 {
         afterReplacement = false;
         initialCheckUsed = false;
         replacementRetryChecked = false;
+        earlyClassicOwner = null;
         replacementSlowOwners = 0;
         shortScanPending = false;
         lateReplacement = null;
@@ -89,6 +91,28 @@ public final class EnrolledConnectionRecoveryV2 {
         // The trace re-entered at 4.55 s. Never transfer this allowance to an unrelated
         // reconnect, stale binding or another owner after a rejected first recovery.
         return current(record, now) && now - lastFailureMs < 12_000L;
+    }
+
+    /** The Classic prompt displaces the first LE scan, but cannot prove LE availability. */
+    public void earlyClassicPrompt(BleRouteToken owner) {
+        if (owner != null && owner.epoch.equals(activeEpoch) && afterReplacement
+                && initialCheckUsed && failedOwner == null) earlyClassicOwner = owner;
+    }
+
+    /**
+     * One opportunity to obtain a fresh, connectable LE facade before repeating the
+     * failed direct locator. The caller must be in RETRY_WAIT after terminal drain.
+     * Spend at most two seconds, and never wait beyond seven seconds from receipt.
+     */
+    public long takeFirstRetryPresence(BleRouteEpoch epoch, IphoneLeEnrollmentRecordV2 record,
+                                       long now) {
+        if (!epoch.equals(activeEpoch) || earlyClassicOwner == null) return 0L;
+        BleRouteToken prompted = earlyClassicOwner;
+        earlyClassicOwner = null;
+        if (!afterReplacement || replacementRetryChecked || replacementSlowOwners != 1
+                || distinctFailures != 1 || consecutiveSlowFailures != 1
+                || !current(record, now) || !prompted.sameOwner(failedOwner)) return 0L;
+        return Math.min(2_000L, Math.max(0L, 7_000L - (now - lastFailureMs)));
     }
 
     private void observeReplacementFailure(boolean recent, boolean slow) {

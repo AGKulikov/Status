@@ -176,6 +176,13 @@ public final class CarRemoteFrameQueueV1 {
         return OfferResult.ENQUEUED;
     }
 
+    /** Never advance a catalog, command or result on an optional local WRITE hint. */
+    public boolean singleStatePending() {
+        if (frames.size() != 1 || pausedSyncDeadline != 0L) return false;
+        IphoneCarRemoteProtocolV1.Frame head = IphoneCarRemoteProtocolV1.decode(frames.peekFirst());
+        return head != null && head.type == IphoneCarRemoteProtocolV1.Type.STATE;
+    }
+
     public boolean isEmpty() {
         return frames.isEmpty();
     }

@@ -9,6 +9,8 @@ import dezz.status.widget.driver.DriverClimateIgnitionPolicy;
 final class InstrumentWakeRecovery {
     static final String IGNITION = "ISensor.ignition_state";
     private static final long SETTLE_MS = 900;
+    // A navigation tab can be crossed transiently on the way to MENU_CLOSE.
+    private static final long TAB_SETTLE_MS = 1_500;
     private static final long WINDOW_MS = 120_000;
     private static final long LAST_PROBE_WITHOUT_FEEDBACK_MS = 60_000;
     private static final int MAX_ATTEMPTS = 3;
@@ -40,6 +42,8 @@ final class InstrumentWakeRecovery {
         default boolean requestNavigationEvidence(int display, BooleanSupplier current) { return false; }
         /** Uptime of a real tab observation in this binding. A center callback alone is insufficient. */
         default long firstWindowTabAt() { return -1; }
+        /** One read, no command or second periodic loop, when a poll raced the ready signal. */
+        default void repeatColdModeRead(BooleanSupplier current) {}
         /** A fresh, independently vacant driver region is required before any command. */
         default void tryFirstWindow(int display, BooleanSupplier current, Consumer<FirstWindow> result) {
             result.accept(FirstWindow.BLOCKED);
@@ -54,6 +58,8 @@ final class InstrumentWakeRecovery {
     private long began;
     // Holds only the window generation, never an old DIM grant or an owner snapshot.
     private long vehicleWindow = -1;
+    private long tabPriorityAt = -1;
+    private boolean coldReadUnavailable, repeatedColdMode;
     private boolean driving, permitted, pending, sent, feedback, sentBeforeFeedback, waitingForPanel;
     private boolean powerOff, conflict, withdrawn, deferred, probing;
     private long cycleAt = -1;
@@ -125,7 +131,21 @@ final class InstrumentWakeRecovery {
     }
 
     void vendor(Boolean observedEngine, boolean permit, boolean menuObserved, boolean connected) {
+        vendor(observedEngine, permit, menuObserved, connected, -1);
+    }
+
+    void vendor(Boolean observedEngine, boolean permit, boolean menuObserved, boolean connected,
+                long isolatedTabAt) {
         if (display < 0) return;
+        // The bridge has already moved to the busy tab, so retainedWindow() is
+        // deliberately unavailable here. Keep only the previously drawn epoch.
+        // Revalidate that exact live window on release and again before the send.
+        boolean tab = connected && menuObserved && isolatedTabAt >= 0 && isolatedTabAt <= scheduler.now();
+        long priorWindow = -1;
+        if (!permit && tab && isolatedTabAt > cycleAt && mayReturnVehicleWindow()
+                && !probing && !host.launchBusy()) {
+            priorWindow = tabPriorityAt >= 0 ? vehicleWindow : presentation.confirmedWindow();
+        }
         boolean off = Boolean.FALSE.equals(observedEngine);
         boolean offEdge = off && !Boolean.FALSE.equals(dimEngine);
         dimEngine = observedEngine;
@@ -144,8 +164,24 @@ final class InstrumentWakeRecovery {
             host.interruptLaunch("dim_off");
         } else if (!permitted && (changed || conflict && !wasConflict)) {
             invalidate(conflict ? "oem_priority" : "disconnected");
+            if (priorWindow >= 0) {
+                vehicleWindow = priorWindow;
+                tabPriorityAt = isolatedTabAt;
+                host.trace("tab_return retained_window=" + priorWindow);
+            }
             if (conflict) host.interruptLaunch("oem_priority");
             host.trace("deferred reason=oem_priority_or_disconnected");
+        } else if (tabPriorityAt >= 0) {
+            if (!tab || isolatedTabAt < tabPriorityAt || (permit && isolatedTabAt == tabPriorityAt)) {
+                invalidate("tab_evidence_lost");
+            } else if (!permit) {
+                tabPriorityAt = isolatedTabAt;
+            } else if (changed) {
+                deferred = false;
+                host.trace("tab_return released=true grant=false");
+                restoreVehicleWindow();
+                return;
+            }
         }
         boolean firstFeedback = !feedback && menuObserved;
         feedback = menuObserved;
@@ -340,7 +376,7 @@ final class InstrumentWakeRecovery {
         // A completed launch has nothing to resume. Preserve its identity across a
         // temporary hold only. A second hold can postpone a queued check, never a send.
         long priorWindow = -1;
-        if (active && mayReturnVehicleWindow() && !host.launchBusy()) {
+        if (active && tabPriorityAt < 0 && mayReturnVehicleWindow() && !host.launchBusy()) {
             long confirmed = presentation.confirmedWindow();
             if (confirmed >= 0 && confirmed == host.retainedWindow(display)) priorWindow = confirmed;
             else if (!probing) priorWindow = vehicleWindow;
@@ -429,8 +465,17 @@ final class InstrumentWakeRecovery {
             // latch BLOCKED while the first tab is still in the callback queue.
             long tabAt = host.firstWindowTabAt();
             long after = Math.max(Math.max(lastAnnouncement, vehicleReleasedAt), Math.max(tabAt, lastWindowReadAt));
-            if (bootAnnounced && tabAt >= 0 && scheduler.now() - after > elapsedSinceBoot - checkedAt)
+            if (bootAnnounced && tabAt >= 0 && scheduler.now() - after > elapsedSinceBoot - checkedAt) {
                 tryFirstWindow(checkedAt);
+            } else if (announcedExit && !repeatedColdMode && firstWindowChecks == 0 && tabAt >= 0
+                    && after == lastAnnouncement && mayRequestEvidence() && !host.launchBusy()) {
+                // 4.0.9 KX11: receipt of mode 1 preceded the announcement by 2 ms.
+                // Only a subsequent SDK read can admit a snapshot.
+                repeatedColdMode = true;
+                long ticket = generation;
+                host.trace("cold_window repeat_mode_read=true grant=false");
+                host.repeatColdModeRead(() -> generation == ticket);
+            }
             return;
         }
         if (bootComplete || !deferred || blocked()) return;
@@ -446,6 +491,14 @@ final class InstrumentWakeRecovery {
     private void tryFirstWindow(long checkedAt) {
         if (!beforeBootExit || firstWindowPending || !feedback || !mayRequestEvidence()
                 || host.launchBusy() || firstWindowChecks >= MAX_ATTEMPTS) return;
+        // A partial snapshot followed by a blocker used all three reads in the
+        // first 46 seconds on KX11. Keep the last one for a new health sample in
+        // the second half of the original DRIVE window. Do not arm a timer.
+        if (firstWindowChecks == MAX_ATTEMPTS - 1 && coldReadUnavailable && waitingForVacancy
+                && scheduler.now() - began < WINDOW_MS / 2) {
+            host.trace("cold_window reserve_last=true reason=incomplete_and_occupied");
+            return;
+        }
         firstWindowPending = true;
         long ticket = ++generation;
         long deadline = began + WINDOW_MS;
@@ -457,6 +510,7 @@ final class InstrumentWakeRecovery {
             firstWindowPending = false;
             generation++;
             lastWindowReadAt = scheduler.now();
+            if (outcome == FirstWindow.UNAVAILABLE) coldReadUnavailable = true;
             if (outcome == FirstWindow.OCCUPIED) waitingForVacancy = true;
             // Once a post-DIM observation is needed the old vacancy is gone.
             // A menu pair cannot substitute for a failed or occupied second read.
@@ -509,7 +563,7 @@ final class InstrumentWakeRecovery {
         long window = vehicleWindow;
         long ticket = ++generation;
         host.trace("vehicle_return scheduled window=" + window + " since_drive_ms=" + (scheduler.now() - began));
-        scheduler.after(SETTLE_MS, () -> {
+        scheduler.after(tabPriorityAt >= 0 ? TAB_SETTLE_MS : SETTLE_MS, () -> {
             if (generation != ticket) return;
             if (!mayReturnVehicleWindow() || host.launchBusy() || host.retainedWindow(display) != window) {
                 finishVehicleReturn(ticket, false, "window_or_priority_changed");
@@ -527,7 +581,7 @@ final class InstrumentWakeRecovery {
         if (generation != ticket) return;
         generation++;
         probing = false;
-        vehicleWindow = -1;
+        vehicleWindow = tabPriorityAt = -1;
         sent = accepted;
         // Only InstrumentPresentation can match a new SDK 35 and draw to this command.
         host.trace("vehicle_return " + reason + " sent=" + sent + " physical_effect=unobserved");
@@ -648,7 +702,7 @@ final class InstrumentWakeRecovery {
     private void invalidate(String reason) {
         generation++;
         if (vehicleWindow >= 0) host.trace("vehicle_return cancelled=" + reason);
-        vehicleWindow = -1;
+        vehicleWindow = tabPriorityAt = -1;
         beforeBootExit = firstWindowPending = false;
         lastWindowReadAt = -1;
         waitingForVacancy = false;
@@ -665,6 +719,7 @@ final class InstrumentWakeRecovery {
         bootExit = bootAnnounced = restartAnnounced = evidencePending = false;
         lastAnnouncement = processAt = vehicleReleasedAt = -1;
         attempts = firstWindowChecks = 0;
+        coldReadUnavailable = repeatedColdMode = false;
         preparedReadAt = -1;
         preparedFrameTicket = 0;
     }

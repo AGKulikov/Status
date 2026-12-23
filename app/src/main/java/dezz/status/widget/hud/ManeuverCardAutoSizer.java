@@ -40,6 +40,12 @@ public final class ManeuverCardAutoSizer {
         long result = 17L;
         result = mix(result, options.optBoolean("autoWidth", false) ? 1 : 0);
         result = mix(result, options.optBoolean("autoHeight", false) ? 1 : 0);
+        boolean separate = options.optBoolean(ManeuverCardInsets.SEPARATE, false);
+        result = mix(result, separate ? 1 : 0);
+        if (separate) {
+            for (int side = 0; side < 4; side++)
+                result = mix(result, options.optInt(ManeuverCardInsets.key(side), -1));
+        }
         result = mix(result, options.optBoolean("showDirection", true) ? 1 : 0);
         result = mix(result, options.optBoolean("showRoadBadge", true) ? 1 : 0);
         result = mix(result, options.optString("sourceTextColor", "").hashCode());
@@ -132,9 +138,7 @@ public final class ManeuverCardAutoSizer {
                         * textPx);
         measure.setTypeface(typeface);
 
-        float inset = clamp(options.optInt("cardPaddingPx", ManeuverCardSpacing.DEFAULT_INSET),
-                0, ManeuverCardSpacing.MAX_INSET) * px;
-        float outerLeft = inset, outerTop = inset, outerRight = inset, outerBottom = inset;
+        ManeuverCardInsets inset = new ManeuverCardInsets(options, px);
         float textHorizontal = 0f, textVertical = 0f;
         float rowGap = Math.max(0f, options.optInt("textRowGapPx", 2) * px);
         float componentGap = 3f * px;
@@ -212,27 +216,24 @@ public final class ManeuverCardAutoSizer {
         float desiredInnerWidth = (float) Math.ceil(Math.max(primaryWidth, auxiliaryWidth));
         float maximumWidth = Math.max(1f, maximum.width());
         float minimumWidth = Math.min(maximumWidth,
-                Math.max(24f * px, outerLeft + outerRight + 1f));
+                Math.max(24f * px, inset.left + inset.right + 1f));
         float resolvedWidth = autoWidth
                 ? Math.max(minimumWidth, Math.min(maximumWidth,
-                outerLeft + desiredInnerWidth + outerRight))
+                inset.left + desiredInnerWidth + inset.right))
                 : maximumWidth;
         out.right = out.left + resolvedWidth;
 
         if (!autoHeight) return;
         float availableHeight = Math.max(1f, bottomLimit - maximum.top);
-        if (content.commands != null) {
-            // Match the renderer's clamped inset, including narrow editor bounds.
-            inset = Math.min(inset, Math.max(0f, (Math.min(out.width(), availableHeight) - 1f) / 2));
-            outerLeft = outerRight = outerTop = outerBottom = inset;
-        }
+        // Match both renderers, including narrow preview bounds.
+        inset.fit(out.width(), availableHeight);
         // Measure the very same edges that the two canvases will subtract. At a
         // fractional HUD origin, (width - 2 * inset) can be one float smaller,
         // enough to wrap a badge in measurement but draw it on the first line.
-        float innerWidth = Math.max(1f, (out.right - outerRight) - (out.left + outerLeft));
+        float innerWidth = Math.max(1f, (out.right - inset.right) - (out.left + inset.left));
         float desiredInnerHeight = content.commands != null
                 ? new StockManeuverCardRenderer.CardPlan(content.commands, options, innerWidth,
-                Math.max(1f, availableHeight - outerTop - outerBottom), px, textPx, fallbackFontSizeSp,
+                Math.max(1f, availableHeight - inset.top - inset.bottom), px, textPx, fallbackFontSizeSp,
                 content.weight, hud, !hud || !content.direction.isEmpty()).rows.height
                 : content.horizontalPrimary
                 ? horizontalHeight(options, measure, content, distance, innerWidth, px,
@@ -243,7 +244,7 @@ public final class ManeuverCardAutoSizer {
                 distanceSize, directionSize, badgeSize, auxiliarySize,
                 textHorizontal, textVertical, badgePaddingHorizontal,
                 badgePaddingVertical, rowGap);
-        float desiredHeight = outerTop + desiredInnerHeight + outerBottom;
+        float desiredHeight = inset.top + desiredInnerHeight + inset.bottom;
         out.bottom = out.top + Math.min(desiredHeight, availableHeight);
     }
 

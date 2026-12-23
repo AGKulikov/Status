@@ -78,6 +78,53 @@ public class DimMenuVendorBridgeTest {
         assertTrue(listener.navigation.isEmpty());
     }
 
+    @Test public void onlyActualTabCallbacksWithoutAnotherBlockerProvideTabEvidence() {
+        Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
+                events->{Session s=new Session(events);sessions.add(s);return s;},lane);
+        bridge.watchNavigation();bridge.start();lane.next();
+        Session a=sessions.get(0);
+        assertEquals(-1,bridge.isolatedTabAt());
+        for(int value:new int[]{1,2,1,5}){
+            after(10);
+            long receipt=SystemClock.uptimeMillis();
+            a.events.state("onTabChanged",new Object[]{value});idle();
+            assertEquals(receipt,bridge.isolatedTabAt());
+            assertEquals(value!=1,bridge.permitsCurrentPresentation());
+        }
+        a.events.state("onControlCenterStateChanged",new Object[]{1});idle();
+        assertEquals(-1,bridge.isolatedTabAt());
+        a.events.state("onControlCenterStateChanged",new Object[]{0});idle();
+        a.events.state("onTabChanged",new Object[]{99});idle();
+        assertEquals(-1,bridge.isolatedTabAt());
+        a.events.state("onTabChanged",new Object[]{5});idle();
+        a.events.state("onEngineStatusChanged",new Object[]{true});idle();
+        assertEquals(-1,bridge.isolatedTabAt());
+        bridge.stop();lane.next();
+    }
+
+    @Test public void singleColdReadDoesNotStartAnotherPeriodicLoopOrOutrunCancellation() {
+        Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
+        DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
+                events->{Session s=new Session(events);sessions.add(s);return s;},lane);
+        bridge.watchNavigation();bridge.start();lane.next();
+        bridge.repeatColdModeRead(()->true);
+        after(100);lane.next();
+        assertEquals(Collections.singletonList(1),listener.health);
+        boolean[] current={true};
+        bridge.repeatColdModeRead(()->current[0]);
+        after(100);
+        current[0]=false;
+        lane.next();
+        assertEquals(1,listener.health.size());
+        bridge.repeatColdModeRead(()->false);
+        after(100);assertTrue(lane.tasks.isEmpty());
+        after(15_000);lane.next();
+        assertEquals(2,listener.health.size());
+        assertTrue(lane.tasks.isEmpty());
+        bridge.stop();lane.next();
+    }
+
     @Test public void reopeningTheChannelDoesNotDismissAnObservedMenuOrControlCenter(){
         Lane lane=new Lane();Listener listener=new Listener();List<Session> sessions=new ArrayList<>();
         DimMenuVendorBridge bridge=new DimMenuVendorBridge(RuntimeEnvironment.getApplication(),listener,
