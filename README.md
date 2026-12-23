@@ -1,5 +1,7 @@
 # Natro
 
+[Пара 4.1.0 проверена перед публикацией](docs/releases/4.1.0/README_RU.md). Стабильный канал пока на 4.0.9.
+
 [В работе после 4.0.9](docs/tasks/410-fixes.md) · [ветка исходников](https://github.com/AGKulikov/Status/tree/work/natro-410-fixes-20261223). Раздельные поля основной карточки, полосы у второго указателя, повторная проверка приборки, ANCS и обмен с Helper. Стабильная версия ниже остаётся прежней.
 
 ## [Natro и Навигатор 4.0.9](https://github.com/AGKulikov/Status/releases/tag/natro-v4.0.9) · стабильный выпуск

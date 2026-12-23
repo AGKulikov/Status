@@ -1,0 +1,121 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-12-23T05:52:54.655946+00:00",
+  "repository": "AGKulikov/Status",
+  "ciRunId": 51257637706,
+  "ciRunAttempt": 1,
+  "ciRunNumber": 1,
+  "ciConclusion": "success",
+  "orchestratorCommit": "c79fbe170a8a0d403ca2a0d9cf0bce985a2c6e87",
+  "sourceCommit": "46a07d3451cc7c522bc02a0e5d383d28e98e8f88",
+  "sourceTree": "af8feab9fd66df6752e6b563f764df6a3c7c4000",
+  "version": "4.1.0",
+  "candidateProvenanceMatched": true,
+  "verifierSha256": "46de27973d1693614eb280677925b4850684303904ba18be7f759cb96ded02ef",
+  "artifacts": [
+    {
+      "id": 17632710816,
+      "name": "Natro-4.1.0-signing-tools-1",
+      "sizeBytes": 27727471,
+      "sha256": "a7c16c1dc9d3ac1c2ccf398a95c2d974abf4bb8860d2af62084b342a53c5251c",
+      "apiDigest": "sha256:a7c16c1dc9d3ac1c2ccf398a95c2d974abf4bb8860d2af62084b342a53c5251c",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 14,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 67156904
+    },
+    {
+      "id": 17632370992,
+      "name": "Natro-4.1.0-test-reports-1",
+      "sizeBytes": 1399946,
+      "sha256": "d16d886aaba917f28ceab0555f2514917c2e0e87ecffec90847b4544c766071a",
+      "apiDigest": "sha256:d16d886aaba917f28ceab0555f2514917c2e0e87ecffec90847b4544c766071a",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 1241,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 3384347
+    },
+    {
+      "id": 17632162636,
+      "name": "Natro-4.1.0-offline-signing-1",
+      "sizeBytes": 348286706,
+      "sha256": "1946d59cc43680eaddeb4df9cab8506bbd53d31388937b5d3fc6efd2a9798971",
+      "apiDigest": "sha256:1946d59cc43680eaddeb4df9cab8506bbd53d31388937b5d3fc6efd2a9798971",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 610,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 417084034
+    },
+    {
+      "id": 17632116249,
+      "name": "Natro-4.1.0-packaging-reference-1",
+      "sizeBytes": 156509994,
+      "sha256": "49f88485aab9a92ee898fb4342a974e91c98c6e5c013114faebb91e04743ec8c",
+      "apiDigest": "sha256:49f88485aab9a92ee898fb4342a974e91c98c6e5c013114faebb91e04743ec8c",
+      "apiSizeMatched": true,
+      "apiDigestMatched": true,
+      "expired": false,
+      "zipCRC": "PASS",
+      "safePaths": "PASS",
+      "duplicates": 0,
+      "symlinks": 0,
+      "files": 1,
+      "explicitDirectories": 0,
+      "totalUncompressedBytes": 156509802
+    }
+  ],
+  "packagingBaseline": {
+    "Navigator-30.3.0-Natro-3.5.8-signed.apk": "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778"
+  },
+  "previous": {
+    "Natro-4.0.9-signed.apk": "be64def8d4f9518ab9e965c22c5b88bdca9c2b513aa07b73f262d9cd85ee8264",
+    "Navigator-30.3.0-Natro-4.0.9-signed.apk": "ea99312f653550dc96001ad4ef249d10d1834d77f3a8e5dd1ccb8697c1072dac"
+  },
+  "verificationJars": {
+    "smali-dexlib2-3.0.3.jar": "11cc5e7b75b23feb65e41e28e5c225b4a77dbf7210d6cedd4bdb3f04c1f6ea24",
+    "guava-32.0.1-jre.jar": "bd7fa227591fb8509677d0d1122cf95158f3b8a9f45653f58281d879f6dc48c5",
+    "jsr305-3.0.2.jar": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+  },
+  "unsignedSha256": {
+    "Natro-4.1.0-unsigned.apk": "4921ce16c8493d74a6ec1c7dc3896a1b2f2379d59d9d037a3755e67df7ff76a4",
+    "Navigator-30.3.0-Natro-4.1.0-unsigned.apk": "b89f1246f11ecc864f7489f107d5c4073537cf25d4f530d9d2fdf254b0ff7fd0"
+  },
+  "androidXml": {
+    "reports": 594,
+    "identicalCopies": 2,
+    "uniqueTests": 3493
+  },
+  "uniquePythonTestIds": 815,
+  "sdkFilesMatchedTo409": 14,
+  "helper": {
+    "build": "76.3",
+    "helperDirectoryTree": "0ad8a41c0b40d827697dda4e72bb1167d130eae6",
+    "unchangedFrom409": true,
+    "rebuilt": false
+  },
+  "localVerifierTests": "PASS: valid 4.1.0 pair, 512 rejected evidence mutations, 7 summary mutations and 5 permission changes, 4 pre-signing input changes",
+  "physicalKx11Verification": "pending",
+  "maneuverIpc": {
+    "reviewerSha256": "9454f97c40ca05795136a748f7adfe5446aca4d4f76ece15a8f75e14e931ed0d",
+    "result": "PASS capabilities=0x3bfe7, command bit=0x8000, schema=1 writers=3 readers=1, wrappers=14",
+    "unsignedAndSignedMatched": true
+  }
+}

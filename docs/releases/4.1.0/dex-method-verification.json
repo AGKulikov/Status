@@ -1,0 +1,162 @@
+{
+  "natro": {
+    "file": "Natro-4.1.0-signed.apk",
+    "sha256": "2ef3dc66ad9f0820fc620e152eff50acd0bf59d040a02bf23e7b04cabb2e4ab9",
+    "previous": "Natro-4.0.9-signed.apk",
+    "newMethods": 29,
+    "methods": {
+      "Ldezz/status/widget/ManeuverPaddingEditor;->apply(Lorg/json/JSONObject;)V": {
+        "dex": "classes2.dex",
+        "instructions": "b1759de8ed0d682681a00350a16d5c2be75a303d00b4d79a473c208b56434096"
+      },
+      "Ldezz/status/widget/ManeuverPaddingEditor;->column(Landroid/widget/LinearLayout;)Landroid/widget/LinearLayout;": {
+        "dex": "classes2.dex",
+        "instructions": "269611f1359a311eb66c96cea9b45ff9099f00f3da12e4cc96ea1a162026059e"
+      },
+      "Ldezz/status/widget/ManeuverPaddingEditor;->show(Landroid/widget/LinearLayout;Landroid/widget/LinearLayout;)V": {
+        "dex": "classes2.dex",
+        "instructions": "69743f3785aa089589ab61a6bc8b1c1aa42d5c9c6d3a5fcbd9f0b5a5f0b30a32"
+      },
+      "Ldezz/status/widget/diagnostics/DiagnosticJournal$LaneHistory;->admit(IJ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "25dbe918fd4ebd8a6b22448e4bf01354cca7c690cfaec3b7273faf5bbc5f5e59"
+      },
+      "Ldezz/status/widget/diagnostics/DiagnosticJournal$LaneHistory;->placement(Ljava/lang/String;J)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "f3046c17a4cf2efed2a947e3f1c5340be85a7df61013c0724c766ccb8ab48f7a"
+      },
+      "Ldezz/status/widget/diagnostics/DiagnosticJournal$LaneHistory;->valid(Ljava/lang/String;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "cd732c530a234c20532c115d7d05c5c7ec7d091b082ce7399402254b9ee82a4a"
+      },
+      "Ldezz/status/widget/dim/DimMenuVendorBridge$Connection;->checkModeOnly()V": {
+        "dex": "classes2.dex",
+        "instructions": "b91a68a1f678d58b3088dcf0a6d6056059f9659da7f5ee26d0dcbda7bf60e8e8"
+      },
+      "Ldezz/status/widget/dim/DimMenuVendorBridge$ReflectionConnection;->checkModeOnly()V": {
+        "dex": "classes2.dex",
+        "instructions": "4d48763cde4a6e603bfbab484b18df177d5b7076b47b0b3e499880839c103dc5"
+      },
+      "Ldezz/status/widget/dim/DimMenuVendorBridge;->isolatedTabAt()J": {
+        "dex": "classes2.dex",
+        "instructions": "77e65cfc8da29a7e5b157742d9fb32e77e6f906fc5764a82cf80a061609eb91e"
+      },
+      "Ldezz/status/widget/dim/DimMenuVendorBridge;->repeatColdModeRead(Ljava/util/function/BooleanSupplier;)V": {
+        "dex": "classes2.dex",
+        "instructions": "539b433762ae36499f695928d8e224efe63869ef17c5aeb9a9ac6c0df300fa8a"
+      },
+      "Ldezz/status/widget/dim/DimMenuVendorBridge;->scheduleHealth(JLdezz/status/widget/dim/DimMenuVendorBridge$Connection;Ljava/util/function/BooleanSupplier;)V": {
+        "dex": "classes2.dex",
+        "instructions": "57da3bd6fbff2ca7623583738c0afed48836efe3095769fa4ac9f22dbb26368d"
+      },
+      "Ldezz/status/widget/hud/ManeuverCardInsets;->factor(FF)F": {
+        "dex": "classes2.dex",
+        "instructions": "a1a071ac357deb4a91e3faad346a388456f792245e855015cc9cc90cad01611d"
+      },
+      "Ldezz/status/widget/hud/ManeuverCardInsets;->fit(FF)V": {
+        "dex": "classes2.dex",
+        "instructions": "23f24e665ab8907c76ab4dbfe404e7f506e7ba3c9460a2e808b1f5207f58ef00"
+      },
+      "Ldezz/status/widget/hud/ManeuverCardInsets;->key(I)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "81b61b303c5dcd9e94aaa79dff115b370d1a4eed4b1dcc1dc7a5f7239634e978"
+      },
+      "Ldezz/status/widget/hud/ManeuverCardInsets;->normalize(Lorg/json/JSONObject;)V": {
+        "dex": "classes2.dex",
+        "instructions": "5be8f2d8dbbcd78c4125ecc184f3658d07aba504dd35b74bc24ce9b9a8da9669"
+      },
+      "Ldezz/status/widget/hud/ManeuverCardInsets;->read(Lorg/json/JSONObject;Ljava/lang/String;I)I": {
+        "dex": "classes2.dex",
+        "instructions": "6b448a3a2589c63d7f891d226f5a78eef189a1dc7bbb2eca95c28613485e296e"
+      },
+      "Ldezz/status/widget/instrument/DimMenuObservation;->processState(Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "5e0305ff4e52e394d21495ce3e70dd22bbb65197347070e7a8e4dfd6e03f487d"
+      },
+      "Ldezz/status/widget/instrument/InstrumentColdWindowQuery;->detail()Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "11709bc67be6a7b9243c22d72b9a9adfbd8708173c5c07efef79b10dd78e2582"
+      },
+      "Ldezz/status/widget/instrument/InstrumentColdWindowQuery;->lowerOverlay(Ljava/lang/String;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "22f48a5b19456ae08f03feacca5f302f8839e848d8141238df638a9e25406105"
+      },
+      "Ldezz/status/widget/instrument/InstrumentColdWindowQuery;->region(Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "386932e76944e4e36613014ebd45dd093abe118231fe468d4d2fa2dc29554990"
+      },
+      "Ldezz/status/widget/instrument/InstrumentColdWindowQuery;->scanWindows(Ljava/lang/String;)Ldezz/status/widget/instrument/InstrumentColdWindowQuery$Result;": {
+        "dex": "classes2.dex",
+        "instructions": "d7eb6374ee31f574c4ddfcd2952f1c70e41da0386a4d234b28a11141834770f8"
+      },
+      "Ldezz/status/widget/instrument/InstrumentWakeRecovery$Host;->repeatColdModeRead(Ljava/util/function/BooleanSupplier;)V": {
+        "dex": "classes2.dex",
+        "instructions": "7a2a7c0a81d1bd595dff09b918f8ecb5b5e8493654a4f83496956ed8eb017674"
+      },
+      "Ldezz/status/widget/instrument/InstrumentWakeRecovery;->vendor(Ljava/lang/Boolean;ZZZJ)V": {
+        "dex": "classes2.dex",
+        "instructions": "561c962bd1bef03c8a64290026511d346b166f45a2f7158439e9e7b57d054354"
+      },
+      "Ldezz/status/widget/phone/PhoneStartupWritePolicy;->needsSchedule(ZZ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "1291248c40ccb57f759e962be8f62e273939503ff23f1ee84f1740e907c0be69"
+      },
+      "Ldezz/status/widget/phone/transport/v2/CarRemoteFrameQueueV1;->singleStatePending()Z": {
+        "dex": "classes2.dex",
+        "instructions": "5ae9d8fdac9afa1fa9bad6408bba0cd51edecc4cbf39bc728834b90bac38064f"
+      },
+      "Ldezz/status/widget/phone/transport/v2/EnrolledConnectionRecoveryV2;->earlyClassicPrompt(Ldezz/status/widget/phone/transport/v2/BleRouteToken;)V": {
+        "dex": "classes2.dex",
+        "instructions": "bfec6e9aa600eedab925755d04698482d922f04da611d82d9274298e7005e076"
+      },
+      "Ldezz/status/widget/phone/transport/v2/EnrolledConnectionRecoveryV2;->takeFirstRetryPresence(Ldezz/status/widget/phone/transport/v2/BleRouteEpoch;Ldezz/status/widget/phone/transport/v2/IphoneLeEnrollmentRecordV2;J)J": {
+        "dex": "classes2.dex",
+        "instructions": "5a1b0eaea9430041596d40cf2d0088d2bf4c5d13447a508f37762a30a99ee5f2"
+      },
+      "Ldezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2;->carRemoteWritePulse(JLdezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2$PendingGattOperation;)V": {
+        "dex": "classes2.dex",
+        "instructions": "b9468d71d493fbc58feace702fdd1965ecc14df730264c8796eac9f86f34e0f3"
+      },
+      "Ldezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2;->handleCharacteristicWrite(Landroid/bluetooth/BluetoothGatt;Landroid/bluetooth/BluetoothGattCharacteristic;ILdezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2$PendingGattOperation;J)V": {
+        "dex": "classes2.dex",
+        "instructions": "e2f4d6cdf1ee3618d3b97db3ac29ad914ba788479434e2edf09cf595989e8c96"
+      }
+    }
+  },
+  "navigator": {
+    "file": "Navigator-30.3.0-Natro-4.1.0-signed.apk",
+    "sha256": "7dace1ed0aa2943c6d62a336966c94a8b41daa2d1f8e2ddf09803383e6e91102",
+    "previous": "Navigator-30.3.0-Natro-4.0.9-signed.apk",
+    "newMethods": 7,
+    "methods": {
+      "Lru/natro/navigation/LaneReport;->clear()V": {
+        "dex": "classes19.dex",
+        "instructions": "59e46eb16b6e5befd620ce39a28669d652bca428221c100b14c69e279ac9931c"
+      },
+      "Lru/natro/navigation/LaneReport;->observe(JLjava/lang/String;IILjava/lang/String;Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes19.dex",
+        "instructions": "f7b75afd83e7bee6e11e63b9ebd8808fcce87ff65475c806c8b7a656aabc9a91"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher$LaneState;->standalone()Lru/natro/navigation/NavigatorStatePublisher$LaneState;": {
+        "dex": "classes19.dex",
+        "instructions": "0919b1c3242005282f09fac9d8748a08461336d688201ae6ea8672b0990029eb"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher$TurnLane;->sameKey(Lru/natro/navigation/NavigatorStatePublisher$RouteTurnFrame;ID)Z": {
+        "dex": "classes19.dex",
+        "instructions": "ed53bdd24d84fb0d1d1302317a1617fe9a931108008a743e5c8d9dc3ae0860b2"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher;->decodeLane(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;IDLjava/util/List;Ljava/lang/Object;)Lru/natro/navigation/NavigatorStatePublisher$LaneState;": {
+        "dex": "classes19.dex",
+        "instructions": "512c059bcc483a574ab73ac96fe75611c2c4347f166733c6e795a6f40c762a1e"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher;->laneForTurn(Lru/natro/navigation/NavigatorStatePublisher$LaneState;Lru/natro/navigation/NavigatorStatePublisher$RouteTurnFrame;Ljava/lang/Object;JJD)Lru/natro/navigation/NavigatorStatePublisher$TurnLane;": {
+        "dex": "classes19.dex",
+        "instructions": "ba639c7921990189c51468745de9e0923288f98393939950d3d48434b2a53ca6"
+      },
+      "Lru/natro/navigation/NavigatorStatePublisher;->readLaneEvent(Ljava/lang/Object;Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;D)Lru/natro/navigation/NavigatorStatePublisher$LaneState;": {
+        "dex": "classes19.dex",
+        "instructions": "c9feab29299108459950459f42eb10af92d6d80a459ea8f7f2cecb9e23c46aec"
+      }
+    }
+  }
+}
