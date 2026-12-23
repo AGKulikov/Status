@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "5087b616ebac5b4c9604bfc89e4fbccc50bed71b9d91f47e88fc882ac003a775",
+  "ledger_sha256": "48282bbec7fb4ac11621b9b500cfba5aff992c9fe00734f4437993a0ee8c5e11",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6886,9 +6886,19 @@
     {
       "key": "S498",
       "start": 9688,
-      "end": 9692,
+      "end": 9693,
       "level": 2,
       "title": "23.12.2026 · Первая проверка 4.0.9 на KX11",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S499",
+      "start": 9694,
+      "end": 9698,
+      "level": 2,
+      "title": "23.12.2026 · Проверка двух знаков в поездке на 4.0.9",
       "parents": [
         "S000"
       ]
