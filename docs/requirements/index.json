@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "0f40966f89d4274053e6b290a4b5fcccb47a8fab30727f88c894d85a1103fea8",
+  "ledger_sha256": "1db30d339daa95bcb816c5d9c2e5538e53df87b8d295ebdeb5304cdf7bc5283b",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6936,9 +6936,19 @@
     {
       "key": "S503",
       "start": 9714,
-      "end": 9716,
+      "end": 9717,
       "level": 2,
       "title": "23.12.2026 · Стабильный канал 4.1.0",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S504",
+      "start": 9718,
+      "end": 9720,
+      "level": 2,
+      "title": "23.12.2026 · Вечерний выезд на 4.1.0",
       "parents": [
         "S000"
       ]

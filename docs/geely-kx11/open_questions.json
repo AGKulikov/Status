@@ -3810,6 +3810,34 @@
       "evidence": "docs/tasks/410-fixes.md",
       "status": "SOURCE / TEST after 4.0.9, FIELD OPEN",
       "finding": "Сценарий Classic и долгого 133, ускорение повтора неотправленного STATE при освобождении очереди. Запись после отказов могла быть другим состоянием. Проверить после установки и при заблокированном iPhone."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-23",
+      "evidence": "docs/diagnostics/drive-410-2026-12-23/README_RU.md",
+      "status": "FIELD 4.1.0 PARTIAL",
+      "finding": "Два близких поворота дали поздний вход на обеих картах. На JVM повторены четыре интервала при свободном месте. Нет пар событий полос для проверки утреннего расхождения."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-23",
+      "evidence": "docs/diagnostics/drive-410-2026-12-23/README_RU.md",
+      "status": "FIELD 4.1.0 PARTIAL",
+      "finding": "При загрузке подтверждены SDK и кадр. После одного возврата кадр без ответа 35, затем два выхода без новой команды. Режим 3 не показывает содержимое."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-23",
+      "evidence": "docs/diagnostics/drive-410-2026-12-23/README_RU.md",
+      "status": "FIELD 4.1.0 PARTIAL",
+      "finding": "Три зарегистрированных ответа 133 относятся к 4.0.9. После перезагрузки 4.1.0 получен статус записи 242 и пять проверок без службы Helper. Доставка готова на 59-й секунде."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-23",
+      "evidence": "docs/diagnostics/drive-410-2026-12-23/README_RU.md",
+      "status": "FIELD 4.1.0 PARTIAL",
+      "finding": "Задержка 3 с соблюдена, затем ожидание Wi-Fi и медиасессии. PLAYING через 15,584 с после события загрузки. Фактическое начало звука неизвестно."
     }
   ]
 }
