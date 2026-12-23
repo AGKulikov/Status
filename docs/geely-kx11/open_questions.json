@@ -3866,6 +3866,34 @@
       "evidence": "docs/tasks/411-fixes.md",
       "status": "SOURCE / TEST, FIELD OPEN",
       "finding": "В журнал запуска добавлены ожидание Wi-Fi и этапы парной подготовки. Время начала звука требует измерения."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-23",
+      "evidence": "docs/releases/4.1.1/README_RU.md",
+      "status": "APK / PUBLISH PASS, FIELD OPEN",
+      "finding": "Упаковка пары 4.1.1 и IPC команд проверены. Нужны наблюдения в поездке с соседними манёврами."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-23",
+      "evidence": "docs/releases/4.1.1/README_RU.md",
+      "status": "APK / PUBLISH PASS, FIELD OPEN",
+      "finding": "Проверены изменения восстановления окна 4.1.1. Фактическая видимость требует проверки."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-23",
+      "evidence": "docs/releases/4.1.1/README_RU.md",
+      "status": "APK / PUBLISH PASS, FIELD OPEN",
+      "finding": "Выпуск 4.1.1 доступен. Открыта проверка автоматического восстановления после установки без перезагрузки."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-23",
+      "evidence": "docs/releases/4.1.1/README_RU.md",
+      "status": "APK / PUBLISH PASS, FIELD OPEN",
+      "finding": "В 4.1.1 добавлены замеры ожидания сети и плеера. Задержка звука требует проверки."
     }
   ]
 }

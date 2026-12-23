@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "88ecd23359a6f23935fc5b4c1a8039321f3425e9180453aaf0ad1e4a57e57037",
+  "ledger_sha256": "e4e60a21ac77f30b38335dec4567ce8af8bc3c48f2e772f3cd74d074d0bd186a",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -6966,9 +6966,19 @@
     {
       "key": "S506",
       "start": 9726,
-      "end": 9728,
+      "end": 9729,
       "level": 2,
       "title": "23.12.2026 · Подготовка обновления Natro и Навигатора 4.1.1",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S507",
+      "start": 9730,
+      "end": 9732,
+      "level": 2,
+      "title": "23.12.2026 · Стабильный канал 4.1.1",
       "parents": [
         "S000"
       ]
