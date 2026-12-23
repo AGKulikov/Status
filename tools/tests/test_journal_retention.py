@@ -113,7 +113,7 @@ public class RetentionReplay {
           choice.replace("=300","=801"),choice.replace("count=2","count=1000")})
       DiagnosticJournal.info("navigation-runtime",bad);
   String turn="turn-target profile=hudMap, viewport=728x190, clip=bounded; source_current; "
-       +"presentation=route; placement=none; sign=lanes; side_mask_x=0; meters=300; geometry=private_payload";
+       +"presentation=route; placement=none; sign=lanes; side_mask_x=0; prepared_room_ms=350; meters=300; geometry=private_payload";
   DiagnosticJournal.info("navigation-runtime",turn.replace("presentation=route","presentation=loading"));
   for(int i=0;i<10;i++){
    DiagnosticJournal.info("navigation-runtime",choice);
@@ -133,7 +133,8 @@ public class RetentionReplay {
  static void maneuverGapSurvivesOrdinaryRotation()throws Exception{
   start();
   String[] trace=ru.natro.navigation.GapTrace.run();
-  String begin=trace[0],end=trace[2];
+  String begin=trace[0]+", timer_read=false, sample_to_decision_ms=0";
+  String end=trace[2]+", timer_read=true, sample_to_decision_ms=12";
   check(begin.contains("phase=start")&&trace[1].contains("phase=open")&&end.contains("gap_ms=18714"),"producer fixture");
   DiagnosticJournal.info("navigation-runtime",begin);
   DiagnosticJournal.info("navigation-runtime","map-interval profile=hudMap");
@@ -159,10 +160,22 @@ public class RetentionReplay {
    valid.replace("epoch=7","epoch=-1"),valid.replace("gap_ms=0","gap_ms=-1"),
    valid.replace("dm=123","dm=100000"),valid.replace("age_ms=-1","age_ms=10000000"),
    valid.replace("NOT_ON_ROUTE","OTHER_PLACE"),valid.replace("start","private"),
-   valid+" ".repeat(256),valid.replace("epoch=7","epoch=0000007")};
+   valid+" ".repeat(256),valid.replace("epoch=7","epoch=0000007"),
+   valid+", timer_read=true",valid+", sample_to_decision_ms=3",
+   valid+", timer_read=yes, sample_to_decision_ms=3",
+   valid+", timer_read=false, sample_to_decision_ms=003",
+   valid+", timer_read=false, sample_to_decision_ms=10000000",
+   valid+", timer_read=true, sample_to_decision_ms=-1",
+   valid+", timer_read=true, sample_to_decision_ms=2, street=private_payload"};
   for(String row:invalid)DiagnosticJournal.info("navigation-runtime",row);
   check(!pinned().contains("maneuver-gap")&&!journal().contains("maneuver-gap"),"reject malformed in both tails");
   check(counter("maneuver_gap_rejected")==invalid.length,"malformed counted");
+  String longest=gap("start","reconfirmed_after_loss",Long.MAX_VALUE)
+      .replace("epoch=7","epoch="+Long.MAX_VALUE).replace("NOT_ON_ROUTE","ROUTE_FINISHED")
+      .replace("dm=123","dm=99999").replace("age_ms=-1","age_ms=9999999")
+      +", timer_read=false, sample_to_decision_ms=9999999";
+  DiagnosticJournal.info("navigation-runtime",longest);
+  check(pinned().contains(longest)&&journal().contains(longest),"largest bounded source diagnostics");
   for(int i=0;i<50;i++)DiagnosticJournal.info("navigation-runtime",gap("change","route_changed",i));
   DiagnosticJournal.info("navigation-runtime",valid);
   DiagnosticJournal.info("navigation-runtime",gap("open","route_lost",3000));

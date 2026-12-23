@@ -590,12 +590,14 @@ public final class DiagnosticJournal {
                 + "|new_command|continuing|progress|rewind_zero|card_unavailable|route_inactive)"
                 + ", epoch=(0|[1-9][0-9]{0,18}), gap_ms=(0|[1-9][0-9]{0,18})"
                 + ", separation_dm=(?:-1|0|[1-9][0-9]{0,4})"
-                + ", progress_age_ms=(?:-1|0|[1-9][0-9]{0,6})");
+                + ", progress_age_ms=(?:-1|0|[1-9][0-9]{0,6})"
+                // The 4.1.0 sender has no timing suffix. Accept the new fields only as a pair.
+                + "(?:, timer_read=(?:true|false), sample_to_decision_ms=(?:0|[1-9][0-9]{0,6}))?");
         private static final int[] pinned = new int[4];
         private static long generation = -1L, windowStart;
 
         @Nullable static Matcher validated(String text) {
-            if (text.length() > 224) return null;
+            if (text.length() > 240) return null;
             Matcher record = RECORD.matcher(text);
             if (!record.matches()) return null;
             try {

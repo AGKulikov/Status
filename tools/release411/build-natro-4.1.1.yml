@@ -1,0 +1,316 @@
+name: Check Natro 4.1.1 and Navigator for repeated cluster recovery, close turns, editor startup, ANCS and music
+
+on:
+  push:
+    branches: ['ci/natro-4.1.1-checks']
+    paths:
+      - docs/releases/4.1.1/build-input.json
+      - .github/workflows/build-natro-4.1.1.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: build-natro-4.1.1
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      VERSION_NAME: '4.1.1'
+      VERSION_CODE: '208021444'
+      ALLOW_UNSIGNED_RELEASE: 'true'
+      # Android artifacts never contain the separately compiled iPhone Helper.
+      HELPER_CHANGED: 'false'
+      RUSTUP_TOOLCHAIN: '1.96.0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - name: Read the build request
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: orchestration
+          persist-credentials: false
+          sparse-checkout: docs/releases/4.1.1/build-input.json
+          sparse-checkout-cone-mode: false
+      - name: Verify the release branch and source tree
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          request=orchestration/docs/releases/4.1.1/build-input.json
+          sha=$(jq -er '.sourceCommit | select(test("^[0-9a-f]{40}$"))' "$request")
+          tree=$(jq -er '.sourceTree | select(test("^[0-9a-f]{40}$"))' "$request")
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/work/natro-411-fixes-20261223" |
+            jq -e --arg sha "$sha" '.object.type == "commit" and .object.sha == $sha'
+          gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" |
+            jq -e --arg tree "$tree" '.tree.sha == $tree'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "NATRO_SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "NATRO_SOURCE_TREE=$tree" >> "$GITHUB_ENV"
+      - name: Check out the exact application source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install the pinned Android and Rust toolchains
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+          ndk="$ANDROID_HOME/ndk/27.3.13750724"
+          grep -Eq '^Pkg.Revision *= *27[.]3[.]13750724$' "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-linux-android
+          rustc --version | grep '^rustc 1[.]96[.]0 '
+          rustup target list --installed | grep -Fx aarch64-linux-android
+          if ! test -s "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"; then
+            rustup component add rust-docs
+          fi
+          test -s "$(rustc --print sysroot)/share/doc/rust/licenses/MIT.txt"
+          test -s "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
+          python3 -c 'import tomllib'
+          openssl version | grep '^OpenSSL 3[.]'
+      - name: Download the signed Android 9 updater test fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fixture=Natro-3.2.5-signed.apk
+          gh release download natro-v3.2.5 --repo "$GITHUB_REPOSITORY" --pattern "$fixture" --dir "$RUNNER_TEMP"
+          echo "d3fed86ca73c76d1ff10eb3a89a22a731abc50df33ab1782e0986aa164a2daf6  $RUNNER_TEMP/$fixture" | sha256sum -c -
+          echo "NATRO_UPDATER_FIXTURE_APK=$RUNNER_TEMP/$fixture" >> "$GITHUB_ENV"
+      - name: Check source, version, storage, settings and release contracts
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          python3 tools/check_release_version.py "$VERSION_NAME"
+          python3 tools/requirements.py check
+          python3 -B docs/diagnostics/drive-411-projection/sweep.py
+          python3 tools/audit_settings_editors.py --check
+          python3 tools/check_backup_inventory.py
+          python3 tools/generate_settings_search.py --check
+          python3 tools/settings_reference.py --check
+          python3 -B tools/release403/test_release.py
+          python3 -B tools/release404/test_release.py
+          python3 -B tools/release405/test_release.py
+          python3 -B tools/release406/test_release.py
+          python3 -B tools/release407/test_release.py
+          python3 -B tools/release408/test_release.py
+          python3 -B tools/release409/test_release.py
+          python3 -B tools/release410/test_release.py
+          python3 -B tools/release411/test_release.py
+          python3 tools/release400/template/.github/scripts/test_release_summary_400.py
+          python3 -m unittest discover -s tools/release400/verification -p 'test_*.py'
+          node --check app/src/main/assets/lan/client.js
+          bash ios/KX11-iPhone-ANCS-Helper-v76-personal/verify-v76-personal-contract.sh
+
+      - name: Prepare native iPhone renewal and run host and smoke tests
+        working-directory: source
+        run: |
+          set -euo pipefail
+          # Historical Android and Python tests both read these files at their former paths.
+          test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219
+          mkdir -p .github
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          # Use the existing repository override only for a throttled Maven Central.
+          # Retry dependency resolution from the Google mirror without changing coordinates.
+          deps=(clean :app:compileGeelyDebugUnitTestJavaWithJavac --no-daemon --no-configuration-cache --max-workers=2)
+          if ! ./gradlew "${deps[@]}" 2>&1 | tee "$RUNNER_TEMP/resolve.log"; then
+            grep -E 'repo[.]maven[.]apache[.]org/.*[Ss]tatus code 429' "$RUNNER_TEMP/resolve.log"
+            export STATUS_WIDGET_LOCAL_MAVEN="https://maven-central.storage-download.googleapis.com/maven2/"
+            echo "STATUS_WIDGET_LOCAL_MAVEN=$STATUS_WIDGET_LOCAL_MAVEN" >> "$GITHUB_ENV"
+            ./gradlew "${deps[@]}"
+          fi
+          ./gradlew :app:prepareNatroRenewal --no-daemon --no-configuration-cache --max-workers=2
+          # Preparation and host tests share generated source directories.
+          checks="$RUNNER_TEMP/renewal-passed"
+          : > "$checks"
+          for script in renewal/test.sh renewal/portal/test.sh; do
+            bash "$script"
+            echo "$script" >> "$checks"
+          done
+          for script in renewal/smoke/{pairing,marks,signatures,transaction,run}.py; do
+            python3 -B "$script"
+            echo "$script" >> "$checks"
+          done
+      - name: Test the Android application and build its unsigned release APK
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          ./gradlew testGeelyDebugUnitTest assembleGeelyRelease --no-daemon --no-configuration-cache --max-workers=2
+      - name: Run the full Python and JVM replay suite and verify required test IDs
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          JSON_JAR=$(find "$HOME/.gradle/caches" -path '*/org.json/json/20240303/*/*.jar' -print -quit)
+          test -s "$JSON_JAR"
+          export JSON_JAR NATRO_ANDROID_JSON_JAR="$JSON_JAR"
+          python3 - <<'PYTEST'
+          import json, os, pathlib, sys, unittest
+          sys.path.insert(0, 'tools/release405')
+          from tools.release411.verify_tests import REQUIRED_REGRESSION_TESTS
+          suite = unittest.defaultTestLoader.discover('tools/tests')
+          class PassedCaseResult(unittest.TextTestResult):
+              def __init__(self, *args, **kwargs):
+                  super().__init__(*args, **kwargs)
+                  self.passed_ids = []
+
+              def addSuccess(self, test):
+                  super().addSuccess(test)
+                  self.passed_ids.append(test.id())
+
+          result = unittest.TextTestRunner(verbosity=1, resultclass=PassedCaseResult).run(suite)
+          passed = sorted(result.passed_ids)
+          complete = result.testsRun >= 822 and len(set(passed)) == len(passed) == result.testsRun
+          complete = complete and set(REQUIRED_REGRESSION_TESTS).issubset(passed)
+          complete = complete and any(x.endswith('.test_411_requires_stable_410_and_new_bridge') for x in passed)
+          evidence = dict(sourceCommit=os.environ['NATRO_SOURCE_SHA'], sourceTree=os.environ['NATRO_SOURCE_TREE'],
+                          orchestratorCommit=os.environ['GITHUB_SHA'], ciRunId=os.environ['GITHUB_RUN_ID'],
+                          tests=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+                          skipped=len(result.skipped), passedTestIds=passed)
+          pathlib.Path(os.environ['RUNNER_TEMP'], 'python-test-result.json').write_text(json.dumps(evidence, indent=2) + '\n')
+          sys.exit(0 if result.wasSuccessful() and not result.skipped and complete else 1)
+          PYTEST
+      - name: Stage the standalone Natro candidate and test results
+        working-directory: source
+        env:
+          NATRO_STANDALONE: 'true'
+        run: |
+          set -euo pipefail
+          python3 tools/stage_natro_adb_candidate.py
+          python3 -B tools/release411/verify_tests.py "$RUNNER_TEMP/natro-4.1.1-candidate/test-results"
+          candidate="$RUNNER_TEMP/natro-4.1.1-candidate"
+          python3 -B renewal/check_native.py "$candidate/Natro-4.1.1-unsigned.apk"
+          echo renewal/check_native.py >> "$RUNNER_TEMP/renewal-passed"
+          python3 -B - "$candidate" <<'RENEWAL'
+          import json, os, pathlib, sys
+          sys.path.insert(0, 'tools/release405')
+          from verify_release_summary_405 import renewal_evidence
+          candidate = pathlib.Path(sys.argv[1])
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          evidence = json.loads((root / 'python-test-result.json').read_text())
+          checks = (root / 'renewal-passed').read_text().splitlines()
+          evidence['renewal'] = renewal_evidence(candidate / 'Natro-4.1.1-unsigned.apk', checks)
+          (candidate / 'python-test-result.json').write_text(json.dumps(evidence, indent=2) + '\n')
+          RENEWAL
+      - name: Build the Navigator bridge and stage its update
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The bridge script normally picks the highest SDK installed on the host.
+          dex_sdk="$RUNNER_TEMP/natro-bridge-sdk"
+          mkdir -p "$dex_sdk/platforms" "$dex_sdk/build-tools"
+          ln -s "$ANDROID_HOME/platforms/android-36" "$dex_sdk/platforms/android-36"
+          ln -s "$ANDROID_HOME/build-tools/36.0.0" "$dex_sdk/build-tools/36.0.0"
+          ANDROID_SDK_ROOT="$dex_sdk" bash tools/build_navigation_patch_dex.sh
+          baseline="$RUNNER_TEMP/Navigator-30.3.0-Natro-3.5.8-signed.apk"
+          gh release download natro-v3.5.8 --repo "$GITHUB_REPOSITORY" --pattern 'Navigator-30.3.0-Natro-3.5.8-signed.apk' --dir "$RUNNER_TEMP"
+          echo "364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778  $baseline" | sha256sum --check -
+          # Use the actual stable pair both here and at offline verification.
+          previous_app="$RUNNER_TEMP/Natro-4.1.0-signed.apk"
+          gh release download natro-v4.1.0 --repo "$GITHUB_REPOSITORY" --pattern 'Natro-4.1.0-signed.apk' --dir "$RUNNER_TEMP"
+          echo "2ef3dc66ad9f0820fc620e152eff50acd0bf59d040a02bf23e7b04cabb2e4ab9  $previous_app" | sha256sum --check -
+          apksigner verify --min-sdk-version 28 --max-sdk-version 28 "$previous_app"
+          zipalign -c -P 16 4 "$previous_app"
+          previous="$RUNNER_TEMP/Navigator-30.3.0-Natro-4.1.0-signed.apk"
+          gh release download natro-v4.1.0 --repo "$GITHUB_REPOSITORY" --pattern 'Navigator-30.3.0-Natro-4.1.0-signed.apk' --dir "$RUNNER_TEMP"
+          echo "7dace1ed0aa2943c6d62a336966c94a8b41daa2d1f8e2ddf09803383e6e91102  $previous" | sha256sum --check -
+          python3 tools/verify_route_event_api.py "$previous"
+          mkdir -p "$RUNNER_TEMP/natro-4.1.1-candidate/previous"
+          cp "$previous_app" "$previous" "$RUNNER_TEMP/natro-4.1.1-candidate/previous/"
+          cp build/navigation-mod/classes19.dex "$RUNNER_TEMP/natro-4.1.1-candidate/"
+          python3 tools/navigation_startup_candidate.py stage --version 4.1.1 --previous-apk "$previous" --baseline "$baseline" \
+            --sdk "$ANDROID_HOME/build-tools/36.0.0" --candidate "$RUNNER_TEMP/natro-4.1.1-candidate" \
+            --source-commit "$NATRO_SOURCE_SHA" --source-tree "$NATRO_SOURCE_TREE" --run "$GITHUB_RUN_ID"
+          python3 tools/verify_map_protected_pair.py \
+            --natro "$RUNNER_TEMP/natro-4.1.1-candidate/Natro-4.1.1-unsigned.apk" \
+            --navigator "$RUNNER_TEMP/natro-4.1.1-candidate/Navigator-30.3.0-Natro-4.1.1-unsigned.apk" \
+            --output "$RUNNER_TEMP/natro-4.1.1-candidate/map-protected-pair-verification.json"
+          python3 - <<'PAIR'
+          import json, os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP'], 'natro-4.1.1-candidate')
+          app = json.loads((root / 'candidate.json').read_text())
+          nav = json.loads((root / 'navigator-candidate.json').read_text())
+          assert (app['versionName'], app['versionCode']) == ('4.1.1', 208021444)
+          assert all(app[k] == nav[k] for k in ('sourceCommit', 'sourceTree', 'ciRunId'))
+          assert (nav['versionName'], nav['versionCode']) == ('30.3.0 Natro 4.1.1', 739564688)
+          assert 'stagingReference' not in nav
+          assert (nav['previousVersionName'], nav['previousVersionCode']) == ('30.3.0 Natro 4.1.0', 739564687)
+          assert nav['packagingBaseline']['sha256'] == '364e1cd52edf67cf1a735cc589ecfe54db80cccfd8f7a3858485ea489a1ad778'
+          assert nav['previousSha256'] == '7dace1ed0aa2943c6d62a336966c94a8b41daa2d1f8e2ddf09803383e6e91102'
+          app['navigator'] = dict(pairRequired=True, versionName=nav['versionName'], versionCode=nav['versionCode'])
+          (root / 'candidate.json').write_text(json.dumps(app, indent=2) + '\n')
+          PAIR
+      - name: Stage pinned Java libraries for offline DEX verification
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 - <<'LIBRARIES'
+          import hashlib, os, pathlib, shutil
+          from tools.build_alice_focus_tool import LIBS
+          target = pathlib.Path(os.environ['RUNNER_TEMP'], 'natro-4.1.1-candidate', 'tools', 'cmdline-tools', 'verification')
+          target.mkdir(parents=True)
+          for name, digest, _ in LIBS:
+              source = pathlib.Path('build', 'map-protected-pair-tool', name)
+              if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+                  raise ValueError('Unexpected DEX verification library: ' + name)
+              shutil.copyfile(source, target / name)
+          LIBRARIES
+      - name: Retain the pinned public Navigator reference for offline verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.1.1-packaging-reference-${{ github.run_number }}
+          path: ${{ runner.temp }}/Navigator-30.3.0-Natro-3.5.8-signed.apk
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+      - name: Retain unsigned APKs, manifests and Android test XML for offline signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.1.1-offline-signing-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/natro-4.1.1-candidate/*
+            !${{ runner.temp }}/natro-4.1.1-candidate/tools/**
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain the exact SDK tools
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.1.1-signing-tools-${{ github.run_number }}
+          path: ${{ runner.temp }}/natro-4.1.1-candidate/tools
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain test reports and build logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.1.1-test-reports-${{ github.run_number }}
+          path: |
+            source/app/build/test-results/**
+            source/app/build/reports/tests/**
+          if-no-files-found: ignore
+          retention-days: 14

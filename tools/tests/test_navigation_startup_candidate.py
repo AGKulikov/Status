@@ -205,7 +205,7 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
         self.assertEqual(record["packagingBaseline"], dict(
             versionName="30.3.0 Natro 3.5.8", versionCode=739564639, sha256=pack.BASE_SHA))
         self.assertNotEqual(record["previousSha256"], record["packagingBaseline"]["sha256"])
-        for version in ("4.1.1", "4.1.0.0", "4.01.0", "4.0.10", "4.0.9.0", "4.00.9", "3.10.0", "3.9.10", "3.8.10", "3.6.40", "", None):
+        for version in ("4.1.2", "4.1.1.0", "4.1.0.0", "4.01.0", "4.0.10", "4.0.9.0", "4.00.9", "3.10.0", "3.9.10", "3.8.10", "3.6.40", "", None):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 pack.provenance(self.args(version=version))
 
@@ -407,6 +407,26 @@ class NavigatorStartupReleaseTest(unittest.TestCase):
                          "f67e59fd1394edd3dc09974e2607c749d702581fa1d51412127cb9615a1314cb")
         self.assertEqual(record["packagingBaseline"]["sha256"], pack.BASE_SHA)
         self.assertEqual(record["stagingReference"]["sha256"], pack.PREVIOUS_399_SHA)
+
+    def test_411_requires_stable_410_and_new_bridge(self):
+        version = "4.1.1"
+        info = pack.provenance(self.args(version=version))
+        self.assertEqual(info["versionName"], "30.3.0 Natro 4.1.1")
+        self.assertEqual(info["previousVersionName"], "30.3.0 Natro 4.1.0")
+        self.assertEqual(info["previousSha256"],
+                         "7dace1ed0aa2943c6d62a336966c94a8b41daa2d1f8e2ddf09803383e6e91102")
+        self.assertEqual(info["packagingBaseline"]["sha256"], pack.BASE_SHA)
+        self.assertNotIn("stagingReference", info)
+        self.assertEqual((info["previousVersionCode"], info["versionCode"]), (739564687, 739564688))
+        for package, code, digest in (
+                ("ru.natro.statuswidget", 208021443, "2ef3dc66ad9f0820fc620e152eff50acd0bf59d040a02bf23e7b04cabb2e4ab9"),
+                ("ru.yandex.yandexnavi", 739564687, info["previousSha256"])):
+            pack.check_version_step(package, version, code, code + 1, digest)
+            with self.assertRaises(ValueError):
+                pack.check_version_step(package, version, code, code + 2, digest)
+        pack.verify_build_identity(dex_fixture([], ("v=1;mod=4.1.1;format=3;role=",)), version)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            pack.verify_build_identity(dex_fixture([], ("v=1;mod=4.1.0;format=3;role=",)), version)
 
     def test_410_requires_stable_409_and_new_bridge(self):
         version = "4.1.0"
