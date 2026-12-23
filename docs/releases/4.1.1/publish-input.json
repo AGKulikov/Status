@@ -11,5 +11,10 @@
     "Natro-4.1.1-test-reports-1": "sha256:ae31fe963f9b50dbd089e129c4f334ec45a4bf66ff481b7eed9e89e89e2c83ec",
     "Natro-4.1.1-offline-signing-1": "sha256:85359150a668a717b1f1ff0d9f754ab241f52d1fcd54f0e55cc58130b69ebd22",
     "Natro-4.1.1-signing-tools-1": "sha256:b1e00d25fd650e64c68a69c6bb61505cbbb0cfa9c15e207248040a4687943af4"
+  },
+  "verifyExistingOnly": {
+    "publishedBy": "c35b6b6f7f9337436d718e891718ac40cbdb8315",
+    "publishedRun": 51399849100,
+    "releaseZipSha256": "851351c60172908b6293ebfa4afad9b87c6fda20f4eeadf710cbd33d95a4abf3"
   }
 }
