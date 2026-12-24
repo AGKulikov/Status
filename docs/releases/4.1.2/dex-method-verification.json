@@ -1,0 +1,122 @@
+{
+  "natro": {
+    "file": "Natro-4.1.2-signed.apk",
+    "sha256": "8c4ea2304e754fb00c2821d4311fe1127b15dacd34a09cb698d1138c8e8482ca",
+    "previous": "Natro-4.1.1-signed.apk",
+    "newMethods": 18,
+    "methods": {
+      "Ldezz/status/widget/diagnostics/MusicWaveDiagnostics;->sampleTiming(JJ)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "7343e055e14ffc0afcf643e25cd023a0260b637a4455c735574d251b8cf886b6"
+      },
+      "Ldezz/status/widget/launcher/MediaResumeCommand$DispatchTrace;-><init>(Ldezz/status/widget/launcher/MediaResumeCommand$Result;Ljava/lang/String;ZLandroid/media/session/MediaController;)V": {
+        "dex": "classes2.dex",
+        "instructions": "0424703ed430c94c89c83ede967f86b1dbda60c95f6e4de450e1ee37d29d8b25"
+      },
+      "Ldezz/status/widget/launcher/MediaResumeCommand$DispatchTrace;-><init>(Ldezz/status/widget/launcher/MediaResumeCommand$Result;Ljava/lang/String;ZLandroid/media/session/MediaController;Ldezz/status/widget/launcher/MediaResumeCommand-IA;)V": {
+        "dex": "classes2.dex",
+        "instructions": "f546419e00dedb1e9eff0338b32f16ec05107ab9fb06b8bc6d488b0dcfd8f274"
+      },
+      "Ldezz/status/widget/launcher/MediaResumeCommand$PlayedSession;-><init>(JJLandroid/media/session/MediaController;)V": {
+        "dex": "classes2.dex",
+        "instructions": "5035474e3f757970f92f40afb2acfa6c4f0bf77662f96089d6255c6e8b91c951"
+      },
+      "Ldezz/status/widget/launcher/MediaResumeCommand$PlayedSession;->observe(JJ)Ldezz/status/widget/launcher/MediaResumeCommand$DispatchTrace;": {
+        "dex": "classes2.dex",
+        "instructions": "7bbb324ba560b96f120e25859f38f95c9a5efee79fe9cd2fce2684d648f4a73e"
+      },
+      "Ldezz/status/widget/launcher/MediaResumeCommand;->preparationPending()Ldezz/status/widget/launcher/MediaResumeCommand$DispatchTrace;": {
+        "dex": "classes2.dex",
+        "instructions": "e61b439b88a2b76d8522cf0fd9fb347a12392599dd724740e7ae7268002065ca"
+      },
+      "Ldezz/status/widget/launcher/NatroMusicBootstrap;->preparing()Z": {
+        "dex": "classes2.dex",
+        "instructions": "e66c2305233af538c7fe4ba185acb5229e653fcec55ed9b0c536315a6bfd37d6"
+      },
+      "Ldezz/status/widget/navigation/MapSurfacePrimer;->isInitialClear(J)Z": {
+        "dex": "classes2.dex",
+        "instructions": "7838a69026a8af0eb6a2b703fa460b45fa001eb7e96465ad51db1c9e63b4b361"
+      },
+      "Ldezz/status/widget/navigation/NavigationHudEndpointService;->isMapInitialClear(Landroid/view/Surface;ZJ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "0125c12457f633cb42feb110b3f6556b9a88762617970d271473e88486fd0088"
+      },
+      "Ldezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2;->preferEnrolledPresence(Ldezz/status/widget/phone/transport/v2/BleRouteToken;JJ)J": {
+        "dex": "classes2.dex",
+        "instructions": "1307ae9884c2bc50e23a50f4ce6f096bedbe243830bf3ea39a02b932f5d77bd0"
+      },
+      "Ldezz/status/widget/phone/transport/v2/AncsConnectionAttemptV2;->scannerFailureDelay(Ldezz/status/widget/phone/transport/v2/BleRouteToken;J)J": {
+        "dex": "classes2.dex",
+        "instructions": "2030b6faa443315e1dd7b005b0d8537459095ef8d1015450841034f5dc90ed77"
+      },
+      "Ldezz/status/widget/phone/transport/v2/EnrolledConnectionRecoveryV2;->preferReplacementPresence(Ldezz/status/widget/phone/transport/v2/BleRouteToken;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "f2af3ceb303e8c075a56bded7db3d97029d9897497ee276aee67f9eef196983f"
+      },
+      "Ldezz/status/widget/phone/transport/v2/android/EnrolledScanStatsV2;-><init>()V": {
+        "dex": "classes2.dex",
+        "instructions": "351d0feababb9ecd498b30f0651d5dd593aca3481295a7fb993d515e70d28833"
+      },
+      "Ldezz/status/widget/phone/transport/v2/android/EnrolledScanStatsV2;->summary(J)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "b1cbc761f7bf8aea9f62a7159f36bdbb99a8191f45dcb6e57fe252e973538d20"
+      },
+      "Ldezz/status/widget/sprut/SprutCloudTransport$Policy;->latestDefault(Ldezz/status/widget/sprut/SprutDnsRecovery$Route;Ldezz/status/widget/sprut/SprutDnsRecovery$Route;)Ldezz/status/widget/sprut/SprutDnsRecovery$Route;": {
+        "dex": "classes2.dex",
+        "instructions": "8cccd5ec282d1b1ffd64715f7de24a242b831a5c84d483d1b8faa109c016c5af"
+      },
+      "Ldezz/status/widget/sprut/SprutCloudTransport$Policy;->sameUsableWifi(Ldezz/status/widget/sprut/SprutDnsRecovery$Route;Ldezz/status/widget/sprut/SprutDnsRecovery$Route;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "403a8076af46b9e321b554e6b91ed94af049e4687272cdd18c402f47874d3dc2"
+      },
+      "Ldezz/status/widget/sprut/SprutCloudTransport$Policy;->transientWiredDefault(Ldezz/status/widget/sprut/SprutDnsRecovery$Route;Ldezz/status/widget/sprut/SprutDnsRecovery$Route;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "634776a613bb05042f10bede3dcdb140e2b0c0fb3774a6918da74dc84a547474"
+      },
+      "Ldezz/status/widget/sprut/SprutHubController;->deferBoundWifiCheckLocked(Ldezz/status/widget/sprut/SprutHubRpcClient;JI)V": {
+        "dex": "classes2.dex",
+        "instructions": "c0539d8264e5a5f82bbf15608963daf4c8c322b226570a0caf0916d80fa8f221"
+      }
+    }
+  },
+  "navigator": {
+    "file": "Navigator-30.3.0-Natro-4.1.2-signed.apk",
+    "sha256": "a444bdd7b483b5918d94691c71aa03d4cf21734399ee84b7a00dfb33e7845c38",
+    "previous": "Navigator-30.3.0-Natro-4.1.1-signed.apk",
+    "newMethods": 8,
+    "methods": {
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;->farSide()Z": {
+        "dex": "classes19.dex",
+        "instructions": "bd7abe682213066e812e582972732a20f8cf0e1531cfed0457c3f214bb22d1fb"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$TurnPlan;->considerSignalCorridor(Ljava/util/List;)V": {
+        "dex": "classes19.dex",
+        "instructions": "645e30e3929514078992624354a0d1401682e98ba0732b7961059123e7a7ffbf"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$TurnPlan;->needsSignalCorridor()Z": {
+        "dex": "classes19.dex",
+        "instructions": "afe051ca087321bff77a6791ea789b12a7fb59255211d22271f11b32d70b9656"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$TurnPlan;->repeatFarSide(Ljava/util/List;)Ljava/util/List;": {
+        "dex": "classes19.dex",
+        "instructions": "4dfe1e4456993ed9e1cc896cca775ec07586f006d2b0de17029832abb3228cc7"
+      },
+      "Lru/natro/navigation/PrimaryTurnPlacemark$Refresh;-><init>(Ljava/lang/Object;Lru/natro/navigation/PrimaryTurnSample;Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;)V": {
+        "dex": "classes19.dex",
+        "instructions": "239c61e862ab69252e897284515805a6bd76d4bc270535a4f9dc5713eb102559"
+      },
+      "Lru/natro/navigation/PrimaryTurnPlacemark;->clearRefresh(Ljava/lang/Object;)V": {
+        "dex": "classes19.dex",
+        "instructions": "d30c5a9653da7daaf0e7110d4734e31ed3443685ae513759b0696f238cdeb360"
+      },
+      "Lru/natro/navigation/PrimaryTurnPlacemark;->promoteRefresh(Ljava/lang/Object;Lru/natro/navigation/MapOverlayPlacementCoordinator;)V": {
+        "dex": "classes19.dex",
+        "instructions": "fc43568189ac277948baa5748e114e94dc9e27203ac04d4cf5b3e9cdd7250764"
+      },
+      "Lru/natro/navigation/PrimaryTurnPlacemark;->upload(Ljava/lang/Object;Lru/natro/navigation/PrimaryTurnSample;IFLru/natro/navigation/MapOverlayPlacementCoordinator;Lru/natro/navigation/LaneGuidanceAppearance;Ljava/lang/Runnable;Lru/natro/navigation/PrimaryTurnPlacemark$Choice;Z)V": {
+        "dex": "classes19.dex",
+        "instructions": "aa8df2e330e8f76f88ebbf5da4616060cb1a04ef307b528f40cdaa119ef954ee"
+      }
+    }
+  }
+}

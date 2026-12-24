@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "8d6c1855cdfcadfa53b282e9c9ceffcad88484599f4e88412e154d4a2bf2b034",
+  "ledger_sha256": "63ada49e50040a06a0a58b96876d1ccf6f11895666f61b605f19f3ce03c51f9e",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -7006,9 +7006,19 @@
     {
       "key": "S510",
       "start": 9744,
-      "end": 9746,
+      "end": 9747,
       "level": 2,
       "title": "24.12.2026 · Подготовка пары 4.1.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S511",
+      "start": 9748,
+      "end": 9750,
+      "level": 2,
+      "title": "24.12.2026 · Выпуск Natro и Навигатора 4.1.2",
       "parents": [
         "S000"
       ]

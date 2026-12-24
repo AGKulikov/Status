@@ -1,0 +1,67 @@
+{
+  "sourceCommit": "7e3c0319ff22da6b33b4aa104a7ce8d8afbee4c7",
+  "sourceTree": "3b47ca26edecd98f7292e14592618801be8df6a3",
+  "orchestratorCommit": "7a46eaba0cd1dcff7a2890cbd0a27de7a31a6e55",
+  "buildRunId": 51527369245,
+  "buildRunUrl": "https://github.com/AGKulikov/Status/actions/runs/51527369245",
+  "androidTests": {
+    "tests": 3507,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonTests": {
+    "tests": 828,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "pythonEvidenceSha256": "2828a5a7c414488aec77080d0aef33f60d0db42843f24a8dd18e6be4a748726d",
+  "releaseApks": [
+    "Natro-4.1.2-signed.apk",
+    "Navigator-30.3.0-Natro-4.1.2-signed.apk"
+  ],
+  "natroSignedSha256": "8c4ea2304e754fb00c2821d4311fe1127b15dacd34a09cb698d1138c8e8482ca",
+  "navigatorSignedSha256": "a444bdd7b483b5918d94691c71aa03d4cf21734399ee84b7a00dfb33e7845c38",
+  "stableSigner": "6e9855aedc008bbdd8a7fbf3f490be07f964b7ac658a837a1592647a08365c75",
+  "renewal": {
+    "passedChecks": [
+      "renewal/test.sh",
+      "renewal/portal/test.sh",
+      "renewal/smoke/pairing.py",
+      "renewal/smoke/marks.py",
+      "renewal/smoke/signatures.py",
+      "renewal/smoke/transaction.py",
+      "renewal/smoke/run.py",
+      "renewal/check_native.py"
+    ],
+    "payloadSha256": {
+      "lib/arm64-v8a/librenewal.so": "8b4b2c3b936de63f623f379e666462190939097619b4ebc61df42d5d33d4e1c0",
+      "lib/arm64-v8a/libnatroportal.so": "1b813eb8fb6d6363ff27d3af5a1dcfe3f08052901c818397d5190e8cdd74fcf5",
+      "assets/renewal/credits.txt": "6e2ac7921a3e786304aab017303824c1c445a5442a1a934ba77181e2d22ebcfa"
+    },
+    "androidNdk": "27.3.13750724",
+    "rustVersion": "1.96.0",
+    "rustTarget": "aarch64-linux-android",
+    "androidApi": 28
+  },
+  "helperChanged": false,
+  "navigatorChanged": true,
+  "releaseComposition": "Natro and Navigator",
+  "navigatorPairRequired": true,
+  "requiredNavigatorVersion": "30.3.0 Natro 4.1.2",
+  "musicVersion": 8,
+  "musicChanged": false,
+  "natroBuildStagedIndependently": true,
+  "installOverNatroVersion": "4.1.1",
+  "installOverNavigatorVersion": "30.3.0 Natro 4.1.1",
+  "protectedAreasIpc": {
+    "capabilityBit": 17,
+    "capabilityValue": 131072,
+    "message": 23,
+    "actualDexPairVerified": true,
+    "unsignedEvidenceSha256": "cd36c8945454ac3f6a9ba731bb65903a70c67d90b1670b0b7d4937cca56b7e69",
+    "signedEvidenceSha256": "e5c082a34b75535bf4dd4fd2cf2ec240b4c856e82b80e8223b11fa5397e1a253"
+  },
+  "physicalKx11Verification": "pending"
+}
