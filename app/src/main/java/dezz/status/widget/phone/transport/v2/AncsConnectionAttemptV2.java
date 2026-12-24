@@ -16,6 +16,8 @@ public final class AncsConnectionAttemptV2 {
     private boolean replacementCheck;
     private long replacementCheckedAt = -1L;
     private long advancedByMs;
+    private BleRouteToken extendedScan;
+    private long originalWakeAt;
     private volatile boolean connectionReceived;
     private long queuedSuccessAt = -1L;
     private BleRouteToken yieldedDeadline;
@@ -224,6 +226,31 @@ public final class AncsConnectionAttemptV2 {
                 && scan.operationId > token.operationId;
     }
 
+    /**
+     * Use the time already reserved for the first wake on KX11 for an actual LE search.
+     * The fallback is still at connectGatt + 8 s + 1 s, independent of worker delay.
+     * An exact connectable result or a connection callback always wins over this timer.
+     */
+    public long preferEnrolledPresence(BleRouteToken scan, long now, long requested) {
+        if (!replacementScan(scan) || connectionReceived || now < firstStartedAt
+                || extendedScan != null || requested < 0L) return requested;
+        long remaining = AndroidCentralRoute.CONNECT_TIMEOUT_MS
+                + AndroidCentralRoute.FIRST_REGISTERED_REASSERT_MS - (now - firstStartedAt);
+        if (remaining <= requested) return requested;
+        extendedScan = scan;
+        originalWakeAt = now + requested;
+        return remaining;
+    }
+
+    /** If the scanner rejected this optional window, restore the old wake, not a new budget. */
+    public long scannerFailureDelay(BleRouteToken scan, long now) {
+        if (extendedScan == null || !extendedScan.equals(scan) || !replacementScan(scan)
+                || connectionReceived || now < firstStartedAt || originalWakeAt < 0L) return -1L;
+        long remaining = Math.max(0L, originalWakeAt - now);
+        originalWakeAt = -1L;
+        return remaining;
+    }
+
     public synchronized boolean firstResponseQueued() {
         return attempts > 0 && connectionReceived && callbackCount == 0 && !queuedReceiptExpired;
     }
@@ -239,7 +266,9 @@ public final class AncsConnectionAttemptV2 {
         // Exact LE presence can end the first scan immediately.
         // Keep at least the nominal 8 + 1 + 8 s, even then.
         long firstRetryAt = timeoutMillis + AndroidCentralRoute.FIRST_REGISTERED_REASSERT_MS;
-        return Math.max(advancedByMs, firstRetryAt - (startedAt - firstStartedAt));
+        // A longer search already consumed part or all of the credit. Do not count it twice.
+        long unspent = firstRetryAt - (startedAt - firstStartedAt);
+        return Math.max(extendedScan == null ? advancedByMs : 0L, unspent);
     }
 
     public void beginSingleCallProbe() {

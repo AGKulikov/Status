@@ -2,6 +2,7 @@
 package dezz.status.widget.navigation;
 
 import android.opengl.EGL14;
+import android.opengl.EGLExt;
 import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
@@ -28,6 +29,11 @@ final class MapSurfacePrimer {
     private final Surface surface;
     private final AtomicBoolean started = new AtomicBoolean();
     volatile boolean complete;
+    private volatile long clearTimestampNs;
+
+    boolean isInitialClear(long frameTimestampNs) {
+        return frameTimestampNs > 0 && frameTimestampNs == clearTimestampNs;
+    }
 
     MapSurfacePrimer(Surface surface) { this.surface = surface; }
 
@@ -36,7 +42,10 @@ final class MapSurfacePrimer {
         try {
             WORKERS.execute(() -> {
                 String result = "cleared";
-                try { clearInitialBuffer(surface); }
+                try {
+                    clearInitialBuffer(surface);
+                    if (clearTimestampNs == 0L) result = "unmarked";
+                }
                 catch (Exception | LinkageError failure) { result = failure.getClass().getSimpleName(); }
                 finally {
                     // Cleanup has disconnected our GL producer before MapKit can attach.
@@ -63,7 +72,7 @@ final class MapSurfacePrimer {
         return next;
     }
 
-    static void clearInitialBuffer(Surface surface) {
+    private void clearInitialBuffer(Surface surface) {
         if (!surface.isValid()) return;
         EGLDisplay display = display();
         EGLContext context = EGL14.EGL_NO_CONTEXT;
@@ -88,7 +97,17 @@ final class MapSurfacePrimer {
             GLES20.glClearColor(0f, 0f, 0f, 0f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             require(GLES20.glGetError() == GLES20.GL_NO_ERROR, "clear");
+            // The consumer may latch this buffer only *after* IPC dispatch. Mark our
+            // own swap explicitly. Only equality on this same Surface is meaningful.
+            long stamp = System.nanoTime();
+            boolean tagged = false;
+            try {
+                tagged = stamp > 0 && EGLExt.eglPresentationTimeANDROID(display, window, stamp);
+            } catch (RuntimeException | LinkageError unsupported) {
+                // Keep the existing bounded fallback on drivers without this extension.
+            }
             require(EGL14.eglSwapBuffers(display, window), "publish");
+            if (tagged) clearTimestampNs = stamp;
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE,
                     EGL14.EGL_NO_CONTEXT);

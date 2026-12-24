@@ -30,6 +30,8 @@ public final class EnrolledConnectionRecoveryV2 {
     private boolean initialCheckUsed;
     private boolean replacementRetryChecked;
     private BleRouteToken earlyClassicOwner;
+    private boolean firstRetrySearch;
+    private BleRouteToken classicSuccessor;
     private int replacementSlowOwners;
     private boolean shortScanPending;
     private BooleanSupplier lateReplacement;
@@ -57,6 +59,8 @@ public final class EnrolledConnectionRecoveryV2 {
         afterReplacement = false;
         initialCheckUsed = false;
         replacementRetryChecked = false;
+        firstRetrySearch = false;
+        classicSuccessor = null;
         earlyClassicOwner = null;
         replacementSlowOwners = 0;
         shortScanPending = false;
@@ -90,7 +94,9 @@ public final class EnrolledConnectionRecoveryV2 {
         replacementRetryChecked = true;
         // The trace re-entered at 4.55 s. Never transfer this allowance to an unrelated
         // reconnect, stale binding or another owner after a rejected first recovery.
-        return current(record, now) && now - lastFailureMs < 12_000L;
+        boolean eligible = current(record, now) && now - lastFailureMs < 12_000L;
+        if (eligible && firstRetrySearch) classicSuccessor = owner;
+        return eligible;
     }
 
     /** Record the early Classic edge for a possible later 133. It cannot prove LE availability. */
@@ -112,7 +118,16 @@ public final class EnrolledConnectionRecoveryV2 {
         if (!afterReplacement || replacementRetryChecked || replacementSlowOwners != 1
                 || distinctFailures != 1 || consecutiveSlowFailures != 1
                 || !current(record, now) || !prompted.sameOwner(failedOwner)) return 0L;
-        return Math.min(2_000L, Math.max(0L, 7_000L - (now - lastFailureMs)));
+        long duration = Math.min(2_000L, Math.max(0L, 7_000L - (now - lastFailureMs)));
+        firstRetrySearch = duration > 0L;
+        return duration;
+    }
+
+    /** Only the post-update owner that had an early Classic edge and its admitted successor. */
+    public boolean preferReplacementPresence(BleRouteToken scan) {
+        return afterReplacement && scan != null && scan.epoch.equals(activeEpoch)
+                && ((earlyClassicOwner != null && earlyClassicOwner.sameOwner(scan))
+                    || (classicSuccessor != null && classicSuccessor.sameOwner(scan)));
     }
 
     private void observeReplacementFailure(boolean recent, boolean slow) {

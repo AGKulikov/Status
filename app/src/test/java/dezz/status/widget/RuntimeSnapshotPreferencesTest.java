@@ -330,6 +330,37 @@ public final class RuntimeSnapshotPreferencesTest {
         assertEquals(50L, nav.disk.get("distance"));
     }
 
+    @Test public void dec24RepeatedStaleMediaWritesSpaceOneCheckpointWithoutDelayingStop() {
+        for (long gap : new long[]{115911, 120001}) {
+            RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
+            Fixture media = new Fixture(false, writes), nav = new Fixture(true, writes);
+            int[] pos = {0};
+            media.store.edit().putBoolean("playing", true).apply();
+            media.beforeCommit = () -> {
+                for (int i = 0; i < 10; i++) media.store.edit().putInt("position", ++pos[0]).apply();
+            };
+            media.checkpoint(2337);
+            nav.nowMs = media.nowMs + 50;
+            nav.store.edit().putInt("distance", 200).apply();
+            nav.checkpoint(1);
+            assertEquals(0, nav.commits);
+            nav.nowMs += 5000; nav.checkpoint(1);
+            assertEquals(1, nav.commits);
+            media.nowMs += 10000; media.checkpoint(14);
+            media.nowMs = 2337 + gap - 4494; media.checkpoint(4494);
+            assertEquals(Long.valueOf(gap > 120000 ? 10 : 20), media.delays.get(3));
+            assertEquals(30, media.store.getInt("position", -1));
+            media.beforeCommit = () -> {};
+            media.store.edit().putBoolean("playing", false).apply();
+            assertEquals(Long.valueOf(5), media.delays.get(4));
+            media.checkpoint(1); // retired long timer
+            assertEquals(3, media.commits);
+            media.checkpoint(1);
+            assertEquals(Boolean.FALSE, media.disk.get("playing"));
+            assertEquals(30, media.disk.get("position"));
+        }
+    }
+
     @Test public void dec23InterleavedFastCommitsDoNotEraseMediaPressureOrDelayStop() {
         Fixture media = new Fixture(false, new RuntimeSnapshotPreferences.PeerWrites());
         int[] pos = {0};

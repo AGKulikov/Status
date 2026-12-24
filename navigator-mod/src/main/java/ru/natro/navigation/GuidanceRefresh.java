@@ -52,9 +52,12 @@ final class GuidanceRefresh {
         // A repeated Windshield event with the same location must neither
         // postpone the next read nor renew an exhausted watch. Map-only
         // frames can already have advanced watermark before this callback.
-        if (detached && delays == REACQUIRE && at >= started && valid(locationTime)
-                && locationTime <= armedAtFix) return;
-        armedAtFix = valid(locationTime) ? locationTime : 0;
+        // A burst of callbacks with no usable timestamp must not keep moving
+        // the first probe forward. Accept another empty callback only after
+        // an independently recorded fix advanced, including a timer baseline.
+        double observedFix = valid(locationTime) ? locationTime : watermark;
+        if (detached && delays == REACQUIRE && at >= started && observedFix <= armedAtFix) return;
+        armedAtFix = observedFix;
         epoch = route;
         started = at;
         delays = detached ? REACQUIRE : missing ? MISSING : SILENT;

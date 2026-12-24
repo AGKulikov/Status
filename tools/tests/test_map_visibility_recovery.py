@@ -53,6 +53,10 @@ public class MapVisibilityReplay {
  static class android {static class os {static class SystemClock {static long uptimeMillis(){return 1000L;}}}}
  static class NavigationHudEndpointService {
   static boolean sent=true;
+  static Object clearHud,clearCluster;
+  static boolean isMapInitialClear(Object s,boolean cluster,long t){
+   return t==1000 && s==(cluster?clearCluster:clearHud);
+  }
   static long sentMapGeneration(Object surface,boolean cluster){return sent?4L:-1L;}
   static boolean isMapContentReady(Object surface,boolean cluster){
    throw new AssertionError("Full tile loading must not gate visibility");}
@@ -152,6 +156,20 @@ public class MapVisibilityReplay {
   check("load_observer_unavailable".equals(observer.lastObservation));
   check(!observer.mapContentLoaded && !observer.mapReadyReported);
  }
+ static void localClearLatchedAfterDispatchCannotStartTheRevealDeadline(){
+  Cluster c=new Cluster();Hud h=new Hud();
+  NavigationHudEndpointService.clearCluster=c.mapSurface;
+  NavigationHudEndpointService.clearHud=h.leasedSurface;
+  h.onSurfaceTextureUpdated(h.leasedTexture);c.onSurfaceTextureUpdated(c.mapTexture.surface);
+  check(h.awaitingFirstMapFrame && c.awaitingFirstMapFrame);
+  check(h.mapTexture.writes==0 && c.mapView.writes==0);
+  NavigationHudEndpointService.clearCluster=null;
+  c.onSurfaceTextureUpdated(c.mapTexture.surface);h.onSurfaceTextureUpdated(h.leasedTexture);
+  check(!c.awaitingFirstMapFrame && h.awaitingFirstMapFrame);
+  NavigationHudEndpointService.clearHud=null;
+  h.onSurfaceTextureUpdated(h.leasedTexture);
+  check(!h.awaitingFirstMapFrame && h.mapTexture.writes==1 && c.mapView.writes==1);
+ }
  static void localAllocationUpdateCannotRevealAnUnsentLease(){
   Cluster c=new Cluster();NavigationHudEndpointService.sent=false;
   Hud h=new Hud();h.onSurfaceTextureUpdated(h.leasedTexture);
@@ -185,6 +203,9 @@ public class MapVisibilityReplay {
     def replay(self, name):
         subprocess.run(["java", "-cp", str(self.folder), "MapVisibilityReplay", name], check=True,
                        capture_output=True, text=True)
+
+    def test_late_egl_clear_after_dispatch_on_both_displays(self):
+        self.replay("localClearLatchedAfterDispatchCannotStartTheRevealDeadline")
 
     def test_no_tile_ack_or_readback_dependency(self):
         self.replay("absentTileAckAndUnavailableReadbackDoNotBlockEitherMap")

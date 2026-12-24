@@ -51,6 +51,7 @@ class ClusterColdLeaseTest(unittest.TestCase):
   static void ensureClusterEndpointStarted(Object c){}
   static long publishClusterSurface(Surface s,int w,int h,int dpi){publications++;if(!accept)return -1;live=s;return publications;}
   static void revokeClusterSurface(Surface s){check(live==s);live=null;revocations++;}
+  static boolean isMapInitialClear(Surface s,boolean cluster,long t){return false;}
   static long sentMapGeneration(Surface s,boolean cluster){return live==s?publications:-1;}
  }
  static class Panel {

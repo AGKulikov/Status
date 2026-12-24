@@ -139,7 +139,7 @@ final class MapOverlayPlacementCoordinator {
     private Footprint lastVisibleTurn;
     private float lastVisibleX, lastVisibleY;
     // One byte per actual candidate. No strings, route IDs or world points on the draw path.
-    private final byte[] rejectedSlots = new byte[(Footprint.LAST_CENTRE + 1) * PLACEMENT_LEG_NAMES.length];
+    private final byte[] rejectedSlots = new byte[(Footprint.LAST_FAR + 1) * PLACEMENT_LEG_NAMES.length];
 
     // Two bounded probes. Do not retain reservations, placement keys or map coordinates.
     private static final class CentreProbe {
@@ -209,7 +209,7 @@ final class MapOverlayPlacementCoordinator {
     }
 
     private void rejectSlot(Footprint f, char code) {
-        if (f.variant < 0 || f.variant > Footprint.LAST_CENTRE) return;
+        if (f.variant < 0 || f.variant > Footprint.LAST_FAR) return;
         if (f.shiftedCentre()) {
             CentreProbe probe = centreProbes[f.centreIndex()];
             probe.measured = f;
@@ -844,7 +844,7 @@ final class MapOverlayPlacementCoordinator {
             List<Footprint> result = new ArrayList<>(2);
             if (!hud || screen == null || outer == null) return result;
             for (Footprint source : outer) {
-                if (source.variant != 3 || !lateral(source.legName)) continue;
+                if ((source.variant != 3 && source.variant != 11) || !lateral(source.legName)) continue;
                 int edge = cursorSideEdge(source, screen[0], screen[1]);
                 if (edge < 0) continue;
                 // Keep the previous raster through subpixel jitter, leaving
@@ -1056,6 +1056,51 @@ final class MapOverlayPlacementCoordinator {
                 }
             }
             consider(options, request);
+        }
+
+        // The long factory side pair can clear a camera that blocks both
+        // short arms. A moving signal may cross its stem even when its body
+        // would fit. Request a different signal slot. The request never grants
+        // admission and never suppresses a live or in-flight signal.
+        boolean needsSignalCorridor() {
+            if (!hud || screen == null || (best != null && !threatened)) return false;
+            for (Reservation r : reservations)
+                if (OWNER_TRAFFIC_LIGHTS.equals(r.owner)
+                        || (OWNER_CURSOR.equals(r.owner) && underCursor(r.bounds, screen[0], screen[1]))) return true;
+            return false;
+        }
+
+        List<Footprint> repeatFarSide(List<Footprint> measured) {
+            if (previous != null && previous.cursorSide()) return cursorSides(measured);
+            List<Footprint> out = new ArrayList<>(1);
+            if (measured == null) return out;
+            for (Footprint f : measured) {
+                if (previous == null || !f.legName.equals(previous.legName)) continue;
+                Footprint kept = f.tiltSide(previous.sideRise());
+                if (kept != null) out.add(kept);
+            }
+            return out;
+        }
+
+        void considerSignalCorridor(List<Footprint> measured) {
+            if (measured == null || !needsSignalCorridor()) return;
+            // Measured slots first, followed by the identical geometry in
+            // request-only mode, where motion of the signal itself is ignored.
+            // A request must still clear every fixed pin, the road and the mask.
+            List<Footprint> options = new ArrayList<>(8);
+            for (Footprint source : measured) {
+                if (source.variant != 11 || !lateral(source.legName)) continue;
+                int edge = cursorSideEdge(source, screen[0], screen[1]);
+                if (edge < 0) options.add(source);
+                // Test a small range of rises. Keep the measured bitmap and
+                // its exact geographic tip. Never stretch the arm horizontally.
+                for (int rise : new int[]{4, 8, 12, -4, -8, -12}) {
+                    Footprint f = edge >= 0 ? source.cursorSide(edge, rise) : source.tiltSide(rise);
+                    if (f != null) options.add(f);
+                }
+            }
+            consider(options);
+            if ((best == null || threatened) && requestedBody == null) consider(options, true);
         }
 
         private boolean additionalSlot(Footprint f) {
@@ -1382,7 +1427,8 @@ final class MapOverlayPlacementCoordinator {
     // A callback can arrive after projection changed. Check the actual retained
     // or loading body against the route as well as the new candidate.
     boolean turnRouteClear(double latitude, double longitude, int segment, double position, Footprint f) {
-        if (f == null || !(f.tipMasked() || f.sideRise() != 0) || !routeActive || routePoints.size() < 2) return true;
+        if (f == null || !(f.tipMasked() || f.sideRise() != 0 || f.variant == 11)
+                || !routeActive || routePoints.size() < 2) return true;
         float[] point = projectOrNull(latitude, longitude);
         RectF body = exactBody(point, f);
         return point != null && body != null
@@ -2244,12 +2290,17 @@ final class MapOverlayPlacementCoordinator {
         private static final int CENTRE_STRIDE = 2 * CENTRE_LIMIT + 1;
         private static final int LAST_CENTRE = LAST_CURSOR_SIDE + CENTRE_SPANS.length * CENTRE_STRIDE;
 
+        private static final int FAR_ORIGIN = LAST_CENTRE + 1 + MAX_RISE;
+        private static final int FAR_CURSOR_ORIGIN = FAR_ORIGIN + MAX_RISE;
+        private static final int LAST_FAR = FAR_CURSOR_ORIGIN + MAX_CURSOR_RISE;
+        boolean farSide() { return variant > LAST_CENTRE && nativeCorner != null; }
         private int centreIndex() {
             return (variant - CENTRE_BASE + CENTRE_LIMIT) / CENTRE_STRIDE;
         }
 
         boolean shiftedCentre() {
-            return variant > LAST_CURSOR_SIDE && nativeCorner != null && "BOTTOM_CENTER".equals(legName);
+            return variant > LAST_CURSOR_SIDE && variant <= LAST_CENTRE
+                    && nativeCorner != null && "BOTTOM_CENTER".equals(legName);
         }
 
         int centreLimit(int reach) {
@@ -2282,6 +2333,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         int sideRise() {
+            if (farSide()) return variant - (cursorSide() ? FAR_CURSOR_ORIGIN : FAR_ORIGIN);
             if (cursorSide()) return CURSOR_RISE + (variant == CURSOR_SIDE ? 0 : variant - LAST_SIDE);
             if (variant > CURSOR_SIDE && variant <= LAST_SIDE && nativeCorner != null)
                 return variant - OUTER_SIDE_ORIGIN;
@@ -2343,7 +2395,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         int maxRise() {
-            return variant == 2 || variant == 3 ? sideLimit() : 0;
+            return variant == 2 || variant == 3 || variant == 11 ? sideLimit() : 0;
         }
 
         private int sideLimit() {
@@ -2362,7 +2414,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         private int maxCursorRise() {
-            if (variant != 3 || sideLimit() < CURSOR_RISE) return 0;
+            if ((variant != 3 && variant != 11) || sideLimit() < CURSOR_RISE) return 0;
             // Keep the join below the upper half-height and within a 3:5 slope.
             float span = Math.abs(anchorX * width - sideCut());
             float h = collisionBody.bottom - collisionBody.top;
@@ -2370,7 +2422,7 @@ final class MapOverlayPlacementCoordinator {
         }
 
         private Footprint cursorSide(int edge, int rise) {
-            if (rise < CURSOR_RISE || rise > maxCursorRise() || edge <= 0 || edge >= width) return null;
+            if (rise < (variant == 11 ? 4 : CURSOR_RISE) || rise > maxCursorRise() || edge <= 0 || edge >= width) return null;
             int direction = "RIGHT_CENTER".equals(legName) ? -1 : 1;
             float hidden = direction * (edge - anchorX * width);
             if (hidden <= 0 || hidden > 36 || direction * (sideCut() - edge) < 18) return null;
@@ -2382,7 +2434,8 @@ final class MapOverlayPlacementCoordinator {
             sideEdge = edge;
             nativeCorner = source;
             legName = source.legName;
-            variant = edge > 0 ? (rise == CURSOR_RISE ? CURSOR_SIDE : LAST_SIDE + rise - CURSOR_RISE)
+            variant = source.variant == 11 ? (edge > 0 ? FAR_CURSOR_ORIGIN : FAR_ORIGIN) + rise
+                    : edge > 0 ? (rise == CURSOR_RISE ? CURSOR_SIDE : LAST_SIDE + rise - CURSOR_RISE)
                     : (source.variant == 3 ? OUTER_SIDE_ORIGIN : SIDE_ORIGIN) + rise;
             split = source.sideCut();
             shear = rise / (source.anchorX * source.width - split);

@@ -101,6 +101,27 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
     /** Remember one failing interface briefly. A working Ethernet connection or
      * a failed alternate clears the preference. No permanent blacklist. */
     static final class Policy {
+        // A default path can bounce Wi-Fi -> Ethernet -> the very same Wi-Fi
+        // during cold boot. Retiring a still usable bound lookup would take
+        // the one spare resolver slot precisely when Wi-Fi returns.
+        static boolean transientWiredDefault(SprutDnsRecovery.Route pending,
+                                             SprutDnsRecovery.Route latest) {
+            return pending != null && pending.known && pending.ready && !pending.ethernet
+                    && pending.network != null && pending.endpoint != null
+                    && latest != null && latest.known && latest.ready && latest.ethernet
+                    && latest.network != null && latest.endpoint != null
+                    && latest.replaces(pending);
+        }
+
+        static boolean sameUsableWifi(SprutDnsRecovery.Route pending,
+                                      SprutDnsRecovery.Route checked) {
+            return pending != null && pending.known && pending.ready && !pending.ethernet
+                    && pending.network != null && pending.endpoint != null
+                    && checked != null && checked.known && checked.ready && !checked.ethernet
+                    && checked.network != null && checked.endpoint != null && checked.endpoint.alternate()
+                    && !checked.replaces(pending);
+        }
+
         private Object failedEthernet;
         private long failedAt;
         private long systemUntil;

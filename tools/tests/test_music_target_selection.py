@@ -48,9 +48,9 @@ STUBS = {
         public java.util.List<MediaController> current;
         public java.util.List<MediaController> getActiveSessions(android.content.ComponentName n){return current;}}''',
     'android.media.session.PlaybackState': '''public class PlaybackState {
-        public static final int STATE_NONE=0,STATE_PLAYING=3,ACTION_PLAY=4,ACTION_PLAY_PAUSE=8;
+        public static long updated; public static final int STATE_NONE=0,STATE_PLAYING=3,STATE_BUFFERING=6,ACTION_PLAY=4,ACTION_PLAY_PAUSE=8;
         final int v; PlaybackState(int s){v=s;} public int getState(){return v;}
-        public long getActions(){return ACTION_PLAY;} public long getLastPositionUpdateTime(){return 0;}
+        public long getActions(){return ACTION_PLAY;} public long getLastPositionUpdateTime(){return updated;}
         public long getPosition(){return 0;}}''',
     'android.media.session.MediaController': '''public class MediaController {
         String owner; int state; public int reads,plays;
@@ -117,6 +117,24 @@ STUBS = {
                 check(play(other)==BROWSER_BOOTSTRAP && NatroMusicBootstrap.owner==permit);
                 active=false;
                 check(!NatroMusicBootstrap.owner.getAsBoolean());
+                PlayedSession watch=new PlayedSession(1,24598,unready);
+                android.media.session.PlaybackState.updated=24815;
+                int previous=unready.reads;
+                check(watch.observe(2,26142)==null && watch.observe(1,24597)==null);
+                check(watch.observe(1,32598)==null && unready.reads==previous);
+                check(watch.observe(1,26142).result==WAITING_FOR_SESSION);
+                check(watch.observe(1,28146)==null);
+                android.media.session.PlaybackState.updated=27340;
+                check(watch.observe(1,28146).result==WAITING_FOR_SESSION);
+                check(watch.observe(1,30146)==null);
+                android.media.session.PlaybackState.updated=31000;
+                check(watch.observe(1,30146)==null);
+                check(new PlayedSession(1,24598,stale).observe(1,31000)==null);
+                check(new PlayedSession(1,24598,paused).observe(1,31000)==null);
+                check(new PlayedSession(1,24598,live).observe(1,32000).result==ALREADY_PLAYING);
+                check(new PlayedSession(1,24598,new MediaController(MUSIC,6))
+                        .observe(1,32000).result==WAITING_FOR_SESSION);
+                check(unready.plays==0 && paused.plays==2 && live.plays==0);
             }
         }''',
 }

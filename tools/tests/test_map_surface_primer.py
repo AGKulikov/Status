@@ -6,6 +6,15 @@ import unittest
 from test_map_visibility_recovery import ROOT
 
 SOURCES = {
+ 'android/opengl/EGLExt.java': '''package android.opengl;
+ public class EGLExt {
+  public static long stamp;
+  public static boolean eglPresentationTimeANDROID(EGLDisplay d,EGLSurface s,long t){
+   stamp=t;
+   if(EGL14.fail.equals("missing"))throw new UnsatisfiedLinkError();
+   return !EGL14.fail.equals("untagged");
+  }
+ }''',
  'android/view/Surface.java': 'package android.view; public class Surface {public boolean valid=true; public boolean isValid(){return valid;}}',
  'dezz/status/widget/diagnostics/DiagnosticJournal.java': 'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static void infoAsync(String t,String s){}}',
  'android/opengl/GLES20.java': '''package android.opengl;
@@ -51,11 +60,16 @@ public class PrimerReplay {
   check(done.await(3,TimeUnit.SECONDS),"failure must still complete");
   if(failure.get()!=null)throw new AssertionError(failure.get());
   primer.start(finished);check(calls.get()==1,"same surface only once");
-  check(EGL14.swaps==(args[0].equals("ok")?1:0),"only complete clear publishes");
+  boolean clear=args[0].equals("ok")||args[0].equals("untagged")||args[0].equals("missing");
+  check(EGL14.swaps==(clear?1:0),"only complete clear publishes");
+  long stamp=android.opengl.EGLExt.stamp;
+  check(primer.isInitialClear(stamp)==args[0].equals("ok"),"exact marker only after successful dispatch");
+  check(!primer.isInitialClear(0)&&!primer.isInitialClear(stamp+1),"do not infer ownership from age");
   if(args[0].equals("ok")){
    MapSurfacePrimer second=new MapSurfacePrimer(new Surface());CountDownLatch secondDone=new CountDownLatch(1);
    second.start(secondDone::countDown);check(secondDone.await(3,TimeUnit.SECONDS),"second display independent");
    check(EGL14.swaps==2,"one initial buffer per new surface");
+   check(!second.isInitialClear(stamp)&&primer.isInitialClear(stamp),"no cross-display clear");
   }
  }
 }''',
@@ -77,7 +91,7 @@ class MapSurfacePrimerTest(unittest.TestCase):
             files.append(str(ROOT / 'app/src/main/java/dezz/status/widget/navigation/MapSurfacePrimer.java'))
             result = subprocess.run(['java', 'com.sun.tools.javac.Main', '-d', temp, *files], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for stage in ('ok', 'invalid', 'initialize', 'config', 'context', 'surface', 'current', 'clear', 'publish'):
+            for stage in ('ok', 'missing', 'untagged', 'invalid', 'initialize', 'config', 'context', 'surface', 'current', 'clear', 'publish'):
                 with self.subTest(stage=stage):
                     result = subprocess.run(['java', '-cp', temp, 'dezz.status.widget.navigation.PrimerReplay', stage], capture_output=True, text=True, timeout=8)
                     self.assertEqual(result.returncode, 0, result.stderr)

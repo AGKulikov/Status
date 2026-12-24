@@ -120,6 +120,7 @@ public final class SprutHubController {
     private boolean awaitingDnsValidation;
     private long dnsLookupStarted;
     private boolean earlyWifiInspection;
+    private boolean wifiHandoverChecked;
     private static final long DNS_HINT_DELAY_MS = 150L;
     @Nullable private ScheduledFuture<?> failedRouteWatch;
     private final Object catalogLock = new Object();
@@ -1520,6 +1521,7 @@ public final class SprutHubController {
             if (!isCurrent(owner, expectedGeneration) || owner.isOpen()) return;
             dnsLookupStarted = SystemClock.elapsedRealtime();
             earlyWifiInspection = true;
+            wifiHandoverChecked = false;
             dnsRouteRechecks = DNS_ROUTE_RECHECKS;
             canAdvanceDnsCheck = true;
             awaitingDnsValidation = false;
@@ -1571,6 +1573,7 @@ public final class SprutHubController {
             // Coalesce duplicate callbacks; do not perform ConnectivityManager IPC on them.
             networkRecoveryFuture = recoveryScheduler.schedule(() -> {
                 SprutDnsRecovery.Route probe = null;
+                SprutDnsRecovery.Route boundWifi = null;
                 synchronized (lock) {
                     if (ticket != networkRecoveryTicket || networkRecoveryFuture == null) return;
                     if (!isCurrent(expectedClient, expectedGeneration) || expectedClient.isOpen()) {
@@ -1581,6 +1584,8 @@ public final class SprutHubController {
                         long now = SystemClock.elapsedRealtime();
                         SprutDnsRecovery.Route pending = expectedClient.pendingDnsOrigin();
                         cloudPolicy.inspectSlowDns(pending, dnsLookupStarted, now);
+                        if (!wifiHandoverChecked && budgetRechecks == DNS_BUDGET_RECHECKS
+                                && pending != null && !pending.ethernet) boundWifi = pending;
                         // One early sample on this existing worker, also when the Wi-Fi
                         // indicator is hidden and its callbacks are not registered.
                         if (earlyWifiInspection && cloudPolicy.mayInspectEarly(pending, dnsLookupStarted, now)) {
@@ -1592,6 +1597,10 @@ public final class SprutHubController {
                 // Retain the pending slot during binder calls. Duplicate callbacks must not
                 // invalidate this sample or restart an already partially spent budget wait.
                 SprutDnsRecovery.Route latest = readRecoveryRoute(probe == null ? null : probe.network);
+                // Inspect once outside the controller lock. The normal cloud selector
+                // already excludes VPN, proxy, captive and ambiguous Wi-Fi routes.
+                boolean keepWifi = SprutCloudTransport.Policy.transientWiredDefault(boundWifi, latest)
+                        && SprutCloudTransport.Policy.sameUsableWifi(boundWifi, readRecoveryRoute(latest.network));
                 synchronized (lock) {
                     if (ticket != networkRecoveryTicket) return;
                     networkRecoveryFuture = null;
@@ -1600,6 +1609,14 @@ public final class SprutHubController {
                         if (expectedClient.pendingDnsOrigin() != probe) latest = SprutDnsRecovery.Route.unknown();
                         else if (cloudPolicy != null) cloudPolicy.confirmAlternate(probe, latest,
                                 dnsLookupStarted, SystemClock.elapsedRealtime());
+                    }
+                    if (keepWifi && !wifiHandoverChecked && !expectedClient.isOpen()
+                            && expectedClient.pendingDnsOrigin() == boundWifi) {
+                        wifiHandoverChecked = true;
+                        DiagnosticJournal.info("spruthub.recovery",
+                                "bound_wifi_still_usable; resample_ms=2200, generation=" + expectedGeneration);
+                        scheduleNetworkRecoveryLocked(expectedClient, expectedGeneration, budgetRechecks, 2200L);
+                        return;
                     }
                     SprutDnsRecovery.Decision decision = expectedClient.tryCancelDnsForNetwork(latest);
                     if (DiagnosticJournal.isEnabled()) {

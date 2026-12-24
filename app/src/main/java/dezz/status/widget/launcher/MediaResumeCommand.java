@@ -57,19 +57,30 @@ final class MediaResumeCommand {
         @NonNull final Result result;
         @NonNull final String detail;
         final boolean unreadySession;
+        final MediaController playedSession;
 
         private DispatchTrace(@NonNull Result result, @NonNull String detail) {
             this(result, detail, false);
         }
 
         private DispatchTrace(@NonNull Result result, @NonNull String detail, boolean unreadySession) {
+            this(result, detail, unreadySession, null);
+        }
+
+        private DispatchTrace(Result result, String detail, boolean unreadySession, MediaController session) {
             this.result = result;
             this.detail = detail;
             this.unreadySession = unreadySession;
+            this.playedSession = session;
         }
     }
 
     private MediaResumeCommand() {}
+
+    static DispatchTrace preparationPending() {
+        return trace(Result.WAITING_FOR_SESSION,
+                "route=paired_prepare_barrier, status=already_preparing");
+    }
 
     private static DispatchTrace withheld(BooleanSupplier permit) {
         switch (BootPlayPermit.beforePlay(permit)) {
@@ -282,12 +293,42 @@ final class MediaResumeCommand {
             DispatchTrace blocked = withheld(permit);
             if (blocked != null) return blocked;
             controller.getTransportControls().play();
-            return trace(Result.SESSION_COMMAND,
+            return new DispatchTrace(Result.SESSION_COMMAND,
                     "route=browser_token, playbackState=" + playbackState
-                            + ", actions=" + actions);
+                            + ", actions=" + actions, false, controller);
         } catch (RuntimeException failure) {
             return trace(Result.DISPATCH_FAILED,
                     "route=browser_token, error=" + failure.getClass().getSimpleName());
+        }
+    }
+
+    /** A short, read-only lease on the exact session which accepted boot PLAY.
+     * Never cache the playback state. A destroyed or paused session, an expired lease,
+     * and a changed owner all fall through to the existing multi-token lookup. */
+    static final class PlayedSession {
+        static final long WINDOW_MS = 8_000L;
+        private final long owner, started;
+        private final MediaController exact;
+        PlayedSession(long owner, long started, MediaController exact) {
+            this.owner = owner;
+            this.started = started;
+            this.exact = exact;
+        }
+
+        DispatchTrace observe(long boot, long now) {
+            if (owner != boot || now < started || now - started >= WINDOW_MS) return null;
+            try {
+                PlaybackState live = exact.getPlaybackState();
+                if (live == null) return null;
+                int state = live.getState();
+                if (state == PlaybackState.STATE_PLAYING) return observePlaybackState(live);
+                // If the native controller no longer advances, check replacement tokens too.
+                long update = live.getLastPositionUpdateTime();
+                if ((state == PlaybackState.STATE_NONE || state == PlaybackState.STATE_BUFFERING)
+                        && update >= started && update <= now && now - update <= 2_000L)
+                    return observePlaybackState(live);
+            } catch (RuntimeException removed) { /* Session was retired. */ }
+            return null;
         }
     }
 

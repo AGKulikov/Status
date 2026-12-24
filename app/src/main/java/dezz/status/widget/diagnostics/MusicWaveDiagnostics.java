@@ -21,6 +21,18 @@ public final class MusicWaveDiagnostics {
     private static volatile Evidence creation=Evidence.EMPTY, applied=Evidence.EMPTY;
     private static final MusicWaveRecovery recovery = new MusicWaveRecovery();
     private static volatile boolean watchingReturn;
+    private static volatile long lastFullSample = -1L;
+
+    /** Temporal proximity only. The native service is sampled during a queue decision.
+     * A FULL log line neither signals transport readiness nor grants a playback permit. */
+    public static String sampleTiming(long dispatch, long observed) {
+        long sample = lastFullSample;
+        if (dispatch < 0 || observed < dispatch || sample < dispatch || sample > observed
+                || observed - dispatch > 60_000L) return ", full_sample=unknown";
+        return ", dispatch_to_last_full_sample_ms=" + (sample - dispatch)
+                + ", last_full_sample_to_observation_ms=" + (observed - sample)
+                + ", full_sample_scope=temporal_only";
+    }
     private static final MusicWaveProvenance provenance=new MusicWaveProvenance();
     private static final LinkedHashSet<String> seen=new LinkedHashSet<>();
     private static long rateWindow=-1, ratePid=-1;
@@ -60,6 +72,7 @@ public final class MusicWaveDiagnostics {
     }
     static synchronized void disabled(){
         generation.incrementAndGet();
+        lastFullSample = -1L;
         recovery.interrupt("READER_STOPPED",SystemClock.elapsedRealtime());
         watchingReturn=false;
         Process owner=process;if(owner!=null)owner.destroy();status="debug_disabled";
@@ -144,6 +157,9 @@ public final class MusicWaveDiagnostics {
             provenance.observe(pid,nativeElapsed,receivedAt);
         }else futureClockEvents++;
         String event=token(payload,"event","");
+        if (validClock && "NATIVE_SERVICE_AVAILABILITY".equals(event)
+                && "FULL".equals(token(payload,"reason","")) && nativeElapsed >= lastFullSample)
+            lastFullSample=nativeElapsed;
         Evidence evidence=new Evidence(token(payload,"reason","UNKNOWN_RESULT"),token(payload,"queue_mode","UNKNOWN"),pid,nativeElapsed,receivedAt);
         // Preserve typed evidence independently of subsequent unclassified native text.
         // Older logcat replay must not rewind either observation or imply a live session.

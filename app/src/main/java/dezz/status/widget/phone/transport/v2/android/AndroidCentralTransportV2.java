@@ -323,6 +323,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     private final class ScanAttempt extends ScanCallback {
         final BleRouteToken token;
         final BluetoothLeScanner exactScanner;
+        final EnrolledScanStatsV2 stats = new EnrolledScanStatsV2();
         final long startedNanos = SystemClock.elapsedRealtimeNanos();
         boolean retired;
 
@@ -1205,6 +1206,7 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             return;
         }
         if (exactScanner == null) {
+            reportPlatformDiagnostic(token, "scan_not_started reason=scanner_unavailable");
             if (!optionalEnrolledScan(token)) postRouteDeadline(token);
             return;
         }
@@ -1220,7 +1222,9 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build();
         ScanAttempt attempt = new ScanAttempt(token, exactScanner);
+        attempt.stats.enrolled = enrolledRecovery;
         if (!scanAttemptFence.begin(attempt)) {
+            reportPlatformDiagnostic(token, "scan_not_started reason=existing_scan_lease");
             if (!optionalEnrolledScan(token)) postRouteDeadline(token);
             return;
         }
@@ -1234,11 +1238,13 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                         : "scan_start mode=bootstrap_f201, filterCount=1");
         try {
             exactScanner.startScan(filters, settings, attempt);
+            attempt.stats.returned = true;
             if (owner != null && isCurrentScanAttempt(attempt)) {
                 owner.connectionAttempt.presenceScanStarted(token, SystemClock.elapsedRealtime());
             }
         } catch (RuntimeException error) {
             if (scanAttempt == attempt) {
+                attempt.stats.threw = true;
                 retireScanAttempt(attempt);
                 reportError(IphoneTransportErrorV2.Kind.GATT,
                         "bootstrap scan start failed: " + error.getClass().getSimpleName(), true);
@@ -2036,6 +2042,14 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
                 && (state.phase == AndroidCentralRoute.Phase.CONNECTING
                     || state.phase == AndroidCentralRoute.Phase.WAIT_SYSTEM_CONNECTION)) {
             delayMillis = armedOwner.connectionAttempt.timerDelayMillis(token, armedAt, delayMillis);
+            if (scanRunning && retainsEnrolledSystemOwner(token) && armedOwner.registrationProven
+                    && !enrollmentRecordPending && !closed && !ingressFrozen
+                    && enrolledRecovery.preferReplacementPresence(token)) {
+                long requested = delayMillis;
+                delayMillis = armedOwner.connectionAttempt.preferEnrolledPresence(token, armedAt, requested);
+                if (delayMillis > requested) diagnosticDecision("replacement_presence", "classic_without_le",
+                        "scan_budget_ms=" + delayMillis + ", fallback_ms=" + requested);
+            }
         } else if (state != null && state.phase == AndroidCentralRoute.Phase.WAIT_LATE_133) {
             // Publishing status and stopping the scan may already have consumed the allowance.
             delayMillis = armedOwner == null ? 0L : Math.min(delayMillis,
@@ -4153,19 +4167,26 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
     }
 
     private void retireScanAttempt(ScanAttempt attempt) {
+        boolean report = attempt != null && !attempt.retired && attempt.stats.enrolled;
         if (attempt != null) attempt.retired = true;
         scanAttemptFence.retire(attempt);
         if (scanAttempt == attempt) scanAttempt = null;
         scanRunning = false;
         scanToken = null;
         scanner = null;
+        if (report) reportPlatformDiagnostic(attempt.token, attempt.stats.summary(
+                SystemClock.elapsedRealtimeNanos() - attempt.startedNanos));
     }
 
     private void handleScanFailure(ScanAttempt attempt, int errorCode) {
         if (!isCurrentScanAttempt(attempt)) return;
         BleRouteToken token = attempt.token;
+        attempt.stats.failure = errorCode;
         retireScanAttempt(attempt);
         if (retainsEnrolledSystemOwner(token)) {
+            long restore = owner.connectionAttempt.scannerFailureDelay(token, SystemClock.elapsedRealtime());
+            if (restore >= 0 && !ingressFrozen && !closed && routeTimers.containsKey(token))
+                armRouteTimer(token, restore);
             // Presence scanning is optional once the exact registered GATT owner is retained.
             // Android P commonly returns SCAN_FAILED_APPLICATION_REGISTRATION_FAILED while that
             // owner still holds native clientIf; rendering this expected side-channel failure as
@@ -4192,27 +4213,41 @@ public final class AndroidCentralTransportV2 implements IphoneSwitchTransportV2 
             // SecretStore/Android Keystore while the route deadline is armed.
             IphoneLeEnrollmentRecordV2 record = enrollmentRecord;
             BluetoothDevice device = result.getDevice();
-            if (record == null || device == null
-                    || !samePublicAddress(device.getAddress(), record.leIdentityAddress)) return;
+            EnrolledScanStatsV2 stats = attempt.stats;
+            stats.results++;
+            if (record == null || device == null) { stats.missing++; return; }
+            if (!samePublicAddress(device.getAddress(), record.leIdentityAddress)) {
+                stats.other++;
+                return;
+            }
             long observed = result.getTimestampNanos();
             long now = SystemClock.elapsedRealtimeNanos();
             long maxAdvertisementAgeNanos = 3_000_000_000L;
             if (observed < attempt.startedNanos || observed > now
                     || now - observed > maxAdvertisementAgeNanos) {
+                stats.stale++;
                 diagnosticDecision("enrolled_scan_result", "stale_timestamp",
                         "exact_saved_identity=true; waiting for fresh advertisement");
                 return;
             }
             if (!result.isConnectable()) {
+                stats.nonConnectable++;
                 diagnosticDecision("enrolled_scan_result", "non_connectable",
                         "exact_saved_identity=true; waiting for connectable advertisement");
                 return;
             }
             IphoneTransportStartRequest request = startRequest;
-            if (request == null || device.getBondState() != BluetoothDevice.BOND_BONDED) return;
+            if (request == null || device.getBondState() != BluetoothDevice.BOND_BONDED) {
+                stats.bondRejected++;
+                return;
+            }
             SelectedBondFacade selected = selectedSystemBondFacade(request.selectedSystemBondAddress);
             if (selected.matches != 1 || selected.device == null
-                    || selected.device.getBondState() != BluetoothDevice.BOND_BONDED) return;
+                    || selected.device.getBondState() != BluetoothDevice.BOND_BONDED) {
+                stats.selectionRejected++;
+                return;
+            }
+            stats.qualified++;
             // iOS can omit the Helper UUID from the public scan payload in the background.
             // Connectability qualifies the retry only. GATT still authenticates the peer.
             ScanRecord advertisedRecord = result.getScanRecord();

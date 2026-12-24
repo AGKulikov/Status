@@ -333,7 +333,11 @@ public class Replay {
      CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
      context.resolver.acquire=()->{entered.countDown();try{release.await();}catch(Exception e){throw new RuntimeException(e);}};
      check(NatroMusicBootstrap.request(context,permit::get).equals("bootstrap_scheduled"),"initial request");check(entered.await(2,TimeUnit.SECONDS),"entered acquire");
-     SystemClock.now=45000;check(NatroMusicBootstrap.request(context,permit::get).equals("worker_busy"),"no queued requests behind hung IPC");
+     check(NatroMusicBootstrap.preparing(),"in-flight request is read-only on retry");
+     permit.set(false);check(!NatroMusicBootstrap.preparing(),"manual cancellation");
+     permit.set(true);SystemClock.now=45000;
+     check(!NatroMusicBootstrap.preparing(),"an expired provider must not be coalesced");
+     check(NatroMusicBootstrap.request(context,permit::get).equals("worker_busy"),"no queued requests behind hung IPC");
      release.countDown();await(()->context.resolver.client.closed);check(context.resolver.client.calls==0,"late worker cannot prepare");break;
     default:throw new AssertionError(a[0]);
    }

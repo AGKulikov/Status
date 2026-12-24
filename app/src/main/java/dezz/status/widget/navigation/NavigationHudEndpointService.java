@@ -549,6 +549,14 @@ public final class NavigationHudEndpointService extends Service {
         }
     }
 
+    /** A queued GL clear belongs to Natro even if the consumer latches it after dispatch. */
+    public static boolean isMapInitialClear(@Nullable Surface surface, boolean cluster, long timestampNs) {
+        synchronized (SURFACE_LOCK) {
+            SurfaceLease lease = cluster ? publishedClusterSurface : publishedSurface;
+            return lease != null && lease.surface == surface && lease.primer.isInitialClear(timestampNs);
+        }
+    }
+
     private void acceptMapReadiness(boolean cluster, @NonNull Bundle data) {
         long generation;
         boolean ready;

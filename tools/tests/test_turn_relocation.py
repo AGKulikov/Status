@@ -154,6 +154,50 @@ public final class TurnRelocation {
         check(readyRequests==(reason<3?0:1));
     }
 
+    void slowRefresh(int mode) throws Exception {
+        RecordingMap.Pin visible=first();
+        sample=RecordingMap.nativeInput(sample,84,1768);
+        sample.texture.combined=true;
+        pass(1800,84,false);
+        RecordingMap.Pin older=map.pin;
+        pass(2399,81,false);
+        check(map.pin==older && visible.visible && !older.visible);
+        pass(2400,80,false);
+        RecordingMap.Pin newer=map.pin;
+        check(newer!=older && !newer.visible && map.pins.size()==3);
+        pass(2600,78,false);
+        check(map.pin==newer && map.pins.size()==3);
+        if(mode==1 || mode==2) {
+            SystemClock.now=2700;
+            newer.loaded.onTaskFinished();
+            check(!newer.visible);
+            pass(2707,77,mode==2);
+            check(newer.visible==(mode==1) && !older.visible && !visible.visible);
+            older.loaded.onTaskFinished();
+            check(!older.visible && map.pins.size()==(mode==1?2:0));
+            return;
+        }
+        if(mode==3) {
+            sample.routeEpoch++;
+            p.withdrawInvalid(map,sample,c);
+            newer.loaded.onTaskFinished();
+            older.loaded.onTaskFinished();
+            check(map.pins.isEmpty());
+            return;
+        }
+        SystemClock.now=3020;
+        older.loaded.onTaskFinished();
+        pass(3027,73,false);
+        check(!visible.visible && older.visible && !newer.visible);
+        check(p.progress(sample).contains("image_age_ms=1259;"));
+        check(p.progress(sample).contains("last_icon_callback_ms=1220;"));
+        SystemClock.now=3100;
+        newer.loaded.onTaskFinished();
+        check(!newer.visible);
+        pass(3107,72,false);
+        check(!older.visible && newer.visible && p.replacesCard(sample,c));
+    }
+
     void bounded() throws Exception {
         RecordingMap.Pin left=move();
         left.loaded.onTaskFinished();
@@ -173,6 +217,7 @@ public final class TurnRelocation {
     public static void main(String[] args) throws Exception {
         for (int ms : new int[]{0,8,16,80,195,196}) new TurnRelocation().twoMoves(ms);
         for (int i=0;i<5;i++) new TurnRelocation().invalidation(i);
+        for (int i=0;i<4;i++) new TurnRelocation().slowRefresh(i);
         new TurnRelocation().bounded();
         new TurnRelocation().conflictDuringRefresh(false);
         new TurnRelocation().conflictDuringRefresh(true);

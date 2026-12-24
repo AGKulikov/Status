@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "bf01f4e54b893caf150f5cfb55d43dc0c012959ed33471b92717818a87b9fb51",
+      "sha256": "f5f859e9cdcdf9fed25e51a6468d257ca3831825fb1a468b4b692591a41f5904",
       "access_kinds": [
         "preferences"
       ]
@@ -510,7 +510,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/launcher/MediaAutoResumeController.java": {
-      "sha256": "1364abad522b08990521a2e1d915b5064fab7d3ba5cc5ff8338a818d848277e7",
+      "sha256": "6d420e9efb12f21eff1736d4a8d5bb306628f542e2dc4e1c64754ee1c460c92d",
       "access_kinds": [
         "preferences"
       ]
@@ -639,7 +639,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/phone/transport/v2/android/AndroidCentralTransportV2.java": {
-      "sha256": "cd94d2ac42a121c3aa6faf332c8b70f01e7547458036254da4aa93deaab7c1e4",
+      "sha256": "321443038a3539e3911b2668ad7ca115b0b6206ec798eafa45ed9119bafe573a",
       "access_kinds": [
         "keystore"
       ]

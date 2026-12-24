@@ -96,6 +96,9 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
     // A fast sync between two superseded media writes used to erase all backoff.
     // Accessed under lock. Not shared across stores, boots or playback owners.
     private long slowMediaAt = Long.MIN_VALUE;
+    // Keep only a timestamp. A few fast writes in between two multi-second
+    // stale commits do not signal the end of background storage contention.
+    private long busyMediaAt = Long.MIN_VALUE;
     private final Consumer<String> report;
     private final Object lock = new Object(), diskLock = new Object();
     private final Map<OnSharedPreferenceChangeListener, Boolean> listeners = new WeakHashMap<>();
@@ -296,7 +299,10 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                 // were stale before fsync returned, yet shorter than five seconds.
                 // One bounded peer yield also covers those high-churn intervals.
                 long normalMs = TimeUnit.SECONDS.toMillis(NORMAL_SECONDS);
-                if (timerToken != 0 && peerWrites != null && (elapsedMs >= normalMs
+                boolean busyMedia = !navigation && timerToken != 0 && peerWrites != null
+                        && success && elapsedMs >= 2_000L && superseded >= 8
+                        && resetRevision <= saving && clearRevision <= saving;
+                if (timerToken != 0 && peerWrites != null && (busyMedia || elapsedMs >= normalMs
                         || (elapsedMs >= normalMs / 2 && superseded > 1 && resetRevision <= saving)))
                     peerWrites.slowWrite(navigation, finished);
                 // A slow old snapshot must not defer a stop, clear or owner change received
@@ -311,6 +317,14 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                         if (slowMediaAt != Long.MIN_VALUE && age >= 0
                                 && age <= TimeUnit.MINUTES.toNanos(1)) next = MAX_SECONDS;
                         slowMediaAt = finished;
+                    }
+                    if (busyMedia) {
+                        // Dec 24: 10 and 11 intervening revisions 116 s apart.
+                        // Back off ONE next checkpoint, never a manual commit.
+                        long age = finished - busyMediaAt;
+                        if (busyMediaAt != Long.MIN_VALUE && age >= 0
+                                && age <= TimeUnit.MINUTES.toNanos(2)) next = MAX_SECONDS;
+                        busyMediaAt = finished;
                     }
                     setIntervalLocked(next);
                 }
@@ -362,7 +376,7 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                             || (changed.contains("playing") && !Boolean.TRUE.equals(values.get("playing")));
                 // A full replacement (e.g. new boot markers) must not yield to a
                 // peer. Preserve its existing timer unless the owner also reset.
-                if (cleared || reset) slowMediaAt = Long.MIN_VALUE;
+                if (cleared || reset) slowMediaAt = busyMediaAt = Long.MIN_VALUE;
                 if (cleared) clearRevision = revision;
                 if (reset) {
                     resetRevision = revision;

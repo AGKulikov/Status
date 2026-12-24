@@ -71,6 +71,8 @@ public final class MediaAutoResumeController {
     private static final int REQUEST_CODE = 0x4D41;
     /** mSaver's field-proven bounded policy: one initial PLAY plus four 10-second retries. */
     private static final int MAX_ATTEMPTS = 5;
+    private static final java.util.concurrent.atomic.AtomicReference<MediaResumeCommand.PlayedSession>
+            PLAYED_SESSION = new java.util.concurrent.atomic.AtomicReference<>();
     private static final long RETRY_DELAY_MS = 10_000L;
     /** One initial exact PLAY plus bounded recovery while the Yandex process is cold-starting. */
     private static final int YANDEX_MAX_ATTEMPTS = 24;
@@ -148,6 +150,22 @@ public final class MediaAutoResumeController {
                 waitForBrowserWifi(context, permit);
             } else {
                 onYandexBrowserSessionDispatch(context, trace.result);
+                if (trace.result == MediaResumeCommand.Result.SESSION_COMMAND
+                        && trace.playedSession != null && !plan.getBoolean(KEY_COMPLETED, true)
+                        && owner == plan.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)) {
+                    long returnedAt = plan.getLong(KEY_LAST_COMMAND_ELAPSED, Long.MIN_VALUE);
+                    if (returnedAt >= 0) {
+                        MediaResumeCommand.PlayedSession observed = new MediaResumeCommand.PlayedSession(
+                                owner, returnedAt, trace.playedSession);
+                        PLAYED_SESSION.set(observed);
+                        try {
+                            EXACT_TIMER.schedule(() -> PLAYED_SESSION.compareAndSet(observed, null),
+                                    MediaResumeCommand.PlayedSession.WINDOW_MS, TimeUnit.MILLISECONDS);
+                        } catch (RuntimeException unavailable) {
+                            PLAYED_SESSION.compareAndSet(observed, null);
+                        }
+                    }
+                }
             }
             return trace;
         }
@@ -438,19 +456,24 @@ public final class MediaAutoResumeController {
         // Once a session accepted PLAY only observe it, even if Wi-Fi drops later.
         boolean observing = YANDEX_MUSIC_PACKAGE.equals(target)
                 && state.getBoolean(KEY_YANDEX_SESSION_PLAY_ATTEMPTED, false);
-        if (!observing && !MediaAutoResumeWifi.connected(app)) {
+        // During the provider's asynchronous cold start there is no second command
+        // to send. Avoid holding EXECUTION_LOCK across another network enumeration
+        // just as the token callback becomes ready. Keep the alarm and retry budget.
+        boolean preparing = !observing && YANDEX_MUSIC_PACKAGE.equals(target)
+                && attempt > 0 && NatroMusicBootstrap.preparing();
+        if (!observing && !preparing && !MediaAutoResumeWifi.connected(app)) {
             waitForWifi(app, state, bootToken, attempt, target);
             return;
         }
         String wifiTiming = null;
-        if (!observing && YANDEX_MUSIC_PACKAGE.equals(target)) {
+        if (!preparing && !observing && YANDEX_MUSIC_PACKAGE.equals(target)) {
             long connectedAt = SystemClock.elapsedRealtime();
             wifiTiming = MediaAutoResumeWifi.release(bootToken, connectedAt, attempt == 0);
             if (wifiTiming != null) {
                 DiagnosticJournal.infoAsync("music-bootstrap", "stage=wifi_connected, " + wifiTiming
                         + ", since_capture_ms=" + elapsedSince(state, KEY_CAPTURE_ELAPSED, connectedAt));
             }
-        } else {
+        } else if (!preparing) {
             MediaAutoResumeWifi.stop();
         }
         long lateness = Math.max(0L, executeAt - planned);
@@ -480,18 +503,25 @@ public final class MediaAutoResumeController {
         // Once the exact session accepted PLAY, retries are observations only. In the
         // 12-Nov trace the session remained NONE, then BUFFERING; neither authorizes
         // a second PLAY or a switch to the media-button receiver.
-        MediaResumeCommand.DispatchTrace trace = yandexBootRecovery && yandexSessionPlayAttempted
-                ? MediaResumeCommand.observePlayback(app, target)
-                : MediaResumeCommand.playWithTrace(
-                app, target, yandexBootRecovery,
-                requestYandexBrowserBootstrap, yandexColdStartRouteRequested,
-                YandexColdSessionPolicy.unreadyPlayReserved(
-                        yandexSessionPlayAttempted, yandexBrowserBootstrapRequested),
-                YandexColdSessionPolicy.retryReceiver(yandexReceiverCommandSent,
-                        yandexReceiverGraceActive, yandexBrowserBootstrapRequested,
-                        yandexSessionPlayAttempted,
-                        state.getInt(KEY_YANDEX_RECEIVER_ATTEMPTS, yandexReceiverCommandSent ? 1 : 0)),
-                browserPlayPermit(app, true, bootToken));
+        MediaResumeCommand.DispatchTrace trace;
+        if (preparing) {
+            trace = MediaResumeCommand.preparationPending();
+        } else if (yandexBootRecovery && yandexSessionPlayAttempted) {
+            MediaResumeCommand.PlayedSession session = PLAYED_SESSION.get();
+            trace = session == null ? null : session.observe(bootToken, dispatchStartedAt);
+            if (trace == null) trace = MediaResumeCommand.observePlayback(app, target);
+        } else {
+            trace = MediaResumeCommand.playWithTrace(
+                    app, target, yandexBootRecovery,
+                    requestYandexBrowserBootstrap, yandexColdStartRouteRequested,
+                    YandexColdSessionPolicy.unreadyPlayReserved(
+                            yandexSessionPlayAttempted, yandexBrowserBootstrapRequested),
+                    YandexColdSessionPolicy.retryReceiver(yandexReceiverCommandSent,
+                            yandexReceiverGraceActive, yandexBrowserBootstrapRequested,
+                            yandexSessionPlayAttempted,
+                            state.getInt(KEY_YANDEX_RECEIVER_ATTEMPTS, yandexReceiverCommandSent ? 1 : 0)),
+                    browserPlayPermit(app, true, bootToken));
+        }
         if (trace.result == MediaResumeCommand.Result.PLAY_CANCELLED
                 || bootToken != state.getLong(KEY_CAPTURE_TOKEN, Long.MIN_VALUE)
                 || bootToken != state.getLong(KEY_BOOT_TOKEN, Long.MIN_VALUE)
@@ -702,7 +732,9 @@ public final class MediaAutoResumeController {
                 DiagnosticJournal.infoAsync("music-bootstrap", "stage=playing_observed, since_capture_ms="
                         + elapsedSince(state, KEY_CAPTURE_ELAPSED, observedAt)
                         + ", since_first_dispatch_ms=" + elapsedSince(state, KEY_FIRST_COMMAND_ELAPSED, observedAt)
-                        + ", timing_point=play_dispatch_returned, wave_mode=unknown, audio_output=unobserved");
+                        + ", timing_point=play_dispatch_returned, wave_mode=unknown, audio_output=unobserved"
+                        + dezz.status.widget.diagnostics.MusicWaveDiagnostics.sampleTiming(
+                                state.getLong(KEY_FIRST_COMMAND_ELAPSED, -1L), observedAt));
             }
             PhoneConnectionJournal.append("media-auto-resume",
                     "trace event=playing_observed, target=" + target

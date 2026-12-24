@@ -686,6 +686,59 @@ public final class HudFactoryPlacement {
                 new MapOverlayPlacementCoordinator.Footprint("FIXED",w-16,h-16,0,0));
     }
 
+    // Last approach to an exit. A camera prevents the short lateral leg,
+    // and the central slot would conceal the continuation of the route.
+    private void farSignalFrame(long now, boolean blocked) throws Exception {
+        sample=RecordingMap.nativeInput(sample,56,now);
+        sample.texture.combined=true;
+        sample.turn.routeSegmentIndex=4;
+        sample.turn.routeSegmentPosition=0;
+        c.beginLayout();
+        obstacle("cursor",344,124,40,40);
+        obstacle("cameras",401,61,44,44);
+        obstacle("route_events",459,16,37,40);
+        if(now<1000) {
+            obstacle("traffic_lights",409,75,96,66);
+            obstacle("traffic_lights",482,29,86,66);
+        } else {
+            obstacle("traffic_lights",272,38,96,66);
+            obstacle("traffic_lights",585,60,86,66);
+        }
+        if (blocked) obstacle("cameras",397,116,30,30);
+        p.show(map,sample,75,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    private void farSignalPass(boolean blocked) throws Exception {
+        window.x=363; window.y=131;
+        renderer.scaledGaps=renderer.allowNewLegs=renderer.allowSideReach=true;
+        renderer.width=112; renderer.height=62;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+                new float[]{0,133,313,165,91,0,271,75,499,0,728,34,673,59,728,110});
+        List<Vertex> points=new ArrayList<>();
+        for(int y:new int[]{147,145,143,133,131,129,128,127,126,124})
+            points.add(new Vertex(55+(y-131)/1000d,37));
+        points.add(new Vertex(55-131/1000d,37));
+        c.updateRoute(1,new Route(new Geometry(points)));
+        farSignalFrame(100,false);
+        farSignalFrame(550,false);
+        check(map.pins.isEmpty() && c.rejectedTurnGeometry().contains("light_request=true"));
+        farSignalFrame(1000,false);
+        farSignalFrame(1399,false);
+        check(map.pins.isEmpty());
+        farSignalFrame(1400,false);
+        RecordingMap.Pin first=map.pin;
+        check(first!=null && !first.visible);
+        first.loaded.onTaskFinished();
+        farSignalFrame(1420,blocked);
+        check(first.visible!=blocked);
+        if(!blocked) {
+            check(p.replacesCard(sample,c));
+            check(p.transitionState(sample).contains("leg=LEFT_CENTER"));
+            check(!p.transitionState(sample).contains("side_mask_x=0"));
+        }
+    }
+
     private void testMorning(int m, boolean extended) throws Exception {
         renderer.allowSideReach=extended;
         morningFrame(1000,m,true);
@@ -1233,6 +1286,12 @@ public final class HudFactoryPlacement {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("far-signal")) {
+            hud=true;
+            new HudFactoryPlacement().farSignalPass(false);
+            new HudFactoryPlacement().farSignalPass(true);
+            return;
+        }
         if (args.length>0 && args[0].equals("cluster-tip")) {
             for (int m:new int[]{684,672,503,490,489,400}) new HudFactoryPlacement().testClusterTip(m);
             return;
@@ -1433,6 +1492,9 @@ class HudFactoryPlacementTest(unittest.TestCase):
 
     def test_hud_profile_preserves_existing_scenarios(self):
         self.run_replay("hud-all")
+
+    def test_far_signal_rechecks_the_whole_arm_before_revealing_the_texture(self):
+        self.run_replay("far-signal")
 
     def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()

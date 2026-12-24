@@ -75,6 +75,7 @@ public class AncsAttemptReplay {
  enum RawOperation {SUBSCRIBE_NOTIFICATION_SOURCE,SUBSCRIBE_DATA_SOURCE}
  static class PendingGattOperation {RawOperation type;BleRouteToken routeToken;long startedElapsedMs;}
  static class ScanAttempt {
+  final EnrolledScanStatsV2 stats=new EnrolledScanStatsV2();
   final BleRouteToken token;
   final long startedNanos=SystemClock.elapsedRealtimeNanos();
   ScanAttempt(BleRouteToken token){this.token=token;}
@@ -1081,7 +1082,11 @@ public class AncsAttemptReplay {
    Handler.advance(base+3000);
    check(first.gatt.connects==0&&t.scanRunning,"Classic hint recorded without displacing LE");
    Handler.advance(base+4000);
-   check(first.gatt.connects==1&&!t.scanRunning,"sole wake at original deadline");
+   check(first.gatt.connects==0&&t.scanRunning,"use early Classic credit to keep scanning");
+   Handler.advance(base+8999);
+   check(first.gatt.connects==0&&t.scanRunning,"do not reassert early from Classic");
+   Handler.advance(base+9000);
+   check(first.gatt.connects==1&&!t.scanRunning,"one blind wake at the original 8 + 1 s bound");
    Handler.advance(base+30017);
    t.handleConnectionState(first.gatt,133,0,SystemClock.now);
    Handler.advance(base+32000);
@@ -1127,6 +1132,104 @@ public class AncsAttemptReplay {
    check(!t.scanRunning&&t.state.phase==(mode==2?AndroidCentralRoute.Phase.WAIT_RADIO:
        AndroidCentralRoute.Phase.CONNECTING),"exact fallback deadline or radio off");
   }
+ }
+ static void replacement411TwoOwners(){
+  for(int mode=0;mode<6;mode++){
+   Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
+   t.enrollmentPresenceAt=base-3479;
+   Handler.advance(base+3000);ScanAttempt early=t.activeScan;
+   Handler.advance(base+6200);
+   check(t.scanRunning&&early==t.activeScan&&first.gatt.connects==0,"only fresh LE or scan failure may advance the wait");
+   if(mode==0){
+    advertisement(t,early);
+    check(!t.scanRunning&&first.gatt.connects==1,"formerly missed +6.2s LE prompts once");
+    Handler.advance(base+16999);
+    check(t.probes==1,"no premature recovery after fresh LE");
+    t.handleConnectionState(first.gatt,0,2,SystemClock.now);
+    Handler.advance(base+20000);
+    check(first.gatt.connects==1&&t.state.phase==AndroidCentralRoute.Phase.DISCOVERING,"late success stops ladder");
+    continue;
+   }
+   if(mode==1){
+    t.handleScanFailure(early,2);
+    Handler.advance(base+6200);
+    check(!t.scanRunning&&first.gatt.connects==1,"scanner failure restores expired blind slot");
+    Handler.advance(base+9000);
+    check(first.gatt.connects==1,"no duplicate after scanner failure");
+    continue;
+   }
+   Handler.advance(base+9000);
+   check(first.gatt.connects==1,"bounded blind fallback");
+   Handler.advance(base+17000);
+   check(t.scanRunning&&t.probes==2,"time spent scanning is not charged again");
+   Handler.advance(base+30013);
+   check(first.gatt.connects==2,"same total calls before first 133");
+   t.handleConnectionState(first.gatt,133,0,SystemClock.now);
+   Handler.advance(base+31999);
+   check(t.closeRequests==0&&t.state.phase==AndroidCentralRoute.Phase.WAIT_LATE_133,"accept delayed callback");
+   Handler.advance(base+32_000);
+   check(t.closeRequests==1&&ProcessGattRegistrationGateV2.owns(first),"drain before replacement");
+   Handler.advance(base+34_020);
+   ProcessGattRegistrationGateV2.release(first);t.owner=null;
+   t.apply(AndroidCentralRoute.attemptTeardownComplete(t.state,t.state.expected));
+   Handler.advance(base+34_520);
+   check(t.scanRunning&&t.owner==null,"short preconnect scan after the proven drain");
+   Handler.advance(base+36_520);
+   check(!t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.CONNECTING,"preconnect scan expired");
+   GattOwner next=new GattOwner(t.state.expected);next.gatt=null;t.owner=next;
+   long nextBase=SystemClock.now;
+   t.acquireProcessGateAndConnect(next,false);
+   t.armRouteTimer(t.state.expected,AndroidCentralRoute.CONNECT_TIMEOUT_MS);
+   Handler.advance(nextBase+3000);
+   ScanAttempt recovery=t.activeScan;
+   if(mode==2){
+    Handler.advance(nextBase+3200);t.handleScanFailure(recovery,2);
+    Handler.advance(nextBase+3999);
+    check(next.gatt.connects==0,"failed scan does not shorten 4.1.1 fallback");
+    Handler.advance(nextBase+4000);
+    check(next.gatt.connects==1,"early scanner failure keeps previous fallback");
+    continue;
+   }
+   Handler.advance(nextBase+6200);
+   advertisement(t,early);t.selectedPhonePresent();
+   check(next.gatt.connects==0&&t.scanRunning&&t.owner==next,"second window ignores old callback and Classic");
+   if(mode==3){
+    advertisement(t,recovery);
+    check(next.gatt.connects==1&&!t.scanRunning,"second LE result wakes one owner");
+    Handler.advance(nextBase+17388);
+    t.handleConnectionState(next.gatt,0,2,SystemClock.now);
+    check(t.state.phase==AndroidCentralRoute.Phase.DISCOVERING&&t.closeRequests==1,"success at 17.388 s retained");
+   }else if(mode==4){
+    t.apply(AndroidCentralRoute.radioOff(t.state,t.state.epoch));Handler.advance(nextBase+45_000);
+    check(next.gatt.connects==0&&!t.scanRunning&&t.state.phase==AndroidCentralRoute.Phase.WAIT_RADIO,"radio reset stops extended search");
+   }else{
+    Handler.advance(nextBase+30013);
+    check(next.gatt.connects==2&&next.device.nativeCalls==1,"second owner does not multiply direct calls");
+    t.handleConnectionState(next.gatt,133,0,SystemClock.now);
+    Handler.advance(nextBase+31_999);
+    check(t.state.phase==AndroidCentralRoute.Phase.WAIT_LATE_133&&t.closeRequests==1,"second 133 retains late success");
+    Handler.advance(nextBase+32_000);
+    check(t.state.phase==AndroidCentralRoute.Phase.RETRY_DRAINING&&t.closeRequests==2,"second 133 retires once");
+   }
+  }
+ }
+ static void replacement411ScanCounts(){
+  Transport t=replacementClient();long base=SystemClock.now;
+  t.enrollmentPresenceAt=base-3479;Handler.advance(base+3200);
+  ScanAttempt scan=t.activeScan;
+  BluetoothDevice d=new BluetoothDevice();long now=SystemClock.elapsedRealtimeNanos();
+  t.handleScanResult(scan,new ScanResult(null,now,true,null));
+  t.handleScanResult(scan,new ScanResult(d,now,true,null));
+  d.address=t.enrollmentRecord.leIdentityAddress;
+  t.handleScanResult(scan,new ScanResult(d,scan.startedNanos-1,true,null));
+  t.handleScanResult(scan,new ScanResult(d,now,false,null));
+  d.bondState=0;t.handleScanResult(scan,new ScanResult(d,now,true,null));
+  t.selected.matches=2;advertisement(t,scan);
+  check(t.scanRunning&&t.owner.gatt.connects==0,"no rejected signal may wake a client");
+  t.selected.matches=1;advertisement(t,scan);advertisement(t,scan);
+  String summary=scan.stats.summary(200000000L);
+  check(summary.contains("results=7, missing=1, other=1, stale=1, non_connectable=1, bond_rejected=1, selection_rejected=1, qualified=1")
+     &&!summary.contains(d.address)&&!summary.contains("AA:"),"aggregate only, no stale or foreign identity: "+summary);
  }
  static void replacement408SecondOwner(){
   Transport t=replacementClient();long base=SystemClock.now;GattOwner first=t.owner;
@@ -1460,6 +1563,12 @@ public class AncsAttemptReplay {
 
     def test_409_classic_hint_then_slow_133_tries_only_exact_active_bond(self):
         self.replay("replacement409FirstRetryPresence")
+
+    def test_replacement_411_two_timed_out_clients_and_late_success(self):
+        self.replay("replacement411TwoOwners")
+
+    def test_replacement_411_scan_summary_has_no_peer_data(self):
+        self.replay("replacement411ScanCounts")
 
     def test_post_update_408_next_owner_observed_early_after_proven_slow_133(self):
         self.replay("replacement408SecondOwner")

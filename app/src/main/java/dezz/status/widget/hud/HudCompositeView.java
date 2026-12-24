@@ -243,8 +243,13 @@ final class HudCompositeView extends FrameLayout
                 && leasedSurface != null && leasedSurface.isValid()) {
             long sentGeneration = NavigationHudEndpointService.sentMapGeneration(leasedSurface, false);
             if (sentGeneration < 0L) return;
+            long frameTimestampNs = texture.getTimestamp();
+            if (NavigationHudEndpointService.isMapInitialClear(leasedSurface, false, frameTimestampNs)) {
+                DiagnosticJournal.infoAsync("map-startup", "profile=hud, initial_clear_ignored=true, generation=" + sentGeneration);
+                return;
+            }
             final Surface presentationSurface = leasedSurface;
-            firstPresentation.onFrame(leasedSurface, texture.getTimestamp(), () -> {
+            firstPresentation.onFrame(leasedSurface, frameTimestampNs, () -> {
                 if (!awaitingFirstMapFrame || leasedSurface != presentationSurface || leasedTexture != texture || activeMap == null || leasedSurface == null || !leasedSurface.isValid()) return;
                 awaitingFirstMapFrame = false;
                 mapTexture.setAlpha(desiredMapAlpha);

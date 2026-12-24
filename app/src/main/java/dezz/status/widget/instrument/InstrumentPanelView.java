@@ -272,8 +272,13 @@ public final class InstrumentPanelView extends FrameLayout
                 logColdWait("local_update_before_dispatch");
                 return;
             }
+            long frameTimestampNs = surfaceTexture.getTimestamp();
+            if (NavigationHudEndpointService.isMapInitialClear(mapSurface, true, frameTimestampNs)) {
+                DiagnosticJournal.infoAsync("map-startup", "profile=cluster, initial_clear_ignored=true, generation=" + sentGeneration);
+                return;
+            }
             final Surface presentationSurface = mapSurface;
-            firstPresentation.onFrame(mapSurface, surfaceTexture.getTimestamp(), () -> {
+            firstPresentation.onFrame(mapSurface, frameTimestampNs, () -> {
                 if (!awaitingFirstMapFrame || mapSurface != presentationSurface || ownedTexture != surfaceTexture || !attached || !leasePublished || mapSurface == null || !mapSurface.isValid()) return;
                 awaitingFirstMapFrame = false;
                 mapView.setAlpha(desiredMapAlpha);

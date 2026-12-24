@@ -326,4 +326,45 @@ public final class AncsConnectionAttemptV2Test {
         attempt.threw();
         assertTrue(attempt.snapshot(110).contains("call_returned_elapsed_ms=-1"));
     }
+
+    @Test public void scanUsesOnlyItsActualUnusedCreditIncludingBothMeasuredJitters() {
+        for (long oldDelay : new long[]{870L, 901L}) {
+            for (int retryAt : new int[]{3500, 6200, 9000, 9210}) {
+                AncsConnectionAttemptV2 a = replacementAttempt();
+                assertEquals(6000L, a.preferEnrolledPresence(token(2), 3000, oldDelay));
+                assertTrue(a.tryStartReassert(token(3), retryAt));
+                a.returned(true);
+                long deadline = Math.max(17_000L, retryAt + 8_000L);
+                assertEquals(1L, a.remainingMillis(token(3), deadline - 1, 8000));
+                assertTrue(a.expired(token(3), deadline, 8000));
+            }
+        }
+    }
+
+    @Test public void scannerFailureRestoresOriginalSlotOnceWithoutExtendingSecondDeadline() {
+        for (int when : new int[]{3200, 4000, 7200}) {
+            AncsConnectionAttemptV2 a = replacementAttempt();
+            assertEquals(5900, a.preferEnrolledPresence(token(2), 3100, 870));
+            assertEquals(-1, a.scannerFailureDelay(token(4), when));
+            assertEquals(Math.max(0, 3970 - when), a.scannerFailureDelay(token(2), when));
+            assertEquals(-1, a.scannerFailureDelay(token(2), when));
+            assertTrue(a.tryStartReassert(token(3), Math.max(3970, when)));
+            a.returned(true);
+            assertEquals(1, a.remainingMillis(token(3), 16_999, 8000));
+        }
+        AncsConnectionAttemptV2 queued = replacementAttempt();
+        queued.noteConnectedReceipt(3010);
+        assertEquals(870L, queued.preferEnrolledPresence(token(2), 3150, 870));
+        assertFalse(queued.tryStartReassert(token(3), 4300));
+    }
+
+    private static AncsConnectionAttemptV2 replacementAttempt() {
+        AncsConnectionAttemptV2 a = new AncsConnectionAttemptV2();
+        a.started(token(1), 0, false);
+        a.returned(true);
+        a.beginReplacementCheck();
+        assertTrue(a.takeReplacementCheck(token(1), 3000));
+        assertTrue(a.advanceRegisteredRecovery(token(1), 3000, 8000));
+        return a;
+    }
 }

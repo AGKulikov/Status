@@ -40,6 +40,15 @@ final class NatroMusicBootstrap {
         String spare = SPARE_ID.getAndSet(null);
         return spare != null ? spare : UUID.randomUUID().toString();
     }
+    /** During authenticated preparation a retry cannot dispatch anything. Return
+     * a single read-only answer; never let this branch create another request.
+     * Network loss at acquire/prepare/PLAY still goes through canPrepare and the
+     * final send guard. A suspended or expired request must use the regular gate. */
+    static boolean preparing() {
+        Request request = current;
+        return request != null && !request.deferredForWifi && !request.delivered
+                && request.allowed();
+    }
     static boolean blocksColdPlay() {
         Request request = current;
         // A visible native session is not proof that onGetRoot has returned.

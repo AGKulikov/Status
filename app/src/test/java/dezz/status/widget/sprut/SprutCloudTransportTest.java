@@ -72,6 +72,24 @@ public final class SprutCloudTransportTest {
         assertEquals(0, endpoint.sockets);
     }
 
+    @Test public void dec24OnlyAnIndependentlyRecheckedBoundWifiMaySurviveEthernetHandover() throws Exception {
+        SprutDnsRecovery.Route wifi = selected("wifi", false, endpoint);
+        SprutDnsRecovery.Route ethernet = selected("ethernet", true, new Endpoint());
+        Endpoint alternative = new Endpoint();
+        alternative.alternate = true;
+        assertTrue(SprutCloudTransport.Policy.transientWiredDefault(wifi, ethernet));
+        assertTrue(SprutCloudTransport.Policy.sameUsableWifi(wifi, selected("wifi", false, alternative)));
+        assertFalse(SprutCloudTransport.Policy.sameUsableWifi(wifi, selected("other", false, alternative)));
+        assertFalse(SprutCloudTransport.Policy.sameUsableWifi(wifi, ethernet));
+        assertFalse(SprutCloudTransport.Policy.sameUsableWifi(wifi, wifi));
+        assertFalse(SprutCloudTransport.Policy.transientWiredDefault(ethernet, wifi));
+        assertFalse(SprutCloudTransport.Policy.transientWiredDefault(wifi, SprutDnsRecovery.Route.unknown()));
+        assertFalse(SprutCloudTransport.Policy.transientWiredDefault(null, ethernet));
+        assertFalse(SprutCloudTransport.Policy.sameUsableWifi(wifi, null));
+        assertFalse(SprutCloudTransport.Policy.sameUsableWifi(wifi, new SprutDnsRecovery.Route(
+                true, "wifi", true, false, Collections.singletonList(InetAddress.getByAddress(new byte[]{10,1,0,1})), alternative)));
+    }
+
     @Test public void lookupAndEveryRawSocketUseTheSameSelectedNetwork() throws Exception {
         endpoint.alternate = true;
         route.set(selected("sensitive", false, endpoint));

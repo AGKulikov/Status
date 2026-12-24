@@ -3922,6 +3922,34 @@
       "evidence": "docs/diagnostics/drive-411-2026-12-24/README_RU.md",
       "status": "FIELD PARTIAL / OPEN",
       "finding": "4.1.1. После PLAY до наблюдения воспроизведения прошло 7844 и 7726 мс. Первый звук неизвестен."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-24",
+      "evidence": "docs/tasks/412-fixes.md",
+      "status": "SOURCE / FIELD OPEN",
+      "finding": "Проверить, передаётся ли метка EGL на прошивке и нет ли вспышки до первого кадра карты. Повторить возврат после приоритета автомобиля."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-24",
+      "evidence": "docs/tasks/412-fixes.md",
+      "status": "SOURCE / FIELD OPEN",
+      "finding": "Проверить новую геометрию при движущемся светофоре и показ при медленной загрузке. Подтвердить обновление манёвра после потери данных."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-24",
+      "evidence": "docs/tasks/412-fixes.md",
+      "status": "SOURCE / FIELD OPEN",
+      "finding": "Проверить после замены без перезагрузки. Нужны раздельные результаты поиска BLE, подписки и доставки."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-24",
+      "evidence": "docs/tasks/412-fixes.md",
+      "status": "SOURCE / FIELD OPEN",
+      "finding": "Сопоставить первую доступную сессию, пробу состояния и начало слышимого звука. Длительность звука по команде PLAY неизвестна."
     }
   ]
 }

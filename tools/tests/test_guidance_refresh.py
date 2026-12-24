@@ -114,6 +114,35 @@ public class Probe {
             r.observed(21,18010,32,false,false);
             assert r.delay(18010)==550;
         }
+        // Dec 24: synthetic lost-callback windows with the observed durations.
+        // Native timestamps can be absent on every notification at cold start.
+        // They must neither starve the probe nor grant a new deadline.
+        for (int gap : new int[]{3329, 5955, 8869, 12019}) {
+            r.clear();
+            int probes=0, first=-1;
+            for(int t=0;t<=18000;t+=5) {
+                if (t%40==0) r.observed(25,t,Double.NaN,true,true);
+                if (!r.due(25,t)) continue;
+                probes++;
+                if (t<gap) {
+                    assert !r.takeNewFix(25,Double.NaN);
+                } else if (first<0) {
+                    first=t;
+                    assert !r.takeNewFix(25,300); // establish the native baseline
+                    assert r.takeNewFix(25,301);
+                    assert !r.takeNewFix(25,301);
+                    break;
+                }
+            }
+            assert first>=gap && first-gap<1000 && probes<=25;
+        }
+        r.clear();
+        int readsWithoutFix=0;
+        for(int t=0;t<=20000;t+=5) {
+            if (t%40==0) r.observed(26,t,Double.NaN,true,true);
+            if (r.due(26,t)) readsWithoutFix++;
+        }
+        assert readsWithoutFix==25 && r.delay(20000)<0;
         r.observed(13,0,1,true,true);
         assert r.due(13,75) && !r.takeNewFix(14,2);
         r.clear();
