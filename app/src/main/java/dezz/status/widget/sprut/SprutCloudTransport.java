@@ -113,6 +113,15 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
                     && latest.replaces(pending);
         }
 
+        // A new default may already have replaced Ethernet while the worker
+        // was making binder calls. Never retire a lookup from that old sample.
+        // An alternate is evidence about Wi-Fi only, not a new default route.
+        static SprutDnsRecovery.Route latestDefault(SprutDnsRecovery.Route wired,
+                                                    SprutDnsRecovery.Route rechecked) {
+            if (rechecked == null) return SprutDnsRecovery.Route.unknown();
+            return rechecked.endpoint != null && rechecked.endpoint.alternate() ? wired : rechecked;
+        }
+
         static boolean sameUsableWifi(SprutDnsRecovery.Route pending,
                                       SprutDnsRecovery.Route checked) {
             return pending != null && pending.known && pending.ready && !pending.ethernet

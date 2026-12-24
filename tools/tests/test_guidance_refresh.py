@@ -143,6 +143,15 @@ public class Probe {
             if (r.due(26,t)) readsWithoutFix++;
         }
         assert readsWithoutFix==25 && r.delay(20000)<0;
+        // Sleep over the final slot. Neither a stale fix nor an empty callback
+        // should resurrect a second budget. A genuinely new fix is independent.
+        r.clear(); r.observed(27,0,600,true,true);
+        assert !r.due(27,17000) && !r.takeNewFix(27,601);
+        r.observed(27,17001,Double.NaN,true,true);
+        r.observed(27,17002,600,true,true);
+        assert r.delay(17002)<0;
+        r.observed(27,17003,601,true,true);
+        assert r.due(27,17078) && r.takeNewFix(27,602);
         r.observed(13,0,1,true,true);
         assert r.due(13,75) && !r.takeNewFix(14,2);
         r.clear();

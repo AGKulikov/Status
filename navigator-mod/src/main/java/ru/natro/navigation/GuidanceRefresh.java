@@ -19,9 +19,11 @@ final class GuidanceRefresh {
     private double watermark, armedAtFix;
     private long[] delays;
     private int step;
+    private boolean expired;
 
     void clear() {
         epoch = -1;
+        expired = false;
         delays = null;
         watermark = armedAtFix = 0;
     }
@@ -62,6 +64,7 @@ final class GuidanceRefresh {
         started = at;
         delays = detached ? REACQUIRE : missing ? MISSING : SILENT;
         step = 0;
+        expired = false;
     }
 
     long delay(long now) {
@@ -76,14 +79,16 @@ final class GuidanceRefresh {
         // Handler runs on uptime while the observation clock includes sleep.
         // Skip stale slots after a long queue or sleep, retaining only future ones.
         if (now - started - delays[step - 1] >= MAX_LATE_MS) {
-            if (step == delays.length) delays = null;
+            // Keep the consumed schedule as a fence against another
+            // detached callback with no newer fix after a sleep or UI stall.
+            if (step == delays.length) expired = true;
             return false;
         }
         return true;
     }
 
     boolean takeNewFix(long route, double time) {
-        if (delays == null || route != epoch || !valid(time) || time <= watermark) return false;
+        if (delays == null || expired || route != epoch || !valid(time) || time <= watermark) return false;
         boolean newerThanKnownFix = valid(watermark);
         watermark = time;
         return newerThanKnownFix;

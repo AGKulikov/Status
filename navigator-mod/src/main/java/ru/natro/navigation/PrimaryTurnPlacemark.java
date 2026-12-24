@@ -93,6 +93,7 @@ final class PrimaryTurnPlacemark {
         }
     }
     private Refresh refresh;
+    private StockTurnTextures.Texture failedRefreshTexture;
 
     private void clearRefresh(Object collection) {
         Refresh old = refresh;
@@ -197,6 +198,7 @@ final class PrimaryTurnPlacemark {
                 + "; side_mask_x=" + (displayedFootprint == null ? 0 : displayedFootprint.sideEdge)
                 + "; reposition_pending=" + (displayed != null && loading != null
                         && !sameSlot(displayedFootprint, loadingFootprint))
+                + (failedRefreshTexture == null ? "" : "; refresh_failed=true")
                 + "; following_room=" + followingRoom
                 + "; last_withdrawal=" + lastWithdrawal;
     }
@@ -582,7 +584,6 @@ final class PrimaryTurnPlacemark {
         return next == Long.MAX_VALUE ? -1L : next;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     void show(Object collection, PrimaryTurnSample sample, int scale, float zIndex,
               MapOverlayPlacementCoordinator coordinator, LaneGuidanceAppearance appearance, Runnable ready) throws Exception {
         roomCheckAt = -1L;
@@ -798,7 +799,6 @@ final class PrimaryTurnPlacemark {
         if (!nativeFactory) choice = layout(sample, scale, coordinator, appearance);
         if (choice == null) return; // The app's existing fixed card remains the fallback.
         TurnBalloonLayout nextLayout = choice.layout;
-        Object nextPoint = point(sample);
 
         if (displayed != null && displayed.routeEpoch == sample.routeEpoch
                 && displayed.turn.id.equals(turn.id) && displayed.turn.latitude == turn.latitude
@@ -814,11 +814,33 @@ final class PrimaryTurnPlacemark {
                 && (nextLayout == null ? displayedLayout == null : nextLayout.sameImage(displayedLayout))) {
             clearLoading(collection, coordinator);
             displayed = sample;
-            invoke(placemark, "setGeometry", new Class<?>[]{Class.forName("com.yandex.mapkit.geometry.Point")}, nextPoint);
+            invoke(placemark, "setGeometry", new Class<?>[]{Class.forName("com.yandex.mapkit.geometry.Point")}, point(sample));
             reserve(coordinator);
             return;
         }
+        if (overlapUpload && texture == failedRefreshTexture) return;
         if (!overlapUpload) clearLoading(collection, coordinator);
+        try {
+            upload(collection, sample, scale, zIndex, coordinator, appearance, ready, choice, overlapUpload);
+            failedRefreshTexture = null;
+        } catch (Exception | LinkageError failure) {
+            // The extra upload is optional. Propagating its failure to renderTurn()
+            // would clear the verified visible pin and the original pending upload.
+            if (!overlapUpload) throw failure;
+            if (refresh != null && refresh.sample == sample) clearRefresh(collection);
+            if (loading != null) failedRefreshTexture = texture;
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void upload(Object collection, PrimaryTurnSample sample, int scale, float zIndex,
+                        MapOverlayPlacementCoordinator coordinator, LaneGuidanceAppearance appearance,
+                        Runnable ready, Choice choice, boolean overlapUpload) throws Exception {
+        StockTurnTextures.Texture texture = sample.texture;
+        NavigatorStatePublisher.RouteTurnFrame turn = sample.turn;
+        boolean nativeFactory = fromFactory(sample);
+        TurnBalloonLayout nextLayout = choice.layout;
+        Object nextPoint = point(sample);
         Class<?> pointClass = Class.forName("com.yandex.mapkit.geometry.Point");
         Class<?> styleClass = Class.forName("com.yandex.mapkit.map.IconStyle");
         Class<?> imageClass = Class.forName("com.yandex.runtime.image.ImageProvider");
@@ -837,7 +859,7 @@ final class PrimaryTurnPlacemark {
         Class<?> callbackClass = Class.forName("com.yandex.mapkit.map.Callback");
         Object candidate = invoke(collection, "addEmptyPlacemark", new Class<?>[]{pointClass}, nextPoint);
         try { MapObjectLayerFactory.hideUntilTextured(candidate); }
-        catch (Exception failure) { remove(collection, candidate); throw failure; }
+        catch (Exception | LinkageError failure) { remove(collection, candidate); throw failure; }
         final Refresh staged = overlapUpload ? new Refresh(candidate, sample, choice.footprint) : null;
         if (staged != null) refresh = staged;
         else {
@@ -895,7 +917,7 @@ final class PrimaryTurnPlacemark {
         else loadingCallback = callback;
         try {
             invoke(candidate, "setIcon", new Class<?>[]{imageClass, styleClass, callbackClass}, provider, style, callback);
-        } catch (Exception failure) {
+        } catch (Exception | LinkageError failure) {
             if (staged != null && refresh == staged) clearRefresh(collection);
             else if (loading == candidate) clearLoading(collection, coordinator);
             else remove(collection, candidate);
@@ -988,6 +1010,7 @@ final class PrimaryTurnPlacemark {
     }
 
     private void resetLoading() {
+        failedRefreshTexture = null;
         loading = null;
         loadingSample = null;
         loadingCallback = null;

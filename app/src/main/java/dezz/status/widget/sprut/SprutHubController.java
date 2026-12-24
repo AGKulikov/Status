@@ -1554,6 +1554,17 @@ public final class SprutHubController {
         scheduleNetworkRecoveryLocked(owner, expectedGeneration);
     }
 
+    private void deferBoundWifiCheckLocked(SprutHubRpcClient owner, long expectedGeneration, int budgetRechecks) {
+        wifiHandoverChecked = true;
+        // Validation often follows availability in the same handover. Neither
+        // hint may turn this one-shot grace period into another 150 ms sample.
+        canAdvanceDnsCheck = false;
+        awaitingDnsValidation = false;
+        DiagnosticJournal.info("spruthub.recovery",
+                "bound_wifi_still_usable; resample_ms=2200, generation=" + expectedGeneration);
+        scheduleNetworkRecoveryLocked(owner, expectedGeneration, budgetRechecks, 2200L);
+    }
+
     private void scheduleNetworkRecoveryLocked(SprutHubRpcClient expectedClient,
                                                long expectedGeneration) {
         scheduleNetworkRecoveryLocked(expectedClient, expectedGeneration, DNS_BUDGET_RECHECKS);
@@ -1599,8 +1610,12 @@ public final class SprutHubController {
                 SprutDnsRecovery.Route latest = readRecoveryRoute(probe == null ? null : probe.network);
                 // Inspect once outside the controller lock. The normal cloud selector
                 // already excludes VPN, proxy, captive and ambiguous Wi-Fi routes.
-                boolean keepWifi = SprutCloudTransport.Policy.transientWiredDefault(boundWifi, latest)
-                        && SprutCloudTransport.Policy.sameUsableWifi(boundWifi, readRecoveryRoute(latest.network));
+                boolean keepWifi = false;
+                if (SprutCloudTransport.Policy.transientWiredDefault(boundWifi, latest)) {
+                    SprutDnsRecovery.Route checked = readRecoveryRoute(latest.network);
+                    keepWifi = SprutCloudTransport.Policy.sameUsableWifi(boundWifi, checked);
+                    latest = SprutCloudTransport.Policy.latestDefault(latest, checked);
+                }
                 synchronized (lock) {
                     if (ticket != networkRecoveryTicket) return;
                     networkRecoveryFuture = null;
@@ -1612,10 +1627,7 @@ public final class SprutHubController {
                     }
                     if (keepWifi && !wifiHandoverChecked && !expectedClient.isOpen()
                             && expectedClient.pendingDnsOrigin() == boundWifi) {
-                        wifiHandoverChecked = true;
-                        DiagnosticJournal.info("spruthub.recovery",
-                                "bound_wifi_still_usable; resample_ms=2200, generation=" + expectedGeneration);
-                        scheduleNetworkRecoveryLocked(expectedClient, expectedGeneration, budgetRechecks, 2200L);
+                        deferBoundWifiCheckLocked(expectedClient, expectedGeneration, budgetRechecks);
                         return;
                     }
                     SprutDnsRecovery.Decision decision = expectedClient.tryCancelDnsForNetwork(latest);

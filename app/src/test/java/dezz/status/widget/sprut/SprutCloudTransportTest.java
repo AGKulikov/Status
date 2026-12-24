@@ -72,6 +72,19 @@ public final class SprutCloudTransportTest {
         assertEquals(0, endpoint.sockets);
     }
 
+    @Test public void dec24WifiReturnDuringInspectionDiscardsStaleWiredSample() throws Exception {
+        SprutDnsRecovery.Route wifi = selected("wifi", false, endpoint);
+        SprutDnsRecovery.Route wired = selected("ethernet", true, new Endpoint());
+        assertTrue(wired.improvesOn(wifi));
+        assertSame(wifi, SprutCloudTransport.Policy.latestDefault(wired, wifi));
+        assertFalse(SprutCloudTransport.Policy.latestDefault(wired, wifi).improvesOn(wifi));
+        assertFalse(SprutCloudTransport.Policy.latestDefault(wired, SprutDnsRecovery.Route.unknown())
+                .improvesOn(wifi));
+        Endpoint alternate = new Endpoint();
+        alternate.alternate = true;
+        assertSame(wired, SprutCloudTransport.Policy.latestDefault(wired, selected("other", false, alternate)));
+    }
+
     @Test public void dec24OnlyAnIndependentlyRecheckedBoundWifiMaySurviveEthernetHandover() throws Exception {
         SprutDnsRecovery.Route wifi = selected("wifi", false, endpoint);
         SprutDnsRecovery.Route ethernet = selected("ethernet", true, new Endpoint());

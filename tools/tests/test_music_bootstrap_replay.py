@@ -86,7 +86,7 @@ class MusicBootstrapReplayTest(unittest.TestCase):
    'dezz/status/widget/diagnostics/DiagnosticJournal.java':'package dezz.status.widget.diagnostics; public class DiagnosticJournal {public static boolean isEnabled(){return true;} public static java.util.List<String> lines=new java.util.concurrent.CopyOnWriteArrayList<>();public static void infoAsync(String c,String m){lines.add(m);}}',
    'dezz/status/widget/launcher/MediaResumeCommand.java':'''package dezz.status.widget.launcher; public class MediaResumeCommand {
     static volatile int plays;static volatile String playThread;
-    enum Result { SESSION_COMMAND, WAITING_FOR_WIFI }
+    enum Result { SESSION_COMMAND, WAITING_FOR_WIFI, WAITING_FOR_SESSION }
     static class DispatchTrace{Result result=Result.SESSION_COMMAND;String detail="test";}
     static DispatchTrace playBrowserSession(android.content.Context c,android.media.session.MediaSession.Token t,String p,java.util.function.BooleanSupplier permit){
      DispatchTrace result=new DispatchTrace();
@@ -329,6 +329,28 @@ public class Replay {
      await(()->context.resolver.client.calls==1);break;
     case "limit":
      req=request(3);finish(req);check(NatroMusicBootstrap.request(context,permit::get).equals("attempt_limit"),"bounded retries");break;
+    case "preparation_timer":
+     req=request(3);invoke(req,"prepare");
+     MediaAutoResumeWifi.online=false;
+     // The two backup timers can deliver the same tick. Neither may move
+     // the second deadline, spend a PLAY attempt, or create another request.
+     SystemClock.now=2000;
+     PreparationTimer.tick(context,1,false);
+     check(PreparationTimer.next==1 && PreparationTimer.planned==4000,"fast poll");
+     SystemClock.now=2100;
+     PreparationTimer.tick(context,1,false);
+     check(PreparationTimer.count==1 && PreparationTimer.planned==4000,"duplicate poll");
+     for(int t=5000;t<45000;t+=5000){
+       SystemClock.now=t;
+       PreparationTimer.tick(context,23,false);
+       check(PreparationTimer.next==23 && PreparationTimer.planned==t+5000,"last attempt");
+     }
+     check(PreparationTimer.offline==0 && PreparationTimer.count==9,"preparation only");
+     SystemClock.now=45000;
+     PreparationTimer.tick(context,23,false);
+     check(PreparationTimer.offline==1 && PreparationTimer.count==9,"original deadline restores Wi-Fi gate");
+     check(context.resolver.client.calls==1 && MediaResumeCommand.plays==0,"no restart or PLAY");
+     finish(req);break;
     case "blocked":
      CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
      context.resolver.acquire=()->{entered.countDown();try{release.await();}catch(Exception e){throw new RuntimeException(e);}};
@@ -348,11 +370,39 @@ public class Replay {
   }
   sources['dezz/status/widget/launcher/BootPlayPermit.java']=(ROOT/'app/src/main/java/dezz/status/widget/launcher/BootPlayPermit.java').read_text()
   sources['dezz/status/widget/launcher/NatroMusicBootstrap.java']=(ROOT/'app/src/main/java/dezz/status/widget/launcher/NatroMusicBootstrap.java').read_text()
+  # Compile the controller's actual eligibility, network gate, re-arm and interval
+  # with the real asynchronous Request and a recording alarm and Wi-Fi wait.
+  controller=(ROOT/'app/src/main/java/dezz/status/widget/launcher/MediaAutoResumeController.java').read_text()
+  gate=controller.index('boolean preparing = !observing')
+  wait=controller.index('if (preparing) {', controller.index('if (trace.result == MediaResumeCommand.Result.PLAY_CANCELLED'))
+  delay=controller.index('private static long retryDelayMillis(')
+  sources['dezz/status/widget/launcher/PreparationTimer.java']='''package dezz.status.widget.launcher;
+import android.content.Context;
+import android.os.SystemClock;
+class PreparationTimer {
+ static int count, offline, next;
+ static long planned;
+ static void schedule(Context c,long token,int attempt,long delay,String source){
+  if(token!=7 || !"paired_preparation_wait".equals(source)) throw new AssertionError();
+  count++;next=attempt;planned=SystemClock.now+delay;
+ }
+ static void waitForWifi(Context c,Object state,long token,int attempt,String target){offline++;}
+ static void tick(Context app,int attempt,boolean observing){
+  long executeAt=SystemClock.now, bootToken=7;String target=YANDEX_MUSIC_PACKAGE;Object state=null;
+  MediaResumeCommand.DispatchTrace trace=new MediaResumeCommand.DispatchTrace();
+  trace.result=MediaResumeCommand.Result.WAITING_FOR_SESSION;
+''' + controller[gate:controller.index('String wifiTiming =',gate)] + controller[wait:controller.index('long dispatchFinishedAt =',wait)] + '''
+  throw new AssertionError("unexpected dispatch");
+ }
+''' + controller[controller.index('private static final long RETRY_DELAY_MS'):controller.index(';',controller.index('private static final String YANDEX_MUSIC_PACKAGE'))+1] + '''
+''' + controller[delay:controller.index('private static long elapsedSince(',delay)].replace('@NonNull ','') + '}'
   for name,data in sources.items():
    p=cls.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(data)
   subprocess.run(['java','com.sun.tools.javac.Main','-d',str(cls.root),*[str(cls.root/x) for x in sources]],check=True,capture_output=True)
  @classmethod
  def tearDownClass(cls):cls.tmp.cleanup()
+ def test_preparation_preserves_attempt_and_deadline_during_network_loss(self):
+  subprocess.run(['java','-cp',str(self.root),'dezz.status.widget.launcher.Replay','preparation_timer'],check=True,timeout=8)
  def test_replay(self):
   for case in ['retained_timing','retained_failure','timing_failure','slow_network_diagnostic','local','wave_handover','reconnect_during_wait','manual_during_wait','cold','expired','manual','late','duplicate','progress','source_timing','partial_timing','missing_token','wifi_before_acquire','wifi_during_acquire','wifi_lost','retry','limit','blocked']:
    with self.subTest(case=case):

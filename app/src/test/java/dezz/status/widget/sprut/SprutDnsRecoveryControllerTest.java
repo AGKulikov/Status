@@ -256,6 +256,30 @@ public class SprutDnsRecoveryControllerTest {
         assertEquals(1L, oldOpened.getCount());
     }
 
+    @Test public void dec24DuplicateHintsCannotCutShortBoundWifiRecheck() throws Exception {
+        // Both ways a hint could advance a timer are disabled for this one interval.
+        set(controller, "canAdvanceDnsCheck", true);
+        set(controller, "awaitingDnsValidation", true);
+        java.lang.reflect.Method defer = SprutHubController.class.getDeclaredMethod(
+                "deferBoundWifiCheckLocked", SprutHubRpcClient.class, long.class, int.class);
+        defer.setAccessible(true);
+        synchronized (field(controller, "lock")) {
+            defer.invoke(controller, old, 7L, 20);
+        }
+        Task grace = recovery.tasks.get(0);
+        assertEquals(2200L, grace.delayMillis);
+        for (int i = 0; i < 10; i++) {
+            controller.onNetworkAvailable();
+            controller.onNetworkCapabilitiesChanged();
+        }
+        assertFalse(grace.isCancelled());
+        assertEquals(1, recovery.tasks.size());
+        assertSame(old, field(controller, "client"));
+        grace.body.run();
+        assertSame(old, field(controller, "client"));
+        assertTrue(old.dnsResolving());
+    }
+
     @Test public void validationAfterEarlyAvailabilityAdvancesTheNextSampleOnce() throws Exception {
         beginStartupWatch();
         controller.onNetworkAvailable();

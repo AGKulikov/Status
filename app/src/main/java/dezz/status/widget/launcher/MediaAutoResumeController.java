@@ -531,6 +531,17 @@ public final class MediaAutoResumeController {
             waitForWifi(app, state, bootToken, attempt, target);
             return;
         }
+        if (preparing) {
+            // This tick did not dispatch or check connectivity. Keep the same attempt,
+            // even if Wi-Fi vanished while waiting. The provider's original 45 s
+            // deadline in Request.allowed() is independent of these timer deliveries.
+            // Both the alarm and the process timer can deliver the same old tick.
+            if (executeAt >= planned) {
+                schedule(app, bootToken, attempt, retryDelayMillis(target, attempt, trace.result),
+                        "paired_preparation_wait");
+            }
+            return;
+        }
         long dispatchFinishedAt = SystemClock.elapsedRealtime();
         SharedPreferences.Editor commandTiming = state.edit();
         recordPlayReturn(state, commandTiming, trace.result, dispatchFinishedAt);

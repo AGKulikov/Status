@@ -510,7 +510,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/launcher/MediaAutoResumeController.java": {
-      "sha256": "6d420e9efb12f21eff1736d4a8d5bb306628f542e2dc4e1c64754ee1c460c92d",
+      "sha256": "ea96d33e745bd601cb34fb55a501ca0a8c776f3693dfdc75efce2d8374b609cb",
       "access_kinds": [
         "preferences"
       ]
