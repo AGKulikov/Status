@@ -1,0 +1,38 @@
+name: Android JVM test dependencies and baseline
+on:
+  push:
+    branches: ['ci/natro-412-jvm-baseline']
+    paths: ['.github/workflows/verify-jvm-412.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 804ee77ba4f6dd0186ec4a0933a72b874d490089
+          persist-credentials: false
+      - name: Verify pinned libraries for Natro test suites
+        run: |
+          set -euo pipefail
+          python3 tools/requirements.py check
+          mkdir -p "$RUNNER_TEMP/test-libs"
+          cd "$RUNNER_TEMP/test-libs"
+          for lib in org/json/json/20240303/json-20240303.jar junit/junit/4.13.2/junit-4.13.2.jar org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar; do
+            file=$(basename "$lib")
+            curl --retry 3 -fsSL "https://maven-central.storage-download.googleapis.com/maven2/$lib" -o "$file"
+            digest=$(curl --retry 3 -fsSL "https://repo.maven.apache.org/maven2/$lib.sha1" | head -c40)
+            echo "$digest  $file" | sha1sum -c -
+          done
+          sha256sum *.jar > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: JVM-test-libraries
+          path: ${{ runner.temp }}/test-libs
+          retention-days: 1
+      - name: Baseline diagnostics and navigation
+        run: |
+          export NATRO_ANDROID_JSON_JAR="$RUNNER_TEMP/test-libs/json-20240303.jar"
+          PYTHONPATH="$PWD:$PWD/tools/tests" python3 -B -m unittest test_guidance_refresh test_map_visibility_recovery test_bounded_map_and_runtime_writes
