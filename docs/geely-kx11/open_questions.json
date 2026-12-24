@@ -3894,6 +3894,34 @@
       "evidence": "docs/releases/4.1.1/README_RU.md",
       "status": "APK / PUBLISH PASS, FIELD OPEN",
       "finding": "В 4.1.1 добавлены замеры ожидания сети и плеера. Задержка звука требует проверки."
+    },
+    {
+      "scope": "CLUSTER_WINGS",
+      "date": "2026-12-24",
+      "evidence": "docs/diagnostics/drive-411-2026-12-24/README_RU.md",
+      "status": "FIELD PARTIAL / OPEN",
+      "finding": "4.1.1. Открытие опередило подключение поверхности на 484 мс. Три белые пробы. Повторный выход из приоритета машины не зафиксирован."
+    },
+    {
+      "scope": "NAV_GUIDANCE",
+      "date": "2026-12-24",
+      "evidence": "docs/diagnostics/drive-411-2026-12-24/README_RU.md",
+      "status": "FIELD PARTIAL / OPEN",
+      "finding": "4.1.1. На HUD требуется проверить привязку при свободном месте для корпуса. На приборке истёк срок изображения. Смена маршрута в других эпизодах проверяется отдельно."
+    },
+    {
+      "scope": "BLUETOOTH_COEXISTENCE",
+      "date": "2026-12-24",
+      "evidence": "docs/diagnostics/drive-411-2026-12-24/README_RU.md",
+      "status": "FIELD PARTIAL / OPEN",
+      "finding": "4.1.1. После замены пакета два GATT 133. После двух загрузок ANCS готов при заблокированном телефоне. Неизвестно, какие LE-объявления дошли до фильтра."
+    },
+    {
+      "scope": "BOOT_MUSIC_NAVIGATOR_338",
+      "date": "2026-12-24",
+      "evidence": "docs/diagnostics/drive-411-2026-12-24/README_RU.md",
+      "status": "FIELD PARTIAL / OPEN",
+      "finding": "4.1.1. После PLAY до наблюдения воспроизведения прошло 7844 и 7726 мс. Первый звук неизвестен."
     }
   ]
 }
