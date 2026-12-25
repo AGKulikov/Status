@@ -135,9 +135,14 @@ public final class StockManeuverResources {
 
     /** Return the fitted viewport so the via-number moves with its arrow. */
     public RectF drawCardStart(Canvas canvas, String name, RectF slot, int alpha, Integer tint) {
+        return drawCardEdge(canvas, name, slot, alpha, tint, false, null);
+    }
+
+    public RectF drawCardEdge(Canvas canvas, String name, RectF slot, int alpha,
+                              Integer tint, boolean atEnd, RectF ink) {
         Drawable drawable = get(name);
         if (drawable == null || slot.isEmpty()) return slot;
-        RectF viewport = cardEdge.align(drawable, slot);
+        RectF viewport = cardEdge.align(drawable, slot, atEnd, ink);
         int save = canvas.save();
         try {
             canvas.clipRect(slot);

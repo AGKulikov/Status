@@ -1259,6 +1259,9 @@ public final class HudPanelSettingsActivity extends dezz.status.widget.settings.
                 controls.put("padding:card", new ManeuverPaddingEditor(form, item.options,
                         switchView("Раздельные отступы", item.options.optBoolean("separateCardPadding", false)),
                         (group, label, value) -> slider(group, label, value, 0, 60, 1, " px").control));
+                controls.put("int:arrowTextGapPx", slider(form,
+                        "Между знаком и расстоянием по горизонтали",
+                        item.options.optInt("arrowTextGapPx", 6), 0, 80, 1, " px"));
                 controls.put("int:textRowGapPx", slider(form,
                         "Между строками",
                         item.options.optInt("textRowGapPx", 2), 0, 60, 1, " px"));

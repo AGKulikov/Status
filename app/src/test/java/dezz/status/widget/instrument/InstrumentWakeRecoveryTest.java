@@ -78,6 +78,14 @@ public final class InstrumentWakeRecoveryTest {
         }
         long windowEpoch = -1;
         int returns;
+        int updateInspections;
+        boolean verifiedWindow;
+        @Override public void verifyUpdatedWindow(int display, long window, BooleanSupplier current,
+                                     Consumer<Boolean> complete) {
+            updateInspections++;
+            if (verifiedWindow && windowEpoch == window) restoreRetained(display, window, current, complete);
+            else complete.accept(false);
+        }
         @Override public long retainedWindow(int display) {
             return readyWindow && display == 2 && observedTabAt >= 0 ? windowEpoch : -1;
         }
@@ -93,6 +101,144 @@ public final class InstrumentWakeRecoveryTest {
     private static final String HOST = "integration-host";
     private static final String BOOT = "boot:android.intent.action.BOOT_COMPLETED";
     private static final String RESUME = "power-or-priority-return";
+    private static final String UPDATE = "boot:android.intent.action.MY_PACKAGE_REPLACED";
+
+    /** KX11 25 Dec, 10:33:47. Host started first. The two permissions were
+     * received on Binder before the first frame at 441310 ms of uptime. */
+    private static Stand updatedPanel(boolean beforeDraw) {
+        return updatedPanel(beforeDraw, true);
+    }
+
+    private static Stand updatedPanel(boolean beforeDraw, boolean tab) {
+        Stand s = new Stand();
+        // The listener was not yet connected at the initial DRIVE reading.
+        s.wake.vendor(null, false, false, false);
+        s.advance(438932);
+        assertTrue(s.wake.admitLaunch(true, false, HOST, false, s.time));
+        s.busy = true;
+        s.advance(192);
+        assertTrue(s.wake.admitLaunch(true, false, UPDATE, false, s.time));
+        s.advance(93);
+        s.wake.ignition(DRIVE);
+        if (tab) s.observedTabAt = s.time;
+        s.wake.vendor(null, true, tab);
+        long attempt = s.wake.presentation.begin(438995, "launch", () -> s.busy);
+        s.advance(119);
+        s.wake.presentation.sent(attempt, true);
+        s.advance(254);
+        if (beforeDraw) s.wake.action(35, 439261);
+        s.advance(328);
+        if (beforeDraw) s.wake.action(35, 439761);
+        s.advance(717);
+        if (beforeDraw) s.wake.presentation.deadline(attempt);
+        s.advance(675);
+        assertEquals(441310, s.time);
+        s.windowEpoch = 7;
+        s.wake.panelDrawn(attempt, s.windowEpoch);
+        s.busy = false;
+        assertEquals(beforeDraw, s.wake.presentation.matched());
+        return s;
+    }
+
+    @Test public void update412WithoutTabRequiresIndependentWindowInspection() {
+        for (boolean verified : new boolean[]{false, true}) {
+            Stand s = updatedPanel(true, false);
+            s.verifiedWindow = verified;
+            s.advance(15_000);
+            assertEquals(1, s.updateInspections);
+            assertEquals(verified ? 1 : 0, s.count());
+            assertEquals(verified ? 1 : 0, s.returns);
+            assertEquals(-1, s.observedTabAt);
+        }
+        Stand camera = updatedPanel(true, false);
+        camera.verifiedWindow = true;
+        camera.wake.vehiclePriority(true);
+        camera.advance(3_000);
+        assertEquals(0, camera.updateInspections);
+        assertEquals(0, camera.count());
+    }
+
+    @Test public void updateWithEarlyPermissionChecksSameWindowOnceAfterDraw() {
+        Stand s = updatedPanel(true);
+        s.hold = true;
+        s.advance(899);
+        assertEquals(0, s.count());
+        s.advance(1);
+        assertEquals(1, s.returns);
+        assertEquals(1, s.count());
+        long fresh = s.wake.presentation.begin(s.time, "vehicle_return", s.guards.get(0));
+        s.wake.presentation.sent(fresh, true);
+        s.completions.get(0).accept(true);
+        s.wake.panelDrawn(fresh, s.windowEpoch);
+        s.advance(1500);
+        s.wake.presentation.deadline(fresh);
+        // No response does not imply a hidden panel. No further send until
+        // another real priority cycle, as on the successful 11:42:22 return.
+        assertFalse(s.wake.presentation.matched());
+        assertEquals(s.windowEpoch, s.wake.presentation.unacknowledgedReturnWindow());
+        assertFalse(s.wake.admitLaunch(true, true, UPDATE, false, s.time));
+        s.advance(20_000);
+        assertEquals(1, s.count());
+        s.wake.vehiclePriority(true);
+        s.advance(1_000);
+        s.wake.vehiclePriority(false);
+        s.advance(1_000);
+        assertEquals(2, s.returns);
+    }
+
+    @Test public void updateMustNotRefreshAWindowWithoutEarlyPermission() {
+        Stand s = updatedPanel(false);
+        // A callback received in the observation interval but processed
+        // after the frame cannot trigger an update-specific refresh.
+        s.wake.action(35, 439761);
+        assertTrue(s.wake.presentation.matched());
+        s.wake.panelDrawn(s.wake.presentation.currentFrameTicket(), s.windowEpoch);
+        s.advance(30_000);
+        assertEquals(0, s.count());
+        assertEquals(0, s.returns);
+    }
+
+    @Test public void updateCannotOverrideNewPrioritiesOrSpendAnotherLaunchTicket() {
+        for (String stop : new String[]{"window", "tab", "camera", "call", "off", "exit", "mode",
+                "service", "driver", "busy", "disconnect", "health", "new_attempt"}) {
+            Stand s = updatedPanel(true);
+            s.advance(180);
+            switch (stop) {
+                case "window": s.windowEpoch++; break;
+                case "tab": s.observedTabAt = -1; break;
+                case "camera": s.wake.vehiclePriority(true); break;
+                case "call": s.wake.vendor(null, false, true); break;
+                case "off": s.wake.ignition(OFF); break;
+                case "exit": s.wake.action(33, s.time); break;
+                case "mode": s.wake.mode(2, s.time); break;
+                case "service": s.wake.watch(-1, true); break;
+                case "driver": s.wake.yieldDisplay("driver_choice"); break;
+                case "busy": s.busy = true; break;
+                case "disconnect": s.wake.vendor(null, false, false, false); break;
+                case "health": s.wake.navigationHealth(1, s.time, s.time); break;
+                case "new_attempt": s.wake.presentation.begin(s.time, "launch", () -> true); break;
+            }
+            s.advance(15_000);
+            assertEquals(stop, 0, s.count());
+            assertEquals(stop, 0, s.returns);
+            assertEquals(stop, 0, s.updateInspections);
+        }
+    }
+
+    @Test public void inFlightUpdateOwnerCheckExpiresAndCannotOutliveWithdrawal() {
+        for (boolean withdraw : new boolean[]{false, true}) {
+            Stand s = updatedPanel(true);
+            s.hold = true;
+            s.advance(900);
+            assertTrue(s.guards.get(0).getAsBoolean());
+            if (withdraw) s.wake.action(36, s.time);
+            else s.advance(6_000);
+            assertFalse(s.guards.get(0).getAsBoolean());
+            s.completions.get(0).accept(true);
+            s.advance(60_000);
+            assertEquals(1, s.count());
+        }
+    }
 
     private static Stand confirmed408(long priorityAt) {
         Stand s = new Stand();

@@ -1388,6 +1388,8 @@ public final class InstrumentPanelSettingsActivity extends dezz.status.widget.se
                 if (standaloneCard) {
                     parent.addView(section("Компоновка исходного знака"), marginTop(12));
                     number("arrowAreaPercent", "Доля места для знака", 38, 10, 75, 1, " %");
+                    number("arrowTextGapPx", "Между знаком и расстоянием по горизонтали",
+                            6, 0, 80, 1, " px");
                     number("sourceIconScalePercent", "Размер исходного знака",
                             100, 25, 250, 5, " %");
                 } else {

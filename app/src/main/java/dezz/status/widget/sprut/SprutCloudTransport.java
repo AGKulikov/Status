@@ -7,6 +7,7 @@ import java.net.Socket;
 import java.net.UnknownHostException;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 import javax.net.SocketFactory;
 import okhttp3.Dns;
@@ -24,17 +25,27 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
     private final SprutDnsRecovery recovery;
     private final Dns fallback;
     private final Consumer<String> log;
+    private final LongSupplier clock;
+    private volatile long failedLookupMillis;
     private volatile SprutDnsRecovery.Route resolved;
     private volatile boolean requiresBinding;
 
     SprutCloudTransport(SprutDnsRecovery recovery, Dns fallback, Consumer<String> log) {
+        this(recovery, fallback, log, () -> System.nanoTime() / 1_000_000L);
+    }
+
+    SprutCloudTransport(SprutDnsRecovery recovery, Dns fallback, Consumer<String> log, LongSupplier clock) {
         this.recovery = recovery;
         this.fallback = fallback;
         this.log = log;
+        this.clock = clock;
     }
+
+    long failedLookupMillis() { return failedLookupMillis; }
 
     @Override public List<InetAddress> lookup(String host) throws UnknownHostException {
         resolved = null;
+        failedLookupMillis = 0;
         SprutDnsRecovery.Route origin = recovery.activeOrigin();
         Endpoint target = origin == null ? null : origin.endpoint;
         requiresBinding = target != null;
@@ -42,9 +53,17 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
                 : origin.ethernet ? "ethernet_default" : "wifi_default";
         try { log.accept("cloud_route=" + selection); } catch (Throwable ignored) { }
         if (target == null) return fallback.lookup(host);
-        List<InetAddress> result = target.lookup(host);
-        resolved = origin;
-        return result;
+        // Time only the bound resolver. A queued WebSocket failure callback, slow
+        // TLS, or waiting for the controller lock is not evidence of slow DNS.
+        long start = clock.getAsLong();
+        try {
+            List<InetAddress> result = target.lookup(host);
+            resolved = origin;
+            return result;
+        } catch (UnknownHostException failure) {
+            failedLookupMillis = Math.max(0L, clock.getAsLong() - start);
+            throw failure;
+        }
     }
 
     @Override public Socket createSocket() throws IOException {
@@ -137,6 +156,7 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
         private SprutDnsRecovery.Route lastFailure;
         private long lastFailureAt;
         private int consecutiveFailures;
+        private int consecutiveTimeouts;
         // An OEM may expose network capabilities yet deny per-network operations.
         // Reconnect normally through Android, never reuse this connection's DNS answer.
         synchronized void bindingUnavailable(long now) {
@@ -168,11 +188,17 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
             }
         }
         synchronized void failed(SprutDnsRecovery.Route failure, boolean usedAlternate, long now) {
+            failed(failure, usedAlternate, now, 0L);
+        }
+        synchronized void failed(SprutDnsRecovery.Route failure, boolean usedAlternate, long now,
+                                 long lookupMillis) {
             if (failure != null && failure.ethernet && failure.network != null
                     && failure.known && failure.ready && failure.endpoint != null && !systemOnly(now)) {
                 boolean repeated = lastFailure != null && !failure.replaces(lastFailure)
                         && now >= lastFailureAt && now - lastFailureAt < 120_000L;
                 consecutiveFailures = repeated ? Math.min(4, consecutiveFailures + 1) : 1;
+                consecutiveTimeouts = lookupMillis < 19_000L || usedAlternate ? 0
+                        : repeated ? Math.min(3, consecutiveTimeouts + 1) : 1;
                 lastFailure = failure;
                 lastFailureAt = now;
                 failedEthernet = failure.network;
@@ -192,9 +218,17 @@ final class SprutCloudTransport extends SocketFactory implements Dns {
             // still consumes this ticket immediately when Wi-Fi comes back.
             long floor = consecutiveFailures == 2 ? 15_000L
                     : consecutiveFailures == 3 ? 30_000L : 60_000L;
+            // On the KX11 two consecutive full ~20s failures are distinct from
+            // a quick negative answer. 90s + 20s stays inside the 120s history.
+            if (consecutiveTimeouts >= 2)
+                floor = Math.max(floor, consecutiveTimeouts == 2 ? 45_000L : 90_000L);
             return Math.max(delayMs, floor);
         }
-        synchronized void resetFailures() { lastFailure = null; consecutiveFailures = 0; }
+        synchronized void resetFailures() {
+            lastFailure = null;
+            consecutiveFailures = 0;
+            consecutiveTimeouts = 0;
+        }
         synchronized boolean seekWifi(Object ethernet, long now) {
             return !systemOnly(now) && failedEthernet != null && failedEthernet.equals(ethernet)
                     && now >= failedAt && now - failedAt < 120_000L;

@@ -461,9 +461,10 @@ public final class SprutHubController {
             if (!official) cloudPolicy = null;
             else if (cloudPolicy == null) cloudPolicy = new SprutCloudTransport.Policy();
             else if (handover != null) cloudPolicy.resetFailures();
-            okhttp3.Dns resolver = official ? new SprutCloudTransport(dns, okhttp3.Dns.SYSTEM,
+            SprutCloudTransport cloudResolver = official ? new SprutCloudTransport(dns, okhttp3.Dns.SYSTEM,
                     detail -> DiagnosticJournal.info("spruthub.recovery",
-                            "connection_id=" + connectionId + ", " + detail)) : okhttp3.Dns.SYSTEM;
+                            "connection_id=" + connectionId + ", " + detail)) : null;
+            okhttp3.Dns resolver = cloudResolver != null ? cloudResolver : okhttp3.Dns.SYSTEM;
             next = new SprutHubRpcClient(url, clientId,
                     new SprutHubRpcClient.Listener() {
                         @Override public void onOpen() {
@@ -486,7 +487,8 @@ public final class SprutHubController {
                             synchronized (lock) {
                                 if (!isCurrent(source, expectedGeneration)) return;
                                 if (cloudPolicy != null) cloudPolicy.failed(dns.failedRoute(),
-                                        source.usedAlternateNetwork(), SystemClock.elapsedRealtime());
+                                        source.usedAlternateNetwork(), SystemClock.elapsedRealtime(),
+                                        cloudResolver == null ? 0L : cloudResolver.failedLookupMillis());
                                 sessionSynced = false;
                                 lastSynced = false;
                                 // Invalidate the snapshot epoch before any in-flight combination

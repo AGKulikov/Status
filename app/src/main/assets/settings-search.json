@@ -1799,6 +1799,14 @@
   },
   {
     "activity": "dezz.status.widget.HudPanelSettingsActivity",
+    "text": "Между знаком и расстоянием по горизонтали",
+    "route": "editElement",
+    "kinds": [
+      "NAV_COMBINED"
+    ]
+  },
+  {
+    "activity": "dezz.status.widget.HudPanelSettingsActivity",
     "text": "Между строками",
     "route": "editElement",
     "kinds": [
@@ -3281,6 +3289,11 @@
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
     "text": "Маршрут",
     "route": "editMapPerformance"
+  },
+  {
+    "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",
+    "text": "Между знаком и расстоянием по горизонтали",
+    "route": "editSelected"
   },
   {
     "activity": "dezz.status.widget.InstrumentPanelSettingsActivity",

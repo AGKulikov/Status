@@ -98,6 +98,14 @@ class WakeReplay {
         return "Stack id="+id+" bounds=[0,0][1920,1080] displayId=2 userId=0\n"
             +" taskId="+id+": name bounds="+bounds+" userId=0 visible=true topActivity=ComponentInfo{"+component+"}\n";
     }
+    static String window(int n, String pkg, String cls, String bounds) {
+        return "  Window #"+n+" Window{a u0 "+pkg+"/"+cls+"}:\n"
+            +"    mDisplayId=2 stackId="+n+" mSession=Session{a}\n"
+            +"    mOwnerUid=1000 package="+pkg+" appop=NONE\n"
+            +"    mAttrs={(0,0) ty=BASE_APPLICATION fmt=TRANSLUCENT}\n"
+            +"    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false\n"
+            +"    mFrame="+bounds+" last=[0,0][0,0]\n    isOnScreen=true\n";
+    }
     public static void main(String[] args) {
         String live = stack(1,"[0,0][1920,720]",
                     "ru.natro.statuswidget/dezz.status.widget.instrument.InstrumentPanelActivity")
@@ -145,6 +153,42 @@ class WakeReplay {
             });
             if (frames != expected || sends != expected || completions != 1) throw new AssertionError(event);
         }
+        // 25 Dec live replacement: 35 before the frame and no tab observation.
+        // Reconstruct window geometry, then supply a separate ownership snapshot.
+        String panel = window(2,"ru.natro.statuswidget","dezz.status.widget.instrument.InstrumentPanelActivity","[0,0][1920,720]");
+        String lower = "WINDOW MANAGER WINDOWS (dumpsys window windows)\n"
+            +window(0,"com.ecarx.hud","com.ecarx.hud.hud.HomeActivity","[0,720][728,906]")
+            +window(1,"com.ecarx.dimmenu","com.ecarx.dimmenu.MainActivity","[728,720][1568,1032]");
+        String end = "  mSystemBooted=true mDisplayEnabled=true\n  mDisplayFrozen=false windows=0\n";
+        for (String event : new String[]{"live","unknown_task","call_started","mode_reset","missing",
+                "window_lost_before_draw","owner_stale","wms_stale","foreign_owner","camera","no_panel",
+                "duplicate_panel","wrong_size","exiting","driver_overlay","incomplete","screen_off"}) {
+            scenario = event; current = true; call = false; mode = 3;
+            frames = sends = completions = PrivilegedShell.reads = 0;
+            PrivilegedShell.duplicate = true;
+            String body = panel;
+            if (event.equals("foreign_owner")) body = panel.replace("ru.natro.statuswidget","another.app");
+            if (event.equals("wrong_size")) body = panel.replace("1920,720","1919,720");
+            if (event.equals("exiting")) body = panel+"    mAnimatingExit=true\n";
+            if (event.equals("no_panel")) body = "";
+            if (event.equals("duplicate_panel")) body += panel.replace("Window #2","Window #3");
+            String camera = window(3,"other.app","other.app.Camera","[0,0][1920,720]");
+            if (event.equals("camera")) body += camera;
+            if (event.equals("driver_overlay")) body += camera.replace(" stackId=3","")
+                    .replace("BASE_APPLICATION","APPLICATION_OVERLAY");
+            String source = lower + body + (event.equals("incomplete") ? "" : end);
+            PrivilegedShell.hook = n -> {
+                if (n == 2 && event.equals("wms_stale")) SystemClock.now += 1490;
+                PrivilegedShell.body = n == 1 ? source : event.equals("unknown_task") ? "" : live;
+            };
+            int expected = event.equals("live") ? 1 : 0;
+            verifyUpdatedWindow(new Context(),2,kx11WindowEpoch,()->current,ok->{
+                completions++;
+                if (ok != (expected == 1)) throw new AssertionError(event);
+            });
+            if (frames != expected || sends != expected || completions != 1
+                    || (expected == 1 && PrivilegedShell.reads != 2)) throw new AssertionError("update "+event);
+        }
     }
 }'''
 
@@ -154,6 +198,7 @@ class InstrumentWakeOwnershipTest(unittest.TestCase):
         source = (PANEL / "InstrumentDisplayLauncher.java").read_text()
         methods = "\n".join(method(source, key) for key in (
             "static long currentKx11Window(", "static long retainedWindow(", "static void restoreRetained(",
+            "static void verifyUpdatedWindow(",
             "static void refreshPresentation(", "private static void refreshAfterFrame(",
             "private static final class PresentationAttempt", "private static boolean canRefresh("))
         with tempfile.TemporaryDirectory() as temp:
@@ -161,7 +206,7 @@ class InstrumentWakeOwnershipTest(unittest.TestCase):
             shell.write_text(SHELL, encoding="utf-8")
             replay.write_text(REPLAY.replace("PRODUCTION_METHODS", methods), encoding="utf-8")
             sources = [PANEL / ("Instrument" + name + ".java") for name in (
-                "OwnerQuery", "DisplayOwner", "PanelLaunchCoordinator", "PanelCloseCoordinator")]
+                "OwnerQuery", "DisplayOwner", "PanelLaunchCoordinator", "PanelCloseCoordinator", "ColdWindowQuery")]
             subprocess.run(["java", "com.sun.tools.javac.Main", "-d", temp, replay, shell,
                             WIDGET / "adb/AdbShellResult.java", *sources], check=True, timeout=30)
             subprocess.run(["java", "-cp", temp, "dezz.status.widget.instrument.WakeReplay"],

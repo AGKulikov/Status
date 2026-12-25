@@ -41,7 +41,7 @@ public final class StockManeuverCardRenderer {
     private final boolean editor;
     private long layoutGeneration = -1, layoutAt;
     private float lastLeft, lastTop, lastRight, lastBottom;
-    private int lastGap;
+    private int lastGap, lastArrowGap;
     private boolean lastSeparate;
 
     /** Report fitted edges only on changes. No labels, artwork, destinations or per-frame strings. */
@@ -50,9 +50,10 @@ public final class StockManeuverCardRenderer {
         if (generation < 0) return;
         boolean separate = options.optBoolean(ManeuverCardInsets.SEPARATE, false);
         int gap = options.optInt("textRowGapPx", 2);
+        int arrowGap = options.optInt("arrowTextGapPx", 6);
         if (generation == layoutGeneration) {
             if (lastLeft == fitted.left && lastTop == fitted.top && lastRight == fitted.right
-                    && lastBottom == fitted.bottom && lastGap == gap && lastSeparate == separate) return;
+                    && lastBottom == fitted.bottom && lastGap == gap && lastArrowGap == arrowGap && lastSeparate == separate) return;
             if (android.os.SystemClock.elapsedRealtime() - layoutAt < 5000L) return;
         }
         lastLeft = fitted.left;
@@ -60,13 +61,15 @@ public final class StockManeuverCardRenderer {
         lastRight = fitted.right;
         lastBottom = fitted.bottom;
         lastGap = gap;
+        lastArrowGap = arrowGap;
         lastSeparate = separate;
         layoutAt = android.os.SystemClock.elapsedRealtime();
         layoutGeneration = generation;
         DiagnosticJournal.infoAsync("maneuver-insets", "target=" + target + ", editor=" + editor
                 + ", separate=" + separate + ", left_px=" + fitted.left + ", top_px=" + fitted.top
                 + ", right_px=" + fitted.right + ", bottom_px=" + fitted.bottom
-                + ", configured_gap_px=" + gap + ", physical_pixels=unverified");
+                + ", configured_gap_px=" + gap + ", arrow_gap_px=" + arrowGap
+                + ", metric_spacing=narrow_nbsp, physical_pixels=unverified");
     }
     private final android.graphics.Rect ink = new android.graphics.Rect();
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -86,17 +89,27 @@ public final class StockManeuverCardRenderer {
         return availability == StockManeuverResources.Availability.READY;
     }
     public void drawMain(Canvas canvas, StockManeuverCardState state, RectF bounds, int alpha) {
-        drawMain(canvas, state, bounds, alpha, null, null, false);
+        drawMain(canvas, state, bounds, alpha, null, null, false, null);
     }
     private void drawMain(Canvas canvas, StockManeuverCardState state, RectF bounds,
-                          int alpha, Integer signColor, Integer textColor, boolean atStart) {
+                          int alpha, Integer signColor, Integer textColor, boolean atStart, RectF visible) {
         if (!available(state)) return;
         if (editor && state == EDITOR_PREVIEW) {
             label(canvas, "↱", bounds, signColor == null ? Color.WHITE : signColor,
-                    alpha, bounds.height(), 600, 1, atStart ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER);
+                    alpha, bounds.height(), 600, 1, atStart ? Layout.Alignment.ALIGN_NORMAL
+                            : visible != null ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_CENTER);
+            if (visible != null) {
+                text.getTextBounds("↱", 0, 1, ink);
+                if (!ink.isEmpty()) {
+                    if (atStart) visible.right = Math.min(bounds.right, bounds.left + ink.width());
+                    else visible.left = Math.max(bounds.left, bounds.right - text.measureText("↱") + ink.left);
+                }
+            }
         } else if (!state.lanes.isEmpty()) resources.drawLanes(canvas, state.lanes, bounds, alpha, signColor);
         else if (state.imageVisible) {
-            if (atStart) bounds = resources.drawCardStart(canvas, state.image, bounds, alpha, signColor);
+            if (visible != null && state.via.isEmpty()) {
+                resources.drawCardEdge(canvas, state.image, bounds, alpha, signColor, !atStart, visible);
+            } else if (atStart) bounds = resources.drawCardStart(canvas, state.image, bounds, alpha, signColor);
             else resources.drawTinted(canvas, state.image, bounds, alpha, signColor, true);
             if (!state.via.isEmpty()) label(canvas, state.via, bounds, textColor == null ? Color.WHITE : textColor,
                     alpha, bounds.height() * .36f, 600, 1, Layout.Alignment.ALIGN_CENTER);
@@ -157,12 +170,21 @@ public final class StockManeuverCardRenderer {
         boolean signColorRisk = false;
         try {
             clipVisible = canvas.clipRect(bounds);
-            if (!icon.isEmpty()) drawMain(canvas, state, icon, alpha, signTint, textTint,
-                    "LEFT".equals(plan.layout));
+            boolean right = "RIGHT".equals(plan.layout);
+            if (!icon.isEmpty()) {
+                // The percentage is a limit on the source artwork. The unused part
+                // of its slot must not be inserted between the arrow and the number.
+                RectF visible = plan.vertical ? null : new RectF(icon);
+                drawMain(canvas, state, icon, alpha, signTint, textTint, !right && !plan.vertical, visible);
+                if (visible != null) {
+                    if (right) distance.right = visible.left - plan.arrowGap;
+                    else distance.left = visible.right + plan.arrowGap;
+                }
+            }
             labelFixed(canvas, plan.distance, distance,
                     color, alpha, options.optInt("distanceFontSizeSp", fontSize) * scale,
                     Math.max(600, weight), maxLines(options, "distanceSingleLine"),
-                    Layout.Alignment.ALIGN_NORMAL);
+                    right ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL);
             float y = main.bottom + gap;
             if (rows.road > 0) {
                 RectF row = new RectF(bounds.left, y, bounds.right, y + rows.road);
@@ -329,8 +351,10 @@ public final class StockManeuverCardRenderer {
      * Preserve shaped/spanned labels and the paragraph direction of RTL text. */
     private float textStart(float x, StaticLayout layout, Layout.Alignment alignment, CharSequence content) {
         if (alignment != Layout.Alignment.ALIGN_NORMAL || layout.getLineCount() != 1
-                || layout.getParagraphDirection(0) < 0 || !(content instanceof String)) return x;
-        String value = (String) content;
+                || layout.getParagraphDirection(0) < 0) return x;
+        if (!(content instanceof String) && (content.length() == 0
+                || !Character.isDigit(content.charAt(0)))) return x;
+        String value = content.toString();
         if (value.isEmpty() || Character.isWhitespace(value.charAt(0))) return x;
         text.getTextBounds(value, 0, Character.charCount(value.codePointAt(0)), ink);
         return ink.isEmpty() ? x : x - Math.max(0, ink.left);
@@ -485,8 +509,8 @@ public final class StockManeuverCardRenderer {
                  float px, float textScale, int font, int weight, boolean hud, boolean allowRoad) {
             if (hud) state = state.forHudCard();
             rawDistance = state.distance;
-            distance = hud ? HudManeuverDistance.format(rawDistance,
-                    options.optBoolean("distanceSingleLine", true)) : rawDistance;
+            distance = HudManeuverDistance.card(rawDistance,
+                    options.optBoolean("distanceSingleLine", true), hud);
             TextPaint measure = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             float requestedGap = clamp(options.optInt("textRowGapPx", 2), 0, ManeuverCardSpacing.MAX_GAP) * px;
             inlineGap = Math.min(3f * px, width * .1f);
@@ -505,7 +529,7 @@ public final class StockManeuverCardRenderer {
             float reserve = Math.min(width * .25f, iconSize);
             float free = Math.max(0, width - textWidth);
             float horizontalGap = state.distanceOnly || state.distance.isEmpty() ? 0
-                    : Math.min(4 * px, Math.max(0, free - reserve));
+                    : Math.min(clamp(options.optInt("arrowTextGapPx", 6), 0, 80) * px, Math.max(0, free - reserve));
             iconWidth = state.distanceOnly ? 0 : state.distance.isEmpty() ? width
                     : Math.min(width * fraction, Math.max(reserve, free - horizontalGap));
             float distanceWidth = vertical ? width : width - iconWidth - horizontalGap;

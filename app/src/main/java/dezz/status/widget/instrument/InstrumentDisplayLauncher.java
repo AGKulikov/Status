@@ -407,6 +407,46 @@ public final class InstrumentDisplayLauncher {
         return currentKx11Window();
     }
 
+    /** A live MY_PACKAGE_REPLACED can receive 35 twice and no tab callback.
+     * Never guess a tab or issue a mode change. Require the new panel as
+     * the only foreground window in the driver rectangle, then the existing
+     * independent task, call, mode, epoch and power checks before sending. */
+    static void verifyUpdatedWindow(Context app, int display, long window, BooleanSupplier current,
+                                    Consumer<Boolean> done) {
+        BooleanSupplier live = () -> current.getAsBoolean() && window == kx11WindowEpoch;
+        if (window < 0 || !live.getAsBoolean() || retainedWindow(app, display) != window) {
+            done.accept(false);
+            return;
+        }
+        InstrumentColdWindowQuery query = InstrumentColdWindowQuery.afterUpdate(app.getPackageName());
+        AtomicBoolean answered = new AtomicBoolean();
+        try {
+            dezz.status.widget.shell.PrivilegedShell.get(app).runCommand(
+                    () -> live.getAsBoolean() ? query.command(SystemClock.elapsedRealtime()) : null,
+                    (output, error) -> {
+                if (!answered.compareAndSet(false, true) || !live.getAsBoolean()) return;
+                execute(() -> {
+                    InstrumentColdWindowQuery.Result result = query.finish(output, error,
+                            SystemClock.elapsedRealtime());
+                    MAIN.post(() -> {
+                        if (!live.getAsBoolean()) return;
+                        BooleanSupplier fresh = () -> live.getAsBoolean() && query.fresh(SystemClock.elapsedRealtime());
+                        trace("package_return tab_unobserved=true evidence=" + result
+                                + " age_ms=" + query.age(SystemClock.elapsedRealtime())
+                                + " conflict=" + query.conflict() + query.detail());
+                        if (result != InstrumentColdWindowQuery.Result.OWNED || !fresh.getAsBoolean()) {
+                            done.accept(false);
+                            return;
+                        }
+                        restoreRetained(app, display, window, fresh, done);
+                    });
+                }, () -> done.accept(false));
+            });
+        } catch (RejectedExecutionException unavailable) {
+            done.accept(false);
+        }
+    }
+
     /** No missing-window recovery, mode change or task start is allowed on this path. */
     static void restoreRetained(Context app, int display, long window, BooleanSupplier current,
                                 Consumer<Boolean> done) {

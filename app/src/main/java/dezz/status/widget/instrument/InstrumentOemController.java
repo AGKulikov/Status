@@ -255,6 +255,16 @@ public final class InstrumentOemController {
                 InstrumentDisplayLauncher.restoreRetained(context, display, window, current, complete);
             }
 
+            @Override public void verifyUpdatedWindow(int display, long window, BooleanSupplier current,
+                    java.util.function.Consumer<Boolean> complete) {
+                if (!watchingPanel || vehicleOverlay || reverse || priorityMonitor == null
+                        || !priorityMonitor.permitsCurrentPresentation()) {
+                    complete.accept(false);
+                    return;
+                }
+                InstrumentDisplayLauncher.verifyUpdatedWindow(context, display, window, current, complete);
+            }
+
             @Override public boolean mayProbe(int display) {
                 return retainedNavigationPriority
                         || InstrumentPanelActivity.windowState().readyFor(display);
@@ -402,7 +412,7 @@ public final class InstrumentOemController {
 
     static void panelDrawn(long ticket) {
         if (instance != null && ticket != 0)
-            instance.wake.presentation.drawn(ticket, InstrumentDisplayLauncher.currentKx11Window());
+            instance.wake.panelDrawn(ticket, InstrumentDisplayLauncher.currentKx11Window());
     }
 
     static void panelWindowChanged() {

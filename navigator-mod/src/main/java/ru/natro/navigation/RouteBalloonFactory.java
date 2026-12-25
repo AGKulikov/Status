@@ -55,13 +55,22 @@ final class RouteBalloonFactory {
         return null;
     }
 
+    // Keep the model, route matching and locale formatting untouched. Use
+    // one narrow no-break space only in the final metric display label.
+    private static final java.util.regex.Pattern METRIC_LABEL = java.util.regex.Pattern.compile(
+            "([0-9])[\\p{Zs}\\t]*(км|м)[\\p{Zs}\\t]*\\z");
+
+    static String metricLabel(String label) {
+        return METRIC_LABEL.matcher(label).replaceFirst("$1\u202f$2");
+    }
+
     Object balloon(String name, int meters, String label, String road,
                    Object laneSign, Object directionSign) throws Exception {
         Class<?> value = Class.forName(KIT + "LocalizedValue");
         Class<?> turn = Class.forName(LAYER + "Manoeuvre");
         Class<?> sign = Class.forName(DRIVE + "DirectionSign");
         Class<?> union = Class.forName(LAYER + "Balloon");
-        Object distance = value.getConstructor(double.class, String.class).newInstance((double) meters, label);
+        Object distance = value.getConstructor(double.class, String.class).newInstance((double) meters, metricLabel(label));
         Object maneuver = turn.getConstructor(Class.forName(DRIVE + "Action"), value, String.class)
                 .newInstance(action(name), distance, mapCaption(road));
         if (laneSign != null) {

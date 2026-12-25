@@ -1,5 +1,5 @@
 {
-  "ledger_sha256": "63ada49e50040a06a0a58b96876d1ccf6f11895666f61b605f19f3ce03c51f9e",
+  "ledger_sha256": "caf86ce3a32ebc2c3a9cc2fdfb0e03eb994b0839faaaa7ed1652c0763f2a7909",
   "canonical": {
     "FILES-001": {
       "line": 49,
@@ -7016,9 +7016,19 @@
     {
       "key": "S511",
       "start": 9748,
-      "end": 9750,
+      "end": 9751,
       "level": 2,
       "title": "24.12.2026 · Выпуск Natro и Навигатора 4.1.2",
+      "parents": [
+        "S000"
+      ]
+    },
+    {
+      "key": "S512",
+      "start": 9752,
+      "end": 9754,
+      "level": 2,
+      "title": "25.12.2026 · Исправления на основании трёх архивов 4.1.2",
       "parents": [
         "S000"
       ]

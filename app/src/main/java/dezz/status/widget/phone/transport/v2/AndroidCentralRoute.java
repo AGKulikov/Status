@@ -104,7 +104,7 @@ public final class AndroidCentralRoute {
     private enum ChangeProbe { AVAILABLE, PENDING, SPENT }
     // The first HELLO 242 followed by Service Changed can precede a delayed F201 restore.
     // Split the fourth interval once. Do not replenish the fast ladder on later indications.
-    private enum RestoreProbe { NONE, AFTER_242, ARMED, SPENT }
+    private enum RestoreProbe { NONE, AFTER_242, ARMED, SPENT, SLOW_CHECK_FIRED }
     private static final int RESTORE_PROBE_INDEX = 3;
 
     private static final class HelperProgress {
@@ -154,10 +154,13 @@ public final class AndroidCentralRoute {
 
         HelperProgress blocked(HelperBlock reason) {
             // Count actual refusals even if a subsequent indication supersedes their timer.
+            // Only a series consisting entirely of HELLO 242 may use the stale-service
+            // recovery. Further 242s do not replenish the midpoint probe or backoff.
+            RestoreProbe nextRestore = reason != HelperBlock.HELLO_STATUS_242
+                    ? RestoreProbe.NONE : blocks == 0 ? RestoreProbe.AFTER_242 : restore;
             return new HelperProgress(HelperPath.FULL, checks, Math.min(blocks + 1, 2),
                     change == ChangeProbe.SPENT ? change : ChangeProbe.AVAILABLE,
-                    0, replacementSpent, blocks == 0 && reason == HelperBlock.HELLO_STATUS_242
-                            ? RestoreProbe.AFTER_242 : RestoreProbe.NONE);
+                    0, replacementSpent, nextRestore);
         }
 
         boolean splitRestoreWait() {
@@ -177,11 +180,15 @@ public final class AndroidCentralRoute {
                 return new HelperProgress(path, checks, blocks, change, quietChecks,
                         replacementSpent, RestoreProbe.SPENT);
             }
+            // Keep the entire quick ladder and the first slow wait for a late restore.
+            // The current deadline must be a real absence check, never a refusal timer.
+            boolean slowRestore = path == HelperPath.WAITING && restore != RestoreProbe.NONE
+                    && checks == HELPER_PUBLICATION_RETRY_MS.length;
             return new HelperProgress(path, Math.min(checks + 1, HELPER_PUBLICATION_RETRY_MS.length),
                     blocks, ChangeProbe.AVAILABLE,
                     path == HelperPath.WAITING
                             ? Math.min(quietChecks + 1, HELPER_PUBLICATION_RETRY_MS.length) : 0,
-                    replacementSpent, restore);
+                    replacementSpent, slowRestore ? RestoreProbe.SLOW_CHECK_FIRED : restore);
         }
     }
 
@@ -679,15 +686,17 @@ public final class AndroidCentralRoute {
                     && exactLiveBond && inventory.serviceChangedIndicatable;
             // Here the exact owner's discovery callback is complete and no ATT request is
             // pending. Only six uninterrupted, actually fired absence timers qualify. A
-            // publication, an indication, or a refusal breaks the streak. A prior refusal retains its own
-            // backoff on this client even if F201 disappears again. A saved bond never
+            // publication, an indication, or a refusal breaks the streak. Only HELLO 242
+            // followed by sustained absence can retire a previously blocked client. A saved bond never
             // substitutes for C4/H. Do not spend the last attempt on an otherwise live link.
+            boolean staleAfter242 = state.helper.restore == RestoreProbe.SLOW_CHECK_FIRED;
             if (!continuity && state.helper.path == HelperPath.WAITING
-                    && state.helper.blocks == 0 && !state.helper.replacementSpent
+                    && (state.helper.blocks == 0 || staleAfter242) && !state.helper.replacementSpent
                     && state.helper.quietChecks == HELPER_PUBLICATION_RETRY_MS.length
                     && state.consecutiveFailures < MAX_ATTEMPTS_PER_EPOCH - 1) {
                 return retry(context(state, HelperProgress.REPLACED, false), token,
-                        "Helper absent after six timed checks; replace proven client once");
+                        staleAfter242 ? "Helper absent after HELLO 242 and six timed checks; replace proven client once"
+                                : "Helper absent after six timed checks; replace proven client once");
             }
             state = context(state, continuity ? HelperPath.NOTIFICATIONS_ONLY : HelperPath.WAITING, false);
             if (!inventory.serviceChangedIndicatable) {
@@ -779,7 +788,8 @@ public final class AndroidCentralRoute {
                 "ANCS visible; Helper service absent; subscriptions blocked; "
                         + "service_changed=" + state.serviceChangedArmed + ", retry_ms=" + delay
                         + ", change_recheck=" + recheck
-                        + (split ? ", hello_242_restore=" + state.helper.restore : "")
+                        + (state.helper.restore != RestoreProbe.NONE
+                                ? ", hello_242_restore=" + state.helper.restore : "")
                         + ", quiet_checks=" + state.helper.quietChecks
                         + ", helper_replacement_spent=" + state.helper.replacementSpent
                         + ", fast_checks_left=" + (HELPER_PUBLICATION_RETRY_MS.length - state.helper.checks));

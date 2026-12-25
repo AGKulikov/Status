@@ -16,6 +16,20 @@ final class HudManeuverDistance {
 
     private static final Pattern METRIC = Pattern.compile("[0-9][\\s\\p{Zs}]*(км|м)[\\s\\p{Zs}]*\\z");
 
+    // Keep the model, route matching and locale formatting untouched. Use
+    // one narrow no-break space only in the final metric display label.
+    private static final java.util.regex.Pattern METRIC_LABEL = java.util.regex.Pattern.compile(
+            "([0-9])[\\p{Zs}\\t]*(км|м)[\\p{Zs}\\t]*\\z");
+
+    static String metricLabel(String label) {
+        return METRIC_LABEL.matcher(label).replaceFirst("$1\u202f$2");
+    }
+
+    static CharSequence card(String raw, boolean singleLine, boolean hud) {
+        String label = metricLabel(singleLine ? raw.replace('\n', ' ').replace('\r', ' ') : raw);
+        return hud ? format(label, singleLine) : label;
+    }
+
     static CharSequence format(String value, boolean singleLine) {
         String normalized = singleLine ? value.replace('\n', ' ').replace('\r', ' ') : value;
         Matcher match = METRIC.matcher(normalized);

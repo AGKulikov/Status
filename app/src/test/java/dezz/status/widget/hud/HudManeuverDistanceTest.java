@@ -51,6 +51,17 @@ public final class HudManeuverDistanceTest {
             assertFalse(HudManeuverDistance.format(value, true) instanceof Spanned);
     }
 
+    @Test public void oneMetricSeparatorForBothCardsWithoutTouchingTheRouteLabel() {
+        for (boolean hud : new boolean[]{true, false}) {
+            for (String separator : new String[]{"", " ", "   ", "\u00a0", "\u202f", "\u2009"}) {
+                assertEquals("300\u202fм", HudManeuverDistance.card("300" + separator + "м", true, hud).toString());
+                assertEquals("1,5\u202fкм", HudManeuverDistance.card("1,5" + separator + "км", true, hud).toString());
+            }
+            assertEquals("1\nкм", HudManeuverDistance.card("1\nкм", false, hud).toString());
+            assertEquals("7 км/ч", HudManeuverDistance.card("7 км/ч", true, hud).toString());
+        }
+    }
+
     private static StockManeuverCardState frame(boolean withLanes) throws Exception {
         JSONArray lanes = new JSONArray();
         for (int i = 0; withLanes && i < 4; i++) {
@@ -101,7 +112,8 @@ public final class HudManeuverDistanceTest {
                 StockManeuverCardRenderer.CardPlan cluster = new StockManeuverCardRenderer.CardPlan(
                         during, options, width, 160, 1, 1, 34, 600);
                 assertTrue(cluster.rows.auxiliary > 0);
-                assertEquals("1,5 км", cluster.distance);
+                assertEquals("1,5\u202fкм", cluster.distance);
+                assertEquals(cluster.distance.toString(), many.distance.toString());
             }
         }
     }
@@ -126,17 +138,25 @@ public final class HudManeuverDistanceTest {
     private static int[] paintedHeight(ManeuverCardDiagnostics.Target target) throws Exception {
         Bitmap image = Bitmap.createBitmap(400, 180, Bitmap.Config.ARGB_8888);
         JSONObject options = new JSONObject().put("distanceFontSizeSp", 48)
-                .put("arrowAreaPercent", 20).put("showDirection", false).put("showRoadBadge", false);
+                .put("arrowAreaPercent", 20).put("sourceSignColor", Color.RED)
+                .put("showDirection", false).put("showRoadBadge", false);
         new StockManeuverCardRenderer(RuntimeEnvironment.getApplication(), target, true).draw(
                 new Canvas(image), StockManeuverCardRenderer.EDITOR_PREVIEW, new RectF(0, 0, 400, 180),
                 options, 1, 48, 600, Color.WHITE, Color.WHITE);
         TextPaint paint = new TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         paint.setTypeface(StockManeuverCardRenderer.face(600));
         paint.setTextSize(48);
-        int boundary = 84 + Math.round(paint.measureText("350") + paint.measureText(" ") / 2);
+        int start = image.getWidth();
+        for (int y = 0; y < 60; y++)
+            for (int x = 0; x < start; x++) {
+                int color = image.getPixel(x, y);
+                if (Color.alpha(color) >= 32 && Color.green(color) > 128) start = x;
+            }
+        assertTrue(start < image.getWidth());
+        int boundary = start + Math.round(paint.measureText("350") + paint.measureText("\u202f") / 2);
         int[] top = {60, 60}, bottom = {-1, -1};
         for (int y = 0; y < 60; y++) {
-            for (int x = 84; x < 400; x++) {
+            for (int x = start; x < 400; x++) {
                 if (Color.alpha(image.getPixel(x, y)) < 32) continue;
                 int part = x < boundary ? 0 : 1;
                 top[part] = Math.min(top[part], y);

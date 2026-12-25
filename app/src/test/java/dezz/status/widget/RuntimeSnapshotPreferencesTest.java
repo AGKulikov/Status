@@ -330,6 +330,25 @@ public final class RuntimeSnapshotPreferencesTest {
         assertEquals(50L, nav.disk.get("distance"));
     }
 
+    @Test public void dec25AlreadyObsoleteMediaSnapshotYieldsOneCheckpoint() {
+        for (int[] sample : new int[][]{{3530,7,20}, {4091,10,20}, {4494,10,20},
+                {3000,6,20}, {2999,10,10}, {4091,5,10}}) {
+            Fixture media = new Fixture(false, new RuntimeSnapshotPreferences.PeerWrites());
+            media.store.edit().putBoolean("playing", true).apply();
+            media.beforeCommit = () -> {
+                for (int i = 1; i <= sample[1]; i++) media.store.edit().putInt("position", i).apply();
+            };
+            media.checkpoint(sample[0]);
+            assertEquals(Long.valueOf(sample[2]), media.delays.get(1));
+            assertEquals(sample[1], media.store.getInt("position", -1));
+            media.beforeCommit = () -> {};
+            media.checkpoint(12);
+            assertEquals(sample[1], media.disk.get("position"));
+            media.store.edit().putInt("position", 50).apply();
+            assertEquals(Long.valueOf(5), media.delays.get(2));
+        }
+    }
+
     @Test public void dec24RepeatedStaleMediaWritesSpaceOneCheckpointWithoutDelayingStop() {
         for (long gap : new long[]{115911, 120001}) {
             RuntimeSnapshotPreferences.PeerWrites writes = new RuntimeSnapshotPreferences.PeerWrites();
@@ -347,7 +366,8 @@ public final class RuntimeSnapshotPreferencesTest {
             nav.nowMs += 5000; nav.checkpoint(1);
             assertEquals(1, nav.commits);
             media.nowMs += 10000; media.checkpoint(14);
-            media.nowMs = 2337 + gap - 4494; media.checkpoint(4494);
+            // Sub-three-second samples isolate the pair window from the severe single-write rule.
+            media.nowMs = 2337 + gap - 2494; media.checkpoint(2494);
             assertEquals(Long.valueOf(gap > 120000 ? 10 : 20), media.delays.get(3));
             assertEquals(30, media.store.getInt("position", -1));
             media.beforeCommit = () -> {};

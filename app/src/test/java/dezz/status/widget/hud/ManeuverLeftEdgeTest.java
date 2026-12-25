@@ -78,9 +78,10 @@ public class ManeuverLeftEdgeTest {
             new Canvas(art).drawRect(16,4,48,60,paint);
             cache.put("test_art", new BitmapDrawable(app.getResources(), art));
             assertTrue(renderer.available(card));
+            for (int configured : new int[]{6, 0, 20}) {
             for (String position : new String[]{"LEFT","RIGHT","LEFT"}) {
                 JSONObject options = new JSONObject().put("arrowLayout", position)
-                        .put("arrowAreaPercent", 45).put("auxiliaryColor",0)
+                        .put("arrowTextGapPx", configured).put("arrowAreaPercent", 45).put("auxiliaryColor",0)
                         .put("auxiliaryTextColor",Color.BLUE).put("roadBadgeFontSizeSp",28)
                         .put("auxiliaryFontSizeSp",28).put("distanceFontSizeSp",48);
                 Bitmap out = Bitmap.createBitmap(460,210,Bitmap.Config.ARGB_8888);
@@ -90,6 +91,21 @@ public class ManeuverLeftEdgeTest {
                 else assertTrue(left(out,Color.RED) > 240);
                 assertEquals(24, left(out,Color.GREEN), 1);
                 assertEquals(24, left(out,Color.BLUE), 1);
+                int last = 0;
+                int before = "LEFT".equals(position) ? Color.RED : Color.WHITE;
+                int after = before == Color.RED ? Color.WHITE : Color.RED;
+                for (int y = 10; y < 70; y++) {
+                    for (int x = 24; x < 436; x++) {
+                        int px = out.getPixel(x, y);
+                        if (Color.alpha(px) >= 64 && (px & 0xffffff) == (before & 0xffffff))
+                            last = Math.max(last, x);
+                    }
+                }
+                int gap = left(out, after) - last - 1;
+                assertTrue("gap=" + gap + ", side=" + position,
+                        gap >= configured - 1 && gap <= configured + 6);
+                out.recycle();
+            }
             }
         }
     }

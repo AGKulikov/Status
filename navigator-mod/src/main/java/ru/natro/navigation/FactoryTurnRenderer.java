@@ -35,6 +35,7 @@ final class FactoryTurnRenderer {
     private int requestedScale, windowWidth, windowHeight;
     private float scale;
     private List<MapOverlayPlacementCoordinator.Footprint> footprints;
+    private final HashMap<MapOverlayPlacementCoordinator.Footprint, Bitmap> inspected = new HashMap<>();
 
     FactoryTurnRenderer(Context context) {
         this(context, 0);
@@ -47,6 +48,7 @@ final class FactoryTurnRenderer {
 
     void reset() {
         prepared = null;
+        inspected.clear();
         texture = factory = null;
         footprints = null;
         style = null;
@@ -83,6 +85,7 @@ final class FactoryTurnRenderer {
         if (prepared == input && requestedScale == percent && width == windowWidth
                 && height == windowHeight) return footprints;
         prepared = null;
+        inspected.clear();
         scale = percent / 100f;
         footprints = measure(input);
         float maxWidth = 0f, maxHeight = 0f;
@@ -171,10 +174,20 @@ final class FactoryTurnRenderer {
                 throw new IllegalArgumentException("Malformed native balloon geometry");
             RectF body = new RectF(min.x, min.y, Math.min(max.x, w), Math.min(max.y, h));
             if (body.isEmpty()) throw new IllegalArgumentException("Empty native balloon body");
-            result.add(new MapOverlayPlacementCoordinator.Footprint(side, w, h, tip.x, tip.y, body,
-                    variant));
+            MapOverlayPlacementCoordinator.Footprint f =
+                    new MapOverlayPlacementCoordinator.Footprint(side, w, h, tip.x, tip.y, body, variant);
+            if (combined && !side.endsWith("_CENTER")) f.inkReader = this::inspect;
+            result.add(f);
         }
         return result;
+    }
+
+    private int[] inspect(MapOverlayPlacementCoordinator.Footprint f) throws Exception {
+        Bitmap bitmap = render(f);
+        int[] pixels = new int[f.width * f.height];
+        bitmap.getPixels(pixels, 0, f.width, 0, 0, f.width, f.height);
+        inspected.put(f, bitmap);
+        return pixels;
     }
 
     Bitmap render(MapOverlayPlacementCoordinator.Footprint footprint) throws Exception {
@@ -188,6 +201,11 @@ final class FactoryTurnRenderer {
         }
         if (prepared == null || !footprints.contains(footprint))
             throw new IllegalStateException("Maneuver texture changed before draw");
+        Bitmap preview = inspected.get(footprint);
+        if (preview != null) {
+            if (preview.isRecycled()) throw new IllegalStateException("Inspected turn image was recycled");
+            return preview;
+        }
         Object anchor = anchors.get(footprint.legName);
         View turnView = (View) anchored("getView", anchor);
         style.configureView(turnView);

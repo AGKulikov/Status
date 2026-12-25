@@ -324,6 +324,7 @@ final class PrimaryTurnPlacemark {
         MapOverlayPlacementCoordinator.TurnPlan plan = coordinator.new TurnPlan(OWNER,
                 turn.latitude, turn.longitude, turn.routeSegmentIndex, turn.routeSegmentPosition,
                 previous, SystemClock.elapsedRealtime());
+        plan.continuingVisibleTurn = displayed != null && entered && sameStructure(displayed, sample);
         if (approach == null && newCloseTurn != null)
             plan.preferFollowingRoom(sample.routeEpoch, turn.action, SystemClock.elapsedRealtime(),
                     STABLE_ROOM_MS, sample.texture.combined);

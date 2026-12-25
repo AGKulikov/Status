@@ -202,6 +202,10 @@ final class ButtonActionExecutor {
         CausalDiagnostics.Span trace = CausalDiagnostics.begin("button-car", "control=" + id + ", operation=" + operation, 10000);
         trace.run(() -> CarIntegrations.get(context).executeControl(new CarControlCommand(id, operation, value),
                 (success, message) -> trace.run(() -> {
+                    if (!success && dezz.status.widget.car.CameraCommandPolicy.superseded(id, message)) {
+                        trace.finish("superseded", "effect=unobserved");
+                        return;
+                    }
                     trace.finish(success ? "callback_success" : "callback_failed", "effect=unobserved");
                     if (!success) { CausalDiagnostics.capture("car_callback_failed", false); toast(message == null ? "Команда недоступна" : message); }
                 })));

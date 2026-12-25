@@ -311,6 +311,10 @@ public final class RuntimeSnapshotPreferences implements SharedPreferences {
                     long next = nextDelaySeconds(navigation, delaySeconds, success, elapsedMs);
                     if (!navigation && peerWrites != null && timerToken != 0 && success
                             && clearRevision <= saving && elapsedMs >= SLOW_WRITE_MS && superseded >= 2) {
+                        // A single commit can already consume most of the five-second
+                        // interval and be many revisions behind. Yield just the next
+                        // checkpoint. A stop/clear, explicit flush or fast disk resets it.
+                        if (elapsedMs >= 3_000L && superseded >= 6) next = MAX_SECONDS;
                         // KX11 23 Dec: four expensive media commits 31–50 s apart, all
                         // obsolete before completion. Coalesce only the next timed snapshot.
                         long age = finished - slowMediaAt;

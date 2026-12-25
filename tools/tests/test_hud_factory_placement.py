@@ -1285,7 +1285,124 @@ public final class HudFactoryPlacement {
         check(plan.finish(true)==left);
     }
 
+    // Four measured cluster approaches. The replay supplies a synthetic diagonal
+    // alpha mask because the vehicle journal records rectangles, not the bitmap.
+    private void softCorner(float x, float y, float cameraX, float cameraY) {
+        window.x=x; window.y=y;
+        c.attach(window,1920,720);
+        float[] mask={307.2f,115.2f,1612.8f,720f,0,0,0,230.4f,86.4f,1689.6f,720};
+        c.setProtectedAreas(mask,null);
+        c.beginLayout();
+        obstacle("cameras",cameraX,cameraY,59,59);
+        var slot=new MapOverlayPlacementCoordinator.Footprint("TOP_LEFT",124,135,
+            0,0,new RectF(40,40,124,135),6);
+        var plan=c.new TurnPlan("primary_turn",55,37,2,0,null,1000);
+        check(plan.entryFailure(550,true,List.of(slot))==null);
+        check(!plan.keep(slot)); // Unknown alpha cannot authorize a collision.
+        int[] counts={0};
+        slot.inkReader=f->{
+            counts[0]++;
+            int[] a=new int[f.width*f.height];
+            for (int row=0;row<135;row++)
+                for(int col=0;col<124;col++)
+                    if ((col>=40 && row>=40) || (row<=44 && Math.abs(col-row)<5))
+                        a[row*f.width+col]=0xff000000;
+            return a;
+        };
+        check(plan.keep(slot));
+        check(c.reserveExactIfClear("primary_turn","shown",55,37,slot,true));
+        check(c.stillClear("primary_turn",55,37,slot,true) && counts[0]==1);
+        c.setProtectedAreas(mask,new float[]{x+18,y+18,x+25,y+25});
+        check(!c.stillClear("primary_turn",55,37,slot,true));
+        c.setProtectedAreas(mask,null);
+        c.beginLayout();
+        obstacle("cameras",x-20,y-10,59,59);
+        check(!plan.keep(slot) && !c.reserveExactIfClear("primary_turn","pending",55,37,slot,true));
+        check(counts[0]==1);
+    }
+
+    private void fastProjectionChange() {
+        renderer.width=62; renderer.height=71; renderer.scaledGaps=true;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},null);
+        window.x=337.2069f; window.y=150.81076f;
+        c.beginLayout();
+        var old=renderer.shapes(3).stream().filter(f->f.legName.equals("BOTTOM_CENTER"))
+            .findFirst().orElseThrow();
+        c.new TurnPlan("primary_turn",55,37,2,0,old,1000);
+        window.x=337.3001f; window.y=139.69159f;
+        c.beginLayout();
+        obstacle("cursor",344,124.399994f,40,40);
+        obstacle("route_traffic_lights",284.06644f,72.55246f,31,41);
+        var plan=c.new TurnPlan("primary_turn",55,37,2,0,old,1100);
+        check(!plan.keep(old));
+        var normal=renderer.shapes(0);
+        var outer=renderer.shapes(3);
+        plan.continuingVisibleTurn=true;
+        check(plan.mayFitIntermediate(normal,outer,4));
+        plan.consider(renderer.shapes(4));
+        check(plan.finish(true)!=null);
+        check(plan.finish(false)==null);
+    }
+
+    private void projectedFrame(int at, float y, int meters, boolean obstruct) throws Exception {
+        window.x=363.91306f; window.y=y;
+        renderer.width=103; renderer.height=62;
+        renderer.scaledGaps=renderer.allowNewLegs=renderer.allowSideReach=true;
+        c.setProtectedAreas(new float[]{0,0,728,190,0,15,15},
+            new float[]{673.4f,58.9f,728,110.2f,0,0,101.92f,38,498.68f,0,728,34.2f,
+                0,133,313.04f,165.3f,0,157.7f,276.64f,186.2f,0,108.3f,112.84f,138.7f,
+                2.28f,41.8f,66.88f,106.4f,91,0,236,69.5f,104,7,229,62.5f,265.72f,0,303.72f,38});
+        c.beginLayout();
+        obstacle("cursor",344,124.399994f,40,40);
+        obstacle("cameras",328.68698f,115.65643f,44,44);
+        obstacle("cameras",353.97928f,21.955505f,44,44);
+        obstacle("route_traffic_lights",335.18866f,106.05466f,31,41);
+        obstacle("destination",485.82825f,-8.855049f,56,74);
+        if(obstruct) obstacle("cameras",387,115,44,44);
+        PrimaryTurnSample prev=sample;
+        sample=RecordingMap.nativeInput(prev,meters,at);
+        if(prev!=null && ((FactoryTurnArtwork)prev.texture.provider).meters==meters) sample.texture=prev.texture;
+        sample.texture.combined=true;
+        p.show(map,sample,75,5f,c,style,()->{});
+        p.reserve(c);
+    }
+
+    private void closeContinuation() throws Exception {
+        projectedFrame(1000,136.8f,30,false);
+        projectedFrame(1399,136.8f,30,false);
+        check(map.pins.isEmpty());
+        projectedFrame(1400,136.8f,30,false);
+        RecordingMap.Pin old=map.pin;
+        check(old!=null && !old.visible);
+        old.loaded.onTaskFinished();
+        projectedFrame(1450,136.8f,30,false);
+        check(old.visible);
+        projectedFrame(1650,137.94086f,26,false);
+        RecordingMap.Pin moved=map.pin;
+        check(moved!=null && moved!=old && old.visible && !moved.visible);
+        moved.loaded.onTaskFinished();
+        projectedFrame(1840,138.28401f,25,false);
+        check(moved.visible && !old.visible && p.replacesCard(sample,c));
+        projectedFrame(2050,138.4f,19,false);
+        check(moved.visible && p.replacesCard(sample,c));
+        projectedFrame(2250,138.4f,18,true);
+        check(!moved.visible && !p.replacesCard(sample,c));
+        projectedFrame(2450,138.4f,16,false);
+        check(map.pins.isEmpty() && "late_entry".equals(p.placementReason()));
+    }
+
     public static void main(String[] args) throws Exception {
+        if(args.length>0 && args[0].equals("dec25")) {
+            hud=false;
+            new HudFactoryPlacement().softCorner(960.1016f,92.663605f,929.83685f,147.38922f);
+            new HudFactoryPlacement().softCorner(960.09625f,100.61833f,929.822f,157.20715f);
+            new HudFactoryPlacement().softCorner(961.55756f,105.6558f,930.96106f,163.43494f);
+            new HudFactoryPlacement().softCorner(961.5597f,107.41277f,930.96075f,165.60963f);
+            hud=true;
+            new HudFactoryPlacement().closeContinuation();
+            new HudFactoryPlacement().fastProjectionChange();
+            return;
+        }
         if (args.length>0 && args[0].equals("far-signal")) {
             hud=true;
             new HudFactoryPlacement().farSignalPass(false);
@@ -1495,6 +1612,9 @@ class HudFactoryPlacementTest(unittest.TestCase):
 
     def test_far_signal_rechecks_the_whole_arm_before_revealing_the_texture(self):
         self.run_replay("far-signal")
+
+    def test_cluster_transparent_corner_and_hud_camera_at_cursor(self):
+        self.run_replay("dec25")
 
     def run_replay(self, *args):
         fixtures = recording.TestPrimaryTurnPlacemark.recording_sources()

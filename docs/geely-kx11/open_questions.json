@@ -154,9 +154,10 @@
       "function": "Видимость 360 и переходы внешней AVM",
       "status": "PARTLY_RESOLVED",
       "known": "config154=3 в логах; внешняя ветвь использует импульс; raw29021=1…5 означает active в SDK, Natro учитывает 3",
-      "missing_evidence": "Визуальный смысл 1, 2, 4, 5 и полный жизненный цикл callback",
+      "missing_evidence": "Визуальный смысл 1, 2, 4, 5, 10 и полный жизненный цикл callback. В 4.1.2 после нажатия 0 → 10 → 0 без изображения (25.12.2026).",
       "next_step": "Сопоставить PAC watcher, 29021, 29043 и 28995 с видимостью и конфигурацией; считать 3 только частным подтверждённым случаем",
       "sources": [
+        "../tasks/413-fixes.md",
         "controls/camera_route.json",
         "controls/report.md",
         "research-2026-09-05/continuation/systems.json"

@@ -45,6 +45,10 @@ final class InstrumentWakeRecovery {
         default void restoreRetained(int display, long window, BooleanSupplier current, Consumer<Boolean> done) {
             done.accept(false);
         }
+        /** Complete only after independently checking the actual driver window and tasks. */
+        default void verifyUpdatedWindow(int display, long window, BooleanSupplier current, Consumer<Boolean> done) {
+            done.accept(false);
+        }
         default boolean launchBusy() { return false; }
         default void interruptLaunch(String reason) {}
         default void resumeLaunch() {}
@@ -70,6 +74,10 @@ final class InstrumentWakeRecovery {
     private long began;
     // Holds only the window generation, never an old DIM grant or an owner snapshot.
     private long vehicleWindow = -1;
+    // MY_PACKAGE_REPLACED can be coalesced into integration-host before the
+    // first DRIVE callback. One edge per process, not a new wake budget.
+    private boolean replacementObserved;
+    private long replacementAt = -1;
     private ReturnSeries returnSeries;
     private long tabPriorityAt = -1;
     private boolean coldReadUnavailable, repeatedColdMode;
@@ -579,6 +587,38 @@ final class InstrumentWakeRecovery {
                 && preparedReadAt >= 0 && preparedFrameTicket == presentation.currentFrameTicket();
     }
 
+    /** On a live update the SDK can answer before Android has even created
+     * the new Activity. Such a reply correlates to the request but does not
+     * demonstrate that the new surface was available to the vendor display.
+     * Reuse only the tightly gated, presentation-only retained-window path.
+     * A late/missing 35, another task, or an ordinary boot never triggers it. */
+    void panelDrawn(long ticket, long window) {
+        boolean firstLaunchFrame = replacementAt >= 0 && presentation.firstLaunchFrame(ticket);
+        boolean earlyPermission = firstLaunchFrame && presentation.acknowledgedBeforeDraw();
+        presentation.drawn(ticket, window);
+        if (!firstLaunchFrame) return;
+        long age = scheduler.now() - replacementAt;
+        replacementAt = -1;
+        if (!earlyPermission) {
+            host.trace("package_return skipped=no_early_permission");
+            return;
+        }
+        if (age < 0 || age > InstrumentPanelLaunchCoordinator.READY_TIMEOUT_MS || window < 0
+                || window != presentation.confirmedWindow() || !mayReturnVehicleWindow()
+                || vehicleWindow >= 0 || probing || sent || attempts != 0 || expired()) {
+            host.trace("package_return skipped=window_or_priority age_ms=" + age);
+            return;
+        }
+        // The coordinator may still be finishing this draw. A new frame,
+        // same window, live priority monitor, owner and mode are checked after settling.
+        // Retire any queued DRIVE probe before assigning the retained ticket.
+        pending = waitingForPanel = false;
+        vehicleWindow = window;
+        host.trace("package_return early_35=true window=" + window + " age_ms=" + age
+                + " physical_pixels=unobserved");
+        restoreVehicleWindow(ticket);
+    }
+
     private boolean mayReturnVehicleWindow() {
         return display == 2 && !coldPending && driving && ignition == DriverClimateIgnitionPolicy.DRIVE
                 && permitted && !driverChoice && !blocked();
@@ -593,12 +633,23 @@ final class InstrumentWakeRecovery {
     /** One refresh per distinct release after settling. No new DRIVE budget or fallback
      * launch. A fresh owner check, mode 3 and the very same window are required by Host. */
     private void restoreVehicleWindow() {
+        restoreVehicleWindow(0);
+    }
+
+    private void restoreVehicleWindow(long updateTicket) {
         long window = vehicleWindow;
+        // A tab that was observed and later disappeared is a loss of
+        // evidence. Only a silent binding from the outset may use WMS.
+        boolean silentBinding = updateTicket != 0 && host.firstWindowTabAt() < 0;
         long ticket = ++generation;
         host.trace("vehicle_return scheduled window=" + window + " since_drive_ms=" + (scheduler.now() - began));
         scheduler.after(tabPriorityAt >= 0 ? TAB_SETTLE_MS : SETTLE_MS, () -> {
             if (generation != ticket) return;
-            if (!mayReturnVehicleWindow() || host.launchBusy() || host.retainedWindow(display) != window) {
+            boolean silentUpdate = silentBinding && host.firstWindowTabAt() < 0;
+            if (!mayReturnVehicleWindow() || host.launchBusy()
+                    || (!silentUpdate && host.retainedWindow(display) != window)
+                    || (updateTicket != 0 && (presentation.currentFrameTicket() != updateTicket
+                    || presentation.confirmedWindow() != window))) {
                 finishVehicleReturn(ticket, false, "window_or_priority_changed");
                 return;
             }
@@ -616,8 +667,10 @@ final class InstrumentWakeRecovery {
             probing = true;
             long deadline = series == null ? now + 6_000 : Math.min(series.until, now + 6_000);
             scheduler.after(deadline - now, () -> finishVehicleReturn(ticket, false, "timeout"));
-            host.restoreRetained(display, window, () -> generation == ticket && scheduler.now() < deadline,
-                    accepted -> finishVehicleReturn(ticket, accepted, "completion"));
+            BooleanSupplier current = () -> generation == ticket && scheduler.now() < deadline;
+            Consumer<Boolean> done = accepted -> finishVehicleReturn(ticket, accepted, "completion");
+            if (silentUpdate) host.verifyUpdatedWindow(display, window, current, done);
+            else host.restoreRetained(display, window, current, done);
         });
     }
 
@@ -655,10 +708,18 @@ final class InstrumentWakeRecovery {
                         long elapsedSinceBoot) {
         boolean boot = "boot:android.intent.action.BOOT_COMPLETED".equals(reason);
         boolean hostStart = "integration-host".equals(reason);
-        boolean bypass = !automatic || "boot:android.intent.action.MY_PACKAGE_REPLACED".equals(reason)
+        boolean replaced = "boot:android.intent.action.MY_PACKAGE_REPLACED".equals(reason);
+        boolean bypass = !automatic || replaced
                 || reason.contains("QUICKBOOT_POWERON");
         if (bypass) {
+            boolean update = automatic && replaced && !replacementObserved && !ready
+                    && display == 2 && !coldPending && elapsedSinceBoot >= EARLY_HOST_MS;
+            if (replaced) replacementObserved = true;
             if (!admit(automatic, ready)) return false;
+            if (update) {
+                replacementAt = scheduler.now();
+                host.trace("package_return awaiting_launch_frame=true");
+            }
             startupClassified = true;
             coldPending = false;
             return true;
@@ -752,6 +813,7 @@ final class InstrumentWakeRecovery {
 
     private void invalidate(String reason) {
         generation++;
+        replacementAt = -1;
         if (vehicleWindow >= 0) host.trace("vehicle_return cancelled=" + reason);
         returnSeries = null;
         vehicleWindow = tabPriorityAt = -1;

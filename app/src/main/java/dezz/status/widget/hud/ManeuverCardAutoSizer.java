@@ -151,8 +151,7 @@ public final class ManeuverCardAutoSizer {
         boolean directionSingleLine = options.optBoolean("directionSingleLine", true);
         boolean roadBadgeSingleLine = options.optBoolean("roadBadgeSingleLine", true);
         boolean auxiliarySingleLine = options.optBoolean("auxiliarySingleLine", true);
-        CharSequence distance = hud ? HudManeuverDistance.format(content.distance, distanceSingleLine)
-                : content.distance;
+        CharSequence distance = HudManeuverDistance.card(content.distance, distanceSingleLine, hud);
         float distanceWidth = textWidth(measure, distance, distanceSize,
                 distanceSingleLine)
                 + textHorizontal;
@@ -204,7 +203,8 @@ public final class ManeuverCardAutoSizer {
             } else {
                 float fraction = clamp(options.optInt("arrowAreaPercent", 38), 10, 75)
                         / 100f;
-                float arrowGap = distanceWidth > 0 ? 4f * px : 0f;
+                float arrowGap = distanceWidth > 0
+                        ? clamp(options.optInt("arrowTextGapPx", 6), 0, 80) * px : 0f;
                 // The configured percentage limits icon width. Unused space returns to text.
                 float arrowRequired = distanceWidth > 0 ? arrowMinimum / fraction : arrowMinimum;
                 float distanceRequired = distanceWidth + arrowMinimum + arrowGap;

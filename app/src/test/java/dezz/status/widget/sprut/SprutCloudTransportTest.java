@@ -21,10 +21,12 @@ public final class SprutCloudTransportTest {
 
     private static final class Endpoint implements SprutCloudTransport.Endpoint {
         int queries, sockets;
+        long now, lookupDuration;
         boolean alternate, fail, absent, denied;
         @Override public List<InetAddress> lookup(String host) throws UnknownHostException {
             assertEquals(HOST, host);
             queries++;
+            now += lookupDuration;
             if (fail) throw new UnknownHostException();
             return ANSWER;
         }
@@ -194,6 +196,62 @@ public final class SprutCloudTransportTest {
         assertTrue(transport.ethernet());
         assertEquals(1, endpoint.queries);
         assertEquals(0, ordinaryQueries);
+    }
+
+    @Test public void repeatedLongEthernetLookupsCoolDownButWifiCanClaimTheTicket() throws Exception {
+        SprutCloudTransport timed = new SprutCloudTransport(recovery, host -> ANSWER,
+                log::add, () -> endpoint.now);
+        SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
+        // Both four-failure sequences in the Dec 25 recording. Simulate the
+        // resolver itself, independently of the delay before onDisconnected.
+        for (long[] durations : new long[][]{{20_017,20_020,20_017,20_017},
+                {20_019,20_020,20_023,20_011}}) {
+            long[] floors = {5_000,45_000,90_000,90_000};
+            endpoint.fail = true;
+            for (int i = 0; i < durations.length; i++) {
+                SprutDnsRecovery.Route wired = selected("lan", true, endpoint);
+                route.set(wired);
+                endpoint.lookupDuration = durations[i];
+                int before = endpoint.queries;
+                assertThrows(UnknownHostException.class, () -> recovery.observe(timed).lookup(HOST));
+                assertEquals(before + 1, endpoint.queries);
+                assertEquals(durations[i], timed.failedLookupMillis());
+                assertSame(wired, recovery.failedRoute());
+                policy.failed(wired, false, endpoint.now, timed.failedLookupMillis());
+                assertEquals(floors[i], policy.retryDelay(wired, wired.retryDelay(1_000L)));
+                assertTrue(policy.seekWifi("lan", endpoint.now + floors[i] - 1));
+                endpoint.now += floors[i];
+            }
+            SprutDnsRecovery.Route wifi = selected("wifi", false, endpoint);
+            assertTrue(wifi.improvesOn(route.get()));
+            assertEquals(1_000, policy.retryDelay(wifi, 1_000));
+            SprutReconnectGate gate = new SprutReconnectGate();
+            long ticket = gate.arm();
+            assertTrue(gate.take(ticket));
+            assertFalse(gate.take(ticket));
+            endpoint.fail = false;
+            route.set(wifi);
+            assertEquals(ANSWER, recovery.observe(timed).lookup(HOST));
+            assertEquals(0L, timed.failedLookupMillis());
+            policy.resetFailures();
+        }
+    }
+
+    @Test public void fastReplyNewServerAndUnboundFailureBreakLongTimeoutStreak() throws Exception {
+        SprutCloudTransport.Policy policy = new SprutCloudTransport.Policy();
+        SprutDnsRecovery.Route wired = selected("lan", true, endpoint);
+        policy.failed(wired, false, 20_000, 20_000);
+        policy.failed(wired, false, 45_000, 18_999);
+        assertEquals(15_000L, policy.retryDelay(wired, 5_000));
+        policy.failed(wired, false, 80_000, 20_000);
+        assertEquals(30_000L, policy.retryDelay(wired, 5_000));
+        SprutDnsRecovery.Route changed = new SprutDnsRecovery.Route(true, "lan", true,
+                true, Collections.singletonList(InetAddress.getByAddress(new byte[]{10,0,0,2})), endpoint);
+        policy.failed(changed, false, 130_000, 20_000);
+        assertEquals(5_000L, policy.retryDelay(changed, 5_000));
+        policy.failed(null, false, 131_000, 20_000);
+        policy.failed(changed, false, 154_000, 20_000);
+        assertEquals(5_000L, policy.retryDelay(changed, 5_000));
     }
 
     @Test public void fourWiredDnsTimeoutsCannotPenalizeReturningWifiOrNewDns() {

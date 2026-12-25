@@ -885,6 +885,7 @@ final class GeneratedEditorSections {
             case "Карта HUD":
             case "Компактно":
             case "Коннектор":
+            case "Между знаком и расстоянием по горизонтали":
             case "Меню окна":
             case "Множитель":
             case "Назначить":

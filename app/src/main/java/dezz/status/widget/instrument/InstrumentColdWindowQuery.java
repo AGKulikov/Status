@@ -7,16 +7,29 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Read-only Android 9 WindowManager evidence before the very first KX11 panel.
+ * Read-only Android 9 WindowManager evidence for the KX11 panel.
  * A full-display activity stack does not describe the actual HUD/menu windows.
- * Never cache the dump, log window titles, or use this for an existing panel.
+ * Never cache the dump or log window titles. Cold vacancy and ownership
+ * after an update use disjoint results and cannot authorize each other.
  */
 final class InstrumentColdWindowQuery {
-    enum Result { VACANT, OCCUPIED, INCOMPLETE, EXPIRED, TRANSPORT, UNSTABLE }
+    enum Result { VACANT, OWNED, OCCUPIED, INCOMPLETE, EXPIRED, TRANSPORT, UNSTABLE }
     /** Diagnostics expose only fixed categories, counts and flags. No owner or raw window content. */
     enum Conflict { NONE, WINDOW_TYPE, HUD_FRAME, MENU_FRAME, HUD_DUPLICATE, MENU_DUPLICATE,
         OTHER_TASK, OVERLAY }
     private Conflict conflict = Conflict.NONE;
+    private final String expectedPanelPackage;
+    private boolean panel;
+
+    InstrumentColdWindowQuery() { this(null); }
+
+    private InstrumentColdWindowQuery(String expectedPanelPackage) {
+        this.expectedPanelPackage = expectedPanelPackage;
+    }
+
+    static InstrumentColdWindowQuery afterUpdate(String packageName) {
+        return new InstrumentColdWindowQuery(java.util.Objects.requireNonNull(packageName));
+    }
 
     Conflict conflict() { return conflict; }
 
@@ -151,8 +164,17 @@ final class InstrumentColdWindowQuery {
                             if (menu) return occupied(Conflict.MENU_DUPLICATE);
                             if (!row.contains("\n    mFrame=[728,720][1568,1032] ")) return occupied(Conflict.MENU_FRAME);
                             menu = true;
+                        } else if (expectedPanelPackage != null && !panel
+                                && title.endsWith(" u0 " + expectedPanelPackage
+                                + "/dezz.status.widget.instrument.InstrumentPanelActivity}:")
+                                && row.contains(" package=" + expectedPanelPackage + " ")
+                                && row.contains("\n    mFrame=[0,0][1920,720] ")
+                                && row.indexOf("mFrame=") == row.lastIndexOf("mFrame=")
+                                && !row.contains("mAnimatingExit=true") && !row.contains("mDestroying=true")
+                                && !row.contains("mLastHidden=true") && !row.contains("mSurfaceResized=true")) {
+                            panel = true;
                         } else return occupied(Conflict.OTHER_TASK);
-                    } else if (!passiveOverlay(title, row)) {
+                    } else if (expectedPanelPackage != null || !passiveOverlay(title, row)) {
                         String area = region(row);
                         if ("lower".equals(area) && lowerOverlay(row)) {
                             belowPanel++;
@@ -170,6 +192,8 @@ final class InstrumentColdWindowQuery {
             if (!more) break;
         } while (true);
         scanned = true;
+        if (expectedPanelPackage != null)
+            return panel && hud && menu ? Result.OWNED : Result.INCOMPLETE;
         return hud && menu && windows >= 2 ? Result.VACANT : Result.INCOMPLETE;
     }
 

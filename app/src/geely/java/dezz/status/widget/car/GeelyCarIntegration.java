@@ -323,7 +323,7 @@ final class GeelyCarIntegration implements CarIntegration {
     private volatile long lowLevelHighBeamObservedMonoMillis;
     /** Main-thread-owned projection of the exact camera and parking-overlay properties. */
     @Nullable private ExternalOverlayListener externalOverlayListener;
-    @Nullable private Integer externalOverlaySwitchRaw;
+    @Nullable private volatile Integer externalOverlaySwitchRaw;
     @Nullable private Integer externalOverlayVisionRaw;
     @Nullable private Integer externalOverlayParkingRaw;
     private boolean externalOverlayStatePublished;
@@ -714,6 +714,8 @@ final class GeelyCarIntegration implements CarIntegration {
         boolean pulse;
         boolean acceptedAtLeastOnce;
         int pulseAttempts;
+        long cameraWriteAt = -1L;
+        boolean cameraWriteThrew;
 
         ActiveControlCommand(@NonNull CarControlCommand command, @NonNull String key,
                              long generation, long deadlineElapsedMillis,
@@ -4107,10 +4109,11 @@ final class GeelyCarIntegration implements CarIntegration {
             postCommandResult(listener, false, "ECARX уже остановлен");
             return;
         }
+        long submittedAt = SystemClock.elapsedRealtime();
         String key = controlCommandKey(command);
         long generation = reserveControlCommandSubmission(command.controlId, key);
         if (!executeControlTask(() -> enqueueControlCommandOnWorker(
-                command, key, generation, listener))) {
+                command, key, generation, submittedAt, listener))) {
             postCommandResult(listener, false, "ECARX уже остановлен");
         }
     }
@@ -4323,24 +4326,33 @@ final class GeelyCarIntegration implements CarIntegration {
     }
 
     private void enqueueControlCommandOnWorker(@NonNull CarControlCommand command,
-                                               @NonNull String key, long generation,
+                                               @NonNull String key, long generation, long submittedAt,
                                                @NonNull ControlCommandListener listener) {
         if (controlsShuttingDown) {
             postCommandResult(listener, false, "ECARX уже остановлен");
             return;
         }
         if (!isLatestControlCommandSubmission(command.controlId, key, generation)) {
-            postCommandResult(listener, false, "Команда заменена более новой");
+            postCommandResult(listener, false, CameraCommandPolicy.REPLACED);
+            return;
+        }
+        if (CameraCommandPolicy.stale(command.controlId,
+                command.operation == CarControlCommand.Operation.TOGGLE,
+                submittedAt, SystemClock.elapsedRealtime())) {
+            postCommandResult(listener, false, "Камера 360°: истекло время отправки команды");
             return;
         }
         ActiveControlCommand previous = activeControlCommands.get(command.controlId);
         if (previous != null && previous.key.equals(key)
-                && previous.generation == generation) {
+                && previous.generation == generation
+                && !CameraCommandPolicy.freshPress(command.controlId,
+                        command.operation == CarControlCommand.Operation.TOGGLE,
+                        previous.cameraWriteAt, submittedAt)) {
             previous.listeners.add(listener);
             return;
         }
         if (previous != null) {
-            cancelActiveControlCommand(previous, "Команда заменена более новой");
+            cancelActiveControlCommand(previous, CameraCommandPolicy.REPLACED);
         }
         ActiveControlCommand active = new ActiveControlCommand(command, key, generation,
                 SystemClock.elapsedRealtime() + CONTROL_COMMAND_TIMEOUT_MS, listener);
@@ -4483,11 +4495,24 @@ final class GeelyCarIntegration implements CarIntegration {
             completeControlCommand(active, false, "Неизвестная функция автомобиля");
             return;
         }
-        if (source != null && shouldSendControlWrite(poll)) {
+        boolean camera = CameraCommandPolicy.ID.equals(active.command.controlId);
+        if (camera && poll == 0 && source == null) {
+            completeControlCommand(active, false, "Камера 360°: ECARX ещё не подключён");
+            scheduleControlRetry();
+            return;
+        }
+        if (source != null && CameraCommandPolicy.mayWrite(
+                active.command.controlId, poll, shouldSendControlWrite(poll))) {
+            if (camera) active.cameraWriteAt = SystemClock.elapsedRealtime();
             try {
                 active.acceptedAtLeastOnce |= writeControlValue(
                         source, definition, active.target);
+                if (camera) logCameraCommand(active, "write");
             } catch (Throwable error) {
+                if (camera) {
+                    active.cameraWriteThrew = true;
+                    logCameraCommand(active, "write_error");
+                }
                 invalidateFunctionProxy(source);
                 scheduleControlRetry();
                 Log.w(TAG, "vehicle command write failed for "
@@ -4567,6 +4592,11 @@ final class GeelyCarIntegration implements CarIntegration {
     private void failControlCommandTimeout(@NonNull ActiveControlCommand active) {
         restoreLastConfirmedControlState(active);
         scheduleControlRefresh(0);
+        if (CameraCommandPolicy.ID.equals(active.command.controlId)
+                && (active.cameraWriteAt < 0 || active.cameraWriteThrew)) {
+            completeControlCommand(active, false, "Камера 360°: нет подтверждения связи с ECARX");
+            return;
+        }
         completeControlCommand(active, false, active.acceptedAtLeastOnce
                 ? "Команда отправлена, но автомобиль не подтвердил её за 5 секунд"
                 : "ECARX отклонил команду");
@@ -4590,9 +4620,23 @@ final class GeelyCarIntegration implements CarIntegration {
         finishActiveControlCommand(active, false, message);
     }
 
+    private void logCameraCommand(ActiveControlCommand active, String phase) {
+        DiagnosticJournal.info("camera-command", "phase=" + phase
+                + ", operation=" + active.command.operation + ", sent_at_ms=" + active.cameraWriteAt
+                + ", accepted=" + active.acceptedAtLeastOnce + ", write_error=" + active.cameraWriteThrew
+                + ", target=" + active.target + ", pac_read=" + active.lastConfirmed
+                + ", last_observed_29021=" + externalOverlaySwitchRaw
+                + ", physical_image=unobserved");
+    }
+
     private void finishActiveControlCommand(@NonNull ActiveControlCommand active, boolean success,
                                             @Nullable String message) {
         activeControlCommands.remove(active.command.controlId);
+        if (CameraCommandPolicy.ID.equals(active.command.controlId)) {
+            logCameraCommand(active, success ? "pac_confirmed"
+                    : active.cameraWriteAt < 0 ? "not_sent"
+                    : controlCommandExpired(active) ? "timeout" : "superseded");
+        }
         List<ControlCommandListener> listeners = new ArrayList<>(active.listeners);
         active.listeners.clear();
         for (ControlCommandListener listener : listeners) {

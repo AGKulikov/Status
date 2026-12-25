@@ -1027,37 +1027,37 @@
         },
         {
           "dialogs": 1,
-          "line": 1530,
+          "line": 1533,
           "method": "editHorizontalGroup",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1769,
+          "line": 1772,
           "method": "editBackdrop",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 1959,
+          "line": 1962,
           "method": "editGlobalOptions",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2077,
+          "line": 2080,
           "method": "editStockHudControls",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2222,
+          "line": 2225,
           "method": "confirmReset",
           "numeric_controls": 0
         },
         {
           "dialogs": 1,
-          "line": 2273,
+          "line": 2276,
           "method": "deleteSelected",
           "numeric_controls": 0
         }
@@ -1182,6 +1182,7 @@
         "Левый верхний угол остаётся на месте. Автоширина растёт",
         "Маркер положения",
         "Маршрут",
+        "Между знаком и расстоянием по горизонтали",
         "Между строками",
         "Между элементами",
         "Мигание",
@@ -1470,7 +1471,7 @@
       ],
       "numeric_controls": 1,
       "path": "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java",
-      "sha256": "1a682c386f4c7c4a792eca87ddd8ec457ac22021b9a8c446b98bca5274db44f9"
+      "sha256": "340b1998d767044c59de114f2c83615c6065c5af611b67317ea48ec0ce8db978"
     },
     {
       "class": "dezz.status.widget.InformationPanelSettingsActivity",
@@ -1704,6 +1705,7 @@
         "Линия значения",
         "Маркер положения",
         "Маршрут",
+        "Между знаком и расстоянием по горизонтали",
         "Между строками",
         "Модули",
         "Модули панели",
@@ -1918,7 +1920,7 @@
       ],
       "numeric_controls": 4,
       "path": "app/src/main/java/dezz/status/widget/InstrumentPanelSettingsActivity.java",
-      "sha256": "a22acaa8cf56d899e90cb39e8556371088dc5a2680681e7dfc55729bf35aa48e"
+      "sha256": "457917752fc0714d4a2030783e2b2c38d6a9b4f5ed68565a8cac3771f72a26e5"
     },
     {
       "class": "dezz.status.widget.IntentScenarioSettingsActivity",

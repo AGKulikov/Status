@@ -265,7 +265,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/HudPanelSettingsActivity.java": {
-      "sha256": "1a682c386f4c7c4a792eca87ddd8ec457ac22021b9a8c446b98bca5274db44f9",
+      "sha256": "340b1998d767044c59de114f2c83615c6065c5af611b67317ea48ec0ce8db978",
       "access_kinds": [
         "external_resource"
       ]
@@ -309,7 +309,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/RuntimeSnapshotPreferences.java": {
-      "sha256": "f5f859e9cdcdf9fed25e51a6468d257ca3831825fb1a468b4b692591a41f5904",
+      "sha256": "13e10e171bc44f1a01d82dd8726a6b5991d1e67328aa2b3106cdf52c38016114",
       "access_kinds": [
         "preferences"
       ]
@@ -498,7 +498,7 @@
       ]
     },
     "app/src/main/java/dezz/status/widget/instrument/InstrumentOemController.java": {
-      "sha256": "1f3268da695eb99316d694a6663ce85196369e82e1d72ec0b103be98dc6f49ec",
+      "sha256": "7eb0998211937b0e055341cd8531f1689d2404fb245016129a950a30ac9061fe",
       "access_kinds": [
         "preferences"
       ]

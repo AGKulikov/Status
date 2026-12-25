@@ -562,6 +562,9 @@ final class MapOverlayPlacementCoordinator {
         private boolean threatened, cursorEdge, laneConflict;
         private long historyAt, historyRequired, bestHistory;
         private boolean historyCombined;
+        // Never admit a new sign behind another pin. An already visible sign
+        // can switch to a cursor-masked arm while its old slot is still safe.
+        boolean continuingVisibleTurn;
 
         // Only for the first appearance at 10–19 m. Rank already measured
         // clear positions by their uninterrupted history, before breaking ties
@@ -692,13 +695,14 @@ final class MapOverlayPlacementCoordinator {
             if (screen == null || !f.isUsable()) return false;
             f = maskAtCursor(f, screen[0], screen[1]);
             RectF b = body(f);
-            if (!promising(b) || !attachmentClear(owner, screen, b)
+            if (!promising(b) || !attachmentClear(owner, screen, b, f, true)
                     || (additionalSlot(f)
                     && routeOcclusion(b, screen, latitude, longitude, segment, position) > 0)) return false;
             if (f.variant >= 10) {
                 RectF stem = leaderGuard(b, screen[0], screen[1], f);
                 if (!shortEnough(stem) || !promising(stem)) return false;
             }
+            if (f.cursorSide()) f.continuedAtCursor = continuingVisibleTurn;
             best = f;
             bestBody = preferred(b, f);
             return true;
@@ -792,7 +796,15 @@ final class MapOverlayPlacementCoordinator {
                 RectF b = body(f);
                 float x = f.legName.endsWith("_LEFT") ? shift : -shift;
                 float y = f.legName.startsWith("TOP_") ? shift : -shift;
-                if (canNegotiate(new RectF(b.left + x, b.top + y, b.right + x, b.bottom + y))) return true;
+                RectF predicted = new RectF(b.left + x, b.top + y, b.right + x, b.bottom + y);
+                if (canNegotiate(predicted)) return true;
+                // A camera pan may predict a collision for every corner even
+                // though another measured slot fits now. Let an existing HUD
+                // sign request that measurement before losing continuity.
+                // consider() still ranks motion, and admission/ready checks
+                // never accept an actual collision or a threatened first entry.
+                if (hud && continuingVisibleTurn && best == null && insideSafeViewport(predicted)
+                        && overlappingOwner(predicted, owner) == null) return true;
             }
             return false;
         }
@@ -845,7 +857,7 @@ final class MapOverlayPlacementCoordinator {
             if (!hud || screen == null || outer == null) return result;
             for (Footprint source : outer) {
                 if ((source.variant != 3 && source.variant != 11) || !lateral(source.legName)) continue;
-                int edge = cursorSideEdge(source, screen[0], screen[1]);
+                int edge = cursorSideEdge(source, screen[0], screen[1], continuingVisibleTurn);
                 if (edge < 0) continue;
                 // Keep the previous raster through subpixel jitter, leaving
                 // at least one sampling texel outside the cursor reservation.
@@ -867,7 +879,7 @@ final class MapOverlayPlacementCoordinator {
             if (outer == null || !needsCursorSide()) return;
             for (Footprint source : outer) {
                 if (source.variant != 3 || !lateral(source.legName)) continue;
-                int edge = cursorSideEdge(source, screen[0], screen[1]);
+                int edge = cursorSideEdge(source, screen[0], screen[1], continuingVisibleTurn);
                 if (edge < 0) continue;
                 // Spend at most two of the three filtering columns in the
                 // direction of travel. Revalidate the actual retained pixels
@@ -1090,7 +1102,7 @@ final class MapOverlayPlacementCoordinator {
             List<Footprint> options = new ArrayList<>(8);
             for (Footprint source : measured) {
                 if (source.variant != 11 || !lateral(source.legName)) continue;
-                int edge = cursorSideEdge(source, screen[0], screen[1]);
+                int edge = cursorSideEdge(source, screen[0], screen[1], continuingVisibleTurn);
                 if (edge < 0) options.add(source);
                 // Test a small range of rises. Keep the measured bitmap and
                 // its exact geographic tip. Never stretch the arm horizontally.
@@ -1128,7 +1140,7 @@ final class MapOverlayPlacementCoordinator {
                     rejectedHeight = b.bottom - b.top;
                 }
                 if (!insideSafeViewport(b)) { clipped++; rejectSlot(f, 'V'); continue; }
-                if (!attachmentClear(owner, screen, b)) {
+                if (!attachmentClear(owner, screen, b, f, true)) {
                     occupied++; blocker = "leader"; rejectSlot(f, 'S'); continue;
                 }
                 RectF stem = f.variant >= 10 ? leaderGuard(b, screen[0], screen[1], f) : null;
@@ -1198,6 +1210,7 @@ final class MapOverlayPlacementCoordinator {
                     bestCost = cost;
                     bestHistory = history;
                     bestBody = preferred(b, f);
+                    if (f.cursorSide()) f.continuedAtCursor = continuingVisibleTurn;
                     best = f;
                     threatened = moving;
                     laneConflict = previous == null && takesLane;
@@ -1280,7 +1293,7 @@ final class MapOverlayPlacementCoordinator {
 
     // Integer texture edge with a small allowance for linear filtering and
     // motion during upload. No other object may be mistaken for the cursor.
-    private int cursorSideEdge(Footprint source, float x, float y) {
+    private int cursorSideEdge(Footprint source, float x, float y, boolean continuation) {
         int edge = -1;
         float left = x - source.anchorX * source.width;
         for (Reservation r : reservations) {
@@ -1290,14 +1303,21 @@ final class MapOverlayPlacementCoordinator {
                 edge = "RIGHT_CENTER".equals(source.legName)
                         ? (int) Math.floor(box.left - left) - 3 : (int) Math.ceil(box.right - left) + 3;
             } else if (!"primary_turn".equals(r.owner) && x >= box.left && x <= box.right
-                    && y >= box.top && y <= box.bottom) return -1;
+                    && y >= box.top && y <= box.bottom) {
+                // The camera and fixed signal may coincide with the vehicle.
+                // They do not authorize a cut (only underCursor above does).
+                // No pixel outside that cut is waived: leaderGuard and the
+                // body still have to clear every reservation, on every pass.
+                if (!continuation || !(OWNER_CAMERAS.equals(r.owner)
+                        || OWNER_ROUTE_TRAFFIC_LIGHTS.equals(r.owner))) return -1;
+            }
         }
         return edge;
     }
 
     private boolean maskCurrent(Footprint f, float[] p) {
         if (f.cursorSide()) {
-            int edge = cursorSideEdge(f.nativeCorner, p[0], p[1]);
+            int edge = cursorSideEdge(f.nativeCorner, p[0], p[1], f.continuedAtCursor);
             // Reuse the bitmap during small projection changes. leaderGuard
             // still checks every retained pixel against the current obstacles.
             if (edge < 0) return false;
@@ -1407,7 +1427,7 @@ final class MapOverlayPlacementCoordinator {
         optionalFailure = "occupied;owner:" + obstacle;
         if (obstacle != null) return false;
         optionalFailure = "leader_obstructed";
-        if (combined && !attachmentClear(owner, point, body)) return false;
+        if (combined && !attachmentClear(owner, point, body, footprint, false)) return false;
         if (footprint.variant >= 10) {
             RectF stem = leaderGuard(body, point[0], point[1], footprint);
             optionalFailure = "leader_obstructed";
@@ -1455,7 +1475,7 @@ final class MapOverlayPlacementCoordinator {
         if (body == null || !insideSafeViewport(body) || overlappingOwner(body, owner) != null)
             return false;
         for (RectF area : protectedAreas) if (overlapArea(body, area) > 0d) return false;
-        if (combined && !attachmentClear(owner, p, body)) return false;
+        if (combined && !attachmentClear(owner, p, body, footprint, false)) return false;
         if (footprint.variant >= 10) {
             RectF stem = leaderGuard(body, p[0], p[1], footprint);
             if (!maskCurrent(footprint, p) || !shortEnough(stem)
@@ -1798,12 +1818,38 @@ final class MapOverlayPlacementCoordinator {
                 Math.max(x + 4f, body.right), Math.max(y + 4f, body.bottom));
     }
 
-    private boolean attachmentClear(String owner, float[] point, RectF body) {
-        if (!inSoftStrip(point[0], point[1])) return true;
-        RectF guard = attachmentBounds(point[0], point[1], body);
-        if (!insideRoundedMask(point[0], point[1]) || overlappingOwner(guard, owner) != null) return false;
+    private boolean attachmentBlocked(String owner, RectF box) {
+        if (overlappingOwner(box, owner) != null) return true;
         // A new app mask may arrive before beginLayout() rebuilds reservations.
-        for (RectF area : protectedAreas) if (overlapArea(guard, area) > 0d) return false;
+        for (RectF area : protectedAreas) if (overlapArea(box, area) > 0d) return true;
+        return false;
+    }
+
+    private boolean attachmentClear(String owner, float[] point, RectF body, Footprint f,
+                                    boolean planning) {
+        float x = point[0], y = point[1];
+        if (!inSoftStrip(x, y)) return true;
+        if (!insideRoundedMask(x, y)) return false;
+        if (!attachmentBlocked(owner, attachmentBounds(x, y, body))) return true;
+        // A pin beside a diagonal in the cluster gradient may only hit
+        // transparent padding of the bounding rectangle. The body and tip are
+        // unconditional vetoes. Never infer the native arm from a guessed slope.
+        if (hud || f.nativeCorner != null || f.legName.endsWith("_CENTER")
+                || attachmentBlocked(owner, body)
+                || attachmentBlocked(owner, new RectF(x - 4, y - 4, x + 4, y + 4))) return false;
+        if (planning) f.measureInk();
+        if (f.ink == null) return false;
+        float left = x - f.anchorX * f.width, top = y - f.anchorY * f.height;
+        RectF band = new RectF(body);
+        for (int i = 0; i < f.ink.length; i += 2) {
+            if (f.ink[i + 1] <= f.ink[i]) continue;
+            // Full non-zero alpha, rounded out by a filtering pixel.
+            band.left = left + f.ink[i] - 1;
+            band.right = left + f.ink[i + 1] + 1;
+            band.top = top + i * 2 - 1;
+            band.bottom = top + Math.min(f.height, i * 2 + 4) + 1;
+            if (attachmentBlocked(owner, band)) return false;
+        }
         return true;
     }
 
@@ -2238,6 +2284,45 @@ final class MapOverlayPlacementCoordinator {
         final Footprint nativeCorner;
         final int bodyOffset, split, maskedRows, sideEdge;
         final float shear, stretch;
+
+        // Only probed for a blocked native corner in the cluster gradient.
+        // The renderer retains the exact measured texture for upload. No SDK
+        // view creation or bitmap readback from ready/visible queries.
+        interface InkReader { int[] read(Footprint f) throws Exception; }
+        InkReader inkReader;
+        private int[] ink;
+        private boolean continuedAtCursor;
+
+        private void measureInk() {
+            InkReader reader = inkReader;
+            if (reader == null) return;
+            inkReader = null;
+            if ((long) width * height > 128 * 1024) return;
+            try {
+                int[] pixels = reader.read(this);
+                if (pixels == null || pixels.length != width * height) return;
+                int[] rows = new int[((height + 3) / 4) * 2];
+                boolean any = false;
+                for (int i = 0; i < rows.length; i += 2) {
+                    int lo = width, hi = 0;
+                    for (int y = i * 2; y < Math.min(height, i * 2 + 4); y++) {
+                        int start = y * width;
+                        for (int x = 0; x < width; x++) {
+                            if ((pixels[start + x] >>> 24) == 0) continue;
+                            lo = Math.min(lo, x);
+                            hi = Math.max(hi, x + 1);
+                        }
+                    }
+                    rows[i] = lo;
+                    rows[i + 1] = hi;
+                    any |= hi > lo;
+                }
+                if (any) ink = rows;
+            } catch (Exception | LinkageError unavailable) {
+                // A failed optional scan must leave the original veto in force.
+                ink = null;
+            }
+        }
 
         Footprint(String legName, int width, int height, float anchorX, float anchorY) {
             this(legName, width, height, anchorX, anchorY, null);

@@ -16,7 +16,7 @@ final class InstrumentPresentation {
     private BooleanSupplier pendingLaunch;
     private long drawnWindow = -1;
     private long unacknowledgedReturnWindow = -1;
-    private boolean permission, frame, sent, matched, expired, requireSentFrame;
+    private boolean permission, frame, sent, matched, expired, requireSentFrame, launchAttempt;
 
     InstrumentPresentation(Consumer<String> log) { this.log = log; }
 
@@ -62,6 +62,7 @@ final class InstrumentPresentation {
             return 0;
         }
         start = time;
+        launchAttempt = launch;
         unacknowledgedReturnWindow = -1;
         // An already visible Activity can draw while the worker is still sending.
         // Its verification draw must follow this send, not just the ownership check.
@@ -79,6 +80,9 @@ final class InstrumentPresentation {
     /** permission was correlated within OBSERVE_MS. A later frame still belongs to
      * this one launch until it is invalidated, never to a subsequent presentation. */
     boolean acknowledgedBeforeDraw() { return start >= 0 && sent && permission && !frame; }
+    boolean firstLaunchFrame(long ticket) {
+        return launchAttempt && ticket != 0 && ticket == currentFrameTicket() && !frame;
+    }
     boolean observing() { return start >= 0 && !expired && !matched; }
 
     void sent(long ticket, boolean success) {
