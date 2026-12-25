@@ -1,0 +1,208 @@
+name: KX11 post-4.1.2 source regression
+on:
+  push:
+    branches: ['ci/natro-413-regression-2']
+    paths: ['.github/workflows/check-413.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      STATUS_WIDGET_LOCAL_MAVEN: 'https://maven-central.storage-download.googleapis.com/maven2/'
+      VERSION_NAME: '4.1.2'
+      VERSION_CODE: '208021445'
+      NATRO_SOURCE_SHA: '46c436dcfdcade17759ea873be7af7b4bea1a5cf'
+      NATRO_SOURCE_TREE: '98b520f4899415b148cbd20925a872920573f94f'
+      RUSTUP_TOOLCHAIN: '1.96.0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - name: Check out the exact application source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: source
+          ref: 46c436dcfdcade17759ea873be7af7b4bea1a5cf
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install the pinned Android and Rust toolchains
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+          ndk="$ANDROID_HOME/ndk/27.3.13750724"
+          grep -Eq '^Pkg.Revision *= *27[.]3[.]13750724$' "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-linux-android
+          rustc --version | grep '^rustc 1[.]96[.]0 '
+          rustup target list --installed | grep -Fx aarch64-linux-android
+          if ! test -s "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"; then
+            rustup component add rust-docs
+          fi
+          test -s "$(rustc --print sysroot)/share/doc/rust/licenses/MIT.txt"
+          test -s "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
+          python3 -c 'import tomllib'
+          openssl version | grep '^OpenSSL 3[.]'
+      - name: Download the signed Android 9 updater test fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fixture=Natro-3.2.5-signed.apk
+          gh release download natro-v3.2.5 --repo "$GITHUB_REPOSITORY" --pattern "$fixture" --dir "$RUNNER_TEMP"
+          echo "d3fed86ca73c76d1ff10eb3a89a22a731abc50df33ab1782e0986aa164a2daf6  $RUNNER_TEMP/$fixture" | sha256sum -c -
+          echo "NATRO_UPDATER_FIXTURE_APK=$RUNNER_TEMP/$fixture" >> "$GITHUB_ENV"
+      - name: Compile Navigator integration against API 36
+        working-directory: source
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/platforms/android-36/android.jar"
+          out="$RUNNER_TEMP/maps"
+          mkdir -p "$out"
+          echo 'package ru.natro.navigation; final class NavigatorStartupBuildIdentity {static final String VERSION = "4.1.2";}' > "$out/NavigatorStartupBuildIdentity.java"
+          javac -encoding UTF-8 -source 8 -target 8 -cp "$sdk" -d "$out" navigator-mod/compile-stubs/androidx/core/app/CoreComponentFactory.java navigator-mod/src/main/java/ru/natro/navigation/*.java "$out/NavigatorStartupBuildIdentity.java"
+      - name: Android and Robolectric tests
+        if: success() || failure()
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219
+          mkdir -p .github
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          ./gradlew testGeelyDebugUnitTest --no-daemon --no-configuration-cache --max-workers=2
+          report=app/build/test-results/testGeelyDebugUnitTest
+          python3 -B tools/release412/verify_tests.py "$report"
+          for method in missingFeedbackDoesNotReplayASwitchPulse thirdPhysicalPressDoesNotJoinSecondTimeout oneMetricSeparatorForBothCardsWithoutTouchingTheRouteLabel actualPixelsKeepLargeDigitsAndSmallerUnitOnSameLine dec25AlreadyObsoleteMediaSnapshotYieldsOneCheckpoint repeatedLongEthernetLookupsCoolDownButWifiCanClaimTheTicket missingHelperAfter242AndTwoChangesRetiresOnceAfterQuietDiscovery missingServiceAfter242WithoutIndicationKeepsOtherRefusalsSeparate repeated242RequiresSlowAbsenceAndCannotOverrideAnotherRefusal update412WithoutTabRequiresIndependentWindowInspection updateWithEarlyPermissionChecksSameWindowOnceAfterDraw updateMustNotRefreshAWindowWithoutEarlyPermission updateCannotOverrideNewPrioritiesOrSpendAnotherLaunchTicket inFlightUpdateOwnerCheckExpiresAndCannotOutliveWithdrawal dec24WifiReturnDuringInspectionDiscardsStaleWiredSample dec24DuplicateHintsCannotCutShortBoundWifiRecheck dec24RepeatedStaleMediaWritesSpaceOneCheckpointWithoutDelayingStop dec24OnlyAnIndependentlyRecheckedBoundWifiMaySurviveEthernetHandover scanUsesOnlyItsActualUnusedCreditIncludingBothMeasuredJitters scannerFailureRestoresOriginalSlotOnceWithoutExtendingSecondDeadline editorOpeningSharesOneYieldAndNeverHoldsStopOrCommit restoredHelperAfter242SplitsOneGapAndStillRequiresProof three410ReleasesRecheckTheLiveWindowTwiceWithoutReusing35 no410RecheckAfterMissingEvidenceOrVeto menu409RetainsTheSameConfirmedWindowOnceAcrossTransientNavigation firstEnableInheritsLiveMarginAndProfilesKeepBothDrafts separateInsetsChangeOnlyTheirOwnDimensionAndInvalidateCachedSizes dec23InterleavedFastCommitsDoNotEraseMediaPressureOrDelayStop pendingCheckpointCoalescesOrdinaryTrafficButNotReadyOrClear completed408PresentationGetsOneNewRequestOnEitherSideOfColdDeadline maintenanceWaitsForOlderWritesAndHoldsNewOnesUntilRelease transparentArrowDestinationAndExitShareVisibleStartOnBothDisplays fourWiredDnsTimeoutsCannotPenalizeReturningWifiOrNewDns dec22LateWifiWakesOnceAtThirdPollEvenWithoutAvailabilityEvent superseded408WriteSpacesOnlyOneBackgroundPeerAndNeverManualCommit restores407AndOlderDefaultsOn408WithoutMutatingRejectedSnapshots dec22SilentMapNeedsFreshIndependentFramesAndCannotExtendFocus firstColdWaitCanObserveWifiWithoutAnyNetworkCallback validationDuringBlockedEthernetOnlyAdvancesWifiInspection interrupted407DiscardsEveryOldResultAndRequiresNewIndependentVacancy longNavigationAndMediaWritesSpaceBackgroundWorkAndKeepNewestOnly dec22WifiAlreadyValidatedAtFirstSampleDoesNotProveOnline; do
+            grep -q "name=\"$method\"" "$report"/TEST-*.xml
+          done
+          JSON_JAR=$(find "$HOME/.gradle/caches" -path '*/org.json/json/20240303/*/*.jar' -print -quit)
+          test -s "$JSON_JAR"
+          export JSON_JAR NATRO_ANDROID_JSON_JAR="$JSON_JAR"
+          PYTHONPATH="$PWD:$PWD/tools/tests" python3 -B -m unittest -v test_compiled_editor_catalog test_prepared_close_turn test_music_bootstrap_replay test_map_startup_diagnostics test_turn_relocation test_phone_app_name_catalog test_ancs_replay_priority test_persistent_card_areas test_maneuver_lane_choice test_guidance_refresh test_journal_retention test_ancs_attempt_recovery test_ancs_c5_priority test_map_surface_primer test_cluster_cold_lease test_map_visibility_recovery test_bounded_map_and_runtime_writes test_music_target_selection test_music_wave_provenance_capture
+
+  replays:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    env:
+      VERSION_NAME: '4.1.2'
+      VERSION_CODE: '208021445'
+      NATRO_SOURCE_SHA: '46c436dcfdcade17759ea873be7af7b4bea1a5cf'
+      NATRO_SOURCE_TREE: '98b520f4899415b148cbd20925a872920573f94f'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 46c436dcfdcade17759ea873be7af7b4bea1a5cf
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Full Python and JVM suite with mandatory 4.1.2 scenarios
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          test "$(git rev-parse HEAD:tests/fixtures/release-workflows)" = 16476dfb949ba0a69b4eb3ff94b9dcf9ceb69219
+          export JSON_JAR="$RUNNER_TEMP/json-20240303.jar"
+          curl --retry 3 --fail -sSL "https://maven-central.storage-download.googleapis.com/maven2/org/json/json/20240303/json-20240303.jar" -o "$JSON_JAR"
+          echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $JSON_JAR" | sha256sum -c -
+          export NATRO_ANDROID_JSON_JAR="$JSON_JAR"
+          mkdir -p .github
+          ln -s ../tests/fixtures/release-workflows .github/workflows
+          trap 'unlink .github/workflows' EXIT
+          python3 - <<'PYTEST'
+          import json, os, pathlib, sys, unittest
+          sys.path.insert(0, 'tools/release405')
+          from tools.release412.verify_tests import REQUIRED_REGRESSION_TESTS
+          suite = unittest.defaultTestLoader.discover('tools/tests')
+          class PassedCaseResult(unittest.TextTestResult):
+              def __init__(self, *args, **kwargs):
+                  super().__init__(*args, **kwargs)
+                  self.passed_ids = []
+
+              def addSuccess(self, test):
+                  super().addSuccess(test)
+                  self.passed_ids.append(test.id())
+
+          result = unittest.TextTestRunner(verbosity=1, resultclass=PassedCaseResult).run(suite)
+          passed = sorted(result.passed_ids)
+          complete = result.testsRun >= 830 and len(set(passed)) == len(passed) == result.testsRun
+          complete = complete and set(REQUIRED_REGRESSION_TESTS).issubset(passed)
+          complete = complete and any(x.endswith('.test_411_requires_stable_410_and_new_bridge') for x in passed)
+          complete = complete and any(x.endswith('.test_preparation_preserves_attempt_and_deadline_during_network_loss') for x in passed)
+          complete = complete and any(x.endswith('.test_main_card_and_native_map_receive_the_same_metric_separator') for x in passed)
+          complete = complete and any(x.endswith('.test_cluster_transparent_corner_and_hud_camera_at_cursor') for x in passed)
+          evidence = dict(sourceCommit=os.environ['NATRO_SOURCE_SHA'], sourceTree=os.environ['NATRO_SOURCE_TREE'],
+                          orchestratorCommit=os.environ['GITHUB_SHA'], ciRunId=os.environ['GITHUB_RUN_ID'],
+                          tests=result.testsRun, failures=len(result.failures), errors=len(result.errors),
+                          skipped=len(result.skipped), passedTestIds=passed)
+          pathlib.Path(os.environ['RUNNER_TEMP'], 'python-test-result.json').write_text(json.dumps(evidence, indent=2) + '\n')
+          sys.exit(0 if result.wasSuccessful() and not result.skipped and complete else 1)
+          PYTEST
+
+  history:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    env:
+      STATUS_WIDGET_LOCAL_MAVEN: 'https://maven-central.storage-download.googleapis.com/maven2/'
+      VERSION_NAME: '4.1.2'
+      VERSION_CODE: '208021445'
+      NATRO_SOURCE_SHA: '46c436dcfdcade17759ea873be7af7b4bea1a5cf'
+      NATRO_SOURCE_TREE: '98b520f4899415b148cbd20925a872920573f94f'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 46c436dcfdcade17759ea873be7af7b4bea1a5cf
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify repository, settings, storage and historical checks
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$NATRO_SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$NATRO_SOURCE_TREE"
+          python3 tools/check_release_version.py "$VERSION_NAME"
+          python3 tools/requirements.py check
+          python3 tools/audit_settings_editors.py --check
+          python3 tools/check_backup_inventory.py
+          python3 tools/generate_settings_search.py --check
+          python3 tools/settings_reference.py --check
+          python3 -B tools/release403/test_release.py
+          python3 -B tools/release404/test_release.py
+          python3 -B tools/release405/test_release.py
+          python3 -B tools/release406/test_release.py
+          python3 -B tools/release407/test_release.py
+          python3 -B tools/release408/test_release.py
+          python3 -B tools/release409/test_release.py
+          python3 -B tools/release410/test_release.py
+          python3 -B tools/release411/test_release.py
+          python3 -B tools/release412/test_release.py
+          python3 tools/release400/template/.github/scripts/test_release_summary_400.py
+          python3 -m unittest discover -s tools/release400/verification -p 'test_*.py'
+          node --check app/src/main/assets/lan/client.js
+          bash ios/KX11-iPhone-ANCS-Helper-v76-personal/verify-v76-personal-contract.sh
+
