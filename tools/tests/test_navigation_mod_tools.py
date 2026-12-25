@@ -1138,7 +1138,11 @@ public final class MapOverlayPlacementHarness {
         distance_formatter = (TOOLS.parent / "app" / "src" / "main" / "java" / "dezz"
                               / "status" / "widget" / "hud" / "HudManeuverDistance.java").read_text()
         self.assertIn(r"value.toString().replace('\n', ' ').replace('\r', ' ')", auto_sizer)
-        self.assertIn("hud ? HudManeuverDistance.format(content.distance, distanceSingleLine)", auto_sizer)
+        self.assertIn("HudManeuverDistance.card(content.distance, distanceSingleLine, hud)", auto_sizer)
+        self.assertIn("return hud ? format(label, singleLine) : label", distance_formatter)
+        self.assertIn("String label = metricLabel(", distance_formatter)
+        card_renderer = (TOOLS.parent / "app/src/main/java/dezz/status/widget/hud/StockManeuverCardRenderer.java").read_text()
+        self.assertIn("HudManeuverDistance.card(rawDistance,", card_renderer)
         self.assertIn("if (value instanceof android.text.Spanned) return HudManeuverDistance.width(paint, value)", auto_sizer)
         self.assertIn(r"singleLine ? value.replace('\n', ' ').replace('\r', ' ') : value", distance_formatter)
         self.assertIn("Layout.getDesiredWidth(text, paint)", distance_formatter)

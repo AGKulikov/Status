@@ -43,6 +43,9 @@ class HudSidePixelTest(unittest.TestCase):
                     public enum Config {ARGB_8888}
                     public Bitmap(int w,int h){super(w,h,TYPE_INT_ARGB);}
                     public static Bitmap createBitmap(int w,int h,Config config){return new Bitmap(w,h);}
+                    public void getPixels(int[] pixels,int offset,int stride,int x,int y,int w,int h){
+                        getRGB(x,y,w,h,pixels,offset,stride);
+                    }
                     public boolean isRecycled(){return false;}
                     public void setDensity(int d){density=d;}
                     public int getDensity(){return density;}

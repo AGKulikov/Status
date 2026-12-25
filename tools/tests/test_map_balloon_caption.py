@@ -51,7 +51,7 @@ STUBS = {
                                 {" \t\n\u00a0\u202f\u200b\u200e", null}, {null, null},
                                 {"\u200eМ-4\u00a0Дон", "\u200eМ-4\u00a0Дон"}}) {
                             var result = factory.balloon("LEFT", 150, "150 м", pair[0], lanes, sign);
-                            var turn = new Manoeuvre(Action.LEFT, new LocalizedValue(150, "150 м"), pair[1]);
+                            var turn = new Manoeuvre(Action.LEFT, new LocalizedValue(150, "150\u202fм"), pair[1]);
                             if (!new Balloon(turn, lanes, sign).equals(result)) throw new AssertionError(result);
                         }
             }
