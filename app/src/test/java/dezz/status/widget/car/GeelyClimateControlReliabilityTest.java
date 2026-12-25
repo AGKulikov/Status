@@ -310,8 +310,10 @@ public final class GeelyClimateControlReliabilityTest {
     @Test public void replacementAndWatcherPathsCannotConfirmAnObsoleteTarget()
             throws IOException {
         String source = geelySource();
-        assertTrue(source.contains(
-                "cancelActiveControlCommand(previous, \"Команда заменена более новой\")"));
+        assertEquals("Команда заменена более новой", CameraCommandPolicy.REPLACED);
+        assertTrue(source.contains("cancelActiveControlCommand(previous, CameraCommandPolicy.REPLACED)"));
+        assertTrue(source.contains("previous.cameraWriteAt, submittedAt"));
+        assertTrue(source.contains("CameraCommandPolicy.stale(command.controlId,"));
         assertTrue(source.contains("reserveControlCommandSubmission(command.controlId, key)"));
         assertTrue(source.contains("isLatestControlCommandSubmission"));
         assertTrue(source.contains("previous.listeners.add(listener)"));
