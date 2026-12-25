@@ -1,0 +1,124 @@
+{
+  "natro": {
+    "file": "Natro-4.1.3-signed.apk",
+    "sha256": "dbfd224d6570ea3362e7bb365af566bd89472a3b77b2ecf67a78455f3e9100f8",
+    "previous": "Natro-4.1.2-signed.apk",
+    "newMethods": 16,
+    "methods": {
+      "Ldezz/status/widget/car/CameraCommandPolicy;->stale(Ljava/lang/String;ZJJ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "87a37bd45a827c526b7f6d9885e0c9e29b5d5965f55e6cd954f51f71d7770ce2"
+      },
+      "Ldezz/status/widget/car/CameraCommandPolicy;->superseded(Ljava/lang/String;Ljava/lang/String;)Z": {
+        "dex": "classes2.dex",
+        "instructions": "a53c2bf24229a84394da553f0873895f4cad9e0dbfe25025e0e9b11d5f1885ac"
+      },
+      "Ldezz/status/widget/car/CameraCommandPolicy;->freshPress(Ljava/lang/String;ZJJ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "d50732c8d907ae3f7436d6076d03aa32ed8a3aa14eedbf26bd41b18e32de6518"
+      },
+      "Ldezz/status/widget/car/CameraCommandPolicy;->mayWrite(Ljava/lang/String;IZ)Z": {
+        "dex": "classes2.dex",
+        "instructions": "c2bc6e6c4620d22f23e1f3ee0f74dd2199c6733f2a31921e884f54a9fe286332"
+      },
+      "Ldezz/status/widget/car/GeelyCarIntegration;->logCameraCommand(Ldezz/status/widget/car/GeelyCarIntegration$ActiveControlCommand;Ljava/lang/String;)V": {
+        "dex": "classes2.dex",
+        "instructions": "eb1fb2e619730873ad9c945a6c2dd3f78c5627706a1d507ac8b556cdde3545dd"
+      },
+      "Ldezz/status/widget/hud/HudManeuverDistance;->metricLabel(Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes2.dex",
+        "instructions": "9c7c682d8ac4bc2c41261b4a17c4bf1e95d830d0d1cc58d80983a0c3c80fd46c"
+      },
+      "Ldezz/status/widget/hud/HudManeuverDistance;->card(Ljava/lang/String;ZZ)Ljava/lang/CharSequence;": {
+        "dex": "classes2.dex",
+        "instructions": "a31b632386c610d7f54cefc57bbd2415c92caf8825e86b528327f183a6c9edcc"
+      },
+      "Ldezz/status/widget/navigation/ManeuverArtworkEdge;->align(Landroid/graphics/drawable/Drawable;Landroid/graphics/RectF;ZLandroid/graphics/RectF;)Landroid/graphics/RectF;": {
+        "dex": "classes2.dex",
+        "instructions": "42586b4aeadeca3d505507376bc86dc3befb42209a4e254d7b66c7ec8cea628c"
+      },
+      "Ldezz/status/widget/navigation/ManeuverArtworkEdge;->measure(Landroid/graphics/drawable/Drawable;FF)Landroid/graphics/RectF;": {
+        "dex": "classes2.dex",
+        "instructions": "3a2b80aa0f831e01c5f7ec11bdf12ca483445c39665016297be3d8e8c4da6872"
+      },
+      "Ldezz/status/widget/navigation/StockManeuverResources;->drawCardEdge(Landroid/graphics/Canvas;Ljava/lang/String;Landroid/graphics/RectF;ILjava/lang/Integer;ZLandroid/graphics/RectF;)Landroid/graphics/RectF;": {
+        "dex": "classes2.dex",
+        "instructions": "3ec655cd9a27523eadc1c90ee58b3c4456a86ad821fb05d164041110b5099631"
+      },
+      "Ldezz/status/widget/instrument/InstrumentColdWindowQuery;->afterUpdate(Ljava/lang/String;)Ldezz/status/widget/instrument/InstrumentColdWindowQuery;": {
+        "dex": "classes2.dex",
+        "instructions": "0c81e013c3464f134d529c307a521fe7a100c4fe5bd2bb383d241bd96e522628"
+      },
+      "Ldezz/status/widget/instrument/InstrumentDisplayLauncher;->verifyUpdatedWindow(Landroid/content/Context;IJLjava/util/function/BooleanSupplier;Ljava/util/function/Consumer;)V": {
+        "dex": "classes2.dex",
+        "instructions": "04e340aeb924194e47cd9309db32461cea2426fd5c47a6744e8025baf51b406e"
+      },
+      "Ldezz/status/widget/instrument/InstrumentPresentation;->firstLaunchFrame(J)Z": {
+        "dex": "classes2.dex",
+        "instructions": "922f54c6c20b40187479845cb8edf83ddb2c61f7bce344a5be53a8f3ce3551cb"
+      },
+      "Ldezz/status/widget/instrument/InstrumentWakeRecovery;->panelDrawn(JJ)V": {
+        "dex": "classes2.dex",
+        "instructions": "e866d349cc5025a979e54e8ca3c54e17d6580253e19362d7947e92e3aa0d9401"
+      },
+      "Ldezz/status/widget/instrument/InstrumentWakeRecovery;->restoreVehicleWindow(J)V": {
+        "dex": "classes2.dex",
+        "instructions": "0d63cc810a1b992c0e2cd27e59b3ba9e15057b9f7e6aa0f210e7d9be3ffd2e03"
+      },
+      "Ldezz/status/widget/sprut/SprutCloudTransport;->failedLookupMillis()J": {
+        "dex": "classes2.dex",
+        "instructions": "36a0493d59658eac891b681030b62d998d47a9df5aaa2684d1024c653f91a28e"
+      }
+    },
+    "changedInstructions": {
+      "Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute$HelperProgress;->afterWait()Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute$HelperProgress;": {
+        "dex": "classes2.dex",
+        "instructions": "ecd9289284dafe9362bb03eb7bf24c86a7807e52482f02f8cd9f23b2fe2b6af9",
+        "previousInstructions": "0f157a884dbd6b8d8684f9de2d881e20034829c94ba0160b0dac584f29931eeb"
+      },
+      "Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute$HelperProgress;->blocked(Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute$HelperBlock;)Ldezz/status/widget/phone/transport/v2/AndroidCentralRoute$HelperProgress;": {
+        "dex": "classes2.dex",
+        "instructions": "5b259a15c58c0d7ab6b7c148b07f970efc4003d96b504305c1f20a93a5644302",
+        "previousInstructions": "1544c9ba9bf963142e092bfe1a52f888845ec01a7083b2ebea5f7de36fa52898"
+      }
+    },
+    "checkedDexPayloads": 3,
+    "markers": [
+      "physical_image=unobserved",
+      "package_return early_35=true",
+      "Helper absent after HELLO 242 and six timed checks",
+      "SLOW_CHECK_FIRED"
+    ],
+    "signedDexEqualsCandidate": true
+  },
+  "navigator": {
+    "file": "Navigator-30.3.0-Natro-4.1.3-signed.apk",
+    "sha256": "e1d62b7a1fb10a334d7ebb46a082bf858a5670c3e3e69b5ea65120ae265d42a9",
+    "previous": "Navigator-30.3.0-Natro-4.1.2-signed.apk",
+    "newMethods": 4,
+    "methods": {
+      "Lru/natro/navigation/RouteBalloonFactory;->metricLabel(Ljava/lang/String;)Ljava/lang/String;": {
+        "dex": "classes19.dex",
+        "instructions": "3054d3dbba566140facf46917cc571a5b09433767370d95b9dba610fdafb6233"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator;->attachmentBlocked(Ljava/lang/String;Landroid/graphics/RectF;)Z": {
+        "dex": "classes19.dex",
+        "instructions": "968d8883fd4f50c768a11b741130d5de0ab844c9608276134a2a50baaeb6eac4"
+      },
+      "Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;->measureInk()V": {
+        "dex": "classes19.dex",
+        "instructions": "d2d678581fcbb8e3f5f991c7916a390404b7d55d9ea60eccdc8260e112e7f708"
+      },
+      "Lru/natro/navigation/FactoryTurnRenderer;->inspect(Lru/natro/navigation/MapOverlayPlacementCoordinator$Footprint;)[I": {
+        "dex": "classes19.dex",
+        "instructions": "ec78a2c7709c973a9c51313da7b722b7fbe7c3dc5eb5ca918979140357cc29eb"
+      }
+    },
+    "changedInstructions": {},
+    "checkedDexPayloads": 19,
+    "markers": [
+      "v=1;mod=4.1.3;format=3;role="
+    ],
+    "signedDexEqualsCandidate": true
+  }
+}
