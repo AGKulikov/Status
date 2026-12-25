@@ -1,0 +1,33 @@
+name: Prepare the frozen Git objects for local verification of 4.1.3
+on:
+  push:
+    branches: ['ci/natro-413-offline-source']
+    paths: ['.github/workflows/offline-source413.yml']
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    if: github.repository == 'AGKulikov/Status'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 960b040b7e5d316b83afd14daef12b63d95d8f0c
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Pack only tracked source objects at the release commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 960b040b7e5d316b83afd14daef12b63d95d8f0c
+          test "$(git rev-parse HEAD^{tree})" = a487a052fbc9781b36da71d6eca65e5830c17c0a
+          test -z "$(git status --porcelain)"
+          git rev-list --objects --no-object-names --no-walk HEAD | git pack-objects --stdout > "$RUNNER_TEMP/source413.pack"
+          sha256sum "$RUNNER_TEMP/source413.pack"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Natro-4.1.3-source-objects
+          path: ${{ runner.temp }}/source413.pack
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
